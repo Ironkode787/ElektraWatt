@@ -24,6 +24,8 @@ use crate::commands::library::{check_copy, read_copy};
 use crate::error::CmdError;
 use crate::geometry::{RepCp, rep_cps, sub};
 use crate::meta::CommandMeta;
+use crate::normalise::entry_after;
+use crate::normalise::part_functions::{FollowedEnds, followed, followed_ends, piece_pairs};
 use crate::proxy::UuidS;
 use crate::tx::TxBuilder;
 use ew_l10n::{Text, TextArg};
@@ -323,6 +325,29 @@ pub(crate) fn cp_mapping(
     out
 }
 
+/// The pins of a part's older version that `map` leaves without a partner, each at its index where its name is gone and the
+/// name there is new: a pin's index never changes, so it was renamed. The pairs are added to `map`; the old pins paired
+/// so are returned.
+pub(crate) fn renamed_pins(
+    old: &BTreeMap<u16, CopyCp>,
+    new: &BTreeMap<u16, CopyCp>,
+    map: &mut BTreeMap<u16, u16>,
+) -> BTreeSet<u16> {
+    let has = |cps: &BTreeMap<u16, CopyCp>, name: &str| cps.values().any(|c| c.designation == name);
+    let taken: BTreeSet<u16> = map.values().copied().collect();
+    let renamed: BTreeSet<u16> = (old.iter())
+        .filter(|(idx, cp)| {
+            !map.contains_key(idx)
+                && !taken.contains(idx)
+                && !has(new, &cp.designation)
+                && new.get(idx).is_some_and(|n| !has(old, &n.designation))
+        })
+        .map(|(idx, _)| *idx)
+        .collect();
+    map.extend(renamed.iter().map(|i| (*i, *i)));
+    renamed
+}
+
 /// The old CPs that `map` leaves without a partner, paired by their position (doc 07 §4.5 step 3: a renamed pin): only
 /// when the new copy has as many CPs as the held one and every pair `map` holds joins two CPs at the same position in
 /// index order (same count, same order), so that each CP left over has exactly one place to go, the k-th old CP to
@@ -372,15 +397,16 @@ pub struct CpMapParam {
 /// `copies` holds library documents in the `lib/` JSON form (read and checked as `library.embed` reads them, at
 /// `/copies/i`; a project-local copy may be updated too). For each: the same hash as the held copy changes nothing;
 /// otherwise the copy is replaced. Its CPs are mapped (doc 07 §4.5 step 3): by the pairs of `cp_maps` for that
-/// copy, else by index where the designation is unchanged, else by designation, else a renamed pin by its position
+/// copy, else by index where the designation is unchanged, else by designation, else a part's renamed pin by its index
+/// ([`renamed_pins`]), else a renamed pin by its position
 /// ([`position_pairs`]: same count, the other pins in the same order); the accepted mapping rewrites the
 /// `Cp{function, idx}` endpoints of connections, potential definitions, bonds and channel bindings and the
 /// `cp_overrides` of the affected functions (a FnDef's: the functions of that definition; a part's: the functions
 /// of its devices that its template or pattern gives CPs; a symbol's: the functions its representations draw, by
 /// the FnDef CP each symbol CP draws). A template-origin function's CP stays on the part pattern entry it is drawn as
 /// (its endpoint is a FnDef CP index where the template entry pairs by position, so it is not mapped as a
-/// pattern index): a part update moves it with that entry, a FnDef update keeps the entry and takes the endpoint the
-/// new FnDef gives it. Where an updated symbol draws a CP elsewhere, the routes of the connections at it on the
+/// pattern index): a part update moves it with that entry, whose piece follows the pairing of the two versions' pieces
+/// (`ew_derive::part_lay::pairs`), a FnDef update keeps the entry and takes the endpoint the new FnDef gives it. Where an updated symbol draws a CP elsewhere, the routes of the connections at it on the
 /// representation's page follow it as a moved symbol's do (`geometry::follow_ends`: the end segments stretch, the
 /// vertices between stay). Referencing records change nowhere else. A function a part's new version draws otherwise
 /// (its entry names another FnDef) is not mapped here: the normaliser `part_functions` draws it as the part draws it,
@@ -559,9 +585,59 @@ fn template_anchors(
     )
 }
 
-/// How an update moves function `f`'s CPs: each old endpoint with its designation, its new endpoint (`None` when
-/// the mapping leaves it without a CP) and, where the mapping took its pin by position (`mapping`: the old CP index →
-/// new one of the updated copy, and the old CPs [`position_pairs`] paired), the designation the pin has now.
+/// A CP of a function across an update: its endpoint, its designation, its new endpoint (`None` when the update leaves it
+/// without a CP) and, where its pin was renamed, the designation the pin has now.
+type CpMove = (u16, String, Option<u16>, Option<String>);
+
+/// How a new version `new` of the part copy `held` moves the CPs of a function that follows a piece of it: the function
+/// follows its piece (`pairs`), and each CP the pin of the piece (`ew_derive::part_lay::follow_ends`), the explicit pairs
+/// first and a pin renamed and moved last, by the patterns' mapping (`target`). With whether the command moves them: the
+/// normaliser `part_functions` moves those of a function drawn otherwise. `None` for a function that follows no piece
+/// of the copy.
+fn piece_moves(
+    tx: &TxBuilder<'_>,
+    f: Id<Function>,
+    held: &LibCopy<Part>,
+    new: &Part,
+    pairs: &[Option<usize>],
+    (explicit, target): (&BTreeMap<u16, u16>, &BTreeMap<u16, u16>),
+) -> Option<(bool, Vec<CpMove>)> {
+    let func = tx.get::<Function>(f)?;
+    let device = tx.get::<Device>(func.device?)?;
+    let (_, was) = followed(tx, &device.parts, &func, None).filter(|(copy, _)| *copy == held.id)?;
+    let added = func.added.is_some_and(|n| device.parts.iter().any(|u| u.added == Some(n)));
+    let main = func.role == ew_schema::FnRole::Main;
+    let n = entry_after(&new.function_template, Some(pairs), was, main, added);
+    let FollowedEnds {
+        same,
+        old,
+        new: now,
+        mut to,
+    } = followed_ends(tx, &func, (&held.item, was), (new, n));
+    let end_of = |pin: Option<&u16>| now.iter().position(|e| e.pin.is_some() && e.pin.as_ref() == pin);
+    for (i, end) in old.iter().enumerate() {
+        let Some(pin) = end.pin else { continue };
+        if let Some(k) = end_of(explicit.get(&pin)) {
+            for t in to.iter_mut().filter(|t| **t == Some(k)) {
+                *t = None;
+            }
+            to[i] = Some(k);
+        } else if to[i].is_none()
+            && let Some(k) = end_of(target.get(&pin)).filter(|k| !to.contains(&Some(*k)))
+        {
+            to[i] = Some(k);
+        }
+    }
+    let moves = (old.iter().zip(to)).map(|(end, k)| {
+        let k = k.map(|k| &now[k]);
+        let renamed = k.filter(|k| k.name != end.name).map(|k| k.name.clone());
+        (end.idx, end.name.clone(), k.map(|k| k.idx), renamed)
+    });
+    Some((same || func.kind == FunctionKind::BlackBox, moves.collect()))
+}
+
+/// How an update moves function `f`'s CPs, by the updated copy's mapping (`mapping`: the old CP index → new one, and the
+/// old CPs [`renamed_pins`] and [`position_pairs`] paired).
 ///
 /// A template-origin function (in the held world, for a part or FnDef update) keeps each CP on the pattern entry it
 /// is drawn as: an updated part maps the entry through `target` (old pattern index to new), a FnDef update keeps it;
@@ -576,7 +652,7 @@ fn function_moves(
     old_cps: &BTreeMap<u16, CopyCp>,
     new_cps: &BTreeMap<u16, CopyCp>,
     (target, by_position): (&BTreeMap<u16, u16>, &BTreeSet<u16>),
-) -> Vec<(u16, String, Option<u16>, Option<String>)> {
+) -> Vec<CpMove> {
     let template = match (tx.get::<Function>(f), held) {
         (Some(func), LibDocument::Part(_) | LibDocument::Fndef(_)) => template_anchors(tx, &func, held)
             .map(|old| (old, template_anchors(tx, &func, new).unwrap_or_default())),
@@ -641,8 +717,8 @@ impl PinMoveOut {
 }
 
 /// The moves of the pins of the functions that use the copy `held` when it becomes `new`, the patterns paired by
-/// designation (`cp_mapping`, with the explicit pairs `explicit`), then a part's or a FnDef's renamed pins by position
-/// (`position_pairs`; a symbol's CPs are named by the FnDef CP they draw, which no position renames): each endpoint
+/// designation (`cp_mapping`, with the explicit pairs `explicit`), then a part's renamed pins by index (`renamed_pins`)
+/// and a part's or a FnDef's by position (`position_pairs`; a symbol's CPs are named by the FnDef CP they draw, which no position renames): each endpoint
 /// that moves into `out.remap` ((function, old endpoint) → new endpoint); a pin that goes while something is attached
 /// to it, in words, into `out.blocked` (each pin and wire once); per device, the pins taken by position that something is
 /// attached to, in words, into `out.renamed` ("-101G1: + is now +1, + is now +2; …"). Shared by `library.update` and
@@ -659,35 +735,31 @@ pub(crate) fn pin_moves(
         copy_cps(new).unwrap_or_default(),
     );
     let mut target = cp_mapping(&old_cps, &new_cps, explicit);
-    let by_position = match held {
-        LibDocument::Symbol(_) => BTreeSet::new(),
-        _ => position_pairs(&old_cps, &new_cps, &mut target),
+    let mut by_position = match held {
+        LibDocument::Part(_) => renamed_pins(&old_cps, &new_cps, &mut target),
+        _ => BTreeSet::new(),
     };
+    if !matches!(held, LibDocument::Symbol(_)) {
+        by_position.extend(position_pairs(&old_cps, &new_cps, &mut target));
+    }
     // Per device: its first function (which names the device) and its pins taken by position.
     type Pins = (Id<Function>, Vec<TextArg>);
     let mut by_device: BTreeMap<Option<Id<Device>>, Pins> = BTreeMap::new();
+    let pairs = match (held, new) {
+        (LibDocument::Part(h), LibDocument::Part(c)) => piece_pairs(tx, &h.item, &c.item),
+        _ => Vec::new(),
+    };
     for f in affected_functions(tx, held) {
-        // A function the new version draws otherwise follows it in the normaliser `part_functions`, its pins by their
-        // names; here only what it would leave on no pin is refused.
-        if let (LibDocument::Part(h), LibDocument::Part(c)) = (held, new)
-            && let Some(lacking) = crate::normalise::part_functions::lacking(tx, f, h, &c.item)
-        {
-            for (idx, whats) in lacking {
-                for what in whats {
-                    let entry: TextArg = text!(
-                        "refusal-library-update-blocked-pin",
-                        crate::words::cp(tx, f, idx),
-                        what
-                    )
-                    .into();
-                    if !out.blocked.contains(&entry) {
-                        out.blocked.push(entry);
-                    }
-                }
+        let moves = match (held, new) {
+            (LibDocument::Part(h), LibDocument::Part(c)) => {
+                piece_moves(tx, f, h, &c.item, &pairs, (explicit, &target))
             }
-            continue;
-        }
-        let moves = function_moves(tx, f, held, new, &old_cps, &new_cps, (&target, &by_position));
+            _ => None,
+        };
+        let (here, moves) = moves.unwrap_or_else(|| {
+            let moves = function_moves(tx, f, held, new, &old_cps, &new_cps, (&target, &by_position));
+            (true, moves)
+        });
         for (endpoint, designation, to, now) in moves {
             if let Some(now) = now
                 && !attached(tx, f, endpoint).is_empty()
@@ -714,7 +786,8 @@ pub(crate) fn pin_moves(
                     }
                 }
                 Some(to) => {
-                    if to != endpoint
+                    if here
+                        && to != endpoint
                         && let Some(prev) = out.remap.insert((f, endpoint), to)
                         && prev != to
                     {
@@ -793,7 +866,6 @@ impl Command for UpdateLibraryCopies {
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
         let (updates, seen) = self.read_updates(tx)?;
         let primary = updates.first().map(|(_, _, key, _)| *key);
-        let (remap, renamed) = self.pin_remap(tx, &updates, &seen)?;
         let embed = self.checked_embeds(tx, &updates, &seen)?;
         for (_, doc) in embed {
             let Ok(row) = AnyRow::from_document(doc) else {
@@ -801,6 +873,8 @@ impl Command for UpdateLibraryCopies {
             };
             tx.put_row(row);
         }
+        // With the function definitions its new pieces name, which the pairing of the pieces reads.
+        let (remap, renamed) = self.pin_remap(tx, &updates, &seen)?;
         // The representations of an updated symbol, with where their CPs stand before the update: the routes of their
         // connections follow the CPs the new drawing moves.
         let symbols: BTreeSet<Id<SymbolDef>> = updates

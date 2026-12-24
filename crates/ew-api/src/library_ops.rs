@@ -775,12 +775,13 @@ impl Session {
 
     /// The symbols the normaliser `part_functions` draws the functions of `devices` with once their part draws as `part`
     /// does (doc 07 §5.11), where the project holds none: for each normal function, the entry of `part` it would follow
-    /// (`ew_commands::normalise::entry_for`) where that entry names another FnDef; its own symbol where it names one
+    /// (`ew_commands::normalise::entry_after`; `of` is the copy `part` is a new version of, else its maker and number
+    /// tell) where that entry names another FnDef; its own symbol where it names one
     /// and a library holds it, else for each representation of the function the one symbol of the libraries that
     /// `ew_commands::normalise::drawing_symbol` chooses for the entry's FnDef, the representation's type and its page's
     /// grid, where it chooses none among the project's. A part's command carries them (`part.assign`, `library.update`,
     /// `part.edit_copy`).
-    pub(crate) fn drawing_docs(&self, part: &Part, devices: &[Uuid]) -> Vec<LibDocument> {
+    pub(crate) fn drawing_docs(&self, part: &Part, of: Option<Uuid>, devices: &[Uuid]) -> Vec<LibDocument> {
         let q = self.query();
         let reg = self.libraries();
         let library: Vec<LibCopy<ew_schema::SymbolDef>> = (reg.libraries().into_iter())
@@ -804,23 +805,40 @@ impl Session {
                 out.push(doc);
             }
         };
+        let defs = |r: &LibRef| self.template_fndef(&q, r);
         for d in devices {
+            let Some(device) = q.devices().get(Id::from_uuid(*d)) else {
+                continue;
+            };
             for f in q.idx().functions_of_device(Id::from_uuid(*d)) {
                 let Some(func) = q.functions().get(f) else {
                     continue;
                 };
-                // A function whose FnDef the part still draws keeps its symbols.
-                if func.kind != ew_schema::FunctionKind::Normal
-                    || template.iter().any(|t| entry_def(t) == func.def)
-                {
+                if func.kind != ew_schema::FunctionKind::Normal {
+                    continue;
+                }
+                let uses = (device.parts.iter())
+                    .filter_map(|u| q.parts().get(u.part.copy).map(|p| (u.part.copy, u.added, &p.item)));
+                let follows = ew_schema::template_entry_of_function(uses, func.added, func.template_entry, |t| {
+                    entry_def(t) == func.def
+                });
+                let Some((copy, _, was)) = follows else { continue };
+                let pairs = (q.parts().get(copy))
+                    .filter(|c| {
+                        of == Some(copy.as_uuid()) || ew_derive::part_lay::is_version_of(c, part)
+                    })
+                    .map(|c| ew_derive::part_lay::pairs(&c.item, part, &defs));
+                // A function of another part whose FnDef the part still draws keeps its symbols.
+                if pairs.is_none() && template.iter().any(|t| entry_def(t) == func.def) {
                     continue;
                 }
                 let main = func.role == ew_schema::FnRole::Main;
-                let added = func.added.is_some_and(|n| {
-                    (q.devices().get(Id::from_uuid(*d)))
-                        .is_some_and(|dev| dev.parts.iter().any(|u| u.added == Some(n)))
-                });
-                let Some(n) = ew_commands::normalise::entry_for(template, main, func.template_entry, added)
+                let added = func
+                    .added
+                    .is_some_and(|n| device.parts.iter().any(|u| u.added == Some(n)));
+                let Some(n) =
+                    ew_commands::normalise::entry_after(template, pairs.as_deref(), was, main, added)
+                        .filter(|n| entry_def(&template[*n]) != func.def)
                 else {
                     continue;
                 };
@@ -888,7 +906,7 @@ impl Session {
         if !matches!(mode, AssignMode::Append)
             && let LibDocument::Part(c) = &item
         {
-            docs.extend(self.drawing_docs(&c.item, devices));
+            docs.extend(self.drawing_docs(&c.item, None, devices));
         }
         let (mode, from, added) = mode.params();
         let cmd = AssignPart {
@@ -1174,7 +1192,7 @@ impl Session {
             let (d, rp) = where_used(q, &held_doc);
             if let LibDocument::Part(after) = &lib {
                 let users: Vec<Uuid> = d.iter().map(|d| d.as_uuid()).collect();
-                for doc in self.drawing_docs(&after.item, &users) {
+                for doc in self.drawing_docs(&after.item, Some(copy), &users) {
                     if !embed
                         .iter()
                         .any(|e| identity(e).map(|i| i.1) == identity(&doc).map(|i| i.1))

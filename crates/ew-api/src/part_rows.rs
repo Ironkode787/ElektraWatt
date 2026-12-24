@@ -1460,10 +1460,14 @@ mod tests {
     #[test]
     fn every_member_of_a_part_has_its_row() {
         let catalogue = crate::output::library_fields(Kind::Part);
-        // The part's own members, not the copy's (its IDs, version and hash).
+        // The part's own members, not the copy's (its IDs, version and hash); what it took from a file (`as_read`) is
+        // the program's memory, no value of the part (doc 14 §5.2.3).
         let schema = serde_json::to_value(schemars::schema_for!(Part)).expect("a schema");
         let own = schema["properties"].as_object().expect("the part's members");
-        let member = |path: &str| own.contains_key(path.split(['.', '[']).next().unwrap_or(path));
+        let member = |path: &str| {
+            let member = path.split(['.', '[']).next().unwrap_or(path);
+            member != "as_read" && own.contains_key(member)
+        };
         let part_ref = |path: &str| catalogue.iter().any(|f| f.path == path && is_part_ref(&f.ty));
         // The payload of a tagged value is read and entered with its value, not as a member of its own.
         let tagged = |path: &str| {

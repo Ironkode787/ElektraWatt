@@ -930,7 +930,7 @@ impl Session {
                 let copies = match mode {
                     AssignModeParam::Append => Vec::new(),
                     _ => (q.parts().get(Id::from_uuid(*copy)))
-                        .map(|c| self.drawing_docs(&c.item, devices))
+                        .map(|c| self.drawing_docs(&c.item, None, devices))
                         .unwrap_or_default()
                         .iter()
                         .map(|d| serde_json::to_value(d).expect("a library document has a JSON form"))

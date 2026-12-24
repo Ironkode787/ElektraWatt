@@ -693,8 +693,9 @@ pub struct PinChange {
 }
 
 /// Per device of `devices`, what a change from `before` to `after` does at its pins ([`PinChange`]), read from the
-/// preview the change makes: a pin of a function drawn as before that takes another name at its place. A device that
-/// is drawn anew (the normaliser `part_functions`, its own line) or whose pins keep their names is not listed.
+/// preview the change makes: a pin of a function drawn as before that takes another name at its place, and of one drawn
+/// anew (the normaliser `part_functions`, its own line) a wired pin whose wire is at a pin of another name after. A
+/// device whose pins keep their names is not listed.
 pub(crate) fn pin_changes(before: &Q, after: &Q, devices: &[Id<Device>]) -> Vec<(Id<Device>, PinChange)> {
     let folio = |page| {
         (after.table::<ew_schema::Page>().get(page))
@@ -707,6 +708,19 @@ pub(crate) fn pin_changes(before: &Q, after: &Q, devices: &[Id<Device>]) -> Vec<
         v
     };
     let numbers = after.get::<ew_derive::WireNumbers>(());
+    // Where the wires of a function drawn anew went.
+    let wired = |f: Id<ew_schema::Function>| -> BTreeSet<(u16, u16)> {
+        (after.connections().iter())
+            .filter_map(|(id, now)| before.connections().get(id).map(|was| (was, now)))
+            .flat_map(|(was, now)| [(&was.a, &now.a), (&was.b, &now.b)])
+            .filter_map(|ends| match ends {
+                (ew_schema::Endpoint::Cp(g, i), ew_schema::Endpoint::Cp(h, j)) if *g == f && *h == f => {
+                    Some((*i, *j))
+                }
+                _ => None,
+            })
+            .collect()
+    };
     let mut out = Vec::new();
     for d in devices {
         let functions: Vec<Id<ew_schema::Function>> = after.idx().functions_of_device(*d).collect();
@@ -717,15 +731,17 @@ pub(crate) fn pin_changes(before: &Q, after: &Q, devices: &[Id<Device>]) -> Vec<
             let (Some(was), Some(is)) = (before.functions().get(*f), after.functions().get(*f)) else {
                 continue;
             };
-            if was.def != is.def {
-                continue;
-            }
             let (old, new) = (
                 before.get::<ew_derive::FunctionCps>(*f),
                 after.get::<ew_derive::FunctionCps>(*f),
             );
-            for cp in new.iter() {
-                if let Some(o) = old.iter().find(|o| o.idx == cp.idx)
+            let pins: BTreeSet<(u16, u16)> = match was.def == is.def {
+                true => new.iter().map(|cp| (cp.idx, cp.idx)).collect(),
+                false => wired(*f),
+            };
+            for (i, j) in pins {
+                if let Some(o) = old.iter().find(|o| o.idx == i)
+                    && let Some(cp) = new.iter().find(|c| c.idx == j)
                     && o.designation != cp.designation
                 {
                     renamed.push((o.designation.to_string(), cp.designation.to_string()));
@@ -1741,7 +1757,7 @@ impl Session {
             .filter(|(_, d)| d.parts.iter().any(|u| u.part.copy.as_uuid() == draft.copy))
             .map(|(id, _)| id.as_uuid())
             .collect();
-        copies.extend((self.drawing_docs(&part, &users).iter()).filter_map(|d| serde_json::to_value(d).ok()));
+        copies.extend((self.drawing_docs(&part, Some(draft.copy), &users).iter()).filter_map(|d| serde_json::to_value(d).ok()));
         let cmd = EditPartCopy {
             copy: Id::from_uuid(draft.copy),
             part: serde_json::to_value(&part).expect("a part has a JSON form"),

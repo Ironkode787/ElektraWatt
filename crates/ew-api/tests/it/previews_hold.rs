@@ -1783,7 +1783,7 @@ fn saving_or_updating_a_part_says_what_follows() {
         ("a wired pin taken away", "EW-GEN-MCB-1", &taken),
         ("drawn otherwise, wired on pins it has", "EW-GEN-MCB-1", &drawn),
         (
-            "drawn otherwise, wired on pins it lacks",
+            "drawn otherwise, its pins named anew",
             "EW-GEN-MCB-1",
             &drawn_renamed,
         ),
@@ -2771,7 +2771,7 @@ fn the_copy_and_cabinet_cards_say_what_follows() {
 
 /// The part a device of the small project uses drawn otherwise: Update library of his own 1-pole breaker to a version
 /// drawn as a 3-pole one, its wires on pins 1 and 2 (it follows), without them (it follows), its pins named anew under
-/// the wires (refused); and Save in Parts of the breaker made in this project, its piece made a 3-pole one (it
+/// the wires (each wire stays at its pin), its wired pins taken away (refused); and Save in Parts of the breaker made in this project, its piece made a 3-pole one (it
 /// follows).
 #[test]
 fn a_part_of_his_own_drawn_otherwise_says_what_follows() {
@@ -2787,10 +2787,11 @@ fn a_part_of_his_own_drawn_otherwise_says_what_follows() {
             serde_json::to_value(&c.cp_pattern).unwrap(),
         )
     };
-    for (case, unwired, renamed) in [
-        ("wired on pins it has", false, false),
-        ("unwired", true, false),
-        ("wired on pins it lacks", false, true),
+    for (case, unwired, renamed, refused) in [
+        ("wired on pins it has", false, false, false),
+        ("unwired", true, false, false),
+        ("its pins named anew", false, true, false),
+        ("wired on pins it lacks", false, true, true),
     ] {
         let (mut s, breaker) = own_project();
         if unwired {
@@ -2821,10 +2822,21 @@ fn a_part_of_his_own_drawn_otherwise_says_what_follows() {
                     cp["designation"] = json!(format!("L{}", i + 1));
                 }
             }
+            if refused {
+                // Other pins, at indices of their own.
+                for cp in d["cp_pattern"].as_array_mut().expect("pins") {
+                    cp["idx"] = json!(cp["idx"].as_u64().expect("an index") + 20);
+                }
+                for i in (d["function_template"].as_array_mut().expect("pieces").iter_mut())
+                    .flat_map(|t| t["cps"].as_array_mut().expect("its pins"))
+                {
+                    *i = json!(i.as_u64().expect("an index") + 20);
+                }
+            }
         });
         match s.update_from_documents(std::slice::from_ref(&doc), &[]) {
             Ok(plan) => {
-                assert!(!renamed, "{case}: refused before anything is written");
+                assert!(!refused, "{case}: refused before anything is written");
                 assert!(
                     plan.drawn.iter().all(|(_, c)| c.anew) && !plan.drawn.is_empty(),
                     "{case}: {:?}",
@@ -2839,7 +2851,7 @@ fn a_part_of_his_own_drawn_otherwise_says_what_follows() {
             }
             Err(ew_api::ApiError::Cmd(e)) => {
                 let mut a = Audit::new("Update library", case);
-                a.says("refused", renamed, e.to_string());
+                a.says("refused", refused, e.to_string());
                 audits.push(a);
             }
             Err(e) => panic!("{case}: {e}"),

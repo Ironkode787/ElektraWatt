@@ -401,6 +401,17 @@ fn same_pin<'a>(old: &'a Part, new: &'a Part) -> impl Fn(&Pin, &Pin) -> bool + '
     }
 }
 
+/// Whether `new` is another version of the copy `old`: forked from its item, or of its maker and number.
+pub fn is_version_of(old: &LibCopy<Part>, new: &Part) -> bool {
+    let key = |r: &LibRef| r.extra.get("key").and_then(|k| k.as_str()).map(str::to_owned);
+    let (a, b) = (&old.item.manufacturer, &new.manufacturer);
+    new.meta
+        .fork_of()
+        .is_some_and(|f| f.library == old.library_id.as_uuid() && f.item == old.item_id.as_uuid())
+        || old.item.part_number == new.part_number
+            && (same_item(a, b) || key(a).is_some() && key(a) == key(b))
+}
+
 /// The piece of `new` each piece of its older version `old` is now (rules 3 and 10): a function follows its piece by
 /// it.
 pub fn pairs(old: &Part, new: &Part, defs: Defs<'_>) -> Vec<Option<usize>> {

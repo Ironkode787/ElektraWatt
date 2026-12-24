@@ -97,7 +97,7 @@ pub use module_pin_binding::ModulePinBinding;
 pub use online_numbering::OnlineNumbering;
 pub use own_values::OwnValues;
 pub use page_slots::PageSlots;
-pub use part_functions::{PartFunctions, drawing_symbol, entry_for};
+pub use part_functions::{PartFunctions, drawing_symbol, entry_after};
 pub use part_numbers::PartNumbers;
 pub use part_placements::PartPlacements;
 pub use plc_aspects::PlcAspects;

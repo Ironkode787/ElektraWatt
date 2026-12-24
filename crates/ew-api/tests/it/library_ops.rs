@@ -1012,10 +1012,11 @@ fn the_update_plan_says_each_changed_member_by_its_declared_word() {
     }
 }
 
-/// A supply that lost a pin, or whose kept pins changed their places, has no determined place for a renamed pin:
-/// the update is refused as before, naming the pin and its wire.
+/// A pin of a part is its index, whatever it is named (doc 14 §5.2.3 rule 10): a supply whose pins were renamed while two
+/// others changed places keeps every wire; one that lost a pin is refused, naming that pin and its wire, not the
+/// renamed ones.
 #[test]
-fn an_update_that_loses_or_reorders_pins_refuses_a_renamed_one() {
+fn an_update_refuses_the_pin_that_goes_and_not_a_renamed_one() {
     let (mut s, current) = sample_with_the_old_supply();
     let lost = {
         let mut v = current.clone();
@@ -1033,19 +1034,20 @@ fn an_update_that_loses_or_reorders_pins_refuses_a_renamed_one() {
         pattern[2]["designation"] = n;
         v
     };
-    for new in [lost, reordered] {
-        let e = s
-            .preview(&AnyCommand {
-                name: "library.update".into(),
-                params: json!({"copies": [rehashed(new)]}),
-            })
-            .unwrap_err();
-        let CmdError::Rejected { text, .. } = &e else {
-            panic!("{e:?}")
-        };
-        let reason = text.english();
-        assert!(reason.contains("-101G1:+: wire 101."), "{reason}");
-    }
+    let mut preview = |new: Value| {
+        s.preview(&AnyCommand {
+            name: "library.update".into(),
+            params: json!({"copies": [rehashed(new)]}),
+        })
+    };
+    preview(reordered).expect("every pin is there");
+    let e = preview(lost).unwrap_err();
+    let CmdError::Rejected { text, .. } = &e else {
+        panic!("{e:?}")
+    };
+    let reason = text.english();
+    assert!(reason.contains("-101G1:-: wire 101."), "{reason}");
+    assert!(!reason.contains("-101G1:+"), "{reason}");
 }
 
 /// `library.update`'s other refusals: a copy the project does not hold, a downgrade, a mapping for no copy.
