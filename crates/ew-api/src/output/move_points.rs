@@ -9,11 +9,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_commands::{DrawnPages, Made, MarkPlaces, PointPlaces, Worse, with_marks_turned};
-use ew_derive::{PageOrder, PageRef, Q};
-use ew_drafting::{DraftPage, Mark, MarkAt, MarkId, Moved, MovedPoint, PartId, Stood, WireId};
+use ew_derive::{PageOrder, PageRef};
+use ew_drafting::{Mark, MarkAt, MarkId, Moved, MovedPoint, PartId, Stood, WireId};
 use ew_ids::Id;
 use ew_model::{Model, Op};
-use ew_schema::{Connection, ConnectionKind, Page, Representation};
+use ew_schema::{Page, Representation};
 use ew_units::Angle2;
 
 use super::WindowTexts;
@@ -84,24 +84,14 @@ impl DrawnPages for MovedPages {
 
     fn worse(&self, base: &Model, candidate: &Model, ops: &[Op], pages: &BTreeSet<Id<Page>>) -> Vec<Worse> {
         let (before, after) = self.pages.both(base, candidate, ops);
-        let was = |page: Id<Page>| before.pages().get(page).and_then(|_| drawn_draft(&before, page));
-        let named: BTreeSet<WireId> = (pages.iter())
-            .filter_map(|p| was(*p))
-            .flat_map(|p| crossed(&p).into_iter().map(|(_, w)| w).collect::<Vec<_>>())
-            .collect();
         (after.get::<PageOrder>(()).entries.iter())
             .filter_map(|e| match e.page {
                 PageRef::Drawn(page) if pages.contains(&page) => Some(page),
                 _ => None,
             })
             .filter_map(|page| {
-                let now = drawn_draft(&after, page)?;
-                let worse = Worse {
-                    page,
-                    faults: page_faults(&after, page).saturating_sub(page_faults(&before, page)),
-                    unmarked: unmarked(&before, &after, &named, &was(page).unwrap_or_default(), &now),
-                };
-                (worse.faults > 0 || worse.unmarked > 0).then_some(worse)
+                let faults = page_faults(&after, page).saturating_sub(page_faults(&before, page));
+                (faults > 0).then_some(Worse { page, faults })
             })
             .collect()
     }
@@ -139,40 +129,4 @@ fn marked(ticks: Ticks, m: &MarkPlaces, ways: [Option<Mark>; 2]) -> Vec<Mark> {
             mark
         })
         .collect()
-}
-
-/// Each mark of `page` (a cable's mark or a person's wire annotation, not a wire's own marker) with each wire that
-/// crosses it.
-fn crossed(page: &DraftPage) -> BTreeSet<(MarkId, WireId)> {
-    (page.marks.iter())
-        .filter(|m| matches!(m.follow.as_ref().map(|f| f.at), Some(MarkAt::Point(_))))
-        .filter_map(|m| Some((m.id, ew_drafting::marks::anchors(page, m)?)))
-        .flat_map(|(m, a)| a.crossings.into_keys().map(move |w| (m, w)))
-        .collect()
-}
-
-/// How many wires of the page `now` no longer cross a mark that names them: those that a mark still lists and that
-/// crossed it on the page before (`was`), those that crossed a mark before the move (`named`) and now cross none, and
-/// the new cores or bus lines on a cable that no mark names.
-fn unmarked(before: &Q, after: &Q, named: &BTreeSet<WireId>, was: &DraftPage, now: &DraftPage) -> usize {
-    let (then, still) = (crossed(was), crossed(now));
-    let left = (now.marks.iter())
-        .filter(|m| matches!(m.follow.as_ref().map(|f| f.at), Some(MarkAt::Point(_))))
-        .flat_map(|m| m.wires.iter().map(|w| (m.id, *w)))
-        .filter(|x| then.contains(x) && !still.contains(x))
-        .map(|(_, w)| w);
-    let names: BTreeSet<WireId> = still.iter().map(|(_, w)| *w).collect();
-    let bare = (now.wires.iter().map(|w| w.id)).filter(|w| {
-        if names.contains(w) {
-            return false;
-        }
-        let id = Id::<Connection>::from_uuid(w.0);
-        let core = (after.connections().get(id)).is_some_and(|c| match &c.kind {
-            ConnectionKind::Core(_) => true,
-            ConnectionKind::Bus(line) => line.cable.is_some(),
-            _ => false,
-        });
-        named.contains(w) || (core && before.connections().get(id).is_none())
-    });
-    left.chain(bare).collect::<BTreeSet<WireId>>().len()
 }

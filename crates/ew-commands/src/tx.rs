@@ -266,10 +266,9 @@ pub struct TxBuilder<'a> {
     moved_pages: BTreeSet<Id<Page>>,
     /// The interruption points those moves made, in the planner's order ([`TxBuilder::may_stand`]).
     points: Vec<PointPlaces>,
-    /// The connections the moves to another page took there or cut ([`TxBuilder::wire_moved`]).
-    moved_wires: BTreeSet<Id<Connection>>,
-    /// The wire annotations a move took to another page ([`TxBuilder::annotation_moved`]).
-    moved_annotations: BTreeSet<Id<ew_schema::PageItem>>,
+    /// The connections reported by moves and pastes ([`TxBuilder::wire_moved`]), with the displacement of a wire whose
+    /// two ends moved together (`None` when pulled along, cut or pasted).
+    moved_wires: BTreeMap<Id<Connection>, Option<ew_units::Pt2>>,
 }
 
 impl std::fmt::Debug for TxBuilder<'_> {
@@ -300,8 +299,7 @@ impl<'a> TxBuilder<'a> {
             texts_anew: BTreeSet::new(),
             moved_pages: BTreeSet::new(),
             points: Vec::new(),
-            moved_wires: BTreeSet::new(),
-            moved_annotations: BTreeSet::new(),
+            moved_wires: BTreeMap::new(),
         }
     }
 
@@ -321,30 +319,32 @@ impl<'a> TxBuilder<'a> {
         self.points.push(point);
     }
 
+    /// Whether `wire` has an interruption point waiting for [`crate::commands::move_keep::settle`].
+    pub(crate) fn has_pending_point(&self, wire: Id<Connection>) -> bool {
+        self.points.iter().any(|p| p.wire == wire)
+    }
+
     /// Takes the points of [`Self::may_stand`].
     pub(crate) fn take_points(&mut self) -> Vec<PointPlaces> {
         std::mem::take(&mut self.points)
     }
 
-    /// Says that a move took `wire` to another page, or is one of the two pieces it cut a wire into.
-    pub(crate) fn wire_moved(&mut self, wire: Id<Connection>) {
-        self.moved_wires.insert(wire);
+    /// Reports a wire written by a move or a paste (doc 06 §3.6 "What goes with what moves"): `by` is the displacement
+    /// of a wire whose two ends moved together, `None` when pulled along, cut or pasted.
+    pub(crate) fn wire_moved(&mut self, wire: Id<Connection>, by: Option<ew_units::Pt2>) {
+        self.moved_wires
+            .entry(wire)
+            .and_modify(|prev| {
+                if *prev != by {
+                    *prev = None;
+                }
+            })
+            .or_insert(by);
     }
 
     /// Takes the connections of [`Self::wire_moved`].
-    pub(crate) fn take_moved_wires(&mut self) -> BTreeSet<Id<Connection>> {
+    pub(crate) fn take_moved_wires(&mut self) -> BTreeMap<Id<Connection>, Option<ew_units::Pt2>> {
         std::mem::take(&mut self.moved_wires)
-    }
-
-    /// Says that a move took the wire annotation `item` to another page, so it chooses its place on the drawn page
-    /// (doc 06a §6.1).
-    pub(crate) fn annotation_moved(&mut self, item: Id<ew_schema::PageItem>) {
-        self.moved_annotations.insert(item);
-    }
-
-    /// Takes the wire annotations of [`Self::annotation_moved`].
-    pub(crate) fn take_moved_annotations(&mut self) -> BTreeSet<Id<ew_schema::PageItem>> {
-        std::mem::take(&mut self.moved_annotations)
     }
 
     /// Records that the transaction read the whole project: what a page prints follows from records of every kind.

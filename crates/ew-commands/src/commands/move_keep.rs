@@ -24,7 +24,7 @@ use serde_json::Value;
 use super::move_places::{Around, CutWire, Place};
 use crate::error::CmdError;
 use crate::geometry::{end_point, nearest_grid_point, on_grid, rep_cps};
-use crate::kept::{DrawnPages, Made, MarkPlaces, PointPlaces, Worse};
+use crate::kept::{DrawnPages, Made, MarkPlaces, PointPlaces};
 use crate::normalise::Normaliser as _;
 use crate::proxy::UuidS;
 use crate::tx::TxBuilder;
@@ -483,16 +483,16 @@ pub(crate) fn settle(
     Ok(())
 }
 
-/// What the person is told of a page a move left worse than it was (doc 06a §6.1 rules 1 and 7), `tx` the project after
-/// the move.
-pub(crate) fn said(tx: &TxBuilder<'_>, worse: &Worse) -> Vec<Text> {
-    let page = crate::words::folio(tx, worse.page).unwrap_or_default();
-    let faults = match worse.faults {
+/// What the person is told of a page a move left worse than it was (doc 06a §6.1 rules 1 and 7, doc 06 §3.6), `tx`
+/// the project after the move.
+pub(crate) fn said(tx: &TxBuilder<'_>, page: Id<Page>, faults: usize, unmarked: usize) -> Vec<Text> {
+    let page = crate::words::folio(tx, page).unwrap_or_default();
+    let faults = match faults {
         0 => None,
         1 => Some(text!("notice-move-new-fault", page.clone())),
         n => Some(text!("notice-move-new-faults", page.clone(), n.to_string())),
     };
-    let unmarked = match worse.unmarked {
+    let unmarked = match unmarked {
         0 => None,
         1 => Some(text!("notice-move-mark-lost", page)),
         n => Some(text!("notice-move-marks-lost", page, n.to_string())),
@@ -612,8 +612,8 @@ fn cut(
         computed: false,
         extra: Extra::new(),
     })?;
-    tx.wire_moved(id);
-    tx.wire_moved(joined);
+    tx.wire_moved(id, None);
+    tx.wire_moved(joined, None);
     // A junction that moved keeps its wire order with the new wire in the cut one's place.
     if let Endpoint::Junction(j) = &k.moving {
         tx.update::<Junction>(*j, |j| {

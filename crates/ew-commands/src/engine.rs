@@ -26,7 +26,7 @@
 //! because no prevent rule exists yet. `ew-checks` plugs in later: its hook builds the tracked query context
 //! of `ew-derive` from the candidate and evaluates the project's prevent rules in its strictness (ADR-0009).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use ew_ids::{Id, IdSource};
@@ -463,7 +463,7 @@ impl Engine {
         let mut tx = TxBuilder::new(base, &mut *self.ids);
         tx.set_source(meta.name);
         let mut outcome = cmd.run(&mut tx)?;
-        let marks = crate::commands::cable_mark::follow_moves(&mut tx)?;
+        let (marks, moved_wires) = crate::commands::cable_mark::follow_moves(&mut tx)?;
         let drawn = (self.drawn.as_ref()).filter(|_| !tx.moved_pages().is_empty());
         if let Some(drawn) = drawn {
             tx.read_everything();
@@ -514,14 +514,42 @@ impl Engine {
             }
             outcome.notices.extend(held.notice);
         }
+        let mut faults: BTreeMap<Id<Page>, usize> = BTreeMap::new();
         if let Some(drawn) = drawn {
-            let worse = drawn.worse(base, &candidate, &ops, &moved_pages);
+            for w in drawn.worse(base, &candidate, &ops, &moved_pages) {
+                if w.faults > 0 {
+                    faults.insert(w.page, w.faults);
+                }
+            }
+        }
+        let unmarked = if moved_wires.is_empty() {
+            BTreeMap::new()
+        } else {
+            crate::commands::cable_mark::unmarked(base, &candidate, &moved_wires)
+        };
+        if !faults.is_empty() || !unmarked.is_empty() {
             let view = TxBuilder::new(&candidate, &mut *self.ids);
-            (outcome.notices).extend(
-                worse
-                    .iter()
-                    .flat_map(|w| crate::commands::move_keep::said(&view, w)),
-            );
+            let q = ew_derive::Q::new(&candidate);
+            let ordered: Vec<Id<Page>> = q
+                .get::<ew_derive::PageOrder>(())
+                .entries
+                .iter()
+                .filter_map(|e| match e.page {
+                    ew_derive::PageRef::Drawn(page)
+                        if faults.contains_key(&page) || unmarked.contains_key(&page) =>
+                    {
+                        Some(page)
+                    }
+                    _ => None,
+                })
+                .collect();
+            for page in ordered {
+                let f = faults.get(&page).copied().unwrap_or(0);
+                let u = unmarked.get(&page).copied().unwrap_or(0);
+                outcome
+                    .notices
+                    .extend(crate::commands::move_keep::said(&view, page, f, u));
+            }
         }
         for asset in &assets {
             candidate.put_asset(asset.clone());

@@ -669,13 +669,12 @@ impl DrawnPages for Third {
         vec![Worse {
             page: PAGE_102,
             faults: 2,
-            unmarked: 1,
         }]
     }
 }
 
 /// Doc 06a §6.1 rules 6 and 7: a judge of the drawn pages sets the points and their wires elsewhere in the move's own
-/// transaction, one undo step, and what it finds worse is said, a wire off its mark by a sentence of its own.
+/// transaction, one undo step, and what it finds worse is said.
 #[test]
 fn a_judge_of_the_drawn_pages_sets_the_points_in_the_moves_own_step() {
     let wire = (
@@ -704,12 +703,8 @@ fn a_judge_of_the_drawn_pages_sets_the_points_in_the_moves_own_step() {
         );
     }
     let said: Vec<String> = r.outcome.notices.iter().map(|n| n.english()).collect();
-    for line in [
-        "page 102 gets 2 new faults in what it draws; Check project names them",
-        "1 wire on page 102 no longer crosses a mark that names it: lead it across its mark, or draw a mark across it",
-    ] {
-        assert!(said.iter().any(|n| n == line), "{line}: {said:?}");
-    }
+    let line = "page 102 gets 2 new faults in what it draws; Check project names them";
+    assert!(said.iter().any(|n| n == line), "{line}: {said:?}");
     e.undo(&Origin::Gui).expect("one step");
     assert!(ips(&e).is_empty());
     assert!(wire_between(&e, &Endpoint::Cp(FNS[0], 0), &Endpoint::Cp(FNS[1], 0)).is_some());

@@ -151,18 +151,28 @@ pub(crate) fn cable_of(tx: &TxBuilder<'_>, kind: &ConnectionKind) -> Option<Id<D
 }
 
 /// Whether `m` is a cable's mark: every connection it lists is a core or a bus line of one cable
-/// (`ew_derive::cable_mark`).
-pub(crate) fn is_cable_mark(tx: &TxBuilder<'_>, m: &WireMarker) -> bool {
-    let mut cable = None;
+/// (`ew_derive::cable_mark`), reading each connection's cable from `cable`.
+pub(crate) fn is_cable_mark_by<K: Eq>(
+    m: &WireMarker,
+    mut cable: impl FnMut(Id<Connection>) -> Option<K>,
+) -> bool {
+    let mut of: Option<K> = None;
     for c in &m.connections {
-        let Some(of) = tx.get::<Connection>(*c).and_then(|c| cable_of(tx, &c.kind)) else {
+        let Some(k) = cable(*c) else {
             return false;
         };
-        if *cable.get_or_insert(of) != of {
-            return false;
+        match &of {
+            Some(prev) if *prev != k => return false,
+            None => of = Some(k),
+            _ => {}
         }
     }
-    cable.is_some()
+    of.is_some()
+}
+
+/// Whether `m` is a cable's mark on `tx` (`ew_derive::cable_mark`).
+pub(crate) fn is_cable_mark(tx: &TxBuilder<'_>, m: &WireMarker) -> bool {
+    is_cable_mark_by(m, |c| tx.get::<Connection>(c).and_then(|c| cable_of(tx, &c.kind)))
 }
 
 /// Whether a wire marker `m` (which is no cable's mark, `cable_mark == false`) is a person's wire annotation that goes
@@ -175,46 +185,66 @@ pub fn annotation_follows(
     !cable_mark && !m.connections.is_empty() && m.connections.iter().all(|c| moves(*c))
 }
 
-/// Updates wire markers for the connections `wires` that moved whole to page `to` by `delta`:
-/// - a person's wire annotation all of whose wires now lie on `to` ([`annotation_follows`]) moves to `to` by `delta`
-///   and joins [`TxBuilder::annotation_moved`] to choose its place on the drawn page;
-/// - every other marker on an old page (a cable's mark, or a partial annotation) lets go of `wires`
-///   ([`TxBuilder::unlink_markers`]), and each moved wire joins [`TxBuilder::wire_moved`] so its cable's mark follows
-///   it ([`follow_moves`]).
-pub(crate) fn follow_moved_wires(
-    tx: &mut TxBuilder<'_>,
-    wires: &[Id<Connection>],
-    to: Id<Page>,
-    delta: Pt2,
-) -> Result<(), CmdError> {
-    let mut markers: BTreeSet<Id<PageItem>> = BTreeSet::new();
-    for &cid in wires {
-        markers.extend(tx.markers_of_connection(cid));
+/// Whether routed connection `c` crosses the line of wire marker `m`.
+fn crosses(c: &Connection, m: &WireMarker) -> bool {
+    c.route.len() >= 2 && ew_drafting::marks::crossing(&c.route, m.at, m.angle != Angle2(90_000)).is_some()
+}
+
+/// The nearest place to `from` where a mark's line crosses every routed connection in `routes` (preferring
+/// `prefer_horizontal` on ties); `None` when no horizontal or vertical line crosses all of them.
+fn nearest_place_crossing_all(
+    routes: &[(Id<Connection>, Vec<Pt2>)],
+    from: Pt2,
+    prefer_horizontal: bool,
+) -> Option<(Pt2, Angle2)> {
+    if routes.is_empty() || routes.iter().any(|(_, pts)| pts.len() < 2) {
+        return None;
     }
-    for id in markers {
-        let Some(item) = tx.get::<PageItem>(id).filter(|i| i.page != to) else {
-            continue;
-        };
-        let PageItemKind::WireMarker(m) = &item.kind else {
-            continue;
-        };
-        if annotation_follows(m, is_cable_mark(tx, m), |c| {
-            tx.get::<Connection>(c).is_some_and(|c| c.page == Some(to))
-        }) {
-            tx.update::<PageItem>(id, |item| {
-                item.page = to;
-                if let Some(moved) = crate::commands::items::translate_item(item, delta) {
-                    *item = moved;
+    let mut best: Option<((i128, bool), Pt2, Angle2)> = None;
+    for horizontal in [true, false] {
+        let own = segments(routes, horizontal);
+        let mut ends: Vec<i64> = own.iter().flat_map(|s| [s.2, s.3]).collect();
+        ends.sort_unstable();
+        ends.dedup();
+        let angle = if horizontal { Angle2::ZERO } else { Angle2(90_000) };
+        let target_along = if horizontal { from.y.0 } else { from.x.0 };
+        for w in ends.windows(2) {
+            let (lo, hi) = (w[0], w[1]);
+            let mut crossed: Vec<(i64, Id<Connection>)> = Vec::new();
+            for (id, across, seg_lo, seg_hi) in &own {
+                if *seg_lo <= lo && hi <= *seg_hi && !crossed.iter().any(|(_, c)| c == id) {
+                    crossed.push((*across, *id));
                 }
-            })?;
-            tx.annotation_moved(id);
+            }
+            if crossed.len() != routes.len() {
+                continue;
+            }
+            crossed.sort();
+            let first = crossed.first().map_or(0, |c| c.0);
+            let last = crossed.last().map_or(0, |c| c.0);
+            let centre = first + (last - first) / 2;
+            let margin = ((hi - lo) / 2).min(APART);
+            let along = target_along.clamp(lo + margin, hi - margin);
+            let at = if horizontal {
+                Pt2::new(Nm(centre), Nm(along))
+            } else {
+                Pt2::new(Nm(along), Nm(centre))
+            };
+            if !routes
+                .iter()
+                .all(|(_, pts)| ew_drafting::marks::crossing(pts, at, horizontal).is_some())
+            {
+                continue;
+            }
+            let dist = (i128::from(at.x.0) - i128::from(from.x.0)).abs()
+                + (i128::from(at.y.0) - i128::from(from.y.0)).abs();
+            let key = (dist, horizontal != prefer_horizontal);
+            if best.is_none_or(|(b, _, _)| key < b) {
+                best = Some((key, at, angle));
+            }
         }
     }
-    for &cid in wires {
-        tx.wire_moved(cid);
-        tx.unlink_markers(cid, None, Some(to));
-    }
-    Ok(())
+    best.map(|(_, at, angle)| (at, angle))
 }
 
 /// The places a moved wire annotation `id` may take on its page (keeping its listed connections in the person's own
@@ -279,31 +309,245 @@ fn annotation_places(tx: &mut TxBuilder<'_>, id: Id<PageItem>) -> Result<Option<
     }))
 }
 
-/// The marks follow the cores and annotations the moves of the transaction took to another page or cut
-/// ([`TxBuilder::wire_moved`], [`TxBuilder::annotation_moved`]): on the page where it is now each core is named by a
-/// mark of its cable ([`mark_cores`]), and each moved wire annotation gets its places ([`annotation_places`]). The
-/// marks made or moved, each with the places it may take.
-pub(crate) fn follow_moves(tx: &mut TxBuilder<'_>) -> Result<Vec<MarkPlaces>, CmdError> {
-    let mut moved: BTreeMap<Id<Device>, Vec<Id<Connection>>> = BTreeMap::new();
-    for id in tx.take_moved_wires() {
-        let Some(c) = tx.get::<Connection>(id) else {
+/// Updates every wire annotation and cable mark affected by the transaction's reported wires
+/// ([`TxBuilder::wire_moved`], doc 06 §3.6 "What goes with what moves", rules 1 to 4):
+///
+/// 1. On the same page, when all listed wires moved whole by one displacement, the mark moves with them by that
+///    displacement (once; not again if the command already moved it).
+/// 2. On the same page otherwise, it stands where it is while still crossing every listed wire it crossed before, else
+///    moves to the nearest place crossing all of them, else stays.
+/// 3. To another page, a wire annotation moves when all its wires move to that page; any other mark stays and drops the
+///    wires that left (going when left empty).
+/// 4. Every reported core or cabled bus line that its cable mark no longer crosses (unless waiting on an interruption
+///    point to settle) leaves that mark and gets a mark of its cable through [`mark_cores`].
+///
+/// Returns the marks with candidate places for [`crate::commands::move_keep::settle`] and the set of reported wires.
+pub(crate) fn follow_moves(
+    tx: &mut TxBuilder<'_>,
+) -> Result<(Vec<MarkPlaces>, BTreeSet<Id<Connection>>), CmdError> {
+    let moved = tx.take_moved_wires();
+    if moved.is_empty() {
+        return Ok((Vec::new(), BTreeSet::new()));
+    }
+    let before_conn = |tx: &TxBuilder<'_>, cid: Id<Connection>| {
+        tx.base_row(&(ew_schema::Kind::Connection, cid.cast()))
+            .and_then(|r| r.get::<Connection>().cloned())
+    };
+    let before_item = |tx: &TxBuilder<'_>, id: Id<PageItem>| {
+        tx.base_row(&(ew_schema::Kind::PageItem, id.cast()))
+            .and_then(|r| r.get::<PageItem>().cloned())
+    };
+    let mut marks: BTreeSet<Id<PageItem>> = BTreeSet::new();
+    for &cid in moved.keys() {
+        marks.extend(tx.markers_of_connection(cid));
+    }
+    let mut made = Vec::new();
+    for id in marks {
+        let Some(item) = tx.get::<PageItem>(id) else {
+            continue;
+        };
+        let PageItemKind::WireMarker(m) = &item.kind else {
+            continue;
+        };
+        let cable_mark = is_cable_mark(tx, m);
+        let Some(was_item) = before_item(tx, id) else {
+            // Newly inserted wire annotation (from Cut & Paste): settle its place on its page.
+            if !cable_mark && let Some(places) = annotation_places(tx, id)? {
+                made.push(places);
+            }
+            continue;
+        };
+        let PageItemKind::WireMarker(was_m) = &was_item.kind else {
+            continue;
+        };
+        let old_page = was_item.page;
+        let mut left_page: Vec<(Id<Connection>, Id<Page>)> = Vec::new();
+        let mut stayed_page: Vec<Id<Connection>> = Vec::new();
+        for &cid in &m.connections {
+            match tx.get::<Connection>(cid).and_then(|c| c.page) {
+                Some(p) if p != old_page => left_page.push((cid, p)),
+                Some(_) => stayed_page.push(cid),
+                None => {}
+            }
+        }
+        // Rule 3: at least one listed wire moved to another page.
+        if !left_page.is_empty() {
+            let single_target = (stayed_page.is_empty() && left_page.len() == m.connections.len())
+                .then(|| left_page[0].1)
+                .filter(|to| left_page.iter().all(|(_, p)| p == to));
+            if let Some(to) = single_target
+                && annotation_follows(m, cable_mark, |_| true)
+            {
+                let common_delta = m
+                    .connections
+                    .first()
+                    .and_then(|c| moved.get(c).copied().flatten())
+                    .filter(|d| m.connections.iter().all(|c| moved.get(c) == Some(&Some(*d))));
+                tx.update::<PageItem>(id, |item| {
+                    item.page = to;
+                    if let Some(d) = common_delta
+                        && let Some(t) = crate::commands::items::translate_item(item, d)
+                    {
+                        *item = t;
+                    }
+                })?;
+                if let Some(places) = annotation_places(tx, id)? {
+                    made.push(places);
+                }
+            } else if stayed_page.is_empty() {
+                tx.delete_many(&[(ew_schema::Kind::PageItem, id.cast())])?;
+            } else {
+                let gone: BTreeSet<Id<Connection>> = left_page.iter().map(|(c, _)| *c).collect();
+                tx.update::<PageItem>(id, |item| {
+                    if let PageItemKind::WireMarker(m) = &mut item.kind {
+                        m.connections.retain(|c| !gone.contains(c));
+                    }
+                })?;
+            }
+            continue;
+        }
+        // Rule 1: on the same page, all listed wires moved whole by one displacement.
+        let common_delta = (!m.connections.is_empty())
+            .then(|| {
+                m.connections
+                    .first()
+                    .and_then(|c| moved.get(c).copied().flatten())
+            })
+            .flatten()
+            .filter(|d| m.connections.iter().all(|c| moved.get(c) == Some(&Some(*d))));
+        if let Some(delta) = common_delta {
+            if delta != Pt2::ORIGIN && m.at == was_m.at {
+                tx.update::<PageItem>(id, |item| {
+                    if let Some(t) = crate::commands::items::translate_item(item, delta) {
+                        *item = t;
+                    }
+                })?;
+            }
+            continue;
+        }
+        // Rule 2: on the same page otherwise, stand where it is while crossing all wires it crossed before, else
+        // go to the nearest place crossing all of them, else stay.
+        let was_crossed: Vec<Id<Connection>> = was_m
+            .connections
+            .iter()
+            .copied()
+            .filter(|c| {
+                before_conn(tx, *c).is_some_and(|bc| bc.page == Some(old_page) && crosses(&bc, was_m))
+                    && tx
+                        .get::<Connection>(*c)
+                        .is_some_and(|nc| nc.page == Some(old_page))
+            })
+            .collect();
+        if was_crossed.is_empty() {
+            continue;
+        }
+        let still_all = was_crossed
+            .iter()
+            .all(|c| tx.get::<Connection>(*c).is_some_and(|nc| crosses(&nc, m)));
+        if !still_all {
+            let routes: Vec<(Id<Connection>, Vec<Pt2>)> = was_crossed
+                .iter()
+                .filter_map(|c| Some((*c, tx.get::<Connection>(*c)?.route.clone())))
+                .collect();
+            if let Some((at, angle)) = nearest_place_crossing_all(&routes, m.at, m.angle != Angle2(90_000)) {
+                tx.update::<PageItem>(id, |item| {
+                    if let PageItemKind::WireMarker(m) = &mut item.kind {
+                        (m.at, m.angle) = (at, angle);
+                    }
+                })?;
+            }
+        }
+    }
+    // Rule 4: a core or cabled bus line that its cable mark no longer crosses leaves that mark and gets a mark of its
+    // cable (`mark_cores`).
+    let mut by_cable: BTreeMap<Id<Device>, Vec<Id<Connection>>> = BTreeMap::new();
+    for &cid in moved.keys() {
+        let Some(c) = tx.get::<Connection>(cid) else {
             continue;
         };
         let Some(cable) = cable_of(tx, &c.kind) else {
             continue;
         };
-        moved.entry(cable).or_default().push(id);
+        if !tx.has_pending_point(cid) && c.route.len() >= 2 {
+            for mid in tx.markers_of_connection(cid) {
+                let Some(item) = tx.get::<PageItem>(mid) else {
+                    continue;
+                };
+                let PageItemKind::WireMarker(m) = &item.kind else {
+                    continue;
+                };
+                if Some(item.page) == c.page && is_cable_mark(tx, m) && !crosses(&c, m) {
+                    if m.connections.iter().all(|x| *x == cid) {
+                        tx.delete_many(&[(ew_schema::Kind::PageItem, mid.cast())])?;
+                    } else {
+                        tx.update::<PageItem>(mid, |item| {
+                            if let PageItemKind::WireMarker(m) = &mut item.kind {
+                                m.connections.retain(|x| *x != cid);
+                            }
+                        })?;
+                    }
+                }
+            }
+        }
+        by_cable.entry(cable).or_default().push(cid);
     }
-    let mut made = Vec::new();
-    for (cable, wires) in moved {
+    for (cable, wires) in by_cable {
         made.extend(mark_cores(tx, cable, &wires)?);
     }
-    for id in tx.take_moved_annotations() {
-        if let Some(places) = annotation_places(tx, id)? {
-            made.push(places);
+    Ok((made, moved.into_keys().collect()))
+}
+
+/// Counts, by page, the reported wires (`moved`) that crossed a mark in `base` and cross none in `candidate`, and the
+/// newly introduced cores or cabled bus lines for which rule 4 found no mark (doc 06 §3.6 "What goes with what moves").
+pub(crate) fn unmarked(
+    base: &ew_model::Model,
+    candidate: &ew_model::Model,
+    moved: &BTreeSet<Id<Connection>>,
+) -> BTreeMap<Id<Page>, usize> {
+    let crossed_in = |model: &ew_model::Model, cid: Id<Connection>| -> bool {
+        let Some(c) = model.table::<Connection>().get(&cid) else {
+            return false;
+        };
+        let Some(page) = c.page else {
+            return false;
+        };
+        if c.route.len() < 2 {
+            return false;
+        }
+        model
+            .indexes()
+            .page_items_by_page()
+            .get(&page)
+            .filter_map(|id| model.table::<PageItem>().get(id))
+            .any(|item| {
+                item.kind
+                    .wire_marker()
+                    .is_some_and(|m| m.connections.contains(&cid) && crosses(c, m))
+            })
+    };
+    let mut counts: BTreeMap<Id<Page>, usize> = BTreeMap::new();
+    for &cid in moved {
+        let Some(c_now) = candidate.table::<Connection>().get(&cid) else {
+            continue;
+        };
+        let Some(page) = c_now.page else {
+            continue;
+        };
+        if crossed_in(candidate, cid) {
+            continue;
+        }
+        let was_crossed = crossed_in(base, cid);
+        let new_cabled = base.table::<Connection>().get(&cid).is_none()
+            && match &c_now.kind {
+                ConnectionKind::Core(_) => true,
+                ConnectionKind::Bus(line) => line.cable.is_some(),
+                _ => false,
+            };
+        if was_crossed || new_cabled {
+            *counts.entry(page).or_default() += 1;
         }
     }
-    Ok(made)
+    counts
 }
 
 /// The marks follow the connections `connections` whose kind this transaction set (`fields.set` and

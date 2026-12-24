@@ -1117,7 +1117,7 @@ impl MoveReps {
             Endpoint::Junction(j) => (junctions.get(j)).and_then(|(at, to)| Some((sub(*to, *at).ok()?, *at))),
             e => end_of(tx, e, page),
         };
-        let mut changed: Vec<Connection> = Vec::new();
+        let mut changed: Vec<(Connection, Option<Pt2>)> = Vec::new();
         for cid in connections {
             let c = tx.require::<Connection>(cid)?;
             let Some(page) = c.page else {
@@ -1129,6 +1129,8 @@ impl MoveReps {
             }
             let grid = tx.require::<Page>(page)?.grid;
             let mut next = (*c).clone();
+            let step_delta = Pt2::new(Nm(steps_nm(grid, steps[0])), Nm(steps_nm(grid, steps[1])));
+            let by = (a.is_some() && b.is_some()).then_some(step_delta);
             let followed = match (a, b) {
                 (Some((da, pa)), Some((db, pb))) => {
                     step_route(&mut next.route, grid, steps, (da, pa), (db, pb))
@@ -1143,10 +1145,12 @@ impl MoveReps {
                     crate::words::wire(tx, cid)
                 ));
             }
-            changed.push(next);
+            changed.push((next, by));
         }
-        for c in changed {
+        for (c, by) in changed {
+            let cid = c.id;
             tx.put(c);
+            tx.wire_moved(cid, by);
         }
         for rep in moved {
             tx.put(rep);
@@ -1550,14 +1554,13 @@ impl MoveReps {
         let moves = |e: &Endpoint, page: Id<Page>| -> bool {
             drawn(e, page) || matches!(e, Endpoint::Junction(j) if plan.junctions.contains(j))
         };
-        let mut changed: Vec<Connection> = Vec::new();
-        let mut off_page: Vec<Id<Connection>> = Vec::new();
+        let mut changed: Vec<(Connection, Option<Pt2>)> = Vec::new();
         let mut at_junctions: BTreeSet<Id<Connection>> = BTreeSet::new();
         for j in &plan.junctions {
             at_junctions.extend(tx.connections_at(ew_model::EndpointKey::Junction(*j)));
         }
         for cid in connections.into_iter().chain(at_junctions) {
-            if plan.cuts(cid) || changed.iter().any(|c| c.id == cid) {
+            if plan.cuts(cid) || changed.iter().any(|(c, _)| c.id == cid) {
                 continue;
             }
             let c = tx.require::<Connection>(cid)?;
@@ -1574,7 +1577,6 @@ impl MoveReps {
                     return tx.reject(text!("refusal-rep-move-end-behind", crate::words::wire(tx, cid)));
                 }
                 next.page = Some(new_page);
-                off_page.push(cid);
             }
             // Each moved end follows its CP's own displacement, which can differ from `delta` by 1 nm (a CP's point is
             // its grid position's own number); a route with both ends moved translates by `delta` first.
@@ -1613,16 +1615,12 @@ impl MoveReps {
                     crate::words::wire(tx, cid)
                 ));
             }
-            changed.push(next);
+            changed.push((next, (a && b).then_some(self.delta)));
         }
-        for c in changed {
+        for (c, by) in changed {
+            let cid = c.id;
             tx.put(c);
-        }
-        // Wire markers whose connections leave the old page: a person's wire annotation all of whose wires move goes
-        // with them; any other marker on the old page lets go of the connections that left it (EW-INV-023), and cable
-        // marks follow their moved cores in `cable_mark::follow_moves`.
-        if let Some(new_page) = self.page {
-            super::cable_mark::follow_moved_wires(tx, &off_page, new_page, self.delta)?;
+            tx.wire_moved(cid, by);
         }
         let moved_ends: Vec<Endpoint> = (moved.iter())
             .flat_map(|r| crate::geometry::rep_cps(tx, r))

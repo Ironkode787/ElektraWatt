@@ -635,11 +635,11 @@ fn a_core_with_no_place_for_a_mark_is_said_and_named() {
         .filter(|t| t.key().starts_with("notice-move-mark"))
         .flat_map(|t| [t.english(), ew_api::catalogue().text_or_english(t, "nl-NL")])
         .collect();
+    // On page 104 `page.set_grid` already cleared every route before the move, and by doc 06 §3.6 a wire without a
+    // route is not asked; on page 104.1 rule 4 found no place for the two new unrouted cores.
     assert_eq!(
         said,
         [
-            "1 wire on page 104 no longer crosses a mark that names it: lead it across its mark, or draw a mark across it",
-            "1 draad op pagina 104 kruist geen markering meer die hem noemt: leid hem over zijn markering, of teken er een markering overheen",
             "2 wires on page 104.1 no longer cross a mark that names them: lead them across their mark, or draw a mark across them",
             "2 draden op pagina 104.1 kruisen geen markering meer die ze noemt: leid ze over hun markering, of teken er een markering overheen",
         ]
@@ -862,4 +862,378 @@ fn a_wire_annotation_follows_its_wires_and_says_when_some_leave() {
     );
     c.s.undo(&Origin::Gui).expect("one Undo");
     assert_eq!(["1", "2"].map(|f| draft(&c.s, f)), before);
+}
+
+/// Row 1: moving all symbols of a wire annotation's three wires on the same page (`steps` as drag / M+arrows, and
+/// `delta` as `rep.move`), with the annotation selected or not, carries the annotation by the same displacement once
+/// with nothing said; dragging the annotation alone leaves it where put, off its wires too, unsaid.
+#[test]
+fn same_page_move_carries_wire_annotation_with_its_wires() {
+    let (mut c, marker_id) = annotated_three_wires(6411);
+    let mid = Id::from_uuid(marker_id);
+    let at_of = |s: &Session| match &s.query().page_items().get(mid).expect("marker").kind {
+        ew_schema::PageItemKind::WireMarker(m) => m.at,
+        _ => panic!("wire marker"),
+    };
+    let all: Vec<String> = c
+        .buttons
+        .iter()
+        .chain(&c.terminals)
+        .map(|r| r.to_string())
+        .collect();
+    let before_at = at_of(&c.s);
+    let before_draft = draft(&c.s, "1");
+    // Unselected annotation, step move (drag / M + arrows).
+    let r = run_cmd(&mut c.s, "rep.move", json!({"reps": all, "steps": [12, 10]}));
+    assert_ne!(
+        at_of(&c.s),
+        before_at,
+        "unselected annotation moved with its wires"
+    );
+    assert_eq!(crossed(&c.s, "1").len(), 3, "still crosses all three wires");
+    assert!(
+        !r.outcome
+            .notices
+            .iter()
+            .any(|t| t.key().starts_with("notice-move-mark")),
+        "{:?}",
+        r.outcome.notices
+    );
+    // Selected annotation too: must move ONCE, not twice.
+    let mid_at = at_of(&c.s);
+    let r2 = run_cmd(
+        &mut c.s,
+        "rep.move",
+        json!({"reps": all, "items": [marker_id.to_string()], "steps": [6, 0]}),
+    );
+    assert_eq!(
+        crossed(&c.s, "1").len(),
+        3,
+        "selected annotation moved once with its wires"
+    );
+    assert_ne!(at_of(&c.s), mid_at);
+    assert!(
+        !r2.outcome
+            .notices
+            .iter()
+            .any(|t| t.key().starts_with("notice-move-mark")),
+        "{:?}",
+        r2.outcome.notices
+    );
+    // Delta move (`rep.move` without a page).
+    let r3 = run_cmd(&mut c.s, "rep.move", json!({"reps": all, "delta": [-STEP, 0]}));
+    assert_eq!(crossed(&c.s, "1").len(), 3, "delta move carries annotation");
+    assert!(
+        !r3.outcome
+            .notices
+            .iter()
+            .any(|t| t.key().starts_with("notice-move-mark")),
+        "{:?}",
+        r3.outcome.notices
+    );
+    c.s.undo(&Origin::Gui).expect("undo 3");
+    c.s.undo(&Origin::Gui).expect("undo 2");
+    c.s.undo(&Origin::Gui).expect("undo 1");
+    assert_eq!(draft(&c.s, "1"), before_draft);
+
+    // Dragging the annotation alone off its wires stays where put, unsaid.
+    let r4 = run_cmd(
+        &mut c.s,
+        "rep.move",
+        json!({"reps": [], "items": [marker_id.to_string()], "steps": [0, 30]}),
+    );
+    assert_eq!(crossed(&c.s, "1").len(), 0, "dragged alone off its wires");
+    assert!(
+        !r4.outcome
+            .notices
+            .iter()
+            .any(|t| t.key().starts_with("notice-move-mark")),
+        "dragging annotation alone says nothing: {:?}",
+        r4.outcome.notices
+    );
+}
+
+/// Row 2: moving the symbols of two of three annotated wires on the same page: A stays put while its line still
+/// crosses all three, moves to the nearest place crossing all three when one exists, else stays (naming all three)
+/// and says the lost-mark sentence in English and Dutch.
+#[test]
+fn same_page_partial_move_of_annotated_wires_moves_or_says_lost() {
+    let (mut c, marker_id) = annotated_three_wires(6412);
+    let mid = Id::from_uuid(marker_id);
+    let at_of = |s: &Session| match &s.query().page_items().get(mid).expect("marker").kind {
+        ew_schema::PageItemKind::WireMarker(m) => m.at,
+        _ => panic!("wire marker"),
+    };
+    let two: Vec<String> = [c.buttons[0], c.buttons[1], c.terminals[0], c.terminals[1]]
+        .iter()
+        .map(|r| r.to_string())
+        .collect();
+    let start_at = at_of(&c.s);
+
+    // 1. Small move where A still crosses all three: A does not move, nothing said.
+    let r = run_cmd(&mut c.s, "rep.move", json!({"reps": two, "steps": [0, 2]}));
+    assert_eq!(at_of(&c.s), start_at, "A does not move while crossing all three");
+    assert_eq!(crossed(&c.s, "1").len(), 3);
+    assert!(
+        !r.outcome
+            .notices
+            .iter()
+            .any(|t| t.key().starts_with("notice-move-mark")),
+        "{:?}",
+        r.outcome.notices
+    );
+    c.s.undo(&Origin::Gui).expect("undo");
+
+    // 2. Move past A while wires still share an overlap: A moves to nearest overlap crossing all three, nothing said.
+    let r = run_cmd(&mut c.s, "rep.move", json!({"reps": two, "steps": [0, 8]}));
+    assert_ne!(at_of(&c.s), start_at, "A moved to the shared overlap");
+    assert_eq!(crossed(&c.s, "1").len(), 3, "A crosses all three in the overlap");
+    assert!(
+        !r.outcome
+            .notices
+            .iter()
+            .any(|t| t.key().starts_with("notice-move-mark")),
+        "{:?}",
+        r.outcome.notices
+    );
+    c.s.undo(&Origin::Gui).expect("undo");
+
+    // 3. Move past wire 3 so no line crosses all three: A stays (naming all three) and says 2 wires lost their mark.
+    let before = draft(&c.s, "1");
+    let r = run_cmd(&mut c.s, "rep.move", json!({"reps": two, "steps": [0, 20]}));
+    assert_eq!(at_of(&c.s), start_at, "A stays where it was");
+    let listed = match &c.s.query().page_items().get(mid).expect("marker").kind {
+        ew_schema::PageItemKind::WireMarker(m) => m.connections.len(),
+        _ => panic!("wire marker"),
+    };
+    assert_eq!(listed, 3, "A still names all three wires");
+    assert_eq!(crossed(&c.s, "1").len(), 1, "only the unmoved wire crosses A");
+    let said: Vec<String> = r
+        .outcome
+        .notices
+        .iter()
+        .filter(|t| t.key().starts_with("notice-move-mark"))
+        .flat_map(|t| [t.english(), ew_api::catalogue().text_or_english(t, "nl-NL")])
+        .collect();
+    assert_eq!(
+        said,
+        [
+            "2 wires on page 1 no longer cross a mark that names them: lead them across their mark, or draw a mark across them",
+            "2 draden op pagina 1 kruisen geen markering meer die ze noemt: leid ze over hun markering, of teken er een markering overheen",
+        ]
+    );
+    c.s.undo(&Origin::Gui).expect("undo");
+    assert_eq!(draft(&c.s, "1"), before);
+}
+
+/// Row 3: moving the symbols at one end of annotated wires or cable cores on the same page moves A or M to the
+/// nearest place crossing all three when the shortened wires leave its old line.
+#[test]
+fn same_page_one_end_move_keeps_annotation_and_cable_mark_on_wires() {
+    // Wire annotation: move top terminals down past A's old line.
+    let (mut c, marker_id) = annotated_three_wires(6413);
+    let mid = Id::from_uuid(marker_id);
+    let start_at = match &c.s.query().page_items().get(mid).expect("marker").kind {
+        ew_schema::PageItemKind::WireMarker(m) => m.at,
+        _ => panic!("wire marker"),
+    };
+    let tops: Vec<String> = c.terminals.iter().map(|r| r.to_string()).collect();
+    let before = draft(&c.s, "1");
+    let r = run_cmd(&mut c.s, "rep.move", json!({"reps": tops, "steps": [0, 8]}));
+    let new_at = match &c.s.query().page_items().get(mid).expect("marker").kind {
+        ew_schema::PageItemKind::WireMarker(m) => m.at,
+        _ => panic!("wire marker"),
+    };
+    assert_ne!(new_at, start_at, "annotation followed shortened wires");
+    assert_eq!(crossed(&c.s, "1").len(), 3, "all three wires still cross A");
+    assert!(
+        !r.outcome
+            .notices
+            .iter()
+            .any(|t| t.key().starts_with("notice-move-mark")),
+        "{:?}",
+        r.outcome.notices
+    );
+    c.s.undo(&Origin::Gui).expect("undo");
+    assert_eq!(draft(&c.s, "1"), before);
+
+    // Cable mark: move top terminals down past M's old line.
+    let mut c = Cable::new(6414);
+    let tops: Vec<String> = c.terminals.iter().map(|r| r.to_string()).collect();
+    let before = draft(&c.s, "1");
+    let r = run_cmd(&mut c.s, "rep.move", json!({"reps": tops, "steps": [0, 8]}));
+    assert_eq!(crossed(&c.s, "1").len(), 3, "all three cores still cross M");
+    assert_eq!(names(&draft(&c.s, "1")), 3, "all three core names printed");
+    assert!(
+        !r.outcome
+            .notices
+            .iter()
+            .any(|t| t.key().starts_with("notice-move-mark")),
+        "{:?}",
+        r.outcome.notices
+    );
+    c.s.undo(&Origin::Gui).expect("undo");
+    assert_eq!(draft(&c.s, "1"), before);
+}
+
+/// Row 4: moving all symbols of a cable's cores (or both ends of a bus line) on the same page carries the cable mark
+/// with its dragged `tag_at`, once whether M is selected or not, with nothing said.
+#[test]
+fn same_page_move_carries_cable_mark_and_bus_mark_with_tag() {
+    let mut c = Cable::new(6415);
+    let mark_id =
+        c.s.query()
+            .page_items()
+            .iter()
+            .find(|(_, i)| i.kind.wire_marker().is_some())
+            .map(|(id, _)| id)
+            .expect("cable mark");
+    // Give the cable mark a dragged tag offset.
+    let offset = [5_000_000i64, -3_000_000i64];
+    run_cmd(
+        &mut c.s,
+        "fields.set",
+        json!({"kind": "page_item", "targets": [mark_id.to_string()], "path": "kind.wire_marker.tag_at", "value": offset}),
+    );
+    let state = |s: &Session| match &s.query().page_items().get(mark_id).expect("mark").kind {
+        ew_schema::PageItemKind::WireMarker(m) => (m.at, m.tag_at),
+        _ => panic!("wire marker"),
+    };
+    let (at0, tag0) = state(&c.s);
+    let all: Vec<String> = c
+        .buttons
+        .iter()
+        .chain(&c.terminals)
+        .map(|r| r.to_string())
+        .collect();
+    // Unselected mark.
+    let r = run_cmd(&mut c.s, "rep.move", json!({"reps": all, "steps": [12, 10]}));
+    let (at1, tag1) = state(&c.s);
+    assert_ne!(at1, at0, "unselected cable mark moved with its cores");
+    assert_eq!(tag1, tag0, "dragged tag offset kept");
+    assert_eq!(crossed(&c.s, "1").len(), 3, "all three cores cross mark");
+    assert_eq!(names(&draft(&c.s, "1")), 3, "all three core names printed");
+    assert!(
+        !r.outcome
+            .notices
+            .iter()
+            .any(|t| t.key().starts_with("notice-move-mark")),
+        "{:?}",
+        r.outcome.notices
+    );
+    // Selected mark too: moves once, not twice.
+    let r2 = run_cmd(
+        &mut c.s,
+        "rep.move",
+        json!({"reps": all, "items": [mark_id.to_string()], "steps": [4, 0]}),
+    );
+    assert_eq!(crossed(&c.s, "1").len(), 3, "selected cable mark moved once");
+    assert!(
+        !r2.outcome
+            .notices
+            .iter()
+            .any(|t| t.key().starts_with("notice-move-mark")),
+        "{:?}",
+        r2.outcome.notices
+    );
+
+    // Bus line on page 105: moving all symbols on 105 carries the unselected bus cable mark.
+    let mut s = sample(true);
+    let p105 = s.page_tables("105").expect("105").page;
+    let bus_line = s
+        .query()
+        .idx()
+        .connections_by_page(Id::from_uuid(p105))
+        .find(|id| {
+            s.query()
+                .connections()
+                .get(*id)
+                .is_some_and(|c| matches!(c.kind, ConnectionKind::Bus(_)))
+        })
+        .expect("bus line");
+    run_cmd(
+        &mut s,
+        "bus.cable.set",
+        json!({"lines": [bus_line.to_string()], "create": {"letter": "W"}}),
+    );
+    let bus_mark = s
+        .query()
+        .idx()
+        .page_items_by_page(Id::from_uuid(p105))
+        .find(|id| {
+            s.query()
+                .page_items()
+                .get(*id)
+                .is_some_and(|i| i.kind.wire_marker().is_some())
+        })
+        .expect("bus cable mark");
+    let bus_at0 = match &s.query().page_items().get(bus_mark).expect("mark").kind {
+        ew_schema::PageItemKind::WireMarker(m) => m.at,
+        _ => panic!("wire marker"),
+    };
+    let reps_105: Vec<String> = s
+        .page_tables("105")
+        .unwrap()
+        .reps
+        .iter()
+        .map(|r| r.id.to_string())
+        .collect();
+    run_cmd(&mut s, "rep.move", json!({"reps": reps_105, "steps": [0, 8]}));
+    let bus_at1 = match &s.query().page_items().get(bus_mark).expect("mark").kind {
+        ew_schema::PageItemKind::WireMarker(m) => m.at,
+        _ => panic!("wire marker"),
+    };
+    assert_ne!(
+        bus_at1, bus_at0,
+        "unselected bus cable mark moved with its bus line"
+    );
+    assert_eq!(crossed(&s, "105").len(), 1, "bus line still crosses its mark");
+}
+
+/// Row 5: moving one core's symbols off its cable mark on the same page leaves M on the remaining two cores (with no
+/// second mark on them) and gives the moved core a further mark of the cable, with nothing said; one Undo restores.
+#[test]
+fn same_page_partial_cable_move_gives_moved_core_a_further_mark() {
+    let mut c = Cable::new(6416);
+    let before = draft(&c.s, "1");
+    let one: Vec<String> = [c.buttons[0], c.terminals[0]]
+        .iter()
+        .map(|r| r.to_string())
+        .collect();
+    let r = run_cmd(&mut c.s, "rep.move", json!({"reps": one, "steps": [0, 20]}));
+    let marks_on_1: Vec<_> =
+        c.s.query()
+            .page_items()
+            .iter()
+            .filter_map(|(_, i)| i.kind.wire_marker().map(|m| m.connections.len()))
+            .collect();
+    assert_eq!(
+        marks_on_1.len(),
+        2,
+        "original mark + further mark for moved core: {marks_on_1:?}"
+    );
+    let mut counts = marks_on_1;
+    counts.sort_unstable();
+    assert_eq!(
+        counts,
+        [1, 2],
+        "2 unmoved cores in M, 1 moved core in further mark"
+    );
+    assert_eq!(
+        crossed(&c.s, "1").len(),
+        3,
+        "every core crosses a mark of the cable"
+    );
+    assert_eq!(names(&draft(&c.s, "1")), 3, "every core prints its name");
+    assert_eq!(nameless(&c.s), BTreeSet::new(), "no bare core");
+    assert!(
+        !r.outcome
+            .notices
+            .iter()
+            .any(|t| t.key().starts_with("notice-move-mark")),
+        "{:?}",
+        r.outcome.notices
+    );
+    c.s.undo(&Origin::Gui).expect("one Undo");
+    assert_eq!(draft(&c.s, "1"), before);
 }

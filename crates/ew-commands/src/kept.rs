@@ -118,8 +118,6 @@ pub struct Worse {
     pub page: Id<Page>,
     /// How many more faults it has than before.
     pub faults: usize,
-    /// How many of its wires no longer cross a mark that names them, or came there without one.
-    pub unmarked: usize,
 }
 
 /// Writes the places `kept` into the batch `ops`, which makes the model `candidate`; whether that changed it.

@@ -883,55 +883,57 @@ impl Insertion<'_> {
         } else {
             BTreeSet::new()
         };
-        // A cut and its paste are a move (doc 06 §3.6): either some cut devices stayed unplaced (`kept`), or Cut's
-        // delete removed every cut device and representation of the fragment from the project.
+        // What a paste still answers itself before its wires are written (doc 06 §3.6 "What goes with what moves"):
+        // 1. Cut wire or copy: in its own project (once effect 8 drops what the cut left open), a wire the project no
+        //    longer holds comes back under its own ID with its core or bus cable, so a second paste finds it held.
+        // 2. Page read again: when the project holds none of the fragment's symbols any more, judge the target page.
+        // 3. Cable mark: left out via `cable_mark::is_cable_mark_by` so `follow_moves` places it where cores come back.
         let mut frag_conns: BTreeMap<Uuid, Connection> = BTreeMap::new();
-        let mut rep_ids: Vec<Id<Representation>> = Vec::new();
-        let mut dev_ids: Vec<Id<Device>> = Vec::new();
+        let mut cut_wires: BTreeSet<Uuid> = BTreeSet::new();
+        let mut has_reps = false;
+        let mut all_reps_absent = true;
         for &(record_index, kind, id) in &keys {
             match kind {
-                Kind::Representation => rep_ids.push(Id::from_uuid(id)),
-                Kind::Device => dev_ids.push(Id::from_uuid(id)),
+                Kind::Representation => {
+                    has_reps = true;
+                    if tx.get::<Representation>(Id::from_uuid(id)).is_some() {
+                        all_reps_absent = false;
+                    }
+                }
                 Kind::Connection => {
                     if let Ok(Record::Connection(c)) =
                         Record::from_value(self.record_value(record_index).clone())
                     {
+                        if self.keep_unplaced
+                            && same_project
+                            && !self.has_pages()
+                            && (tx.get::<Connection>(Id::from_uuid(id)).is_none() || !kept.is_empty())
+                        {
+                            cut_wires.insert(id);
+                        }
                         frag_conns.insert(id, c);
                     }
                 }
                 _ => {}
             }
         }
-        let is_cut_move = self.keep_unplaced
+        let page_judged = self.keep_unplaced
             && same_project
             && !self.has_pages()
-            && (!kept.is_empty()
-                || (!rep_ids.is_empty()
-                    && rep_ids.iter().all(|r| tx.get::<Representation>(*r).is_none())
-                    && dev_ids.iter().all(|d| tx.get::<Device>(*d).is_none())));
-        let mut used_cores: BTreeSet<Id<ew_schema::Conductor>> = BTreeSet::new();
-        let mut used_bus_cables: BTreeSet<Id<Device>> = BTreeSet::new();
-        if is_cut_move {
-            for c in tx.iter::<Connection>() {
-                if frag_conns.contains_key(&c.id.as_uuid()) {
-                    continue;
-                }
-                match &c.kind {
-                    ew_schema::ConnectionKind::Core(k) => {
-                        used_cores.insert(*k);
-                    }
-                    ew_schema::ConnectionKind::Bus(b) => {
-                        used_bus_cables.extend(b.cable);
-                    }
-                    _ => {}
-                }
-            }
-        }
+            && has_reps
+            && all_reps_absent
+            && (frag_conns.is_empty() || !cut_wires.is_empty());
+        let core_taken = |tx: &TxBuilder<'_>, k: Id<ew_schema::Conductor>| {
+            tx.iter::<Connection>().iter().any(|c| {
+                matches!(c.kind, ew_schema::ConnectionKind::Core(x) if x == k)
+                    && !cut_wires.contains(&c.id.as_uuid())
+            })
+        };
         let media = self.held_media(tx, &keys, same_project);
-        // Effect 3: the new IDs, in the order of the records' own IDs.
+        // Effect 3: the new IDs, in the order of the records' own IDs. Cut wires keep their own IDs.
         let mut order: Vec<usize> = (0..keys.len()).collect();
         order.sort_by_key(|&i| (keys[i].1.rank(), keys[i].0));
-        let minted: Vec<usize> = order
+        let to_insert: Vec<usize> = order
             .iter()
             .copied()
             .filter(|&i| {
@@ -939,8 +941,14 @@ impl Insertion<'_> {
                 !kept.contains(&key) && !media.contains_key(&key)
             })
             .collect();
+        let minted: Vec<usize> = to_insert
+            .iter()
+            .copied()
+            .filter(|&i| !(keys[i].1 == Kind::Connection && cut_wires.contains(&keys[i].2)))
+            .collect();
         let mut ids = self.mint_ids(tx, &keys, &minted)?;
         ids.extend(kept.iter().map(|k| (*k, k.1)));
+        ids.extend(cut_wires.iter().map(|&id| ((Kind::Connection, id), id)));
         ids.extend(media);
         let plan = Plan {
             ids,
@@ -980,48 +988,36 @@ impl Insertion<'_> {
         // What a cleared reference left unbound: the copy's record (its kind and new ID) and the end it named, in
         // record order; said first, in one notice.
         let mut unbound: Vec<(Kind, Uuid, End)> = Vec::new();
-        for &i in &minted {
+        for &i in &to_insert {
             let (record_index, kind, old) = keys[i];
             let at = self.pointer(record_index);
             let mut v = self.record_value(record_index).clone();
-            // A cable's mark is placed by the move's function (`cable_mark::follow_moves` -> `mark_cores`) when cut
-            // cores or bus lines come back, and is never pasted as a plain marker on a copy's plain wires (`page.copy`
-            // carries its own cables and keeps its marks as copied).
+            // Question 3: a cable's mark is left out (`follow_moves` places it where cut cores come back).
             if !self.has_pages()
                 && kind == Kind::PageItem
                 && let Ok(Record::PageItem(item)) = Record::from_value(v.clone())
                 && let PageItemKind::WireMarker(m) = &item.kind
-                && !m.connections.is_empty()
-            {
-                let all_cabled = m.connections.iter().all(|c| {
-                    frag_conns.get(&c.as_uuid()).is_some_and(|c| match &c.kind {
-                        ew_schema::ConnectionKind::Core(_) => true,
-                        ew_schema::ConnectionKind::Bus(b) => b.cable.is_some(),
-                        _ => false,
-                    })
-                });
-                let cable_mark = if all_cabled && same_project {
-                    let mut cable = None;
-                    let mut mismatch = false;
-                    for c in &m.connections {
-                        let Some(of) = frag_conns
-                            .get(&c.as_uuid())
-                            .and_then(|c| crate::commands::cable_mark::cable_of(tx, &c.kind))
-                        else {
-                            continue;
-                        };
-                        if *cable.get_or_insert(of) != of {
-                            mismatch = true;
-                            break;
+                && crate::commands::cable_mark::is_cable_mark_by(m, |c| {
+                    let conn = frag_conns.get(&c.as_uuid())?;
+                    match &conn.kind {
+                        ew_schema::ConnectionKind::Core(k) => {
+                            if let Some(cond) = tx.get::<ew_schema::Conductor>(*k) {
+                                Some(Ok(cond.cable))
+                            } else {
+                                self.fragment
+                                    .names
+                                    .iter()
+                                    .find(|n| n.id.as_uuid() == k.as_uuid())
+                                    .and_then(|n| n.name.rsplit_once(':'))
+                                    .map(|(tag, _)| Err(tag.to_owned()))
+                            }
                         }
+                        ew_schema::ConnectionKind::Bus(b) => b.cable.map(Ok),
+                        _ => None,
                     }
-                    !mismatch
-                } else {
-                    all_cabled
-                };
-                if cable_mark {
-                    continue;
-                }
+                })
+            {
+                continue;
             }
             drop_lineage(&mut v);
             if kind == Kind::Page {
@@ -1036,16 +1032,19 @@ impl Insertion<'_> {
             let mut unresolved: Vec<(Vec<Step>, &LinkDecl, Uuid, Option<String>)> = Vec::new();
             for decl in LINKS.iter().filter(|d| d.from == kind) {
                 for (path, target) in occurrences(&v, decl.field) {
-                    let keep_cable_ref = is_cut_move
-                        && decl.from == Kind::Connection
-                        && ((decl.field == "kind.core"
-                            && tx.get::<ew_schema::Conductor>(Id::from_uuid(target)).is_some()
-                            && !used_cores.contains(&Id::from_uuid(target)))
-                            || (decl.field == "kind.bus.cable"
-                                && tx.get::<Device>(Id::from_uuid(target)).is_some()
-                                && (!kept.is_empty() || !used_bus_cables.contains(&Id::from_uuid(target)))));
-                    let resolved = if keep_cable_ref {
-                        Resolved::Keep
+                    let resolved = if kind == Kind::Connection && cut_wires.contains(&old) {
+                        match decl.field {
+                            "kind.core"
+                                if tx.get::<ew_schema::Conductor>(Id::from_uuid(target)).is_some()
+                                    && !core_taken(tx, Id::from_uuid(target)) =>
+                            {
+                                Resolved::Keep
+                            }
+                            "kind.bus.cable" if tx.get::<Device>(Id::from_uuid(target)).is_some() => {
+                                Resolved::Keep
+                            }
+                            _ => self.resolve(tx, &plan, decl, target),
+                        }
                     } else {
                         self.resolve(tx, &plan, decl, target)
                     };
@@ -1317,8 +1316,6 @@ impl Insertion<'_> {
         // Effect 6 is completed by online numbering (normaliser #4), which numbers the new devices in the order
         // of their anchor cells (FR-NUM-028), whatever IDs this transaction mints.
         let mut out = Inserted::default();
-        let mut moved_conns: Vec<Id<Connection>> = Vec::new();
-        let mut moved_annotations: Vec<Id<ew_schema::PageItem>> = Vec::new();
         let target = page.id;
         let mut after = page;
         for (_, old, record) in typed {
@@ -1343,7 +1340,9 @@ impl Insertion<'_> {
                 Record::Representation(r) => (Kind::Representation, tx.insert(r)?.cast()),
                 Record::Connection(r) => {
                     let id = tx.insert::<Connection>(r)?;
-                    moved_conns.push(id);
+                    if cut_wires.contains(&old) {
+                        tx.wire_moved(id, None);
+                    }
                     (Kind::Connection, id.cast())
                 }
                 Record::Junction(r) => (Kind::Junction, tx.insert(r)?.cast()),
@@ -1357,14 +1356,7 @@ impl Insertion<'_> {
                     continue;
                 }
                 Record::DeviceLink(r) => (Kind::DeviceLink, tx.insert(r)?.cast()),
-                Record::PageItem(r) => {
-                    let is_annotation = matches!(r.kind, PageItemKind::WireMarker(_));
-                    let id = tx.insert(r)?;
-                    if is_annotation {
-                        moved_annotations.push(id);
-                    }
-                    (Kind::PageItem, id.cast())
-                }
+                Record::PageItem(r) => (Kind::PageItem, tx.insert(r)?.cast()),
                 Record::StructureBox(r) => (Kind::StructureBox, tx.insert(r)?.cast()),
                 // `page.copy`'s cables, bonds and embedded report blocks.
                 Record::Conductor(r) => (Kind::Conductor, tx.insert(r)?.cast()),
@@ -1389,15 +1381,7 @@ impl Insertion<'_> {
         if !kept.is_empty() {
             self.follow_kept_ends(tx, &kept, target, grid)?;
         }
-        // A cut and its paste follow the move's own mark, annotation and page-judgement rules (`cable_mark::follow_moves`,
-        // `move_keep::settle`, `DrawnPages::worse`).
-        if is_cut_move {
-            for cid in moved_conns {
-                tx.wire_moved(cid);
-            }
-            for mid in moved_annotations {
-                tx.annotation_moved(mid);
-            }
+        if page_judged {
             tx.moved_between(target, target);
         }
         for said in notices {

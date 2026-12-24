@@ -156,6 +156,13 @@ pub(crate) fn record(tx: &TxBuilder<'_>, key: ew_model::AnyKey) -> TextArg {
         Kind::Page => page(tx, id.cast()).into(),
         Kind::Representation => symbol(tx, id.cast()).into(),
         Kind::Connection => wire(tx, id.cast()).into(),
+        Kind::Conductor => tx.get::<ew_schema::Conductor>(id.cast()).map_or_else(
+            || kind_words(Kind::Conductor),
+            |c| match existing_tag(tx, c.cable) {
+                Some(tag) if !tag.is_empty() => TextArg::Plain(format!("{tag}:{}", c.core)),
+                _ => TextArg::Plain(c.core.as_str().to_owned()),
+            },
+        ),
         Kind::Junction => junction(tx, id.cast()).into(),
         Kind::Channel => channel(tx, id.cast()).into(),
         Kind::Part => tx
