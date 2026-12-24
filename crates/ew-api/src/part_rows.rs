@@ -325,8 +325,14 @@ static ON_DEMAND: [(Group, Holds); 2] = [
 impl PartSheet {
     /// The pins' table of Connections follows the pins (doc 07 §5.4): one row per pin in the pins' order, named by it; a
     /// pin's row keeps its texts, a pin removed sets its row aside, a new pin takes the row set aside under its name,
-    /// else a row empty but for its name. The names of the pins that got an empty row.
+    /// else a row empty but for its name. The names of the pins that got an empty row. What a voltage was refused with
+    /// goes with its pin: Save would refuse the part for a cell that is gone.
     pub(crate) fn pins_to_table(&mut self) -> Vec<String> {
+        let typed: Vec<String> = (self.pins.iter().filter(|p| !p.gives.is_empty()))
+            .map(|p| crate::part_box::gives_field(p.idx))
+            .collect();
+        self.messages
+            .retain(|m| !m.field.starts_with("pins[") || typed.contains(&m.field));
         let held: Vec<u16> = self.original.cp_pattern.iter().map(|c| c.idx).collect();
         let pins = &self.pins;
         let Some(t) = self.tables.iter_mut().find(|t| t.key.is_some()) else {

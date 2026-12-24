@@ -747,6 +747,29 @@ fn r20_a_refused_voltage_stays_on_the_sheet_until_it_is_mended() {
     s.new_part_command(&d).expect("it saves");
 }
 
+/// A pin that leaves the sheet takes the refusal of its voltage with it, whether its row, its piece or its cell of a piece
+/// goes: Save would refuse the part for a cell nobody can mend.
+#[test]
+fn r20_a_refusal_leaves_with_its_pin() {
+    let tmp = ew_testdir::Tmp::new("part-pins-gives-gone");
+    let mut s = project(&tmp.0);
+    let mut boxed = own_supply(&s, "PSU-5", &[("24V", "l_plus", "24 V DC"), ("0V", "m", "0 V")]);
+    refusal(boxed.type_pin(1, None, None, Some("5 V DC")));
+    let mut piece = contactor(&s, "SRC-2", true);
+    let out = piece.pins.iter().find(|p| p.name == "2/T1").expect("the pin").idx;
+    refusal(piece.type_pin(out, None, Some("m"), Some("5 V DC")));
+    let mut cell = piece.clone();
+    assert!(boxed.remove_pin(1), "the row");
+    assert!(piece.remove_piece(1), "the piece");
+    set(&s, &mut cell, "pieces[1].pins[1]", "");
+    for (d, gone) in [(&boxed, "0V"), (&piece, "2/T1"), (&cell, "2/T1")] {
+        assert!(d.pins.iter().all(|p| p.name != gone), "{gone} is off the sheet");
+        assert_eq!(d.messages, [], "{gone}");
+    }
+    s.new_part_command(&boxed).expect("the box saves");
+    s.new_part_command(&piece).expect("the rest of the pieces saves");
+}
+
 /// A part drawn with symbols says what its pins carry and give as one drawn as a box does, whatever its symbols say; the
 /// rest of the pins stays (R17, R18).
 #[test]

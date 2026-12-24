@@ -603,7 +603,6 @@ impl PartSheet {
     pub fn remove_pin(&mut self, idx: u16) -> bool {
         let before = self.pins.len();
         self.pins.retain(|p| p.idx != idx);
-        self.set_message(&gives_field(idx), None);
         if let Some(b) = &mut self.box_ {
             b.pins.retain(|p| p.idx != idx);
         }
