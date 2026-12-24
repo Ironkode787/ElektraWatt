@@ -538,7 +538,11 @@ fn counted_phrase(q: &Q, fact: &CountedFrom) -> ew_l10n::Text {
             .with("count", count_arg(*n))
             .with(
                 "mm",
-                ew_derive::mm_exact(i128::from(ew_derive::cut_allowance(q).0)),
+                // The text's `[0]` matches the number, not the text "0".
+                match ew_derive::cut_allowance(q).0 {
+                    0 => ew_l10n::TextArg::Number(0),
+                    nm => ew_l10n::TextArg::Plain(ew_derive::mm_exact(i128::from(nm))),
+                },
             ),
         CountedFrom::Glands { cables, spaces } => match spaces.as_slice() {
             [one] => selecting(key!("cell-counted-glands-of"))

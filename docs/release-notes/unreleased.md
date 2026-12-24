@@ -448,3 +448,4 @@ change here.
 - behaviour-change: EW-CORE-047, now "Device not drawn or not connected", reports a cable that connects nothing (no wire on any of its cores, no bus line): a warning, and an error at a release. Delete names such a cable in its message, and Remove there takes it; the lists keep it as before.
 - behaviour-change: The potential overview prints every size the profile gives the wires of a potential ("0.75, 2.5"); it printed one wire's size for all of them.
 - behaviour-change: The potential overview gives the pages of a bond whose wire is a piece of a longer one; the cell was empty.
+- behaviour-change: Without a cut allowance, Counted from on the parts and order lists says "4 tubes, lengths summed" and no more; it added "and 0 mm more at each end".

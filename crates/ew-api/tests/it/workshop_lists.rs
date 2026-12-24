@@ -198,7 +198,7 @@ fn the_cut_increment_rounds_each_piece_once() {
 }
 
 /// The cut list says at its head what a tube's piece holds beside the length the tube list prints: the sample cuts with
-/// 15 mm at each end.
+/// 15 mm at each end. Without an allowance neither it nor the order list's Counted from names one.
 #[test]
 fn the_cut_list_says_at_its_head_what_a_tubes_piece_holds() {
     let mut s = common::sample();
@@ -220,6 +220,15 @@ fn the_cut_list_says_at_its_head_what_a_tubes_piece_holds() {
     );
     let cut = lines(&s, "cut_list");
     assert!(!cut.iter().any(|l| l.contains("cut allowance")), "{cut:#?}");
+    let order = lines(&s, "order_list");
+    assert!(
+        order.iter().any(|l| l.contains("tubes, lengths summed")),
+        "{order:#?}"
+    );
+    assert!(
+        !order.iter().any(|l| l.contains("mm more at each end")),
+        "{order:#?}"
+    );
 }
 
 /// A list that holds the cabinet's share alone says so at its head: the sample has tubes to the field, and here single
