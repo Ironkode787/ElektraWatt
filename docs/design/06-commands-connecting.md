@@ -345,8 +345,8 @@ installed library's symbol by its key as well as by its address, before its firs
   OQ7). `sequence` stores connection IDs; the editor shows each member by its far endpoint, e.g. (+#1, -102F1:1,
   +#2) for J3. The initial sequence lists the two parts of the split connection ordered by flow distance from the
   potential's source ([08](08-connections-terminals-cables.md) §3.2, §3.6), with reading order (row, then column of
-  the far endpoints' anchor cells) as the tie-break, so the feeding device comes first, and appends the new branch
-  (PQ-27). The junction's property page shows its sequence as a
+  the far endpoints' anchor cells) as the tie-break, so the feeding device comes first, and puts the new branch
+  before the rest of a line it taps, else last (08 §3.2; PQ-27). The junction's property page shows its sequence as a
   reorderable list together with the
   **physical wires it produces** ("W13 F55:2 → E55:L; W14 F55:2 → E56:X2"), so the user edits the wiring order the
   shop will cut, not a graphic. A junction whose feed cannot be determined is reported by EW-POT-011

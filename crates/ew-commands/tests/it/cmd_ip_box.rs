@@ -277,7 +277,8 @@ fn draw_to_ip_from_a_point_on_a_connection_splits_it_at_a_new_junction() {
     let created_cons: Vec<Id<Connection>> = created(&r, Kind::Connection);
     assert_eq!(created_cons.len(), 2, "the feed half of W and the new wire");
     let first = *created_cons.iter().find(|c| **c != new).expect("feed half");
-    assert_eq!(j.sequence, vec![first, W, new]);
+    // The new wire taps the line, so it comes before the rest of it (doc 08 §3.2).
+    assert_eq!(j.sequence, vec![first, new, W]);
     assert_eq!(row(&e, first).b, Endpoint::Junction(j.id));
     assert_eq!(row(&e, first).route, vec![pt(0, 0), pt(2 * G, 0)]);
     assert_eq!(row(&e, W).a, Endpoint::Junction(j.id));

@@ -67,7 +67,7 @@ fn resolve_end(
 
 /// A new wire `new_wire` ending on a point `at` of `connection` (docs/design/06a-drafting.md §7.6): a new junction
 /// there, of the bevel form unless `dot` asks for the dot, the connection split at it, the junction's sequence
-/// `[W′, W″, new wire]`. The junction.
+/// `[W′, W″, new wire]` until the new wire has its route ([`settle_joins`]). The junction.
 pub(crate) fn split_at(
     tx: &mut TxBuilder<'_>,
     connection: Id<Connection>,
@@ -125,37 +125,43 @@ pub(crate) fn split_at(
     Ok(junction)
 }
 
+/// The unit step connection `c` leaves junction `j` by, as its route is drawn; `None` for an unrouted one.
+fn arm_step(tx: &TxBuilder<'_>, j: &Junction, c: &Id<Connection>) -> Option<(i64, i64)> {
+    let c = tx.get::<Connection>(*c)?;
+    let r = &c.route;
+    let next = if r.first() == Some(&j.at) {
+        r.iter().find(|p| **p != j.at)?
+    } else if r.last() == Some(&j.at) {
+        r.iter().rev().find(|p| **p != j.at)?
+    } else {
+        return None;
+    };
+    let (dx, dy) = (next.x.0 - j.at.x.0, next.y.0 - j.at.y.0);
+    Some(if dx.abs() >= dy.abs() {
+        (dx.signum(), 0)
+    } else {
+        (0, dy.signum())
+    })
+}
+
+/// Whether two arms stand square to each other.
+fn square(a: (i64, i64), b: (i64, i64)) -> bool {
+    a.0 * b.0 + a.1 * b.1 == 0
+}
+
 /// The way a bevel junction points (docs/design/06a-drafting.md §2.3, §7.6): its stroke joins the arm of the second
 /// wire of its sequence (which leads to the terminal that carries two wires of the chain) and the first wire's arm
 /// where the two stand square, else the third's; `None` where the routes give no such pair (an unrouted arm, arms in
 /// one line).
 pub(crate) fn bevel_orient(tx: &TxBuilder<'_>, j: &Junction) -> Option<Orient2> {
-    let arm = |c: &Id<Connection>| -> Option<(i64, i64)> {
-        let c = tx.get::<Connection>(*c)?;
-        let r = &c.route;
-        let next = if r.first() == Some(&j.at) {
-            r.iter().find(|p| **p != j.at)?
-        } else if r.last() == Some(&j.at) {
-            r.iter().rev().find(|p| **p != j.at)?
-        } else {
-            return None;
-        };
-        let (dx, dy) = (next.x.0 - j.at.x.0, next.y.0 - j.at.y.0);
-        Some(if dx.abs() >= dy.abs() {
-            (dx.signum(), 0)
-        } else {
-            (0, dy.signum())
-        })
-    };
-    let arms: Vec<Option<(i64, i64)>> = j.sequence.iter().map(arm).collect();
+    let arms: Vec<Option<(i64, i64)>> = j.sequence.iter().map(|c| arm_step(tx, j, c)).collect();
     let b = (*arms.get(1)?)?;
-    let square = |a: &(i64, i64)| a.0 * b.0 + a.1 * b.1 == 0;
     let other = arms
         .first()
         .copied()
         .flatten()
-        .filter(square)
-        .or_else(|| arms.get(2).copied().flatten().filter(square))?;
+        .filter(|a| square(*a, b))
+        .or_else(|| arms.get(2).copied().flatten().filter(|a| square(*a, b)))?;
     // At `r0` the bevel's stroke joins the left arm and the one below.
     Orient2::ALL[..4].iter().copied().find(|o| {
         let unit = |p: Pt2| (p.x.0, p.y.0);
@@ -165,6 +171,31 @@ pub(crate) fn bevel_orient(tx: &TxBuilder<'_>, j: &Junction) -> Option<Orient2> 
         ];
         pair.contains(&b) && pair.contains(&other)
     })
+}
+
+/// Settles the junctions this command made once their wires have their routes. The wiring order is the drawn order
+/// (doc 08 §3.2): a branch that leaves the line between the feed and the rest of the line comes before that rest, so that
+/// taps along one line are wired in the order they stand on it. Then each bevel points as its routes ask
+/// ([`point_bevels`]).
+pub(crate) fn settle_joins(tx: &mut TxBuilder<'_>, made: &[Id<Junction>]) -> Result<(), CmdError> {
+    for id in made {
+        let Some(j) = tx.get::<Junction>(*id) else {
+            continue;
+        };
+        let [feed, rest, branch] = j.sequence[..] else {
+            continue;
+        };
+        if let (Some(f), Some(r), Some(b)) = (
+            arm_step(tx, &j, &feed),
+            arm_step(tx, &j, &rest),
+            arm_step(tx, &j, &branch),
+        ) && !square(f, r)
+            && square(f, b)
+        {
+            tx.update::<Junction>(*id, |j| j.sequence = vec![feed, branch, rest])?;
+        }
+    }
+    point_bevels(tx, made)
 }
 
 /// Sets the way each bevel junction of `junctions` points from the routes that meet at it ([`bevel_orient`]).
@@ -449,7 +480,7 @@ impl Connect {
         let (kind, joint) = super::port_ends::drawn_kind(tx, &line)?;
         line.kind = kind;
         tx.insert(line)?;
-        point_bevels(tx, &made)?;
+        settle_joins(tx, &made)?;
         Ok((new_id, joint))
     }
 }
@@ -1454,7 +1485,7 @@ impl Command for DrawToIp {
             computed: false,
             extra: Extra::new(),
         })?;
-        point_bevels(tx, &made)?;
+        settle_joins(tx, &made)?;
         Ok(Outcome::primary(key))
     }
 }

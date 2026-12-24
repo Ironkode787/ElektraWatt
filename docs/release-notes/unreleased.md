@@ -18,3 +18,4 @@ change here.
 - text-change: While a rubber band is drawn the hint line says what it takes: to the right only what lies wholly inside, to the left all it touches.
 - behaviour-change: The pointer holds a regulator, an air supply, a silencer and every other symbol without a pin's line through its insertion point by its middle; it hung right of and under the pointer.
 - behaviour-change: The symbol on the pointer shows the number of each of its pins.
+- behaviour-change: A wire that taps a line is wired before the rest of that line, so the wire list follows the order in which the taps stand on it, not the order in which they were drawn; Junction sequence… still changes it, and a junction drawn before keeps its order.

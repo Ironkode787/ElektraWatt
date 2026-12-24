@@ -204,7 +204,10 @@ A junction tells the shop **which CP is wired to which**. A dot or a bevel only 
 - **Defaults.** A Dot junction defaults to Star and a Bevel junction to Chain (ADR-0007). A
   junction is created by ending a wire on another connection. Its default sequence lists the two parts of the split
   connection, the part nearer the potential's source first (flow distance, §3.6, with reading order as tie-break),
-  and then appends the new branch. [06](06-schematic-editor.md) §3.5 uses the same rule (PQ-27).
+  with the new branch between them where it stands square to a line that runs on: that is the order the drawing shows
+  from the source, so taps along one line are wired as they stand on it, in whatever order they were drawn. A branch
+  that joins at a corner of the line comes last. The order is set when the wire is joined and stored; from then on it is
+  the person's. [06](06-schematic-editor.md) §3.5 uses the same rule (PQ-27).
 - **Daisy chain versus junction.** Two connections on one CP are a daisy chain (FR-CON-006). Their order is the
   order in which the shop lands them on the clamp. It is ascending connection ID unless a junction sequence fixes it.
 

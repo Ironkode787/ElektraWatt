@@ -213,12 +213,12 @@
 {"action":"canvas.press","params":{"x_mm":150.705,"y_mm":171.581}}
 {"action":"canvas.release","params":{"x_mm":150.705,"y_mm":171.581}}
 {"action":"junction.open","params":{}}
-{"action":"junction.member","params":{"from":1,"to":0}}
+{"action":"junction.member","params":{"from":2,"to":0}}
 {"action":"ui.dismiss","params":{}}
 {"action":"canvas.press","params":{"x_mm":161.143,"y_mm":161.143}}
 {"action":"canvas.release","params":{"x_mm":161.143,"y_mm":161.143}}
 {"action":"junction.open","params":{}}
-{"action":"junction.member","params":{"from":1,"to":0}}
+{"action":"junction.member","params":{"from":2,"to":0}}
 {"action":"ui.dismiss","params":{}}
 {"action":"command.run","params":{"cmd":"potential.define","params":{"at":{"cp":["019b76da-a817-7000-8000-000000000017",0]},"name":"L1","ptype":"l1","voltage":"400","env":{"ac_dc":"ac"}}}}
 {"action":"command.run","params":{"cmd":"potential.define","params":{"at":{"cp":["019b76da-a81a-7000-8000-00000000001a",1]},"name":"L2","ptype":"l2","voltage":"400","env":{"ac_dc":"ac"}}}}
@@ -233,6 +233,9 @@
 {"action":"select.set","params":{"refs":["tag:-101W1"]}}
 {"action":"props.set","params":{"row":"device/cable.length","value":"10"}}
 {"action":"page.new","params":{"folio":"102","title":"Control 24 V DC","type":"multi_line","section":"1"}}
+{"action":"command.run","params":{"cmd":"junction.edit","params":{"junction":"019b76da-a84c-7000-8000-00000000004c","sequence":["019b76da-a84d-7000-8000-00000000004d","019b76da-a842-7000-8000-000000000042","019b76da-a84b-7000-8000-00000000004b"],"style":{"bevel":{}}}}}
+{"action":"command.run","params":{"cmd":"junction.edit","params":{"junction":"019b76da-a852-7000-8000-000000000052","style":{"bevel":{"orient":"r90"}}}}}
+{"action":"command.run","params":{"cmd":"junction.edit","params":{"junction":"019b76da-a855-7000-8000-000000000055","style":{"bevel":{"orient":"r90"}}}}}
 {"action":"page.goto","params":{"folio":"102"}}
 {"action":"select.set","params":{"refs":["folio:102"]}}
 {"action":"props.set","params":{"row":"page/structure.location","value":"+CAB"}}
@@ -386,6 +389,8 @@
 {"action":"bond.draw","params":{"kind":"pelv_0v_pe","a":"-X1021:8/b","b":"PE"}}
 {"action":"preview.apply","params":{}}
 {"action":"page.new","params":{"folio":"103","title":"Motor","type":"multi_line","section":"1"}}
+{"action":"command.run","params":{"cmd":"junction.edit","params":{"junction":"019b76da-a8ab-7000-8000-0000000000ab","sequence":["019b76da-a8ac-7000-8000-0000000000ac","019b76da-a8a3-7000-8000-0000000000a3","019b76da-a8aa-7000-8000-0000000000aa"],"style":{"bevel":{"orient":"r270"}}}}}
+{"action":"command.run","params":{"cmd":"junction.edit","params":{"junction":"019b76da-a8ae-7000-8000-0000000000ae","sequence":["019b76da-a8af-7000-8000-0000000000af","019b76da-a8a4-7000-8000-0000000000a4","019b76da-a8ad-7000-8000-0000000000ad"],"style":{"bevel":{"orient":"r270"}}}}}
 {"action":"page.goto","params":{"folio":"103"}}
 {"action":"select.set","params":{"refs":["folio:103"]}}
 {"action":"props.set","params":{"row":"page/structure.location","value":"+CAB"}}
@@ -557,6 +562,7 @@
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
 {"action":"page.new","params":{"folio":"201","title":"Pneumatics","type":"fluid","section":"2"}}
+{"action":"command.run","params":{"cmd":"junction.edit","params":{"junction":"019b76da-a8f8-7000-8000-0000000000f8","sequence":["019b76da-a8f9-7000-8000-0000000000f9","019b76da-a8e4-7000-8000-0000000000e4","019b76da-a8f7-7000-8000-0000000000f7"],"style":{"bevel":{"orient":"r270"}}}}}
 {"action":"page.goto","params":{"folio":"201"}}
 {"action":"select.set","params":{"refs":["folio:201"]}}
 {"action":"props.set","params":{"row":"page/structure.location","value":"+CAB"}}
@@ -1130,6 +1136,18 @@
 {"action":"cable.from_wires","params":{"type":"3x0.25","length":"2","pre_assembled":true}}
 {"action":"select.set","params":{"refs":["wire:-X1041:6/b -> -201B2:BN","wire:-201B2:BK -> -X1041:7/b","wire:-201B2:BU -> -X1041:8/b"]}}
 {"action":"cable.from_wires","params":{"type":"3x0.25","length":"2","pre_assembled":true}}
+{"action":"command.run","params":{"cmd":"junction.edit","params":{"junction":"019b76da-a959-7000-8000-000000000159","sequence":["019b76da-a96a-7000-8000-00000000016a","019b76da-a95d-7000-8000-00000000015d","019b76da-a958-7000-8000-000000000158"],"style":{"bevel":{"orient":"r180"}}}}}
+{"action":"command.run","params":{"cmd":"junction.edit","params":{"junction":"019b76da-a95c-7000-8000-00000000015c","sequence":["019b76da-a95d-7000-8000-00000000015d","019b76da-aa0c-7000-8000-00000000020c","019b76da-a95b-7000-8000-00000000015b"],"style":{"bevel":{"orient":"r180"}}}}}
+{"action":"command.run","params":{"cmd":"junction.edit","params":{"junction":"019b76da-a960-7000-8000-000000000160","sequence":["019b76da-a967-7000-8000-000000000167","019b76da-aa09-7000-8000-000000000209","019b76da-a95f-7000-8000-00000000015f"],"style":{"bevel":{"orient":"r270"}}}}}
+{"action":"command.run","params":{"cmd":"junction.edit","params":{"junction":"019b76da-a963-7000-8000-000000000163","sequence":["019b76da-a95a-7000-8000-00000000015a","019b76da-a964-7000-8000-000000000164","019b76da-a962-7000-8000-000000000162"],"style":{"bevel":{"orient":"r180"}}}}}
+{"action":"command.run","params":{"cmd":"junction.edit","params":{"junction":"019b76da-a966-7000-8000-000000000166","sequence":["019b76da-a961-7000-8000-000000000161","019b76da-a967-7000-8000-000000000167","019b76da-a965-7000-8000-000000000165"],"style":{"bevel":{"orient":"r270"}}}}}
+{"action":"command.run","params":{"cmd":"junction.edit","params":{"junction":"019b76da-a969-7000-8000-000000000169","sequence":["019b76da-a964-7000-8000-000000000164","019b76da-a96a-7000-8000-00000000016a","019b76da-a968-7000-8000-000000000168"],"style":{"bevel":{"orient":"r270"}}}}}
+{"action":"command.run","params":{"cmd":"junction.edit","params":{"junction":"019b76da-aa08-7000-8000-000000000208","sequence":["019b76da-aa4b-7000-8000-00000000024b","019b76da-a953-7000-8000-000000000153","019b76da-aa07-7000-8000-000000000207"],"style":{"bevel":{"orient":"r270"}}}}}
+{"action":"command.run","params":{"cmd":"junction.edit","params":{"junction":"019b76da-aa0b-7000-8000-00000000020b","sequence":["019b76da-aa4f-7000-8000-00000000024f","019b76da-a952-7000-8000-000000000152","019b76da-aa0a-7000-8000-00000000020a"],"style":{"bevel":{"orient":"r270"}}}}}
+{"action":"command.run","params":{"cmd":"junction.edit","params":{"junction":"019b76da-aa42-7000-8000-000000000242","sequence":["019b76da-aa09-7000-8000-000000000209","019b76da-aa43-7000-8000-000000000243","019b76da-aa41-7000-8000-000000000241"],"style":{"bevel":{"orient":"r270"}}}}}
+{"action":"command.run","params":{"cmd":"junction.edit","params":{"junction":"019b76da-aa46-7000-8000-000000000246","sequence":["019b76da-aa0c-7000-8000-00000000020c","019b76da-aa47-7000-8000-000000000247","019b76da-aa45-7000-8000-000000000245"],"style":{"bevel":{"orient":"r270"}}}}}
+{"action":"command.run","params":{"cmd":"junction.edit","params":{"junction":"019b76da-aa4a-7000-8000-00000000024a","sequence":["019b76da-aa43-7000-8000-000000000243","019b76da-aa4b-7000-8000-00000000024b","019b76da-aa49-7000-8000-000000000249"],"style":{"bevel":{"orient":"r270"}}}}}
+{"action":"command.run","params":{"cmd":"junction.edit","params":{"junction":"019b76da-aa4e-7000-8000-00000000024e","sequence":["019b76da-aa47-7000-8000-000000000247","019b76da-aa4f-7000-8000-00000000024f","019b76da-aa4d-7000-8000-00000000024d"],"style":{"bevel":{"orient":"r270"}}}}}
 {"action":"page.goto","params":{"folio":"201"}}
 {"action":"navigator.show","params":{"kind":"tubes"}}
 {"action":"fluid.propose_fittings","params":{}}

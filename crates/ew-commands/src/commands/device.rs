@@ -633,7 +633,7 @@ fn hint_wire(
         (Endpoint::Junction(j), true) => {
             tx.update::<Junction>(j, |j| j.sequence.push(id))?;
         }
-        (Endpoint::Junction(j), false) => crate::commands::connection::point_bevels(tx, &[j])?,
+        (Endpoint::Junction(j), false) => crate::commands::connection::settle_joins(tx, &[j])?,
         _ => {}
     }
     Ok(())
