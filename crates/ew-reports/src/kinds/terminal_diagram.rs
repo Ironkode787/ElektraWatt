@@ -8,13 +8,13 @@ use ew_derive::{
     short_tag,
 };
 use ew_ids::Id;
-use ew_l10n::{Text, TextArg};
+use ew_l10n::Text;
 use ew_mltext::{MlText, NaturalKey, natural_key};
 use ew_schema::{Device, Endpoint, ReportBlock, ReportKind, Side};
 
 use super::conn::{
-    Bridge, Wires, bridges, colour_cell, csa_cell, device_of, end_mltext, external_of, multi_level_deck_note,
-    pages_cell, terminal_state, terminal_wired, text_cell_ml, wires_by_cp, words_cell,
+    Bridge, Wires, bridges, colour_cell, csas_cell, device_of, end_mltext, external_of,
+    multi_level_deck_note, pages_cell, terminal_state, terminal_wired, text_cell_ml, wires_by_cp, words_cell,
 };
 use crate::kind::ReportKindDef;
 use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowSet};
@@ -244,18 +244,7 @@ impl SideWires<'_> {
         let colours: Vec<_> = (self.wires.iter())
             .map(|w| w.colour.as_ref().map(|c| &c.value))
             .collect();
-        let size = if sizes.windows(2).all(|w| w[0] == w[1]) {
-            csa_cell(sizes.first().copied().flatten())
-        } else {
-            let texts = sizes.iter().map(|c| match c {
-                None => "—".to_owned(),
-                Some(c) => ew_derive::text::csa_gauge(c)
-                    .or_else(|| c.area_mm2().map(|d| d.to_string()))
-                    .unwrap_or_default(),
-            });
-            let texts = TextArg::Measured(texts.collect::<Vec<_>>().join(", "));
-            Cell::Text(crate::words::in_languages_sized(q, &Text::bare(texts)))
-        };
+        let size = csas_cell(q, &sizes);
         let colour = if colours.windows(2).all(|w| w[0] == w[1]) {
             colour_cell(colours.first().copied().flatten())
         } else {

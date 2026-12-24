@@ -10,7 +10,7 @@ use ew_ids::Id;
 use ew_mltext::{MlText, NaturalKey, natural_key};
 use ew_schema::{Page, PotentialType, ReportBlock, ReportKind};
 
-use super::conn::{Wires, colour_cell, csa_cell, put, words_cell};
+use super::conn::{Wires, colour_cell, csas_cell, put, words_cell};
 use crate::kind::ReportKindDef;
 use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowSet};
 
@@ -21,10 +21,10 @@ use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowSet};
 /// counts, not member lists, so that rows never wrap: `aliases` counts the interruption-point
 /// names on the potential besides its own name, `members` its device connection points (a terminal once,
 /// whatever its clamps and sides) and its external points. `colour` and
-/// `cross_section` are the profile's default for the potential: the effective values of its first wire (by
-/// wire ID) whose value comes from the profile or a potential definition (not from a wire override, a core
-/// or a bond rule); "(cable)" for a bus line without one, whose colour and size are its cable's (a `Bus`
-/// connection with `BusLine.cable`); empty otherwise. `pages` are the pages of its wires and of its drawn `Bus`
+/// `cross_section` are the profile's default for the potential: the effective values of its wires that come from the
+/// profile or a potential definition (not from a wire override, a core or a bond rule), the colour of the first such
+/// wire (by wire ID) and every size they have, the smallest first; "(cable)" for a bus line without one, whose colour
+/// and size are its cable's (a `Bus` connection with `BusLine.cable`); empty otherwise. `pages` are the pages of its wires and of its drawn `Bus`
 /// connections (a bus line is not a physical wire: the sample's PROFIBUS `DP` is drawn on folio 3 as
 /// one single-line connection, FR-CBL-008), in page order.
 #[derive(Clone, Copy, Debug)]
@@ -129,23 +129,25 @@ fn member_count(q: &Q, p: &Potential) -> usize {
 }
 
 fn potential_row(q: &Q, wires: &Wires, p: &Potential, pages: Vec<PageRef>) -> Row {
-    // The profile default: the first wire by ID whose value comes from a profile row or a definition.
-    let default = |from_profile: &dyn Fn(&ew_derive::WireRecord) -> bool| {
-        wires
-            .wires
-            .iter()
-            .filter(|w| w.wire.potentials.contains(&p.id) && w.wire.bond.is_none() && from_profile(w))
-            .min_by_key(|w| w.wire.id)
-    };
+    // The profile default: the values of its wires that come from a profile row or a definition.
+    let of_potential =
+        || (wires.wires.iter()).filter(|w| w.wire.potentials.contains(&p.id) && w.wire.bond.is_none());
     let profile = |s: &PropSource| {
         matches!(
             s,
             PropSource::ColourRow { .. } | PropSource::SizeRow { .. } | PropSource::PotentialDef(_)
         )
     };
-    let colour =
-        default(&|w| w.colour.as_ref().is_some_and(|c| profile(&c.source))).and_then(|e| e.colour.as_ref());
-    let csa = default(&|w| w.csa.as_ref().is_some_and(|c| profile(&c.source))).and_then(|e| e.csa.as_ref());
+    let colour = of_potential()
+        .filter_map(|w| Some((w.wire.id, w.colour.as_ref().filter(|c| profile(&c.source))?)))
+        .min_by_key(|(id, _)| *id)
+        .map(|(_, c)| c);
+    let mut sizes: Vec<_> = of_potential()
+        .filter_map(|w| w.csa.as_ref().filter(|c| profile(&c.source)))
+        .map(|c| Some(&c.value))
+        .collect();
+    sizes.sort_by_key(|c| c.and_then(ew_schema::Csa::area_mm2));
+    sizes.dedup();
     let attrs = q.get::<ew_derive::PotentialAttrsOf>(p.id);
     let names = q.get::<ew_derive::PotentialNameOf>(p.id);
     // A bus line without a profile value takes colour and size from its cable: "(cable)".
@@ -157,9 +159,9 @@ fn potential_row(q: &Q, wires: &Wires, p: &Potential, pages: Vec<PageRef>) -> Ro
         Some(c) => colour_cell(Some(&c.value)),
         None => from_cable().unwrap_or_else(|| colour_cell(None)),
     };
-    let csa_value = match csa {
-        Some(c) => csa_cell(Some(&c.value)),
-        None => from_cable().unwrap_or_else(|| csa_cell(None)),
+    let csa_value = match sizes.as_slice() {
+        [] => from_cable().unwrap_or(Cell::Empty),
+        sizes => csas_cell(q, sizes),
     };
     let kind = attrs.ptype.as_ref().map_or(Cell::Empty, |t| type_name(&t.value));
     let voltage = attrs.voltage.as_ref().map_or(Cell::Empty, |v| {

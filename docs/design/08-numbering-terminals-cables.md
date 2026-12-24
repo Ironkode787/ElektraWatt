@@ -628,7 +628,7 @@ Report kind names are those of [09](09-reports-forms-output.md) §2.4.
 | Terminal diagrams `terminal_diagram` (903–905, `ew export terminals`) | `terminal_rows` | FR-REP-009 |
 | Strip overview `terminal_overview` | strip statistics | FR-REP-010 |
 | Cable overview and diagrams `cable_overview_diagrams` (906, `ew export cables`) | `cable_rows` | FR-REP-012, FR-REP-013 |
-| Potential overview `potential_overview` (909) | partition and flow: name, aliases, type, voltage, class, colour, default csa, switched, protected by, bonds, member counts, pages | FR-REP-016 |
+| Potential overview `potential_overview` (909) | partition and flow: name, aliases, type, voltage, class, colour, default csa (each size the profile gives its wires), switched, protected by, bonds, member counts, pages | FR-REP-016 |
 | Numbering report `numbering_report` | frozen tags with their rule's values; wires' numbers of their own with the wires' ends (§5.5) | FR-REP-022 |
 | Cover tables `profile_tables` (folio 1) | profile rows | FR-REP-028, FR-REP-038 |
 | Device connection diagram `device_connection` (1.0) | `function_cps` per device joined with `physical_wires_of` | FR-REP-015 |

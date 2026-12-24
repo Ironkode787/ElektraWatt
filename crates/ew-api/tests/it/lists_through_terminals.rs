@@ -466,6 +466,48 @@ fn a_signal_reads_by_its_channel_s_address_in_every_list() {
     }
 }
 
+/// The Potential Overview prints every size the profile gives the wires of a potential, the smallest first: the sample
+/// with its breaker -101F1 rated 32 A has earth wires of several sizes, and the overview printed one wire's for them all.
+#[test]
+fn the_potential_overview_prints_every_size_of_a_potential() {
+    let sample = crate::common::sample();
+    let breaker = (devices(&sample).into_iter())
+        .find(|d| tag(&sample, *d) == "-101F1")
+        .expect("the breaker");
+    let (project, mut records, lib) = crate::common::sample_records();
+    for r in &mut records {
+        if let ew_schema::Record::Device(d) = r
+            && d.id.as_uuid() == breaker
+        {
+            let rated = json!([{"key": "rated_current", "value": {"value": "32", "unit": "A"}}]);
+            d.tech_data = serde_json::from_value(rated).expect("technical data");
+        }
+    }
+    let s = crate::common::session_of(project, records, lib);
+    let mut sizes = std::collections::BTreeMap::<String, Vec<String>>::new();
+    for w in list(&s, "wire_list") {
+        // The size's source stands first where the colour has another.
+        if get(&w, "Source").split('/').next() == Some("rule") {
+            let of = sizes.entry(get(&w, "Potential").to_owned()).or_default();
+            of.push(get(&w, "mm²").to_owned());
+        }
+    }
+    for of in sizes.values_mut() {
+        of.sort_by(|a, b| {
+            let mm2 = |s: &str| s.parse::<f64>().expect("a size in mm²");
+            mm2(a).total_cmp(&mm2(b))
+        });
+        of.dedup();
+    }
+    sizes.retain(|_, of| of.len() > 1);
+    assert!(!sizes.is_empty(), "a potential with wires of two sizes");
+    let overview = list(&s, "potential_overview");
+    for (potential, of) in &sizes {
+        let row = (overview.iter().find(|r| get(r, "Potential") == potential)).expect("its row");
+        assert_eq!(get(row, "mm²"), of.join(", "), "{potential}");
+    }
+}
+
 /// The terminal diagram offers the size, the colour and the page of the wires on each side: unticked in a block that
 /// chooses no columns, and per wire where two wires of a side differ.
 #[test]

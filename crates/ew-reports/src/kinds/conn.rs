@@ -322,6 +322,22 @@ pub(super) fn csa_cell(c: Option<&Csa>) -> Cell {
     }
 }
 
+/// Several cross-sections as one cell: one value where they are all the same ([`csa_cell`]), else each in the order
+/// given, `—` for none.
+pub(super) fn csas_cell(q: &Q, sizes: &[Option<&Csa>]) -> Cell {
+    if sizes.windows(2).all(|w| w[0] == w[1]) {
+        return csa_cell(sizes.first().copied().flatten());
+    }
+    let texts = sizes.iter().map(|c| match c {
+        None => "—".to_owned(),
+        Some(c) => ew_derive::text::csa_gauge(c)
+            .or_else(|| c.area_mm2().map(|d| d.to_string()))
+            .unwrap_or_default(),
+    });
+    let texts = ew_l10n::TextArg::Measured(texts.collect::<Vec<_>>().join(", "));
+    Cell::Text(crate::words::in_languages_sized(q, &Text::bare(texts)))
+}
+
 /// Where a wire's effective cross-section and colour come from: `cdp` (an
 /// override on the wire), `core` (the cable's conductor), `rule` (a row of the colour or size profile),
 /// `bond` (the bond rule), `potential` (a potential definition), `project` and `built-in` for the project
