@@ -66,6 +66,13 @@ fn set_refusal_words(why: &SetRefusal) -> String {
             }
         }
         SetRefusal::Like(number) => strings::format(key!("parts-set-like"), &[number]),
+        SetRefusal::LikeSeveral { number, makers } => {
+            let first = makers.first().map_or("", String::as_str);
+            strings::format(
+                key!("parts-set-like-several"),
+                &[number, &makers.join(", "), &format!("{first} {number}")],
+            )
+        }
         // A part he can read that is not his: the way in, in the words of the sheet of several parts.
         SetRefusal::NotHis { number, lives } => match lives {
             ew_api::parts::Lives::NotMine { starter: true, .. } => {

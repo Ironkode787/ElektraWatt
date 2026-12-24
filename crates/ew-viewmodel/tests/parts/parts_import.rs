@@ -642,3 +642,78 @@ fn an_older_saved_map_naming_a_field_no_column_fills_is_read_without_it() {
     );
     shell.shutdown();
 }
+
+/// A Like cell names a part by its number, whoever makes it: a maker's list starts from a starter part. A number that
+/// two makers have is refused, and the refusal says who and how to name the one meant; so named, the row comes in.
+#[test]
+fn a_like_cell_names_a_part_of_any_maker_by_its_number() {
+    let tmp = Tmp::new("parts-set-like-any-maker");
+    let mut shell = with_my_parts(&tmp, Mode::Headless);
+    common::make_project(&mut shell, &tmp.0.join("proj.ew"), &[]);
+    for maker in ["Walk", "Other"] {
+        done(&mut shell, "parts.new", json!({"start": "terminal"}));
+        for (f, v) in [
+            ("manufacturer", maker),
+            ("part_number", "FT-9"),
+            ("description", maker),
+        ] {
+            done(&mut shell, "parts.field", json!({"field": f, "value": v}));
+        }
+        done(&mut shell, "parts.save", json!({}));
+    }
+    let file = tmp.0.join("list.csv");
+    std::fs::write(
+        &file,
+        "Maker;Part number;Like\nExample;V-1;EW-GEN-VLV-1\nExample;T-1;FT-9\nExample;T-2;walk FT-9\nExample;T-3;NONE-1\n",
+    )
+    .unwrap();
+    done(
+        &mut shell,
+        "parts.import",
+        json!({"path": file.to_string_lossy()}),
+    );
+    done(
+        &mut shell,
+        "parts.map",
+        json!({"column": "Like", "member": "like"}),
+    );
+    let refused = |shell: &ShellModel| -> Vec<String> {
+        let mut rows = lines_with(shell, "\"Row ");
+        rows.extend(lines_with(shell, "\"Rij "));
+        rows.retain(|r| r.contains("refused") || r.contains("geweigerd"));
+        rows
+    };
+    assert_eq!(
+        refused(&shell),
+        [
+            "\"Row 3 is refused: its Like column names FT-9, a number that several makers have: Other, Walk. Write the \
+             maker before the number: Other FT-9.\"",
+            "\"Row 5 is refused: its Like column names NONE-1, which is no part of My parts, of this project or of a \
+             library.\"",
+        ]
+    );
+    let rows = &shell
+        .import_set()
+        .and_then(|s| s.set.as_ref())
+        .expect("the set")
+        .rows;
+    let part = |line: u32| rows.iter().find(|r| r.line == line).and_then(|r| r.part.clone());
+    let valve = part(2).expect("like the starter's valve");
+    assert!(
+        !valve.function_template.is_empty() && !valve.cp_pattern.is_empty(),
+        "its pieces and pins"
+    );
+    assert_eq!(valve.part_number.as_str(), "V-1");
+    let like_walk = part(4).expect("like Walk's");
+    assert_eq!(like_walk.description.as_neutral(), Some("Walk"));
+    assert!(ew_viewmodel::strings::set_locale("nl"));
+    let dutch = refused(&shell);
+    assert!(ew_viewmodel::strings::set_locale("en"));
+    assert_eq!(
+        dutch[0],
+        "\"Rij 3 is geweigerd: zijn kolom Zoals noemt FT-9, een nummer dat meer fabrikanten hebben: Other, Walk. Schrijf \
+         de fabrikant voor het nummer: Other FT-9.\""
+    );
+    done(&mut shell, "parts.save", json!({}));
+    shell.shutdown();
+}

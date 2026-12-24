@@ -689,7 +689,7 @@ number that only the project has.
   pins, a cell each by its pin and column; the other tables, the forms and the drawings are a single part's.
 - **A spreadsheet for a family.** Export as a table… writes the selected parts, or the open one, with the declared
   columns in the window's words (CSV or Excel, by the file's extension). Fifty terminals of one family are made there by copying rows; the import reads them back, new rows as new
-  parts, changed rows as changes. A column mapped to **Like** names a part by its number: a new row takes from it
+  parts, changed rows as changes. A column mapped to **Like** names a part by its number, or by its maker and number: a new row takes from it
   everything its own columns do not give (its pins and what it is drawn as, its clamps, what it comes with), so a
   family is one part made on its sheet and a table of the others. A table exported and imported unchanged brings
   every row as the same.

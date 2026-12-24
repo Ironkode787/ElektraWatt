@@ -141,9 +141,10 @@ copy. **Back** returns to where you came from.
   words (**Identity ▸ Part number**, **Width**, **Technical data ▸ Rated current**). A column whose header names a field
   is mapped already; a column no field keeps stays **Not imported**. **Width**, **Height** and **Depth** go to the
   field of that name the row's kind has: a cabinet's outer size, a plate's size, a device's size in the cabinet. A
-  column mapped to **Like** names a part by its number: a new row starts as that part (its pins, what it is drawn as,
-  its clamps, what it comes with) and takes its own columns over it, so that a family is one part made on its sheet
-  and a table of the others. A column mapped to **Cable ▸ Number of cores** (a column named Cores is mapped already)
+  column mapped to **Like** names a part by its number, whoever makes it, a starter part too: a new row starts as that
+  part (its pins, what it is drawn as, its clamps, what it comes with) and takes its own columns over it, so that a
+  family is one part made on its sheet and a table of the others. Where several makers have the number, write the maker
+  before it ("Example FT-4"). A column mapped to **Cable ▸ Number of cores** (a column named Cores is mapped already)
   gives a cable that many numbered cores, of the cross-section a column mapped to **Cable ▸ Cross-section** gives; an
   empty cell leaves its cores as they are. Map a column to each value the lists need where the table has one: a
   terminal's or a device's **Width** for the assembly list, a ferrule's **Takes from** and **Takes up to** for the wire

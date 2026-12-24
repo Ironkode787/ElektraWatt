@@ -1686,6 +1686,8 @@ says! {
         RejectFieldRefused { column } = "catalog-reject-field-refused",
         /// The host refuses a row: the part the Like column names is not known.
         RejectLikeUnknown { part } = "catalog-reject-like-unknown",
+        /// The host refuses a row: several makers have the number the Like column names (`makers` joined by commas).
+        RejectLikeSeveral { part, makers } = "catalog-reject-like-several",
         /// The host refuses a row: the part is not his to change.
         RejectNotHis { number } = "catalog-reject-not-his",
         /// The host refuses a row: it is the same as a part he can read.

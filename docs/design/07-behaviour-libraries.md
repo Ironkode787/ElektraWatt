@@ -399,7 +399,9 @@ a map that names another, and an EPLAN parts file has no cells. The
 session hands the importer its columns with each one's kind of value, so the importer holds no list of a part's
 members. What a table cannot say (a part's pins and what it is drawn as, its clamps per pin, its holes) is entered
 on the part's sheet, and the set's dot says which parts still lack it; or it is taken from a part like it: a column
-mapped to **Like** names a part by its number, and a new row starts as that part and takes its own columns over it.
+mapped to **Like** names a part by its number, whoever makes it, and a new row starts as that part and takes its own
+columns over it; where several makers have the number, the row is refused, names them, and asks for the maker before
+the number.
 A row over a held part lays its values over it and leaves its pieces and pins as they are, by the window and by the
 command line alike ([14](14-eplan-dxf-step.md) §5.2.3 rule 10).
 

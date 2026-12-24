@@ -458,6 +458,7 @@ import-catalog-reject-number-no-letters = the part number “{ $number }” has 
 import-catalog-reject-repeats = same manufacturer and part number as line { $line }, with other content
 import-catalog-reject-field-refused = column “{ $column }”: the value is refused
 import-catalog-reject-like-unknown = the part “{ $part }” the Like column names is not known
+import-catalog-reject-like-several = several manufacturers have the part number “{ $part }” the Like column names: { $makers }
 import-catalog-reject-not-his = “{ $number }” is not his to change
 import-catalog-reject-same-as-readable = the same as a part he can read
 import-catalog-reject-no-next-version = the held version “{ $version }” cannot be bumped

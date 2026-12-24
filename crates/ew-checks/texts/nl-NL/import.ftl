@@ -459,6 +459,7 @@ import-catalog-reject-number-no-letters = het artikelnummer “{ $number }” he
 import-catalog-reject-repeats = zelfde fabrikant en artikelnummer als regel { $line }, met andere inhoud
 import-catalog-reject-field-refused = kolom “{ $column }”: de waarde wordt geweigerd
 import-catalog-reject-like-unknown = het artikel “{ $part }” dat de kolom Zoals noemt is niet bekend
+import-catalog-reject-like-several = meer fabrikanten hebben het artikelnummer “{ $part }” dat de kolom Zoals noemt: { $makers }
 import-catalog-reject-not-his = “{ $number }” hoort niet bij uw eigen artikelen
 import-catalog-reject-same-as-readable = is gelijk aan een artikel dat al beschikbaar is
 import-catalog-reject-no-next-version = de bewaarde versie “{ $version }” kan niet worden opgehoogd

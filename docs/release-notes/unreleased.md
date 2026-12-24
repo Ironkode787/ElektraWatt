@@ -451,3 +451,4 @@ change here.
 - behaviour-change: Without a cut allowance, Counted from on the parts and order lists says "4 tubes, lengths summed" and no more; it added "and 0 mm more at each end".
 - behaviour-change: After a maker's table was imported, a new part of that maker is saved: a maker is one item of My parts, whether a table, a sheet or Keep in my parts brought it. The Save was refused, for every new part of that maker. A My parts folder that has a maker twice needs nothing: new parts and tables take the first of the two.
 - api-break: `ew_ids::v5::manufacturer_item_id` is gone; `ew_import_catalog::maker_in` makes a library's manufacturer.
+- behaviour-change: A table's Like column finds a part by its number whoever makes it, a starter part too, or by its maker and number ("Example FT-4"); it found parts of the row's own maker alone. A number that several makers have refuses the row and names them.

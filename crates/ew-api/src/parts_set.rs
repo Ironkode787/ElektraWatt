@@ -175,6 +175,13 @@ pub enum SetRefusal {
     },
     /// The row's Like column names no part.
     Like(String),
+    /// The row's Like column names, by its number alone, parts of several makers.
+    LikeSeveral {
+        /// The number, as the cell has it.
+        number: String,
+        /// The makers that have it, by name.
+        makers: Vec<String>,
+    },
     /// The row names a part he can read that is not his to change (a starter part, a part of another library, a part
     /// only in this project), and differs from it: the part's number and where it lives (the way in: Make my own from
     /// it, or Keep in my parts first).
@@ -477,6 +484,10 @@ impl Session {
                 SetRefusal::Like(n) => CatalogSay::RejectLikeUnknown {
                     part: ew_interop_api::Datum::from_file(n.as_str()),
                 },
+                SetRefusal::LikeSeveral { number, makers } => CatalogSay::RejectLikeSeveral {
+                    part: ew_interop_api::Datum::from_file(number.as_str()),
+                    makers: ew_interop_api::Datum::from_file(makers.join(", ")),
+                },
                 SetRefusal::NotHis { number, .. } => CatalogSay::RejectNotHis {
                     number: ew_interop_api::Datum::from_file(number.as_str()),
                 },
@@ -551,20 +562,10 @@ impl Session {
         let mut sheet: PartSheet = match (held, texts.get(&Member::Like)) {
             (Some(h), _) => self.unheld_draft(&q, h.clone()),
             (None, Some(number)) => {
-                let maker = texts
-                    .get(&Member::field("manufacturer"))
-                    .map_or("", String::as_str);
+                let c = self.part_named(number)?;
                 let liked = self
-                    .part_by_maker_number(maker, number)
-                    .and_then(|(c, _, held)| {
-                        if held {
-                            self.part_draft(c.id.as_uuid()).ok()
-                        } else {
-                            self.library_part_draft(c.library_id.as_uuid(), c.item_id.as_uuid())
-                                .ok()
-                        }
-                    })
-                    .ok_or_else(|| SetRefusal::Like(number.clone()))?;
+                    .library_part_draft(c.library_id.as_uuid(), c.item_id.as_uuid())
+                    .map_err(|_| SetRefusal::Like(number.clone()))?;
                 self.new_part_draft_copying(&liked)
                     .map_err(|e| refused(&Member::Like, e))?
             }
@@ -811,52 +812,80 @@ impl Session {
         })
     }
 
-    /// The part of maker `maker` (its key or its name, any case) and number `number` (as `pn_norm` reads it) he can read:
-    /// one of My parts first, then one the project holds, then one of the other libraries; with where it lives and
-    /// whether the project holds it. The one match of a row's part and of its Like column.
+    /// The part of maker `maker` (its key or its name, any case) and number `number` (as `pn_norm` reads it) he can read,
+    /// the first of [`Session::parts_numbered`]: the one match of a row's part.
     pub(crate) fn part_by_maker_number(
         &self,
         maker: &str,
         number: &str,
     ) -> Option<(LibCopy<Part>, crate::parts::Lives, bool)> {
-        let norm = ew_interop_api::pn_norm(number);
-        if norm.is_empty() {
-            return None;
+        (self.parts_numbered(&ew_interop_api::pn_norm(number)))
+            .find(|(c, ..)| self.names_maker(&c.item.manufacturer, maker))
+    }
+
+    /// The part a Like cell names: by its maker and its number ("Example FT-4"), else by its number, whoever makes it.
+    ///
+    /// # Errors
+    ///
+    /// [`SetRefusal::Like`] where he can read no such part, [`SetRefusal::LikeSeveral`] where several makers have the
+    /// number.
+    fn part_named(&self, text: &str) -> Result<LibCopy<Part>, SetRefusal> {
+        let text = text.trim();
+        let spaces = (text.char_indices()).filter(|(_, c)| c.is_whitespace());
+        for (at, _) in spaces {
+            if let Some((c, ..)) = self.part_by_maker_number(&text[..at], &text[at..]) {
+                return Ok(c);
+            }
         }
-        let maker = maker.trim().to_lowercase();
+        let norm = ew_interop_api::pn_norm(text);
+        let mut found = self.parts_numbered(&norm).map(|(c, ..)| c);
+        let first = found.next().ok_or_else(|| SetRefusal::Like(text.to_owned()))?;
+        let maker = |c: &LibCopy<Part>| self.library_manufacturer(&c.item.manufacturer);
+        let mut makers = vec![maker(&first)];
+        for c in found {
+            if !makers.iter().any(|m| self.names_maker(&c.item.manufacturer, m)) {
+                makers.push(maker(&c));
+            }
+        }
+        if makers.len() == 1 {
+            return Ok(first);
+        }
+        makers.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
+        Err(SetRefusal::LikeSeveral {
+            number: text.to_owned(),
+            makers,
+        })
+    }
+
+    /// The parts he can read whose number `pn_norm` reads as `norm`: those of My parts first, then those the project
+    /// holds, then those of the other libraries; each with where it lives and whether the project holds it.
+    fn parts_numbered(&self, norm: &str) -> impl Iterator<Item = (LibCopy<Part>, crate::parts::Lives, bool)> {
         let reg = self.libraries();
-        let q = self.query();
-        let named = |m: &ew_schema::LibRef| {
-            let by_library = match reg.resolve(m) {
-                Ok(LibDocument::Manufacturer(d)) => {
-                    d.item.key.as_str().to_lowercase() == maker
-                        || ew_derive::printed_text(&q, &d.item.name).to_lowercase() == maker
-                }
-                _ => false,
-            };
-            by_library || ew_derive::manufacturer_name(&q, m).to_lowercase() == maker
-        };
-        let matches =
-            |p: &Part| ew_interop_api::pn_norm(p.part_number.as_str()) == norm && named(&p.manufacturer);
         let mine = crate::eplan::find_user_parts_library(reg);
-        let in_library = |lib: Uuid| {
-            reg.documents(lib, Kind::Part).into_iter().find_map(|d| match d {
-                LibDocument::Part(c) if matches(&c.item) => Some(c),
+        let numbered =
+            move |p: &Part| !norm.is_empty() && ew_interop_api::pn_norm(p.part_number.as_str()) == norm;
+        let in_library = move |lib: Uuid| {
+            (reg.documents(lib, Kind::Part).into_iter()).filter_map(move |d| match d {
+                LibDocument::Part(c) if numbered(&c.item) => Some(c),
                 _ => None,
             })
         };
-        if let Some(c) = mine.and_then(in_library) {
-            return Some((c, crate::parts::Lives::Mine, false));
-        }
-        if let Some((_, c)) = q.parts().iter().find(|(_, c)| matches(&c.item)) {
-            let c: LibCopy<Part> = (**c).clone();
+        let of = |c: LibCopy<Part>, held: bool| {
             let lives = self.lives_in(c.library_id.as_uuid());
-            return Some((c, lives, true));
-        }
-        reg.libraries()
-            .into_iter()
-            .filter(|l| Some(l.id) != mine)
-            .find_map(|l| in_library(l.id).map(|c| (c, self.lives_in(l.id), false)))
+            (c, lives, held)
+        };
+        let held: Vec<LibCopy<Part>> = (self.query().parts().iter())
+            .filter(|(_, c)| numbered(&c.item))
+            .map(|(_, c)| (**c).clone())
+            .collect();
+        (mine.into_iter().flat_map(in_library).map(move |c| of(c, false)))
+            .chain(held.into_iter().map(move |c| of(c, true)))
+            .chain(
+                (reg.libraries().into_iter().map(|l| l.id))
+                    .filter(move |l| Some(*l) != mine)
+                    .flat_map(in_library)
+                    .map(move |c| of(c, false)),
+            )
     }
 
     /// The fields of a set's row as its sheet would read them (doc 07 §5.9, the row as it will be): each field typed or

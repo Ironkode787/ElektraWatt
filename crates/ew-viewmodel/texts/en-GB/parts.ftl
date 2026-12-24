@@ -630,7 +630,9 @@ parts-set-number-letters = its part number { $p0 } has no letters or digits.
 parts-set-repeats-other = it has the maker and the number of row { $p0 }, with other values.
 parts-set-no-version = the part in My parts is at version “{ $p0 }”, which cannot be counted on, so the change has no version to take.
 parts-set-field = in column { $p0 }: { $p1 }
-parts-set-like = its Like column names { $p0 }, which is no part of My parts or of a library.
+parts-set-like = its Like column names { $p0 }, which is no part of My parts, of this project or of a library.
+# The number, the makers that have it, then one of them before the number as an example.
+parts-set-like-several = its Like column names { $p0 }, a number that several makers have: { $p1 }. Write the maker before the number: { $p2 }.
 parts-export = Export
 parts-exported = { $p0 ->
     [one] { $p0 } part written to { $p1 }.
