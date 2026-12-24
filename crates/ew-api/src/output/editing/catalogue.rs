@@ -215,6 +215,9 @@ pub struct CataloguePart {
     pub variants: Vec<(String, String, String)>,
     /// The levels of a terminal part ([`ew_derive::part_levels`]); 1 for any other part.
     pub levels: u8,
+    /// What a valve terminal part offers (positions, inputs, modules), read from `part_terminal::facts`; `None` for
+    /// any other part.
+    pub terminal: Option<crate::part_terminal::TerminalFacts>,
 }
 
 /// One accessory of a catalogue part ([`CataloguePart::accessories`]), as the file spells its words.
@@ -859,6 +862,7 @@ fn catalogue_part(
             })
             .collect(),
         levels: part_levels(part),
+        terminal: crate::part_terminal::facts(part),
     })
 }
 

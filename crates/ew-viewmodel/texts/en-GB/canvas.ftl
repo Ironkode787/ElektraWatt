@@ -50,6 +50,19 @@ picker-comes-with-line = { $p0 } { $p1 }, { $p2 } { $p3 }
 picker-places = Places the { $p0 }
 picker-drawn-as-box = Drawn as a device box
 picker-holds = { $p0 } functions
+picker-terminal-positions-range = { $p0 }–{ $p1 } positions
+picker-terminal-positions = { $p0 ->
+        [one] 1 position
+       *[other] { $p0 } positions
+    }
+picker-terminal-inputs = { $p0 ->
+        [one] 1 input
+       *[other] { $p0 } inputs
+    }
+picker-terminal-modules = { $p0 ->
+        [one] up to 1 module
+       *[other] up to { $p0 } modules
+    }
 picker-empty = Nothing matches the filter
 picker-nobody-has-it = Nobody has it?
 picker-new-symbol = New symbol…

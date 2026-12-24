@@ -50,6 +50,19 @@ picker-comes-with-line = { $p0 } { $p1 }, { $p2 } { $p3 }
 picker-places = Plaatst { $p0 }
 picker-drawn-as-box = Getekend als apparaatkast
 picker-holds = { $p0 } functies
+picker-terminal-positions-range = { $p0 }–{ $p1 } posities
+picker-terminal-positions = { $p0 ->
+        [one] 1 positie
+       *[other] { $p0 } posities
+    }
+picker-terminal-inputs = { $p0 ->
+        [one] 1 ingang
+       *[other] { $p0 } ingangen
+    }
+picker-terminal-modules = { $p0 ->
+        [one] tot 1 module
+       *[other] tot { $p0 } modules
+    }
 picker-empty = Niets voldoet aan het filter
 picker-nobody-has-it = Heeft niemand het?
 picker-new-symbol = Nieuw symbool…

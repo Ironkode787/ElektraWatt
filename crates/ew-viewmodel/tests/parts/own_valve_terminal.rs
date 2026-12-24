@@ -259,3 +259,57 @@ fn a_copy_of_the_starters_terminals_is_saved_as_it_was() {
         s.shutdown();
     }
 }
+
+/// R2-9: in the device picker, a valve terminal (starter or user-made) names its valve positions and inputs (and
+/// module capacity) from `part_terminal`'s own data and does not offer `Arrange…`, while a plain box part (such as
+/// an input module) still offers `Arrange…`.
+#[test]
+fn the_picker_names_a_valve_terminals_positions_and_inputs_without_arrange() {
+    let tmp = Tmp::new("own-terminal-picker");
+    let mut s = project(&tmp);
+    card(&mut s, "OWN-VTM-6");
+    set(&mut s, POSITIONS, "6");
+    save(&mut s);
+
+    done(&mut s, "page.goto", json!({"folio": "201"}));
+    done(&mut s, "tool.place_part", json!({}));
+    let row_of = |s: &ShellModel, number: &str| {
+        let picker = s.picker().expect("the picker");
+        let p = picker
+            .catalogue
+            .parts
+            .iter()
+            .position(|part| part.part_number == number)
+            .unwrap_or_else(|| panic!("{number} in catalogue"));
+        (
+            picker.terminal_words(p),
+            picker.shows_arrange(ew_viewmodel::tools::PickerRow::Part(p)),
+        )
+    };
+    assert_eq!(
+        row_of(&s, "EW-GEN-VTM-1"),
+        (Some("4 positions · 0 inputs (up to 2 modules)".to_owned()), false)
+    );
+    assert_eq!(
+        row_of(&s, "EW-GEN-VTM-2"),
+        (Some("4–24 positions · 0 inputs (up to 2 modules)".to_owned()), false)
+    );
+    assert_eq!(
+        row_of(&s, "EW-GEN-VTP-1"),
+        (Some("8 positions · 0 inputs".to_owned()), false)
+    );
+    assert_eq!(
+        row_of(&s, "OWN-VTM-6"),
+        (Some("6 positions · 0 inputs".to_owned()), false)
+    );
+    // An input module is not a valve terminal: Arrange… stays offered for it.
+    assert_eq!(row_of(&s, "EW-GEN-VTI-1"), (None, true));
+
+    // Dutch wording too.
+    done(&mut s, "view.language", json!({ "value": "nl" }));
+    assert_eq!(
+        row_of(&s, "EW-GEN-VTM-2"),
+        (Some("4–24 posities · 0 ingangen (tot 2 modules)".to_owned()), false)
+    );
+    s.shutdown();
+}

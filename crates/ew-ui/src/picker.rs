@@ -463,12 +463,17 @@ fn row_texts(picker: &Picker, row: PickerRow) -> RowTexts {
             } else {
                 part.library_name.clone()
             };
-            // A part that opens says what its arrow holds, after its ratings.
-            let rating = [part.rating.clone(), picker.holds_words(p).unwrap_or_default()]
-                .into_iter()
-                .filter(|s| !s.is_empty())
-                .collect::<Vec<_>>()
-                .join(" · ");
+            // A part that opens says what its arrow holds, and a valve terminal its positions and inputs, after its
+            // ratings.
+            let rating = [
+                part.rating.clone(),
+                picker.terminal_words(p).unwrap_or_default(),
+                picker.holds_words(p).unwrap_or_default(),
+            ]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ");
             RowTexts {
                 name,
                 number: part.part_number.clone(),
@@ -565,7 +570,7 @@ fn table(ui: &mut Ui, t: &Tokens, picker: &Picker, pane: Pane, events: &mut Vec<
         }
     };
     let number_w = widest(|r| &r.number, headers[1], 0.3);
-    let rating_w = widest(|r| &r.rating, headers[2], 0.2);
+    let rating_w = widest(|r| &r.rating, headers[2], 0.3);
     let library_w = widest(|r| &r.library, headers[3], 0.22);
     let columns = [number_w, rating_w, library_w];
     table_header(ui, t, &headers, &columns);
@@ -938,8 +943,9 @@ fn edit_buttons(ui: &mut Ui, t: &Tokens, picker: &Picker, row: PickerRow, events
             None => format!("id:{}", part.copy),
         };
         // A part drawn as a box: its pins and where they stand are the part's, arranged in Parts (for a part he cannot
-        // change, once he made his own from it), not in the frame symbol every box shares.
-        if picker.part_main(p).is_some_and(|k| part.functions[k].black_box) {
+        // change, once he made his own from it), not in the frame symbol every box shares. A valve terminal is drawn as
+        // its positions, not as a pin-arranged box, so Arrange… is not offered for it (it opens in Parts instead).
+        if picker.shows_arrange(row) {
             button(
                 key!("parts-arrange"),
                 "parts.draw",

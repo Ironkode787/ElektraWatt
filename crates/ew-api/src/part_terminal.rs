@@ -255,6 +255,49 @@ pub(crate) fn rows_of(p: &Part) -> TerminalRows {
     }
 }
 
+/// What a valve terminal part offers in the device browser, read in one place from the same fields `rows_of` and
+/// `terminal_follows` read.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct TerminalFacts {
+    /// Whether it is a multipin terminal (`false`: bus node).
+    pub multipin: bool,
+    /// Its count of positions as `(min, max)` (equal when fixed).
+    pub positions: Option<(u16, u16)>,
+    /// Its own inputs (digital or analogue input channels on the head itself).
+    pub inputs: u16,
+    /// Maximum further modules (such as input modules) its station accepts (`plc.limits.max_modules`).
+    pub max_modules: Option<u16>,
+}
+
+/// The valve-terminal facts of `p` (`None` for a part that is no valve terminal), asking [`rows_of`].
+pub(crate) fn facts(p: &Part) -> Option<TerminalFacts> {
+    let rows = rows_of(p);
+    if rows.kind.is_empty() {
+        return None;
+    }
+    let fluid = p.sections.fluid.as_ref();
+    let plc = p.sections.plc.as_ref();
+    let positions = fluid
+        .and_then(|f| f.position_range.as_ref().map(|r| (r.min, r.max)))
+        .or_else(|| fluid.and_then(|f| f.positions.map(|n| (n, n))))
+        .or_else(|| plc.and_then(|s| s.positions.as_ref()).map(|m| (m.count, m.count)));
+    let inputs = plc
+        .map(|s| {
+            s.channel_specs()
+                .into_iter()
+                .filter(|(_, c)| matches!(c.kind, ew_schema::ChannelKind::Di | ew_schema::ChannelKind::Ai))
+                .fold(0u16, |sum, (_, c)| sum.saturating_add(c.count))
+        })
+        .unwrap_or(0);
+    let max_modules = plc.and_then(|s| s.limits.as_ref()).and_then(|l| l.max_modules);
+    Some(TerminalFacts {
+        multipin: rows.kind == MULTIPIN,
+        positions,
+        inputs,
+        max_modules,
+    })
+}
+
 /// `terminal.<member>` as the member (`kind`, `solenoids`).
 pub(crate) fn terminal_field(field: &str) -> Option<&str> {
     field

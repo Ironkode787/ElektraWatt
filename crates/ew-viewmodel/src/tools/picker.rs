@@ -565,6 +565,54 @@ impl Picker {
         })
     }
 
+    /// What a valve terminal part offers in the picker: its valve positions, its own inputs and how many modules it
+    /// takes (`4–24 positions · 0 inputs (up to 2 modules)`), read from `CataloguePart::terminal`; `None` for any
+    /// other part.
+    pub fn terminal_words(&self, p: usize) -> Option<String> {
+        let t = self.catalogue.parts.get(p)?.terminal.as_ref()?;
+        let mut parts = Vec::new();
+        if let Some((min, max)) = t.positions {
+            let pos = if min != max {
+                crate::strings::format(
+                    key!("picker-terminal-positions-range"),
+                    &[&min.to_string(), &max.to_string()],
+                )
+            } else {
+                crate::strings::format_count(
+                    crate::count_key!("picker-terminal-positions"),
+                    usize::from(min),
+                )
+            };
+            parts.push(pos);
+        }
+        let inputs = crate::strings::format_count(
+            crate::count_key!("picker-terminal-inputs"),
+            usize::from(t.inputs),
+        );
+        match t.max_modules.filter(|m| *m > 0) {
+            Some(m) => {
+                let mods = crate::strings::format_count(
+                    crate::count_key!("picker-terminal-modules"),
+                    usize::from(m),
+                );
+                parts.push(format!("{inputs} ({mods})"));
+            }
+            None => parts.push(inputs),
+        }
+        (!parts.is_empty()).then(|| parts.join(" \u{b7} "))
+    }
+
+    /// Whether the detail pane offers `Arrange…` for `row`: a part drawn as a device box whose pins are arranged in
+    /// Parts, never a valve terminal (which is drawn as its valve positions).
+    pub fn shows_arrange(&self, row: PickerRow) -> bool {
+        match row {
+            PickerRow::Part(p) | PickerRow::PartFn(p, _) => self.catalogue.parts.get(p).is_some_and(|part| {
+                part.terminal.is_none() && self.part_main(p).is_some_and(|k| part.functions[k].black_box)
+            }),
+            _ => false,
+        }
+    }
+
     /// Function `k` of part `p` in words ([`function_words`]).
     pub fn function_words(&self, p: usize, k: usize) -> String {
         self.catalogue
