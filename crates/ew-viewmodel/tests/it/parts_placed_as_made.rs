@@ -1048,6 +1048,49 @@ fn a_copy_that_stays_whole_for_a_pin_in_use_says_so_in_what_was_read() {
     }
 }
 
+/// Of a valve only the coil is placed: a file that changes nothing of its pieces does not ask to place it again.
+#[test]
+fn an_update_that_leaves_the_pieces_asks_to_place_nothing_again() {
+    use ew_viewmodel::shell::CardOrigin;
+    let tmp = Tmp::new("parts-coil-placed");
+    let mut s = project_in(&tmp, Mode::Gui);
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    field(&mut s, "manufacturer", "Walk");
+    field(&mut s, "part_number", "WALK-VL");
+    for (i, (what, pins)) in [
+        ("ew.fn.valve-5-2-sol-spring", "1, 2, 3, 4, 5"),
+        ("ew.fn.valve-coil", "14, 14A"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        if sheet(&s).pieces.len() == i {
+            done(&mut s, "parts.row", json!({"table": "pieces"}));
+        }
+        field(&mut s, &format!("pieces[{i}].what"), what);
+        field(&mut s, &format!("pieces[{i}].pins"), pins);
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    place(&mut s, "the Place tool", "WALK-VL", Some(1), (20, 20), false).expect("its coil");
+    let path = tmp.0.join("valve.xml");
+    std::fs::write(
+        &path,
+        r#"<partsmanagement><part P_ARTICLE_PARTNR="WALK-VL" P_ARTICLE_MANUFACTURER="Walk" P_ARTICLE_ORDERNR="O-VL"><functiontemplate connectionDesignation="1&#10;2&#10;3&#10;4&#10;5" functiondefinition="5100.7.1"/><functiontemplate connectionDesignation="14&#10;14A" functiondefinition="1100.1.1"/></part></partsmanagement>"#,
+    )
+    .unwrap();
+    done(&mut s, "parts.import", json!({"path": path.to_string_lossy()}));
+    s.wait_jobs();
+    done(&mut s, "parts.import", json!({"update": true}));
+    let CardOrigin::Bulk { rows, .. } = &s.property_grid().card().expect("the update's card").origin else {
+        panic!("the update's card");
+    };
+    let lines: Vec<String> = rows.iter().map(|l| l.words()).collect();
+    assert!(lines.iter().any(|l| l.contains("O-VL")), "{lines:#?}");
+    assert!(!lines.iter().any(|l| l.contains("still draw")), "{lines:#?}");
+    s.shutdown();
+}
+
 /// A pin of a file that no piece has goes by the × beside it (doc 14 §5.2.3 rule 7), the window's `part.pin`; a pin of
 /// a piece is still its row's.
 #[test]
