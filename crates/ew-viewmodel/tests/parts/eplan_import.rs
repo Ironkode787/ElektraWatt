@@ -129,7 +129,11 @@ fn the_project_s_copy_of_an_edz_s_part_is_updated_from_its_set() {
     done(&mut s, "file.open", json!({"dir": project.to_string_lossy()}));
     assert_eq!(counts(&s), Some((1, 1)), "opened again");
     done(&mut s, "file.open", json!({"dir": other.to_string_lossy()}));
-    assert_eq!(counts(&s), None, "another, at the same revision, which holds no such part");
+    assert_eq!(
+        counts(&s),
+        None,
+        "another, at the same revision, which holds no such part"
+    );
     s.shutdown();
 }
 
@@ -382,9 +386,9 @@ type Held = (Vec<String>, Vec<String>);
 /// What project `dir` holds once it is saved: of each part copy `numbers` its pieces' functions and its pins, and the
 /// ends of every connection.
 fn held(s: &mut ShellModel, dir: &Path, numbers: &[&str]) -> (Vec<Held>, serde_json::Value) {
-    // From a page: in Parts, Save is the set's.
+    // From a page: in Parts, Save is the set's, which goes unsaved.
     if s.parts_place().is_some() {
-        done(s, "parts.back", json!({}));
+        done(s, "parts.back", json!({"discard": true}));
     }
     done(s, "file.save", json!({}));
     assert_eq!(crate::common::state(s)["dirty"], false, "saved: {:?}", s.dialog());

@@ -688,7 +688,7 @@ fn a_fitting_and_a_sensor_with_its_cable_moulded_on_are_asked_what_they_have() {
         ("sensor", true, "Connection points", false),
         ("sensor", false, "Connection points", true),
     ] {
-        dispatch(&mut h, "parts.new", json!({"start": start, "discard": true}));
+        dispatch(&mut h, "parts.new", json!({"start": start}));
         if moulded {
             let set = json!({"field": "sections.lead.moulded", "value": "true"});
             dispatch(&mut h, "parts.field", set);
@@ -697,6 +697,7 @@ fn a_fitting_and_a_sensor_with_its_cable_moulded_on_are_asked_what_they_have() {
         settle(&mut h);
         let shown = (crate::support::texts(&h).iter()).any(|t| t.galley.text().contains(word));
         assert_eq!(shown, asked, "{start}: {word}");
+        dispatch(&mut h, "parts.discard", json!({}));
     }
     h.state_mut().shell_mut().shutdown();
 }

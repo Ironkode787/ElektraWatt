@@ -890,10 +890,10 @@ fn a_part_of_every_card_stays_what_a_person_made_it_under_every_file() {
             words.into_iter().filter(|l| is_stay(l) == stays).collect()
         };
         let before = crate::common::files(&dir);
-        // The file over the project's own copies, one step.
+        // The file over the project's own copies, one step, and not into My parts.
         done(&mut s, "parts.import", json!({"update": true}));
         done(&mut s, "preview.apply", json!({}));
-        done(&mut s, "parts.back", json!({}));
+        done(&mut s, "parts.back", json!({"discard": true}));
         done(&mut s, "file.save", json!({}));
         let (now, ends) = in_project(&dir);
         for (number, was) in &held {

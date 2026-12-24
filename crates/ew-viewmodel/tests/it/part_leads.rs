@@ -67,12 +67,12 @@ fn import(s: &mut ShellModel, tmp: &Tmp, order: &str) {
     s.wait_jobs();
 }
 
-/// The file into the project alone: Import, Update them…, Apply, Back.
+/// The file into the project alone: Import, Update them…, Apply, Back, whose question about My parts gets Discard.
 fn update_the_project(s: &mut ShellModel, tmp: &Tmp, order: &str) {
     import(s, tmp, order);
     done(s, "parts.import", json!({"update": true}));
     done(s, "preview.apply", json!({}));
-    done(s, "parts.back", json!({}));
+    done(s, "parts.back", json!({"discard": true}));
 }
 
 /// The relay's sheet open, `value` typed in `name`.
@@ -128,11 +128,7 @@ fn project_used(s: &mut ShellModel, tmp: &Tmp) -> (ew_api::Session, ew_api::outp
 /// The sheet of the copy the project's relay uses, where the project holds another it does not.
 fn open_used(s: &mut ShellModel, tmp: &Tmp) {
     let (_, copy) = project_used(s, tmp);
-    done(
-        s,
-        "parts.open",
-        json!({"part": format!("id:{copy}"), "discard": true}),
-    );
+    done(s, "parts.open", json!({"part": format!("id:{copy}")}));
 }
 
 /// The same of the copy the project's relay uses, which the parts list says too.
