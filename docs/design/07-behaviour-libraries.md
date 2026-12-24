@@ -74,15 +74,15 @@ window says no more (§5.8). The same holds for a symbol.
    inside a project; a project that holds such a fork (its `meta` names what it was forked from) reads it as a part
    only in that project, and the Libraries navigator still says what it was made from.
 
-**Correcting a part of his own.** Saving a changed part of My parts writes the library item's next version and, in
-the same step, brings the open project's copy to it by "update from library". **Save is one step** (§5.4): the
-change he typed is the change he asked for, so it is made at once and the toast names the devices that use the
-part; only where the update changes what is drawn or connected in the project (it is major by §4.5, or it draws a
-box or a symbol anew) does Save ask first, naming the devices and what changes at each. A person sees no version
-number to manage: the sheet says when the part was last changed. Another project that holds an older copy keeps it
-until it is opened and he updates it: the part's sheet shows My parts' own item, the Libraries navigator says that
-the library has a newer version, and Update… shows what would change before it is applied. Nothing in a project that
-is not open changes unseen. A part only in the project is corrected in place, by the same rule.
+**Correcting a part of his own.** Saving a changed part of My parts writes the item's next version there and, in the
+same step, brings the open project's copy to it by "update from library"; which of the two the sheet holds where they
+differ is one rule ([07-place](07-place.md) §5.8). **Save is one step** (§5.4): the change he typed is the change he
+asked for, so it is made at once and the toast names the devices that use the part; only where the update changes what is drawn or connected in the project (it is major by §4.5, or it draws a
+box or a symbol anew), or where Save replaces a value the sheet does not show, does it ask first, naming what
+changes. A person sees no version number to manage: the sheet says when the part was last changed. Another project that holds an older copy keeps it
+until it is opened and he saves the part or updates it: the Libraries navigator says that the library has a newer
+version, and Update… shows what would change before it is applied. Nothing in a project that is not open changes
+unseen. A part only in the project is corrected in place, by the same rule.
 
 **Update from library** (FR-SYM-016, FR-PRT-014, FR-MAC-010) is a `Cost::Bulk` command previewed on a fork. The
 preview shows:

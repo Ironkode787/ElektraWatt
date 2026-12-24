@@ -315,8 +315,8 @@ lives (§5.8), and one sentence says it:
 |---|---|---|
 | new | writes it to My parts and gives the open project its copy, in one undo step (§5.5) | "CON-18-24 is saved, in My parts and in this project." |
 | his, and the open project does not hold it | writes My parts | "CON-18-24 is saved in My parts." |
-| his, and the open project holds it | writes My parts and brings the project's copy to it, in one undo step | "CON-18-24 is saved in My parts. This project has the change: -103Q1 uses it.", with Undo and Show -103Q1; "no device uses it yet" where none does |
-| only in this project | corrects the project's copy in place | "CON-18-24 is saved in this project. -103Q1 uses it." |
+| his, and the open project holds it | writes what the sheet shows to My parts and to the project's copy (§5.8), in one undo step | "CON-18-24 is saved in My parts. This project has the change: -103Q1 uses it.", with Undo and Show -103Q1; "no device uses it yet" where none does |
+| only in this project | corrects the copy the devices use (§5.8) | "CON-18-24 is saved in this project. -103Q1 uses it." |
 | not his | nothing: the lock line says why and leads on (§5.8) | |
 
 Ctrl+S, the app menu's Save and the quick-access Save are this Save while the sheet holds something to save (the menu
@@ -324,7 +324,8 @@ then reads Save part); with nothing changed on the sheet they save the project (
 After it the heading reads Saved, and Save and Discard stand greyed ("Nothing to save"). Nothing waits anywhere: no
 card, no second button, no line in the status bar. The lists of the project follow as they follow any change.
 
-**Save asks first only where it changes what is drawn or connected in the project:** a pin that goes or takes
+**Save asks first only where it replaces a value the sheet does not show (§5.8), or changes what is drawn or
+connected in the project:** a pin that goes or takes
 another name on a device that uses the part, a piece that goes, a box or a symbol that is drawn anew, a socket that
 a bus line ends at (the update is major by §4.5, or it draws something anew), an item of the layout that a wider
 part pushes or that leaves its place. A person cannot see that from the
@@ -590,8 +591,68 @@ one row, Mine, and the project's copy it was kept from is not listed beside it; 
 part is one row, "Only in this project · also in My parts", with Keep in my parts as the way (§3.1). A part that names
 a part no one holds says so over Ready for, by the field's word, with the way.
 
-The sheet of a part of My parts shows My parts' own item, also where the open project holds an older copy; a Save
-brings that copy to it (§3.1).
+#### Which copy the sheet holds, and what Save and Keep write
+
+A part can stand in My parts and, as a copy, in the open project: which of the two does its sheet hold, and what do
+Save and Keep in my parts write, and where?
+
+**The sheet holds the newer of the two, My parts' on a tie; Save writes what the sheet shows to both; and where that
+replaces a value the sheet did not show, Save asks first.**
+
+A version is a count of writes, not a history. A Save raises it in both places; an import, a table and an outline
+raise My parts' alone; Update them… and `ew import edz --project` raise the project's alone; a correction of a part
+only in this project raises nothing; Update… gives the project My parts'; Undo takes the project's back. So the
+version chooses what a person sees first, and cannot say that the older copy has nothing of its own: that is read
+from the values.
+
+**One function answers it:** `Session::leading_part(library, item)` in `ew-api` (`parts.rs`, beside `lives_in`). It
+gives the part's `LibCopy` and which it is (`PartPick`): the project's copy where My parts does not hold the item or
+holds it at a lower version (`semver_core`), else My parts' item; of any other library the project's copy, else the
+library's. It is asked by:
+
+- `library_part_draft`, and `part_draft` through it: every sheet, one part or several, Discard and Export as a table….
+  Neither chooses by itself;
+- `own_parts_save`: the next version is one above the leading copy's, in My parts and in the project alike. It looks up
+  no version of its own;
+- `use_symbol_for_pieces` (Use it for every part with this piece…), for that version alone. It changes one member, so
+  it chooses no copy: My parts' item and the project's each get the symbol and keep the rest of what they are.
+
+**What Save asks about.** `own_parts_save` compares each place it writes, My parts' item and the project's copy, with
+what it becomes there (the project's after rule 8 of [14](14-eplan-dxf-step.md) §5.2.3, so a wired piece that stays is
+no loss). It names each member (`classify_update`) that has a value there now, gets another, and was not the same on
+the sheet as it was opened. `meta` and `as_read` do not count, nor does a value that reads the same. A value that place
+lacked comes in without a question: the sheet showed it. The question is Save's own (§5.4), under The part, with the
+fields as its other lines word them; where nothing drawn or connected changes it is headed "Save BX1?":
+
+| Where | en-GB | nl-NL |
+|---|---|---|
+| My parts | My parts has this otherwise than the sheet, and Save replaces it: {fields} | Mijn artikelen heeft dit anders dan het blad, en Opslaan vervangt het: {fields} |
+| the project | This project has this otherwise than the sheet, and Save replaces it: {fields} | Dit project heeft dit anders dan het blad, en Opslaan vervangt het: {fields} |
+| a script, where nothing drawn or connected changes | Save replaces values that the sheet does not show. {lines} Save with confirm to replace them. | Opslaan vervangt waarden die het blad niet toont. {lines} Sla op met confirm om ze te vervangen. |
+
+**An open sheet with nothing typed on it is read again** by the same function whenever the list is (`parts_refresh`:
+after a Save, an Undo, an update), where it is scrolled to. The next Save then compares with what the last one wrote.
+
+| The part is | The sheet holds | Save writes | Keep in my parts writes | The devices then have | He is told | What stays as it is |
+|---|---|---|---|---|---|---|
+| only in My parts | My parts' item | My parts | not offered | none uses it | "… is saved in My parts." | placing it embeds My parts' item |
+| only in this project | the copy the devices use | that copy, in place. Of a library that is not on this computer the first Save makes the project's own copy, moves every use to it, and the sheet goes on with that one: a second Save corrects the same copy | that copy, with every Save in it, as a new item of My parts; every use moves to it | every change saved | "… is saved in this project. -1K1 uses it."; "… is kept in My parts." | Save writes nothing to My parts |
+| only in this project, and My parts holds its item too (a Keep taken back by Undo) | the copy the devices use | that copy, in place | nothing: every use moves to My parts' item, never written over | My parts' values | where the two differ: "{part} was in My parts already, and this project now uses it as it is there: {fields}" / "{part} stond al in Mijn artikelen, en dit project gebruikt het nu zoals het daar is: {fields}", with Undo, which brings the project's copy back | the project's own copy stays, unused, until purged |
+| a copy of a part taken out of My parts | the project's copy | My parts, which has the part again, and the project | not offered | the sheet's values | as the next row | Remove… leaves the project's copy |
+| in both, My parts newer | My parts' item | both; asks where the project has a value otherwise | not offered | the sheet's values, a wired piece kept | "… is saved in My parts. This project has the change: -1K1 uses it." | until a Save or Update… the project keeps its copy, and the choosers place that copy |
+| in both, the project newer (Update them… and then Back; a second computer with an older My parts) | the project's copy | both; asks where My parts has a value otherwise | not offered | the sheet's values: nothing of theirs goes | the same | Update them… writes the project alone; the Libraries navigator offers no older version |
+| in both, one version, and they differ (a wired piece that stayed; both raised apart) | My parts' item | both; asks where the project has a value otherwise | not offered | the sheet's values, a wired piece kept | the same, after the line of rule 8 where a piece stays | a contact taken out of My parts does not come back there; Update… offers My parts' item |
+| in both, equal | that part | both | not offered | the sheet's values | the same, with no new question | §5.4 whole |
+
+**Not here.** Values are not merged: he sees one copy whole, and the question names what the other had. A row of the
+list shows the project's copy, as the choosers do, and can read older than its sheet until a Save or an Update…. A
+project newer than My parts brings nothing there by itself: the next Save does. Nothing is stored for any of this.
+
+**Proof.** One test a row, each with a part made in Parts and placed, reading My parts, the project and the parts list
+after the Save. Beside them: the project newer, with an order number only it has: a description saved keeps the number
+in both, unasked; one version raised apart, each side with an order number of its own: Save asks and names the one that
+goes, and Cancel writes nothing; two Saves in a row ask nothing; Use it for every part with this piece… keeps the order
+number that only the project has.
 
 ### 5.9 Many at once
 

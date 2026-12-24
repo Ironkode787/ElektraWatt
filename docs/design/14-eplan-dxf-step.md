@@ -355,12 +355,11 @@ format section says it with its `format-variant` line. It is no declared field (
   file's own are named anew on their indices, each a line. *No names:* a point without a name is no pin (§5.2.1 rule
   5); a piece of the file without pins pairs by function or kind and brings no pin, and an unnamed held piece stays
   unnamed.
-- *Held in My parts only:* laid there, nothing in use. The sheet of a part of My parts shows My parts' own item, never
-  the project's older copy, so a Save carries nothing old over what My parts took since. *In the project only:* laid
-  on the copy, with the copy's `as_read` and its pins in use. *In both:* Save writes My parts; Update them… of the
+- *Held in My parts only:* laid there, nothing in use. *In the project only:* laid on the copy, with the copy's
+  `as_read` and its pins in use. *In both:* Save of the set writes My parts; Update them… of the
   set, as `ew import edz --project`, lays the file on the project's copy itself, and Update… of the libraries takes
   My parts' version as a person's word. Where the copy was changed in the project the two may differ, and each says
-  its own lines.
+  its own lines; which of them the part's sheet then holds is [07-place](07-place.md) §5.8.
 - *A placed and wired device:* rules 8 and 9. What a device does with a piece that comes in is the normalisers'
   ([07](07-symbols-parts-macros.md) §5.11), as before.
 - *A part of an older build* has no `as_read`: all of it is a person's but (a) and (c) of *Whose word*. Its black box
