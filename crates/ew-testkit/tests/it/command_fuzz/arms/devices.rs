@@ -1085,7 +1085,7 @@ pub(super) fn bond_create(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
             let f = rng.pick(functions)?;
             Some(Step::cmd(
                 "bond.create",
-                json!({"a": cp_end(f, 0), "b": cp_end(f, 0), "kind": kind}),
+                json!({"a": cp_end(f, 0), "b": cp_end(f, 0), "kind": kind, "via": rng.pick(&live.connections)?}),
             ))
         }
         // The command refuses: a bond ends at a CP or a junction, not on a connection.
@@ -1094,7 +1094,7 @@ pub(super) fn bond_create(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
             let f = rng.pick(functions)?;
             Some(Step::cmd(
                 "bond.create",
-                json!({"a": {"on_connection": {"connection": c, "at": [0, 0]}}, "b": cp_end(f, 0), "kind": kind}),
+                json!({"a": {"on_connection": {"connection": c, "at": [0, 0]}}, "b": cp_end(f, 0), "kind": kind, "via": c}),
             ))
         }
         // Refused: `via` does not exist.
@@ -1108,15 +1108,32 @@ pub(super) fn bond_create(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
                 .refuse(),
             )
         }
-        _ => {
+        // A wire picked at random seldom runs between the two ends: the command refuses it, and the step takes that
+        // refusal.
+        3 => {
             let (a, b) = pick2(functions, rng)?;
-            let mut p = json!({"a": cp_end(a, small_idx(rng)), "b": cp_end(b, small_idx(rng)), "kind": kind});
-            // A wire picked at random seldom runs between the two ends: the command refuses it, and the step takes
-            // that refusal (the counts are compared only for a step that commits).
-            if rng.chance(3) {
-                p["via"] = rng.pick(&live.connections)?.clone();
-            }
-            Some(Step::cmd("bond.create", p).counts(&[(Table::Bonds, 1)]))
+            let via = rng.pick(&live.connections)?;
+            Some(Step::cmd(
+                "bond.create",
+                json!({"a": cp_end(a, small_idx(rng)), "b": cp_end(b, small_idx(rng)), "kind": kind, "via": via}),
+            ))
+        }
+        // A wire between its own two ends, bonded already or not: one bond on it, of this kind.
+        _ => {
+            let (via, [a, b]) = rng.pick(&live.wire_ends)?.clone();
+            let wire = typed::<ew_schema::Connection>(&via)?;
+            let p = json!({"a": a, "b": b, "kind": kind, "via": via});
+            Some(Step::cmd("bond.create", p).check(move |_, after| {
+                let on_wire: Vec<Value> = (after.bonds().iter())
+                    .filter(|(_, b)| b.via == Some(wire))
+                    .map(|(_, b)| json!(b.kind))
+                    .collect();
+                if on_wire == [json!(kind)] {
+                    Ok(())
+                } else {
+                    Err(format!("the bonds on the wire: {on_wire:?}, not one {kind}"))
+                }
+            }))
         }
     }
 }

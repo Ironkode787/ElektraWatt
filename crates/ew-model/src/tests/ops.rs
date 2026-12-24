@@ -461,9 +461,9 @@ fn delete_plan_conductor_unlinks_core() {
     plan_applies(&m, &ops);
 }
 
-/// Deleting a connection trims the junction sequence and clears the bond's `via`.
+/// Deleting a connection trims the junction sequence and drops the bond it is the wire of.
 #[test]
-fn delete_plan_connection_unlinks_sequence_and_bond_via() {
+fn delete_plan_connection_unlinks_sequence_and_drops_the_bond() {
     let m = mini_project();
     let ops = m.delete_plan(&<Connection as Entity>::key(CON_W27)).unwrap();
     assert_plan(
@@ -471,12 +471,10 @@ fn delete_plan_connection_unlinks_sequence_and_bond_via() {
         &[
             removed::<Connection>(CON_W27),
             modified::<Junction>(J5),
-            modified::<Bond>(BOND_PE),
+            removed::<Bond>(BOND_PE),
         ],
     );
     assert_eq!(junction_sequence(&ops, J5), vec![CON_J5_IN, CON_W22]);
-    let bond = op_for(&ops, <Bond as Entity>::key(BOND_PE)).after().unwrap();
-    assert_eq!(bond.get::<Bond>().unwrap().via, None);
     plan_applies(&m, &ops);
 }
 

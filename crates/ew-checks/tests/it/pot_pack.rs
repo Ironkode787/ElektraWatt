@@ -73,9 +73,10 @@ fn fe_on(def: &Value, bonded: bool) -> Model {
     fx.def(0x5001, cp(0x1002), def);
     if bonded {
         fx.func(0x1003, P1);
+        fx.conn(0x2002, P1, Ep::Cp(0x1001, 1), cp(0x1003), &none());
         fx.push(json!({
             "$k": "bond", "id": us(0x4001), "a": {"cp": [us(0x1001), 1]}, "b": {"cp": [us(0x1003), 0]},
-            "kind": "fe_pe",
+            "kind": "fe_pe", "via": us(0x2002),
         }));
     }
     fx.build()

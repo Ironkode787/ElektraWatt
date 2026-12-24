@@ -368,9 +368,10 @@ fn ew_plc_013_reports_an_fe_pin_fed_from_pe_without_a_bond() {
         fx.def(0x5001, cp(PE_FN), &json!({"ptype": "pe"}));
         if bonded {
             fx.func(PE_FN + 1, P1);
+            fx.conn(0x1406, P1, Ep::Cp(FE_FN, 0), cp(PE_FN + 1), &json!({}));
             fx.push(json!({
                 "$k": "bond", "id": us(0x4001), "a": {"cp": [us(FE_FN), 0]}, "b": {"cp": [us(PE_FN + 1), 0]},
-                "kind": "fe_pe",
+                "kind": "fe_pe", "via": us(0x1406),
             }));
         }
         found(&fx.build(), "EW-PLC-013")

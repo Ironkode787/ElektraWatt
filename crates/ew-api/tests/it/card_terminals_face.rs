@@ -101,14 +101,19 @@ fn faces(s: &Session, terminal: Uuid) -> bool {
 fn a_bond_at_the_clamp_goes_with_its_wire() {
     let (mut s, terminal) = wired_wrong();
     let (upper, lower) = pins(&s, terminal);
-    let lamp = cp(&s.page_tables("104").expect("folio 104"), "-104E1:X2").clone();
+    let t = s.page_tables("104").expect("folio 104");
+    let card = cp(&t, "-104A1-A2:2").clone();
+    let wire = (card.connections.iter())
+        .find(|c| lower.connections.contains(c))
+        .expect("the card's wire")
+        .to_string();
     let end = |c: &TableCp| json!({"cp": {"function": c.function.to_string(), "idx": c.idx}});
     run(
         &mut s,
         "bond.create",
-        json!({"a": end(&lower), "b": end(&lamp), "kind": "equipotential"}),
+        json!({"a": end(&lower), "b": end(&card), "kind": "equipotential", "via": wire}),
     )
-    .expect("a bond at the clamp of the card's wire");
+    .expect("a bond on the card's wire");
     let clamp = |idx: u16| ew_schema::Endpoint::Cp(ew_ids::Id::from_uuid(terminal), idx);
     let bonded = |s: &Session, idx: u16| s.query().bonds().iter().any(|(_, b)| b.a == clamp(idx));
     assert!(bonded(&s, lower.idx));

@@ -656,8 +656,15 @@ impl Store {
             }
         };
         for key in &closure {
-            let old = file_of(&self.base, key)?;
             let new = file_of(model, key)?;
+            let mut old = file_of(&self.base, key)?;
+            // A record a step on open removed, after a save that wrote nothing took the stepped model as its base: the
+            // file that holds its line still.
+            if old.is_none() && new.is_none() {
+                old = (self.contents.iter())
+                    .find(|(_, keys)| keys.contains(key))
+                    .map(|(path, _)| path.clone());
+            }
             if let Some(o) = &old {
                 entry(o, &mut contents);
                 debug_assert!(

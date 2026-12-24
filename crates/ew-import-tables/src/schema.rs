@@ -273,7 +273,7 @@ pub(crate) const POTENTIALS: TableSpec = spec(
 );
 
 /// `bonds.csv`.
-pub(crate) const BONDS: TableSpec = spec("bonds", &["key", "a", "b", "kind"], &["via"]);
+pub(crate) const BONDS: TableSpec = spec("bonds", &["key", "a", "b", "kind", "via"], &[]);
 
 /// `colour_profile.csv` (the colour profile of the project settings).
 pub(crate) const COLOUR_PROFILE: TableSpec = spec(

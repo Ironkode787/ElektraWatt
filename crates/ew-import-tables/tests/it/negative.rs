@@ -536,7 +536,7 @@ fn bonds(b: &ImportBatch) -> usize {
 #[test]
 fn potential_bond_rows() {
     type Count = fn(&ImportBatch) -> usize;
-    let cases: [(&str, &str, &str, u16, &str, &str, Count); 6] = [
+    let cases: [(&str, &str, &str, u16, &str, &str, Count); 7] = [
         (
             "a_potential_at_an_unknown_endpoint_is_dropped",
             "potentials.csv",
@@ -567,7 +567,7 @@ fn potential_bond_rows() {
         (
             "a_bond_with_equal_endpoints_is_dropped",
             "bonds.csv",
-            "key,a,b,kind\nB1,-1F1:1,-1F1:1,fe_pe\nB2,-1F1:1,-1F1:2,fe_pe\n",
+            "key,a,b,kind,via\nB1,-1F1:1,-1F1:1,fe_pe,W1\nB2,-1F1:1,-1F1:2,fe_pe,W1\n",
             2,
             "B1",
             "same",
@@ -576,7 +576,7 @@ fn potential_bond_rows() {
         (
             "a_bond_with_an_unknown_via_is_dropped",
             "bonds.csv",
-            "key,a,b,kind,via\nB1,-1F1:1,-1F1:2,fe_pe,W99\nB2,-1F1:1,-1F1:2,fe_pe,\n",
+            "key,a,b,kind,via\nB1,-1F1:1,-1F1:2,fe_pe,W99\nB2,-1F1:1,-1F1:2,fe_pe,W1\n",
             3,
             "B1",
             "what=connection",
@@ -585,15 +585,24 @@ fn potential_bond_rows() {
         (
             "a_bond_with_a_bad_kind_is_dropped",
             "bonds.csv",
-            "key,a,b,kind\nB1,-1F1:1,-1F1:2,nonsense\nB2,-1F1:1,-1F1:2,shield\n",
+            "key,a,b,kind,via\nB1,-1F1:1,-1F1:2,nonsense,W1\nB2,-1F1:1,-1F1:2,shield,W1\n",
             2,
             "B1",
             "kind",
             bonds,
         ),
+        (
+            "a_bond_without_its_wire_is_dropped",
+            "bonds.csv",
+            "key,a,b,kind,via\nB1,-1F1:1,-1F1:2,fe_pe,\nB2,-1F1:1,-1F1:2,fe_pe,W1\n",
+            2,
+            "B1",
+            "via",
+            bonds,
+        ),
     ];
     for (name, file, text, code, item, needle, kept) in cases {
-        let b = run(&[(file, text)]);
+        let b = run(&[("connections.csv", "key,a,b\nW1,-1F1:1,-1F1:2\n"), (file, text)]);
         in_case(name, || expect_error(&b, code, file, item, needle));
         assert_eq!(kept(&b), 1, "case {name}: the good row stays");
         if name == "a_potential_at_an_unknown_endpoint_is_dropped" {

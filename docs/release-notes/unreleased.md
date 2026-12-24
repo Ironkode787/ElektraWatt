@@ -443,3 +443,5 @@ change here.
 - behaviour-change: Annotate takes the wires its line crosses and no tube, and says so where it crosses tubes alone; over a tube it stored an annotation that no page prints.
 - behaviour-change: Move to page… offers the pages of the kind the symbols stand on, so a fluid page's go to another fluid page and a bus page's to another bus page; it offered the schematics from every page.
 - behaviour-change: A drag at a bus symbol's tag moves the symbol, whose texts stand in fixed places; it was refused with "the symbol has no text 0".
+- behaviour-change: A bond is its wire: deleting, cutting or moving away the wire takes the bond with it (a cut says so), Bond on a wire that is a bond changes its kind, and Bond on two points without one wire between them is refused in words. An older project with a bond left without its wire, or with two bonds on one wire, opens without it: its Potential Overview loses that row and the bonds after it move up a number.
+- api-break: `bond.create` requires `via` (the bond's wire), and so does each row of the import table `bonds`; `bond.create` on a wire that is a bond changes that bond's kind.

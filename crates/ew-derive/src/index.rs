@@ -240,11 +240,12 @@ pub struct BondRec {
     pub b: Option<EndpointKey>,
     /// The kind.
     pub kind: BondKind,
-    /// The via connection (the bond cut, doc 08 §3.7).
-    pub via: Option<Id<Connection>>,
+    /// The via connection (the bond cut, doc 08 §3.7): the wire the bond is.
+    pub via: Id<Connection>,
 }
 
-/// `bond_index()`: every bond, by ID (incremental over the bond table).
+/// `bond_index()`: every bond, by ID (incremental over the bond table). A bond is its wire (doc 08 §3.7), so a record
+/// without one is none; the step on open takes such a record of an earlier version out.
 #[derive(Debug)]
 pub struct BondIndex;
 
@@ -272,7 +273,7 @@ impl Query for BondIndex {
                     a: EndpointKey::of(&b.a),
                     b: EndpointKey::of(&b.b),
                     kind: b.kind.clone(),
-                    via: b.via,
+                    via: b.via?,
                 })
             },
         ))
@@ -291,7 +292,7 @@ impl Query for BondVias {
     const POLICY: Policy = Policy::Memo;
 
     fn run(q: &Q, _: &()) -> Arc<Self::Value> {
-        Arc::new(q.get::<BondIndex>(()).iter().filter_map(|(_, b)| b.via).collect())
+        Arc::new(q.get::<BondIndex>(()).iter().map(|(_, b)| b.via).collect())
     }
 }
 

@@ -115,7 +115,7 @@ fn a_bond_s_wire_keeps_its_number_from_the_next_wire() {
             idx: 5,
         },
         kind: BondKind::Equipotential,
-        via: Some(w),
+        via: w,
     })
     .expect("the bond");
     let next = draw(&mut e, 10, 11);

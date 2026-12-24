@@ -579,9 +579,7 @@ fn delete_of_a_third_member_dissolves_the_junction() {
     let kept = row(&e, CON_J5_IN);
     assert_eq!(kept.a, cp(FN_102G1, 5));
     assert_eq!(kept.b, cp(FN_102F2, 2));
-    let bond: Bond = row(&e, BOND_PE);
-    assert_eq!(bond.via, None);
-    assert_eq!(bond.kind, BondKind::Pelv0vPe);
+    assert!(!has(&e, BOND_PE), "the bond goes with its wire");
     e.undo(&ew_commands::Origin::Gui).unwrap();
     assert_eq!(lines(e.model()), before);
 }
@@ -598,7 +596,7 @@ fn delete_of_two_members_removes_the_junction_with_the_last() {
     assert!(!has(&e, CON_W27));
     assert!(!has(&e, CON_W22));
     assert!(!has(&e, CON_J5_IN), "the last member goes with its junction");
-    assert_eq!(row(&e, BOND_PE).via, None);
+    assert!(!has(&e, BOND_PE), "the bond goes with its wire");
     e.undo(&ew_commands::Origin::Gui).unwrap();
     assert_eq!(lines(e.model()), before);
 }
@@ -1413,7 +1411,7 @@ fn a_bond_through_a_chains_member_leaves_its_wires_with_their_values() {
         a: end(&via.a),
         b: end(&via.b),
         kind: serde_json::from_value(serde_json::json!("shield")).expect("a bond kind"),
-        via: Some(ids[1]),
+        via: ids[1],
     })
     .expect("the bond");
     assert_eq!(
@@ -1438,36 +1436,31 @@ fn bond_on_w(e: &mut Engine) -> Id<Bond> {
             a: cp_param(FN_102F2, 4),
             b: cp_param(FN_102F2, 5),
             kind: BondKind::Equipotential,
-            via: Some(W),
+            via: W,
         })
         .expect("the bond");
     typed(r.outcome.primary.unwrap())
 }
 
-/// Whether a notice of `notices` says that a bond lost its wire.
-fn says_bond_lost_its_wire(notices: &[ew_l10n::Text]) -> bool {
-    notices.iter().any(|n| {
-        let n = n.english();
-        n.contains("no longer has its wire") && n.ends_with("choose its conductor again")
-    })
+/// Whether a notice of `notices` says that a bond is gone.
+fn says_bond_is_gone(notices: &[ew_l10n::Text]) -> bool {
+    notices
+        .iter()
+        .any(|n| n.english().contains("so the bond is gone"))
 }
 
 /// A bond's wire runs between the bond's two ends (`bond.create` refuses another). A wire drawn onto that wire after
-/// the bond was made splits it, so no piece of it runs between the bond's ends: the bond loses its wire in the same
-/// step and the notice says so; one undo gives it back.
+/// the bond was made splits it, so no piece of it runs between the bond's ends: the bond goes in the same step and the
+/// notice says so; one undo gives it back.
 #[test]
-fn a_bond_s_wire_split_after_bond_create_leaves_the_bond_without_a_wire() {
+fn a_bond_s_wire_split_after_bond_create_ends_the_bond() {
     let mut e = engine(model_with_wire());
     let bond = bond_on_w(&mut e);
     let r = e
         .execute(&draw(on_w(2), cp_param(FN_T2, 1), Some(PAGE_102)))
         .expect("a wire drawn onto the bond's wire");
-    assert_eq!(row(&e, bond).via, None, "no piece of W joins the bond's ends");
-    assert!(
-        says_bond_lost_its_wire(&r.outcome.notices),
-        "{:?}",
-        r.outcome.notices
-    );
+    assert!(!has(&e, bond), "no piece of W joins the bond's ends");
+    assert!(says_bond_is_gone(&r.outcome.notices), "{:?}", r.outcome.notices);
     e.undo(&ew_commands::Origin::Gui).expect("undo");
     assert_eq!(row(&e, bond).via, Some(W));
 }
@@ -1486,11 +1479,7 @@ fn a_re_routed_bond_wire_and_an_untouched_bond_keep_their_wires() {
         })
         .expect("W re-routed");
     assert_eq!(row(&e, bond).via, Some(W));
-    assert!(
-        !says_bond_lost_its_wire(&r.outcome.notices),
-        "{:?}",
-        r.outcome.notices
-    );
+    assert!(!says_bond_is_gone(&r.outcome.notices), "{:?}", r.outcome.notices);
     let pe: Bond = row(&e, BOND_PE);
     assert_eq!(pe.via, Some(CON_W27), "the fixture's PE bond, untouched");
 }

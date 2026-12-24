@@ -801,12 +801,12 @@ pub(crate) fn emit_bonds(cx: &mut Cx<'_>, table: Option<&Table>) {
                 ("shield", BondKind::Shield),
             ],
         );
-        let via = r.text("via");
+        let via = r.req("via");
         if let Err(e) = r.finish() {
             cx.malformed(row, e);
             continue;
         }
-        let (Some(a), Some(b), Some(kind)) = (a, b, kind) else {
+        let (Some(a), Some(b), Some(kind), Some(via)) = (a, b, kind, via) else {
             continue;
         };
         let a = match cx.endpoint(a) {
@@ -827,19 +827,14 @@ pub(crate) fn emit_bonds(cx: &mut Cx<'_>, table: Option<&Table>) {
             cx.malformed(row, TablesSay::EndpointsSame);
             continue;
         }
-        let via = match via {
-            None => None,
-            Some(k) => match cx.connections.get(k) {
-                Some(c) => Some(c.id),
-                None => {
-                    cx.unresolved(
-                        row,
-                        TablesSay::unknown_in(ew_interop_api::Thing::CONNECTION, k, "via"),
-                    );
-                    continue;
-                }
-            },
+        let Some(wire) = cx.connections.get(via) else {
+            cx.unresolved(
+                row,
+                TablesSay::unknown_in(ew_interop_api::Thing::CONNECTION, via, "via"),
+            );
+            continue;
         };
+        let via = Some(wire.id);
         seen.insert(row.key().to_owned(), ());
         cx.records.push(Record::Bond(Bond {
             id: record_id::<Bond>("bonds", row.key()),

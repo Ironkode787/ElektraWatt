@@ -20,7 +20,7 @@ use crate::tx::TxBuilder;
 ///   `keep_second`; W′'s route is W's route up to `first_at`, W″'s from `second_at`;
 /// - the other part gets a new ID, W's kind, page and overrides and `NumberSpec::Unassigned` (`wire_numbering`
 ///   numbers it as a new wire); it takes W's place in the sequence of a junction at its far end;
-/// - bonds realised by W keep naming the kept part.
+/// - a bond realised by W goes in `bond_wires`: no part of W joins its two ends.
 ///
 /// `first_at` and `second_at` must lie on W's route in that order (they may be equal, for a junction). A
 /// connection without a route has no geometry to check: both parts get empty routes. Returns the new part's ID.

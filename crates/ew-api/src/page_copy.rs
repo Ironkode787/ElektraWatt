@@ -4,7 +4,7 @@
 //! A copy of pages in the session (doc 06 §3.6, "A copy of pages"): [`Session::copy_pages`] composes `page.copy` from
 //! the pages and the rule. Its fragment is the page macro's of the pages (`Session::macro_fragment`), widened by what a
 //! second installation keeps together that a clipboard copy leaves out: the cables with their conductors and cores, the
-//! connections no page draws (a strip's bridges), the bonds between copied ends and the report blocks embedded on the
+//! connections no page draws (a strip's bridges), the bonds whose wire is copied and the report blocks embedded on the
 //! pages. It refuses a copy whose interruption points would join the points they were copied from, and says what the
 //! copy leaves on the pages that are not copied.
 
@@ -119,7 +119,7 @@ impl Session {
     /// `page.copy` of the pages `spec.pages` by the rule of `spec` (doc 06 §3.6, "A copy of pages"), with what the
     /// card says before it is applied. The fragment is the page macro's of the pages, widened by the cables (every
     /// conductor; the cores and bus lines on the pages keep their cable), the connections no page draws between copied
-    /// ends, the bonds whose two ends are copied and the report blocks embedded on the pages.
+    /// ends, the bonds whose wire is copied and the report blocks embedded on the pages.
     ///
     /// # Errors
     ///
@@ -430,12 +430,10 @@ fn widen(q: &Q, pages: &[Id<Page>], fragment: &mut Fragment) {
             added.push(Record::Connection((**c).clone()));
         }
     }
-    // The bonds whose two ends are copied; their wire when it is copied too.
+    // The bonds whose wire is copied, and with it their two ends.
     for (_, b) in q.table::<Bond>().iter() {
-        if inside(&b.a) && inside(&b.b) {
-            let mut b: Bond = (**b).clone();
-            b.via = b.via.filter(|c| connections.contains(&c.as_uuid()));
-            added.push(Record::Bond(b));
+        if inside(&b.a) && inside(&b.b) && b.via.is_some_and(|c| connections.contains(&c.as_uuid())) {
+            added.push(Record::Bond((**b).clone()));
         }
     }
     // The report blocks embedded on the pages.

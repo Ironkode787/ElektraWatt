@@ -19,21 +19,25 @@
 //!   whose part copy has one, as the project holds the copy, without the plate: the size it was drawn with, which every
 //!   reader then reads from the enclosure; where no part of its device has one, it stays without (not known);
 //! - a sensor mounted on an actuator holds no structure slot of its own, which nothing reads while the mount holds
-//!   (doc 11 §3.4 rule 14).
+//!   (doc 11 §3.4 rule 14);
+//! - no bond stands without its wire, and one wire is one bond (doc 08 §3.7): a record without a wire goes, and of
+//!   several on one wire all but the first by ID.
 //!
 //! Each step is a batch of its own, judged as the file was when it loaded ([`Model::apply_history`]: the structural
 //! invariants of a loaded file, which it passed): a step changes numbers, a placement's number, an enclosure's own
-//! section and members nothing else reads, none of which an invariant judges, so no step is refused, and one that were
-//! would leave the others standing. After the steps every device holds EW-INV-027, which the edit path then judges.
+//! section, members nothing else reads and bonds nothing refers to, none of which an invariant judges, so no step is
+//! refused, and one that were would leave the others standing. After the steps every device holds EW-INV-027, which the
+//! edit path then judges.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ew_derive::Q;
 use ew_ids::{Id, Uuid};
 use ew_model::{AnyKey, AnyRow, Model, Op};
 use ew_schema::{
-    AccessoryKind, Device, Enclosure, LibCopy, LibDocument, Part, PartKind, Placement, ReportBlock, Sha256,
+    AccessoryKind, Bond, Device, Enclosure, LibCopy, LibDocument, Part, PartKind, Placement, ReportBlock,
+    Sha256,
 };
 
 use super::part_numbers::numbered_uses;
@@ -53,13 +57,14 @@ pub fn steps_on_open(
 ) -> (Model, Vec<AnyKey>) {
     let (mut model, mut keys) = super::number_on_open(model);
     let accessory_kinds = |q: &Q| accessory_kind_ops(q, item_kind);
-    let steps: [&Step; 6] = [
+    let steps: [&Step; 7] = [
         &part_use_ops,
         &legend_list_ops,
         &wire_default_ops,
         &accessory_kinds,
         &enclosure_section_ops,
         &mounted_sensor_ops,
+        &bond_ops,
     ];
     for step in steps {
         let ops = step(&Q::new(&model));
@@ -144,6 +149,15 @@ fn mounted_sensor_ops(q: &Q) -> Vec<Op> {
             crate::commands::sensor::drop_slots(&mut after);
             (after != **d).then(|| Op::update(AnyRow::of(Device::clone(d)), AnyRow::of(after)))
         })
+        .collect()
+}
+
+/// The ops that remove each bond without a wire, and each on a wire that a bond of a smaller ID is on (doc 08 §3.7).
+fn bond_ops(q: &Q) -> Vec<Op> {
+    let mut wires = BTreeSet::new();
+    (q.bonds().iter())
+        .filter(|(_, b)| !b.via.is_some_and(|via| wires.insert(via)))
+        .map(|(_, b)| Op::delete(AnyRow::of(Bond::clone(b))))
         .collect()
 }
 

@@ -522,7 +522,7 @@ fn a_bond_via_names_a_known_connection() {
         ("connections.csv", "key,a,b\nW27,-1F1:1,-2F1:1\n"),
         (
             "bonds.csv",
-            "key,a,b,kind,via\nB1,-1F1:2,-2F1:2,pelv_0v_pe,W27\nB2,-1F1:2,-3F1:2,equipotential,W99\nB3,-1F1:2,-1F1:2,fe_pe,\n",
+            "key,a,b,kind,via\nB1,-1F1:2,-2F1:2,pelv_0v_pe,W27\nB2,-1F1:2,-3F1:2,equipotential,W99\nB3,-1F1:2,-1F1:2,fe_pe,W27\n",
         ),
     ]);
     let via: Id<Connection> = record_id("connections", "W27");

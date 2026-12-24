@@ -573,9 +573,10 @@ fn conflict_fixture_bonded(core1: u128, core2: u128, bonded: bool) -> Model {
         fx.func(0x1003, P1);
         fx.func(0x1004, P1);
         fx.conn(0x2003, P1, cp(0x1003), cp(0x1004), &none());
+        fx.conn(0x2004, P1, cp(0x1001), cp(0x1003), &none());
         fx.push(json!({
             "$k": "bond", "id": us(0x4001), "a": {"cp": [us(0x1001), 0]}, "b": {"cp": [us(0x1003), 0]},
-            "kind": "pelv_0v_pe",
+            "kind": "pelv_0v_pe", "via": us(0x2004),
         }));
     }
     fx.cable(0x6000, 1);
@@ -747,9 +748,11 @@ fn bonded(def: &Value, bonds: usize) -> Model {
         .take(bonds)
         .enumerate()
     {
+        let via = 0x2003 + i as u128;
+        fx.conn(via, P1, cp(a), cp(b), &none());
         fx.push(json!({
             "$k": "bond", "id": us(0x4001 + i as u128), "a": {"cp": [us(a), 0]}, "b": {"cp": [us(b), 0]},
-            "kind": "pelv_0v_pe",
+            "kind": "pelv_0v_pe", "via": us(via),
         }));
     }
     fx.build()

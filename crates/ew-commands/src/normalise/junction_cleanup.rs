@@ -20,7 +20,7 @@
 //! - **none**: the junction is removed.
 //!
 //! Potential definitions and bonds at a removed junction are dropped (doc 03 §4.2); a bond realised by a removed or
-//! merged connection loses its `via` in `bond_wires`, with its notice. The removals are written
+//! merged connection goes in `bond_wires`, with its notice. The removals are written
 //! directly rather than through `Model::delete_plan`, because the transaction is in a transient state
 //! here; `TxBuilder::remove_row` takes every removed record out of the macro instances that list it (the unlink of
 //! `macro_instance.members[][1]`).
@@ -65,8 +65,7 @@ fn candidates(tx: &TxBuilder<'_>) -> BTreeSet<Id<Junction>> {
     out
 }
 
-/// Removes a connection: drops it from the sequence of junctions at its ends, clears `via` of bonds realised
-/// by it, and takes it out of the wire markers that list it: with `carrier` (a dissolving junction's kept
+/// Removes a connection: drops it from the sequence of junctions at its ends, and takes it out of the wire markers that list it: with `carrier` (a dissolving junction's kept
 /// member, which carries the wire on) a marker lists the carrier in its place; a marker left empty is removed
 /// (EW-INV-023). The stored ways of the wire it carried go with it (`committed_route.wire`, cascade); where the kept
 /// member carries on a wire with the same two clamps, `own_values` names its way by it (doc 12-3d §8.5).

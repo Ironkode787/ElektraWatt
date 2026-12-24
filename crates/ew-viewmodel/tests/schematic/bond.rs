@@ -4,12 +4,14 @@
 //! Draw ▸ Bond (`bond.draw`, G-PP triage row 7) on copies of the sample with its one bond removed: drawn again on the
 //! 0 V–PE wire of folio 102 it is previewed on a card, Apply commits one `bond.create` (one undo step), 0 V keeps its
 //! colour and PE stays PE, and EW-POT-001 and EW-POT-002 no longer report; the CP form `a`/`b`, the kinds, the
-//! refusals and the Bond submenu.
+//! refusals and the Bond submenu. On the sample as it is: the bond goes with its wire, however a person takes, cuts or
+//! moves it (doc 08 §3.7).
 
 use crate::common;
 use ew_viewmodel::key;
 
 use common::{Tmp, done, refused};
+use ew_api::output::{TableConnection, TableEnd};
 use ew_viewmodel::actions::{Menu, Submenu, menu_model};
 use ew_viewmodel::navigators::{NavKind, NavRole};
 use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
@@ -249,4 +251,232 @@ fn the_bond_hint_names_the_menu_path_in_the_registrys_words() {
     let nl = include_str!("../../../ew-checks/texts/nl-NL/rules.ftl");
     assert!(nl.contains(&format!(" en kies {}, of haal die draad weg.\n", path())));
     assert!(ew_viewmodel::strings::set_locale("en"));
+}
+
+/// The bond rows of the Potentials navigator, which are the Potential Overview's: each its label and its record.
+fn bonds(shell: &mut ShellModel) -> Vec<(String, ew_api::output::Uuid)> {
+    done(shell, "navigator.show", json!({"kind": "potentials"}));
+    let t = shell.nav(NavKind::Potentials).and_then(|n| n.table()).unwrap();
+    t.nodes
+        .iter()
+        .filter(|n| n.kinds == ["bond"])
+        .map(|n| (n.label.clone(), n.records[0]))
+        .collect()
+}
+
+/// The sample on folio 102 with its bond, and the bond's record.
+fn with_the_bond(tmp: &Tmp) -> (ShellModel, ew_api::output::Uuid) {
+    let mut shell = tmp.sample_in(Mode::Headless, true, "102");
+    let rows = bonds(&mut shell);
+    assert_eq!(rows.len(), 1, "the sample has one bond: {rows:?}");
+    (shell, rows[0].1)
+}
+
+/// The bond's wire with its two ends.
+fn pelv_wire(shell: &mut ShellModel) -> TableConnection {
+    done(shell, "select.set", json!({"refs": [PELV_WIRE]}));
+    let id = shell.selection().items[0].0;
+    let t = common::tables(shell);
+    t.connections
+        .iter()
+        .find(|c| c.id == id)
+        .expect("the wire")
+        .clone()
+}
+
+/// The parameter of an endpoint of the page tables.
+fn end(e: TableEnd) -> Value {
+    match e {
+        TableEnd::Cp { function, idx } => json!({"cp": {"function": function.to_string(), "idx": idx}}),
+        TableEnd::Junction { id } => json!({"junction": {"junction": id.to_string()}}),
+    }
+}
+
+/// The bond of `kind` chosen on the selected wire and applied.
+fn choose_bond(shell: &mut ShellModel, kind: &str) {
+    done(shell, "bond.draw", json!({ "kind": kind }));
+    done(shell, "preview.apply", json!({}));
+}
+
+/// Every sentence the window said: the notifications list's.
+fn said(shell: &ShellModel) -> String {
+    let texts: Vec<_> = (shell.notifications().entries())
+        .map(|n| n.text.clone())
+        .collect();
+    texts.join("\n")
+}
+
+/// What the program says of a bond whose wire no longer joins its two ends.
+const GONE: &str = "joins them no more, so the bond is gone; if the check asks for one, choose Bond on the wire that joins \
+                    the two potentials now";
+
+/// Delete on the bond's wire takes the bond with it, one Undo brings the same bond back, and the wire drawn again and
+/// declared is the one bond (the Potential Overview printed the first beside it, and EW-POT-002 counted two).
+#[test]
+fn a_bond_goes_with_its_deleted_wire_and_comes_back_with_it() {
+    let tmp = Tmp::new("bond-wire-deleted");
+    let (mut shell, bond) = with_the_bond(&tmp);
+    let wire = pelv_wire(&mut shell);
+    done(&mut shell, "edit.delete_selection", json!({}));
+    assert_eq!(bonds(&mut shell), [], "no bond without its wire");
+    assert_eq!(findings(&mut shell, "EW-POT-002"), 0);
+    done(&mut shell, "edit.undo", json!({}));
+    let back = bonds(&mut shell);
+    assert_eq!(back.iter().map(|b| b.1).collect::<Vec<_>>(), [bond]);
+    assert_eq!(
+        pelv_wire(&mut shell),
+        wire,
+        "one Undo gives the wire and the bond back"
+    );
+    done(&mut shell, "edit.redo", json!({}));
+
+    let page = common::tables(&shell).page.to_string();
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "connection.draw", "params": {"page": page, "a": end(wire.a), "b": end(wire.b)}}),
+    );
+    assert!(findings(&mut shell, "EW-POT-001") >= 1, "a plain wire again");
+    pelv_wire(&mut shell);
+    choose_bond(&mut shell, "pelv_0v_pe");
+    assert_eq!(bonds(&mut shell).len(), 1, "one bond where one is drawn");
+    assert_eq!(findings(&mut shell, "EW-POT-001"), 0);
+    assert_eq!(findings(&mut shell, "EW-POT-002"), 0);
+    shell.shutdown();
+}
+
+/// Bond chosen again on a wire that is a bond changes the bond's kind and makes no second one.
+#[test]
+fn bond_chosen_again_changes_the_kind_of_the_one_bond() {
+    let tmp = Tmp::new("bond-again");
+    let (mut shell, bond) = with_the_bond(&tmp);
+    pelv_wire(&mut shell);
+    choose_bond(&mut shell, "equipotential");
+    let rows = bonds(&mut shell);
+    assert_eq!(rows.iter().map(|b| b.1).collect::<Vec<_>>(), [bond]);
+    done(&mut shell, "file.save", json!({}));
+    let (session, _) = ew_api::Session::open_read_only(&tmp.sample_copy(), "test").unwrap();
+    let kinds: Vec<_> = (session.query().bonds().iter())
+        .map(|(_, b)| serde_json::to_value(&b.kind).unwrap())
+        .collect();
+    assert_eq!(kinds, [json!("equipotential")]);
+    shell.shutdown();
+}
+
+/// A terminal placed on the bond's wire cuts it, so no wire joins the bond's two ends: the bond goes, and the window
+/// says so and what to do when the check asks for one.
+#[test]
+fn a_terminal_placed_on_the_bonds_wire_ends_the_bond_and_says_so() {
+    let tmp = Tmp::new("bond-wire-cut");
+    let (mut shell, bond) = with_the_bond(&tmp);
+    let wire = pelv_wire(&mut shell);
+    let (a, b) = (wire.polyline.windows(2))
+        .map(|s| (s[0], s[1]))
+        .find(|(a, b)| a.0 == b.0)
+        .expect("a vertical run: a terminal's two clamps are one above the other");
+    done(
+        &mut shell,
+        "tool.place_terminal",
+        json!({"strip": "new", "count": 1}),
+    );
+    common::cursor(&mut shell, ((a.0 + b.0) / 2, (a.1 + b.1) / 2));
+    done(&mut shell, "canvas.activate", json!({}));
+    done(&mut shell, "tool.select", json!({}));
+    let after = common::tables(&shell);
+    assert!(
+        !after
+            .connections
+            .iter()
+            .any(|c| (c.a, c.b) == (wire.a, wire.b) || (c.b, c.a) == (wire.a, wire.b)),
+        "the terminal stands in the wire"
+    );
+    let rows = bonds(&mut shell);
+    assert!(rows.iter().all(|r| r.1 != bond), "{rows:?}");
+    assert!(said(&shell).contains(GONE), "{}", said(&shell));
+    shell.shutdown();
+}
+
+/// The bond's terminal moved to page 101: its wire is cut into a pair of interruption points, so the declared bond goes,
+/// which the preview says before Apply; the wire to earth there is one drawn bond, and EW-POT-002 has nothing to say (two
+/// rows and its error came of the record that stayed).
+#[test]
+fn the_bonds_terminal_moved_to_another_page_leaves_one_bond() {
+    let tmp = Tmp::new("bond-terminal-moved");
+    let (mut shell, bond) = with_the_bond(&tmp);
+    done(&mut shell, "select.set", json!({"refs": ["-X1021:8"]}));
+    let terminal = shell.selection().items[0].0;
+    let symbol = (common::tables(&shell).reps.iter())
+        .find(|r| r.device == Some(terminal))
+        .expect("its symbol")
+        .id;
+    done(&mut shell, "select.set", json!({"ids": [symbol.to_string()]}));
+    done(&mut shell, "edit.move_to_page", json!({"page": "101"}));
+    let words = shell.preview_pane().notice_words();
+    assert!(words.iter().any(|w| w.contains(GONE)), "{words:#?}");
+    done(&mut shell, "preview.apply", json!({}));
+    let rows = bonds(&mut shell);
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_ne!(rows[0].1, bond, "the wire to earth, a drawn bond");
+    assert_eq!(findings(&mut shell, "EW-POT-002"), 0);
+    done(&mut shell, "edit.undo", json!({}));
+    assert_eq!(bonds(&mut shell)[0].1, bond);
+    shell.shutdown();
+}
+
+/// Cut on the bond's terminal takes its wire, so the bond with it.
+#[test]
+fn a_cut_of_the_bonds_terminal_takes_the_bond() {
+    let tmp = Tmp::new("bond-terminal-cut");
+    let (mut shell, _) = with_the_bond(&tmp);
+    done(&mut shell, "select.set", json!({"refs": ["-X1021:8"]}));
+    done(&mut shell, "edit.cut", json!({}));
+    assert_eq!(bonds(&mut shell), []);
+    assert_eq!(findings(&mut shell, "EW-POT-002"), 0);
+    shell.shutdown();
+}
+
+/// A device replaced by another part whose pins keep its wires keeps the bond declared on one of them.
+#[test]
+fn a_replaced_device_whose_pin_keeps_the_wire_keeps_the_bond() {
+    let tmp = Tmp::new("bond-device-replaced");
+    let (mut shell, _) = with_the_bond(&tmp);
+    done(&mut shell, "select.set", json!({"refs": ["tag:-102F1"]}));
+    let device = shell.selection().items[0].0;
+    let t = common::tables(&shell);
+    let functions = &t
+        .reps
+        .iter()
+        .find(|r| r.device == Some(device))
+        .unwrap()
+        .functions;
+    let at = |e: &TableEnd| matches!(e, TableEnd::Cp { function, .. } if functions.contains(function));
+    let wire = (t.connections.iter())
+        .find(|c| c.kind == "wire" && at(&c.a) != at(&c.b))
+        .expect("a wire at the breaker")
+        .id;
+    done(&mut shell, "select.set", json!({"ids": [wire.to_string()]}));
+    choose_bond(&mut shell, "equipotential");
+    let before: Vec<_> = bonds(&mut shell).into_iter().map(|b| b.1).collect();
+    assert_eq!(before.len(), 2);
+    done(&mut shell, "select.set", json!({"refs": ["tag:-102F1"]}));
+    done(&mut shell, "part.replace", json!({}));
+    done(&mut shell, "part.pick", json!({"part": "EW-GEN-MCB-2"}));
+    let after: Vec<_> = bonds(&mut shell).into_iter().map(|b| b.1).collect();
+    assert_eq!(after, before);
+    shell.shutdown();
+}
+
+/// Two points no single wire of the page joins: Bond makes nothing and says that a bond is a wire.
+#[test]
+fn bond_between_two_points_without_a_wire_is_refused_in_words() {
+    let tmp = Tmp::new("bond-no-wire");
+    let (mut shell, bond) = with_the_bond(&tmp);
+    let m = failed(&mut shell, "bond.draw", json!({"a": "-X1021:1/b", "b": "PE"}));
+    assert!(
+        m.contains("A bond is a wire: draw one wire between -X1021:1/b and PE and choose Bond on it"),
+        "{m}"
+    );
+    assert!(shell.property_grid().card().is_none());
+    assert_eq!(bonds(&mut shell).iter().map(|b| b.1).collect::<Vec<_>>(), [bond]);
+    shell.shutdown();
 }

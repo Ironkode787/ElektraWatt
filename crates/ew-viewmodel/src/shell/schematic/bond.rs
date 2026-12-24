@@ -8,7 +8,8 @@
 //! **What it bonds.** Either the one selected connection, whose two ends become the bond's ends and which becomes
 //! its `via` (the bond cut: the wire no longer merges the two potentials, so 0 V keeps its role and colour and PE
 //! stays PE), or the two connection points `a` and `b` named as the page text prints them (`-102G1:−#1`); then the
-//! one drawn connection of the page that runs exactly between them, if there is one, is the `via`. The kind is
+//! one drawn connection of the page that runs exactly between them is the `via`, and without one nothing is made: a bond
+//! is a wire. The kind is
 //! `pelv_0v_pe` unless `kind` names another of the command's kinds.
 //!
 //! **Reads.** The focused page's tables only; no memoised query.
@@ -121,11 +122,10 @@ impl Area<State> {
                     .filter(|c| (c.a == end_a && c.b == end_b) || (c.a == end_b && c.b == end_a))
                     .map(|c| c.id)
                     .collect();
-                let via = match between.as_slice() {
-                    [one] => Some(*one),
-                    _ => None,
+                let [via] = between.as_slice() else {
+                    return failed(key!("error-bond-no-wire"), &[&a, &b]);
                 };
-                (end_a, end_b, via)
+                (end_a, end_b, *via)
             }
             (None, None) => {
                 let kinds = selection_kinds(&self.tools.selection, &tables);
@@ -135,7 +135,7 @@ impl Area<State> {
                 let Some(c) = tables.connections.iter().find(|c| c.id == e.0) else {
                     return Outcome::refused(key!("reason-bond-selection"));
                 };
-                (c.a, c.b, Some(c.id))
+                (c.a, c.b, c.id)
             }
             (Some(_), None) => return failed(key!("error-missing-param"), &["b"]),
             (None, Some(_)) => return failed(key!("error-missing-param"), &["a"]),
@@ -144,7 +144,7 @@ impl Area<State> {
             a: end_param(end_a),
             b: end_param(end_b),
             kind,
-            via: via.map(Id::from_uuid),
+            via: Id::from_uuid(via),
         };
         self.preview_host_card(&command, key!("reason-bond"))
     }

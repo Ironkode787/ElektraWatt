@@ -335,6 +335,8 @@ pub struct Live {
     pub pnet_names: BTreeSet<String>,
     pub ip_infos: Vec<IpInfo>,
     pub routes: Vec<RouteInfo>,
+    /// The wires between two connection points: the ID, and the ends as command parameters.
+    pub wire_ends: Vec<(Value, [Value; 2])>,
     /// The members of `ProjectSettings.extra` the settings command edits, as stored now.
     pub settings: BTreeMap<String, Value>,
     pub has_supply: bool,
@@ -1145,6 +1147,17 @@ impl Live {
             })
             .collect();
 
+        let wire_ends = (q.connections().iter())
+            .filter(|(_, c)| c.kind == ew_schema::ConnectionKind::Wire)
+            .filter_map(|(id, c)| {
+                let end = |e: &ew_schema::Endpoint| match e {
+                    ew_schema::Endpoint::Cp(f, idx) => Some(json!({"cp": {"function": f, "idx": idx}})),
+                    _ => None,
+                };
+                Some((id_json(id), [end(&c.a)?, end(&c.b)?]))
+            })
+            .collect();
+
         let settings = ["numbering", "colour_profile", "size_profile", "xref_format"]
             .iter()
             .filter_map(|m| {
@@ -1228,6 +1241,7 @@ impl Live {
                 .collect(),
             ip_infos,
             routes,
+            wire_ends,
             settings,
             has_supply: q.project().supply.is_some(),
             assemblies,

@@ -716,6 +716,7 @@ reason-one-device-symbol = Selecteer één symbool van een apparaat
 reason-one-terminal-symbol = Selecteer één klem
 reason-no-function-text = Het apparaat heeft geen functietekst: typ die eerst in Eigenschappen
 reason-potential-fluid = Een fluïdumpoort heeft geen potentiaal: het medium stel je in in de rij Medium van de persluchtaansluiting
+error-bond-no-wire = Een potentiaalverbinding is een draad: teken één draad tussen { $p0 } en { $p1 } en kies daarop Potentiaalverbinding
 reason-bond-fluid = Een slang heeft geen potentiaal voor een potentiaalverbinding: selecteer een draad
 reason-cable-fluid = Een slang is geen ader van een kabel: selecteer draden
 reason-move-select-symbols = Selecteer de symbolen die verplaatst worden

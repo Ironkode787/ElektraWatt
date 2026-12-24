@@ -754,6 +754,7 @@ reason-one-device-symbol = Select one symbol of a device
 reason-one-terminal-symbol = Select one terminal
 reason-no-function-text = The device has no function text: type it in Properties first
 reason-potential-fluid = A fluid port has no potential: its medium is set on the air supply's Medium row
+error-bond-no-wire = A bond is a wire: draw one wire between { $p0 } and { $p1 } and choose Bond on it
 reason-bond-fluid = A tube has no potential to bond: select a wire
 reason-cable-fluid = A tube is no core of a cable: select wires
 reason-move-select-symbols = Select the symbols to move

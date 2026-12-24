@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The potential overview numbers its bonds the declared ones first, then the drawn ones (doc 09 §2.4): an
-//! earth wire drawn before a bond was declared does not take its number.
+//! earth wire drawn before a bond was declared does not take its number. A bond an earlier version left without its wire
+//! is no bond, and goes when the project opens (doc 08 §3.7).
 
 use crate::common;
 
@@ -242,4 +243,81 @@ fn a_drawn_bond_never_takes_a_declared_bonds_number() {
         number(wire).is_some_and(|n| n != "B1"),
         "the earth wire after it: {bonds:?}"
     );
+}
+
+/// A project of an earlier version with a bond left without its wire, made before the sample's, and a second bond on
+/// the sample's bond wire opens with the sample's bond alone, so its overview has the one row and EW-POT-002 counts one.
+/// It is not marked changed; the first save of an edit takes the two off the disk.
+#[test]
+fn an_older_projects_leftover_bonds_go_when_it_opens() {
+    let tmp = ew_testdir::Tmp::new("leftover-bonds");
+    let dir = tmp.path("older.ew");
+    ew_testdir::copy_dir(&common::repo().join("fixtures/sample/sample.ew"), &dir);
+    let bond_lines = || -> Vec<(std::path::PathBuf, Value)> {
+        (std::fs::read_dir(dir.join("devices"))
+            .expect("the devices")
+            .flatten())
+        .flat_map(|e| {
+            let text = std::fs::read_to_string(e.path()).expect("a file");
+            let lines: Vec<Value> = (text.lines())
+                .filter(|l| l.starts_with(r#"{"$k":"bond""#))
+                .map(|l| serde_json::from_str(l).expect("a record"))
+                .collect();
+            lines.into_iter().map(move |l| (e.path(), l))
+        })
+        .collect()
+    };
+    let [(file, bond)] = <[_; 1]>::try_from(bond_lines()).expect("the sample's one bond");
+    let id: Uuid = bond["id"].as_str().and_then(|i| i.parse().ok()).expect("its ID");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let line = text.lines().find(|l| l.starts_with(r#"{"$k":"bond""#)).unwrap();
+    // The lines as an earlier version wrote them, so a save has nothing to put in order.
+    let with_id = |id: u128| line.replace(bond["id"].as_str().unwrap(), &Uuid::from_u128(id).to_string());
+    let via = format!(r#","via":{}"#, bond["via"]);
+    let leftover = with_id(id.as_u128() - 1).replace(&via, "");
+    let second = with_id(id.as_u128() + 1).replace("pelv_0v_pe", "equipotential");
+    let three = format!("{leftover}\n{line}\n{second}");
+    std::fs::write(&file, text.replace(line, &three)).unwrap();
+    assert_eq!(bond_lines().len(), 3);
+
+    let open = || {
+        let mut store = ew_api::StoreOptions::new("0.0.0-test");
+        store.state_dir = Some(tmp.path("state"));
+        let options = ew_api::SessionOptions::default();
+        ew_api::Session::open(&dir, store, options, ew_api::Recovery::Keep)
+            .expect("it opens")
+            .0
+    };
+    let mut s = open();
+    let bonds = |s: &ew_api::Session| -> Vec<Uuid> { s.query().bonds().ids().map(|b| b.as_uuid()).collect() };
+    assert_eq!(bonds(&s), [id]);
+    let rows = |s: &ew_api::Session| {
+        let q = s.query();
+        let rows =
+            ew_reports::project_rows(&q, &ew_schema::ReportKind::PotentialOverview, None).expect("the kind");
+        (rows.rows.iter())
+            .filter(|r| r.id.0.contains(&ew_reports::RowKey::Name("bond".to_owned())))
+            .count()
+    };
+    assert_eq!(rows(&s), rows(&common::sample()));
+    let found = ew_api::checks::run(
+        &s.query(),
+        &ew_api::checks::FULL,
+        ew_api::checks::CheckMode::Online,
+    );
+    assert!(found.findings.iter().all(|f| f.rule != "EW-POT-002"));
+    assert!(!s.is_dirty() && !s.history().can_undo());
+    s.save().expect("a save without an edit");
+    assert_eq!(bond_lines().len(), 3, "nothing was written");
+    let cmd = ew_api::AnyCommand {
+        name: "project.settings.set".into(),
+        params: json!({ "member": "drawing", "value": { "wire_numbers": false } }),
+    };
+    s.execute(&cmd).expect("an edit");
+    assert!(s.is_dirty());
+    s.save().expect("the save of the edit");
+    let left: Vec<Value> = bond_lines().into_iter().map(|(_, b)| b).collect();
+    assert_eq!(left, [bond]);
+    drop(s);
+    assert_eq!(bonds(&open()), [id]);
 }

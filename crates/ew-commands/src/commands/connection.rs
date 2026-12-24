@@ -1180,9 +1180,9 @@ impl Command for DefinePotential {
 /// (doc 03 §9.6, doc 08 §3.7; FR-CON-014, the "declare bond" quick fix of EW-POT-001).
 ///
 /// Creates `Bond {a, b, kind, via}`. `a` and `b` must each be a CP of an existing function or an existing
-/// junction (a point on a connection is rejected) and must differ; `via`, the connection that realises the
-/// bond, must exist when given and run between `a` and `b` (either way round): another is refused in words that name
-/// the two points it joins. The bond's label (`B1`) is derived. Whether
+/// junction (a point on a connection is rejected) and must differ; `via`, the wire that is the bond, must exist and run
+/// between `a` and `b` (either way round): another is refused in words that name the two points it joins. On a wire
+/// that is a bond already the command changes that bond's kind and creates none. The bond's label (`B1`) is derived. Whether
 /// the two ends lie on different potentials, and the PELV rule of exactly one 0 V-PE bond, are checks
 /// (EW-POT-001, EW-POT-002), not refusals. Outcome: the bond.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
@@ -1194,10 +1194,9 @@ pub struct CreateBond {
     pub b: EndpointParam,
     /// The bond kind.
     pub kind: BondKind,
-    /// The connection that realises the bond.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(with = "Option<UuidS>")]
-    pub via: Option<Id<Connection>>,
+    /// The wire that is the bond.
+    #[schemars(with = "UuidS")]
+    pub via: Id<Connection>,
 }
 
 impl Command for CreateBond {
@@ -1225,19 +1224,23 @@ impl Command for CreateBond {
         self.b.check(tx)?;
         refuse_fluid_port(tx, &a)?;
         refuse_fluid_port(tx, &b)?;
-        if let Some(via) = self.via {
-            tx.require::<Connection>(via)?;
-            // The wire that realises the bond runs between its two ends, in either direction.
-            if let Some(c) = tx.get::<Connection>(via)
-                && !crate::normalise::bond_wires::joins(&c, &a, &b)
-            {
-                return tx.reject(text!(
-                    "refusal-bond-via-ends",
-                    crate::words::wire(tx, via),
-                    crate::words::endpoint(tx, &c.a),
-                    crate::words::endpoint(tx, &c.b)
-                ));
-            }
+        let via = self.via;
+        tx.require::<Connection>(via)?;
+        // The wire runs between the bond's two ends, in either direction.
+        if let Some(c) = tx.get::<Connection>(via)
+            && !crate::normalise::bond_wires::joins(&c, &a, &b)
+        {
+            return tx.reject(text!(
+                "refusal-bond-via-ends",
+                crate::words::wire(tx, via),
+                crate::words::endpoint(tx, &c.a),
+                crate::words::endpoint(tx, &c.b)
+            ));
+        }
+        // One wire is one bond.
+        if let Some(bond) = tx.iter::<Bond>().into_iter().find(|b| b.via == Some(via)) {
+            tx.update::<Bond>(bond.id, |b| b.kind = self.kind.clone())?;
+            return Ok(Outcome::primary((Kind::Bond, bond.id.cast())));
         }
         let id: Id<Bond> = tx.mint();
         tx.insert(Bond {
@@ -1246,7 +1249,7 @@ impl Command for CreateBond {
             a,
             b,
             kind: self.kind.clone(),
-            via: self.via,
+            via: Some(via),
             source_ref: None,
             extra: Extra::new(),
         })?;

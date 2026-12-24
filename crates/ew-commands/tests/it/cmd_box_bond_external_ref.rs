@@ -187,7 +187,7 @@ fn black_box_undo_and_redo() {
 // ---------------------------------------------------------------------------------------------------------
 // bond.create
 
-fn bond(a: EndpointParam, b: EndpointParam, via: Option<Id<ew_schema::Connection>>) -> CreateBond {
+fn bond(a: EndpointParam, b: EndpointParam, via: Id<ew_schema::Connection>) -> CreateBond {
     CreateBond {
         a,
         b,
@@ -200,24 +200,31 @@ fn cp_param(function: Id<Function>, idx: u16) -> EndpointParam {
     EndpointParam::Cp { function, idx }
 }
 
+/// `bond.create` makes the bond on its wire, either way round; on a wire that is a bond already it changes that bond's
+/// kind and makes no second one.
 #[test]
-fn bond_create_inserts_the_bond() {
+fn bond_create_makes_one_bond_on_a_wire() {
     let mut e = engine(mini_model());
-    // W27 runs from the junction J5 to -T2's first CP: the bond's wire, either way round.
-    let cmd = bond(
-        cp_param(FN_T2, 0),
-        EndpointParam::Junction { junction: J5 },
-        Some(CON_W27),
-    );
+    // W22 runs from the junction J5 to -102F2's third CP; the fixture's bond is on W27.
+    let w22 = row(&e, CON_W22);
+    let param = |e: &ew_schema::Endpoint| match e {
+        ew_schema::Endpoint::Cp(f, i) => cp_param(*f, *i),
+        ew_schema::Endpoint::Junction(j) => EndpointParam::Junction { junction: *j },
+        other => panic!("{other:?}"),
+    };
+    let mut cmd = bond(param(&w22.b), param(&w22.a), CON_W22);
     let r = e.execute(&cmd).expect("bond.create");
     let id: Id<Bond> = primary(&r);
-    let b = row(&e, id);
-    assert_eq!(b.a, cp(FN_T2, 0));
-    assert_eq!(b.b, ew_schema::Endpoint::Junction(J5));
-    assert_eq!(b.kind, BondKind::Equipotential);
-    assert_eq!(b.via, Some(CON_W27));
-    let plain = bond(cp_param(FN_102F2, 1), cp_param(FN_102G1, 1), None);
-    e.execute(&plain).expect("a bond without its wire");
+    let made = row(&e, id);
+    assert_eq!((&made.a, &made.b), (&w22.b, &w22.a));
+    assert_eq!(made.kind, BondKind::Equipotential);
+    assert_eq!(made.via, Some(CON_W22));
+    let count = lines(e.model()).len();
+    cmd.kind = BondKind::Shield;
+    let again = e.execute(&cmd).expect("the kind changed");
+    assert_eq!(primary::<Bond>(&again), id);
+    assert_eq!(row(&e, id).kind, BondKind::Shield);
+    assert_eq!(lines(e.model()).len(), count, "no second bond");
 }
 
 /// A wire that does not run between the bond's two ends is refused, in words that name the two points it does join;
@@ -225,14 +232,14 @@ fn bond_create_inserts_the_bond() {
 #[test]
 fn bond_create_refuses_a_wire_between_other_points() {
     let mut e = engine(mini_model());
-    let wrong = bond(cp_param(FN_102F2, 1), cp_param(FN_102G1, 1), Some(CON_W27));
+    let wrong = bond(cp_param(FN_102F2, 1), cp_param(FN_102G1, 1), CON_W27);
     let words = reason(e.execute(&wrong));
     assert!(
         words.contains("does not run between the bond's two ends") && words.contains("the junction at "),
         "{words}"
     );
     // One end right is not enough.
-    let half = bond(cp_param(FN_T2, 0), cp_param(FN_102G1, 1), Some(CON_W27));
+    let half = bond(cp_param(FN_T2, 0), cp_param(FN_102G1, 1), CON_W27);
     rejected(e.execute(&half));
     assert_eq!(e.model().rev().0, 0);
 }
@@ -244,13 +251,13 @@ fn bond_create_refusals_write_nothing() {
         connection: CON_W27,
         at: pt(0, 0),
     };
-    rejected(e.execute(&bond(on_conn, cp_param(FN_102G1, 1), None)));
-    rejected(e.execute(&bond(cp_param(FN_102G1, 1), cp_param(FN_102G1, 1), None)));
-    let mut cmd = bond(cp_param(FN_102F2, 1), cp_param(FN_102G1, 1), None);
+    rejected(e.execute(&bond(on_conn, cp_param(FN_102G1, 1), CON_W27)));
+    rejected(e.execute(&bond(cp_param(FN_102G1, 1), cp_param(FN_102G1, 1), CON_W27)));
+    let mut cmd = bond(cp_param(FN_102F2, 1), cp_param(FN_102G1, 1), CON_W27);
     cmd.kind = BondKind::Unknown(serde_json::json!("future_kind"));
     assert_eq!(invalid_path(e.execute(&cmd), "bond.create"), "/kind");
-    not_found(e.execute(&bond(cp_param(id(0xbeef), 0), cp_param(FN_102G1, 1), None)));
-    let missing_via = bond(cp_param(FN_102F2, 1), cp_param(FN_102G1, 1), Some(id(0xdead)));
+    not_found(e.execute(&bond(cp_param(id(0xbeef), 0), cp_param(FN_102G1, 1), CON_W27)));
+    let missing_via = bond(cp_param(FN_102F2, 1), cp_param(FN_102G1, 1), id(0xdead));
     not_found(e.execute(&missing_via));
     assert_eq!(e.model().rev().0, 0);
 }

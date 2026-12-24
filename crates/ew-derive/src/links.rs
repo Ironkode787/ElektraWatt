@@ -508,7 +508,7 @@ impl Query for BondPathsQ {
         let ip = q.get::<IpPairingQ>(());
         let mut out = BondPaths::default();
         for (id, b) in bonds.iter() {
-            let ips = b.via.map(|v| via_path_ips(q, &ip, v)).unwrap_or_default();
+            let ips = via_path_ips(q, &ip, b.via);
             out.on_path.extend(ips.iter().copied());
             let mut names: Vec<String> = ips
                 .iter()

@@ -476,7 +476,7 @@ pub(crate) fn bond_links(
                 kind: b.kind.clone(),
                 a: b.a.and_then(&potential_at),
                 b: b.b.and_then(&potential_at),
-                via: b.via,
+                via: Some(b.via),
                 path_ips: path.map(|p| p.ips.clone()).unwrap_or_default(),
                 names: path.map(|p| p.names.clone()).unwrap_or_default(),
                 drawn: false,

@@ -2,19 +2,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Normaliser `bond_wires`: a bond's wire (`Bond.via`) runs between the bond's two ends (`bond.create` refuses
-//! another), whichever command changes the wire afterwards.
+//! another), whichever command changes the wire afterwards; a bond is its wire (doc 08 §3.7).
 //!
 //! - **Trigger.** A bond whose wire ran between its two ends before the transaction, where the transaction changed or
 //!   removed the bond or its wire: a split by a wire drawn onto it, an end moved or reconnected, the wire joined into
-//!   another or deleted.
-//! - **Effect.** Such a bond whose wire is gone or no longer joins its two ends loses its wire in the same step, with
-//!   a notice that names the bond and says to choose its conductor again; it reads as a bond made without a wire. A
-//!   wire only re-routed or bent still joins the ends, and the bond keeps it.
+//!   another.
+//! - **Effect.** Such a bond whose wire is gone or no longer joins its two ends is removed in the same step, with a
+//!   notice that says so and what to do when the check asks for a bond. A wire only re-routed or bent still joins the
+//!   ends, and the bond stays. A wire a command deletes takes its bond by the delete policy (doc 03 §4.2).
 //!
 //! A bond the transaction does not touch, and one whose wire was off its ends already, is left as it is (opening a
-//! project, or a command elsewhere, changes nothing of it), but a bond never names a removed wire: that one loses it
-//! silently, as junction clean-up's removals and the delete policies leave it (doc 03 §4.2). Idempotent: after a run
-//! the bond has no wire, so a second run finds nothing.
+//! project, or a command elsewhere, changes nothing of it), but a bond never names a removed wire: that one goes
+//! silently, as junction clean-up's removals leave it. Idempotent: after a run the bond is gone, so a second run finds
+//! nothing.
 
 use std::collections::BTreeSet;
 
@@ -79,12 +79,12 @@ impl Normaliser for BondWires {
                 Some(c) if !ran || joins(c, &bond.a, &bond.b) => continue,
                 _ => {}
             }
-            tx.update::<Bond>(bond.id, |b| b.via = None)?;
+            tx.remove_row((Kind::Bond, bond.id.cast()));
             if ran {
                 let (a, b) = (bond.a.clone(), bond.b.clone());
                 tx.notice_named(move |tx| {
                     Some(text!(
-                        "notice-bond-wire-lost",
+                        "notice-bond-gone",
                         crate::words::endpoint(tx, &a),
                         crate::words::endpoint(tx, &b)
                     ))

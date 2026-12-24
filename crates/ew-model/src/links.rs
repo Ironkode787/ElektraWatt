@@ -457,7 +457,7 @@ const MACRO_MEMBERS_LINK: LinkDecl = LinkDecl {
     }))
 };
 
-/// Drops the referrer (a definition or bond at a removed endpoint).
+/// Drops the referrer (a definition or bond at a removed endpoint, a bond whose wire is removed).
 const DROP: Option<UnlinkFn> = Some(|_, _| None);
 
 use IndexName as I;
@@ -862,15 +862,7 @@ pub static LINKS: &[LinkDecl] = &[
     link!(Bond."a.junction" -> Junction, Unlink, Some(I::BondsByEndpoint), |v, out| junction(&v.a, out), DROP),
     link!(Bond."b.cp[0]" -> Function, Unlink, Some(I::BondsByEndpoint), |v, out| cp(&v.b, out), DROP),
     link!(Bond."b.junction" -> Junction, Unlink, Some(I::BondsByEndpoint), |v, out| junction(&v.b, out), DROP),
-    link!(Bond."via" -> Connection, Unlink, None, |v, out| opt(v.via, out),
-    Some(|row, del| {
-        let AnyRow::Bond(b) = row else { return Some(row.clone()) };
-        let mut b = (**b).clone();
-        if b.via.is_some_and(|c| gone(del, Kind::Connection, c)) {
-            b.via = None;
-        }
-        Some(AnyRow::Bond(Arc::new(b)))
-    })),
+    link!(Bond."via" -> Connection, Unlink, None, |v, out| opt(v.via, out), DROP),
     lineage_link!(Bond),
     // device_link
     link!(DeviceLink."from" -> Device, Cascade, None, |v, out| id(v.from, out)),

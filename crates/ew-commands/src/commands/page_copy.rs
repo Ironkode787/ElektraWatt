@@ -29,7 +29,7 @@ use crate::tx::TxBuilder;
 use ew_l10n::Text;
 
 /// The record kinds the fragment of a copy of pages carries besides its page records: a page macro's, and a cable's
-/// conductors, the bonds between copied ends and the report blocks embedded on copied pages.
+/// conductors, the bonds whose wire is copied and the report blocks embedded on copied pages.
 pub const PAGE_COPY_KINDS: [Kind; 15] = [
     Kind::Device,
     Kind::Function,
