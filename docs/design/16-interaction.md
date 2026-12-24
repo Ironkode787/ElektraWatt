@@ -546,7 +546,8 @@ fn ask(&mut self, question: Dialog) -> Outcome;
 - **A field that opens comes on screen**: F2 on a row scrolled away, or a character typed on a cell scrolled away,
   scrolls its list to it, so every character goes into a field with the keyboard.
 - **A card that keeps what it cannot use** (Drive a cylinder, a macro's) takes every text and shows its reason under the
-  field, so its field holds no refused text; the card is what a way out stops at.
+  field, so its field holds no refused text; the card is what a way out stops at. The sheet of a part keeps a voltage
+  its pin cannot give in the same way ([08](08-supply-potentials.md) §14.7), and the part's question is asked.
 - **Two texts refused in one list** (F2 on a second row): both rows show their field, the keyboard is in the last.
 - **Not drawn** covers every way alike, since none is asked about: scrolled away, its tab behind another, its
   column collapsed, its row filtered out or sorted elsewhere, Parts or a dialog over it. A filter typed or a tab

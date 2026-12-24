@@ -924,7 +924,7 @@ impl Whole {
             Outcome::Done if self.asks_choice(&held.field) => None,
             Outcome::Done => return,
             // The sheet keeps a voltage the pin cannot give, marked with its reason, and judges it again with what the
-            // pin carries (doc 07 §5.4): held here as well it would stay refused once that mended it.
+            // pin carries (doc 08 §14.7): held here as well it would stay refused once that mended it.
             Outcome::Failed { .. } if matches!(held.field, Field::PinGives { .. }) => return,
             Outcome::Failed { message } => Some(strings::sentence(message)),
             Outcome::Refused { reason } => Some(strings::sentence_of(reason)),

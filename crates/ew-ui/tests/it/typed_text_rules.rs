@@ -6,12 +6,14 @@
 //! (§4.9.4).
 
 use crate::field_gives_text::{close, in_page_table, page_101, save};
-use crate::support::{Tmp, dispatch, on_sample, settle, view_tabs};
-use crate::typed_text_walk::{click, focused, retype, row_key, wheel};
+use crate::support::{Tmp, dispatch, off_chrome, on_sample, settle, view_tabs};
+use crate::typed_text_walk::{a_box, click, focused, retype, row_key, wheel};
 
 use egui::{Key, Pos2, Vec2};
 use egui_kittest::Harness;
+use egui_kittest::kittest::NodeT as _;
 use ew_ui::app::App;
+use ew_viewmodel::ew_api::part_box::gives_field;
 use ew_viewmodel::navigators::NavKind;
 use serde_json::json;
 
@@ -237,5 +239,38 @@ fn a_wire_half_drawn_stays_in_hand_when_a_text_is_given() {
     assert_eq!(page_101(&h).1, "Hall 2");
     assert!(!h.state().shell().is_dirty());
     assert_eq!(tool(&h), drawn, "its first end stands");
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// A voltage a pin cannot give stays on the sheet with its reason, and the shell does not hold it beside that (§4.9.4):
+/// what the pin carries mends it, and nothing says that it was not taken.
+#[test]
+fn a_voltage_the_sheet_keeps_is_mended_by_what_the_pin_carries() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "102");
+    a_box(&mut h);
+    dispatch(&mut h, "part.pin", json!({"pin": 1, "role": "m"}));
+    settle(&mut h);
+    let gives = "Voltage pin M gives";
+    let shown = |h: &Window| {
+        let field = off_chrome(h, gives).expect("the field");
+        field.accesskit_node().value().unwrap_or_default()
+    };
+    let reason = |h: &Window| {
+        let place = h.state().shell().parts_place().expect("Parts");
+        let open = place.sheet.as_ref().expect("the sheet");
+        open.sheet.message(&gives_field(1)).is_some()
+    };
+    off_chrome(&h, gives).expect("the field").focus();
+    settle(&mut h);
+    retype(&mut h, "5 V DC");
+    h.key_press(Key::Enter);
+    settle(&mut h);
+    assert_eq!((shown(&h), reason(&h)), ("5 V DC".to_owned(), true), "as typed");
+    assert_eq!(held(&h), None, "the sheet has it");
+    dispatch(&mut h, "part.pin", json!({"pin": 1, "role": "l_plus"}));
+    settle(&mut h);
+    assert_eq!((shown(&h), reason(&h)), ("5 V DC".to_owned(), false), "mended");
+    assert_eq!(h.state().shell().refused_words(), None);
     h.state_mut().shell_mut().shutdown();
 }
