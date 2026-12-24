@@ -96,6 +96,7 @@ mod own_values;
 mod pages;
 pub mod part_fields;
 mod part_fit;
+pub mod part_lay;
 mod part_text;
 mod pattern;
 mod piece_symbol;
