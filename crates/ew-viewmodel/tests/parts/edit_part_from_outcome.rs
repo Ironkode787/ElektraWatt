@@ -316,16 +316,14 @@ fn a_duct_and_a_rail_take_the_size_of_their_new_part() {
     );
     own(&mut s, "EW-GEN-DUCT-1", &[("part_number", "OWN-DUCT-2")]);
     assert_eq!(sizes(&s)[2], "45 × 60");
-    // The part it has, made wider.
-    done(&mut s, "parts.open", json!({"part": "OWN-DUCT-2"}));
-    done(
-        &mut s,
-        "parts.field",
-        json!({"field": "mech.width", "value": "80"}),
-    );
-    done(&mut s, "parts.save", json!({}));
-    done(&mut s, "parts.back", json!({}));
-    assert_eq!(sizes(&s)[2], "80 × 60");
+    // The part it has, made higher, which leaves the width set by hand, then wider.
+    for (field, size) in [("mech.height", "45 × 80"), ("mech.width", "80 × 80")] {
+        done(&mut s, "parts.open", json!({"part": "OWN-DUCT-2"}));
+        done(&mut s, "parts.field", json!({"field": field, "value": "80"}));
+        done(&mut s, "parts.save", json!({}));
+        done(&mut s, "parts.back", json!({}));
+        assert_eq!(sizes(&s)[2], size);
+    }
 }
 
 /// The project as saved, read on its own.

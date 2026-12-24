@@ -486,8 +486,8 @@ fn checked_params(
 }
 
 /// Gives each rail and each duct whose part the transaction changed, for another copy or in the copy itself, the size
-/// or the profile of its part, where the part gives another one than its part gave before: a size set by hand stays on
-/// a part of the same size. The notice says how many changed; the layout checks say what no longer fits.
+/// or the profile of its part, where the part gives another one than its part gave before: a width or a height set by
+/// hand stays on a part of the same one. The notice says how many changed; the layout checks say what no longer fits.
 pub(crate) fn sizes_follow_parts(tx: &mut TxBuilder<'_>) -> Option<Text> {
     let duct_size = |p: &LibCopy<Part>| -> Option<(Nm, Nm)> {
         let mech = p.item.mech.as_ref()?;
@@ -517,8 +517,14 @@ pub(crate) fn sizes_follow_parts(tx: &mut TxBuilder<'_>) -> Option<Text> {
         let mut next = (*carrier).clone();
         match &mut next.params {
             CarrierParams::Duct(d) => {
-                if let Some(size) = duct_size(&now).filter(|s| was.and_then(|w| duct_size(w)) != Some(*s)) {
-                    (d.width, d.height) = size;
+                if let Some((width, height)) = duct_size(&now) {
+                    let was = was.and_then(|w| duct_size(w));
+                    if was.is_none_or(|w| w.0 != width) {
+                        d.width = width;
+                    }
+                    if was.is_none_or(|w| w.1 != height) {
+                        d.height = height;
+                    }
                 }
             }
             CarrierParams::Rail(r) => {
