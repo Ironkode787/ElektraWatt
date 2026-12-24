@@ -212,7 +212,7 @@ pub(super) fn carrier(q: &Q, c: Id<Carrier>, full: bool) -> Option<Text> {
         None => match surface_folio(q, carrier.surface) {
             Some(folio) => text!(
                 "rework-carrier-bent",
-                crate::text::surface_name(q, carrier.surface),
+                crate::text::surface_heading(q, carrier.surface),
                 folio
             ),
             None => text!("rework-carrier-bent-no-page", face()),

@@ -2063,7 +2063,7 @@ fn a_duct_is_named_with_its_face() {
     let down = |n: u128| move |fx: &mut Fx| fx.record(n)["path"] = through(&[(50, 250), (550, 250)]);
     assert_eq!(
         says(&base, WIRE_B, down(DUCT_B)).as_deref(),
-        Some("Duct 1 · Mounting plate of +CAB2 is moved")
+        Some("Duct 1 · -U2 mounting plate of +CAB2 is moved")
     );
     assert_eq!(says(&base, WIRE_B, down(DUCT)), None);
     assert_eq!(says(&base, LAID + 1, down(DUCT_B)), None);

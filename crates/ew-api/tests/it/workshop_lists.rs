@@ -583,6 +583,92 @@ fn the_cut_list_tells_the_rails_of_two_surfaces_apart() {
     assert_eq!(named("Rail 1 · Mounting plate, page 90"), 1, "{rails:#?}");
 }
 
+/// Each cabinet has its own door, plate and Rail 1, so with a second enclosure every heading of the shop lists names
+/// its enclosure, and where both are -UC1 in their own location, each by its full designation.
+#[test]
+fn the_shop_lists_name_the_enclosure_of_a_place_where_the_project_has_two() {
+    let mut s = common::sample();
+    let headings = |s: &Session| -> Vec<String> {
+        (lines(s, "assembly_list").into_iter().chain(lines(s, "cut_list")))
+            .filter(|l| l.contains("Rail 1 ·") || l.contains(" · devices without a rail"))
+            .collect()
+    };
+    let one = headings(&s);
+    assert!(
+        !one.is_empty() && one.iter().all(|l| !l.contains("UC1")),
+        "{one:#?}"
+    );
+    let field = s
+        .query()
+        .structure_nodes()
+        .iter()
+        .find(|(_, n)| n.code.as_str() == "FLD")
+        .map(|(id, _)| id.to_string())
+        .expect("+FLD");
+    let before: Vec<_> = s.query().table::<ew_schema::MountingSurface>().ids().collect();
+    let part = copy(&s, "EW-GEN-ENC-1");
+    run(
+        &mut s,
+        "layout.enclosure.create_from_part",
+        json!({"location": field, "part": part}),
+    );
+    let plate = (s.query().table::<ew_schema::MountingSurface>().ids())
+        .find(|id| !before.contains(id))
+        .expect("the new plate");
+    run(
+        &mut s,
+        "layout.carrier.add",
+        json!({"surface": plate.to_string(), "kind": "rail",
+               "path": [[25_000_000, 120_000_000], [495_000_000, 120_000_000]],
+               "params": {"rail": {"profile": "ts35x7_5"}}}),
+    );
+    run(
+        &mut s,
+        "page.create",
+        json!({"number": 920, "kind": "panel_layout", "title": "Field cabinet"}),
+    );
+    let page = (s.page_rows().into_iter().find(|r| r.folio == "920")).expect("page 920");
+    run(
+        &mut s,
+        "page.surface_view.set",
+        json!({"page": page.id.to_string(), "surface": plate.to_string(), "datum_at": [40_000_000, 160_000_000]}),
+    );
+    let two = headings(&s);
+    assert!(
+        two.iter().all(|l| l.contains("-UC1 ") || l.contains("-UC2 ")),
+        "{two:#?}"
+    );
+    let of = |all: &[String], what: &str| all.iter().filter(|l| l.contains(what)).count();
+    assert_eq!(of(&two, "Rail 1 · -UC1 mounting plate, page 902"), 2, "{two:#?}");
+    assert_eq!(of(&two, "Rail 1 · -UC2 mounting plate, page 920"), 2, "{two:#?}");
+    assert_eq!(of(&two, "heading,\"-UC1 door, page "), 1, "{two:#?}");
+    let device = {
+        let q = s.query();
+        let enclosure = q
+            .table::<ew_schema::MountingSurface>()
+            .get(plate)
+            .unwrap()
+            .enclosure;
+        q.table::<ew_schema::Enclosure>().get(enclosure).unwrap().device
+    };
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [device.to_string()], "path": "tag.frozen", "value": {"text": "UC1"}}),
+    );
+    let alike = headings(&s);
+    assert_eq!(
+        of(&alike, "Rail 1 · +CAB-UC1 mounting plate, page 902"),
+        2,
+        "{alike:#?}"
+    );
+    assert_eq!(
+        of(&alike, "Rail 1 · +FLD-UC1 mounting plate, page 920"),
+        2,
+        "{alike:#?}"
+    );
+}
+
 /// The sample's records changed by `change` (given the IDs of -X1011, -X1021 and -X1031), as a session.
 fn sample_changed(
     change: impl FnOnce(&mut Vec<ew_schema::Record>, [ew_ids::Id<ew_schema::Device>; 3]),

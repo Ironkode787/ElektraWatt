@@ -19,7 +19,7 @@ use ew_ids::Id;
 use ew_l10n::{Text, TextArg};
 use ew_schema::{
     AccessoryKind, Device, DeviceState, LayoutSpace, MountingSurface, Part, PartRef, ReportBlock, ReportKind,
-    SurfaceKind, TechVal,
+    TechVal,
 };
 use ew_units::Dec3;
 
@@ -283,10 +283,6 @@ fn sourced(id: RowId, cells: Vec<Cell>, source: ew_schema::AnyId) -> Row {
 /// A rail's block (doc 13 §6.1): its heading (where it lies, its cut length, the end its positions start from), its
 /// part, then everything on it from its start with the gaps between, a strip as one row that names its own block.
 fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
-    let surface = face_of(q, r.surface).map_or_else(
-        || ew_derive::text::surface_word(&SurfaceKind::Unknown(serde_json::Value::Null), None, 1),
-        |f| ew_derive::text::surface_word(&f.kind, f.door, f.doors),
-    );
     let corner = q
         .table::<MountingSurface>()
         .get(r.surface)
@@ -301,7 +297,10 @@ fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
                 n: r.number,
             })),
         )
-        .with("surface", TextArg::Text(surface))
+        .with(
+            "surface",
+            TextArg::Text(ew_derive::text::surface_heading(q, r.surface)),
+        )
         .with("folio", folio.to_owned())
         .with(
             "cut",
@@ -453,7 +452,7 @@ fn surface_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &
     }
     let words = text!(
         "cell-surface-heading",
-        ew_derive::text::surface_word(&face.kind, face.door, face.doors),
+        ew_derive::text::surface_heading(q, surface),
         folio,
         ew_derive::text::surface_seen(&face.kind),
         ew_derive::text::corner_in_sentence(&surface_datum(q, s))
@@ -538,14 +537,14 @@ fn plate_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &st
     let Some(p) = plate_in_enclosure(q, surface) else {
         return;
     };
-    let corner = q
-        .table::<MountingSurface>()
-        .get(surface)
-        .map(|s| surface_datum(q, s))
-        .unwrap_or_default();
+    let Some(s) = q.table::<MountingSurface>().get(surface) else {
+        return;
+    };
+    let corner = surface_datum(q, s);
+    let enclosure = ew_derive::text::enclosure_tag(q, s.enclosure);
     let words = text!(
         "cell-plate-heading",
-        short_tag(q, p.enclosure),
+        enclosure.clone(),
         folio,
         ew_derive::text::corner_in_sentence(&corner)
     );
@@ -608,7 +607,7 @@ fn plate_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &st
         &columns,
         &mut cells,
         "note",
-        words_cell(&text!("cell-plate-in", short_tag(q, p.enclosure))),
+        words_cell(&text!("cell-plate-in", enclosure)),
     );
     let source = p.plate.map_or_else(|| surface.cast(), |d| d.cast());
     set.rows
@@ -622,10 +621,6 @@ fn plate_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &st
 /// A duct's block (doc 13 §6.1): its heading (where it lies, measured as a rail is, and how it stands on the plate), the
 /// duct with its holes, then each part that comes with it.
 fn duct_block(q: &Q, set: &mut RowSet, d: &DuctAssembly, folio: &str) {
-    let surface = face_of(q, d.surface).map_or_else(
-        || ew_derive::text::surface_word(&SurfaceKind::Unknown(serde_json::Value::Null), None, 1),
-        |f| ew_derive::text::surface_word(&f.kind, f.door, f.doors),
-    );
     let corner = q
         .table::<MountingSurface>()
         .get(d.surface)
@@ -639,7 +634,10 @@ fn duct_block(q: &Q, set: &mut RowSet, d: &DuctAssembly, folio: &str) {
                 n: d.number,
             })),
         )
-        .with("surface", TextArg::Text(surface))
+        .with(
+            "surface",
+            TextArg::Text(ew_derive::text::surface_heading(q, d.surface)),
+        )
         .with("folio", folio.to_owned())
         .with(
             "cut",

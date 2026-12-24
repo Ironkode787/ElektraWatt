@@ -2048,6 +2048,32 @@ pub fn surface_name(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurface
     )
 }
 
+/// An enclosure by its tag in a list of the whole project: its short tag, its full designation where another enclosure
+/// of the project has the same short one ("+CAB-UC1" beside "+FLD-UC1").
+pub fn enclosure_tag(q: &crate::Q, enclosure: ew_ids::Id<ew_schema::Enclosure>) -> String {
+    let enclosures = q.table::<ew_schema::Enclosure>();
+    let Some(device) = enclosures.get(enclosure).map(|e| e.device) else {
+        return String::new();
+    };
+    let short = crate::short_tag(q, device);
+    let alike =
+        (enclosures.iter()).any(|(_, e)| e.device != device && crate::short_tag(q, e.device) == short);
+    match q.get::<crate::DeviceTag>(device).as_ref() {
+        Some(tag) if alike => tag.full.clone(),
+        _ => short,
+    }
+}
+
+/// A surface as every list of the project heads it: "Mounting plate", after its enclosure's tag where the project has
+/// more than one ("-UC2 mounting plate"), since each enclosure has its own door, bottom and Rail 1.
+pub fn surface_heading(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurface>) -> Text {
+    if q.table::<ew_schema::Enclosure>().len() > 1 {
+        Text::bare(surface_words(q, surface))
+    } else {
+        surface_name(q, surface)
+    }
+}
+
 /// The page number of a surface's first layout page; `None` for a surface no layout page shows.
 pub fn surface_folio(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurface>) -> Option<String> {
     let page = crate::layout::surface_page(q, surface)?;
@@ -2055,10 +2081,10 @@ pub fn surface_folio(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurfac
     order.entry(crate::PageRef::Drawn(page)).map(|e| e.folio.clone())
 }
 
-/// A surface as the papers name it, by its word and its first layout page: "Door, page 904" (the rework list's places);
-/// one no layout page shows by its cabinet: "Door of +CAB2".
+/// A surface as the papers name it, by its heading ([`surface_heading`]) and its first layout page: "Door, page 904"
+/// (the rework list's places); one no layout page shows by its cabinet: "Door of +CAB2".
 pub fn surface_on_page(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurface>) -> Text {
-    let word = surface_name(q, surface);
+    let word = surface_heading(q, surface);
     if let Some(folio) = surface_folio(q, surface) {
         return text!("surface-on-page", word, folio);
     }
@@ -2352,14 +2378,14 @@ pub fn stale_why(q: &crate::Q, why: crate::layout::StaleWhy) -> Text {
     }
 }
 
-/// A surface of a cabinet inside a sentence, after its enclosure's tag ("-UC1 door", "-UC1 left side").
+/// A surface of a cabinet inside a sentence, after its enclosure's tag ([`enclosure_tag`]: "-UC1 door", "-UC1 left
+/// side").
 pub fn surface_words(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurface>) -> TextArg {
     let face = crate::layout::face_of(q, surface);
     let tag = q
         .table::<ew_schema::MountingSurface>()
         .get(surface)
-        .and_then(|s| q.table::<ew_schema::Enclosure>().get(s.enclosure))
-        .map(|e| crate::short_tag(q, e.device));
+        .map(|s| enclosure_tag(q, s.enclosure));
     match (face, tag) {
         (Some(f), Some(t)) => surface_of(t, &f.kind, f.door, f.doors).into(),
         _ => text!("surface-other").into(),

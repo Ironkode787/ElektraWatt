@@ -170,7 +170,9 @@ one strip marker goes at the start of each strip, printed on the terminals' mark
    with its tag, its part, its width and where it stands (from–to in mm, "48.2–102.2"), a strip as one row that names
    its own block, and a Gap row for every space between two items, before the first ("from the rail's start") and
    after the last ("to the rail's end"); a gap beside a device without a width is not measured from the placeholder:
-   after the last of such devices a Gap row says that the place after it is not known;
+   after the last of such devices a Gap row says that the place after it is not known. In a project with more than one
+   enclosure the surface in this heading and in those of 4 and 5 names its enclosure ("Rail 1 · -UC2 mounting plate,
+   page 920", `surface_heading`), as every cabinet has a Rail 1;
 3. **the blocks of the strips on that rail**, in the order they stand on it;
 4. **each duct** in its surface's legend order (`duct_assembly`), measured as a rail is: a heading with the duct, its
    surface and page, its cut length, where it lies and how it stands on the plate ("Duct 1 · Mounting plate, page 902 ·
