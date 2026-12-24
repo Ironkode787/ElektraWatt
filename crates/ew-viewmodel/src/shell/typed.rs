@@ -774,7 +774,7 @@ impl Whole {
         const CLOSE: &str = "ui.dismiss";
         self.give_typed();
         let here = |t: &Typed| t.refused.is_some() && t.field.over_the_window();
-        if self.typed.iter().any(here) && self.stopped_at.is_none_or(|(by, _)| by != CLOSE) {
+        if self.typed.iter().any(here) && self.stopped(CLOSE).is_none() {
             let words = self.say_refused();
             let close = strings::text(key!("dialog-close"));
             return Some(self.stop_once(Holder::Text, CLOSE, close, words));
@@ -888,7 +888,7 @@ impl Whole {
             // What the give said is not what the action says ([`ShellModel::run_said`]).
             let newest = self.notes.entries().next().map(|n| n.serial);
             self.reported.before = newest;
-            if self.stopped_at.is_some_and(|(stopped, _)| stopped != action) {
+            if self.stopped_at.as_ref().is_some_and(|stop| stop.by != action) {
                 self.stopped_at = None;
             }
         }

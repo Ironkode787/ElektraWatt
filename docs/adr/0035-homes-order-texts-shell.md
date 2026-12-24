@@ -392,10 +392,10 @@ on. A later package that writes into this ADR takes the next amendment's number.
    getter becomes a forward of the area's face; a frame method that calls the getter reads through the face and
    so becomes `Whole`'s. Five fields are such, all start's: `doc_request` (`doc_request`, `take_doc_request`),
    `last_help`, `onboarding` (`wizard`, `first_run`), `quit` (`should_quit`) and `window_request`
-   (`window_request`, `take_window_request`). Of the 25 fields that the frame and one area name, the other 20 are
-   then the two states `start` and `schematic`, and 18 that stay in `Frame`: `form_target`, `prompt`,
+   (`window_request`, `take_window_request`). Of the 24 fields that the frame and one area name, the other 19 are
+   then the two states `start` and `schematic`, and 17 that stay in `Frame`: `form_target`, `prompt`,
    `origin_file`, `panes`, `status_note`, `navigator`, `structure_show_all_aspects`, `rename`, `epochs`,
-   `tool_epoch`, `clip`, `id_source`, `today`, `recovery_stash`, `preview`, `chrome`, and `collab` and
+   `tool_epoch`, `clip`, `id_source`, `today`, `preview`, `chrome`, and `collab` and
    `parts_alone`, whose frame use is more than a getter (`banner()` reads `collab`'s state banner beside the
    frame's own; `screen()` reads `parts_alone`). The 21 fields the frame alone uses, the 25 that the frame and
    several areas name (`pages`, a state, aside) and the two that two areas name without it (`last_station` of

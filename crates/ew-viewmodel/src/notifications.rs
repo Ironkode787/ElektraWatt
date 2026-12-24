@@ -404,10 +404,13 @@ impl Notification {
     /// as it was written ([`Self::alone`] words it as the toast draws it).
     pub fn lines(&self) -> (&str, Option<Cow<'_, str>>) {
         let shown = self.shown();
+        // A name in quotes stays whole ("“Preview: Drive a cylinder” is not finished").
+        let quoted = |at: usize| shown[..at].matches('“').count() > shown[..at].matches('”').count();
         if self.tone.is_some()
-            && let Some((title, line)) = shown.split_once(": ")
+            && let Some((at, colon)) = shown.match_indices(": ").find(|(at, _)| !quoted(*at))
         {
-            return (title, Some(strings::sentence_start(line)));
+            let line = &shown[at + colon.len()..];
+            return (&shown[..at], Some(strings::sentence_start(line)));
         }
         (shown, None)
     }
@@ -687,6 +690,17 @@ mod tests {
             "The text is not in normal form C"
         );
         assert_eq!(refusal.line(), "The text is not in normal form C");
+    }
+
+    /// A colon in a quoted name does not split the toast.
+    #[test]
+    fn a_quoted_name_stays_whole_in_a_toasts_title() {
+        let mut log = NotificationLog::default();
+        let words = "“Preview: Drive a cylinder” is not finished: finish it or cancel it.";
+        log.push(Note::new("typed", words.into()).toned(NoteTone::Warning));
+        let (title, line) = log.newest_visible().unwrap().lines();
+        assert_eq!(title, "“Preview: Drive a cylinder” is not finished");
+        assert_eq!(line.as_deref(), Some("Finish it or cancel it."));
     }
 
     #[test]

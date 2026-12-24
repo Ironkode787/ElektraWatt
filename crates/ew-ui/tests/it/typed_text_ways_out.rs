@@ -93,6 +93,49 @@ fn the_close_button_stops_at_a_popup_and_at_a_form() {
     }
 }
 
+/// A form filled in further after a way out stopped at it: the next way out closed the program over what was typed since.
+/// It stops again; Apply takes the toast that says a form is not finished with it.
+#[test]
+fn typing_on_in_a_form_stops_the_close_button_again() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "102");
+    in_form(&mut h, "Hall");
+    close(&mut h);
+    assert!(shell(&h).dialog_refusal().is_some(), "it stops");
+    h.event(egui::Event::Text(" 3".to_owned()));
+    settle(&mut h);
+    assert_eq!(in_field(&h).as_deref(), Some("Hall 3"));
+    let said = shell(&h).dialog_refusal();
+    close(&mut h);
+    assert!(!shell(&h).should_quit(), "it stops again");
+    assert_eq!(said, None, "what it said was over at the typing");
+    save(&mut h);
+    let says = |h: &Window| {
+        let shown = shell(h).notifications().visible();
+        shown.iter().any(|n| n.text.contains("not finished"))
+    };
+    assert!(says(&h));
+    h.key_press(Key::Enter);
+    settle(&mut h);
+    assert!(shell(&h).dialog().is_none(), "applied");
+    assert!(!says(&h), "it is finished");
+    h.state_mut().shell_mut().shutdown();
+}
+
+/// F2 on another row while a name is refused: it opens that row, where the refused row's opened again without the
+/// keyboard.
+#[test]
+fn f2_on_another_row_opens_that_row_while_a_name_is_refused() {
+    let tmp = Tmp::new();
+    let mut h = on_sample(&tmp, "102");
+    rename(&mut h, "-102S1", "-102S2");
+    h.key_press(Key::Enter);
+    settle(&mut h);
+    assert!(shell(&h).held(Holder::Text).is_some());
+    rename(&mut h, "-102E1", "-102E9");
+    h.state_mut().shell_mut().shutdown();
+}
+
 /// Stay in the question about the project, asked over a form and over a popup: each is there again with its text and the
 /// keyboard. The question took the form's place, and the popup had no keyboard.
 #[test]
@@ -225,10 +268,14 @@ fn close_in_text_styles_stops_at_a_refused_height() {
     click(&mut h, at);
     settle(&mut h);
     retype(&mut h, "large");
-    let button = h.get_by_role_and_label(Role::Button, "Close").rect().center();
-    click(&mut h, button);
+    let button = |h: &Window| h.get_by_role_and_label(Role::Button, "Close").rect().center();
+    let at = button(&h);
+    click(&mut h, at);
     settle(&mut h);
     assert!(shell(&h).dialog().is_some(), "it stays open");
+    assert_eq!(button(&h), at, "Close stands still");
+    let reasons = h.query_all_by_label_contains("is not a height").count();
+    assert_eq!(reasons, 1, "the reason is said once");
     assert!(shell(&h).held(Holder::Text).is_some());
     h.state_mut().shell_mut().shutdown();
 }

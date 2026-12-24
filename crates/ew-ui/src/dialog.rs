@@ -96,9 +96,8 @@ pub(crate) fn body_height(max_height: f32, space_5: f32, fixed: f32, row: f32) -
 /// Paints the dialog of `spec` with `content` between the body and the footer, at `width` when given (the print
 /// pre-dialog's [`preview_width`]), else at the width of the spec's kind. `focus_primary` gives the Primary the
 /// keyboard focus (the frame the dialog opens, when it has no field). `refusal`: why the button pressed last did
-/// nothing, in `color.error` over the buttons, as a form's refusal stands. `foot`: what is wrong in a form whose
-/// fields are scrolled (the New part form's), in `color.error` in the footer's row left of its buttons, where it costs
-/// no height and moves nothing. Returns the answer of a clicked button.
+/// nothing, in `color.error` over the buttons, as a form's refusal stands. `foot`: the same in the footer's row left of
+/// its buttons, where it costs no height and moves nothing. Returns the answer of a clicked button.
 pub(crate) fn show_sized(
     ctx: &egui::Context,
     spec: &DialogSpec,
@@ -255,8 +254,8 @@ fn footer_width(ctx: &egui::Context, t: &crate::theme::Tokens, spec: &DialogSpec
 }
 
 /// The footer: the destructive button at the left, then the actions that are no answer (the last a Subtle, those
-/// before it Secondary), the Primary and the others at the right in the platform's order, and `foot` (a form's message) left
-/// of them, cut to the room there with the whole of it on hover.
+/// before it Secondary), the Primary and the others at the right in the platform's order, and `foot` (why Close did
+/// nothing) left of them, wrapped in the room there.
 fn footer(ui: &mut Ui, spec: &DialogSpec, focus_primary: bool, foot: Option<&str>) -> Clicked {
     let t = components::tokens(ui);
     let mut clicked = None;
@@ -317,7 +316,9 @@ fn footer(ui: &mut Ui, spec: &DialogSpec, focus_primary: bool, foot: Option<&str
             }
             if let Some(text) = foot {
                 ui.add_space(t.space_3);
-                ui.add(egui::Label::new(egui::RichText::new(text).color(t.error.color32())).truncate());
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    components::live_line(ui, text, true)
+                });
             }
         });
     });

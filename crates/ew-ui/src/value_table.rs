@@ -25,7 +25,6 @@
 
 use egui::{RichText, Ui};
 use ew_viewmodel::key;
-use ew_viewmodel::shell::leave::Holder;
 use ew_viewmodel::shell::parts::var_type_word;
 use ew_viewmodel::shell::{FormTable, TICK, TICKED};
 use ew_viewmodel::strings;
@@ -63,7 +62,7 @@ fn cell(ui: &mut Ui, t: &Tokens, width: f32, text: &mut String, name: &str, hint
     // grow it to `interact_size.y` downwards), as the navigator grid's editor (doc 16a §6.21).
     let field = cell.shrink2(egui::vec2(t.space_4, 0.0));
     ui.spacing_mut().interact_size.y = field.height();
-    let edit = kept_field(ui, Some(Holder::Form), text, |ui, e| {
+    let edit = kept_field(ui, text, |ui, e| {
         ui.place(
             field,
             e.frame(egui::Frame::NONE)

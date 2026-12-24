@@ -463,7 +463,9 @@ impl Whole {
         if gone {
             return failed(key!("props-gone"), &[]);
         }
-        let key = match self.rename.as_ref().filter(|r| r.kind == kind) {
+        // Without a text the cursor row opens, also while another row's refused name stands in its field.
+        let open = self.rename.as_ref().filter(|r| r.kind == kind && text.is_some());
+        let key = match open {
             _ if named.is_some() => named,
             Some(r) => Some(r.key.clone()),
             None if legacy_pages => self.navigator_row_key(),

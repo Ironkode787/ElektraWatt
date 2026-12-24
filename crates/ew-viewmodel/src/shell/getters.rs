@@ -248,8 +248,12 @@ impl Frame {
         }
     }
 
-    /// Why the last action pressed in the open dialog did nothing ([`Frame::say_refusal`]), in the window's language.
+    /// Why the last action pressed in the open dialog did nothing ([`Frame::say_refusal`]), in the window's language. A
+    /// way out's stop is over once something is typed in the form.
     pub fn dialog_refusal(&self) -> Option<String> {
+        if (self.stopped_at.as_ref()).is_some_and(|stop| !stop.stands_over(self.dialog.as_ref())) {
+            return None;
+        }
         match (&self.dialog, &self.dialog_refusal) {
             (Some(_), Some((generation, text))) if *generation == self.dialog_gen => text.words(),
             _ => None,

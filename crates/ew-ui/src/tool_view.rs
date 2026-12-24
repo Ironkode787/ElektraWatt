@@ -12,7 +12,6 @@ use egui::Ui;
 use ew_render2d::overlay::{Dash, MarkerKind, ToolMark, ToolToken};
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::leave::Holder;
 use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::strings;
 use ew_viewmodel::tools::{self, BINDABLE, Overlay, OverlayItem};
@@ -587,7 +586,7 @@ pub(crate) fn place_fields(
         if let Some(s) = started {
             text.clone_from(s);
         }
-        let edit = kept_field(ui, Some(Holder::Tool), &mut text, |ui, e| {
+        let edit = kept_field(ui, &mut text, |ui, e| {
             ui.add(e.id(place_field_id(field)).desired_width(56.0))
         });
         edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, label));
@@ -839,7 +838,7 @@ fn draw_coord_field(
     if let Some(s) = started {
         s.clone_into(&mut text);
     }
-    let edit = kept_field(ui, Some(Holder::Tool), &mut text, |ui, e| {
+    let edit = kept_field(ui, &mut text, |ui, e| {
         ui.add(e.id(draw_field_id(field)).desired_width(52.0))
     });
     edit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, label));

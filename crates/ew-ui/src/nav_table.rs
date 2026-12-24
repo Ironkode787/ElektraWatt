@@ -40,7 +40,6 @@ use ew_viewmodel::ew_api::output::NavTable;
 use ew_viewmodel::key;
 use ew_viewmodel::navigators::table::cell_reason;
 use ew_viewmodel::navigators::{NavKind, NavRole, Navigator, SortBy, VisRow};
-use ew_viewmodel::shell::leave::Holder;
 use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::strings;
 use serde_json::{Value, json};
@@ -574,7 +573,7 @@ impl TableUi {
             let escape = ui.input(|i| i.key_pressed(Key::Escape));
             let enter = ui.input(|i| i.key_pressed(Key::Enter));
             let label = strings::text(key!("table-pattern-hint"));
-            let response = kept_field(ui, Some(Holder::Form), &mut self.pattern, |ui, e| {
+            let response = kept_field(ui, &mut self.pattern, |ui, e| {
                 ui.add(e.hint_text(label).desired_width(f32::INFINITY))
             });
             response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, label));

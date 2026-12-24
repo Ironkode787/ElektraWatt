@@ -12,7 +12,6 @@
 use egui::{Align2, Id, Window};
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::leave::Holder;
 use ew_viewmodel::strings;
 use serde_json::json;
 
@@ -57,7 +56,7 @@ pub fn show(ctx: &egui::Context, shell: &ShellModel, buffer: &mut Option<String>
             ui.label(strings::text(key!("action-text-input")));
             let field = id.with("field");
             let opening = take_keyboard(ui, field, first);
-            let edit = kept_field(ui, Some(Holder::Tool), text, |ui, e| {
+            let edit = kept_field(ui, text, |ui, e| {
                 ui.add(e.id(field).desired_width(ui.available_width()))
             });
             // Named for assistive technology (and the tests), as the tool strip's fields are.
@@ -167,7 +166,7 @@ fn show_frame_cell(
                 )));
                 egui::TextEdit::store_state(ui.ctx(), field, state);
             }
-            let edit = kept_field(ui, Some(Holder::Tool), caption, |ui, e| {
+            let edit = kept_field(ui, caption, |ui, e| {
                 ui.add(
                     e.id(field)
                         .desired_width(ui.available_width())

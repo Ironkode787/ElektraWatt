@@ -137,7 +137,7 @@ fn review_field(
     let mut text: String = ui
         .data(|d| d.get_temp::<String>(id))
         .unwrap_or_else(|| value.to_owned());
-    let response = kept_field(ui, None, &mut text, |ui, e| {
+    let response = kept_field(ui, &mut text, |ui, e| {
         ui.add(e.desired_width(width).min_size(Vec2::new(0.0, t.size_control)))
             .labelled_by(caption)
     });

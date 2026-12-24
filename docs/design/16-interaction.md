@@ -403,7 +403,7 @@ the project nor on disk (`leave::Holder`).
 | W1 | **One function.** Every way out calls `leave_project(action, params)` and goes on only with the `Leave` it returns; the two functions that write `Frame::project` take a `Leave`. It is called with or without a project open and whether or not the project changed, at the step that closes it: a way out that first asks for a file asks about what is not saved when the file is chosen. | A part typed in Parts, then each way out in turn: each asks the part's question. |
 | W2 | **What it asks**, one holder at a time, in `Holder`'s order, in which one is saved into the next: the refused texts, after the held one was given (T2); an open form; what is typed for a tool; the drawing (a symbol, or a part's box); what Parts holds (a part, several, an import's set); a station not made yet; a report's column map; a preview card; the project. The three with a Save of their own that Ctrl+S runs (drawing, Parts, project) ask a **question**; every other holder has its own button and **stops** the way out once (W4). Each answer runs the way out again, which finds what is next. The holder is on screen behind its question or its stop. A part saved is saved into the project too, whose question follows. Parts stays open when the project closes, on the libraries alone. | The box of own part OWN-1 changed, a pin name typed on its sheet, a tag change waiting in a card, the project changed, Quit: the box's question, the part's question, the stop at the card, Quit again, the project's question, closed. |
 | W3 | **The buttons.** *Save* runs the Save that Ctrl+S runs for that thing, then the way out again; a symbol drawn for a page is saved and not placed there, on a page about to close. It ends in exactly one of three: the way out goes on; the Save's refusal stands where that Save says it; the Save's own question shows (a part's Save that changes the project) and the way out ends there. *Discard* drops that thing's changes alone, then the way out again. *Stay* and Escape do nothing more: **a question stands over what is open and never replaces it**, so the form, the popup or the field under it is there again as it was, with its text, the caret where it stood and the keyboard. | Quit from the box drawing of BOX-1, Save: the box is saved and Quit goes on. "Title block fields…" with a title typed on a changed project, Quit twice, Escape, then a letter: it is added to the typed title. |
-| W4 | **Stop once.** At a holder without a question the way out stops, shows it (its page, tab or pane in front, Parts aside where it lies over it) and says what waits and that the same command again goes on (§4.9.5): beside the buttons of an open dialog, else in a toast. It stops once for all refused texts together, in the toast of T5 with that sentence added, never a second one. The same way out again, with nothing done between but what `keeps_typed` names, goes on, and what waited goes with the project. Anything else done between starts over. | A new tag letter on two devices waits in its card, Quit: the card and the toast, nothing closed. Quit: the project's question. Instead: Quit, click a page, Quit: stopped again. |
+| W4 | **Stop once.** At a holder without a question the way out stops, shows it (its page, tab or pane in front, Parts aside where it lies over it) and says what waits and that the same command again goes on (§4.9.5): beside the buttons of an open dialog, else in a toast. It stops once for all refused texts together, in the toast of T5 with that sentence added, never a second one. The same way out again, with nothing done between but what `keeps_typed` names, goes on, and what waited goes with the project. Anything else done between starts over, typing on in the form too. | A new tag letter on two devices waits in its card, Quit: the card and the toast, nothing closed. Quit: the project's question. Instead: Quit, click a page, Quit: stopped again. |
 | W5 | **A script and the headless mode** get no question: each holder refuses the way out with its reason (where it stops, the same line again passes). `discard: true` passes all at once. | `table.input`, then `app.quit`: the text is given, then `error-unsaved`. A script's `app.quit` with a card open: refused, exit 1; with `discard`: 0. |
 | W6 | **An end nobody can answer** (the window destroyed, a log-off: `shutdown`) gives the held text; what was taken is in the journal the next start offers. Nothing else is asked, and what the other holders hold is lost. | A title typed, the window destroyed: the recovery of the next start has the title. |
 
@@ -420,7 +420,7 @@ to the surface.
 | Go to page, Print, Export PDF, Package, Labels, the rework list, the part dialog, Find and Replace | nothing: it says what to look for or to print | passes |
 | The Text tool's popup, a box pin's name, the title-block cell editor, a measure typed for what hangs on the pointer or is being drawn, a valve terminal's Positions | what was typed or chosen since the tool was armed and is not placed | stops. A wire half drawn, a symbol on the pointer and the options for the next one (marker, structure box, duct size, link name) are nothing: they pass |
 | A part, several parts, a drawing | as before | question |
-| The set an import brought, with its mapping and "Saved as" | while it has a part to save, or a mapping that cannot be read yet | question: Save writes the set into My parts, and an unusable map refuses there; Discard drops it. Back in Parts asks the same |
+| The set an import brought, with its mapping and "Saved as" | while it has a part to save, or a mapping that cannot be read yet | question: Save writes the set into My parts, and an unusable map refuses there; Discard drops it. Back in Parts asks the same, and so does what takes its place there (another import, New part…), as it does for a part |
 | The EPLAN report's column map | while open | stops |
 | A station not made yet, on any tab | with a head or a module chosen, as its tab's Close asks | stops, its tab in front |
 | Every preview card (a macro's and Drive a cylinder's too) | while open | stops |
@@ -473,8 +473,8 @@ pub(crate) struct TypedField<'a> { /* field, name, value and how it opens */ }
 /// A number that is typed in as a typed field, or dragged: a drag gives the number at its end.
 pub(crate) fn number_field(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>, (field, name): (Field, &str),
     value: Option<f64>, look: NumberLook<'_>);
-/// A field whose every keystroke the shell takes, and the holder in which it waits (`None`: the wizard's last step).
-#[must_use] pub(crate) fn kept_field(ui: &mut Ui, waits_in: Option<Holder>, text: &mut String,
+/// A field whose every keystroke the shell takes (a sheet, a form, a tool's measure).
+#[must_use] pub(crate) fn kept_field(ui: &mut Ui, text: &mut String,
     place: impl FnOnce(&mut Ui, TextEdit<'_>) -> Response) -> Response;
 /// A field that only says what to look for, to show or to print (a filter, a search, a range of pages).
 pub(crate) fn view_field(ui: &mut Ui, text: &mut String,
@@ -507,13 +507,13 @@ fn ask(&mut self, question: Dialog) -> Outcome;
 ```
 
 - **The set of holders is read from the code.** `held` and `show_holder` match `Holder` without a wildcard, and each way
-  in to a surface is bound to it. A *kept field* cannot be drawn without naming its holder. A *dialog* needs
-  nothing: `open_dialog` keeps the dialog as it opened, and `held(Form)` compares; only a question (`asks`), a dialog
-  whose Primary is Close, and one whose specification says `view` hold nothing, so a dialog added without a thought
-  stops once too often and loses nothing. What the program itself writes into an open dialog (New project's look at the
-  folders) goes into both. A *tool* needs nothing: the host notes what `text.input`, a measure or a cell's choice typed
-  for it, until its command commits, Escape or another tool. What is left to a reviewer: a surface that is no dialog,
-  card or tool and has choices but no field at all. None is known today.
+  in to a surface is bound to it. A *kept field* needs nothing: the sheet, form or tool that takes it is asked. A
+  *dialog* needs nothing: `open_dialog` keeps the dialog as it opened, and `held(Form)` compares; only a question
+  (`asks`), a dialog whose Primary is Close, and one whose specification says `view` hold nothing, so a dialog added
+  without a thought stops once too often and loses nothing. What the program itself writes into an open dialog
+  (New project's look at the folders) goes into both. A *tool* needs nothing: the host notes what `text.input`, a
+  measure or a cell's choice typed for it, until its command commits, Escape or another tool. What is left to a reviewer: a
+  surface that is no dialog, card or tool and has choices but no field at all. None is known today.
 - `held(Form)` also answers for the forms that wait: `Frame::under`, Parts' `Origin` (matched without a wildcard) and
   the floating supply's. A dialog whose own button is the way out (`DialogSpec::answered_by`) is passed.
 - The rule `project-writes` of `cargo xtask rules` refuses a write of `Frame::project` outside this file, so **a way

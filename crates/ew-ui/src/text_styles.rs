@@ -118,9 +118,20 @@ pub(crate) fn text_styles(
         strings::text(key!("text-styles-faces-note")),
         t.text_secondary.color32(),
     );
-    if let Some(note) = d.note.as_ref().and_then(ew_viewmodel::strings::Kept::words) {
-        small(ui, &t, &note, t.text_primary.color32());
-    }
+    small(
+        ui,
+        &t,
+        &note_words(shell, d.note.as_ref()),
+        t.text_primary.color32(),
+    );
+}
+
+/// The line of a dialog's last change, `note`. It keeps its room while there is none, so that Close stands still, and is
+/// empty beside a stop at a refused text, which says the reason with it.
+pub(crate) fn note_words(shell: &ShellModel, note: Option<&strings::Kept>) -> String {
+    note.filter(|_| shell.dialog_refusal().is_none())
+        .and_then(strings::Kept::words)
+        .unwrap_or_else(|| " ".to_owned())
 }
 
 /// The *Standard typeface* line (doc 09 §4.8): what prints the Standard typeface, Choose a font file… and Use Noto Sans,

@@ -1264,6 +1264,7 @@ impl ShellModel {
                 collab: collab::CollabState::default(),
                 typed: Vec::new(),
                 stopped_at: None,
+                unfinished: None,
                 #[cfg(test)]
                 test_dir: None,
             },
@@ -1376,6 +1377,7 @@ impl ShellModel {
                 self.dialog_opened = self.dialog.clone();
             }
             self.under_back();
+            self.finished();
         }
         if let Some(entry) = slot.and_then(|i| self.dispatch_log.as_mut()?.get_mut(i)) {
             (entry.outcome, entry.reason) = match &outcome {
@@ -1968,7 +1970,8 @@ impl Whole {
             })) => (Holder::Parts, pending),
             _ => return Outcome::Done,
         };
-        if actions::find(pending.action).is_some_and(|a| a.leaves_project) {
+        // What Parts holds is saved or dropped before whatever takes its place, in Parts too.
+        if holder == Holder::Parts || actions::find(pending.action).is_some_and(|a| a.leaves_project) {
             return self.answer_leave(holder, answer, pending);
         }
         // An action of the drawing's own, which replaces the one in hand: Discard is the action's `discard`.

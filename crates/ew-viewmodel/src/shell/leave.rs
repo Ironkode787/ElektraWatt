@@ -78,6 +78,27 @@ impl Under {
     }
 }
 
+/// What a form that is open holds now: the dialog, the command search and a table's pattern, whichever is there.
+type Forms = (Option<Dialog>, Option<PaletteState>, Option<String>);
+
+/// A way out that stopped once (W4).
+#[derive(Debug)]
+pub(in crate::shell) struct Stop {
+    /// The way out.
+    pub(super) by: &'static str,
+    /// The last thing not saved that it stopped at.
+    holder: Holder,
+    /// The forms as they were: what is typed or chosen in one since is done between.
+    forms: Forms,
+}
+
+impl Stop {
+    /// Whether `dialog` is still the one it stopped over, with nothing typed in it since.
+    pub(super) fn stands_over(&self, dialog: Option<&Dialog>) -> bool {
+        self.forms.0.as_ref() == dialog
+    }
+}
+
 impl Whole {
     /// The one question about `holder`: the name of what it holds now, in words; `None` where it holds nothing.
     pub fn held(&self, holder: Holder) -> Option<String> {
@@ -122,11 +143,47 @@ impl Whole {
             })
             .or_else(|| Some(way_out(palette?.form.as_ref()?.action).to_owned()))
             .or_else(|| {
-                let pattern = |n: &crate::navigators::Navigator| n.table_mode()?.pattern().map(|_| ());
-                (self.navs.values().chain(&self.pages_table))
-                    .find_map(pattern)
-                    .map(|()| strings::text(key!("table-pattern-title")).to_owned())
+                self.pattern_typed()
+                    .map(|_| strings::text(key!("table-pattern-title")).to_owned())
             })
+    }
+
+    /// The pattern in the open fill of a table.
+    fn pattern_typed(&self) -> Option<&str> {
+        let mut tables = self.navs.values().chain(&self.pages_table);
+        tables.find_map(|n| n.table_mode()?.pattern())
+    }
+
+    /// Whether `dialog` asks about something not saved.
+    fn is_question(&self, dialog: &Dialog) -> bool {
+        matches!(spec(dialog, self).primary.answer, DialogAnswer::Confirm(_))
+    }
+
+    /// The forms on hand now, where a question is open those under it.
+    fn forms_now(&self) -> Forms {
+        let (dialog, palette) = match &self.under {
+            Some(under) => (under.dialog.clone(), under.palette.clone()),
+            None => (
+                self.dialog.clone().filter(|d| !self.is_question(d)),
+                self.palette.clone(),
+            ),
+        };
+        (dialog, palette, self.pattern_typed().map(str::to_owned))
+    }
+
+    /// Stops the way out `action` at `holder`.
+    fn stop_at(&mut self, action: &'static str, holder: Holder) {
+        self.stopped_at = Some(Stop {
+            by: action,
+            holder,
+            forms: self.forms_now(),
+        });
+    }
+
+    /// What the way out `action` stopped at, while nothing is done since.
+    pub(super) fn stopped(&self, action: &str) -> Option<Holder> {
+        let stop = self.stopped_at.as_ref().filter(|s| s.by == action)?;
+        (stop.forms == self.forms_now()).then_some(stop.holder)
     }
 
     /// What the text or the choice typed for the tool in hand belongs to: its popup, else the tool itself.
@@ -183,7 +240,7 @@ impl Whole {
         if flag(p, "discard") {
             return Ok(Leave(action));
         }
-        let passed = self.stopped_at.filter(|(by, _)| *by == action).map(|(_, h)| h);
+        let passed = self.stopped(action);
         // The way out that a dialog's or the map's own button is does not stop at that dialog.
         let own = match holder_of(action) {
             None if self.dialog_answered_by(action) => Some(Holder::Form),
@@ -238,7 +295,7 @@ impl Whole {
                 self.stop_once(holder, action, way_out(action), words)
             }
             (_, Mode::Headless) => {
-                self.stopped_at = Some((action, holder));
+                self.stop_at(action, holder);
                 Outcome::Refused {
                     reason: strings::keyed(key!("leave-unfinished-script"), vec![name.into()]),
                 }
@@ -257,7 +314,7 @@ impl Whole {
         command: &str,
         words: Text,
     ) -> Outcome {
-        self.stopped_at = Some((action, holder));
+        self.stop_at(action, holder);
         let words = strings::keyed(key!("leave-again"), vec![TextArg::Text(words), command.into()]);
         if self.mode == Mode::Gui {
             let said = strings::render(&words);
@@ -265,7 +322,8 @@ impl Whole {
                 self.say_refusal(said);
             } else {
                 // The key of the toast that says a refused text (T5): the one takes the other's place.
-                self.notes.push(Note::new("typed", said).toned(NoteTone::Warning));
+                let toast = self.notes.push(Note::new("typed", said).toned(NoteTone::Warning));
+                self.unfinished = (holder != Holder::Text).then_some((holder, toast));
             }
             self.said_at(Said::Toast);
         }
@@ -276,19 +334,28 @@ impl Whole {
     pub(crate) fn say_unfinished(&mut self) {
         let open = [Holder::Form, Holder::Tool];
         if self.mode == Mode::Gui
-            && let Some(name) = open.into_iter().find_map(|h| self.held(h))
+            && let Some((holder, name)) = open.into_iter().find_map(|h| Some((h, self.held(h)?)))
         {
             let words = strings::render(&unfinished(name));
-            self.notes
-                .push(Note::new("typed", words).toned(NoteTone::Warning));
+            let toast = (self.notes).push(Note::new("typed", words).toned(NoteTone::Warning));
+            self.unfinished = Some((holder, toast));
+        }
+    }
+
+    /// The toast that something is not finished leaves the screen once it is: applied, saved or cancelled.
+    pub(super) fn finished(&mut self) {
+        if let Some((holder, toast)) = self.unfinished
+            && self.held(holder).is_none()
+        {
+            self.notes.dismiss(toast);
+            self.unfinished = None;
         }
     }
 
     /// Opens `question` over what is open, which is there again when no question is left ([`Whole::under_back`]). One
     /// question takes the place of another.
     pub(in crate::shell) fn ask(&mut self, question: Dialog) -> Outcome {
-        let asked = (self.dialog.as_ref())
-            .is_some_and(|d| matches!(spec(d, self).primary.answer, DialogAnswer::Confirm(_)));
+        let asked = self.dialog.as_ref().is_some_and(|d| self.is_question(d));
         if !asked && self.under.is_none() && (self.dialog.is_some() || self.palette.is_some()) {
             self.under = Some(Under {
                 dialog: self.dialog.take(),
@@ -323,7 +390,7 @@ impl Whole {
     ) -> Outcome {
         self.dialog = None;
         // An answer is part of its way out: what it stopped at before stays passed.
-        let stopped = self.stopped_at;
+        let stopped = self.stopped_at.take();
         let mut params = pending.params.as_object().cloned().unwrap_or_default();
         let ends = match (answer, holder) {
             (ConfirmAnswer::Cancel, _) => {

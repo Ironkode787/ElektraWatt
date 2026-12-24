@@ -13,7 +13,6 @@ use egui::{ScrollArea, Ui};
 use ew_viewmodel::dialogs::DialogAnswer;
 use ew_viewmodel::key;
 use ew_viewmodel::shell::fluid::dialogs::FluidDialog;
-use ew_viewmodel::shell::leave::Holder;
 use ew_viewmodel::shell::outputs::dialogs::OutputsDialog;
 use ew_viewmodel::shell::pages::dialogs::PagesDialog;
 use ew_viewmodel::shell::parts::dialogs::PartsDialog;
@@ -103,7 +102,7 @@ fn name_field(
     let t = crate::theme::current(ui.ctx());
     let mut field = text.to_owned();
     // A dialog's only field fills the body's width, `size.control` high (doc 16a §6.5).
-    let edit = kept_field(ui, Some(Holder::Form), &mut field, |ui, e| {
+    let edit = kept_field(ui, &mut field, |ui, e| {
         ui.add(
             e.hint_text(strings::text(hint_key))
                 .desired_width(f32::INFINITY)
@@ -209,8 +208,11 @@ pub fn show(
     // Doc 16a §6.12: a form whose Primary is disabled at open and that has no text field gives its first
     // focus to its first control.
     let primary_disabled = spec.primary.disabled.is_some();
-    let refusal = shell.dialog_refusal();
-    let foot: Option<String> = None;
+    // Beside the Close of a dialog that is a place to work in, which stands still under the pointer: the same click again
+    // goes on.
+    let refused = shell.dialog_refusal();
+    let place = spec.primary.answer == DialogAnswer::Dismiss && !spec.asks;
+    let (refusal, foot) = if place { (None, refused) } else { (refused, None) };
     let clicked = crate::dialog::show_sized(
         ctx,
         &spec,
@@ -669,7 +671,7 @@ fn form_fields(
                 });
                 // Its ID is its own, not its place in the form: a line that comes or goes above it (the line under Part)
                 // must not take the keys from it.
-                let edit = kept_field(ui, Some(Holder::Form), &mut text, |ui, e| {
+                let edit = kept_field(ui, &mut text, |ui, e| {
                     let mut e = e
                         .id(egui::Id::unique(("form-text", form.action, &f.name)))
                         .desired_width(ui.available_width() - unit_width)
