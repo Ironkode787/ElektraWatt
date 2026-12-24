@@ -49,11 +49,11 @@ rules hold here.
 - While you work: `cargo nextest run -p <crate> --all-features -E '<filter>'`. Use the same `-p` list and
   `--all-features` in every cargo call, so they share one build. Do not pipe cargo output; write a long output to
   `target/lane.log` and search that.
-- After you change a command, a check rule, a text key, a keymap, an icon or a library symbol: `cargo xtask gen`,
-  and commit what it changed.
-- When the code is final and rebased, your last run is the whole workspace, unfiltered, on the build machine and on your
-  exact tip: `cargo xtask check`. It is the gate. Quote its summary and the tree it names in your report. After a
-  failure, fix it, run the failed part, then the whole again.
+- Before you hand over to the review, and after each mend, once: `cargo xtask gen` (commit what it changed) and
+  `cargo xtask check -p` on the crates you changed and the crates that show the change.
+- After the reviewer's CLOSED, once and in this order: rebase, `cargo xtask gen`, then the whole workspace on the
+  build machine: `cargo xtask check`. That run is the gate: quote its summary and the tree it names. After a
+  failure, fix it, run the failed tests, then the whole again.
 - No performance tests.
 
 ## Things to get right

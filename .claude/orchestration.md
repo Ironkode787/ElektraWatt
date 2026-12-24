@@ -22,9 +22,10 @@ work that needs judgment across the code, it does itself.
    branch's tip and resolves what meets there. An item waits for another's merge only when it changes the same
    file or needs that build's answer; otherwise it starts and rebases. No ready item is held while a place
    is free.
-4. **Check.** While it works: `cargo xtask check -p <its crates>`. Its last run is the whole workspace on the
-   build machine, on its tip after the rebase. That run is the gate: `check` records the tree, and the main
-   session's run on the same tree says so and runs nothing. The lane's report is a claim: read the diff.
+4. **Check.** While it works and before the review: `cargo xtask check -p <its crates>`. After the reviewer's
+   CLOSED the lane rebases and runs the whole workspace on the build machine once. That run is the gate: `check`
+   records the tree, and the main session's run on the same tree says so and runs nothing. The lane's report is a
+   claim: read the diff.
 5. **Review.** Every branch gets one independent `reviewer`. For a change a person sees, the reviewer also runs
    the built program and looks at the screens; for any other change it reads.
    - A major goes back to the author. Its mend goes back to the same reviewer, pass after pass, until no major
