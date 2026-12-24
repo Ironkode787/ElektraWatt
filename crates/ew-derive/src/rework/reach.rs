@@ -4,9 +4,10 @@
 //! Whether a thing with a length still reaches (doc 13-rework-cabinet §3.5.9): one rule for a wire, a cable, a bus cable,
 //! a tube and the lead of a plugged device. It lies along points: its ends, and of a way the release stored what held it
 //! in a duct and over a door's hinge. Where one of them lies further from its place in the release than the workshop's
-//! Reserve per end, or has none any more, the thing has a row, whatever Route has done since: it is cut anew where its
-//! new length is known and exceeds the old one by more than that reserve, else the fitter checks it. A rail holds no
-//! point, and a duct's record is never asked. Ends that all stand on one device go along with it.
+//! Reserve per end the release was cut with, or has none any more, or where neighbouring points went apart by more in all
+//! than both ends spare, the thing has a row, whatever Route has done since: it is cut anew where its new length is known
+//! and exceeds the old one by more than that reserve, else the fitter checks it. A rail holds no point, and a duct's
+//! record is never asked. Ends that all stand on one device go along with it.
 
 use ew_ids::Id;
 use ew_l10n::Text;

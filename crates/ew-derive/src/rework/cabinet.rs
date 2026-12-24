@@ -774,10 +774,10 @@ impl<'a> Cabinet<'a> {
             .or_else(|| self.now.devices().get(d)?.parent)
     }
 
-    /// What a cut piece has to spare at one place: the workshop's Reserve per end, and no less than a move that counts
-    /// ([`MEET`]).
+    /// What a cut piece has to spare at one place: the workshop's Reserve per end of the release it was cut with, and no
+    /// less than a move that counts ([`MEET`]).
     pub(super) fn spare(&self) -> i128 {
-        i128::from(crate::layout::reserve(self.now).0).max(MEET)
+        i128::from(crate::layout::reserve(self.base).0).max(MEET)
     }
 
     /// Whether the points of a thing went apart by more in all than both its ends spare together, though none of them

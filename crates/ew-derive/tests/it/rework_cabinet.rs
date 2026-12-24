@@ -1834,7 +1834,8 @@ fn through(points: &[(i64, i64)]) -> Value {
     points.iter().map(|(x, y)| json!([x * MM, y * MM])).collect()
 }
 
-/// The measure is the shop's reserve, and never below the 0.5 mm by which two places are one.
+/// The measure is the shop's reserve, that of the release the wire was cut with, and never below the 0.5 mm by which two
+/// places are one.
 #[test]
 fn the_reserve_measures_a_point() {
     let up = |reserve: i64, by: i64| {
@@ -1850,6 +1851,11 @@ fn the_reserve_measures_a_point() {
     assert_eq!(up(20 * MM, 20 * MM), None);
     assert!(up(20 * MM, 21 * MM).is_some());
     assert_eq!(up(120 * MM, 100 * MM), None);
+    let raised = says(&laid_release(), LAID + 1, |fx| {
+        fx.project_set("settings", json!({"workshop": {"reserve": 100 * MM}}));
+        fx.record(DUCT)["path"] = through(&[(50, 440), (550, 440)]);
+    });
+    assert!(raised.is_some());
 }
 
 /// Points that each moved less than the reserve add up where they went apart: the wires that need more than both their
