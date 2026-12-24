@@ -9,21 +9,23 @@
 //! on a potential of type L+ (A2 is then the 0 V, M) or of one phase (A2 is then the N). Every such point of the
 //! potential must agree on one type. When the project holds exactly one named potential of that type (named by a
 //! definition, a source interruption point or the supply, not by the fallback), its name is the offer; when it holds
-//! none, the offer is a new potential of that type named by the type's printed word ([`new_name`]: `0V` for M, `N`,
-//! `PE`, `L+`, …), with `-2`, `-3`… where another potential bears the word. Several named potentials of the type, or a
-//! type without a printed word (signal), offer nothing.
+//! none, the offer is a new potential of that type, named as the program names a conductor of the type and of the voltage
+//! the potential has ([`ew_derive::name_of_conductor`]: `0V` for M, `N`, `PE`, `12V` or `L+`, …), with `-2`, `-3`… where
+//! another potential bears the name. Several named potentials of the type, or a type without a word (signal), offer
+//! nothing.
 //!
-//! A supply's output has a voltage of its own (doc 08 §14.6 rule 1), and what it feeds is offered only a name of that
-//! voltage: a potential of another voltage is another one, and a new one is named by it (`12V`; `24VAC`).
+//! A potential that feeds and has a voltage (doc 08 §14.6 rule 1) is offered only a name of that voltage: a potential of
+//! another voltage is another one.
 //!
-//! A potential without a type whose name is a type's own word (`N`, `PE`, `L1`, `L2`, `L3`, `L`, `L+`, `L-`, `M`,
-//! `0V`; [`said_type`]) counts as of that type, for a coil's feed and for the names of the type. Such a potential is
-//! itself offered its type (`Type L1?`), which gives its wires their colour and cross-section.
+//! A potential without a type whose name is a conductor's (`N`, `PE`, `L1-EXT`, `24V`, `0V`; [`said_type`]) counts as of
+//! that type, for a coil's feed and for the names of the type. Such a potential is itself offered its type (`Type L1?`),
+//! which gives its wires their colour and cross-section.
 
 use std::collections::BTreeSet;
 
 use ew_derive::{
-    CpRef, FunctionCps, NameSource, PotentialAttrsOf, PotentialNameOf, PotentialPartition, Q, cp_label,
+    CpRef, FunctionCps, NameSource, PotentialAttrsOf, PotentialFlow, PotentialNameOf, PotentialPartition, Q,
+    conductor_of_name, cp_label, name_of_conductor,
 };
 use ew_ids::{Id, Uuid};
 use ew_model::EndpointKey;
@@ -58,40 +60,9 @@ pub(crate) fn free_name(q: &Q, word: &str) -> String {
         .unwrap_or_default()
 }
 
-/// The name a new potential of `ptype` takes: the type's printed word, `0V` for M; `None` for a type without one.
-pub(crate) fn new_name(ptype: &PotentialType) -> Option<&'static str> {
-    use PotentialType::{Fe, L, L1, L2, L3, LMinus, LPlus, M, N, Pe, Pen};
-    Some(match ptype {
-        L1 => "L1",
-        L2 => "L2",
-        L3 => "L3",
-        L => "L",
-        N => "N",
-        Pe => "PE",
-        Pen => "PEN",
-        Fe => "FE",
-        LPlus => "L+",
-        LMinus => "L-",
-        M => "0V",
-        _ => return None,
-    })
-}
-
-/// The type whose own word `name` is (`N`, `PE`, `L1`, `L2`, `L3`, `L`, `L+`, `L-`, `M`, and `0V`, the word a new
-/// potential of M takes); `None` for any other name.
-fn word_type(name: &str) -> Option<PotentialType> {
-    use PotentialType::{L, L1, L2, L3, LMinus, LPlus, M, N, Pe};
-    let name = name.trim();
-    if name.eq_ignore_ascii_case("M") {
-        return Some(M);
-    }
-    [L1, L2, L3, L, N, Pe, LPlus, LMinus, M]
-        .into_iter()
-        .find(|t| new_name(t).is_some_and(|w| w.eq_ignore_ascii_case(name)))
-}
-
 /// The type of potential `id`: its own (a definition's or a member's role), else the type its name says when a
-/// definition, a source point or the supply gives the name and the name is a type's own word ([`word_type`]).
+/// definition, a source point or the supply gives the name and the name is a conductor's
+/// ([`ew_derive::conductor_of_name`]).
 pub(crate) fn said_type(q: &Q, id: ew_derive::PotentialId) -> Option<PotentialType> {
     if let Some(t) = q.get::<PotentialAttrsOf>(id).ptype.as_ref() {
         return Some(t.value.clone());
@@ -100,7 +71,7 @@ pub(crate) fn said_type(q: &Q, id: ew_derive::PotentialId) -> Option<PotentialTy
     if fallback(&name.source) {
         return None;
     }
-    word_type(&name.text)
+    conductor_of_name(&name.text).map(|(t, _)| t)
 }
 
 /// Whether `name` is only the fallback name of a potential.
@@ -130,7 +101,7 @@ impl Session {
             if q.get::<PotentialAttrsOf>(p.id).ptype.is_some() {
                 return None;
             }
-            let ptype = word_type(&own.text)?;
+            let (ptype, _) = conductor_of_name(&own.text)?;
             return Some(PotentialOffer {
                 name: own.text,
                 ptype: serde_json::to_value(&ptype).ok()?.as_str()?.to_owned(),
@@ -182,8 +153,12 @@ impl Session {
         if reasons.iter().any(|(_, t, _)| *t != ptype) {
             return None;
         }
-        // The voltage of the output on it, where it feeds: a return's is never compared (doc 08 §14.6 rule 3).
-        let volts = |id| q.get::<PotentialAttrsOf>(id).voltage.as_ref().map(|v| v.value);
+        // The voltage it has, where it feeds: a return's is never compared (doc 08 §14.6 rule 3).
+        let volts = |id| {
+            let flow = q.get::<PotentialFlow>(id);
+            let entry = flow.as_ref().as_ref()?;
+            entry.voltage.as_ref().map(|v| v.value)
+        };
         let own = volts(p.id).filter(|_| !ew_derive::is_return(&ptype));
         let names: BTreeSet<String> = partition
             .potentials()
@@ -197,14 +172,7 @@ impl Session {
         let mut names = names.into_iter();
         let (name, new) = match (names.next(), names.next()) {
             (Some(name), None) => (name, false),
-            (None, _) => {
-                let word = match (own, &ptype) {
-                    (Some(v), PotentialType::LPlus) => format!("{v}V"),
-                    (Some(v), PotentialType::L) => format!("{v}VAC"),
-                    _ => new_name(&ptype)?.to_owned(),
-                };
-                (free_name(&q, &word), true)
-            }
+            (None, _) => (free_name(&q, &name_of_conductor(&ptype, own)?), true),
             _ => return None,
         };
         Some(PotentialOffer {

@@ -9,7 +9,8 @@
 //! marked point prints what an external point prints and pairs with nothing. Remove the supply mark, beside it in the
 //! menu, takes the marks off.
 //!
-//! `supply.unfed` opens the same form on the terminals a missing supply would come in at (doc 08 §14.5 rule 3).
+//! `supply.unfed` opens the same form on the terminals a missing supply would come in at (doc 08 §14.5 rule 3), or on an
+//! infeed that stands (§14.4 rule 7).
 
 use ew_api::commands::MarkSupplyIn;
 use ew_api::output::{Id, TableRep, Uuid};
@@ -186,12 +187,13 @@ impl Area<State> {
             Ok(ends) => ends,
             Err(reason) => return Outcome::Refused { reason },
         };
+        let shown = matches!(&self.dialog, Some(Dialog::Form(f)) if f.action == SUPPLY_IN);
         let form = match self.supply_form_given(SUPPLY_IN, &ends, p) {
             Ok(Some(form)) => form,
             Ok(None) => return Outcome::Done,
             Err(out) => return out,
         };
-        let out = self.take_supply_ends(&form, &ends, &points);
+        let out = self.take_supply_ends(&form, &ends, &points, shown);
         self.form_done(SUPPLY_IN, out)
     }
 
@@ -216,19 +218,29 @@ impl Area<State> {
         Ok(Some(form))
     }
 
-    /// `supply.unfed {potential?}` (Supply… of the notice, the finding's fix, the link under a wire's size and on Fed
-    /// from): selects the terminals the missing supply would come in at, on their page, and opens the form on them; with
-    /// no such terminal the marks float.
+    /// `supply.unfed {potential?, infeed?}` (Supply… of the notice, the finding's fix, the link under a wire's size and on
+    /// Fed from): selects the terminals the missing supply would come in at, on their page, and opens the form on them;
+    /// with no such terminal the marks float. With `infeed`, a supply mark's function, the form opens on that mark.
     pub(crate) fn act_supply_unfed(&mut self, p: &Map<String, Value>) -> Outcome {
-        let potential = match string_param(p, "potential").map(|t| t.map(str::parse::<Uuid>)) {
-            Ok(None) => None,
-            Ok(Some(Ok(id))) => Some(id),
-            Ok(Some(Err(_))) => return failed(key!("error-bad-param"), &["potential"]),
+        let id = |name: &str| match string_param(p, name).map(|t| t.map(str::parse::<Uuid>)) {
+            Ok(None) => Ok(None),
+            Ok(Some(Ok(id))) => Ok(Some(id)),
+            Ok(Some(Err(_))) => Err(failed(key!("error-bad-param"), &[name])),
+            Err(out) => Err(out),
+        };
+        let (potential, infeed) = match id("potential").and_then(|p| Ok((p, id("infeed")?))) {
+            Ok(ids) => ids,
             Err(out) => return out,
         };
-        let Some((page, terminals)) = self.project_session().and_then(|s| s.unfed_terminals(potential))
-        else {
-            return self.float_supply(&Map::new());
+        let places = self.project_session().and_then(|s| match infeed {
+            Some(mark) => s.mark_drawn_at(mark).map(|(page, rep)| (page, vec![rep])),
+            None => s.unfed_terminals(potential),
+        });
+        let Some((page, places)) = places else {
+            return match infeed {
+                Some(_) => failed(key!("error-bad-param"), &["infeed"]),
+                None => self.float_supply(&Map::new()),
+            };
         };
         let _ = run_handler!(self, "tool.select", &Map::new());
         let folio = (self.page_rows().iter())
@@ -247,7 +259,7 @@ impl Area<State> {
             }
             self.sync_views();
         }
-        let change = SelectionChange::Replace(terminals.into_iter().map(EntityRef).collect());
+        let change = SelectionChange::Replace(places.into_iter().map(EntityRef).collect());
         if self.tools.selection.apply(&change) {
             self.announce_selection();
         }

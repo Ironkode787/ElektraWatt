@@ -5,7 +5,7 @@
 //! its voltage and per conductor the type and voltage its name tells; what a person typed stays. The schematic area opens
 //! the form and takes it (`schematic/supply_form.rs`); the forms' setters call [`follow_field`] and [`follow_cell`].
 
-use ew_api::output::conductor_of_name;
+use ew_api::output::{Conductor as Comes, InfeedPlace, conductor_of_name};
 
 use super::choices::{NONE, SUPPLY_SYSTEMS};
 use super::forms::{FormRow, SUPPLY_PLACE};
@@ -50,8 +50,33 @@ pub struct SupplyRows {
     /// Per row, whether its voltage is its own: typed there, told by its name, or held by the mark that stands. The
     /// form's Voltage goes to every other row, also after it was emptied.
     own: Vec<bool>,
-    /// How many terminals or points the form opened on: the rows after them have no place for a mark.
-    pub(in crate::shell) places: usize,
+    /// What stands at each place the form opened on, in the order of its rows: the rows after them have no place for a
+    /// mark.
+    places: Vec<InfeedPlace>,
+    /// Whether a person typed the form's Voltage: only then a voltage that no row takes is said.
+    typed: bool,
+    /// The lines under the rows ([`tell_lines`]).
+    pub(super) lines: Vec<strings::Kept>,
+}
+
+impl SupplyRows {
+    /// What stands at the place of row `row`; `None` for a row without one.
+    fn place(&self, row: usize) -> Option<&InfeedPlace> {
+        self.places.get(row)
+    }
+
+    /// Whether row `row` shows an infeed or a potential a person named (doc 08 §14.2 rule 7): What comes in and Names
+    /// leave it.
+    fn keeps(&self, row: usize) -> bool {
+        self.place(row)
+            .is_some_and(|p| p.here.is_some() || p.given.is_some())
+    }
+
+    /// Whether row `row` shows what a potential that a person named has, and no infeed: nothing refills that.
+    fn shows(&self, row: usize) -> bool {
+        self.place(row)
+            .is_some_and(|p| p.here.is_none() && p.given.is_some())
+    }
 }
 
 /// The voltage of a conductor of the kind `kind` that held `now`, where the form's Voltage is `voltage`: none for N, PE,
@@ -75,13 +100,23 @@ pub(super) fn voltage_for_kind(kind: &str, now: &str, voltage: &str) -> String {
 
 /// The conductor and the voltage a name tells ([`conductor_of_name`]), empty for a name that tells none.
 pub(super) fn from_name(name: &str, voltage: &str) -> (String, String) {
-    match conductor_of_name(name) {
-        Some((kind, own)) => (
-            kind.to_owned(),
-            own.unwrap_or_else(|| voltage_for_kind(kind, "", voltage)),
-        ),
-        None => (String::new(), String::new()),
-    }
+    let Some((ptype, own)) = conductor_of_name(name) else {
+        return (String::new(), String::new());
+    };
+    let (volts, ac_dc) = own.unzip();
+    let told = Comes {
+        ptype: Some(ptype),
+        voltage: volts,
+        ac_dc,
+        ..Comes::default()
+    };
+    let (kind, own) = (told.kind(), told.volts());
+    let voltage = if own.is_empty() {
+        voltage_for_kind(&kind, "", voltage)
+    } else {
+        own
+    };
+    (kind, voltage)
 }
 
 /// One conductor as the form holds it.
@@ -97,6 +132,22 @@ pub(super) struct Conductor {
 impl Conductor {
     pub(super) fn named(name: &str, voltage: &str) -> Conductor {
         let (kind, voltage) = from_name(name, voltage);
+        Conductor {
+            name: name.to_owned(),
+            kind,
+            voltage,
+        }
+    }
+
+    /// The conductor `name` of a potential that has `kind` and `voltage`; what it lacks is what the name tells.
+    pub(super) fn held(name: &str, kind: String, voltage: String, form: &str) -> Conductor {
+        let told = Conductor::named(name, form);
+        let kind = if kind.is_empty() { told.kind.clone() } else { kind };
+        let voltage = match (voltage.is_empty(), kind == told.kind) {
+            (false, _) => voltage,
+            (true, true) => told.voltage,
+            (true, false) => voltage_for_kind(&kind, "", form),
+        };
         Conductor {
             name: name.to_owned(),
             kind,
@@ -205,20 +256,87 @@ fn has_own(c: &Conductor, voltage: &str) -> bool {
     c.voltage != voltage_for_kind(&c.kind, "", voltage)
 }
 
-/// Reads which rows of `form`, just filled, have a voltage of their own, and for a form on terminals or points how many
-/// `places` they are.
-pub(super) fn remember(form: &mut FormDialog, places: usize) {
+/// Reads which rows of `form`, just filled, have a voltage of their own.
+pub(super) fn remember(form: &mut FormDialog) {
     let voltage = field(form, "voltage").to_owned();
     let own = conductors(form).iter().map(|c| has_own(c, &voltage)).collect();
     if let Some(table) = &mut form.table {
-        table.supply = SupplyRows { own, places };
+        table.supply.own = own;
     }
 }
 
-/// Whether the form's Voltage is one that no row holds: it is said under the field.
+/// [`remember`] for a form just opened on terminals or points, with what stands at each of its `places`.
+pub(super) fn remember_places(form: &mut FormDialog, places: Vec<InfeedPlace>) {
+    if let Some(table) = &mut form.table {
+        table.supply.places = places;
+    }
+    remember(form);
+}
+
+/// Whether no row holds the form's Voltage.
 pub(super) fn voltage_untaken(form: &FormDialog) -> bool {
     let (voltage, rows) = (field(form, "voltage").trim(), conductors(form));
     !voltage.is_empty() && !rows.is_empty() && rows.iter().all(|c| c.voltage.trim() != voltage)
+}
+
+/// Whether the form says under its Voltage that no row takes it: once a person typed one.
+pub(super) fn says_untaken(form: &FormDialog) -> bool {
+    form.table.as_ref().is_some_and(|t| t.supply.typed) && voltage_untaken(form)
+}
+
+/// Writes the lines under the rows (doc 08 §14.7): of each row whose potential comes in elsewhere already, where (S15); of
+/// the rows whose name another potential bears, which (S25). `session` is the project's.
+pub(super) fn tell_lines(form: &mut FormDialog, session: Option<&ew_api::Session>) {
+    let rows = conductors(form);
+    let Some((table, session)) = form.table.as_mut().zip(session) else {
+        return;
+    };
+    let mut lines = Vec::new();
+    let mut borne = Vec::new();
+    for (c, place) in rows.iter().zip(&table.supply.places) {
+        let name = c.name.trim();
+        if place.here.is_some() || name.is_empty() {
+            continue;
+        }
+        if place.spelled(name).is_some()
+            && let Some((first, more)) = place.elsewhere.split_first()
+        {
+            let or_none = |t: Option<&str>| t.filter(|t| !t.is_empty()).unwrap_or("none").to_owned();
+            lines.push(strings::Kept::said(strings::format_counted(
+                crate::count_key!("supply-in-elsewhere"),
+                more.len(),
+                &[
+                    name,
+                    &or_none(first.place.as_deref()),
+                    &or_none(first.page.as_deref()),
+                    &or_none(Some(&first.origin)),
+                ],
+            )));
+        }
+        borne.extend(
+            session
+                .name_borne_at(name, Some(place))
+                .map(|at| (name.to_owned(), at)),
+        );
+    }
+    lines.extend(borne_words(&borne).map(strings::Kept::said));
+    table.supply.lines = lines;
+}
+
+/// That other potentials bear the names of `borne`, each with the place and the page of the one that does (S25); `None`
+/// for none.
+pub(super) fn borne_words(borne: &[(String, (String, Option<String>))]) -> Option<String> {
+    let (_, (place, page)) = borne.first()?;
+    let names: Vec<String> = borne.iter().map(|(name, _)| name.clone()).collect();
+    Some(strings::format_counted(
+        crate::count_key!("supply-name-borne"),
+        names.len(),
+        &[
+            &strings::and_list(&names),
+            place,
+            page.as_deref().unwrap_or("none"),
+        ],
+    ))
 }
 
 /// Makes the rows of a form on terminals or points `n`, never fewer than its places: a row more is a conductor without a
@@ -228,11 +346,12 @@ pub(super) fn rows_at_places(table: &mut FormTable, n: usize) {
         key: strings::text(key!("supply-not-placed")).to_owned(),
         cells: vec![String::new(); table.columns.len()],
     };
-    table.rows.resize(n.max(table.supply.places), blank);
+    table.rows.resize(n.max(table.supply.places.len()), blank);
 }
 
-/// Gives the rows `names` in order: on terminals and points each row is named, and a name more than there are places
-/// gets a row without one; elsewhere there is a row per name. A row that has its name already keeps what it holds.
+/// Gives the rows `names` in order: elsewhere than on terminals and points there is a row per name; there each row that
+/// shows no potential of its own ([`SupplyRows::keeps`]) is named, a name such a potential has already is that row's, and a
+/// name more than there are places gets a row without one. A row that has its name already keeps what it holds.
 pub(super) fn name_rows(form: &mut FormDialog, names: &[String]) {
     let voltage = field(form, "voltage").to_owned();
     let Some(table) = &mut form.table else {
@@ -242,36 +361,49 @@ pub(super) fn name_rows(form: &mut FormDialog, names: &[String]) {
     let now: Vec<(Conductor, bool)> = (table.rows.iter().zip(&table.supply.own))
         .map(|(r, own)| (conductor_of(table, r), *own))
         .collect();
-    let (mut rows, held): (Vec<Conductor>, Vec<bool>) = names
-        .iter()
-        .enumerate()
-        .map(|(i, name)| {
-            let held = if at {
-                now.get(i).filter(|(c, _)| c.name == *name)
-            } else {
-                now.iter().find(|(c, _)| c.name == *name)
-            };
-            held.cloned()
-                .unwrap_or_else(|| (Conductor::named(name, &voltage), false))
-        })
-        .unzip();
-    fill_dc(&mut rows);
-    // A place without a name of its own keeps what it holds.
-    let rest = now.iter().skip(rows.len()).map(|(_, own)| *own);
-    table.supply.own = (rows.iter().zip(held))
-        .map(|(c, own)| own || has_own(c, &voltage))
-        .chain(rest)
-        .collect();
+    let mut rows: Vec<(Conductor, bool)> = if at {
+        let kept: Vec<bool> = (0..now.len()).map(|i| table.supply.keeps(i)).collect();
+        let has = |name: &str| {
+            let mut own = now.iter().zip(&kept).filter(|(_, kept)| **kept);
+            own.any(|((c, _), _)| c.name.to_lowercase() == name.to_lowercase())
+        };
+        let mut left = names.iter().filter(|n| !has(n));
+        let mut rows = Vec::new();
+        for (i, (c, own)) in now.iter().enumerate() {
+            // A place without a name of its own keeps what it holds, where it is one.
+            let name = if kept[i] { None } else { left.next() };
+            match name {
+                Some(name) if *name != c.name => rows.push((Conductor::named(name, &voltage), false)),
+                None if i >= table.supply.places.len() => {}
+                _ => rows.push((c.clone(), *own)),
+            }
+        }
+        rows.extend(left.map(|name| (Conductor::named(name, &voltage), false)));
+        rows
+    } else {
+        let held = |name: &String| now.iter().find(|(c, _)| c.name == *name).cloned();
+        let named = |name: &String| held(name).unwrap_or_else(|| (Conductor::named(name, &voltage), false));
+        names.iter().map(named).collect()
+    };
+    // A pole beside another has its voltage; what a potential has, or lacks, is not filled so.
+    let mut filled: Vec<Conductor> = rows.iter().map(|(c, _)| c.clone()).collect();
+    fill_dc(&mut filled);
+    for (i, ((c, own), filled)) in rows.iter_mut().zip(filled).enumerate() {
+        if !table.supply.keeps(i) {
+            *c = filled;
+        }
+        *own = *own || has_own(c, &voltage);
+    }
+    table.supply.own = rows.iter().map(|(_, own)| *own).collect();
     if at {
         rows_at_places(table, rows.len());
-        table.supply.own.truncate(table.rows.len());
-        for (row, c) in table.rows.iter_mut().zip(rows) {
+        for (row, (c, _)) in table.rows.iter_mut().zip(rows) {
             set_conductor(at, row, c);
         }
     } else {
         table.rows = rows
             .into_iter()
-            .map(|c| {
+            .map(|(c, _)| {
                 let mut row = FormRow {
                     key: String::new(),
                     cells: Vec::new(),
@@ -283,19 +415,26 @@ pub(super) fn name_rows(form: &mut FormDialog, names: &[String]) {
     }
 }
 
+/// The names of the rows that What comes in and Names fill.
+fn free_names(form: &FormDialog) -> Vec<String> {
+    let Some(table) = &form.table else {
+        return Vec::new();
+    };
+    let rows = conductors(form).into_iter().enumerate();
+    rows.filter(|(i, c)| !table.supply.keeps(*i) && !c.name.is_empty())
+        .map(|(_, c)| c.name)
+        .collect()
+}
+
 /// The field of the own names comes with Own names, right after the system, holding the names on show, and goes with
 /// another system.
 pub(super) fn own_names_field(form: &mut FormDialog) {
     let own = field(form, "system") == OWN;
     match (own, form.fields.iter().position(|f| f.name == "names")) {
         (true, None) => {
-            let names = conductors(form)
-                .into_iter()
-                .map(|c| c.name)
-                .filter(|n| !n.is_empty())
-                .collect::<Vec<_>>();
+            let names = free_names(form).join(", ");
             form.fields
-                .insert(1, text_field("names", key!("supply-names"), names.join(", ")));
+                .insert(1, text_field("names", key!("supply-names"), names));
         }
         (false, Some(i)) => {
             form.fields.remove(i);
@@ -340,28 +479,35 @@ pub(super) fn foot(form: &FormDialog) -> Option<&'static str> {
     })
 }
 
-/// What the rest of the form takes from the field `name`, just set: another system brings its names and
+/// What the rest of the form takes from the field `name`, just set by a person: another system brings its names and
 /// its voltage; the own names make the rows; the voltage goes to the rows whose current it is and that have none of
-/// their own.
+/// their own. The row of a potential a person named stays (doc 08 §14.2 rule 7).
 pub(super) fn follow_field(form: &mut FormDialog, name: &str, project: Option<&(&'static str, String)>) {
     match name {
         "system" => {
             let system = field(form, "system").to_owned();
             own_names_field(form);
             set_field(form, "voltage", system_voltage(&system, project));
+            if let Some(t) = &mut form.table {
+                t.supply.typed = false;
+            }
             if system == OWN {
-                follow_field(form, "voltage", project);
+                spread_voltage(form);
             } else {
                 let names: Vec<String> = system_names(&system).iter().map(|n| (*n).to_owned()).collect();
                 // The names stay where they were the same; what a row carries is the new system's.
                 if let Some(t) = &mut form.table {
                     let at = stands_at(t);
-                    for row in &mut t.rows {
-                        set_conductor(at, row, Conductor::default());
+                    for i in 0..t.rows.len() {
+                        if t.supply.keeps(i) {
+                            continue;
+                        }
+                        set_conductor(at, &mut t.rows[i], Conductor::default());
+                        t.supply.own[i] = false;
                     }
-                    t.supply.own.fill(false);
                 }
                 name_rows(form, &names);
+                spread_voltage(form);
             }
         }
         "names" => {
@@ -369,24 +515,37 @@ pub(super) fn follow_field(form: &mut FormDialog, name: &str, project: Option<&(
             name_rows(form, &names);
         }
         "voltage" => {
-            let voltage = field(form, "voltage").to_owned();
-            if let Some(table) = &mut form.table {
-                let at = stands_at(table);
-                let mut rows: Vec<Conductor> = table.rows.iter().map(|r| conductor_of(table, r)).collect();
-                for (c, _) in rows.iter_mut().zip(&table.supply.own).filter(|(_, own)| !**own) {
-                    c.voltage = voltage_for_kind(&c.kind, "", &voltage);
-                }
-                for (row, c) in table.rows.iter_mut().zip(rows) {
-                    set_conductor(at, row, c);
-                }
+            if let Some(t) = &mut form.table {
+                t.supply.typed = true;
             }
+            spread_voltage(form);
         }
         _ => {}
     }
 }
 
+/// The form's Voltage to the rows whose current it is and that have none of their own; the voltage a named potential has
+/// is its own.
+fn spread_voltage(form: &mut FormDialog) {
+    let voltage = field(form, "voltage").to_owned();
+    let Some(table) = &mut form.table else {
+        return;
+    };
+    let at = stands_at(table);
+    for i in 0..table.rows.len() {
+        let has = table.supply.shows(i) && table.supply.places[i].voltage.is_some();
+        if has || table.supply.own.get(i) != Some(&false) {
+            continue;
+        }
+        let mut c = conductor_of(table, &table.rows[i]);
+        c.voltage = voltage_for_kind(&c.kind, "", &voltage);
+        set_conductor(at, &mut table.rows[i], c);
+    }
+}
+
 /// What row `row` takes from its cell just set, `was` being the row before: another name brings its conductor and its
-/// voltage unless the person set them; another conductor its voltage.
+/// voltage unless the person set them; another conductor its voltage. A new name of a potential that has one leaves what
+/// it is, and what is typed over a potential that comes in here is judged as it stands (doc 08 §14.2 rule 7).
 pub(super) fn follow_cell(form: &mut FormDialog, row: usize, was: &FormRow) {
     let voltage = field(form, "voltage").to_owned();
     let Some(table) = &mut form.table else {
@@ -397,7 +556,9 @@ pub(super) fn follow_cell(form: &mut FormDialog, row: usize, was: &FormRow) {
     let Some(mut now) = table.rows.get(row).map(|r| conductor_of(table, r)) else {
         return;
     };
-    if now.name != before.name {
+    if table.supply.shows(row) {
+        // Judged at Place.
+    } else if now.name != before.name && !table.supply.keeps(row) {
         let told = Conductor::named(&before.name, &voltage);
         if (told.kind, told.voltage) == (before.kind.clone(), before.voltage.clone()) {
             now = Conductor::named(&now.name, &voltage);

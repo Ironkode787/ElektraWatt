@@ -34,7 +34,7 @@ use crate::strings;
 use crate::strings::Key;
 use crate::tools::area::drawing_area;
 use crate::tools::black_box::{reshape_by_grip, reshape_command, selected_black_box};
-use crate::tools::ip::{potential_at, potential_of_end, proposal_base, propose, quarter_direction};
+use crate::tools::ip::{potential_of_end, proposal_base, propose, quarter_direction};
 use crate::tools::pt2;
 use crate::tools::wire::PageGridMap;
 use crate::tools::{
@@ -759,19 +759,8 @@ impl Area<State> {
                 let f = r.functions.first()?;
                 let name = r.ip.as_ref()?.name.clone();
                 let potential = if by_potential {
-                    tables
-                        .cps
-                        .iter()
-                        .filter(|c| c.rep == r.id)
-                        .find_map(|c| c.potential.as_ref().map(|p| p.name.clone()))
-                        .or_else(|| {
-                            tables
-                                .cps
-                                .iter()
-                                .find(|c| c.rep == r.id)
-                                .and_then(|c| potential_at(&tables, c.at))
-                                .map(|p| p.name)
-                        })
+                    let own = tables.cps.iter().find(|c| c.rep == r.id);
+                    own.and_then(|c| c.potential.as_ref().map(|p| p.name.clone()))
                 } else {
                     None
                 };

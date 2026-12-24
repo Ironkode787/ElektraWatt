@@ -13,6 +13,7 @@
 //! that one on along its strip ([`marks_at_pins`]), as the form does on selected terminals; with fewer terminals than
 //! marks those that have one are placed. Two marks never join one potential, by one terminal or by two that are joined
 //! already: the strip's next terminal with a potential of its own takes the next mark, and a column that would is refused.
+//! What stands at a terminal already is the host's to judge, as the form does: the click is refused in its words.
 //!
 //! **A mark on a pin joins it**, as a point of the IP tool does: the pointer within the catch distance of a pin
 //! ([`super::snap::Snapper::snap_cp`]) puts the CP of the first mark that comes so near on it, the group on the grid
@@ -59,7 +60,9 @@ fn name_room(name: &str, step: i64) -> i64 {
 /// its wire starts at its tip.
 ///
 /// - A side that faces up or down: the tip two grid steps beyond the pin, straight over or under it; where a name does
-///   not fit beside the terminal before it, every mark of the row stands two steps farther out than the one before.
+///   not fit beside the terminal before it, every mark of the row stands two steps farther out than the one before. Where
+///   another connection point stands in that line (a strip drawn as a column), the wire turns after one step and the tip
+///   stands two steps to the left.
 /// - A side that faces left: two steps left of the pin, in its line.
 /// - A side that faces right: one step above the pin's line, as far right as the longest name needs, one corner under
 ///   the tip; a mark in the line itself would stand on its own terminal.
@@ -90,7 +93,17 @@ pub fn marks_at_pins(
                 .zip(names)
                 .filter(move |(p, _)| p.dir == pin.dir && p.at.1 == v)
         };
+        // Something in the line a mark over or under the pin would stand in, with the room of its name.
+        let ahead = |at: (i64, i64)| match pin.dir {
+            Some(Dir::Up) => at.1 < y && at.1 >= out(y, -4),
+            _ => at.1 > y && at.1 <= out(y, 4),
+        };
+        let in_line = (page.tables.cps.iter()).any(|c| c.at.0 == x && ahead(c.at));
         let route = match pin.dir {
+            Some(Dir::Up | Dir::Down) if in_line => {
+                let turn = out(y, if pin.dir == Some(Dir::Up) { -1 } else { 1 });
+                vec![(x, y), (x, turn), (out(x, -2), turn)]
+            }
             Some(Dir::Up | Dir::Down) => {
                 let mut along: Vec<(i64, &str)> = row(y).map(|(p, n)| (p.at.0, n.as_str())).collect();
                 along.sort_unstable();
@@ -125,34 +138,44 @@ pub fn marks_at_pins(
     }
 }
 
-/// The free sides of at most `n` terminals of one strip from `from` on, in its row or its column (the sides that face
-/// the same way in line with it), one per potential: terminals that are joined already hold one conductor, and one that
-/// has a supply mark has its own. None where `from` is no free side of a terminal.
+/// Whether the terminals of the strip of `from` run down the page: the nearest of its other terminals with a side that
+/// faces as `from` does stands under or over it. Where none is in line with it, the way it faces tells: up and down in a
+/// row, left and right in a column.
+fn runs_down(tables: &PageTables, from: &TableCp) -> bool {
+    let beside = tables.cps.iter().filter(|c| {
+        c.side.is_some() && c.function != from.function && c.dir == from.dir && strip_of(c) == strip_of(from)
+    });
+    let nearest = beside
+        .filter(|c| (c.at.0 == from.at.0) != (c.at.1 == from.at.1))
+        .min_by_key(|c| (c.at.0 - from.at.0).abs() + (c.at.1 - from.at.1).abs());
+    nearest.map_or(!matches!(from.dir, Some(Dir::Up | Dir::Down)), |c| {
+        c.at.0 == from.at.0
+    })
+}
+
+/// The strip of the terminal clamp `c`, as its label names it (`-X1` of `-X1:3/a`).
+fn strip_of(c: &TableCp) -> Option<&str> {
+    c.label.split(':').next()
+}
+
+/// The free sides of at most `n` terminals of one strip from `from` on, in the line the strip is drawn in: to the right in
+/// a row, down in a column (doc 08 §14.3 rule 6). Each faces as `from` does; passed over are the levels an infeed stands
+/// at and the terminals joined to one that is taken already. None where `from` is no free side of a terminal.
 fn strip_run(tables: &PageTables, from: &TableCp, n: usize) -> Vec<TableCp> {
-    let strip = |c: &TableCp| c.label.split(':').next().map(str::to_owned);
-    let along = |c: &TableCp| match from.dir {
-        Some(Dir::Up | Dir::Down) => (c.at.0, c.at.1),
-        _ => (c.at.1, c.at.0),
-    };
     let free = |c: &TableCp| c.side.is_some() && c.dir.is_some() && !c.fluid && !c.taken;
     if !free(from) {
         return Vec::new();
     }
+    let down = runs_down(tables, from);
+    let along = |c: &TableCp| if down { (c.at.1, c.at.0) } else { (c.at.0, c.at.1) };
     let mut run: Vec<&TableCp> = tables
         .cps
         .iter()
-        .filter(|c| free(c) && c.dir == from.dir && strip(c) == strip(from))
+        .filter(|c| free(c) && !c.infeed && c.dir == from.dir && strip_of(c) == strip_of(from))
         .filter(|c| along(c).1 == along(from).1 && along(c).0 >= along(from).0)
         .collect();
     run.sort_by_key(|c| along(c).0);
-    let marks = tables
-        .reps
-        .iter()
-        .filter(|r| r.ip.as_ref().is_some_and(|ip| ip.external));
-    let mut held: BTreeSet<Uuid> = marks
-        .filter_map(|r| Some(tables.cps.iter().find(|c| c.rep == r.id)?.node))
-        .filter(|node| *node != from.node)
-        .collect();
+    let mut held: BTreeSet<Uuid> = BTreeSet::new();
     run.retain(|c| held.insert(c.node));
     run.into_iter().take(n).cloned().collect()
 }

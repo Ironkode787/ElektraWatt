@@ -334,15 +334,17 @@ fn two_conductors_never_come_in_on_one_potential() {
     let second = left(&s, &all[1]);
     let other = json!({"system": "supply_own", "names": "48V"});
     let _ = float(&mut s, other, second);
-    assert!(toast(&s).starts_with("48V cannot stand at"), "{}", toast(&s));
-    assert!(toast(&s).contains("the supply 24V comes in"), "{}", toast(&s));
+    assert!(toast(&s).starts_with("48V would come in at"), "{}", toast(&s));
+    assert!(toast(&s).contains("which is on 24V"), "{}", toast(&s));
     assert_eq!(s.revision(), rev, "nothing is placed");
     done(&mut s, "ui.dismiss", json!({}));
     done(&mut s, "ui.dismiss", json!({}));
-    // Nor is the same one placed twice.
-    let _ = float(&mut s, dc, second);
-    assert!(toast(&s).starts_with("24V cannot stand at"), "{}", toast(&s));
-    assert_eq!(s.revision(), rev, "nothing is placed");
+    // The same one comes in there once more, beside the one that stands.
+    assert_eq!(
+        float(&mut s, json!({"system": "supply_own", "names": "24V"}), second),
+        Outcome::Done
+    );
+    assert_eq!(marks_at(&s), ["24V", "24V"]);
     s.shutdown();
 }
 

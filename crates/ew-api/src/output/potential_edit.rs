@@ -10,17 +10,18 @@
 //! gathered (`table_edit.rs`); the reasoning of an offered name (`potential_offer.rs`).
 
 use ew_derive::{
-    CpRef, FunctionCps, NameSource, PotentialId, PotentialNameOf, PotentialPartition, Q, is_fluid,
+    CpRef, FunctionCps, NameSource, PotentialFlow, PotentialId, PotentialNameOf, PotentialPartition, Q,
+    is_fluid, name_of_conductor,
 };
 use ew_ids::{Id, Uuid};
 use ew_model::EndpointKey;
-use ew_schema::{FunctionKind, PotentialDef, PotentialEnv, PotentialType};
+use ew_schema::{AcDc, FunctionKind, PotentialDef, PotentialType};
 use ew_units::Dec3;
 use serde_json::{Value, json};
 
 use super::TableEnd;
 use super::fields::InputError;
-use super::potential_offer::{free_name, new_name};
+use super::potential_offer::free_name;
 use super::table_edit::potential_input;
 use crate::commands::{DefinePotential, SetFields, SetManyFields};
 use crate::{AnyCommand, Session};
@@ -68,12 +69,14 @@ impl DefineAt {
     /// Whether `values`, typed on this potential, say its name: a name typed, the one a person gave it, or a type that
     /// has a word of its own.
     pub(crate) fn is_named_by(&self, values: &[(String, Value)]) -> bool {
-        self.given.is_some() || typed_name(values).is_some() || typed_type(values).is_some()
+        self.given.is_some()
+            || typed_name(values).is_some()
+            || typed_type(values).is_some_and(|t| name_of_conductor(&t, None).is_some())
     }
 
     /// The `potential.define` of `values` here (doc 08 §14.4 rule 4): under the name typed, else the one a person gave
-    /// it, else the word of the type typed, with `-2`… where another potential bears it. `None` where nothing names it
-    /// or nothing is set.
+    /// it, else the one the program makes of the type typed and the voltage typed or that the potential has, with `-2`…
+    /// where another potential bears it. `None` where nothing names it or nothing is set.
     pub(crate) fn command(&self, q: &Q, values: &[(String, Value)]) -> Option<AnyCommand> {
         if values.iter().all(|(_, v)| v.is_null()) {
             return None;
@@ -81,7 +84,13 @@ impl DefineAt {
         let name = typed_name(values)
             .map(str::to_owned)
             .or_else(|| self.given.clone())
-            .or_else(|| typed_type(values).map(|word| free_name(q, word)))?;
+            .or_else(|| {
+                let voltage = match values.iter().find(|(p, _)| p == "voltage") {
+                    Some((_, v)) => serde_json::from_value(v.clone()).ok(),
+                    None => self.said(q).voltage,
+                };
+                Some(free_name(q, &name_of_conductor(&typed_type(values)?, voltage)?))
+            })?;
         let mut params = json!({
             "at": {"cp": {"function": self.function.to_string(), "idx": self.idx}},
             "name": name,
@@ -95,6 +104,16 @@ impl DefineAt {
         }
         Some(AnyCommand::named::<DefinePotential>(params))
     }
+
+    /// What the potential here has without a definition.
+    fn said(&self, q: &Q) -> Said {
+        let cp = CpRef::new(Id::from_uuid(self.function), self.idx);
+        let part = q.get::<PotentialPartition>(());
+        let id = part
+            .potential_at(cp.key())
+            .map_or(PotentialId::Cp(cp.id()), |p| p.id);
+        said_at(q, id, cp)
+    }
 }
 
 /// The name among `values`.
@@ -103,11 +122,10 @@ fn typed_name(values: &[(String, Value)]) -> Option<&str> {
     name.as_str().map(str::trim).filter(|n| !n.is_empty())
 }
 
-/// The word of the type among `values`.
-fn typed_type(values: &[(String, Value)]) -> Option<&'static str> {
+/// The type among `values`.
+fn typed_type(values: &[(String, Value)]) -> Option<PotentialType> {
     let (_, ptype) = values.iter().find(|(p, _)| p == "ptype")?;
-    let ptype: PotentialType = serde_json::from_value(ptype.clone()).ok()?;
-    new_name(&ptype)
+    serde_json::from_value(ptype.clone()).ok()
 }
 
 /// The electrical connection point of the ID `id` that no wire reaches yet: it has no potential until one is defined
@@ -123,7 +141,7 @@ pub(crate) fn lone_point(q: &Q, id: Uuid) -> Option<CpRef> {
 
 /// The point the potential of `cp` is read at: `cp` itself, or, where nothing reaches it, the point its function makes
 /// one with it that something does reach (a terminal wired on its other clamp). `None` where nothing reaches any.
-fn reached_point(q: &Q, cp: CpRef) -> Option<CpRef> {
+pub(crate) fn reached_point(q: &Q, cp: CpRef) -> Option<CpRef> {
     let part = q.get::<PotentialPartition>(());
     let on = |c: &CpRef| part.potential_at(c.key()).is_some();
     if on(&cp) {
@@ -222,11 +240,50 @@ pub(crate) fn potential_title(q: &Q, id: Uuid) -> Option<String> {
     Some(q.get::<PotentialNameOf>(potential).name.text.clone())
 }
 
+/// What a potential has, by whatever source.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub(crate) struct Said {
+    /// Its type.
+    pub ptype: Option<PotentialType>,
+    /// Its voltage in V.
+    pub voltage: Option<Dec3>,
+    /// AC or DC.
+    pub ac_dc: Option<AcDc>,
+}
+
+/// What the potential `id` at the point `cp` has, by a definition, a pin or the flow; at a point no wire reaches yet, what
+/// the pins that are one with it say.
+pub(crate) fn said_at(q: &Q, id: PotentialId, cp: CpRef) -> Said {
+    if let Some(e) = q.get::<PotentialFlow>(id).as_ref() {
+        return Said {
+            ptype: e.ptype.as_ref().map(|a| a.value.clone()),
+            voltage: e.voltage.as_ref().map(|a| a.value),
+            ac_dc: e.env.as_ref().and_then(|a| a.value.ac_dc.clone()),
+        };
+    }
+    let points = ew_derive::joined_points(q, cp);
+    let role = |cp: &CpRef| {
+        let cps = q.get::<FunctionCps>(cp.function);
+        cps.iter().find(|c| c.idx == cp.idx)?.potential_role.clone()
+    };
+    let gives = |cp: &CpRef| {
+        let cps = q.get::<FunctionCps>(cp.function);
+        cps.iter().find(|c| c.idx == cp.idx && c.source_output)?;
+        ew_derive::output_at(q, *cp)
+    };
+    let given = points.iter().find_map(gives);
+    Said {
+        ptype: points.iter().find_map(role),
+        voltage: given.as_ref().map(|g| g.voltage),
+        ac_dc: given.and_then(|g| g.ac_dc),
+    }
+}
+
 /// A voltage as a person types it and every place shows it: `230 V AC`, `24 V DC`, `24 V`.
-pub(crate) fn voltage_text(voltage: Dec3, env: Option<&PotentialEnv>) -> String {
-    let current = match env.and_then(|e| e.ac_dc.as_ref()) {
-        Some(ew_schema::AcDc::Ac) => " AC",
-        Some(ew_schema::AcDc::Dc) => " DC",
+pub(crate) fn volts_text(voltage: Dec3, ac_dc: Option<&AcDc>) -> String {
+    let current = match ac_dc {
+        Some(AcDc::Ac) => " AC",
+        Some(AcDc::Dc) => " DC",
         _ => "",
     };
     format!("{voltage} V{current}")

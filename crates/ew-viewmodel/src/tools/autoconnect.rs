@@ -666,6 +666,7 @@ mod tests {
             taken: false,
             side: None,
             wired: false,
+            infeed: false,
             level: None,
             fluid: false,
             closed: false,

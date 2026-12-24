@@ -722,6 +722,9 @@ fn form_fields(
             && let Some(table) = &form.table
         {
             crate::value_table::show(ui, table, events);
+            for line in shell.form_table_note(form, None) {
+                ui.label(crate::components::small_secondary(&t, &line));
+            }
             ui.add_space(t.space_4);
         }
     }

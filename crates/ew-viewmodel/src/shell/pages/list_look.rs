@@ -31,6 +31,7 @@ use super::State;
 use crate::key;
 use crate::properties::LISTS_FRAME_ROW;
 use crate::shell::jobs::{absolute_target, bool_param, inside};
+use crate::shell::supply_rows::is_supply_form;
 use crate::shell::whole::Area;
 use crate::shell::{
     Dialog, FormDialog, FormField, FormRow, FormTable, Outcome, Prompt, TICK, TICKED, failed, string_param,
@@ -168,8 +169,14 @@ impl Area<State> {
 
     /// The lines under the table of the open form `form` (doc 13 §3.7): of List columns…, what the column of row `row`
     /// (the row under the pointer) holds where its heading does not say it all, then where the choice is kept; of
+    /// What comes in here, what its rows say of where their potentials come in already (doc 08 §14.7, S15 and S25); of
     /// another form the table's own line (`form-hint-<action>-<table>`, Fluid settings…' Estimated lengths), if any.
     pub fn form_table_note(&self, form: &FormDialog, row: Option<usize>) -> Vec<String> {
+        if let Some(table) = form.table.as_ref().filter(|_| is_supply_form(form)) {
+            return (table.supply.lines.iter())
+                .filter_map(strings::Kept::words)
+                .collect();
+        }
         if form.action != COLUMNS {
             return (form.table.as_ref())
                 .and_then(|t| form.note(t.name))

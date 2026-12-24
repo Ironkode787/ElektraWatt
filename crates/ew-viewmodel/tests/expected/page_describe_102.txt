@@ -9,13 +9,13 @@ page "102" "Control 24 V DC" reps 17 connections 14 junctions 2 items 1 boxes 0
     cp "-X1021:1/b" field at 85.467 48.933 mm wires 1 potential "24V/102F1:2"
   rep "-X1021:2" cell "102-B5" symbol "ew.iec.terminal@qet10" variant "G" at 101.124 46.324 mm
     cp "-X1021:2/a" internal at 101.124 43.714 mm wires 0 potential "24V/102F1:2"
-    cp "-X1021:2/b" field at 101.124 48.933 mm wires 0
+    cp "-X1021:2/b" field at 101.124 48.933 mm wires 0 potential "24V/102F1:2"
   rep "-X1021:3" cell "102-B6" symbol "ew.iec.terminal@qet10" variant "G" at 116.781 46.324 mm
     cp "-X1021:3/a" internal at 116.781 43.714 mm wires 0 potential "24V/102F1:2"
-    cp "-X1021:3/b" field at 116.781 48.933 mm wires 0
+    cp "-X1021:3/b" field at 116.781 48.933 mm wires 0 potential "24V/102F1:2"
   rep "-X1021:4" cell "102-B7" symbol "ew.iec.terminal@qet10" variant "G" at 132.438 46.324 mm
     cp "-X1021:4/a" internal at 132.438 43.714 mm wires 0 potential "24V/102F1:2"
-    cp "-X1021:4/b" field at 132.438 48.933 mm wires 0
+    cp "-X1021:4/b" field at 132.438 48.933 mm wires 0 potential "24V/102F1:2"
   rep "-102S2" cell "102-C4" symbol "ew.iec.pushbutton-nc@qet10" variant "A" at 85.467 67.200 mm
     cp "-102S2:11" at 85.467 67.200 mm wires 1 potential "24V/102F1:2"
     cp "-102S2:12" at 85.467 75.028 mm wires 1 potential "24V/102S2:12"
@@ -36,10 +36,10 @@ page "102" "Control 24 V DC" reps 17 connections 14 junctions 2 items 1 boxes 0
     cp "-X1021:5/b" field at 69.809 142.877 mm wires 1 potential "0V"
   rep "-X1021:6" cell "102-G4" symbol "ew.iec.terminal@qet10" variant "A" at 85.467 140.267 mm
     cp "-X1021:6/a" internal at 85.467 137.657 mm wires 1 potential "0V"
-    cp "-X1021:6/b" field at 85.467 142.877 mm wires 0
+    cp "-X1021:6/b" field at 85.467 142.877 mm wires 0 potential "0V"
   rep "-X1021:7" cell "102-G5" symbol "ew.iec.terminal@qet10" variant "A" at 101.124 140.267 mm
     cp "-X1021:7/a" internal at 101.124 137.657 mm wires 1 potential "0V"
-    cp "-X1021:7/b" field at 101.124 142.877 mm wires 0
+    cp "-X1021:7/b" field at 101.124 142.877 mm wires 0 potential "0V"
   rep "-X1021:8" cell "102-G6" symbol "ew.iec.terminal@qet10" variant "A" at 116.781 140.267 mm
     cp "-X1021:8/a" internal at 116.781 137.657 mm wires 0 potential "0V"
     cp "-X1021:8/b" field at 116.781 142.877 mm wires 1 potential "0V"

@@ -32,6 +32,34 @@ toast-supply-left = { $p0 ->
     [one] { $p1 } is niet geplaatst: er is geen vrije klem voor
    *[other] { $p1 } zijn niet geplaatst: er zijn geen vrije klemmen voor
     }.
+toast-supply-again = { $p0 ->
+    [one] { $p1 } komt elders al binnen en komt nu ook hier binnen, met een eigen herkomst. De potentiaal is niet gewijzigd
+   *[other] { $p1 } komen elders al binnen en komen nu ook hier binnen, met een eigen herkomst. De potentialen zijn niet gewijzigd
+    }.
+supply-in-elsewhere = { $p1 } komt al binnen{ $p2 ->
+    [none] {""}
+   *[other] {" "}bij { $p2 }
+    }{ $p3 ->
+    [none] {""}
+   *[other] {" "}op pagina { $p3 }
+    }{ $p4 ->
+    [none] {""}
+   *[other] , uit { $p4 }
+    }{ $p0 ->
+    [0] {""}
+    [one] {" "}en op nog 1 plek
+   *[other] {" "}en op nog { $p0 } plekken
+    }. Plaatsen laat hem ook hier binnenkomen, met de herkomst hieronder; de potentiaal blijft zoals hij is.
+supply-name-borne = { $p0 ->
+    [one] Een andere potentiaal heet al { $p1 } (bij { $p2 }{ $p3 ->
+        [none] {""}
+       *[other] , pagina { $p3 }
+        }) en niets verbindt hem met deze plek: zoals getekend zijn het twee potentialen met één naam. Is het één geleider, verbind ze dan met een onderbrekingspunt op elke pagina; zo niet, geef deze dan een eigen naam.
+   *[other] Andere potentialen heten al { $p1 } (de eerste bij { $p2 }{ $p3 ->
+        [none] {""}
+       *[other] , pagina { $p3 }
+        }) en niets verbindt ze met deze plekken: zoals getekend heeft elke naam twee potentialen. Zijn het dezelfde geleiders, verbind ze dan met onderbrekingspunten op elke pagina; zo niet, geef deze dan eigen namen.
+    }
 supply-row-refused = { $p0 }: { $p1 }
 supply-notice = Nog geen voeding bereikt { $p0 }: de draden ervan krijgen standaarddoorsneden.
 supply-notice-more = { $p0 ->

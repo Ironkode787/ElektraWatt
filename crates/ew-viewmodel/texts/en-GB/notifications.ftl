@@ -31,7 +31,10 @@ notice-ip-on-ip = Not placed: the interruption point { $p0 } is already here; pl
 notice-supply-mark-refused = { $p1 } (mark { $p0 } of the supply marks, which stand one under the other)
 notice-supply-one-terminal = { $p0 } and { $p1 } would both stand at { $p2 }. Point at the free side of a terminal: each mark then gets a terminal of its own.
 notice-supply-one-potential = { $p0 } and { $p1 } would stand on one potential: { $p2 } and { $p3 } are joined already. Place them where each has a potential of its own.
-notice-supply-other-mark = { $p0 } cannot stand at { $p2 }: the supply { $p1 } comes in on that potential already. Point at another terminal, or select { $p1 } and choose Supply… to change it.
+notice-supply-other-mark = { $p0 } cannot come in at { $p1 }: { $p2 } comes in there already. Point at another terminal, or select that mark and choose Supply… to change it.
+notice-supply-other-name = { $p0 } would come in at { $p1 }, which is on { $p2 }: two potentials would be joined. Bring { $p0 } in at a terminal that is not on { $p2 }; if it is the same conductor, name it { $p2 }.
+notice-supply-other-type = { $p0 } comes in as { $p1 }, but { $p2 } at { $p3 } is { $p4 }: two conductors would be joined. Bring { $p0 } in at another terminal, or choose the conductor it really is.
+notice-supply-other-voltage = { $p0 } comes in with { $p1 }, but { $p2 } at { $p3 } has { $p4 }: one conductor cannot carry two voltages. Bring { $p0 } in at another terminal, or type the voltage it really has.
 notice-ip-too-close = Not placed: too close to the interruption point { $p0 }, their names and references would print over each other. The two must stand { $p1 } grid steps ({ $p2 } mm) apart, one above the other, or hold Alt to place it anyway
 # A point placed free beside a pin without a wire, or on it with Alt, does not join it.
 toast-ip-beside-pin = { $p0 } stands beside { $p1 } without joining it: place it on the pin, or draw a wire to it.

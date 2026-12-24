@@ -419,13 +419,16 @@ pub struct TableCp {
     pub dir: Option<Dir>,
     /// The connections on this page ending at it, in the order of [`PageTables::connections`].
     pub connections: Vec<Uuid>,
-    /// The derived name of its potential, and whether that name is a fallback.
+    /// The derived name of its potential, and whether that name is a fallback: the potential of its node, so that a bare
+    /// clamp has that of the clamp joined with it. `None` where nothing reaches either.
     pub potential: Option<TablePotential>,
     /// What it is on, the same for every point that is one with it, reached by a wire or not: two points with one node
     /// can hold one conductor only.
     pub node: Uuid,
     /// Whether a wire or a core ends at it, on this page or another.
     pub taken: bool,
+    /// Whether an infeed stands at its place: a supply mark joins it, or another clamp of its terminal's level.
+    pub infeed: bool,
     /// A terminal CP's side in the model's words (doc 08 §2.1): `field` when its side is the strip's
     /// `field_side`, `internal` for the other side; `None` for a CP without a side.
     pub side: Option<&'static str>,
@@ -778,7 +781,9 @@ impl PageTables {
                 .collect();
             let id: Id<()> = v5::cp_id(function, u32::from(idx));
             let side = terminal_side(q, function, idx);
-            let potential = partition.potential_at(CpRef::new(function, idx).key()).map(|p| {
+            // A bare clamp is on what the clamp joined with it is on, as its node is.
+            let reached = crate::output::potential_edit::reached_point(q, CpRef::new(function, idx));
+            let potential = reached.and_then(|cp| partition.potential_at(cp.key())).map(|p| {
                 let name = &q.get::<PotentialNameOf>(p.id).name;
                 TablePotential {
                     name: name.text.clone(),
@@ -797,6 +802,7 @@ impl PageTables {
                 potential,
                 node: crate::output::potential_edit::node_of(q, CpRef::new(function, idx)),
                 taken: wires_of(q, function).iter().any(|(i, _)| *i == idx),
+                infeed: super::supply::infeed_at(q, CpRef::new(function, idx)).is_some(),
                 side,
                 wired: side.is_some() && !wires_of(q, function).is_empty(),
                 level: q

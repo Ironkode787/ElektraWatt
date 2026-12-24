@@ -18,7 +18,9 @@ use super::creation::{MEDIUM_NEW, PAGE_GRID_FIT, PAGE_NEW, medium_preset};
 use super::{Dialog, Mode, Outcome, failed};
 use crate::key;
 use crate::shell::Frame;
-use crate::shell::supply_rows::{SupplyRows, follow_cell, follow_field, is_supply_form, voltage_untaken};
+use crate::shell::supply_rows::{
+    SupplyRows, follow_cell, follow_field, is_supply_form, says_untaken, tell_lines,
+};
 use crate::shell::whole::Whole;
 use crate::shell::whole::run_handler;
 use crate::strings;
@@ -155,7 +157,7 @@ impl FormDialog {
                 .and_then(|f| strings::lookup(&format!("form-hint-feature-size-{}", f.value))),
             // The supply form's Voltage says when no conductor takes it, else what it is of the system chosen; the own
             // names how they are typed.
-            (SUPPLY_PLACE | "ip.supply_in", "voltage") if voltage_untaken(self) => {
+            (SUPPLY_PLACE | "ip.supply_in", "voltage") if says_untaken(self) => {
                 Some(strings::text(key!("supply-voltage-untaken")))
             }
             (SUPPLY_PLACE | "ip.supply_in", "voltage") => {
@@ -703,6 +705,7 @@ impl Whole {
             if is_supply_form(form) {
                 let project = session.and_then(ew_api::Session::project_supply);
                 follow_field(form, name, project.as_ref());
+                tell_lines(form, session);
             }
             // Copy pages takes a folio offset or a folio to go after, never both: typing into one clears the other.
             if form.action == COPY_PAGES

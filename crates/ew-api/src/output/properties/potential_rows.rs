@@ -9,11 +9,11 @@
 
 use ew_commands::Command as _;
 use ew_derive::{
-    Attr, AttrSource, FedFrom, NameSource, PotentialFlow, PotentialId, PotentialNameOf, PotentialPartition,
-    Q, cp_label, fed_from,
+    Attr, AttrSource, CpRef, FedFrom, Feed, NameSource, PotentialFlow, PotentialId, PotentialNameOf,
+    PotentialPartition, Q, cp_label, fed_from,
 };
 use ew_ids::{Id, Uuid};
-use ew_schema::{Function, PotentialEnv};
+use ew_schema::Function;
 use serde_json::Value;
 
 use super::context::SheetCx;
@@ -21,7 +21,8 @@ use super::sections::{Built, derived, merge};
 use super::{DerivedRow, Provenance, RowAction, RowValue, SourceLink, device_tag_text};
 use crate::commands::DefinePotential;
 use crate::output::fields::{Category, EditRoute, FieldReadOnly, FieldType, field_catalogue, spec_of};
-use crate::output::potential_edit::{id_of_potential, lone_point, point_name, potential_of_id, voltage_text};
+use crate::output::infeed_at;
+use crate::output::potential_edit::{id_of_potential, lone_point, point_name, potential_of_id, volts_text};
 
 /// The members of a definition these rows stand for.
 pub(super) const OWN_ROWS: [&str; 3] = ["name", "ptype", "voltage"];
@@ -50,6 +51,13 @@ fn source_of(q: &Q, source: &AttrSource) -> Provenance {
             AttrSource::Def(_) => return Provenance::Authored,
             AttrSource::Role(cp) => text!("via-pin-role", cp_label(q, *cp)),
             AttrSource::Output(cp) => text!("via-source-output", tag_of(q, cp.function)),
+            AttrSource::OutputPin(cp) => {
+                text!(
+                    "via-output-pin",
+                    ew_derive::cp_pin(q, *cp),
+                    tag_of(q, cp.function)
+                )
+            }
             AttrSource::Propagated(f) => text!("via-fed-through", tag_of(q, *f)),
         },
     }
@@ -98,6 +106,25 @@ fn bare_pin(q: &Q, p: PotentialId) -> bool {
     !terminal && !matches!(function.kind, ew_schema::FunctionKind::Ip(_))
 }
 
+/// The output `cp` of a source in words: its device and what it gives.
+fn output_words(q: &Q, cp: CpRef) -> crate::Text {
+    let tag = tag_of(q, cp.function);
+    match ew_derive::output_at(q, cp) {
+        Some(o) => text!("fed-from-output", tag, volts_text(o.voltage, o.ac_dc.as_ref())),
+        None => text!("fed-from-output-unknown", tag),
+    }
+}
+
+/// The infeed the link of Fed from opens the form on: the one at the place the potential was picked at, else the first in
+/// the order of the drawing.
+fn linked_infeed(q: &Q, p: PotentialId, picked: Option<&Uuid>) -> Option<Id<Function>> {
+    let marks = ew_derive::supply_marks(q, p);
+    let at = picked
+        .and_then(|id| lone_point(q, *id))
+        .and_then(|cp| infeed_at(q, cp));
+    at.filter(|f| marks.contains(f)).or(marks.first().copied())
+}
+
 /// What feeds a potential, in words, and the record that says it.
 fn fed_words(q: &Q, p: PotentialId) -> (crate::Text, Option<SourceLink>) {
     let link = |id: Uuid, row: &str| {
@@ -110,37 +137,38 @@ fn fed_words(q: &Q, p: PotentialId) -> (crate::Text, Option<SourceLink>) {
         // A pin without a wire has nothing a supply could reach it by.
         None if bare_pin(q, p) => (text!("fed-from-no-wire"), None),
         None => (text!("fed-from-nothing"), None),
-        Some(FedFrom::Marks(marks)) => {
-            let mut origins: Vec<String> = marks
-                .iter()
-                .map(|f| ew_derive::supply_origin(q, *f))
-                .filter(|o| !o.is_empty())
-                .collect();
-            origins.dedup();
-            let words = if origins.is_empty() {
-                text!("fed-from-mark")
-            } else {
-                crate::Text::bare(origins.join(", "))
-            };
-            (words, None)
-        }
-        Some(FedFrom::Output(cp)) => {
-            let tag = tag_of(q, cp.function);
-            let volts = ew_derive::output_at(q, cp).map(|(v, ac_dc)| {
-                let env = PotentialEnv {
-                    ac_dc,
-                    ..PotentialEnv::default()
+        Some(FedFrom::Feeds(feeds)) => {
+            let mut words: Vec<crate::Text> = Vec::new();
+            for feed in &feeds {
+                let one = match feed {
+                    Feed::Mark(f) => match ew_derive::supply_origin(q, *f) {
+                        // A mark that names no origin says nothing beside one that does.
+                        origin if origin.is_empty() => continue,
+                        origin => crate::Text::bare(origin),
+                    },
+                    Feed::Output(cp) => output_words(q, *cp),
                 };
-                voltage_text(v, Some(&env))
-            });
-            let device = q.functions().get(cp.function).and_then(|f| f.device);
-            (
-                match volts {
-                    Some(volts) => text!("fed-from-output", tag, volts),
-                    None => text!("fed-from-output-unknown", tag),
-                },
-                device.and_then(|d| link(d.as_uuid(), "device/derived.tag")),
-            )
+                if !words.contains(&one) {
+                    words.push(one);
+                }
+            }
+            let source = match feeds.as_slice() {
+                [Feed::Output(cp)] => {
+                    let device = q.functions().get(cp.function).and_then(|f| f.device);
+                    device.and_then(|d| link(d.as_uuid(), "device/derived.tag"))
+                }
+                _ => None,
+            };
+            let comma = || crate::Text::bare(", ");
+            let said = match words.len() {
+                0 => text!("fed-from-mark"),
+                1 => words.remove(0),
+                _ => {
+                    let items = words.into_iter().map(Into::into).collect();
+                    crate::Text::bare(ew_l10n::List::new(items, comma(), comma()))
+                }
+            };
+            (said, source)
         }
         Some(FedFrom::Through { from, via }) => (
             text!(
@@ -229,7 +257,7 @@ pub(super) fn potential_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<B
             entry
                 .and_then(|e| Some((e.voltage.as_ref()?, e.env.as_ref())))
                 .map_or((None, Provenance::Authored), |(v, env)| {
-                    let text = voltage_text(v.value, env.map(|a| &a.value));
+                    let text = volts_text(v.value, env.and_then(|a| a.value.ac_dc.as_ref()));
                     (Some(Value::String(text)), source_of(q, &v.source))
                 })
         })
@@ -257,7 +285,7 @@ pub(super) fn potential_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<B
             voltages,
         ),
     ];
-    out.push(fed_row(q, cx, &potentials));
+    out.push(fed_row(q, cx, &potentials, targets));
     let protected = potentials
         .iter()
         .map(|p| {
@@ -285,8 +313,9 @@ pub(super) fn potential_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<B
     out
 }
 
-/// Fed from (doc 08 §14.4 rule 7): what the flow comes from, or "nothing".
-fn fed_row(q: &Q, cx: &SheetCx<'_>, potentials: &[PotentialId]) -> Built {
+/// Fed from (doc 08 §14.4 rule 7): what the flow comes from, or "nothing"; the potential was picked by the first of
+/// `targets`.
+fn fed_row(q: &Q, cx: &SheetCx<'_>, potentials: &[PotentialId], targets: &[Uuid]) -> Built {
     let fed: Vec<(crate::Text, Option<SourceLink>)> = potentials.iter().map(|p| fed_words(q, *p)).collect();
     let per = fed
         .iter()
@@ -315,10 +344,16 @@ fn fed_row(q: &Q, cx: &SheetCx<'_>, potentials: &[PotentialId]) -> Built {
         built.row.source.clone_from(source);
     }
     // Where nothing feeds it, the way to say what does.
-    if let ([p], [(words, _)]) = (potentials, fed.as_slice())
-        && words.key() == "fed-from-nothing"
-    {
-        built.row.link = Some(supply_link(q, *p));
+    if let ([p], [(words, _)]) = (potentials, fed.as_slice()) {
+        built.row.link = match linked_infeed(q, *p, targets.first()) {
+            _ if words.key() == "fed-from-nothing" => Some(supply_link(q, *p)),
+            // Where it comes in, the way to change that infeed.
+            Some(f) => Some(super::RowLink {
+                label: text!("note-action-supply-in"),
+                actions: vec![("supply.unfed", serde_json::json!({ "infeed": f.to_string() }))],
+            }),
+            None => None,
+        };
     }
     built.row.words = fed.into_iter().map(|(words, _)| words).collect();
     if matches!(built.row.value, RowValue::One { .. }) {

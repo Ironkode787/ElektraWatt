@@ -31,6 +31,34 @@ toast-supply-left = { $p0 ->
     [one] { $p1 } is not placed: there is no free terminal for it
    *[other] { $p1 } are not placed: there is no free terminal for them
     }.
+toast-supply-again = { $p0 ->
+    [one] { $p1 } already comes in elsewhere and now comes in here too, with its own origin. The potential is unchanged
+   *[other] { $p1 } already come in elsewhere and now come in here too, with their own origin. Their potentials are unchanged
+    }.
+supply-in-elsewhere = { $p1 } already comes in{ $p2 ->
+    [none] {""}
+   *[other] {" "}at { $p2 }
+    }{ $p3 ->
+    [none] {""}
+   *[other] {" "}on page { $p3 }
+    }{ $p4 ->
+    [none] {""}
+   *[other] , from { $p4 }
+    }{ $p0 ->
+    [0] {""}
+    [one] {" "}and at 1 more place
+   *[other] {" "}and at { $p0 } more places
+    }. Place brings it in here as well, from the origin below; the potential stays as it is.
+supply-name-borne = { $p0 ->
+    [one] Another potential is named { $p1 } already (at { $p2 }{ $p3 ->
+        [none] {""}
+       *[other] , page { $p3 }
+        }) and nothing joins it to this place: as drawn they are two potentials of one name. If it is one conductor, join them with an interruption point on each page; if not, give this one its own name.
+   *[other] Other potentials are named { $p1 } already (the first at { $p2 }{ $p3 ->
+        [none] {""}
+       *[other] , page { $p3 }
+        }) and nothing joins them to these places: as drawn each name has two potentials. If they are the same conductors, join them with interruption points on each page; if not, give these their own names.
+    }
 supply-row-refused = { $p0 }: { $p1 }
 supply-notice = No supply reaches { $p0 } yet: its wires take default sizes.
 supply-notice-more = { $p0 ->

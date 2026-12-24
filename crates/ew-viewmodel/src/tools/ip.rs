@@ -409,15 +409,6 @@ pub fn quarter_direction(p: (i64, i64), area: [i64; 4]) -> Option<IpDir> {
     }
 }
 
-/// The derived potential of the first CP of the page (in ID order) that lies exactly at `at`.
-pub fn potential_at(tables: &PageTables, at: (i64, i64)) -> Option<TablePotential> {
-    tables
-        .cps
-        .iter()
-        .filter(|c| c.at == at)
-        .find_map(|c| c.potential.clone())
-}
-
 /// The base of a name proposal, in the IP tool and the Wire tool's P alike: the potential's name when
 /// it is given (by a definition, a source interruption point or the supply), else the last name placed, else the
 /// potential's fallback name (`-101F1:2`), else `IP`. So a point dropped on a pin whose potential has only a fallback
@@ -806,9 +797,9 @@ impl IpTool {
         let base = if self.external.is_some() {
             "IP".to_owned()
         } else {
-            let potential = pos
-                .and_then(|p| self.cp_at(p, tables))
-                .and_then(|c| potential_at(tables, c));
+            let at = pos.and_then(|p| self.cp_at(p, tables));
+            let mut there = tables.cps.iter().filter(|c| Some(c.at) == at);
+            let potential = there.find_map(|c| c.potential.clone());
             proposal_base(potential, self.memory.last_name.as_deref())
         };
         // A point that waits for a partner of the tool's direction is offered first: its name; a new name only when

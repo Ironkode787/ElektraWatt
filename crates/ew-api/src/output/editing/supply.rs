@@ -1,81 +1,345 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Where the supply comes in, as the form What comes in here reads it (doc 08 §14.2): a potential with what it is given
-//! already, the conductor a name tells, where a set of points comes from and a mark's group; and the devices no supply
-//! reaches with the terminals it would come in at (§14.5).
+//! Where the supply comes in (doc 08 §14.1): what stands at a place, and whether a conductor can come in there
+//! ([`Session::infeed_place`], [`InfeedPlace::takes`]); where a set of points comes from and a mark's group (§14.2); the
+//! levels of a terminal (§14.3); and the devices no supply reaches with the terminals it would come in at (§14.5).
 //!
 //! Not here: the place catalogue (`catalogue.rs`); the page tables' interruption points (`tables.rs`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{
-    CpRef, DrawnPageOrder, PageRef, PotentialId, PotentialPartition, UnfedDevices, supply_marks,
+    CpRef, DrawnPageOrder, FunctionCps, NameSource, PageRef, PotentialId, PotentialNameOf,
+    PotentialPartition, Q, UnfedDevices, conductor_of_name, cp_label, currents_differ, first_drawn_at,
+    is_return, is_supply_mark, role_compatible, supply_marks, supply_origin,
 };
 use ew_ids::{Id, Uuid};
-use ew_schema::{Device, Function};
+use ew_model::EndpointKey;
+use ew_schema::{AcDc, Device, Function, PotentialType};
+use ew_units::Dec3;
+use serde_json::Value;
 
-use crate::Session;
+use super::wires_of;
+use crate::commands::MarkSupplyIn;
 use crate::geometry::Dir;
-use crate::output::potential_edit::{id_of_potential, lone_point, node_of, potential_of_id, voltage_text};
+use crate::output::potential_edit::{
+    id_of_potential, lone_point, node_of, point_name, potential_at, potential_of_id, potential_title,
+    said_at, volts_text,
+};
 use crate::output::properties::device_tag_text;
-use crate::output::{PageTables, TableCp, TableEnd, TableRep};
+use crate::output::{PageTables, TableCp, TableRep};
+use crate::{AnyCommand, Session};
 
-/// A potential the supply comes in on, at one of its points: see [`Session::supply_point`].
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct SupplyPoint {
-    /// Its ID, the same at every point of it.
-    pub potential: Uuid,
-    /// The supply mark on it (its interruption point's function), which is changed: a second is never placed.
-    pub mark: Option<Uuid>,
-    /// The name a person gave it: its definition's, else its interruption point's. `None` where its name is made from a
-    /// pin.
-    pub name: Option<String>,
-    /// Whether it has a definition.
-    pub defined: bool,
-    /// That definition's type as its stored word (`l1`, `l_plus`); empty for none.
-    pub kind: String,
-    /// That definition's voltage as typed (`230 V AC`, `24 V`); empty for none.
-    pub voltage: String,
+/// A conductor that comes in: what a row of the form What comes in here, or a mark on the pointer, says (doc 08 §14.1).
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Conductor {
+    /// Its name.
+    pub name: String,
+    /// Its type; `None` where none is said.
+    pub ptype: Option<PotentialType>,
+    /// Its voltage in V; `None` where none is said.
+    pub voltage: Option<Dec3>,
+    /// AC or DC; `None` where neither is said.
+    pub ac_dc: Option<AcDc>,
 }
 
-/// The conductor the word `name` says, as a type's stored word, and the voltage the word itself states: the part before
-/// a dash (`L1-EXT` is `L1`) read as `L1`, `L2`, `L3`, `L`, `N`, `PE`, `PEN`, `FE`, `L+`, `L-`, `M`, `0V` or `0VDC` (the
-/// 0 V), or `<n>V` (`24V`: a plus of that voltage, DC; `<n>VAC`: a phase of it). `None` for any other name.
-pub fn conductor_of_name(name: &str) -> Option<(&'static str, Option<String>)> {
-    let upper = name.trim().to_uppercase().replace('\u{2212}', "-");
-    // The part before a dash that has something after it ("L-" is the minus itself).
-    let head = match upper.find('-') {
-        Some(i) if i > 0 && i + 1 < upper.len() => &upper[..i],
-        _ => upper.as_str(),
-    };
-    let kind = match head {
-        "L1" => "l1",
-        "L2" => "l2",
-        "L3" => "l3",
-        "L" => "l",
-        "N" => "n",
-        "PE" => "pe",
-        "PEN" => "pen",
-        "FE" => "fe",
-        "L+" => "l_plus",
-        "L-" => "l_minus",
-        // A 0 V of a DC supply is its M, not a plus of 0 V (`0VDC-6`).
-        "M" | "0V" | "0VDC" => "m",
-        other => {
-            let digits: String = other
-                .chars()
-                .take_while(|c| c.is_ascii_digit() || *c == '.')
-                .collect();
-            digits.parse::<f64>().ok()?;
-            return match &other[digits.len()..] {
-                "V" | "VDC" => Some(("l_plus", Some(format!("{digits} V DC")))),
-                "VAC" => Some(("l", Some(format!("{digits} V AC")))),
-                _ => None,
-            };
+impl Conductor {
+    /// The conductor `name` with the `values` a person typed ([`Session::potential_values`]).
+    pub fn of_values(name: &str, values: &[(String, Value)]) -> Conductor {
+        fn read<T: serde::de::DeserializeOwned>(values: &[(String, Value)], path: &str) -> Option<T> {
+            let (_, value) = values.iter().find(|(p, v)| p == path && !v.is_null())?;
+            serde_json::from_value(value.clone()).ok()
         }
+        Conductor {
+            name: name.to_owned(),
+            ptype: read(values, "ptype"),
+            voltage: read(values, "voltage"),
+            ac_dc: read(values, "env.ac_dc"),
+        }
+    }
+
+    /// Its type's stored word (`l1`, `l_plus`); empty where none is said.
+    pub fn kind(&self) -> String {
+        type_word(self.ptype.as_ref())
+    }
+
+    /// Its voltage as a person types it (`24 V DC`), or `AC` or `DC` alone; empty where nothing of it is said.
+    pub fn volts(&self) -> String {
+        volts_of(self.voltage, self.ac_dc.as_ref())
+    }
+}
+
+/// The stored word of a type; empty for none.
+fn type_word(ptype: Option<&PotentialType>) -> String {
+    let word = ptype.and_then(|t| serde_json::to_value(t).ok());
+    word.and_then(|w| w.as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+/// A voltage with its current as a person types it, or the current alone; empty for neither.
+fn volts_of(voltage: Option<Dec3>, ac_dc: Option<&AcDc>) -> String {
+    match (voltage, ac_dc) {
+        (Some(v), current) => volts_text(v, current),
+        (None, Some(AcDc::Ac)) => "AC".to_owned(),
+        (None, Some(AcDc::Dc)) => "DC".to_owned(),
+        (None, _) => String::new(),
+    }
+}
+
+/// An infeed: one place where one conductor of a supply comes in, drawn by its supply mark (doc 08 §14.1).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Infeed {
+    /// The function of its mark.
+    pub mark: Uuid,
+    /// The mark's name.
+    pub name: String,
+    /// The point its mark is joined to, as the page prints it (`-X1:L1`); `None` where it joins nothing.
+    pub place: Option<String>,
+    /// The page the mark is drawn on, by its number.
+    pub page: Option<String>,
+    /// Where it comes from (`+Supply / -X0`); empty where that is not known.
+    pub origin: String,
+}
+
+/// What stands at a place where a supply can come in: see [`Session::infeed_place`].
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct InfeedPlace {
+    /// The potential there, by the ID it is picked by.
+    pub potential: Uuid,
+    /// The place as the page prints it (`-X1:L1`); `None` for an interruption point that joins nothing.
+    pub place: Option<String>,
+    /// The infeed that stands at this very place.
+    pub here: Option<Infeed>,
+    /// The other infeeds of the potential, in the order of the drawing.
+    pub elsewhere: Vec<Infeed>,
+    /// The name a person gave the potential, by a definition or an interruption point; `None` where nobody named it.
+    pub given: Option<String>,
+    /// The other names it goes by: its interruption points'.
+    pub aliases: Vec<String>,
+    /// The name it prints.
+    pub printed: String,
+    /// Whether it has a definition.
+    pub defined: bool,
+    /// Its type, by whatever source: a definition, a pin or the flow.
+    pub ptype: Option<PotentialType>,
+    /// Its voltage in V, by whatever source.
+    pub voltage: Option<Dec3>,
+    /// AC or DC, by whatever source.
+    pub ac_dc: Option<AcDc>,
+    /// The plain interruption point asked for, which would become the mark: a mark pairs with no point, so the potential
+    /// is the one there without that pair.
+    point: Option<Id<Function>>,
+}
+
+/// How a conductor comes in at a place that takes it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ComesIn {
+    /// Nobody named the potential there: it becomes the conductor.
+    New,
+    /// The potential there is that conductor: one infeed more, and the potential stays as it is.
+    Again,
+}
+
+/// In what a conductor differs from the potential at a place, which therefore does not take it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Differs {
+    /// Another name.
+    Name,
+    /// A type that may not stand with the potential's.
+    Type,
+    /// Another voltage, or AC and DC.
+    Voltage,
+}
+
+/// Whether `a` and `b` are one name, capitals aside.
+fn same_name(a: &str, b: &str) -> bool {
+    a.trim().to_lowercase() == b.trim().to_lowercase()
+}
+
+impl InfeedPlace {
+    /// Whether `conductor` can come in here, and how (doc 08 §14.1, R4): **again** where a person named the potential and
+    /// it is that conductor, by its name or an alias; **new** where nobody did. In both its type must be one that may
+    /// stand with the potential's and its voltage must be the potential's; what either side leaves open is not compared,
+    /// nor is the voltage of a return. An infeed that stands here already is the caller's to ask ([`Self::here`]).
+    ///
+    /// # Errors
+    ///
+    /// In what the two differ: they are two conductors.
+    pub fn takes(&self, conductor: &Conductor) -> Result<ComesIn, Differs> {
+        let how = match &self.given {
+            None => ComesIn::New,
+            Some(_) if self.spelled(&conductor.name).is_some() => ComesIn::Again,
+            Some(_) => return Err(Differs::Name),
+        };
+        let types = self.ptype.as_ref().zip(conductor.ptype.as_ref());
+        if types.is_some_and(|(there, new)| !role_compatible(there, new)) {
+            return Err(Differs::Type);
+        }
+        let returns = [&self.ptype, &conductor.ptype];
+        if returns.into_iter().flatten().any(is_return) {
+            return Ok(how);
+        }
+        let volts = self.voltage.zip(conductor.voltage);
+        if volts.is_some_and(|(there, new)| there != new)
+            || currents_differ(self.ac_dc.as_ref(), conductor.ac_dc.as_ref())
+        {
+            return Err(Differs::Voltage);
+        }
+        Ok(how)
+    }
+
+    /// The potential's own spelling of `name`: the name a person gave it, or its alias; `None` for another name.
+    pub fn spelled(&self, name: &str) -> Option<&str> {
+        let own = self.given.iter().chain(&self.aliases);
+        own.map(String::as_str).find(|own| same_name(own, name))
+    }
+
+    /// Its type's stored word (`l1`, `l_plus`); empty where it has none.
+    pub fn kind(&self) -> String {
+        type_word(self.ptype.as_ref())
+    }
+
+    /// Its voltage as a person types it (`24 V DC`), or `AC` or `DC` alone; empty where it has none.
+    pub fn volts(&self) -> String {
+        volts_of(self.voltage, self.ac_dc.as_ref())
+    }
+}
+
+/// The points that are one place with `cp`: the clamps of a terminal's level, else the points its function makes one with
+/// it.
+fn place_points(q: &Q, cp: CpRef) -> Vec<CpRef> {
+    let device = q.functions().get(cp.function).and_then(|f| f.device);
+    let terminal = (device.and_then(|d| q.devices().get(d))).is_some_and(|d| d.aspects.terminal.is_some());
+    if !terminal {
+        return ew_derive::joined_points(q, cp);
+    }
+    let cps = q.get::<FunctionCps>(cp.function);
+    let level = |idx| cps.iter().find(|c| c.idx == idx).map(|c| c.level);
+    let own = level(cp.idx);
+    (cps.iter().filter(|c| own == Some(c.level)))
+        .map(|c| CpRef::new(cp.function, c.idx))
+        .collect()
+}
+
+/// The other ends of the wires on the point `cp`.
+fn wired_to(q: &Q, cp: CpRef) -> Vec<EndpointKey> {
+    let mut wires: Vec<_> = wires_of(q, cp.function)
+        .into_iter()
+        .filter(|(idx, _)| *idx == cp.idx)
+        .map(|(_, wire)| wire)
+        .collect();
+    wires.sort_unstable();
+    let connections = q.connections();
+    let ends = wires.into_iter().filter_map(|w| connections.get(w));
+    ends.flat_map(|c| [EndpointKey::of(&c.a), EndpointKey::of(&c.b)])
+        .flatten()
+        .filter(|end| *end != cp.key())
+        .collect()
+}
+
+/// The point the wire of the interruption point `f` ends at; `None` where it joins none.
+fn joined_at(q: &Q, f: Id<Function>) -> Option<CpRef> {
+    let ends = wired_to(q, CpRef::new(f, 0));
+    ends.into_iter().find_map(|end| match end {
+        EndpointKey::Cp(function, idx) => Some(CpRef::new(function, idx)),
+        EndpointKey::Junction(_) => None,
+    })
+}
+
+/// The mark of the infeed that stands at the place of `cp`, whichever of its points the mark joins; of several the first
+/// in the order of the drawing.
+pub(crate) fn infeed_at(q: &Q, cp: CpRef) -> Option<Id<Function>> {
+    if is_supply_mark(q, cp.function) {
+        return Some(cp.function);
+    }
+    let ends = place_points(q, cp).into_iter().flat_map(|p| wired_to(q, p));
+    let marks = ends.filter_map(|end| match end {
+        EndpointKey::Cp(f, _) => Some(f).filter(|f| is_supply_mark(q, *f)),
+        EndpointKey::Junction(_) => None,
+    });
+    marks.min_by_key(|f| (first_drawn_at(q, *f), *f))
+}
+
+/// A connection point as a sentence names a place: a terminal by its number, on a block by its level's own, without the
+/// clamp.
+fn place_label(q: &Q, cp: CpRef) -> String {
+    let label = cp_label(q, cp);
+    label.split('/').next().unwrap_or_default().to_owned()
+}
+
+/// The page `f` is drawn on first, by its number.
+fn page_of(q: &Q, f: Id<Function>) -> Option<String> {
+    let reps = q.idx().reps_of_function(f).filter_map(|r| q.reps().get(r));
+    let order = q.get::<DrawnPageOrder>(());
+    let page = reps
+        .map(|r| r.page)
+        .min_by_key(|p| order.position(PageRef::Drawn(*p)).unwrap_or(usize::MAX))?;
+    q.pages().get(page).map(|p| ew_derive::folio_label(p).to_string())
+}
+
+/// The infeed of the mark `f`.
+fn infeed(q: &Q, f: Id<Function>) -> Infeed {
+    Infeed {
+        mark: f.as_uuid(),
+        name: point_name(q, CpRef::new(f, 0)).unwrap_or_default(),
+        place: joined_at(q, f).map(|cp| place_label(q, cp)),
+        page: page_of(q, f),
+        origin: supply_origin(q, f),
+    }
+}
+
+/// What stands at the point `cp`: see [`Session::infeed_place`]. `point`: it is a plain point that `q` holds as a mark
+/// already.
+fn infeed_place(q: &Q, cp: CpRef, point: bool) -> Option<InfeedPlace> {
+    let potential = potential_at(q, cp.key())?;
+    let id = potential_of_id(q, potential)?;
+    let is_point =
+        (q.functions().get(cp.function)).is_some_and(|f| matches!(f.kind, ew_schema::FunctionKind::Ip(_)));
+    // An interruption point stands at what its wire joins.
+    let at = if is_point {
+        joined_at(q, cp.function)
+    } else {
+        Some(cp)
     };
-    Some((kind, None))
+    let here = infeed_at(q, cp).or_else(|| infeed_at(q, at?));
+    let said = said_at(q, id, cp);
+    let part = q.get::<PotentialPartition>(());
+    let names = part.get(id).map(|_| q.get::<PotentialNameOf>(id));
+    // The name of a point that is to become the mark is no name of the potential it comes in on.
+    let own = point && (part.get(id)).is_none_or(|p| p.ips.iter().all(|f| *f == cp.function));
+    let marks = names.as_ref().map(|_| supply_marks(q, id)).unwrap_or_default();
+    let (given, printed) = match &names {
+        Some(n) => (
+            match n.name.source {
+                NameSource::Def(_) => true,
+                NameSource::SourceIp(_) => !own,
+                _ => false,
+            }
+            .then(|| n.name.text.clone()),
+            n.name.text.clone(),
+        ),
+        None => (
+            point_name(q, cp).filter(|_| !own),
+            potential_title(q, potential).unwrap_or_default(),
+        ),
+    };
+    Some(InfeedPlace {
+        potential,
+        place: at.map(|cp| place_label(q, cp)),
+        here: here.map(|f| infeed(q, f)),
+        elsewhere: (marks.into_iter().filter(|f| Some(*f) != here))
+            .map(|f| infeed(q, f))
+            .collect(),
+        given,
+        aliases: names.map(|n| n.aliases.clone()).unwrap_or_default(),
+        printed,
+        defined: matches!(id, PotentialId::Def(_)),
+        ptype: said.ptype,
+        voltage: said.voltage,
+        ac_dc: said.ac_dc,
+        point: point.then_some(cp.function),
+    })
 }
 
 /// The number a terminal's clamp is printed with: `L1` of `-X1:L1/a`.
@@ -147,49 +411,88 @@ impl PageTables {
 }
 
 impl Session {
-    /// The potential at the connection point `idx` of `function` as the supply form shows it; `None` where there is
-    /// none (no such point, a fluid port).
-    pub fn supply_point(&self, function: Uuid, idx: u16) -> Option<SupplyPoint> {
+    /// What stands at the connection point `idx` of `function`, where a supply can come in (doc 08 §14.1): the potential,
+    /// the infeed of this very place and the others of the potential. A level of a terminal is one place, whichever of its
+    /// clamps is asked; an interruption point's place is what its wire joins, and the potential of a plain one is what is
+    /// there once it is a mark, which pairs with no point of another page. `None` where there is no potential (no such
+    /// point, a fluid port).
+    pub fn infeed_place(&self, function: Uuid, idx: u16) -> Option<InfeedPlace> {
+        let cp = CpRef::new(Id::from_uuid(function), idx);
         let q = self.query();
-        let potential = self.potential_at_end(TableEnd::Cp { function, idx })?;
-        let id = potential_of_id(&q, potential)?;
-        let own = Id::<Function>::from_uuid(function);
-        // A lone point has no potential yet: the mark on it is the point itself.
-        let marks = match q.get::<PotentialPartition>(()).get(id) {
-            Some(_) => supply_marks(&q, id),
-            None => Vec::new(),
+        let Some(marked) = self.with_mark(cp.function) else {
+            return infeed_place(&q, cp, false);
         };
-        let mark = marks.iter().find(|m| **m == own).or(marks.first()).copied();
-        let def = match id {
-            PotentialId::Def(d) => q.potential_defs().get(d).cloned(),
-            PotentialId::Cp(_) => None,
-        };
-        let point = |f: Id<Function>| match &q.functions().get(f)?.kind {
-            ew_schema::FunctionKind::Ip(ip) => Some(ip.name.to_string()),
-            _ => None,
-        };
-        Some(SupplyPoint {
-            potential: crate::output::potential_edit::id_of_potential(id),
-            mark: mark.map(|m| m.as_uuid()),
-            name: match &def {
-                Some(d) => Some(d.name.to_string()),
-                None => point(own).or_else(|| mark.and_then(point)),
-            },
-            defined: def.is_some(),
-            kind: def
-                .as_ref()
-                .and_then(|d| {
-                    serde_json::to_value(d.ptype.as_ref()?)
-                        .ok()?
-                        .as_str()
-                        .map(str::to_owned)
-                })
-                .unwrap_or_default(),
-            voltage: def
-                .as_ref()
-                .and_then(|d| Some(voltage_text(d.voltage?, Some(&d.env))))
-                .unwrap_or_default(),
+        let stands = joined_at(&q, cp.function).and_then(|at| infeed_at(&q, at));
+        Some(InfeedPlace {
+            here: stands.map(|f| infeed(&q, f)),
+            ..infeed_place(&marked, cp, true)?
         })
+    }
+
+    /// The project with the plain interruption point `f` a supply mark; `None` for any other function.
+    fn with_mark(&self, f: Id<Function>) -> Option<Q> {
+        let q = self.query();
+        let plain =
+            |f: &Function| matches!(&f.kind, ew_schema::FunctionKind::Ip(ip) if ip.external.is_none());
+        q.functions().get(f).filter(|f| plain(f))?;
+        let part = q.get::<PotentialPartition>(());
+        let on = potential_at(&q, CpRef::new(f, 0).key()).and_then(|p| potential_of_id(&q, p));
+        // One that pairs with none is on the same potential either way.
+        if on
+            .and_then(|p| part.get(p))
+            .is_none_or(|p| p.ips.iter().all(|i| *i == f))
+        {
+            return Some(q);
+        }
+        let command = AnyCommand::named::<MarkSupplyIn>(serde_json::json!({ "points": [f.to_string()] }));
+        let model = self.world().model.clone();
+        let mut engine = ew_commands::Engine::new(model, ew_commands::EngineOptions::default());
+        let preview = engine.preview(&command).ok()?;
+        Some(self.query_over(preview.candidate()))
+    }
+
+    /// The page and the symbol the supply mark `mark` (its function) is drawn by, the first of several; `None` for another
+    /// function.
+    pub fn mark_drawn_at(&self, mark: Uuid) -> Option<(Uuid, Uuid)> {
+        let q = self.query();
+        let f = Some(Id::<Function>::from_uuid(mark)).filter(|f| is_supply_mark(&q, *f))?;
+        let reps = q.idx().reps_of_function(f);
+        let rep = reps.min()?;
+        Some((q.reps().get(rep)?.page.as_uuid(), rep.as_uuid()))
+    }
+
+    /// Where another potential than the one at `place` stands that a person named `name`, capitals aside: the place its
+    /// first infeed comes in at, else its first connection point, and that page (doc 08 §14.1, R22); of every potential
+    /// for a mark that joins nothing. `None` where no other bears it.
+    pub fn name_borne_at(&self, name: &str, place: Option<&InfeedPlace>) -> Option<(String, Option<String>)> {
+        let point = place.and_then(|p| p.point);
+        let q = point
+            .and_then(|f| self.with_mark(f))
+            .unwrap_or_else(|| self.query());
+        let part = q.get::<PotentialPartition>(());
+        let own = place.and_then(|p| potential_of_id(&q, p.potential));
+        let bears = |id| {
+            let n = q.get::<PotentialNameOf>(id);
+            matches!(n.name.source, NameSource::Def(_) | NameSource::SourceIp(_))
+                && same_name(&n.name.text, name)
+        };
+        let places = (part.potentials())
+            .filter(|p| Some(p.id) != own && bears(p.id))
+            .filter_map(|p| {
+                let mut marks = supply_marks(&q, p.id).into_iter();
+                let infeed = marks.find_map(|f| Some((f, joined_at(&q, f)?)));
+                let first = || {
+                    let pins = p
+                        .cps
+                        .iter()
+                        .filter(|cp| p.ips.binary_search(&cp.function).is_err());
+                    let cp = pins.min_by_key(|cp| (first_drawn_at(&q, cp.function), **cp));
+                    cp.or(p.cps.first()).map(|cp| (cp.function, *cp))
+                };
+                infeed.or_else(first)
+            });
+        let (drawn, cp) = places.min_by_key(|(f, cp)| (first_drawn_at(&q, *f), *cp))?;
+        Some((place_label(&q, cp), page_of(&q, drawn)))
     }
 
     /// The first device no supply reaches, by its tag, and how many more there are, while the project has no supply mark
@@ -338,33 +641,5 @@ impl Session {
             .filter(|(id, f)| id.as_uuid() != point && spec(f) == Some(mine))
             .map(|(id, _)| id.as_uuid())
             .collect()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::conductor_of_name;
-
-    #[test]
-    fn a_name_tells_its_conductor() {
-        for (name, kind, voltage) in [
-            ("L1", "l1", None),
-            ("L2-EXT", "l2", None),
-            ("L-EXT", "l", None),
-            ("N", "n", None),
-            ("PE-EXT", "pe", None),
-            ("24V", "l_plus", Some("24 V DC")),
-            ("0V", "m", None),
-            ("0VDC-6", "m", None),
-            ("M", "m", None),
-            ("L-", "l_minus", None),
-            ("230VAC", "l", Some("230 V AC")),
-        ] {
-            let told = conductor_of_name(name);
-            assert_eq!(told, Some((kind, voltage.map(str::to_owned))), "{name}");
-        }
-        for name in ["Feed", "1", "", "V", "24X"] {
-            assert_eq!(conductor_of_name(name), None, "{name}");
-        }
     }
 }

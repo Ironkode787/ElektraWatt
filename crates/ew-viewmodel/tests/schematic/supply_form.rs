@@ -20,7 +20,7 @@ fn project(tmp: &Tmp) -> ShellModel {
 
 /// Draws a strip of one terminal per name of `names`, the first at grid index `at`, the next `step` on, each turned
 /// `turns` quarters.
-fn strip(s: &mut ShellModel, names: &[&str], at: (i64, i64), step: (i64, i64), turns: usize) {
+pub(crate) fn strip(s: &mut ShellModel, names: &[&str], at: (i64, i64), step: (i64, i64), turns: usize) {
     strip_tagged(s, "-?X?", names, at, step, turns);
 }
 
@@ -34,9 +34,9 @@ fn strip_tagged(
     turns: usize,
 ) {
     done(s, "strip.new", json!({"letter": "X"}));
-    let tag = |s: &ShellModel| {
+    let tag = |s: &ShellModel, p: (i64, i64)| {
         let all = tables(s);
-        let tag = all.reps.iter().rev().find(|r| r.terminal).and_then(|r| {
+        let tag = all.reps.iter().find(|r| r.terminal && r.pos == p).and_then(|r| {
             let cp = all.cps.iter().find(|c| c.rep == r.id)?;
             cp.label.split(':').next().map(str::to_owned)
         });
@@ -57,13 +57,13 @@ fn strip_tagged(
         }
         done(s, "canvas.activate", json!({"alt": true}));
         done(s, "ui.dismiss", json!({}));
-        strip = tag(s);
+        strip = tag(s, p);
     }
     done(s, "tool.select", json!({}));
 }
 
 /// Wires the pins `pins`, each with the next.
-fn wire(s: &mut ShellModel, pins: &[&str]) {
+pub(crate) fn wire(s: &mut ShellModel, pins: &[&str]) {
     done(s, "tool.wire", json!({}));
     for pin in pins {
         done(s, "cursor.set", json!({ "pin": pin }));
@@ -72,17 +72,17 @@ fn wire(s: &mut ShellModel, pins: &[&str]) {
     done(s, "tool.select", json!({}));
 }
 
-fn terminals(s: &ShellModel) -> Vec<TableRep> {
+pub(crate) fn terminals(s: &ShellModel) -> Vec<TableRep> {
     tables(s).reps.iter().filter(|r| r.terminal).cloned().collect()
 }
 
-fn select(s: &mut ShellModel, reps: &[TableRep]) {
+pub(crate) fn select(s: &mut ShellModel, reps: &[TableRep]) {
     let ids: Vec<String> = reps.iter().map(|r| r.id.to_string()).collect();
     select_ids(s, &ids);
 }
 
 /// The marks of the page with the wire of each, by their name.
-fn marks(s: &ShellModel) -> Vec<(TableRep, Option<TableConnection>)> {
+pub(crate) fn marks(s: &ShellModel) -> Vec<(TableRep, Option<TableConnection>)> {
     let t = tables(s);
     t.reps
         .iter()
@@ -95,12 +95,12 @@ fn marks(s: &ShellModel) -> Vec<(TableRep, Option<TableConnection>)> {
         .collect()
 }
 
-fn name(r: &TableRep) -> String {
+pub(crate) fn name(r: &TableRep) -> String {
     r.ip.as_ref().map(|ip| ip.name.clone()).unwrap_or_default()
 }
 
 /// The form's rows: what each stands at, then its cells.
-fn rows(s: &ShellModel) -> Vec<Vec<String>> {
+pub(crate) fn rows(s: &ShellModel) -> Vec<Vec<String>> {
     let table = form(s).table.expect("the conductors");
     (table.rows.iter())
         .map(|r| std::iter::once(r.key.clone()).chain(r.cells.clone()).collect())
@@ -108,7 +108,7 @@ fn rows(s: &ShellModel) -> Vec<Vec<String>> {
 }
 
 /// The project saved and read again.
-fn saved(tmp: &Tmp, s: &mut ShellModel) -> ew_api::Session {
+pub(crate) fn saved(tmp: &Tmp, s: &mut ShellModel) -> ew_api::Session {
     done(s, "file.save", json!({}));
     let (session, _) =
         ew_api::Session::open_read_only(&tmp.0.join("new.ew"), "test").expect("the saved project");
@@ -116,7 +116,7 @@ fn saved(tmp: &Tmp, s: &mut ShellModel) -> ew_api::Session {
 }
 
 /// The definitions of the project: name, type and voltage.
-fn potentials(tmp: &Tmp, s: &mut ShellModel) -> Vec<(String, String, String)> {
+pub(crate) fn potentials(tmp: &Tmp, s: &mut ShellModel) -> Vec<(String, String, String)> {
     let session = saved(tmp, s);
     let q = session.query();
     let mut out: Vec<_> = (q.potential_defs().iter())
@@ -133,7 +133,7 @@ fn potentials(tmp: &Tmp, s: &mut ShellModel) -> Vec<(String, String, String)> {
     out
 }
 
-fn own(rows: &[(&str, &str, &str)]) -> Vec<(String, String, String)> {
+pub(crate) fn own(rows: &[(&str, &str, &str)]) -> Vec<(String, String, String)> {
     (rows.iter())
         .map(|(a, b, c)| ((*a).to_owned(), (*b).to_owned(), (*c).to_owned()))
         .collect()
