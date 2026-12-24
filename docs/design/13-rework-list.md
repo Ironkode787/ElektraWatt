@@ -30,8 +30,8 @@ kept wire (`ew_derive::rework`, the one place), so the row is a Move end. A move
 is now longer than the wire's by more than the workshop's Reserve per end is a Replace instead, which says by how much
 the wire is too short; where either length is not known (none, or "≈" on a way that no longer holds) the end is moved,
 and where the new one is not known its Because says so ("the new way's length is not known: check that the wire
-reaches"). The same rule holds for an end whose device moved and
-for a wire whose duct did ([the cabinet](13-rework-cabinet.md) §3.5.3 rule 5). A new wire takes the first such
+reaches"). The same two lengths decide the row of a thing of which a point moved in the cabinet
+([the cabinet](13-rework-cabinet.md) §3.5.9). A new wire takes the first such
 wire gone, in the release's order; a cable's core has no number and is never joined so. The preview's numbers (above) keep the
 plain matching. Everything that compares the two states by wire reads these pairs: a twin ferrule's partner is the
 same wire in both states, so the untouched partner of a wire drawn anew at a twin clamp has no row.
@@ -62,7 +62,7 @@ Replace and Close hole of a rail or a duct), of a device or a terminal that stan
 | Move end | an end of a kept wire, bus cable or tube lands on another CP | `end -104A1-A1:2 → -104A1-A1:4, the end at -X1041:2/a stays; it keeps its ferrule 0.75, grey collar and its marker`, then how the moved end is made anew and the markers that follow (a Re-make end and a Re-mark change at its new CP) |
 | Move plug | the plug of a device goes from one input to another | `plug I0.3 at -201K1 → I0.5 at -201K1`; its lead must reach there |
 | Re-make end | an end's treatment or part changed; a tube's end: its fitting or tee; a bus cable's end: its plug | `at -104E1:X2: twin 0.75 · 104.7 → ferrule 0.75`; `fitting at -201M1:1: — → EW-GEN-FIT-6` |
-| Check length | the length changed; of a tube or a cable only a length a person typed (nobody cuts to an estimate); or an end of a wire, a cable, a bus cable, a tube or a plugged device's lead stands on something that moved, or a duct, a rail or a door that carried it moved, went or was replaced ([the cabinet](13-rework-cabinet.md) §3.5.3 rule 5) | `length 600 → 650 mm`; else — |
+| Check length | the length changed; of a tube or a cable only a length a person typed (nobody cuts to an estimate); or a point of a wire, a cable, a bus cable, a tube or a plugged device's lead, an end or a point of its stored way, lies further from where it lay than the Reserve per end ([the cabinet](13-rework-cabinet.md) §3.5.9) | `length 600 → 650 mm`; else — |
 | Re-mark | the text of a marker at an end of a wire or tube changed | `marker at -101Q1:1: -X1011:L1 → -X1012:L1` |
 | Re-label | a device, terminal, strip or cable label's text changed, or a plate in the door has another text, is new or is gone at a kept device | the old and the new text |
 | Mount device, Add terminal, Add cable | a device label, terminal marker or cable marker is new; a strip whose first terminals are new is one Mount device, and Add terminal is for a terminal that goes into a strip the release had | a device: where it goes (below), "place missing" where the layout gives a device, or a part of it with a place of its own, none, "in +FLD" or "on the machine" outside the cabinet; a strip: also `terminals 1 to 8, 8 in all; End bracket: 2 × BRK-6; End plate: 1 × PLT-2`; a terminal: `after -X1021:8`; a cable: — |
@@ -135,11 +135,11 @@ row here.
 | `part` | what a part prints and whose it is | rows: Replace device, Change parts, Replace, Replace tube, Re-make end |
 | `manufacturer` | nothing: a maker's name; which maker a part is of is the part's | no row |
 | `project`, `potential_def`, `medium`, `medium_def` | the size, colour and part a wire or a tube takes from a setting, a potential or a medium; the length allowance | rows: Replace, Replace tube, Re-make end, Check length, Re-mark, Re-label |
-| `committed_route` | the length of the wire, and the ducts and the door it runs through | rows: Check length, Replace. Another route of the same length is no work, unless what carried the wire in the release changed |
+| `committed_route` | the length of the wire, and the points of the way it lay along in the release | rows: Check length, Replace. Another route of the same length is no work, unless a point of the release's way moved ([the cabinet](13-rework-cabinet.md) §3.5.9) |
 | `structure_node`, `section`, `structure_box`, `page`, `representation` | the location a device takes from it; the numbers its page gives | rows: Move device, Re-mark, Re-label |
 | `enclosure` | the cabinet | rows: Mount, Remove and Replace device, Make holes (new metal) |
 | `mounting_surface` | a mounting plate, a door, a side | rows: as the enclosure. Not compared: the side a door hinges on; its earth bond |
-| `carrier` | a rail, a duct | rows: Mount, Move, Take out, Replace, Make holes, Close hole; Check length and Replace of what it carried. Not compared: its earth bond |
+| `carrier` | a rail, a duct | rows: Mount, Move, Take out, Replace, Make holes, Close hole; Check length and Replace of a wire whose stored way lay in a duct that no longer runs there. Not compared: its earth bond; a cable, a tube or a wire that Route has not laid, in a duct that moved or went |
 | `surface_feature` | a hole by hand, a gland's hole | rows: Make holes, Close hole |
 | `placement` | where a device, or a part of it with a place of its own, stands, and the holes of its part | rows: Slide, Move, Mount and Remove device, Change parts, Make holes, Close hole. Two tests walk the placements: each that is new, gone or elsewhere has its row |
 | `layout_space` | nothing: a cabinet's name | no row |
