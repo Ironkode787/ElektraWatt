@@ -431,7 +431,8 @@ pub const TYPE_OR_VOLTAGE_CONFLICT: RuleMeta = RuleMeta {
 ///   the rule's message). The definitions rank in natural order of their names: the first applies its values,
 ///   every definition is a target. Which pairs of roles are a fault is `role_compatible`'s (`ew-derive`).
 /// - **Two outputs** of sources that give different voltages, or one AC and one DC, on one potential: the sentence of two
-///   voltages, naming both pins. Returns are never held against each other (doc 08 §14.6).
+///   voltages, naming both pins. The same for an output against the voltage a definition says, as of what comes in at a
+///   supply mark. Returns are never held against anything (doc 08 §14.6).
 /// - **0 V joined to PE** (the attribute `conflict-earth`): a 0 V that meets protective earth other than by a wire
 ///   drawn straight from a 0 V point to an earth point (that wire is the bond, doc 08 §3.7). When the member CPs
 ///   carry both a 0 V role and `PE`, the finding carries the quick fix "Declare 0 V–PE bond (PELV)", a `bond.create
@@ -769,6 +770,24 @@ fn conflict_piece(q: &Q, c: &AttrConflict) -> ConflictPiece {
                 b: cp_text(q, first.0),
                 b_kind: volts(&first.1),
                 page: cp_page(q, first.0.function, first.0.idx),
+            }
+        }
+        AttrConflict::Defined { def, cp } => {
+            let d = defs.get(*def);
+            let volts = |v, ac_dc| super::fluid_media::volts(v, ac_dc).into();
+            ConflictPiece {
+                attribute: "conflict-voltage",
+                a: cp_text(q, cp.0),
+                a_kind: volts(cp.1.voltage, cp.1.ac_dc.as_ref()),
+                b: d.map(|x| def_label(q, x)).unwrap_or_default(),
+                b_kind: d.map_or_else(
+                    || TextArg::Plain(String::new()),
+                    |x| match x.voltage {
+                        Some(v) => volts(v, x.env.ac_dc.as_ref()),
+                        None => def_attr_words(x, DefAttr::Environment),
+                    },
+                ),
+                page: d.and_then(|x| def_page(q, x)),
             }
         }
     }

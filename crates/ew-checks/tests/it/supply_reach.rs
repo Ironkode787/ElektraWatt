@@ -509,6 +509,31 @@ fn r21_two_voltages_on_one_potential_are_a_conflict() {
     assert_eq!(joined(&parallel, false).1, Vec::<String>::new());
 }
 
+/// An output is held against the voltage and the current of what comes in, by its definition: a source wired to a potential
+/// of another voltage is a finding that names both, a return never is (R21).
+#[test]
+fn r21_an_output_is_held_against_what_comes_in() {
+    let on = |pin: (&str, &str, Value), volts: Value| {
+        let mut fx = own_box(&[pin], None);
+        mark(&mut fx, 0x1101, "Feed");
+        wire(&mut fx, 0x2003, Ep::Cp(0x1201, 0), Ep::Cp(0x1101, 0));
+        fx.def(0x3001, Ep::Cp(0x1101, 0), &volts);
+        let found = findings_of(&fx.build(), "EW-POT-001");
+        found.iter().map(|f| f.message()).collect::<Vec<_>>()
+    };
+    let volts = |v: &str, current: &str| json!({"voltage": v, "env": {"ac_dc": current}});
+    let plus = || ("+24V", "l_plus", gives("24", "dc"));
+    let said = on(plus(), volts("12", "dc"));
+    assert_eq!(said.len(), 1, "{said:?}");
+    for part in ["+24V", "24 V DC", "12 V DC"] {
+        assert!(said[0].contains(part), "{part}: {}", said[0]);
+    }
+    assert_eq!(on(("2U1", "", gives("24", "ac")), volts("24", "dc")).len(), 1);
+    assert_eq!(on(plus(), volts("24", "dc")), Vec::<String>::new());
+    let back = ("0V", "m", json!({"voltage": "0"}));
+    assert_eq!(on(back, volts("12", "dc")), Vec::<String>::new());
+}
+
 /// R13: Fed from names every infeed and every output on a potential, in the order of the drawing.
 #[test]
 fn r13_fed_from_names_every_infeed_and_every_output() {

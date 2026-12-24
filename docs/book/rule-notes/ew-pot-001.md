@@ -10,6 +10,7 @@ Some roles accept each other and are no conflict, on one wire or through a break
 pin on PE or PEN (EW-POT-003 checks that one); a PE or N pin on PEN. An L pin on N, or a + pin on −, stays an error.
 
 Two outputs of power supplies on one potential that give different voltages, or one AC and one DC, are a conflict too.
+So is an output on a potential that is defined with another voltage, as by a supply that comes in there.
 Two outputs of the same voltage in parallel are none, and neither are the 0 V of supplies of different voltages.
 
 ## Why

@@ -469,6 +469,14 @@ pub enum AttrConflict {
         /// The first output in printed order that gives another voltage, with what it gives.
         cp: (CpRef, OutputVoltage),
     },
+    /// An output that is no return gives another voltage than the definition `def` says of what comes in, or AC where that
+    /// says DC (doc 08 §14.6).
+    Defined {
+        /// The definition, whose value the potential has.
+        def: Id<PotentialDef>,
+        /// The first output in printed order, with what it gives.
+        cp: (CpRef, OutputVoltage),
+    },
 }
 
 impl AttrConflict {
@@ -512,6 +520,12 @@ impl AttrConflict {
                 cp.1.voltage,
                 first.1.voltage,
                 cp_text(q, first.0)
+            ),
+            AttrConflict::Defined { def, cp } => format!(
+                "output {} gives {} V; the definition {} applies",
+                cp_text(q, cp.0),
+                cp.1.voltage,
+                defs.get(*def).map(|d| def_text(q, d)).unwrap_or_default()
             ),
         }
     }
@@ -607,7 +621,7 @@ fn attrs_of(q: &Q, p: &Potential) -> PotentialAttrsV {
     let env = def_attr(&def_rows, DefAttr::Environment, &mut conflicts, |r| {
         (!r.env.is_empty()).then(|| r.env.clone())
     });
-    let (out_voltage, out_env) = output_attrs(q, p, &mut conflicts);
+    let (out_voltage, out_env) = output_attrs(q, p, (voltage.as_ref(), env.as_ref()), &mut conflicts);
     let (voltage, env) = (voltage.or(out_voltage), env.or(out_env));
     let circuit_class = def_attr(&def_rows, DefAttr::Class, &mut conflicts, |r| {
         r.circuit_class.clone()
@@ -625,11 +639,13 @@ fn attrs_of(q: &Q, p: &Potential) -> PotentialAttrsV {
 
 /// The voltage and the AC or DC the source outputs on the potential give it (doc 08 §14.6): those of the first in
 /// printed order that is no return, else of the first return ([`crate::supply::output_at`]). Every output that is no
-/// return and gives another voltage, or the other of AC and DC, is a conflict with that one; returns are never held
-/// against each other.
+/// return and gives another voltage, or the other of AC and DC, is a conflict with that one, and where they all give one
+/// it is held against the voltage and the AC or DC `defined`, which an infeed brings; returns are never held against
+/// anything.
 fn output_attrs(
     q: &Q,
     p: &Potential,
+    defined: (Option<&Attr<Dec3>>, Option<&Attr<PotentialEnv>>),
     conflicts: &mut Vec<AttrConflict>,
 ) -> (Option<Attr<Dec3>>, Option<Attr<PotentialEnv>>) {
     let returns = |cp: CpRef| {
@@ -653,10 +669,21 @@ fn output_attrs(
             let current = crate::supply::currents_differ(o.2.ac_dc.as_ref(), given.ac_dc.as_ref());
             !o.0 && (o.2.voltage != given.voltage || current)
         };
-        conflicts.extend(rated.iter().find(other).map(|(_, c, v)| AttrConflict::Outputs {
-            first: (*cp, given.clone()),
-            cp: (*c, v.clone()),
-        }));
+        let volts = defined.0.filter(|v| v.value != given.voltage).map(|v| v.source);
+        let current = defined
+            .1
+            .filter(|env| crate::supply::currents_differ(env.value.ac_dc.as_ref(), given.ac_dc.as_ref()));
+        if let Some((_, c, v)) = rated.iter().find(other) {
+            conflicts.push(AttrConflict::Outputs {
+                first: (*cp, given.clone()),
+                cp: (*c, v.clone()),
+            });
+        } else if let Some(AttrSource::Def(def)) = volts.or(current.map(|env| env.source)) {
+            conflicts.push(AttrConflict::Defined {
+                def,
+                cp: (*cp, given.clone()),
+            });
+        }
     }
     let source = given.source;
     let env = given.ac_dc.clone().map(|ac_dc| Attr {
