@@ -277,11 +277,7 @@ impl Piece<'_> {
 
     /// The generic black box: what a reader makes of a function it does not know.
     fn is_unknown(&self) -> bool {
-        self.is_box()
-            && self
-                .def
-                .as_ref()
-                .is_some_and(|d| d.contact_kind == ContactKind::BlackBox)
+        self.is_box() && self.is_contact_kind(&ContactKind::BlackBox)
     }
 
     /// Its entry names no pin, and it has its function's points.
@@ -328,13 +324,8 @@ impl Piece<'_> {
                 || !self.points().is_empty() && self.points() == other.points())
     }
 
-    /// Rule 3's last step: a function of one trade and of one kind of contact, as a cylinder of one port and one of two.
-    fn is_family_of(&self, other: &Piece<'_>) -> bool {
-        let family = |p: &Piece<'_>| {
-            let def = p.def.as_ref()?;
-            Some((def.category.0.clone(), def.contact_kind.clone()))
-        };
-        self.is_mark() == other.is_mark() && family(self).is_some() && family(self) == family(other)
+    fn is_contact_kind(&self, kind: &ContactKind) -> bool {
+        self.def.as_ref().is_some_and(|d| d.contact_kind == *kind)
     }
 }
 
@@ -387,7 +378,7 @@ fn shared(a: &[Pin], b: &[Pin], same: &dyn Fn(&Pin, &Pin) -> bool) -> usize {
 }
 
 /// The piece of `b` each piece of `a` pairs with (rule 3): by the most pins they share, then by the same function, then
-/// by the same kind, then by the same family, each piece once; within a step the pieces of `a` go in order, each to the first free one.
+/// by the same kind, each piece once; within a step the pieces of `a` go in order, each to the first free one.
 fn pair_pieces(a: &[Piece<'_>], b: &[Piece<'_>], same: &dyn Fn(&Pin, &Pin) -> bool) -> Vec<Option<usize>> {
     let mut out = vec![None; a.len()];
     let mut free = vec![true; b.len()];
@@ -405,10 +396,9 @@ fn pair_pieces(a: &[Piece<'_>], b: &[Piece<'_>], same: &dyn Fn(&Pin, &Pin) -> bo
         }
     }
     type Step = fn(&Piece<'_>, &Piece<'_>) -> bool;
-    let steps: [Step; 3] = [
+    let steps: [Step; 2] = [
         |x, y| same_item(&x.entry.fndef, &y.entry.fndef),
         |x, y| x.is_kind_of(y),
-        |x, y| x.is_family_of(y),
     ];
     for step in steps {
         for (i, x) in a.iter().enumerate() {

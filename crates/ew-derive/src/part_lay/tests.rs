@@ -45,6 +45,18 @@ const FUNCTIONS: &[(&str, [&str; 3], &str, &[&str])] = &[
     ),
     ("mark", ["SensingPosition", "CylinderSensor", "Mark"], "pole", &[]),
     ("box", ["Assembly", "BlackBox", "Generic"], "black_box", &[]),
+    (
+        "spring-valve",
+        ["ValveDirectional", "Way52", "Spring"],
+        "valve",
+        &["1", "2", "3", "4", "5"],
+    ),
+    (
+        "double-valve",
+        ["ValveDirectional", "Way52", "Double"],
+        "valve",
+        &["1", "2", "3", "4", "5"],
+    ),
 ];
 
 fn number(key: &str) -> usize {
@@ -345,6 +357,39 @@ fn rule_7_what_the_part_lacks_comes_in() {
     // A box with every pin of the part takes no piece beside it.
     let laid = becomes(&every, &two, &["box L+ M PE"]);
     assert!(matches!(laid.lines(), [LayLine::ReadAs { theirs, .. }] if theirs.len() == 3));
+}
+
+/// Rule 7: a piece a person made stands for what it is of: a box for the device, whatever pins it lists, a valve for its
+/// solenoids. What else the file reads there is in its line and does not come in beside it.
+#[test]
+fn rule_7_nothing_comes_in_beside_the_piece_that_stands_for_it() {
+    let laid = becomes(
+        &part(&["box L+ M PE"], ""),
+        &part(&["coil A1 A2", "no 13 14"], ""),
+        &["box L+ M PE"],
+    );
+    assert!(matches!(laid.lines(), [LayLine::ReadAs { theirs, .. }] if theirs.len() == 2));
+    // The one piece of a part is the file's one piece, whatever it is there.
+    let laid = becomes(
+        &part(&["pnp 1 4 3"], ""),
+        &part(&["cylinder A B"], ""),
+        &["pnp 1 4 3"],
+    );
+    assert!(matches!(laid.lines(), [LayLine::ReadAs { theirs, .. }] if theirs.len() == 1));
+    let two_coils = part(&["double-valve 1 2 3 4 5", "coil 14 14A", "coil 12 12A"], "");
+    let laid = becomes(
+        &part(&["spring-valve 1 2 3 4 5", "coil 14 14A"], ""),
+        &two_coils,
+        &["spring-valve 1 2 3 4 5", "coil 14 14A"],
+    );
+    assert!(matches!(laid.lines(), [LayLine::ReadAs { theirs, .. }]
+        if theirs.len() == 2 && theirs[1].pins == ["12", "12A"]));
+    // The same valve with one coil lacks the other.
+    becomes(
+        &part(&["double-valve 1 2 3 4 5", "coil 14 14A"], ""),
+        &two_coils,
+        &["double-valve 1 2 3 4 5", "coil 14 14A", "coil 12 12A"],
+    );
 }
 
 /// Rule 8: a piece that would lose a pin in use stays whole, for a file's word and a person's, and says so.

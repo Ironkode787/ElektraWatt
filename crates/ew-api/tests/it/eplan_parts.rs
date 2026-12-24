@@ -1590,6 +1590,14 @@ fn a_piece_a_person_made_stays_and_the_file_adds_what_the_part_lacks() {
             "A1 A2 13 14",
             "",
         ),
+        // A valve he made monostable keeps its one solenoid.
+        (
+            &[("spring", "1 2 3 4 5"), ("solenoid", "14 14A")],
+            "5100.7.1:1,2,3,4,5 1100.1.1:14,14A 1100.1.1:12,12A",
+            &[("spring", "1 2 3 4 5"), ("solenoid", "14 14A")],
+            "1 2 3 4 5 14 14A",
+            "",
+        ),
         // A cylinder of one port that the file gives two stays one; one of two takes the file's names.
         (&[("single", "A")], "5500.2.1:1,2", &[("single", "A")], "A", ""),
         (
@@ -1606,6 +1614,8 @@ fn a_piece_a_person_made_stays_and_the_file_adds_what_the_part_lacks() {
         "coil" => coil,
         "contact" => contact,
         "lamp" => "ew.fn.lamp",
+        "spring" => "ew.fn.valve-5-2-sol-spring",
+        "solenoid" => "ew.fn.valve-coil",
         "single" => "ew.fn.cylinder-single-acting",
         "double" => "ew.fn.cylinder-double-acting",
         other => panic!("{other}"),

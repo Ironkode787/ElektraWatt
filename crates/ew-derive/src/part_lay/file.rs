@@ -39,6 +39,12 @@ struct Lay<'a> {
     lines: Vec<LayLine>,
 }
 
+/// The one piece of a part beside its marks.
+fn only(pieces: &[Piece<'_>]) -> Option<usize> {
+    let mut found = (0..pieces.len()).filter(|k| !pieces[*k].is_mark());
+    found.next().filter(|_| found.next().is_none())
+}
+
 pub(super) fn lay(held: &Part, new: &Part, used: &[UsedPin], defs: Defs<'_>) -> Laid {
     let ours = read(held, defs);
     let mut theirs = read(new, defs);
@@ -57,7 +63,13 @@ pub(super) fn lay(held: &Part, new: &Part, used: &[UsedPin], defs: Defs<'_>) -> 
     if let Some(n) = box_at {
         theirs.remove(n);
     }
-    let pair = pair_pieces(&ours, &theirs, &|a, b| same_name(a.1.as_str(), b.1.as_str()));
+    let mut pair = pair_pieces(&ours, &theirs, &|a, b| same_name(a.1.as_str(), b.1.as_str()));
+    // A part of one piece is that piece: what a person made it is what the file's one piece is about.
+    if let (Some(k), Some(n)) = (only(&ours), only(&theirs))
+        && persons(k)
+    {
+        pair[k] = Some(n);
+    }
     let pins = (new.cp_pattern.iter())
         .map(|c| FilePin {
             data: c.clone(),
@@ -109,6 +121,24 @@ pub(super) fn own_pieces(held: &Part, ours: &[Piece<'_>]) -> Vec<Option<Option<u
 }
 
 impl Lay<'_> {
+    /// The held piece of a person that piece `n` of the file, which pairs with none, is a part of (rule 7): the box that
+    /// stands for the whole device, or the valve he made another one than the file's, whose solenoids stay with it.
+    fn stands_for(&self, n: usize) -> Option<usize> {
+        let theirs = &self.theirs[n];
+        only(&self.ours)
+            .filter(|k| self.persons(*k) && self.ours[*k].is_box() && !theirs.is_mark())
+            .or_else(|| {
+                (0..self.ours.len()).find(|k| {
+                    theirs.is_contact_kind(&ContactKind::Coil)
+                        && self.persons(*k)
+                        && self.ours[*k].is_contact_kind(&ContactKind::Valve)
+                        && self.pair[*k].is_some_and(|m| {
+                            !same_item(&self.ours[*k].entry.fndef, &self.theirs[m].entry.fndef)
+                        })
+                })
+            })
+    }
+
     fn persons(&self, k: usize) -> bool {
         self.own[k].is_none()
     }
@@ -464,7 +494,7 @@ impl Lay<'_> {
         }
 
         // Rule 7: the pieces of the file that no held one is.
-        let mut boxed: Vec<LaidPiece> = Vec::new();
+        let mut boxed: BTreeMap<usize, Vec<LaidPiece>> = BTreeMap::new();
         for n in 0..self.theirs.len() {
             if self.pair.contains(&Some(n)) {
                 continue;
@@ -477,8 +507,8 @@ impl Lay<'_> {
                 continue;
             }
             // A box that lists no pin has every pin of the part: a piece beside it would share its own.
-            if every.is_some() && !theirs.is_mark() {
-                boxed.push(theirs.laid());
+            if let Some(k) = every.filter(|_| !theirs.is_mark()) {
+                boxed.entry(k).or_default().push(theirs.laid());
                 continue;
             }
             if let Some((k, pins)) = self.held_by(n, &fate, None) {
@@ -489,6 +519,10 @@ impl Lay<'_> {
                         piece: self.ours[k].laid(),
                     });
                 }
+                continue;
+            }
+            if let Some(k) = self.stands_for(n) {
+                boxed.entry(k).or_default().push(theirs.laid());
                 continue;
             }
             let mut entry = theirs.entry.clone();
@@ -508,14 +542,13 @@ impl Lay<'_> {
             place_of[n] = Some(template.len());
             template.push(entry);
         }
-        if let Some(k) = every
-            && !boxed.is_empty()
-        {
+        for (k, mut boxed) in boxed {
             let piece = self.ours[k].laid();
-            match lines
-                .iter_mut()
-                .find(|l| matches!(l, LayLine::ReadAs { piece: p, .. } if *p == piece))
-            {
+            let pair = self.pair[k].map(|n| self.theirs[n].laid());
+            match lines.iter_mut().find(|l| {
+                matches!(l, LayLine::ReadAs { piece: p, theirs }
+                    if *p == piece || pair.is_some() && theirs.first() == pair.as_ref())
+            }) {
                 Some(LayLine::ReadAs { theirs, .. }) => theirs.append(&mut boxed),
                 _ => lines.push(LayLine::ReadAs { piece, theirs: boxed }),
             }
