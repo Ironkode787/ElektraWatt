@@ -1048,6 +1048,50 @@ fn a_copy_that_stays_whole_for_a_pin_in_use_says_so_in_what_was_read() {
     }
 }
 
+/// A pin of a file that no piece has goes by the × beside it (doc 14 §5.2.3 rule 7), the window's `part.pin`; a pin of
+/// a piece is still its row's.
+#[test]
+fn a_waiting_pin_is_taken_away_and_stays_out() {
+    let tmp = Tmp::new("parts-waiting-pin");
+    let mut s = project(&tmp);
+    let read = |s: &mut ShellModel| {
+        let wires: String = ["BN", "BK", "BU", "WH"]
+            .map(|n| format!(r#"<functiontemplate connectionDesignation="{n}" functiondefinition="1302.1.1"/>"#))
+            .concat();
+        let path = tmp.0.join("sensor.xml");
+        std::fs::write(
+            &path,
+            format!(
+                r#"<partsmanagement><part P_ARTICLE_PARTNR="WALK-SN" P_ARTICLE_MANUFACTURER="Walk"><functiontemplate functiondefinition="603.99.1"/>{wires}</part></partsmanagement>"#
+            ),
+        )
+        .unwrap();
+        done(s, "parts.import", json!({"path": path.to_string_lossy()}));
+        s.wait_jobs();
+        s.dispatch("parts.save", &json!({}))
+    };
+    assert_eq!(read(&mut s), Outcome::Done);
+    done(&mut s, "parts.open", json!({"part": "WALK-SN"}));
+    done(&mut s, "parts.row", json!({"table": "pieces"}));
+    field(&mut s, "pieces[1].what", "ew.fn.proximity-sensor-pnp");
+    done(&mut s, "parts.save", json!({}));
+    assert_eq!(sheet(&s).waiting_pins(), ["WH"]);
+    let pin = |s: &ShellModel, name: &str| sheet(s).pins.iter().find(|p| p.name == name).map(|p| p.idx);
+    let (wh, bn) = (pin(&s, "WH").unwrap(), pin(&s, "BN").unwrap());
+    assert!(matches!(
+        s.dispatch("part.pin", &json!({"remove": bn})),
+        Outcome::Failed { .. }
+    ));
+    done(&mut s, "part.pin", json!({"remove": wh}));
+    done(&mut s, "parts.save", json!({}));
+    assert_eq!(pin(&s, "WH"), None);
+    // The file read again leaves it out.
+    let _ = read(&mut s);
+    done(&mut s, "parts.open", json!({"part": "WALK-SN"}));
+    assert_eq!(pin(&s, "WH"), None);
+    s.shutdown();
+}
+
 /// The sheet of a part of My parts is My parts' own (doc 14 §5.2.3), where the open project holds an older copy: a Save
 /// after a file taken into My parts alone keeps what the file brought, and a Save after a contact taken out, which the
 /// project keeps for the wire on it, does not bring the contact back.

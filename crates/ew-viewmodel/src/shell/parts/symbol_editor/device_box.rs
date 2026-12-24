@@ -208,7 +208,12 @@ impl Area<State> {
                             .iter()
                             .any(|x| x.idx == i && !draft.given_by_form(&x.name))
                     }));
-            if !of_symbol && ((names && !own) || !draft.places_pins()) {
+            // A pin no piece has is taken away here (the × beside it): no cell of a piece names it.
+            let waits = index("remove").is_some_and(|i| {
+                let waiting = draft.waiting_pins();
+                (draft.pins.iter()).any(|x| x.idx == i && waiting.contains(&x.name))
+            });
+            if !of_symbol && !waits && ((names && !own) || !draft.places_pins()) {
                 return Outcome::Failed {
                     message: from_words(from),
                 };
