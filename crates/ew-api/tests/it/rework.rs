@@ -1271,11 +1271,30 @@ fn a_text_broken_between_two_words_keeps_its_space() {
         let tubes = q.get::<ew_derive::TubeRows>(());
         tubes.first().expect("a tube").id
     };
-    let end = if at_a { "overrides.end_a" } else { "overrides.end_b" };
+    let end = if at_a {
+        "overrides.end_a"
+    } else {
+        "overrides.end_b"
+    };
     for (kind, target, path, value) in [
-        ("connection", wire.to_string(), end, json!({"marker": {"text": "Conveyor drive"}})),
-        ("connection", tube.to_string(), "number", json!({"frozen": "Clamp 2 open"})),
-        ("device", lamp.to_string(), "function_text", json!({"en": "Conveyor belt runs now"})),
+        (
+            "connection",
+            wire.to_string(),
+            end,
+            json!({"marker": {"text": "Conveyor drive"}}),
+        ),
+        (
+            "connection",
+            tube.to_string(),
+            "number",
+            json!({"frozen": "Clamp 2 open"}),
+        ),
+        (
+            "device",
+            lamp.to_string(),
+            "function_text",
+            json!({"en": "Conveyor belt runs now"}),
+        ),
     ] {
         let edit = json!({"kind": kind, "targets": [target], "path": path, "value": value});
         common::run_cmd(&mut s, "fields.set", edit);
@@ -1284,14 +1303,22 @@ fn a_text_broken_between_two_words_keeps_its_space() {
     let list = s.rework_csv(&rework);
     let q = s.query();
     let labels = q.get::<ew_derive::LabelRows>(());
-    for (text, lines) in [("Conveyor drive", 2), ("Clamp 2 open", 1), ("Conveyor belt runs now", 2)] {
+    for (text, lines) in [
+        ("Conveyor drive", 2),
+        ("Clamp 2 open", 1),
+        ("Conveyor belt runs now", 2),
+    ] {
         let label = (labels.iter()).find(|l| l.lines.concat().replace(' ', "") == text.replace(' ', ""));
         let label = label.unwrap_or_else(|| panic!("no label of {text}"));
         assert_eq!(label.lines.join(" "), text, "{:?}", label.set);
         assert!(label.fits && label.lines.len() == lines, "{label:?}");
         assert_eq!(label.said, [text], "{:?}", label.set);
         // The plate is new: the list prints its lines.
-        let printed = if label.set == ew_derive::LabelSet::Plates { label.lines.join(" / ") } else { text.to_owned() };
+        let printed = if label.set == ew_derive::LabelSet::Plates {
+            label.lines.join(" / ")
+        } else {
+            text.to_owned()
+        };
         assert!(list.contains(&printed), "{printed}: {list}");
     }
 }

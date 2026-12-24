@@ -282,7 +282,11 @@ fn a_duct_and_a_rail_take_the_size_of_their_new_part() {
         done(s, "parts.save", json!({"use": true}));
         s.toast().map(|t| t.text.clone()).unwrap_or_default()
     };
-    let size = [("part_number", "OWN-DUCT"), ("mech.width", "60"), ("mech.height", "80")];
+    let size = [
+        ("part_number", "OWN-DUCT"),
+        ("mech.width", "60"),
+        ("mech.height", "80"),
+    ];
     let toast = own(&mut s, "EW-GEN-DUCT-1", &size);
     assert_eq!(sizes(&s), ["Ts35x7_5", "Ts35x7_5", "60 × 80"]);
     assert!(toast.ends_with("took the size of the new part: 1."), "{toast}");
@@ -296,17 +300,29 @@ fn a_duct_and_a_rail_take_the_size_of_their_new_part() {
     // The Part row gives the duct the starter part again.
     let duct = s.panel_tables().expect("the plate").carriers[2].id.to_string();
     done(&mut s, "select.set", json!({"ids": [duct]}));
-    done(&mut s, "props.set", json!({"row": "carrier/derived.part", "value": "EW-GEN-DUCT-1"}));
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "carrier/derived.part", "value": "EW-GEN-DUCT-1"}),
+    );
     assert_eq!(sizes(&s)[2], "40 × 60");
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
     assert!(toast.ends_with("took the size of the new part: 1."), "{toast}");
     // A width set by hand stays on another part of the same size.
-    done(&mut s, "props.set", json!({"row": "carrier/derived.width", "value": "45"}));
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "carrier/derived.width", "value": "45"}),
+    );
     own(&mut s, "EW-GEN-DUCT-1", &[("part_number", "OWN-DUCT-2")]);
     assert_eq!(sizes(&s)[2], "45 × 60");
     // The part it has, made wider.
     done(&mut s, "parts.open", json!({"part": "OWN-DUCT-2"}));
-    done(&mut s, "parts.field", json!({"field": "mech.width", "value": "80"}));
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "mech.width", "value": "80"}),
+    );
     done(&mut s, "parts.save", json!({}));
     done(&mut s, "parts.back", json!({}));
     assert_eq!(sizes(&s)[2], "80 × 60");
