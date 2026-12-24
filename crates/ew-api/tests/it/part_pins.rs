@@ -748,7 +748,7 @@ fn r20_a_refused_voltage_stays_on_the_sheet_until_it_is_mended() {
 }
 
 /// A pin that leaves the sheet takes the refusal of its voltage with it, whether its row, its piece or its cell of a piece
-/// goes: Save would refuse the part for a cell nobody can mend.
+/// goes: Save would refuse the part for a cell nobody can mend. A pin named anew in its piece keeps it, by its new name.
 #[test]
 fn r20_a_refusal_leaves_with_its_pin() {
     let tmp = ew_testdir::Tmp::new("part-pins-gives-gone");
@@ -758,6 +758,11 @@ fn r20_a_refusal_leaves_with_its_pin() {
     let mut piece = contactor(&s, "SRC-2", true);
     let out = piece.pins.iter().find(|p| p.name == "2/T1").expect("the pin").idx;
     refusal(piece.type_pin(out, None, Some("m"), Some("5 V DC")));
+    let mut renamed = piece.clone();
+    set(&s, &mut renamed, "pieces[1].pins[1]", "T1.1");
+    let said = renamed.message(&ew_api::part_box::gives_field(out));
+    let said = said.expect("it stays refused").text.english();
+    assert!(said.starts_with("T1.1 carries M"), "by its name now: {said}");
     let mut cell = piece.clone();
     assert!(boxed.remove_pin(1), "the row");
     assert!(piece.remove_piece(1), "the piece");

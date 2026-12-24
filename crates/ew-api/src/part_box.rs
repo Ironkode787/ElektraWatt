@@ -672,7 +672,7 @@ impl PartSheet {
     /// # Errors
     ///
     /// That a return gives a voltage, or that a DC conductor gives AC or an AC one DC, in words.
-    fn check_gives(&self, pin: &PinRow) -> Result<(), DraftMessage> {
+    pub(crate) fn check_gives(&self, pin: &PinRow) -> Result<(), DraftMessage> {
         use PotentialType::{L, L1, L2, L3, LMinus, LPlus, M, N};
         let refuse = |text| Err(crate::part_editor::said("pins", text));
         let gives = read_gives(&pin.gives).map_err(|why| crate::part_editor::said("pins", why))?;

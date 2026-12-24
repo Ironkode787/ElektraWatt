@@ -325,14 +325,19 @@ static ON_DEMAND: [(Group, Holds); 2] = [
 impl PartSheet {
     /// The pins' table of Connections follows the pins (doc 07 §5.4): one row per pin in the pins' order, named by it; a
     /// pin's row keeps its texts, a pin removed sets its row aside, a new pin takes the row set aside under its name,
-    /// else a row empty but for its name. The names of the pins that got an empty row. What a voltage was refused with
-    /// goes with its pin: Save would refuse the part for a cell that is gone.
+    /// else a row empty but for its name. The names of the pins that got an empty row. A refused
+    /// voltage is judged again: its message goes with its pin, and names a pin renamed by its new name.
     pub(crate) fn pins_to_table(&mut self) -> Vec<String> {
-        let typed: Vec<String> = (self.pins.iter().filter(|p| !p.gives.is_empty()))
-            .map(|p| crate::part_box::gives_field(p.idx))
+        let refused: Vec<_> = (self.pins.iter())
+            .filter(|p| self.message(&crate::part_box::gives_field(p.idx)).is_some())
+            .cloned()
             .collect();
-        self.messages
-            .retain(|m| !m.field.starts_with("pins[") || typed.contains(&m.field));
+        self.messages.retain(|m| !m.field.starts_with("pins["));
+        for pin in refused {
+            let field = crate::part_box::gives_field(pin.idx);
+            let why = self.check_gives(&pin).err().map(|m| said(&field, m.text));
+            self.set_message(&field, why);
+        }
         let held: Vec<u16> = self.original.cp_pattern.iter().map(|c| c.idx).collect();
         let pins = &self.pins;
         let Some(t) = self.tables.iter_mut().find(|t| t.key.is_some()) else {
