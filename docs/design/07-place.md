@@ -187,9 +187,8 @@ right (doc 16a §6.10).
 row is added by the link under the table and removed by its row's button; a cell is a field, an empty one that a
 feature needs has the dashed frame, and the table's one message line stands under it.
 
-**On the schematic** asks how the part is drawn, in a person's words, and holds what the function template and the
-contact data are in the record. **A pin is named here, once,** where the part is drawn; Connection points lists the
-same pins after it.
+**On the schematic** asks how the part is drawn, in a person's words, and holds what the function template is in the
+record. **A pin is named here, once,** where the part is drawn; Connection points lists the same pins after it.
 
 - *Drawn as pieces.* A table **Drawn as**: What it is, Pins, Symbol. The first row is the piece the device's tag
   stands at.
@@ -211,9 +210,9 @@ same pins after it.
   - **Symbol** shows the symbol that draws the piece and takes another (§5.6).
 
   The picture beside the sheet draws the pieces with their pins' names, the piece whose row has the focus in the
-  accent colour. From a row the place writes the part's pins, the template entry and, for a contact, its contact
-  data: no one types a function, a key or a template. A piece whose pins are not named yet is drawn with the
-  standard's numbers and has no clamps: the table's line names the lists and the checks that need them. A device of
+  accent colour. From a row the place writes the part's pins and the template entry, which is all that
+  says a part's contacts (§2.5): no one types a function, a key or a template. A piece whose pins are not named yet is
+  drawn with the standard's numbers and has no clamps: the table's line names the lists and the checks that need them. A device of
   it is drawn and wired the same way, and so is every reading of the part ([14](14-eplan-dxf-step.md) §5.2.3 rule 1).
 - *Drawn as a box.* A table of its pins, a row each: Name, Carries, Gives (the voltage an output gives, which makes the
   pin a source's output: [08 §14.6](08-supply-potentials.md#146-voltage-type-and-the-coil-check) rule 1; a part
@@ -397,6 +396,39 @@ Two more ways start a part, and both end on the same sheet:
 - **A part like it.** Another like it on an open part, or the card A part like it… and a row of the list: the new part
   opens with everything the other has but its numbers, "New, not saved".
 - **What the maker gives.** A table, an EPLAN parts file, an outline drawing for the open part (§3.6, §5.9).
+
+**The description of a part made from another.** *What is a part's description in a language nobody wrote it in?* **The
+words he typed for the part, in whichever language: never the words of the part it was made from.** A new part opens
+with the other's description, in every language it has. Left as it is, it stays whole. Once he types another, his is the
+part's one text, as a part from an empty sheet has it, and prints in every language.
+
+- **Reading has its one function,** and it stays: `MlText::text_in(L)` (the one text; else L's, else English, else the
+  first language), which every list, the sheet and the list of parts ask.
+- **Writing gets one:** `described(held, new, written)` in `ew-api` (`part_editor.rs`), asked by `draft_part` (every
+  Save of a sheet, one part or several) with the text typed, and by `row_part` with a table row's description columns;
+  their own two ways of writing a language go. Nothing written gives `held`. On a new part (`PartSheet::new`) what is
+  written is all there is: a sheet's text without a language, a column's under its own. On a saved part of his it is
+  written over the language shown or named and the others stay, for he, his table or a maker's file wrote them; but
+  one that is word for word a starter part's in that language goes. He never wrote that one: it was left by a copy
+  saved before its description was typed, or by an earlier version of the program.
+- **What follows.** A starter part is unchanged. A part of his with a starter's words in the other language keeps them
+  when it is opened and at a Save that leaves the description alone (the part does not say whether he wants them); the
+  Save at which he types a description takes them out, and in a project in that language the sheet shows them for him to
+  type over. Who gives a part a starter's very words in one language and rewrites the other has the new words in both,
+  until he gives the language again (a table's Description column of that language).
+
+| What a person does, in a project in English | The order list of a project in Dutch prints |
+|---|---|
+| Another like it or Make my own from it on a starter part, a description typed, saved, placed | the words he typed |
+| the same, saved with the starter's description; then a description typed and saved | the words he typed |
+| the same, the description never typed | the starter's Dutch words, as the starter part itself |
+| Another like it on a part of his with both languages from a table, a description typed | the words he typed |
+| a table row with Like and one Description column | the row's words |
+| a table row with Like and a Description column for Dutch alone | the row's Dutch words, and the project in English prints them too |
+| a table row with Like, no description | the Dutch words of the part it is like |
+| a description corrected on a part of his with both languages from a table or a maker's file | the Dutch words it had |
+| a part from an empty sheet; a starter part, untouched | the words he typed; the starter's Dutch words |
+| an older project or My parts with the starter's Dutch on a part of his: opened; then a description typed and saved | the starter's words; the words he typed |
 
 A new part needs a maker and a part number to be saved and nothing more. It is saved to My parts (§3.1), and the open
 project takes it at the same Save, in one undo step (the toast says "in the project and in My parts"); with no project

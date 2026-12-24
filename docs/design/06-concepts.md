@@ -358,7 +358,7 @@ protection switch) the scene derives a contact image:
 ```toml
 [contact_image]
 placement   = "in-path"            # below the main symbol in its column; or "on-component" | "none"
-show_unused = true                 # free contacts of the part's contact data (FR-PRT-009)
+show_unused = true                 # free contacts of the part's pieces (FR-PRT-009)
 row         = "{glyph} {designations} {xref}"   # "13-14 /105.3"
 ```
 

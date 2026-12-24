@@ -118,13 +118,13 @@ contactors, breakers, switches and lamps, a motor, a power supply, terminals, ca
 of a pneumatic page (valves, valve terminals, cylinders, air preparation, tubes and fittings) and of a panel layout
 (an enclosure, a rail, a duct). The test that writes the directory is the list; this paragraph names no part, so it
 cannot fall behind. Each carries its template
-functions on starter FnDefs, its CP pattern, contact data and the technical data the starter symbols print, and no
+functions on starter FnDefs, its CP pattern and the technical data the starter symbols print, and no
 order or catalogue data; its description is in English and Dutch, as every starter symbol's name is but the junction dot's and bevel's (their seals belong to a derivation
 profile), so a Dutch
 project's lists and the symbol browser in Dutch read in Dutch; item IDs are `v5(library, "<kind>:<key>")`. The directory is written by a test
 (`crates/ew-library/tests/starter_parts.rs`) with the library writer and compiled in, so every session holds it with
 or without configured tiers; a directory library of the same ID replaces the compiled-in copy. The relay and the
-contactor template their coil only and list their contacts as contact data.
+contactor are drawn as their coil and each of their contacts.
 
 ### 2.2 Library directory and index
 
@@ -294,8 +294,8 @@ sets it (lowest number wins):
   ([08](08-connections-terminals-cables.md) §6.1). `function_cps` and the importers apply the rule now; a typed
   template marker on `Function`, tied to the `v5(device, template_index)` ID rule of ADR-0004 amendment 2, is a later
   format decision.
-- **Contacts.** FnDefs default to IEC 60947-style function digits (13-14 NO, 21-22 NC, A1-A2 coil). A part's contact
-  data (FR-PRT-009) overrides them and feeds contact images (FR-XRF-017).
+- **Contacts.** FnDefs default to IEC 60947-style function digits (13-14 NO, 21-22 NC, A1-A2 coil). A part's pins
+  override them, and its contacts are its pieces (§2.5, FR-PRT-009).
 - **Fluid ports** use the ISO 5599-3 port numbers 1/2/3/4/5/12/14/82/84 as designation and `port_role`
   (FR-FLU-001). ISO 5599-3 is withdrawn; [plc-bus-fluid](../research/plc-bus-fluid.md) cites ISO 11727 as the
   current source, edition unverified.
@@ -335,7 +335,7 @@ of it (technical data). Three words, and the window keeps to them:
 - a **symbol** is how a part, or one piece of it, is drawn on a schematic page.
 
 A device is of a part; the part says what the device is and has; a symbol draws it. The record's own words
-(function template, function definition, contact data, part copy, fork, black box) are the model's and the file's,
+(function template, function definition, part copy, fork, black box) are the model's and the file's,
 and no surface a panel builder works on shows them: a part is **drawn as** pieces or as a box, each with **its
 pins**, and it **lives** in My parts, in a library, or only in a project (§3.1).
 
@@ -346,7 +346,7 @@ of `crates/ew-schema/src/library/part.rs` and the sections of `part_sections.rs`
 normalised form (§4.3); the description is a noun phrase, never ratings (FR-DEV-010); quantities in the order unit
 are `Dec3` (FR-PRT-026); each section of `sections` is owned by its area (FR-PRT-010). The members stand in this
 order, `meta, kind, manufacturer, part_number, type_designation, order_number, gtin, description, category,
-tech_data, free_props, unit, cp_pattern, function_template, contacts, mech, sections, accessories, alternatives,
+tech_data, free_props, unit, cp_pattern, function_template, mech, sections, accessories, alternatives,
 configured, variants, macros, box`, then `extra`, and the order is fixed: a copy's `sha256` is taken over the item's
 compact JSON in member order, so a later re-ordering would re-hash every existing copy. A member that is added is
 optional and absent by default, so a copy without it hashes as before.
@@ -435,8 +435,8 @@ A cable part carries what the features read: its cores, each with its own cross-
 **What a part is drawn as.** On a schematic a part is drawn as **pieces** or as **a box**.
 
 - *Pieces.* A contactor is a coil and its contacts; a circuit breaker is its poles; a pushbutton is a contact. Each
-  piece is one entry of `function_template` (a function definition and the pins of `cp_pattern` it takes) and, for
-  a contact, one entry of `contacts`; the first piece is the main one, at which the device's tag stands. A person
+  piece is one entry of `function_template` (a function definition and the pins of `cp_pattern` it takes); the first
+  piece is the main one, at which the device's tag stands. A person
   gives a piece as what it is, in his words, and its pins by name, a cell for each pin its function has (§5.4); the
   program takes the starter's function definition for that kind of piece, so that the standard's symbols draw it,
   and makes one of the person's own only where none fits. A main pole and an auxiliary contact are the same kind of
@@ -465,6 +465,37 @@ A cable part carries what the features read: its cores, each with its own cross-
   names (an optional reference): its connection points name the interface and port they draw (`SymbolCp.interface`,
   `SymbolCp.port_label`) and its address texts the interface they print (`TextSlot.interface`); the embed closure of
   a part includes it.
+
+**The contacts of a part are its pieces.** *What contacts does this part have?* Its pieces say it, a contact each,
+and nothing beside them does: a part stores no list of contacts. A list beside the pieces is a second answer that no
+sheet shows and no Save corrects: a contactor made from a starter's, a contact added on its sheet, would still count
+the starter's contacts in the check.
+
+- **One function answers it:** `ew_derive::part_contacts(q, part)`, the contact kind (NO, NC, changeover) of the
+  function definition of each entry of `function_template`, in their order; a coil, a pole or a box is none. EW-CORE-045
+  asks it, and whatever later counts a part's contacts does (the unused contacts of a contact image). The sheet's pieces,
+  the picture and the contacts a device offers to place are made from the same entries.
+- **What goes:** the member `Part.contacts` with `ContactData`; the first half of `part_contacts`; its four declared
+  fields, their reader and the feature "Contact image" under Ready for, which promised what nothing read from it (a
+  contact image's rows are the device's own functions); its lines in `part_lay`'s `follow_names`; the `contacts` of the
+  ten starter parts that had one, each the same as its pieces, so none changes its version and no update is offered.
+- **What an older file holds.** Every reader of a stored part (a project's copies, both sides of a merge, a pasted
+  fragment, a library's items) drops `contacts` before it types the part, by one function of `ew-format` beside
+  `rehash_migrated_copy`, and a copy's `sha256` becomes the hash of what is left. The project opens without a finding for
+  it and unmarked, and its next save that writes an edit writes the part without it; My parts is written so with its
+  next Save, and the library index is made anew once. It does not stay as an unknown member: About would show it under
+  Also stored.
+
+| What a person does | Check project says |
+|---|---|
+| Another like it on a starter contactor (4 NO), one NO and one NC added on the sheet, placed, all contacts drawn | nothing |
+| the same through Make my own from it, or a table row with Like whose part then gets the two on its sheet | nothing |
+| the same part, and one NO more drawn than its pieces | EW-CORE-045 with the part's 5 NO, 1 NC |
+| Another like it, one of the four contacts taken off the sheet, four drawn | EW-CORE-045 with 3 NO |
+| the contactor made from an empty sheet with the same pieces | the same as the copied one, in every row above |
+| a starter contactor or relay, untouched | what it said before |
+| an older project with such a contactor of his own opened, nothing saved | no false EW-CORE-045, and no finding on its copy |
+| an older My parts folder opened, that contactor placed in a new project | the same; its sheet shows nothing under Also stored |
 
 **Confidence and where a datum came from.** `ItemMeta.sources` lists where each section came from (a data sheet, a
 parts file's hash, a table, typed by hand) and `ItemMeta.confidence` marks a section `verified`, `unverified` or
