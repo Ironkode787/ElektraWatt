@@ -412,3 +412,58 @@ Plugs and sockets reuse the terminal model: the plug plays the strip's role, its
 male or female ends, and plug diagrams use the same row source (FR-TRM-023, FR-REP-024). The 7/8" socket of -106W1
 is the example at 1.0. The PROFIBUS connector -3X1 is not a plug in this sense: it is a bus connector with
 a port function, In entry A1/B1 and Out entry A2/B2 ([10](10-plc-and-bus.md) §2.7).
+
+### 6.11 A terminal changes its strip
+
+**A terminal's strip can be changed as its number can: by one command, whichever way a person asks for it.** Before, a
+pasted terminal always came on a new strip, a placed one could not leave its strip, and `-X1021:4` typed as the Tag of a
+terminal of -X1022 was kept as a tag of its own: the page printed one name and Properties another.
+
+**The one function:** `move_to_strip(terminals, strip, before, designations)`, the body of `terminal.move`
+(`MoveTerminals`, terminal.rs), which gets the parameters `strip` (absent: their own, as now) and `designations`
+(absent: by the rule below). It says what goes with a terminal that comes to another strip:
+
+- **Its number** stays where the strip does not have it. When one of the numbers moved is taken, all of them count on
+  from the strip's highest number, as Add terminal does, so a block of three reads 4, 5, 6. A number typed is
+  that number, and refused in words when it is taken (§6.8). The numbers of a block's levels follow the same rule.
+- **Its place** is before the terminal named, else at the end; it takes the group of that place and the structure of
+  the strip. The new strip pushes what stands after it on its rail, as after an insert.
+- **Its part, wires, cores, texts and symbols** stay as they are. A bridge between moved terminals comes along under a
+  free group number of the strip. A bridge to a terminal that stays is refused by its name: remove it, or move both.
+- **Refused in words** too: a wired terminal that only its strip's segment draws (its wires would lose their point: draw
+  it as a terminal first).
+- **The strip left behind** keeps its tag and its accessories. When it has no terminal, segment, part or place in the
+  cabinet any more, it goes in the same step, and the toast says so. **A strip's tag follows its page** as before: moving
+  its first terminal away may change it, and the toast names the old and the new tag.
+
+| Who asks | Becomes |
+|---|---|
+| Properties ▸ Terminal strip, read-only without a reason | a list of the project's strips and New strip, for one or many terminals: `terminal.move` |
+| Properties ▸ Tag of a terminal (kept `tag.frozen`) | read as strip and number: `-X1021:4` moves it there as 4, `-X1022:7` sets its number; anything else is refused: "A terminal is named by its strip and its number." |
+| A terminal's menu, on the page and in Terminal strips | Move to strip… ("Naar andere strook…"), the same list, for the terminals selected |
+| `strip.move` (Alt+Up, Alt+Down) in Terminal strips | stays within the strip; after Move to strip… it puts the terminal in its place |
+| `edit.paste`, a new strip always | takes `strips`, for a strip of the fragment the strip to go on with; the copies then come to it by the same function, and no new strip is left |
+
+**What a paste proposes.** A copy pasted on a page that draws a terminal of the strip it was copied from goes on with
+that strip; on any other page it takes a new one, whose tag is that page's. The line at the pointer says which ("goes
+on as -X1021:4, 5, 6 · S: new strip"), and `S` changes it before the click. A copied segment always makes a new strip,
+a cut and its paste stay a move (doc 06 §3.6), and Copy pages… is untouched. A script that names no `strips` pastes as
+before.
+
+**An older project.** `DeviceTag` reads a terminal's strip and number before a typed tag, so a tag typed on one no longer
+prints: the lists then say what the page says. `fields.set` of `tag.frozen` on a terminal is refused with the sentence
+above.
+
+**Left out:** dragging a row to another strip, joining two whole strips by name (select all its terminals and move
+them), and a part changed to suit the new strip.
+
+| What a person does | The window says |
+|---|---|
+| Copy -X1021:1 to 3 with their sensor, paste on the same page | -X1021:4, 5 and 6, on the page and in the terminal diagram |
+| The same with `S` before the click; or on page 103 | a new strip -X1022; a new strip of page 103 |
+| Select -X1022:1 to 3, Terminal strip ▸ -X1021 | 4, 5 and 6; -X1022 is gone, and the toast says so; one Undo brings it back |
+| Type `-X1021:4` as the Tag of -X1022:1, 4 being free; then being taken | it is -X1021:4 everywhere; refused, naming the terminal that has it |
+| Move 2 of a bridge over 1 to 3 | refused, naming the bridge |
+| Move a terminal with a part he made himself, wired and with a cable's core | part, wires and core stay; the cable list prints the new name |
+| Move -X1022:1 to -X1021, then Alt+Up twice in Terminal strips | it stands before 2, still named 4 |
+| Open an older project with a tag typed on a terminal | page, Properties and lists print its strip and number |
