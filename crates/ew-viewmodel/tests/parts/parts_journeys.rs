@@ -11,7 +11,7 @@ use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use ew_viewmodel::ew_api::library::LibraryTiers;
 use ew_viewmodel::ew_api::part_fields::Feature;
 use ew_viewmodel::shell::parts_place_state::Asking;
-use ew_viewmodel::shell::{Mode, ShellModel};
+use ew_viewmodel::shell::{ConfirmAnswer, Mode, ShellModel};
 use serde_json::json;
 
 /// A shell in the window's mode on a new project from the built-in template with a schematic page 101, the person's
@@ -865,6 +865,96 @@ fn back_with_changes_not_saved_asks_save_discard_or_stay() {
     done(&mut s, "parts.back", json!({ "save": true }));
     assert!(s.parts_place().is_none(), "saved, and back on the page");
     saved(&mut s, "SW-6");
+}
+
+/// Whatever takes the place of the open part or of an import's set asks what Back asks: Stay leaves what was typed and
+/// mapped, Discard goes on. Another row of the list and New part… dropped the part, and a second import the set with its
+/// mapping, without a word; New part… over a set showed nothing.
+#[test]
+fn whatever_takes_the_place_of_the_unsaved_in_parts_asks_first() {
+    let tmp = Tmp::new("journey-ways-in");
+    let mut s = project(&tmp);
+    let asks = |s: &ShellModel| {
+        matches!(
+            s.dialog(),
+            Some(ew_viewmodel::shell::Dialog::Parts(
+                PartsDialog::ConfirmLeavePart { .. }
+            ))
+        )
+    };
+    let file = |name: &str| {
+        let path = tmp.0.join(name);
+        std::fs::write(&path, "Nummer;Omschrijving\nOWN-1;Relay\n").expect("the table");
+        json!({ "path": path.to_string_lossy() })
+    };
+    let (first, second) = (file("first.csv"), file("second.csv"));
+    for number in ["SW-7", "SW-8"] {
+        done(&mut s, "parts.new", json!({"start": "device"}));
+        fill(&mut s, &[("manufacturer", "Example"), ("part_number", number)]);
+        done(&mut s, "parts.save", json!({}));
+    }
+    let typed = |s: &ShellModel| {
+        let open = s.parts_place()?.sheet.as_ref()?;
+        Some(open.sheet.text("description").to_owned())
+    };
+    let ways = [
+        ("parts.open", json!({"part": "SW-8"})),
+        ("parts.open", json!({"part": "SW-8", "add": true})),
+        ("parts.new", json!({})),
+        ("parts.new", json!({"start": "terminal"})),
+        ("parts.new", json!({"like": true})),
+        ("parts.import", first.clone()),
+    ];
+    for (action, params) in ways {
+        let way = format!("{action} {params}");
+        done(&mut s, "parts.open", json!({"part": "SW-7"}));
+        fill(&mut s, &[("description", "Typed")]);
+        done(&mut s, "parts.open", json!({"part": "SW-7"}));
+        assert_eq!(typed(&s).as_deref(), Some("Typed"), "its own row leaves it open");
+        done(&mut s, action, params);
+        assert!(asks(&s), "{way}");
+        s.answer_confirm(ConfirmAnswer::Cancel);
+        assert_eq!(typed(&s).as_deref(), Some("Typed"), "{way}: Stay keeps it");
+        done(&mut s, "parts.discard", json!({}));
+        fill(&mut s, &[("description", "Typed")]);
+    }
+    done(&mut s, "parts.discard", json!({}));
+    let set = |s: &ShellModel| Some(s.parts_place()?.set.as_deref()?.file.clone());
+    for (action, params) in [("parts.import", second), ("parts.new", json!({}))] {
+        done(&mut s, "parts.import", first.clone());
+        done(
+            &mut s,
+            "parts.map",
+            json!({"column": "Omschrijving", "member": "type_designation"}),
+        );
+        let mapped = s.parts_place().and_then(|p| p.set.clone());
+        done(&mut s, action, params);
+        assert!(asks(&s), "{action} over a set");
+        s.answer_confirm(ConfirmAnswer::Cancel);
+        let still = s.parts_place().and_then(|p| p.set.clone());
+        assert!(
+            still.is_some() && still == mapped,
+            "{action}: Stay keeps the set and its map"
+        );
+        s.dispatch(
+            action,
+            &if action == "parts.new" {
+                json!({})
+            } else {
+                file("second.csv")
+            },
+        );
+        s.answer_confirm(ConfirmAnswer::Discard);
+        assert_ne!(set(&s).as_deref(), Some("first.csv"), "{action} goes on");
+        if action == "parts.new" {
+            let asked = s.parts_place().and_then(|p| p.asking);
+            assert!(asked.is_some(), "What is it? shows");
+        } else {
+            assert_eq!(set(&s).as_deref(), Some("second.csv"));
+            done(&mut s, "parts.discard", json!({}));
+        }
+    }
+    s.shutdown();
 }
 
 /// A device made without network ports or a PLC section is given them later: the contents list offers the groups a

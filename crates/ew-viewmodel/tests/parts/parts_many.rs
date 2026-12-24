@@ -311,7 +311,7 @@ fn export_after_the_save_dialog_s_replace_writes_the_file() {
 
 /// Values typed into several parts and not saved are never dropped unasked (review finding 8 of lane 3): Export writes
 /// the parts as they are saved and says that what was typed is not in the file; New part… is refused until they are
-/// saved or dropped, and its `card` answer saves them (`apply`) or drops them (`cancel`) before the new part opens.
+/// saved or dropped.
 #[test]
 fn values_typed_into_several_parts_are_not_dropped_unasked() {
     let tmp = Tmp::new("parts-many-unsaved");
@@ -340,11 +340,8 @@ fn values_typed_into_several_parts_are_not_dropped_unasked() {
         refused(&mut s, "parts.new", json!({"start": "terminal"})),
         "reason-parts-unsaved"
     );
-    done(
-        &mut s,
-        "parts.new",
-        json!({"start": "terminal", "card": "cancel"}),
-    );
+    done(&mut s, "parts.discard", json!({}));
+    done(&mut s, "parts.new", json!({"start": "terminal"}));
     assert!(s.many_sheet().is_none());
     done(&mut s, "parts.discard", json!({}));
     let depth = |s: &mut ShellModel, part: &str| {
@@ -355,7 +352,8 @@ fn values_typed_into_several_parts_are_not_dropped_unasked() {
     assert_ne!(depth(&mut s, &a), "47");
     // Saved: the project's copies change with them in the same step, and the new part opens; both took the value.
     select(&mut s);
-    done(&mut s, "parts.new", json!({"start": "terminal", "card": "apply"}));
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.new", json!({"start": "terminal"}));
     assert!(s.many_sheet().is_none());
     done(&mut s, "parts.discard", json!({}));
     assert_eq!(depth(&mut s, &b), "47");

@@ -611,10 +611,7 @@ impl Area<State> {
                 Ok(None) => return failed(key!("error-bad-param"), &["part"]),
                 Err(out) => return out,
             };
-            return self.select_many(&part, flag(p, "range"));
-        }
-        if self.many_sheet().is_some_and(|m| m.changed) {
-            return Outcome::refused(key!("reason-parts-unsaved"));
+            return self.select_many(&part, flag(p, "range"), p);
         }
         if self.parts_session().is_none() {
             // No project and no place: the place over the libraries alone (one a closed project left goes).
@@ -655,6 +652,17 @@ impl Area<State> {
             },
             _ => None,
         };
+        // The part that is open with changes stays as it is typed; another is opened in its place after the question.
+        let stays = sheet.as_ref().is_some_and(|s| {
+            let open = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref());
+            open.is_some_and(|o| o.changed && o.sheet.copy == s.copy)
+        });
+        if sheet.is_some()
+            && !stays
+            && let Some(out) = self.parts_ask("parts.open", p, false)
+        {
+            return out;
+        }
         // The package dialog's Edit part… of a lack line leads away from it, as its Workshop stock… does.
         if sheet.is_some() {
             self.leave_for_parts();
@@ -673,7 +681,9 @@ impl Area<State> {
                     Err(e) => draft_refusal(e),
                 };
             }
-            self.open_sheet(sheet, None);
+            if !stays {
+                self.open_sheet(sheet, None);
+            }
             if let Some(open) = self.parts_place.as_deref_mut().and_then(|p| p.sheet.as_mut()) {
                 open.group = field.and_then(Group::of);
                 open.field = field;
@@ -741,43 +751,32 @@ impl Area<State> {
         Some(format!("{} {}", row.folio, row.title).trim().to_owned())
     }
 
-    /// Values typed into the sheet of several parts and not saved, before `action` opens another part: `card` `apply`
-    /// saves them first (where the project holds them their card then waits, and the action stops there), `cancel`
-    /// drops them; without it the window asks Save, Discard or Stay and a script is refused in words. `None` where
-    /// `action` goes on.
-    fn settle_many(&mut self, action: &'static str, p: &Map<String, Value>) -> Option<Outcome> {
-        let many = self.many_sheet().filter(|m| m.changed)?;
-        let numbers: Vec<String> = many.numbers().into_iter().map(|(n, _)| n).collect();
-        match string_param(p, "card") {
-            Err(e) => Some(e),
-            Ok(Some("apply")) => {
-                self.dialog = None;
-                let out = self.save_many(false);
-                // A Save that asks first stops here: its question is open.
-                let asks = matches!(self.dialog, Some(Dialog::Parts(PartsDialog::SavePart(_))));
-                (out != Outcome::Done || asks).then_some(out)
-            }
-            Ok(Some("cancel")) => {
-                self.dialog = None;
-                if let Some(place) = self.parts_place.as_deref_mut() {
-                    place.many = None;
-                }
-                None
-            }
-            Ok(Some(_)) => Some(failed(key!("error-bad-param"), &["card"])),
-            Ok(None) => Some(match self.mode {
-                crate::shell::Mode::Headless => Outcome::refused(key!("reason-parts-unsaved")),
-                crate::shell::Mode::Gui => self.open_dialog(Dialog::Parts(PartsDialog::ConfirmLeavePart {
-                    number: numbers.join(", "),
-                    set: false,
-                    next: Some(crate::shell::Pending {
-                        action,
-                        params: Value::Object(p.clone()),
-                        cancelled: None,
-                    }),
-                })),
-            }),
+    /// Before `action`, called with `p`, puts something else in place of the open part or parts, and with `set` in place
+    /// of all that Parts holds: asks about what [`Self::part_unsaved`] names, as a way out does (its answer then runs
+    /// `action` again, [`crate::shell::Whole::answer_confirm`]); a script is refused in words. `None` where `action`
+    /// goes on.
+    pub(super) fn parts_ask(
+        &mut self,
+        action: &'static str,
+        p: &Map<String, Value>,
+        set: bool,
+    ) -> Option<Outcome> {
+        let number = self.part_unsaved()?;
+        // The set of an import, and a part that waits under one made in passing, stay where a part opens over them.
+        if !set && self.parts_place.as_deref().and_then(unsaved).is_none() {
+            return None;
         }
+        Some(match self.mode {
+            crate::shell::Mode::Headless => Outcome::refused(key!("reason-parts-unsaved")),
+            crate::shell::Mode::Gui => self.ask_leave_part(
+                number,
+                crate::shell::Pending {
+                    action,
+                    params: Value::Object(p.clone()),
+                    cancelled: None,
+                },
+            ),
+        })
     }
 
     /// Whether a Save of the sheet that was done asks first, its question open over the sheet, or left a new part unsaved.
@@ -923,6 +922,12 @@ impl Area<State> {
         }
         let last_scope = (self.settings.symbols_scope.as_deref())
             .and_then(|w| PartScope::ALL.into_iter().find(|s| s.word() == w));
+        if scope == Some(PartScope::Import)
+            && self.import_set().is_some()
+            && let Some(out) = self.parts_ask("parts.find", p, false)
+        {
+            return out;
+        }
         let Some(place) = self.parts_place.as_deref_mut() else {
             return Outcome::refused(key!("reason-no-parts-place"));
         };
@@ -938,16 +943,13 @@ impl Area<State> {
             place.query = t;
         }
         if let Some(s) = scope {
-            // This import shows the set and its first step in the middle, the open part set aside unless it has
-            // changes.
+            // This import shows the set and its first step in the middle, in place of the open part or parts.
             if s == PartScope::Import {
                 if place.set.is_none() {
                     return Outcome::refused(key!("reason-no-import-set"));
                 }
-                if place.sheet.as_ref().is_some_and(|o| o.changed) {
-                    return Outcome::refused(key!("reason-parts-unsaved"));
-                }
                 place.sheet = None;
+                place.many = None;
                 place.shelf_symbols = false;
             }
             place.scope = s;
@@ -1003,8 +1005,15 @@ impl Area<State> {
         };
         let like = flag(p, "like");
         let for_field = or_return!(string_param(p, "for_field")).map(str::to_owned);
-        if let Some(out) = self.settle_many("parts.new", p) {
-            return out;
+        // A part made in passing opens over the sheet, which waits; another takes the place of what is shown.
+        if for_field.is_none() {
+            let set = self.set_shown();
+            if let Some(out) = self.parts_ask("parts.new", p, set) {
+                return out;
+            }
+            if set {
+                let _ = self.discard_set();
+            }
         }
         let Some(session) = self.parts_session() else {
             return Outcome::refused(key!("reason-no-project"));
@@ -1427,6 +1436,9 @@ impl Area<State> {
     /// in this project that it names, and the project's devices given those parts of his (one undo step); the toast
     /// names the parts kept with it.
     pub(crate) fn act_parts_keep(&mut self) -> Outcome {
+        if let Some(out) = self.parts_ask("parts.keep", &Map::new(), false) {
+            return out;
+        }
         let Some((copy, title)) = self
             .parts_place
             .as_deref()

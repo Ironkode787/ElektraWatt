@@ -157,6 +157,49 @@ fn a_report_that_fits_a_mapping_becomes_a_new_project_and_a_pageless_project_jud
     );
 }
 
+/// A second Import… in Parts over a table whose columns were mapped by hand: it replaced the set without a word. It asks
+/// Back's question; Stay keeps the parts and the mapping, Discard goes on to the file that was chosen.
+#[test]
+fn a_second_import_in_parts_asks_about_the_set_it_replaces() {
+    let tmp = Tmp::new();
+    let files: Vec<_> = ["own.csv", "own2.csv", "own2.csv"]
+        .iter()
+        .map(|name| {
+            let path = tmp.0.join(name);
+            std::fs::write(&path, "Artikel;Bestelcode\nP-1;OC-1\nP-2;OC-2\n").unwrap();
+            path
+        })
+        .collect();
+    let files: Vec<&Path> = files.iter().map(std::path::PathBuf::as_path).collect();
+    let mut h = open_sample(&tmp, &files);
+    support::dispatch(&mut h, "parts.open", json!({}));
+    settle(&mut h);
+    let import = |h: &mut egui_kittest::Harness<'static, ew_ui::app::App>| {
+        h.get_by_label("Import").click();
+        support::finish_jobs(h);
+        settle(h);
+    };
+    import(&mut h);
+    let column = json!({"column": "Bestelcode", "member": "order_number"});
+    support::dispatch(&mut h, "parts.map", column);
+    settle(&mut h);
+    let mapped = h.state().shell().import_set().cloned().expect("the set");
+    let question = "Save the parts of own.csv to My parts?";
+    import(&mut h);
+    assert!(h.query_by_label(question).is_some(), "it asks");
+    support::assert_accessible(&h);
+    h.get_by_label("Stay").click();
+    settle(&mut h);
+    assert!(h.query_by_label(question).is_none());
+    assert_eq!(h.state().shell().import_set(), Some(&mapped), "set and mapping");
+    import(&mut h);
+    // The question's, over the one of the bar.
+    h.get_all_by_label("Discard").last().expect("Discard").click();
+    settle(&mut h);
+    let now = h.state().shell().import_set().map(|s| s.file.clone());
+    assert_eq!(now.as_deref(), Some("own2.csv"), "it goes on");
+}
+
 /// One File ▸ Import… takes every file and goes on by what the file is: a drawing to its dialog, an EDZ to
 /// the terms, a parts XML and a parts table to their sets in Parts, a report to its mappings; the menus hold no
 /// separate entry for any of them.
@@ -197,6 +240,7 @@ fn one_import_goes_on_by_what_the_file_is() {
         h.state().shell().import_set().is_some_and(|s| s.map.is_none()),
         "a parts XML: its set in Parts"
     );
+    support::dispatch(&mut h, "parts.discard", json!({}));
     import_menu(&mut h);
     assert!(
         h.state().shell().import_set().is_some_and(|s| s.map.is_some()),

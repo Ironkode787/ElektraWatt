@@ -56,13 +56,13 @@ impl Area<State> {
     /// `parts.open {part, add?, range?}` of a row of the list with Ctrl (`add`, the part in or out of the selection) or
     /// Shift (`range`, the rows from the open part to it, in the list's order): two or more parts make the sheet of
     /// many; one left opens as its own sheet.
-    pub(super) fn select_many(&mut self, part: &str, range: bool) -> Outcome {
+    pub(super) fn select_many(&mut self, part: &str, range: bool, p: &Map<String, Value>) -> Outcome {
+        if let Some(out) = self.parts_ask("parts.open", p, false) {
+            return out;
+        }
         let Some(place) = self.parts_place.as_deref() else {
             return Outcome::refused(key!("reason-no-parts-place"));
         };
-        if place.sheet.as_ref().is_some_and(|o| o.changed) || place.many.as_ref().is_some_and(|m| m.changed) {
-            return Outcome::refused(key!("reason-parts-unsaved"));
-        }
         let mut chosen: Vec<String> = match (&place.many, &place.sheet) {
             (Some(m), _) => m.parts.clone(),
             (None, Some(open)) => place

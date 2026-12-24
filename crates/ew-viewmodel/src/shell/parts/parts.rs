@@ -282,33 +282,27 @@ impl Area<State> {
             .map(|e| e.to_string_lossy().to_ascii_lowercase())
             .unwrap_or_default();
         match extension.as_str() {
-            "csv" | "xlsx" => self.import_table(path, file),
+            "csv" | "xlsx" => self.import_table(path, file, p),
             "dxf" => self.act_parts_outline(p),
             e if crate::shell::EplanKind::of(e).is_some_and(|k| k != crate::shell::EplanKind::Report) => {
-                self.import_eplan_parts(path, file, flag(p, "terms"))
+                self.import_eplan_parts(path, file, p)
             }
             _ => Outcome::refused(key!("reason-import-kind")),
         }
     }
 
-    /// The place shown for an import's set: a sheet with changes not saved is asked about first (a script refused in
-    /// words). `None` where the import goes on.
-    fn place_for_set(&mut self) -> Option<Outcome> {
-        if self
-            .parts_place
-            .as_deref()
-            .and_then(|p| p.sheet.as_ref())
-            .is_some_and(|o| o.changed)
-            || self.many_sheet().is_some_and(|m| m.changed)
-        {
-            return Some(Outcome::refused(key!("reason-parts-unsaved")));
+    /// The place shown for the set of the import `p`, in place of all that Parts holds, which is asked about first
+    /// ([`Self::parts_ask`]). `None` where the import goes on.
+    fn place_for_set(&mut self, p: &Map<String, Value>) -> Option<Outcome> {
+        let asks = self.parts_ask("parts.import", p, true);
+        if asks.is_none() {
+            self.enter_place();
         }
-        self.enter_place();
-        None
+        asks
     }
 
     /// A table: its columns and the set read through the map pre-filled for it.
-    fn import_table(&mut self, path: PathBuf, file: String) -> Outcome {
+    fn import_table(&mut self, path: PathBuf, file: String, p: &Map<String, Value>) -> Outcome {
         let limits = catalog::table_limits();
         let read = catalog::read_input(&path, &limits).map_err(|e| catalog_error_words(&e));
         let (input, columns) = match read.and_then(|input| {
@@ -319,7 +313,7 @@ impl Area<State> {
             Ok(r) => r,
             Err(why) => return failed(key!("error-parts-import"), &[&why]),
         };
-        if let Some(out) = self.place_for_set() {
+        if let Some(out) = self.place_for_set(p) {
             return out;
         }
         let mut map = PartsMap {
@@ -428,7 +422,9 @@ impl Area<State> {
 
     /// An EPLAN parts file: the terms notice first for an EDZ, once per session; then the file read as a job against
     /// My parts, its set shown at the job's end.
-    fn import_eplan_parts(&mut self, path: PathBuf, file: String, terms: bool) -> Outcome {
+    fn import_eplan_parts(&mut self, path: PathBuf, file: String, p: &Map<String, Value>) -> Outcome {
+        let terms = flag(p, "terms");
+        let params = p.clone();
         // The notice's Continue: the notice closes as the file is read.
         if terms && matches!(self.dialog, Some(Dialog::ImportEplan { .. })) {
             self.dialog = None;
@@ -484,7 +480,7 @@ impl Area<State> {
                     Ok(EplanRead { set, held, fndefs })
                 });
             Ok(Area::<State>::later(move |s| {
-                s.eplan_set_read(&name, input, edz && terms, read)
+                s.eplan_set_read(&name, input, edz && terms, read, &params)
             }))
         })
     }
@@ -497,6 +493,7 @@ impl Area<State> {
         input: catalog::ImportInput,
         terms: bool,
         read: Result<EplanRead, String>,
+        p: &Map<String, Value>,
     ) -> Outcome {
         if terms {
             self.import.edz_terms = true;
@@ -505,7 +502,7 @@ impl Area<State> {
             Ok(r) => r,
             Err(why) => return self.import_failed(name, &why),
         };
-        if let Some(out) = self.place_for_set() {
+        if let Some(out) = self.place_for_set(p) {
             return out;
         }
         let Some(session) = self.parts_session() else {

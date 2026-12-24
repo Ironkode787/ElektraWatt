@@ -1078,7 +1078,7 @@ impl Area<State> {
     }
 
     /// Leaves the drawing (Back without it, Save and place; doc 07 §5): a page's drawing returns to its page as it was,
-    /// Parts gone where it was opened for the drawing and holds no part, else aside with the part and its typing (never
+    /// Parts gone where it was opened for the drawing and holds nothing, else aside with the part and its typing (never
     /// dropped, never shown in place of the page); another drawing returns to Parts' sheet.
     fn leave_drawing(&mut self) {
         let Some(editor) = &mut self.symbol_editor else {
@@ -1088,7 +1088,9 @@ impl Area<State> {
         if !matches!(editor.purpose, Drawing::Page(_)) {
             return;
         }
-        if (self.parts_place.as_deref()).is_some_and(|p| p.origin == Origin::Project && p.sheet.is_none()) {
+        if (self.parts_place.as_deref()).is_some_and(|p| {
+            p.origin == Origin::Project && p.sheet.is_none() && p.many.is_none() && p.set.is_none()
+        }) {
             self.parts_place = None;
             self.parts_alone = None;
         } else {

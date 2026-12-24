@@ -543,7 +543,6 @@ fn the_part_editor_refuses_with_a_message() {
         ),
     ];
     for (field, value, label, message) in cases {
-        done(&mut s, "parts.open", json!({ "part": "MCB-OWN" }));
         done(&mut s, "parts.field", json!({ "field": field, "value": value }));
         let invalid = lines(&s, "invalid ");
         assert_eq!(invalid.len(), 1, "{field}: {invalid:?}");
@@ -560,9 +559,9 @@ fn the_part_editor_refuses_with_a_message() {
         assert_eq!(error.len(), 1, "{field}: the refusal line");
         assert!(error[0].starts_with(&format!("error: {message}")), "{error:?}");
         assert_eq!(steps(&s), n, "{field}: the history is unchanged");
+        done(&mut s, "parts.discard", json!({}));
     }
     // A key twice (up to case).
-    done(&mut s, "parts.discard", json!({}));
     done(
         &mut s,
         "parts.field",

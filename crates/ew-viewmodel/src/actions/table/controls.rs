@@ -1069,9 +1069,9 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     // Parts, the one place for parts (doc 07 §5): a screen of its own, from the Project tab, F9, the menus, every
     // place a part is met and the start page (no project: the libraries alone); an outcome's Edit part… names the
-    // `field` the part lacks. `card` settles the card of the open part's Save before another part opens.
+    // `field` the part lacks.
     with_params(
-        "part?:text, symbol?:text, field?:text, row?:uint, add?:bool, range?:bool, card?:enum(apply|cancel), discard?:bool",
+        "part?:text, symbol?:text, field?:text, row?:uint, add?:bool, range?:bool, discard?:bool",
         placed(
             place(Group::Parts, 0, CommandSize::Large, Some(key!("bar-parts"))),
             "packages",
@@ -1105,7 +1105,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // a card of What is it?, Another like it, New cable type… and a bus line's New bus cable… and New plug…, and New
     // station…'s split on the PLC tab (each names its start).
     with_params(
-        "start?:text, like?:bool, group?:text, symbol?:text, bus?:text, field?:text, for_field?:text, card?:enum(apply|cancel)",
+        "start?:text, like?:bool, group?:text, symbol?:text, bus?:text, field?:text, for_field?:text",
         with_icon(
             "plus",
             act(

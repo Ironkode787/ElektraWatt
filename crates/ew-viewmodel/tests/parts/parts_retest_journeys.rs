@@ -294,6 +294,7 @@ fn a_field_that_names_a_part_offers_the_parts_it_can_name() {
         .and_then(|p| p.sheet.as_ref())
         .expect("the cabinet");
     assert_eq!(open.sheet.text("sections.enclosure.plate"), "SM-MP-7090");
+    done(&mut s, "parts.save", json!({}));
     make(&mut s, "terminal", "SM-TB-25-2L", &[]);
     done(&mut s, "parts.row", json!({"table": "accessories"}));
     let open = s

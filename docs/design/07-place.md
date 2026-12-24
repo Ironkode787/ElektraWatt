@@ -88,7 +88,8 @@ them. Coming from a chooser, Save reads **Save and use for -102Q1**: the part is
 is back on the page with the device selected; from the part dialog without saving, Back returns to the dialog with
 the opened part under the cursor. Coming from a page for a new symbol, the next step reads **Save and place on
 102** and Back is Back without it (§5.6). Back with unsaved changes asks: Save, Discard or stay, of the set an import
-brought too; every way out of the project asks the same, of the drawing as well ([16](16-interaction.md) §4.9).
+brought too; so does whatever takes the place of the open part (another row, New part…, Import…) or of the set, and
+every way out of the project, of the drawing as well ([16](16-interaction.md) §4.9).
 
 ### 5.3 Finding a part
 

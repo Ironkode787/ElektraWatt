@@ -27,15 +27,15 @@ pub enum PartsDialog {
         number: String,
     },
     /// Back of Parts with changes not saved: Save (`parts.back` with `save`), Discard (`parts.back` with `discard`)
-    /// or Stay (Escape), which returns to the sheet. With `next`, another part opened (`parts.open`, `parts.new`) while
-    /// values typed into several parts are not saved, or a way out of the project: Save saves the values and Discard
-    /// drops them, each then running the action.
+    /// or Stay (Escape), which returns to the sheet. With `next`, what takes the place of the unsaved in Parts (another
+    /// part, a new one, an import) or a way out of the project: Save saves it and Discard drops it, each then running
+    /// the action.
     ConfirmLeavePart {
         /// The open part's heading, its number or New part; the file's name for the set an import brought.
         number: String,
         /// Whether it asks about the set an import brought.
         set: bool,
-        /// The action that asked, when it was another part's opening or a way out of the project.
+        /// The action that asked, when it was not Back.
         next: Option<Pending>,
     },
     /// The question of a Save that changes what is drawn or connected in the project (doc 07 §5.4): what changes, in
@@ -155,30 +155,21 @@ fn leave_part_spec(number: &str, set: bool, next: Option<&Pending>) -> DialogSpe
     } else {
         (key!("confirm-part-leave-title"), key!("confirm-part-leave-text"))
     };
-    let answer = |back: Value, card: &str, of_way_out: ConfirmAnswer| match next {
+    let answer = |back: Value, then: ConfirmAnswer| match next {
         None => DialogAnswer::Action("parts.back", back),
-        Some(next) if crate::actions::find(next.action).is_some_and(|a| a.leaves_project) => {
-            DialogAnswer::Confirm(of_way_out)
-        }
-        // Another part opened while values typed into several parts are not saved: the action again, the values saved
-        // or dropped first.
-        Some(next) => {
-            let mut params = next.params.clone();
-            params["card"] = json!(card);
-            DialogAnswer::Action(next.action, params)
-        }
+        Some(_) => DialogAnswer::Confirm(then),
     };
     DialogSpec {
         title: strings::format(title, &[number]),
         body: vec![strings::text(text).to_owned()],
         primary: DialogButton::new(
             key!("dialog-save"),
-            answer(json!({ "save": true }), "apply", ConfirmAnswer::Save),
+            answer(json!({ "save": true }), ConfirmAnswer::Save),
         ),
         secondary: vec![DialogButton::new(key!("dialog-stay"), DialogAnswer::Dismiss)],
         danger: Some(DialogButton::new(
             key!("dialog-discard"),
-            answer(json!({ "discard": true }), "cancel", ConfirmAnswer::Discard),
+            answer(json!({ "discard": true }), ConfirmAnswer::Discard),
         )),
         start: Vec::new(),
         asks: true,
