@@ -1,0 +1,10 @@
+# The hints, from where to look to what to do, in the user's words; `hint` gives them one at a time.
+
+[[hint]]
+text = "The safety relay is made in Parts, from the card for a device drawn as a box: its pins are a list, each with its name and the side of the box it stands on. An emergency stop with two contacts is a device with symbols: a list of two pieces, each with its two pins."
+
+[[hint]]
+text = "A device with several contacts is drawn in several places: place the part once, and its other contacts from the list under the part. The way of a channel is relay, terminal, contact, terminal, terminal, contact, terminal, relay."
+
+[[hint]]
+text = "Select the wires between one device on the machine and its terminals and choose Cable… to make a cable of them; its length is one of its properties. The terminal diagram and the cable overview are pages near the end of the page list; with one of them open, Export list… in the Output menu writes it to a file."
