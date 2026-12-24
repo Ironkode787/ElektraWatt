@@ -71,7 +71,8 @@ each mark that names a reported wire:
    left; the cores among them get a mark of their cable on the page reached.
 4. A core or a cable's bus line that its cable's mark no longer crosses leaves that mark and gets a further one, by the
    rule of [08](08-numbering-terminals-cables.md) §7.2 (`mark_cores`). An annotation that lists a core beside other
-   wires is no mark of its cable, there and in the count below.
+   wires is no mark of its cable, there and in the count below. A core that stood on the page without a mark, though it
+   had a run for one, gets none: a person deleted it.
 
 Once the places are settled the engine counts, by page, the wires that crossed a mark before and cross none now, and the
 cores rule 4 found no place for, and says the sentence below. A wire without a route is not asked. A command decides

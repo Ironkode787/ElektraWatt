@@ -439,3 +439,4 @@ change here.
 - behaviour-change: Cutting and pasting one symbol of a device that has other symbols (such as a contactor's coil, a cylinder with its sensors, or a bus symbol) leaves every wire and tube at the device's other symbols untouched; a paste that removes wires a cut left open names the page first.
 - behaviour-change: A wire annotation now names its colours in the order its wires stand: from left to right, and from bottom to top beside level wires. An older project's page prints the new order where wires had changed places or Annotate was drawn right to left or downwards.
 - behaviour-change: A core that a wire annotation lists beside plain wires has its cable's mark as well: one is drawn where the wire becomes a core, and goes along to another page. The page named the cable nowhere, and nothing said so.
+- behaviour-change: A cable's mark that was deleted stays away when one of its cores is moved on that page; it came back.

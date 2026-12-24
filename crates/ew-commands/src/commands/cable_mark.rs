@@ -322,7 +322,8 @@ fn annotation_places(tx: &mut TxBuilder<'_>, id: Id<PageItem>) -> Result<Option<
 /// 3. To another page, a wire annotation moves when all its wires move to that page; any other mark stays and drops the
 ///    wires that left (going when left empty).
 /// 4. Every reported core or cabled bus line that its cable mark no longer crosses (unless waiting on an interruption
-///    point to settle) leaves that mark and gets a mark of its cable through [`mark_cores`].
+///    point to settle) leaves that mark and gets a mark of its cable through [`mark_cores`]. One that no mark of the
+///    cable named on this page before, though it had a run for one, gets none: a person deleted it.
 ///
 /// Returns the marks with candidate places for [`crate::commands::move_keep::settle`] and the set of reported wires.
 pub(crate) fn follow_moves(
@@ -492,7 +493,13 @@ pub(crate) fn follow_moves(
                 }
             }
         }
-        by_cable.entry(cable).or_default().push(cid);
+        let left_bare = before_conn(tx, cid)
+            .is_some_and(|was| was.page == c.page && was.route.windows(2).any(|w| w[0] != w[1]))
+            && cable_in(tx.base_model(), cid) == Some(cable)
+            && !has_mark(tx.base_model(), cid, true, false);
+        if !left_bare {
+            by_cable.entry(cable).or_default().push(cid);
+        }
     }
     for (cable, wires) in by_cable {
         made.extend(mark_cores(tx, cable, &wires)?);

@@ -1246,9 +1246,15 @@ fn a_core_beside_plain_wires_in_an_annotation_has_a_mark_of_its_cable() {
     let (mut c, marker_id) = annotated_three_wires(6430);
     let listed = |s: &Session| {
         let q = s.query();
-        let item = q.page_items().get(Id::from_uuid(marker_id)).expect("the annotation");
+        let item = q
+            .page_items()
+            .get(Id::from_uuid(marker_id))
+            .expect("the annotation");
         let m = item.kind.wire_marker().expect("a wire marker");
-        (ew_derive::folio_label(q.pages().get(item.page).expect("its page")), m.connections.clone())
+        (
+            ew_derive::folio_label(q.pages().get(item.page).expect("its page")),
+            m.connections.clone(),
+        )
     };
     let wires = listed(&c.s).1;
     let made = run_cmd(
@@ -1258,17 +1264,58 @@ fn a_core_beside_plain_wires_in_an_annotation_has_a_mark_of_its_cable() {
     );
     let cable = Id::from_uuid(common::made(&made));
     assert_eq!(marked(&c.s, cable), BTreeSet::from(["1".into()]));
-    assert_eq!(listed(&c.s), ("1".into(), wires.clone()), "the annotation as it was");
+    assert_eq!(
+        listed(&c.s),
+        ("1".into(), wires.clone()),
+        "the annotation as it was"
+    );
     let before = ["1", "2"].map(|f| draft(&c.s, f));
     let all = [c.buttons.clone(), c.terminals.clone()].concat();
     let r = c.moved(&all, false);
     assert_eq!(marked(&c.s, cable), BTreeSet::from(["2".into()]));
     assert_eq!(listed(&c.s), ("2".into(), wires));
-    assert_eq!(crossed(&c.s, "2").len(), 4, "three wires in the annotation, one in the cable's mark");
+    assert_eq!(
+        crossed(&c.s, "2").len(),
+        4,
+        "three wires in the annotation, one in the cable's mark"
+    );
     let lost = |t: &ew_api::Text| t.key().starts_with("notice-move-mark");
     assert!(!r.outcome.notices.iter().any(lost), "{:?}", r.outcome.notices);
     c.s.undo(&Origin::Gui).expect("one Undo");
     assert_eq!(["1", "2"].map(|f| draft(&c.s, f)), before);
+}
+
+/// A cable's mark that a person deleted stays away when a core is nudged on its page, unsaid; on another page, where no
+/// person took it away, the cores get one.
+#[test]
+fn a_deleted_cable_mark_stays_away_when_a_core_is_nudged() {
+    let mut c = Cable::new(6431);
+    let marks = |s: &Session| -> Vec<Uuid> {
+        (s.query().page_items().iter())
+            .filter(|(_, i)| i.kind.wire_marker().is_some())
+            .map(|(id, _)| id.as_uuid())
+            .collect()
+    };
+    let mark = marks(&c.s);
+    assert_eq!(mark.len(), 1);
+    run_cmd(
+        &mut c.s,
+        "edit.delete",
+        json!({"targets": [{"kind": "page_item", "id": mark[0].to_string()}]}),
+    );
+    let pair = [c.buttons[0].to_string(), c.terminals[0].to_string()];
+    for (reps, steps) in [(&pair[..1], [1, 0]), (&pair[..], [0, 1])] {
+        let r = run_cmd(&mut c.s, "rep.move", json!({"reps": reps, "steps": steps}));
+        assert_eq!(marks(&c.s), Vec::<Uuid>::new(), "{reps:?}");
+        let lost = |t: &ew_api::Text| t.key().starts_with("notice-move-mark");
+        assert!(!r.outcome.notices.iter().any(lost), "{:?}", r.outcome.notices);
+    }
+    c.moved(&[c.buttons.clone(), c.terminals.clone()].concat(), false);
+    assert_eq!(
+        names(&draft(&c.s, "2")),
+        3,
+        "every core is named on the page reached"
+    );
 }
 
 /// Rule 2 (doc 06 §3.6 rows 25–27): `ew_derive::group_marker` prints sizes and colours in current crossing order
