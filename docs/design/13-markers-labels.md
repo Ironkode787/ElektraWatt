@@ -48,7 +48,7 @@ level of a block prints its own number; its clamp letter and side are never prin
 
 1. The text as made, one line (two for Both ends).
 2. A line that begins with the product sign `-` loses it: `-104A1-A2:L+` becomes `104A1-A2:L+`. A structure sign
-   (`+`, `=`) is never dropped: it says where the far end is.
+   (`+`, `=`) is never dropped: it says where the far end is. Nor is the minus of a number: `-10 V reference`.
 3. A line too long is broken into the marker's further lines at its last space that leaves the first part within the
    line ("Running (green" and "lamp)" on two lines of 14), else after its last `:` that does, else after its last `-` or
    `+`: `+CAB-104A1-A2:L+` on two lines of 12 is `+CAB-104A1-` and `A2:L+`.

@@ -167,10 +167,17 @@ pub fn said(made: &[String], lines: &[String]) -> Vec<String> {
     without_sign(made)
 }
 
-/// The lines `made`, each without the product sign it begins with.
+/// The lines `made`, each without the product sign it begins with. The minus of a number is no product sign and stays
+/// (`-10 V reference`, `-24VDC`): its first word begins with a digit and has no letter before a digit, as a tag has
+/// (`-101Q1:1`).
 fn without_sign(made: &[String]) -> Vec<String> {
+    let number = |l: &str| {
+        let word = l.split([' ', ':']).next().unwrap_or(l).as_bytes();
+        word.first().is_some_and(u8::is_ascii_digit)
+            && !(word.windows(2)).any(|w| w[0].is_ascii_alphabetic() && w[1].is_ascii_digit())
+    };
     made.iter()
-        .map(|l| l.strip_prefix('-').unwrap_or(l).to_owned())
+        .map(|l| l.strip_prefix('-').filter(|l| !number(l)).unwrap_or(l).to_owned())
         .collect()
 }
 
@@ -291,6 +298,10 @@ mod tests {
             (3, v(&["Emergency stop", "101Q1:1"]))
         );
         assert_eq!(whole(&["Pump motor left"], 3, 5), (3, v(&["Pump motor left"])));
+        // The minus of a number is no product sign.
+        assert_eq!(whole(&["-10 V reference"], 2, 12), (2, v(&["-10 V reference"])));
+        assert_eq!(whole(&["-24VDC lamp"], 2, 10), (2, v(&["-24VDC lamp"])));
+        assert_eq!(whole(&["-104W1 BK"], 1, 8), (1, v(&["104W1 BK"])));
     }
 
     /// Each step of the shortening of doc 13 §5.2, and a text that does not fit kept whole.
