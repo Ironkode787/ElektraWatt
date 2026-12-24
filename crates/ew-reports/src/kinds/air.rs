@@ -196,7 +196,21 @@ impl ReportKindDef for AirConsumption {
     fn rows(&self, q: &Q, _block: &ReportBlock) -> RowSet {
         let mut set = RowSet::new(self.columns());
         let air = q.get::<AirRows>(());
-        for s in &air.supplies {
+        let media = q.get::<ew_derive::MediumRows>(());
+        let supplies: Vec<&Supply> = air
+            .supplies
+            .iter()
+            .filter(|s| {
+                !s.actuators.is_empty()
+                    || !s.units.is_empty()
+                    || !s.elsewhere.is_empty()
+                    || media
+                        .iter()
+                        .find(|r| r.medium == s.medium)
+                        .is_some_and(|r| !r.sources.is_empty())
+            })
+            .collect();
+        for s in &supplies {
             supply_rows(q, &mut set, &air, s);
         }
         if !air.no_medium.is_empty() {
@@ -222,8 +236,8 @@ impl ReportKindDef for AirConsumption {
         }
         // The machine's total, the table's last row: with one supply too, whose own total stands in its head, above
         // the fold of a long supply.
-        if !air.supplies.is_empty() {
-            let total: i64 = air.supplies.iter().map(|s| s.total).sum();
+        if !supplies.is_empty() {
+            let total: i64 = supplies.iter().map(|s| s.total).sum();
             let mut cells = vec![Cell::Empty; set.columns.len()];
             put(
                 &set.columns,
@@ -231,10 +245,10 @@ impl ReportKindDef for AirConsumption {
                 "consumer",
                 ml_cell(in_languages(&text!("air-all-supplies"))),
             );
-            let all = if air.supplies.iter().all(|s| s.counted == 0) {
+            let all = if supplies.iter().all(|s| s.counted == 0) {
                 dash()
             } else {
-                air_total(total, air.supplies.iter().any(|s| s.approx))
+                air_total(total, supplies.iter().any(|s| s.approx))
             };
             put(&set.columns, &mut cells, "air_min", all);
             set.rows

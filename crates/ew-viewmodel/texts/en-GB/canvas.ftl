@@ -321,6 +321,7 @@ canvas-go-coil = Go to coil { $p0 }
 canvas-page-properties = Page properties
 canvas-go-to = Go to { $p0 }
 canvas-device-delete = Delete
+canvas-medium-delete = Delete medium
 # Delete on a generated page of the Pages list: $p0 the block's name, $p1 its folios (912, 912–912.3).
 canvas-report-block-delete = Delete report block “{ $p0 }” ({ $p1 })
 # Delete on a row of a marking of several rows of the Pages list: $p0 what goes ("1 page and 2 report blocks").

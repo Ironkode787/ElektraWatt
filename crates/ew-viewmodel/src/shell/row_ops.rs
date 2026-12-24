@@ -98,6 +98,7 @@ fn delete_target(node: &NavNode) -> Option<TargetRef> {
             let defined = node.kinds.first().is_some_and(|k| k == "potential_def");
             (KindName::PotentialDef, node.records.first().filter(|_| defined))
         }
+        NavRole::Medium => (KindName::Medium, node.records.first()),
         NavRole::StructureNode => (KindName::StructureNode, node.records.first()),
         NavRole::ReportBlock => (KindName::ReportBlock, node.records.first()),
         _ => return None,

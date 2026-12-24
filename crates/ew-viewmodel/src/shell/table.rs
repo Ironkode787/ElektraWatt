@@ -1814,6 +1814,13 @@ impl Whole {
         if view.acted.is_empty() {
             return Outcome::refused(key!("reason-no-nav-row"));
         }
+        // With the cursor in the Medium table's key column (Medium) Delete deletes the medium rows rather than trying
+        // to empty a medium's name.
+        if kind == NavKind::Media && view.table.columns[col].key_column {
+            let mut params = Map::new();
+            params.insert("kind".into(), Value::String(kind.word().to_owned()));
+            return self.act_navigator_delete(&params);
+        }
         let cells: Vec<GestureCell> = view
             .acted
             .iter()

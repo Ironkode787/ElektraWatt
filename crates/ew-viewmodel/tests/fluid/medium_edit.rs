@@ -360,3 +360,88 @@ fn a_mediums_default_tube_is_chosen_in_its_topic_and_in_the_table() {
     type_in_table(&mut s, "default_tube", "EW-GEN-TUB-6");
     assert_eq!(cells(&mut s, NavKind::Media, "default_tube"), ["EW-GEN-TUB-6"]);
 }
+
+/// R2-8: a medium that nothing uses does not appear on the Air consumption and force page or tab, and can be deleted
+/// from the Medium table (its menu or Delete on its key column) and from the Fluid navigator (its menu or Delete),
+/// previewed and undoable.
+#[test]
+fn an_unused_medium_is_left_off_air_and_can_be_deleted_from_media_and_fluid() {
+    let tmp = Tmp::new("medium-unused-delete");
+    let mut s = sample(&tmp);
+    done(
+        &mut s,
+        "fluid.medium_new",
+        json!({"name": "Compressed air 4 bar", "p_nom": "4"}),
+    );
+    // The Medium table lists both media, while Air consumption leaves out the unused one.
+    assert_eq!(
+        cells(&mut s, NavKind::Media, "medium"),
+        ["Compressed air", "Compressed air 4 bar"]
+    );
+    let air_consumers = cells(&mut s, NavKind::Air, "consumer");
+    assert!(
+        !air_consumers.iter().any(|c| c == "Compressed air 4 bar"),
+        "unused medium on Air tab: {air_consumers:?}"
+    );
+    assert!(
+        air_consumers.iter().any(|c| c == "Compressed air"),
+        "used medium stays: {air_consumers:?}"
+    );
+
+    // Medium table: context menu offers Delete medium, and Delete on its key column previews deleting it.
+    done(&mut s, "navigator.show", json!({"kind": "media", "on": true}));
+    let unused_media_node = {
+        let table = s.nav(NavKind::Media).and_then(|n| n.table()).expect("media table");
+        table
+            .nodes
+            .iter()
+            .find(|n| n.table_row && n.label == "Compressed air 4 bar")
+            .expect("unused row")
+            .clone()
+    };
+    let menu = ew_viewmodel::command_bar::navigator_row_menu(&s, NavKind::Media, &unused_media_node);
+    assert!(
+        menu.iter().any(|i| i.id == "navigator.delete" && i.enabled),
+        "Medium table menu lacks Delete: {menu:?}"
+    );
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "media", "keys": [unused_media_node.key]}),
+    );
+    done(&mut s, "table.clear", json!({"kind": "media"}));
+    assert!(s.property_grid().card().is_some(), "delete preview card opened");
+    done(&mut s, "preview.apply", json!({}));
+    assert_eq!(cells(&mut s, NavKind::Media, "medium"), ["Compressed air"]);
+
+    // Undo brings it back; Fluid navigator tree offers Delete in its menu and via Delete key.
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(
+        cells(&mut s, NavKind::Media, "medium"),
+        ["Compressed air", "Compressed air 4 bar"]
+    );
+    done(&mut s, "navigator.show", json!({"kind": "fluid", "on": true}));
+    let unused_fluid_node = {
+        let table = s.nav(NavKind::Fluid).and_then(|n| n.table()).expect("fluid tree");
+        table
+            .nodes
+            .iter()
+            .find(|n| n.label == "Compressed air 4 bar")
+            .expect("unused node")
+            .clone()
+    };
+    let fluid_menu = ew_viewmodel::command_bar::navigator_row_menu(&s, NavKind::Fluid, &unused_fluid_node);
+    assert!(
+        fluid_menu.iter().any(|i| i.id == "navigator.delete" && i.enabled),
+        "Fluid navigator menu lacks Delete: {fluid_menu:?}"
+    );
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "fluid", "keys": [unused_fluid_node.key]}),
+    );
+    done(&mut s, "navigator.delete", json!({"kind": "fluid"}));
+    assert!(s.property_grid().card().is_some(), "delete preview card opened");
+    done(&mut s, "preview.apply", json!({}));
+    assert_eq!(cells(&mut s, NavKind::Media, "medium"), ["Compressed air"]);
+}

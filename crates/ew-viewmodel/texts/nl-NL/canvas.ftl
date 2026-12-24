@@ -291,6 +291,7 @@ canvas-go-coil = Naar spoel { $p0 }
 canvas-page-properties = Pagina-eigenschappen
 canvas-go-to = Naar { $p0 }
 canvas-device-delete = Verwijderen
+canvas-medium-delete = Medium verwijderen
 canvas-report-block-delete = Rapportblok “{ $p0 }” ({ $p1 }) verwijderen
 canvas-marking-delete = { $p0 } verwijderen
 canvas-marking-pages = { $p0 ->

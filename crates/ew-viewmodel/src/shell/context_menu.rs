@@ -873,6 +873,13 @@ impl Whole {
                 );
                 out.extend(self.menu_item("props.focus"));
             }
+            // A medium row in the Fluid navigator or Medium table: Delete medium, Properties.
+            (NavKind::Fluid | NavKind::Media, NavRole::Medium, Some(_)) => {
+                let label = strings::text(key!("canvas-medium-delete")).to_owned();
+                let params = json!({ "kind": kind.word() });
+                out.extend(self.aimed("navigator.delete", params, label));
+                out.extend(self.menu_item("props.focus"));
+            }
             // A configuration project's addressing commands (FR-PLC-014, FR-PLC-015), each previewed, and its own.
             (NavKind::Plc | NavKind::PlcGrid, NavRole::ConfigProject, Some(cfg)) => {
                 self.thing_fits(&Thing::ConfigProject(cfg), &mut out);
