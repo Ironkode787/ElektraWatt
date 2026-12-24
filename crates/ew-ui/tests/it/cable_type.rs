@@ -353,3 +353,81 @@ fn cable_type_list_shows_shielded_omitted_reasons_new_in_sight_and_typed_number(
     }
     d.shell_mut().shutdown();
 }
+
+/// R2-4: the empty Cables panel says how a cable is made ("Select the wires on a page, then choose Cable.") and the
+/// greyed Cable button carries its reason and how-to tip.
+#[test]
+fn empty_cables_panel_and_greyed_cable_button_say_how_a_cable_is_made() {
+    let tmp = Tmp::new();
+    let mut d = new_project(&tmp);
+    let _ = two_wires(&mut d);
+    // Open the Cables panel while no cables exist.
+    assert_eq!(
+        d.shell_mut()
+            .dispatch("navigator.show", &serde_json::json!({"kind": "cables", "on": true})),
+        Outcome::Done
+    );
+    shown(&mut d);
+    let texts = d.texts();
+    assert!(
+        texts.iter().any(|t| t == "No cables yet"),
+        "heading shown: {texts:?}"
+    );
+    assert!(
+        texts
+            .iter()
+            .any(|t| t == "Select the wires on a page, then choose Cable."),
+        "empty Cables panel explains how a cable is made: {texts:?}"
+    );
+    // On the Draw tab with nothing selected, Cable is greyed with its reason and tip.
+    let bar = ew_viewmodel::command_bar::shown_command_bar(d.shell_mut());
+    let cable = bar
+        .groups
+        .iter()
+        .flat_map(|g| &g.buttons)
+        .find(|b| b.id == "cable.from_wires")
+        .expect("Cable button on Draw tab");
+    assert!(!cable.enabled, "Cable is greyed with nothing selected");
+    assert_eq!(
+        cable.reason.as_deref(),
+        Some("Select the wires that become the cable's cores")
+    );
+    assert!(
+        cable.label.contains("Select the wires on a page, then choose Cable."),
+        "Cable tooltip explains how: {:?}",
+        cable.label
+    );
+    // Clicking the greyed Cable button toasts the reason.
+    d.input(&click(d.find("Cable").expect("Cable button")));
+    shown(&mut d);
+    assert_eq!(
+        d.shell_mut().toast().map(|t| t.text.as_str()),
+        Some("Select the wires that become the cable's cores")
+    );
+    // Dutch carries the same explanation in both places.
+    assert!(ew_viewmodel::strings::set_locale("nl-NL"));
+    shown(&mut d);
+    let nl_texts = d.texts();
+    assert!(
+        nl_texts
+            .iter()
+            .any(|t| t == "Selecteer de draden op een pagina en kies daarna Kabel."),
+        "Dutch empty Cables panel explains how: {nl_texts:?}"
+    );
+    let nl_bar = ew_viewmodel::command_bar::shown_command_bar(d.shell_mut());
+    let nl_cable = nl_bar
+        .groups
+        .iter()
+        .flat_map(|g| &g.buttons)
+        .find(|b| b.id == "cable.from_wires")
+        .expect("Dutch Cable button");
+    assert!(
+        nl_cable
+            .label
+            .contains("Selecteer de draden op een pagina en kies daarna Kabel."),
+        "Dutch Cable tooltip explains how: {:?}",
+        nl_cable.label
+    );
+    assert!(ew_viewmodel::strings::set_locale("en-GB"));
+    d.shell_mut().shutdown();
+}

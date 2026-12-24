@@ -178,3 +178,4 @@ change here.
 - behaviour-change: Selecting a blanking plate in a valve terminal's positions view names its position ("Channels of Position 4") instead of printing a blank name.
 - behaviour-change: In the Cable form, "New cable type…" stands at the top of the Cable type list, shielded cables are marked "shielded", cables that cannot be chosen here are listed below with why (with a count at the head of the list), and typing an existing cable part number selects it instead of showing "No part".
 - api-add: `ew_api::window`: `CableSkip`, `CableTypeOffer` and `Session::cable_type_offers`.
+- behaviour-change: The empty Cables panel and the Cable command's tooltip now explain how a cable is made ("Select the wires on a page, then choose Cable.").

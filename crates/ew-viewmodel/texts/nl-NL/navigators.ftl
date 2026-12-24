@@ -64,6 +64,7 @@ empty-nav-devices = Nog geen apparaten
 empty-nav-connections = Nog geen verbindingen
 empty-nav-strips = Nog geen klemmenstroken
 empty-nav-cables = Nog geen kabels
+empty-nav-cables-text = Selecteer de draden op een pagina en kies daarna Kabel.
 empty-nav-plc-no-cpu = Nog geen CPU
 empty-nav-plc-no-cpu-text = { $p0 } wacht op een CPU: een PLC-module staat hier onder zijn station en krijgt zijn adressen ervan. Maak een station met Nieuw station…, of plaats een CPU met Tekenen ▸ Apparaat (zoek op CPU); de modules sluiten erbij aan.
 empty-nav-plc = Nog geen PLC-stations of -modules
