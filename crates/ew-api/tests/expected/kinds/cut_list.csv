@@ -1,5 +1,6 @@
 row,Part number,Description,For,Pieces,Length mm,Total m,Order m
 heading,Tubes with an end outside the cabinet are cut on site and are not in this list: the tube list names them. An order length counts them.,,,,,,
+heading,6 ferrules and lugs at ends of wires and cable cores outside the cabinet are crimped on site: the consumables and the order list do not count them.,,,,,,
 heading,A tube's piece is its length and a cut allowance of 15 mm at each end.,,,,,,
 heading,Rails,,,,,,
 data,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,"Rail 1 · Mounting plate, page 902",1,470,0.47,

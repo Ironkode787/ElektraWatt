@@ -10,7 +10,8 @@
 //!   length counted apart. A cable's core is cut with its cable and a field wire on site: neither adds to the metres.
 //! - **Ferrules and lugs**: one row per ferrule or lug part, the ends it is crimped on, a twin ferrule once for its two
 //!   wires (the wire whose ID is the lower counts it); an end the treatment gives a ferrule or a lug and the stock no
-//!   part counts under its size and form without one. A site end is not the shop's.
+//!   part counts under its size and form without one. A site end ([`crate::EndRecord::site`]), a wire's or a cable
+//!   core's, is not the shop's: what it takes is counted apart, for the lists that say what they leave out.
 //! - **Markers**: one row per label set and marker part, the labels it prints (their copies).
 //!
 //! Nothing is rounded: a wire's length is the wire list's, and an order quantity belongs to the order list.
@@ -86,6 +87,9 @@ pub struct Consumables {
     pub wires: Vec<WireUse>,
     /// The Ferrules and lugs group: the parts by number, then the ends without a part by form and size.
     pub ends: Vec<EndUse>,
+    /// The ferrules and lugs of the site ends, which no row counts (a twin ferrule once): what the heads of the
+    /// consumables, the order list and the cut list say is left out.
+    pub ends_on_site: usize,
     /// The Markers group, by label set, then in the order of the first label.
     pub markers: Vec<MarkerUse>,
 }
@@ -153,7 +157,7 @@ pub fn consumable_rows(q: &Q) -> Consumables {
                 None => row.without_length += 1,
             }
         }
-        for end in r.ends.iter().filter(|e| !e.site) {
+        for end in &r.ends {
             let form = match &end.treatment {
                 EndTreatment::Ferrule { .. } => EndForm::Ferrule,
                 EndTreatment::TwinFerrule { partner, .. } => {
@@ -166,6 +170,10 @@ pub fn consumable_rows(q: &Q) -> Consumables {
                 EndTreatment::RingLug => EndForm::RingLug,
                 _ => continue,
             };
+            if end.site {
+                out.ends_on_site += 1;
+                continue;
+            }
             let row = match out.ends.iter_mut().find(|e| {
                 e.part == end.part
                     && (end.part.is_some() || (e.form == form && e.sizes.first() == csa.as_ref()))

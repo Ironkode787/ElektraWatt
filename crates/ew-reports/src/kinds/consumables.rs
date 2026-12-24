@@ -11,7 +11,7 @@ use ew_schema::{OrderUnit, PartRef, ReportBlock, ReportKind};
 use super::conn::{measured_cell, put, wire_type_cell, words_cell};
 use super::cut_list::head_rows;
 use super::parts::{part_number_cell, qty_cell, unit_cell};
-use super::wire_list::cut_on_site;
+use super::wire_list::{cut_on_site, ends_on_site};
 use crate::kind::ReportKindDef;
 use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowKind, RowSet};
 use crate::words::selecting;
@@ -234,16 +234,24 @@ impl ReportKindDef for Consumables {
             .collect();
         groups.push((text!("cell-group-markers"), markers));
         let mut set = RowSet::new(columns);
-        // Wires laid on site count neither their lengths nor the ferrules and lugs of their ends outside the cabinet;
-        // without a cabinet that says which end is outside it, each end counts. Markers count for every end.
-        if matches!(cut_on_site(q), Some("wires" | "both")) {
-            let drawn = q.table::<ew_schema::LayoutSpace>().iter().next().is_some();
-            let left_out = if drawn {
+        // Wires laid on site do not count their lengths, and no end outside the cabinet, a cable core's too, its ferrule
+        // or lug; without a cabinet that says which end is outside it, each end counts. A wire's markers count for every
+        // end; a core has none.
+        let drawn = q.table::<ew_schema::LayoutSpace>().iter().next().is_some();
+        let lengths = matches!(cut_on_site(q), Some("wires" | "both")).then(|| {
+            if drawn {
                 text!("list-consumables-left-out")
             } else {
                 text!("list-consumables-lengths-left-out")
-            };
-            set.rows.extend(head_rows(set.columns.len(), &[left_out]));
+            }
+        });
+        let left_out: Vec<TextArg> = (lengths.into_iter().chain(ends_on_site(&c)))
+            .map(TextArg::Text)
+            .collect();
+        if !left_out.is_empty() {
+            let between = || Text::bare(" ");
+            let said = Text::bare(List::new(left_out, between(), between()));
+            set.rows.extend(head_rows(set.columns.len(), &[said]));
         }
         for (g, (words, rows)) in groups.into_iter().enumerate() {
             if rows.is_empty() {

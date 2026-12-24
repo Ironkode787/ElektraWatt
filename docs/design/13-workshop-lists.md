@@ -41,11 +41,15 @@ Three groups, in this order:
 | Ferrules and lugs | ferrule or lug part | the ends it is crimped on, a twin ferrule counted once (by the wire with the lower ID); ends left without a part count under their size and form as "no ferrule found", "no ring lug found" |
 | Markers | marker part | the labels it prints; For names its label set, or each set with its labels where one part marks several ("Wire markers 82, Tube markers 14"); a set without a part is a row of its own |
 
-A field wire (an end outside the cabinet) is cut, laid and landed on site, its cabinet end too: it counts the ferrule
-or lug of its cabinet end, which goes with the cabinet, but neither the ferrule or lug of its end outside the cabinet nor
-its metres. Wire markers are counted for every end, as the label files print them, so that the list orders what the
-labels are printed on. The head of the list says both. In a project without a drawn cabinet it counts what both ends
-take, and the head says that instead. A cable's core is cut with its cable: its ends count, its metres are the cable's.
+An end outside the cabinet is made on site, a wire's and a cable core's alike (one answer, the end's `site`): the
+ferrule or lug of a cabinet end is counted, which goes with the cabinet, and that of a site end is not. One pass counts
+the rows and what it leaves out (`Consumables.ends_on_site`), and the heads of this list, the order list and the cut list
+print that number: "6 ferrules and lugs at ends of wires and cable cores outside the cabinet are crimped on site: the
+consumables and the order list do not count them." A project without such an end says nothing. The metres of a field
+wire, which is cut, laid and landed on site, its cabinet end too, are not counted, and the head says so; a cable's core
+is cut with its cable, so its metres are the cable's. Wire markers are counted for every end, as the label files print
+them, so that the list orders what the labels are printed on; the head says that beside the metres left out. In a project
+without a drawn cabinet it counts what both ends take, and the head says that instead.
 The row prints the part's number and description, or the wire's size and colour as the lists print them; the For cell
 says what it serves ("12 wires", "2.5 mm²", "Wire markers"). Nothing is rounded here: a wire's length is the wire
 list's, and the order list (§3.7) prints the same metres. A length along a way that no longer holds
@@ -302,7 +306,7 @@ nobody drew, has the same list: a tube or a wire from one location to another is
 (`GroupFooter` rows before the first data row), so that it goes where the list goes: its pages, its CSV and XLSX, and
 the window. Neither a sort nor a grouping of a report block moves it. A list that holds the cabinet's share alone says
 what it leaves out and which list names it: the cut list and the tube cut list the wires and tubes cut on site, the
-consumables and so the order list the wires laid on site. Where the list has a tube of a known length and the project a
+consumables and so the order list the wires laid on site, and all three the ferrules and lugs crimped on site (§3.6). Where the list has a tube of a known length and the project a
 cut allowance, the head names the allowance, as the tube list prints the length and this list the piece.
 
 **The tube rows are the cut list's.** The tube cut list of [11](11-fluid-power.md) §8.2 is the Tubes group: one row

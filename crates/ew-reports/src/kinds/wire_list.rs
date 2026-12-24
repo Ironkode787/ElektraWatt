@@ -500,7 +500,8 @@ pub fn reading_notes(q: &Q, markers: bool) -> Vec<Text> {
 }
 
 /// What of the project is cut on site, an end of it outside the cabinet: the word the sentences that say so choose by
-/// (`wires`, `tubes`, `both`), `None` for nothing.
+/// (`wires`, `tubes`, `both`), `None` for nothing. No cable's core, which is cut with its cable; the ferrules and lugs
+/// of its ends on site are [`ends_on_site`]'s, as a wire's.
 pub(super) fn cut_on_site(q: &Q) -> Option<&'static str> {
     let wire = q
         .get::<ew_derive::WireRecordSet>(())
@@ -513,6 +514,13 @@ pub(super) fn cut_on_site(q: &Q) -> Option<&'static str> {
         (false, true) => Some("tubes"),
         (false, false) => None,
     }
+}
+
+/// The sentence of the ferrules and lugs crimped on site, at ends of wires and cable cores outside the cabinet, which
+/// the consumables count no row for ([`ew_derive::Consumables::ends_on_site`]); `None` where there are none.
+pub(super) fn ends_on_site(c: &ew_derive::Consumables) -> Option<Text> {
+    let count = i64::try_from(c.ends_on_site).unwrap_or(i64::MAX);
+    (count > 0).then(|| selecting(key!("list-ends-left-out")).with("count", TextArg::Number(count)))
 }
 
 /// Which side of a strip's terminals is which (doc 13 §3.1), for each strip with terminals of the cabinet the package

@@ -1154,11 +1154,7 @@ fn the_shops_lists_tell_one_story_of_two_locations() {
             [at_machine[0] - 2, at_machine[1] - 2, at_machine[2] - gone],
             "{drawn}"
         );
-        assert_eq!(
-            head.expect("a head")
-                .contains("the ferrules and lugs of their ends outside the cabinet"),
-            drawn
-        );
+        assert_eq!(head.expect("a head").contains("are crimped on site"), drawn);
 
         // A box in the cabinet's location that has a layout of its own is a cabinet beside it: laid on site, no end of
         // either cabinet counted.
@@ -1168,6 +1164,67 @@ fn the_shops_lists_tell_one_story_of_two_locations() {
         move_to(&mut s, &[l], &own);
         let (sample, _) = counted(&common::sample());
         assert_eq!(counted(&s).0, [sample[0] - 2, sample[1] - 2, sample[2] - 4]);
+    }
+}
+
+/// The sentences at the head of the list `kind` in the language `lang`.
+fn head(s: &Session, kind: &ew_schema::ReportKind, lang: &str) -> Vec<String> {
+    let q = s.query();
+    let opts = ew_reports::render::RenderOptions {
+        lang: Some(lang.parse().expect("a language")),
+        ..Default::default()
+    };
+    (ew_reports::project_rows(&q, kind, None)
+        .expect("the list")
+        .rows
+        .iter())
+    .filter(|r| r.kind == ew_reports::RowKind::GroupFooter)
+    .map(|r| ew_reports::render::render(&q, &r.cells[0], &opts))
+    .collect()
+}
+
+/// Doc 13-workshop-lists §3.6: a cable core's end outside the cabinet is made on site as a wire's is, so a cabinet that
+/// only cables leave, the sample's and one with a field box, says how many ferrules and lugs the consumables and the
+/// order list do not count, at the head of both and of the cut list, in English and in Dutch.
+#[test]
+fn the_ferrules_of_cables_ends_outside_the_cabinet_are_left_out_and_said() {
+    let mut boxed = common::sample();
+    field_box(&mut boxed);
+    for s in [common::sample(), boxed] {
+        let ([_, _, counted], _) = counted(&s);
+        let q = s.query();
+        let records = q.get::<ew_derive::WireRecordSet>(());
+        assert!(
+            !records.iter().any(|r| r.wire.core.is_none() && r.flags.field),
+            "only cables leave the cabinet"
+        );
+        // Every end the wire list gives a ferrule or a lug, less the ends the lists count.
+        let taken = (records.iter().flat_map(|r| &r.ends))
+            .filter(|e| {
+                use ew_derive::EndTreatment::{Ferrule, RingLug, TwinFerrule};
+                matches!(e.treatment, Ferrule { .. } | TwinFerrule { .. } | RingLug)
+            })
+            .count();
+        let left = taken - counted;
+        assert!(left > 1, "{left} ends");
+        let en = format!(
+            "{left} ferrules and lugs at ends of wires and cable cores outside the cabinet are crimped on site: the \
+             consumables and the order list do not count them."
+        );
+        let nl = format!(
+            "{left} adereindhulzen en kabelschoenen aan einden van draden en kabeladers buiten de kast worden ter \
+             plaatse geperst: de verbruiksmaterialen en de bestellijst tellen ze niet mee."
+        );
+        use ew_schema::ReportKind::{Consumables, CutList, OrderList};
+        for kind in [Consumables, OrderList, CutList] {
+            for (lang, says) in [("en-GB", &en), ("nl-NL", &nl)] {
+                let head = head(&s, &kind, lang);
+                assert!(
+                    head.iter().any(|h| h.contains(says.as_str())),
+                    "{kind:?} {lang}: {head:#?}"
+                );
+            }
+        }
     }
 }
 
@@ -1194,7 +1251,7 @@ fn an_end_outside_the_cabinet_leaves_its_ferrule_out_and_keeps_its_marker() {
         assert_eq!(markers(&s, kind), before, "{kind}");
         let head = lines(&s, kind)[1].clone();
         for says in [
-            "the ferrules and lugs of their ends outside the cabinet, are not counted here",
+            "at ends of wires and cable cores outside the cabinet are crimped on site",
             "Wire markers are counted for every end, as the label files print them",
         ] {
             assert!(head.contains(says), "{kind}: {head}");

@@ -302,7 +302,8 @@ fn a_lead_to_another_location_is_not_cut() {
         let lists = |s: &Session| {
             let all = |kind: &str| lines(s, kind, "");
             let mut cut = all("cut_list");
-            cut.retain(|l| !l.contains(&name));
+            // Nor the ferrules its head counts: the maker's end takes none.
+            cut.retain(|l| !l.contains(&name) && !l.contains("are crimped on site"));
             // The rows of the wire itself: its metres, not the ferrules of its ends.
             let mut metres = [all("consumables"), all("order_list")].concat();
             metres.retain(|l| l.contains("Single-core wire"));

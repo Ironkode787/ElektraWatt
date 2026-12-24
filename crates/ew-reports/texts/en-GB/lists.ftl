@@ -290,7 +290,11 @@ list-cut-left-out = { $what ->
        *[tubes] Tubes with an end outside the cabinet are cut on site and are not in this list: the tube list names them. An order length counts them.
     }
 list-consumables-lengths-left-out = Wires to another location, or to an external point (ext.), are laid on site: their lengths are not counted here, what their ends take is. The wire list names them.
-list-consumables-left-out = Wires with an end outside the cabinet are laid on site: their lengths, and the ferrules and lugs of their ends outside the cabinet, are not counted here. The wire list names these wires. Wire markers are counted for every end, as the label files print them.
+list-consumables-left-out = Wires with an end outside the cabinet are laid on site: their lengths are not counted here. The wire list names these wires. Wire markers are counted for every end, as the label files print them.
+list-ends-left-out = { $count ->
+        [one] 1 ferrule or lug at an end of a wire or cable core outside the cabinet is crimped on site: the consumables and the order list do not count it.
+       *[other] { $count } ferrules and lugs at ends of wires and cable cores outside the cabinet are crimped on site: the consumables and the order list do not count them.
+    }
 list-tube-allowance = Tube is counted by what is cut: each tube's length and { $p0 } mm more at each end.
 list-cut-allowance = A tube's piece is its length and a cut allowance of { $p0 } mm at each end.
 read-order = Work in this order: drill (drawings for drilling, hole table), mount (assembly lists), cut (cut list), wire (wire list), mark (label files).
