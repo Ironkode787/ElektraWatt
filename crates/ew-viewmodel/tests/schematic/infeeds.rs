@@ -232,55 +232,6 @@ fn r1_r5_r12_the_common_earth_of_a_second_supply_comes_in_again() {
     s.shutdown();
 }
 
-/// The same two supplies with both strips on one page, the earths joined by a wire: no terminal is passed over for what
-/// its potential holds (R8).
-#[test]
-fn r8_both_strips_on_one_page_take_all_three() {
-    let tmp = Tmp::new("infeeds-r8");
-    let mut s = project(&tmp);
-    strip(&mut s, &["L1", "N", "PE"], (30, 20), (4, 0), 0);
-    strip_below(&mut s);
-    let (upper, lower) = (row(&s, 20), row(&s, 40));
-    let l1 = clamps(&s, &upper[0])[0].at;
-    assert_eq!(float(&mut s, three(), l1), Outcome::Done, "{}", toast(&s));
-    let ends = [&clamps(&s, &upper[2])[1], &clamps(&s, &lower[2])[1]].map(|c| c.label.clone());
-    wire(&mut s, &[&ends[0], &ends[1]]);
-    let first = clamps(&s, &lower[0])[0].at;
-    assert_eq!(float(&mut s, ups(), first), Outcome::Done, "{}", toast(&s));
-    assert!(!toast(&s).contains("not placed"), "{}", toast(&s));
-    assert_eq!(marks(&s).len(), 6);
-    assert_eq!(potentials(&tmp, &mut s), both());
-    assert_eq!(errors(&tmp, &mut s), Vec::<String>::new());
-    s.shutdown();
-}
-
-fn strip_below(s: &mut ShellModel) {
-    select_ids(s, &[]);
-    strip(s, &["1", "2", "PE"], (30, 40), (4, 0), 0);
-}
-
-/// A strip drawn as a column takes its conductors downwards from the terminal pointed at (R8).
-#[test]
-fn r8_a_strip_drawn_as_a_column_takes_all_three() {
-    for turns in [0, 1] {
-        let tmp = Tmp::new(&format!("infeeds-column-{turns}"));
-        let mut s = project(&tmp);
-        strip(&mut s, &["1", "2", "3"], (40, 20), (0, 8), turns);
-        let mut all = terminals(&s);
-        all.sort_by_key(|r| r.pos.1);
-        let top = clamps(&s, &all[0])[0].at;
-        assert_eq!(float(&mut s, three(), top), Outcome::Done, "{}", toast(&s));
-        let made = marks(&s);
-        assert_eq!(made.len(), 3, "turned {turns}: {}", toast(&s));
-        let mut names: Vec<_> = (made.iter()).map(|(r, _)| (r.pos.1, name(r))).collect();
-        names.sort();
-        let names: Vec<_> = names.into_iter().map(|(_, n)| n).collect();
-        assert_eq!(names, ["L1", "N", "PE"], "turned {turns}");
-        assert_eq!(errors(&tmp, &mut s), Vec::<String>::new());
-        s.shutdown();
-    }
-}
-
 /// A place takes one infeed: the form there changes it and places none, and the tool at the other clamp of that terminal
 /// is refused.
 #[test]

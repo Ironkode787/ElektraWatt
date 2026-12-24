@@ -505,8 +505,8 @@ impl Area<State> {
         self.place_supply(act, copies, shown)
     }
 
-    /// The act done, in one undo step or not at all, and what it leaves to say: the conductors without a terminal, those
-    /// that came in again, and, unless the form `shown` said it, the names another potential bears.
+    /// The act done, in one undo step or not at all, and what it leaves to say: the conductors without a terminal, and,
+    /// unless the form `shown` said it, those that came in again and the names another potential bears.
     fn place_supply(&mut self, act: SupplyAct<'_>, copies: Vec<Value>, shown: bool) -> Outcome {
         let mut begun = false;
         let page = self.canvas().map(|c| std::sync::Arc::clone(&c.page().tables));
@@ -552,6 +552,9 @@ impl Area<State> {
         let left = act.readings.iter().skip(act.hows.len());
         let left: Vec<String> = left.map(|r| r.name.clone()).collect();
         say(crate::count_key!("toast-supply-left"), &left);
+        if shown {
+            return said;
+        }
         let (mut again, mut borne) = (Vec::new(), Vec::new());
         for (how, reading) in act.hows.iter().zip(&act.readings) {
             let How::Comes(_, at) = how else { continue };
@@ -560,7 +563,7 @@ impl Area<State> {
             {
                 again.push(reading.name.clone());
             }
-            let session = self.project_session().filter(|_| !shown);
+            let session = self.project_session();
             let place = at.as_ref().map(|(place, _)| place);
             let other = session.and_then(|s| s.name_borne_at(&reading.name, place));
             borne.extend(other.map(|at| (reading.name.clone(), at)));

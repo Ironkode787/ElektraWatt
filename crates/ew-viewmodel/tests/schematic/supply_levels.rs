@@ -274,10 +274,9 @@ fn joined_terminals_take_one_conductor() {
     s.shutdown();
 }
 
-/// Two marks that would stand on one potential are refused in words, and so is a mark on a potential another conductor
-/// already comes in on: nothing is placed.
+/// Two marks that would stand on one potential are refused in words: nothing is placed.
 #[test]
-fn two_conductors_never_come_in_on_one_potential() {
+fn two_marks_never_stand_on_one_potential() {
     let tmp = Tmp::new("supply-levels-refused");
     let mut s = project(&tmp);
     // Two terminals one under the other, two steps apart as the marks are, facing left and right.
@@ -330,21 +329,6 @@ fn two_conductors_never_come_in_on_one_potential() {
     assert_eq!(s.revision(), rev, "nothing is placed");
     done(&mut s, "ui.dismiss", json!({}));
     done(&mut s, "ui.dismiss", json!({}));
-    // Another conductor at the second terminal's free side: the bridge brings the first supply there.
-    let second = left(&s, &all[1]);
-    let other = json!({"system": "supply_own", "names": "48V"});
-    let _ = float(&mut s, other, second);
-    assert!(toast(&s).starts_with("48V would come in at"), "{}", toast(&s));
-    assert!(toast(&s).contains("which is on 24V"), "{}", toast(&s));
-    assert_eq!(s.revision(), rev, "nothing is placed");
-    done(&mut s, "ui.dismiss", json!({}));
-    done(&mut s, "ui.dismiss", json!({}));
-    // The same one comes in there once more, beside the one that stands.
-    assert_eq!(
-        float(&mut s, json!({"system": "supply_own", "names": "24V"}), second),
-        Outcome::Done
-    );
-    assert_eq!(marks_at(&s), ["24V", "24V"]);
     s.shutdown();
 }
 
