@@ -121,7 +121,6 @@ part-choose-view-recent = Recent
 part-choose-inactive = Show deprecated and withdrawn
 part-choose-empty = No part matches “{ $p0 }”
 part-choose-nothing = No part to choose; change the search.
-part-edit-fork-note = Saving creates a project copy of this part; the library is not changed
 
 # What a part's change changes, in the Preview tab and in Save's question: the field diff, the devices and the parts
 # list rows.

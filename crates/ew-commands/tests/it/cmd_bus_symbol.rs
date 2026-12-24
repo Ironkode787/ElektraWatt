@@ -283,7 +283,6 @@ fn a_part_s_save_moves_the_line_at_a_socket_that_moved() {
         .preview(&EditPartCopy {
             copy: HEAD,
             part: serde_json::to_value(head_station(3)).expect("json"),
-            fork: Some(id(0x7f0)),
             copies: Vec::new(),
             redraw: Vec::new(),
         })
@@ -376,21 +375,17 @@ fn with_line() -> (Engine, Id<Connection>, Pt2) {
     (e, line, program)
 }
 
-/// The part's Save of `part` over the copy the device uses (`copy`): the fixture library's is forked into the project
-/// (item `0x7f0`), which the device uses afterwards; the project's own is changed in place.
-fn save(e: &mut Engine, copy: &mut Id<Part>, part: serde_json::Value) {
-    let fork: Id<Part> = id(0x7f0);
+/// The part's Save of `part` over the copy the device uses.
+fn save(e: &mut Engine, part: serde_json::Value) {
     let p = e
         .preview(&EditPartCopy {
-            copy: *copy,
+            copy: HEAD,
             part,
-            fork: (*copy == HEAD).then(|| fork.cast()),
             copies: Vec::new(),
             redraw: Vec::new(),
         })
         .expect("part.edit_copy");
     e.commit(p).expect("committed");
-    *copy = ew_ids::v5::lib_copy_id(e.model().project().id.as_uuid(), fork.as_uuid());
 }
 
 /// The commands see his own symbol where the page draws it: Done + Save moves the line at X1 P1 to his socket in one
@@ -399,8 +394,7 @@ fn save(e: &mut Engine, copy: &mut Id<Part>, part: serde_json::Value) {
 #[test]
 fn the_commands_take_his_own_bus_symbol_where_the_page_draws_it() {
     let (mut e, line, program) = with_line();
-    let mut copy = HEAD;
-    save(&mut e, &mut copy, head_with(true));
+    save(&mut e, head_with(true));
     let his = socket(&e, X1, 0);
     assert_eq!(
         his,
@@ -415,13 +409,13 @@ fn the_commands_take_his_own_bus_symbol_where_the_page_draws_it() {
     // A later Save that changes the description alone: no line moves.
     let mut described = head_with(true);
     described["description"] = json!({"en": "head station"});
-    save(&mut e, &mut copy, described);
+    save(&mut e, described);
     assert_eq!(row(&e, line).route.first(), Some(&his));
     // Connect at his socket: the route's end is where the commands read the socket.
     let second = line_from(&mut e, (X1, 0), 12);
     assert_eq!(row(&e, second).route.first(), Some(&his));
     // Use the program's symbol again.
-    save(&mut e, &mut copy, head_with(false));
+    save(&mut e, head_with(false));
     assert_eq!(
         row(&e, line).route.first(),
         Some(&program),

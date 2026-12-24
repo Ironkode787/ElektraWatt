@@ -15,7 +15,7 @@ use ew_ids::Id;
 use ew_schema::Device;
 use serde_json::json;
 
-/// The sample, its parts a colleague's, with the part of the device `tag` forked as the project's own with a variant `bu` of the number
+/// The sample, its parts a colleague's, with the part of the device `tag` given a variant `bu` of the number
 /// `<number>-BU`, which the device takes; and that number.
 fn with_variant(tag: &str) -> (Session, String) {
     let mut s = common::colleague_sample();
@@ -34,9 +34,9 @@ fn with_variant(tag: &str) -> (Session, String) {
         .expect("a name");
     s.set_draft_field(&mut d, "variants[0].part_number", &number)
         .expect("its number");
-    let plan = s.part_edit_plan(&d).expect("the fork with its variant");
+    let plan = s.part_edit_plan(&d).expect("the part with its variant");
     let preview = s.preview(&plan.command).expect("its preview");
-    s.commit(preview).expect("the fork");
+    s.commit(preview).expect("corrected");
     let mut uses = serde_json::to_value(
         &s.query()
             .devices()

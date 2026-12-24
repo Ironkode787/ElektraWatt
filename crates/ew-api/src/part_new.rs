@@ -146,7 +146,6 @@ impl Session {
                 .map(|m| m.front_2d.clone())
                 .unwrap_or_default(),
             messages: Vec::new(),
-            fork: false,
             library: None,
             version: "0.1.0".to_owned(),
             functions: Vec::new(),
@@ -619,7 +618,6 @@ impl Session {
             // device yet (so no device draws its pins), saved to My parts.
             copy: new.copy,
             version: new.version,
-            fork: new.fork,
             library: new.library,
             source: new.source,
             new: new.new,

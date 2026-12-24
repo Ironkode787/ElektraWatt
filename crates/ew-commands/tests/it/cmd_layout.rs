@@ -12,12 +12,12 @@ use common::*;
 use ew_commands::commands::{
     AddCarrier, AssignModeParam, AssignPart, CarrierKindParam, CarrierParamsParam, CarrierThen,
     CreateEnclosure, CreateLayoutSpace, DeleteCarrier, DeleteEnclosure, DeleteLayoutSpace, DeleteSelection,
-    EditCarrier, EditLayoutSpace, EditPartCopy, KindName, LabelModeParam, LockPlacement, MoveLayoutLabel,
-    MoveLayoutSpace, MovePlacement, PlaceDevice, PlaceOnParam, RemovePlacement, TargetRef,
+    EditCarrier, EditLayoutSpace, KindName, LabelModeParam, LockPlacement, MoveLayoutLabel, MoveLayoutSpace,
+    MovePlacement, PlaceDevice, PlaceOnParam, RemovePlacement, TargetRef,
 };
 use ew_commands::{CmdError, Command, Engine, Origin};
 use ew_derive::{PageStructure, Q, StructureOf};
-use ew_ids::{Id, v5};
+use ew_ids::Id;
 use ew_model::fixture::*;
 use ew_model::{Model, ModelError};
 use ew_rds::Aspect;
@@ -26,7 +26,7 @@ use ew_schema::{
     MountKind, MountingSurface, Page, PageType, Part, PartRef, PartUse, Placement, Record, Scale, Slot,
     StructureAssignment, StructureBox, StructureNode, SurfaceKind,
 };
-use ew_units::{Dec3, Grid, Nm, Pose3, Pt2, Quat9};
+use ew_units::{Grid, Nm, Pose3, Pt2, Quat9};
 
 /// The library of this file's part copies.
 const LIB_L: u128 = 0xd000;
@@ -803,49 +803,6 @@ fn replace_all_takes_both_placed_uses_placements() {
         get(&e, wide).unwrap().part,
         Some(PartRef::new(copy_id(ITEM_MCB_WIDE)))
     );
-}
-
-/// A fork of a part copy (`part.edit_copy`) re-points a carrier's part (a part-copy link) and a placement's
-/// `part` (the use it realises) with the device's part uses.
-#[test]
-fn a_part_fork_repoints_carriers_and_placements() {
-    let Layout { mut e, rail, .. } = layout();
-    let pl: Id<Placement> = made(
-        e.execute(&place(DEV_K1, PlaceOnParam::Carrier(rail), at(50)))
-            .unwrap(),
-    );
-    let project = e.model().project().id.as_uuid();
-    for (item, fork) in [(ITEM_MCB, 0xf001_u128), (ITEM_RAIL35, 0xf002)] {
-        let original = e
-            .model()
-            .table::<LibCopy<Part>>()
-            .get(&copy_id(item))
-            .map(|c| (**c).clone())
-            .unwrap();
-        let mut part = serde_json::to_value(&original.item).unwrap();
-        part["description"] = serde_json::json!("forked");
-        let cmd = EditPartCopy {
-            copy: copy_id(item),
-            part,
-            fork: Some(Id::from_uuid(uuid(fork))),
-            copies: Vec::new(),
-            redraw: Vec::new(),
-        };
-        let preview = e.preview(&cmd).unwrap();
-        e.commit(preview).unwrap();
-    }
-    let fork = |n: u128| -> Id<Part> { v5::lib_copy_id(project, uuid(n)) };
-    assert_eq!(
-        get(&e, DEV_K1).unwrap().parts,
-        vec![PartUse {
-            part: PartRef::new(fork(0xf001)),
-            qty: Dec3::ONE,
-            added: None,
-            extra: Default::default(),
-        }]
-    );
-    assert_eq!(get(&e, pl).unwrap().part, Some(PartRef::new(fork(0xf001))));
-    assert_eq!(get(&e, rail).unwrap().part, Some(PartRef::new(fork(0xf002))));
 }
 
 /// `layout.carrier.edit`: moving a rail to another space's plate carries its placements (their poses are relative to

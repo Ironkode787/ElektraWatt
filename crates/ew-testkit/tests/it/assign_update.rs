@@ -149,7 +149,7 @@ fn the_assign_and_update_verbs_change_part_uses_and_copies() {
 
 /// The DSL verb `part_edit_copy`: a starter part is never changed, so the 1-pole breaker's starter copy is refused at
 /// `/copy`; the person's own copy of it, only in this project, is edited in place (the same copy ID, the new
-/// description, the hash of the new item), and a fork of it is refused at `/fork`.
+/// description, the hash of the new item).
 #[test]
 fn part_edit_copy_edits_a_project_local_copy_in_place() {
     let mut s = sample();
@@ -162,9 +162,7 @@ fn part_edit_copy_edits_a_project_local_copy_in_place() {
     {
         let mut sink = Sink(&mut s);
         let mut b = Builder::new(&mut sink);
-        let e = b
-            .part_edit_copy(c.id, edited, Some(Uuid::from_u128(7)), &[])
-            .unwrap_err();
+        let e = b.part_edit_copy(c.id, edited, &[]).unwrap_err();
         assert!(e.message.contains("refusal-part-edit-starter"), "{e}");
     }
     // His own copy of it, only in this project (Make my own, kept to the project).
@@ -182,11 +180,7 @@ fn part_edit_copy_edits_a_project_local_copy_in_place() {
     {
         let mut sink = Sink(&mut s);
         let mut b = Builder::new(&mut sink);
-        let e = b
-            .part_edit_copy(local, edited.clone(), Some(Uuid::from_u128(8)), &[])
-            .unwrap_err();
-        assert!(e.message.contains("/fork"), "{e}");
-        assert_eq!(b.part_edit_copy(local, edited, None, &[]).unwrap(), local);
+        assert_eq!(b.part_edit_copy(local, edited, &[]).unwrap(), local);
     }
     let q = s.query();
     let held = q.parts().get(local).unwrap();

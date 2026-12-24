@@ -678,20 +678,6 @@ impl Session {
         Ok(out)
     }
 
-    /// The item ID of the next fork of the held copy `copy`: `v5(copy, "fork")`, else
-    /// `v5(copy, "fork\u{1f}<n>")` for the first `n` from 1 whose copy the project does not hold, as
-    /// [`Session::next_macro_instance`] mints instance IDs. The command carries the ID, so a replay reproduces it.
-    pub fn next_fork_item(&self, copy: Uuid) -> Uuid {
-        let q = self.query();
-        let project = q.project().id.as_uuid();
-        let held = |item: Uuid| q.parts().contains(ew_ids::v5::lib_copy_id(project, item));
-        std::iter::once(None)
-            .chain((1u64..).map(Some))
-            .map(|n| ew_ids::v5::fork_item_id(copy, n))
-            .find(|item| !held(*item))
-            .expect("an unbounded sequence has a free item")
-    }
-
     /// The `library.embed` that a `plc.set_profile` naming `profile` needs first: when no profile at hand
     /// has that name (`id@version` or the ID, without regard to ASCII case) and a library profile of the session's
     /// tiers that renders has, the command that embeds the first such in tier order, so that the command then pins

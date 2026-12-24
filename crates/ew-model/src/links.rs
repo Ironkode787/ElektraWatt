@@ -21,8 +21,8 @@
 //! reference resolves to the embedded copy of `(library, item)` (doc 07 §3.1), whose ID is
 //! `v5(NS_LIBCOPY, library ‖ item)` (doc 05 §13.2); `device.accessory_choices[].of` stores that ID of the accessory a
 //! part declares, the key its choices are matched by. The target ID is therefore a pure function of the
-//! referring row (or of the declaration it names), and the field is a link exactly while that copy is embedded; a
-//! fork (`part.edit_copy`) never re-points it, since the declaration it answers keeps naming the same item. A reference to an item the
+//! referring row (or of the declaration it names), and the field is a link exactly while that copy is embedded;
+//! nothing re-points it, since the declaration it answers keeps naming the same item. A reference to an item the
 //! project does not carry (an external library item, a provisional built-in item) names nothing and is not
 //! dangling, so a project still opens without its libraries (NFR-REL-11). The keep-alive of an embedded
 //! copy ([`Policy::Forbid`]) is therefore a **delete-time** rule, not a structural one (EW-INV-021,
@@ -543,7 +543,7 @@ pub static LINKS: &[LinkDecl] = &[
     }),
     // A device's accessory choices (doc 07 §2.5): the accessory copy a declaration names, as the declaring part names
     // it (`v5(NS_LIBCOPY, library ‖ item)` of its `LibRef`), and the part it is taken as. The first is the key a
-    // declaration and its choices are matched by, so it is a `LibRef` link: kept alive, never re-pointed by a fork.
+    // declaration and its choices are matched by, so it is a `LibRef` link: kept alive, never re-pointed.
     lib_ref_link!(Device."accessory_choices[].of" -> Part, |v, out| {
         for c in &v.accessory_choices {
             id(c.of, out);

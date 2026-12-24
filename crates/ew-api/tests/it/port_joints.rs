@@ -225,11 +225,10 @@ fn say_ports(s: &mut Session, ports: Value) {
         (copy, item)
     };
     item["sections"]["fluid"]["ports"] = ports;
-    let fork = Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0fc7).to_string();
     common::run_cmd(
         s,
         "part.edit_copy",
-        json!({"copy": copy.to_string(), "part": item, "fork": fork}),
+        json!({"copy": copy.to_string(), "part": item}),
     );
 }
 

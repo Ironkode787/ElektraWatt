@@ -233,8 +233,8 @@ pub(super) fn part_assign(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
 
 /// `part.edit_copy` (Bulk): a held project-local part copy (the fuzz runs' project holds one) edited in place with a new
 /// description, or with a new CP pattern (taken, or refused where something is connected to a pin it takes away).
-/// Refused: a copy the project does not hold, a copy of the starter parts (a person makes his own from it), a fork for
-/// a project-local copy, an empty part number, the unit `pcs`, a technical key twice, the unchanged item, and a box to
+/// Refused: a copy the project does not hold, a copy of the starter parts (a person makes his own from it), an empty
+/// part number, the unit `pcs`, a technical key twice, the unchanged item, and a box to
 /// draw anew (`redraw`) that does not exist; a box of the page drawn anew as it stands goes with an edit or not.
 pub(super) fn part_edit_copy(live: &Live, rng: &mut SplitMix64) -> Option<Step> {
     // Only a project-local copy is edited in place: the arm picks among those, so that the share of its steps does not
@@ -258,24 +258,21 @@ pub(super) fn part_edit_copy(live: &Live, rng: &mut SplitMix64) -> Option<Step> 
         p
     };
     let cmd = |p: Value| Step::cmd("part.edit_copy", p);
-    match rng.below(12) {
+    match rng.below(11) {
         0 => Some(cmd(json!({"copy": rng.uuid(), "part": item})).refuse()),
         1 => Some(cmd(
-            json!({"copy": held, "part": with("description", json!("x")), "fork": rng.uuid()}),
-        )),
-        2 => Some(cmd(
             json!({"copy": held, "part": with("cp_pattern", json!([{"idx": 99, "designation": "99"}]))}),
         )),
-        3 => Some(cmd(
+        2 => Some(cmd(
             json!({"copy": held, "part": with("part_number", json!(" "))}),
         )),
-        4 => Some(cmd(json!({"copy": held, "part": with("unit", json!("pcs"))}))),
-        5 => Some(cmd(
+        3 => Some(cmd(json!({"copy": held, "part": with("unit", json!("pcs"))}))),
+        4 => Some(cmd(
             json!({"copy": held, "part": with("tech_data", json!([{"key": "k", "value": "A"}, {"key": "k", "value": "B"}]))}),
         )),
         // Either: an earlier step may have edited the copy, so its own template is no longer the held item.
-        6 => Some(cmd(json!({"copy": held, "part": item}))),
-        7 => {
+        5 => Some(cmd(json!({"copy": held, "part": item}))),
+        6 => {
             let starter = ew_schema::starter::parts_library().to_string();
             let held: Vec<&(Value, Value)> = live
                 .fixture
@@ -289,10 +286,10 @@ pub(super) fn part_edit_copy(live: &Live, rng: &mut SplitMix64) -> Option<Step> 
                 part.remove(k);
             }
             part.insert("description".to_owned(), json!("x"));
-            Some(cmd(json!({"copy": copy, "part": part, "fork": rng.uuid()})).refuse())
+            Some(cmd(json!({"copy": copy, "part": part})).refuse())
         }
         // Refused: a box to draw anew that does not exist, whatever the edit.
-        8 => {
+        7 => {
             let redraw = json!([{"rep": rng.uuid(), "outline": [[0, 0], [8_000_000, 0], [8_000_000, 8_000_000], [0, 8_000_000]]}]);
             Some(
                 cmd(json!({"copy": held, "part": with("description", json!("x")), "redraw": redraw}))
@@ -300,7 +297,7 @@ pub(super) fn part_edit_copy(live: &Live, rng: &mut SplitMix64) -> Option<Step> 
             )
         }
         // Either: a box of the page drawn anew as it stands, in the edit's step.
-        9 => {
+        8 => {
             let redraw = redraw_as_it_stands(live, rng)?;
             let description = format!("fuzz {}", &rng.uuid()[..8]);
             Some(cmd(

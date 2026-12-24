@@ -605,12 +605,12 @@ fn naming(s: &Session, copy: Uuid) -> std::collections::BTreeSet<String> {
         .collect()
 }
 
-/// Keep in my parts and a fork move every use of a part copy (doc 07 §5.8): a project in which every part-copy link of
+/// Keep in my parts moves every use of a part copy (doc 07 §5.8): a project in which every part-copy link of
 /// the link table names one copy (each written at the link's own path into the record most like its referrer, so a
 /// path that does not match the record's form names nothing), kept, names the kept copy through every link and the old
-/// one through none; forked, the fork likewise.
+/// one through none.
 #[test]
-fn keep_and_a_fork_move_every_use_the_link_table_holds() {
+fn keep_moves_every_use_the_link_table_holds() {
     let tmp = ew_testdir::Tmp::new("parts-place-every-link");
     let (mut project, mut records, mut lib) = common::sample_records();
     // EW-GEN-MCB-1 read as a copy of a library nobody has: only in this project, his to keep.
@@ -679,49 +679,21 @@ fn keep_and_a_fork_move_every_use_the_link_table_holds() {
     };
     let mut s = Session::from_records(project, records, lib, options).expect("the records form a model");
     assert_eq!(naming(&s, old), links, "every link names the copy");
-    // Every link names the new copy, but an accessory choice: the transaction's stale-choice rule drops a choice whose
-    // accessory no part of its device names, and the choice made here names none (its `of` is made up).
-    let moved = |new: &std::collections::BTreeSet<String>, how: &str| {
-        let lost: Vec<&String> = links.difference(new).collect();
-        assert!(
-            lost.iter().all(|l| l.contains("accessory_choices")),
-            "{how}: {lost:?} name it no more"
-        );
-    };
     let keep = s.keep_in_my_parts(&[old]).expect("kept").command;
     run(&mut s, &keep);
     let kept: Uuid = keep.params["to"]
         .as_str()
         .and_then(|t| t.parse().ok())
         .expect("the kept copy");
-    moved(&naming(&s, kept), "kept");
-    assert!(naming(&s, old).is_empty(), "kept: no link names the old copy");
-    s.undo(&ew_api::Origin::Gui).expect("undo");
-    assert_eq!(naming(&s, old), links);
-    let item = {
-        let q = s.query();
-        let c = q
-            .parts()
-            .get(ew_ids::Id::from_uuid(old))
-            .expect("the copy")
-            .clone();
-        let mut v = serde_json::to_value(&c.item).expect("its item");
-        v["description"] = serde_json::json!("Forked");
-        v
-    };
-    let fork_item = Uuid::from_u128(0x5eed_0000_0000_0000_0000_0000_0000_0003);
-    run(
-        &mut s,
-        &AnyCommand {
-            name: "part.edit_copy".into(),
-            params: serde_json::json!({"copy": old, "part": item, "fork": fork_item}),
-        },
+    // Every link names the kept copy, but an accessory choice: the transaction's stale-choice rule drops a choice whose
+    // accessory no part of its device names, and the choice made here names none (its `of` is made up).
+    let new = naming(&s, kept);
+    let lost: Vec<&String> = links.difference(&new).collect();
+    assert!(
+        lost.iter().all(|l| l.contains("accessory_choices")),
+        "{lost:?} name it no more"
     );
-    let project_id = s.query().project().id.as_uuid();
-    let fork: ew_ids::Id<ew_schema::Part> = ew_ids::v5::lib_copy_id(project_id, fork_item);
-    let fork = fork.as_uuid();
-    moved(&naming(&s, fork), "forked");
-    assert!(naming(&s, old).is_empty(), "forked: no link names the old copy");
+    assert!(naming(&s, old).is_empty(), "no link names the old copy");
 }
 
 /// Nothing of a part is lost by changing another piece of it (doc 07 §5.6): a part only in this project whose first

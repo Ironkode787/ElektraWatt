@@ -3,7 +3,7 @@
 
 //! The sheet's draft (FR-PRT-022). [`Session::part_draft`] reads a held part
 //! copy into texts; [`Session::set_draft_field`] checks each field as it is typed; [`Session::part_edit_plan`] builds
-//! `part.edit_copy` (in place for a project-local copy, a fork of a copy from a library) with what the card shows: the
+//! `part.edit_copy` (the copy written in place) with what the card shows: the
 //! field diff, the devices that use the copy and the component BOM rows that change, read from a preview on a fork of
 //! the current snapshot.
 
@@ -96,8 +96,6 @@ pub struct PartSheet {
     pub outline: Vec<Vec<ew_units::Pt2>>,
     /// The messages of the fields that do not parse, in the order they were found.
     pub messages: Vec<DraftMessage>,
-    /// Whether saving forks the copy (a copy from a library).
-    pub fork: bool,
     /// The source library's name of a copy from a library, as a person reads it ([`crate::parts::library_words`]; its
     /// ID when it is not installed); `None` for a project-local copy.
     pub library: Option<crate::Text>,
@@ -568,14 +566,12 @@ fn bus_field(field: &str) -> Option<(usize, &'static str)> {
     Some((row.parse().ok()?, m))
 }
 
-/// What saving a draft does (the card): the command, the fork item, the field diff, the devices that use the copy
+/// What saving a draft does (the card): the command, the field diff, the devices that use the copy
 /// and the component BOM rows that change.
 #[derive(Clone, Debug)]
 pub struct PartEditPlan {
     /// The `part.edit_copy` command (Bulk: preview and commit it).
     pub command: AnyCommand,
-    /// The fork's item ID; `None` for an edit in place.
-    pub fork: Option<Uuid>,
     /// The members that differ.
     pub fields: Vec<FieldChange>,
     /// The class of the change (doc 07 §4.5): major where a pin goes or takes another name, or a piece goes.
@@ -1095,13 +1091,9 @@ impl Session {
     }
 
     /// The sheet `draft`, with nothing typed on it, read again from the copy that leads now
-    /// ([`Session::library_part_draft`]); `None` where it reads as it did, and for a copy of a library that is not on
-    /// this computer, which no Save corrects itself.
+    /// ([`Session::library_part_draft`]); `None` where it reads as it did.
     pub fn draft_read_again(&self, draft: &PartSheet) -> Option<PartSheet> {
         let (library, item) = draft.source?;
-        if draft.fork && self.only_here(library) {
-            return None;
-        }
         let mut now = self.library_part_draft(library, item).ok()?;
         if now.original == draft.original && now.version == draft.version {
             return None;
@@ -1198,7 +1190,6 @@ impl Session {
             tables,
             outline: p.mech.as_ref().map(|m| m.front_2d.clone()).unwrap_or_default(),
             messages: Vec::new(),
-            fork: lib != project,
             own,
             users: q
                 .devices()
@@ -1729,8 +1720,7 @@ impl Session {
         Ok((p, docs))
     }
 
-    /// `part.edit_copy` of a draft: in place for a project-local copy, else a fork whose item ID
-    /// [`Session::next_fork_item`] mints.
+    /// `part.edit_copy` of a draft of a part only in this project: its copy written in place.
     ///
     /// # Errors
     ///
@@ -1744,7 +1734,7 @@ impl Session {
     /// away, in words ([`Session::put_over`]).
     fn part_edit(&self, draft: &PartSheet) -> Result<(AnyCommand, Vec<crate::Text>), PartDraftError> {
         // A starter part, or a part of a library he cannot write, is never changed: he makes his own from it. A part of
-        // My parts changes there, as its next version (`own_parts_save`), never forked inside the project.
+        // My parts changes there, as its next version (`own_parts_save`), never inside the project alone.
         match self.sheet_lives(draft) {
             crate::parts::Lives::NotMine { .. } => {
                 return Err(PartDraftError::Refused(key!("reason-part-edit-not-yours")));
@@ -1754,16 +1744,8 @@ impl Session {
             }
             crate::parts::Lives::OnlyHere | crate::parts::Lives::New => {}
         }
-        let (mut part, copies) = self.draft_part(draft)?;
-        // A project-local part of the person's own takes its forms' sections too; any part its pins, its device box and
-        // its pieces.
-        if draft.own && !draft.fork {
-            part = self.sectioned_item(draft)?;
-        } else {
-            self.apply_pins(draft, &mut part)?;
-            self.apply_pieces(draft, &mut part)?;
-            crate::part_new::check_position_range(&part)?;
-        }
+        let (_, copies) = self.draft_part(draft)?;
+        let mut part = self.sectioned_item(draft)?;
         if part == draft.original {
             return Err(PartDraftError::Refused(key!("reason-part-unchanged")));
         }
@@ -1792,7 +1774,6 @@ impl Session {
         let cmd = EditPartCopy {
             copy: Id::from_uuid(draft.copy),
             part: serde_json::to_value(&part).expect("a part has a JSON form"),
-            fork: draft.fork.then(|| Id::from_uuid(self.next_fork_item(draft.copy))),
             copies,
             redraw: self.box_redraws(draft.copy, &draft.original, &part),
         };
@@ -1837,11 +1818,6 @@ impl Session {
             },
         );
         let mut plan = PartEditPlan {
-            fork: command
-                .params
-                .get("fork")
-                .and_then(Value::as_str)
-                .and_then(|s| s.parse().ok()),
             command: command.clone(),
             fields: diff.fields,
             class: diff.class,

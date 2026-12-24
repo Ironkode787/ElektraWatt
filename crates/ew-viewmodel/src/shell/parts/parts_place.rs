@@ -1954,7 +1954,6 @@ impl Area<State> {
                 keeps_only: plan.keeps_only(),
                 kept: Vec::new(),
                 stays: [plan.stays.clone(), plan.added_kept.clone()].concat(),
-                fork: plan.fork.is_some(),
                 saves: Vec::new(),
                 held: Vec::new(),
             };

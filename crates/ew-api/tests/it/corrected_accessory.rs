@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A declared accessory counts the project's own copy of its item (doc 07 §2.5): the sample's end plate, from a
+//! A declared accessory counts the project's copy of its item (doc 07 §2.5): the sample's end plate, from a
 //! library of one's own, corrected in the project (another number, another width) is what the parts list counts, the assembly list names, the strips on
 //! the panel page are as wide by and EW-MFG-020's fix adds; and a terminal of one's own declares an end plate of one's
 //! own.
@@ -98,12 +98,7 @@ fn corrected() -> Session {
     };
     item["part_number"] = json!("OWN-EP-3");
     item["mech"]["width"] = json!(3_000_000);
-    let fork = ew_ids::Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0e93).to_string();
-    common::run_cmd(
-        &mut s,
-        "part.edit_copy",
-        json!({"copy": plate, "part": item, "fork": fork}),
-    );
+    common::run_cmd(&mut s, "part.edit_copy", json!({"copy": plate, "part": item}));
     s
 }
 

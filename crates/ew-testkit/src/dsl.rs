@@ -385,9 +385,9 @@ impl<'s, S: CommandSink + ?Sized> Builder<'s, S> {
     }
 
     /// `part.edit_copy`: the part copy `copy` edited to the part item `part` (its members, without the
-    /// copy metadata), in place for a project-local copy, else forked to the item `fork`; `copies` are library
+    /// copy metadata), in place; `copies` are library
     /// documents the edit names that the project lacks (a manufacturer). The command is Bulk: the sink previews and
-    /// commits it. Returns the edited copy (the fork's for a fork).
+    /// commits it. Returns the edited copy.
     ///
     /// # Errors
     ///
@@ -396,15 +396,11 @@ impl<'s, S: CommandSink + ?Sized> Builder<'s, S> {
         &mut self,
         copy: Id<ew_schema::Part>,
         part: Value,
-        fork: Option<ew_ids::Uuid>,
         copies: &[LibDocument],
     ) -> Result<Id<ew_schema::Part>> {
         let mut p = Map::new();
         p.insert("copy".into(), json!(copy));
         p.insert("part".into(), part);
-        if let Some(fork) = fork {
-            p.insert("fork".into(), json!(fork.to_string()));
-        }
         if !copies.is_empty() {
             p.insert(
                 "copies".into(),

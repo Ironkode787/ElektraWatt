@@ -1397,8 +1397,7 @@ fn no_change_of_a_seated_valve_s_part_leaves_a_coil_to_wire_on_a_terminal() {
             .map(|(i, p)| json!({"idx": i, "designation": p}))
             .collect::<Vec<_>>()
     );
-    let fork = Uuid::from_u128(0xB3).to_string();
-    let correct = json!({"copy": id(part).to_string(), "part": item, "fork": fork});
+    let correct = json!({"copy": id(part).to_string(), "part": item});
     let e = vt::run(&mut s, "part.edit_copy", correct).expect_err("corrected");
     assert!(e.contains("V1 has a coil with pins of its own"), "{e}");
     // The file's data laid over it.

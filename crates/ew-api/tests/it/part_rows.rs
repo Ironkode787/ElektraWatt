@@ -84,7 +84,7 @@ fn a_terminals_sections_rows_and_tables_are_read_checked_and_saved() {
         s.set_draft_field(&mut d, "mech.width", "9"),
         Err(PartDraftError::Refused(_))
     ));
-    // The same part of a colleague's library is his: Save forks it into the project. A new part's size of zero is
+    // The same part of a colleague's library is his: Save corrects it in the project. A new part's size of zero is
     // refused in words.
     let mut s = common::colleague_sample();
     let copy = copy_of(&s, "EW-GEN-TRM-1");
@@ -104,7 +104,7 @@ fn a_terminals_sections_rows_and_tables_are_read_checked_and_saved() {
     );
     s.set_draft_field(&mut d, &format!("accessories[{plate}].part"), "EW-GEN-EP-1")
         .expect("the end plate again");
-    // Two end plates per strip: the fork carries the changed member, the other members and rows stay.
+    // Two end plates per strip: the part carries the changed member, the other members and rows stay.
     s.set_draft_field(&mut d, &format!("accessories[{plate}].qty"), "2")
         .expect("a quantity");
     let held = s
@@ -114,23 +114,15 @@ fn a_terminals_sections_rows_and_tables_are_read_checked_and_saved() {
         .find(|(id, _)| id.as_uuid() == copy)
         .map(|(_, c)| c.item.clone())
         .unwrap();
-    let cmd = s.part_edit_command(&d).expect("the fork");
+    let cmd = s.part_edit_command(&d).expect("the change");
     run(&mut s, &cmd).expect("saved");
     let q = s.query();
-    let fork = q
-        .parts()
-        .iter()
-        .find(|(_, c)| {
-            c.item.part_number.as_str() == "EW-GEN-TRM-1"
-                && c.library_id.as_uuid() == q.project().id.as_uuid()
-        })
-        .map(|(_, c)| c.item.clone())
-        .expect("the project's own copy");
-    assert_eq!(fork.accessories.len(), held.accessories.len());
-    assert_eq!(fork.accessories[plate].qty.to_string(), "2");
-    assert_eq!(fork.accessories[plate].per, held.accessories[plate].per);
-    assert_eq!(fork.variants, held.variants);
-    assert_eq!(fork.mech, held.mech);
+    let saved = &q.parts().get(ew_ids::Id::from_uuid(copy)).expect("held").item;
+    assert_eq!(saved.accessories.len(), held.accessories.len());
+    assert_eq!(saved.accessories[plate].qty.to_string(), "2");
+    assert_eq!(saved.accessories[plate].per, held.accessories[plate].per);
+    assert_eq!(saved.variants, held.variants);
+    assert_eq!(saved.mech, held.mech);
 }
 
 #[test]
@@ -235,7 +227,7 @@ const SQUARE_DXF: &str = "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n0\nENDS
 /// read for its kind is refused in words under it, a row without its size, a hole off the front and a round front of
 /// unequal sides refuse Save in words; the preview draws the front and its holes; Save writes the shape, the holes and
 /// an imported outline into `mech`. The project's own part opens with its holes as kind and size and changes them;
-/// a library part's fork keeps them. (A part of My parts changes them: `ew-viewmodel`'s `part_front.rs`.)
+/// a starter part keeps them. (A part of My parts changes them: `ew-viewmodel`'s `part_front.rs`.)
 #[test]
 fn a_parts_front_view_and_holes_are_read_checked_and_saved() {
     let mut s = common::sample();
@@ -353,7 +345,7 @@ fn a_parts_front_view_and_holes_are_read_checked_and_saved() {
     let mech = held(&s);
     assert_eq!(mech.holes[1].hole, ew_schema::Hole::Fixing(ew_schema::Screw::M4));
     assert!(mech.front_2d.is_empty());
-    // A library part's fork keeps its front view: its cut-out reads, its rows and its outline are refused.
+    // A starter part keeps its front view: its cut-out reads, its rows and its outline are refused.
     let pb = copy_of(&s, "EW-GEN-PB-1");
     let mut lib = s.part_draft(pb).expect("the pushbutton's draft");
     let t = lib.table("mech.holes").expect("the holes");
@@ -598,7 +590,7 @@ fn a_member_that_is_no_field_is_shown_and_kept_when_the_part_is_saved() {
     item["free_props"] = json!([{"key": "housing", "value": "polyamide"}]);
     let edit = AnyCommand {
         name: "part.edit_copy".into(),
-        params: json!({"copy": copy.to_string(), "part": item, "fork": s.next_fork_item(copy).to_string()}),
+        params: json!({"copy": copy.to_string(), "part": item}),
     };
     run(&mut s, &edit).expect("the part takes a free property");
     let with_prop = |s: &Session, description: Option<&str>| {
@@ -611,8 +603,8 @@ fn a_member_that_is_no_field_is_shown_and_kept_when_the_part_is_saved() {
             })
             .map(|(id, _)| id.as_uuid())
     };
-    let fork = with_prop(&s, None).expect("the project's own part with its free property");
-    let mut d = s.part_draft(fork).expect("its draft");
+    let held = with_prop(&s, None).expect("the part with its free property");
+    let mut d = s.part_draft(held).expect("its draft");
     assert!(
         d.also_stored().iter().any(|(_, v)| v.contains("polyamide")),
         "{:?}",
@@ -646,7 +638,7 @@ fn a_held_part_is_found_by_its_order_number_and_a_property_of_its_own() {
     item["free_props"] = json!([{"key": "housing", "value": "grey-hx17"}]);
     let edit = AnyCommand {
         name: "part.edit_copy".into(),
-        params: json!({"copy": copy.to_string(), "part": item, "fork": s.next_fork_item(copy).to_string()}),
+        params: json!({"copy": copy.to_string(), "part": item}),
     };
     run(&mut s, &edit).expect("the part takes its order number and its property");
     let found = |s: &Session, text: &str| -> Vec<String> {

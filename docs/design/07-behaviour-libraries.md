@@ -57,9 +57,10 @@ window says no more (§5.8). The same holds for a symbol.
 2. **A project carries the parts it uses.** A project takes a part when a device uses it (the embed above), and a
    part he makes in Parts while it is open at that part's Save (rule 1), so it opens, prints and checks on a PC that
    has none of his parts. A part the project holds that no library the reader
-   can read has is **only in this project**: it is the project's own (its `library_id` is the project's), it is
-   changed in place by `part.edit_copy`, any member, and **Keep in my parts** writes it into My parts, with the parts
-   only in this project that it names (rule 1), and moves every use of the project's copies to the kept ones
+   can read has is **only in this project** (the project's own, or a copy from a library that is not on this
+   computer): it is changed in place by `part.edit_copy`, any member, its library and item kept and its version one
+   patch higher, so that all that names it has the change, and **Keep in my parts** writes it into My parts, with the
+   parts only in this project that it names (rule 1), and moves every use of the project's copies to the kept ones
    (`part.keep`, one step), so that it is his here and in the next project. That is how parts travel to a second PC
    or a colleague: with the project, kept there with one click, one part or all of the project's. The project's own
    copy a part was kept from keeps its item and stays, unused, until purged; it is no second part: Parts' list and
@@ -70,9 +71,10 @@ window says no more (§5.8). The same holds for a symbol.
    are the same on every PC that has them, and that is what the lock protects: it is the one lock, and it says so.
    **Make my own from it** makes a new part of his with everything the other has, under a maker and a number he
    gives; where devices of the open project are the other part, Replace gives them his, what follows shown before
-   it is done (§5.11; `part.assign` with `replace`). `part.edit_copy` refuses a library's copy in words. No command makes a fork of a library's part
-   inside a project; a project that holds such a fork (its `meta` names what it was forked from) reads it as a part
-   only in that project, and the Libraries navigator still says what it was made from.
+   it is done (§5.11; `part.assign` with `replace`). `part.edit_copy` refuses a starter part's copy in words. No
+   command makes a second copy of a part to correct it; a project saved by an earlier program can hold one (a fork: its
+   `meta` names what it was made from), which reads as a part only in that project, and the Libraries navigator still
+   says what it was made from.
 
 **Correcting a part of his own.** Saving a changed part of My parts writes the item's next version there and, in the
 same step, brings the open project's copy to it by "update from library"; which of the two the sheet holds where they

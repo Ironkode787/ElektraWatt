@@ -682,7 +682,7 @@ pub fn add_a_fourth_strip(records: &mut Vec<Record>) {
 }
 
 /// The sample's library documents as copies of a colleague's library that is not installed: each starter part's copy
-/// names another library. Such a part is only in this project (doc 07 §5.8), his to change, so an edit forks it, which
+/// names another library. Such a part is only in this project (doc 07 §5.8), his to change, which
 /// a starter part never is (its copy ID stays: the records name it).
 pub fn as_colleagues(lib: &mut [LibDocument]) {
     let colleague = ew_ids::Uuid::from_u128(0xc011_ea90_0000_4000_8000_0000_0000_0001);

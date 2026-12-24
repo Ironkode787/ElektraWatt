@@ -319,8 +319,8 @@ fn rows(t: &Tokens, shell: &ShellModel) -> [Vec<Row>; 6] {
     [entities, tags, xrefs, wires, tubes, pages]
 }
 
-/// A part card's field diff ("Description: old → new"), the devices that use the copy, the
-/// parts list rows that go and come, and a fork's note, one wrapped `type.small` label each.
+/// A part card's field diff ("Description: old → new"), the devices that use the copy and the
+/// parts list rows that go and come, one wrapped `type.small` label each.
 fn part_block(ui: &mut Ui, p: &ew_viewmodel::properties::PartCard) {
     let t = components::tokens(ui);
     let line = |ui: &mut Ui, text: &str, colour: Rgba| {
@@ -394,9 +394,6 @@ fn part_block(ui: &mut Ui, p: &ew_viewmodel::properties::PartCard) {
     // A box drawn anew is said in the primary colour: the page changes where the person may not look.
     for b in p.drawn.iter().chain(&p.boxes) {
         line(ui, &strings::render(b), t.text_primary);
-    }
-    if p.fork {
-        line(ui, strings::text(key!("part-edit-fork-note")), t.text_secondary);
     }
 }
 

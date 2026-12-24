@@ -125,12 +125,6 @@ fn project_used(s: &mut ShellModel, tmp: &Tmp) -> (ew_api::Session, ew_api::outp
     (session, copy)
 }
 
-/// The sheet of the copy the project's relay uses, where the project holds another it does not.
-fn open_used(s: &mut ShellModel, tmp: &Tmp) {
-    let (_, copy) = project_used(s, tmp);
-    done(s, "parts.open", json!({"part": format!("id:{copy}")}));
-}
-
 /// The same of the copy the project's relay uses, which the parts list says too.
 fn used(s: &mut ShellModel, tmp: &Tmp) -> (String, String) {
     let (session, copy) = project_used(s, tmp);
@@ -173,8 +167,6 @@ fn a_part_only_in_the_project_is_saved_there_and_kept_as_saved() {
     saved(&mut s);
     assert_eq!(used(&mut s, &tmp), both("", "A word of mine"));
     assert_eq!(mine(&here.0), None, "nothing goes to My parts by itself");
-    // The project's own copy from here on.
-    open_used(&mut s, &tmp);
     field(&mut s, "order_number", "O-1");
     saved(&mut s);
     assert_eq!(used(&mut s, &tmp), both("O-1", "A word of mine"));
@@ -185,8 +177,8 @@ fn a_part_only_in_the_project_is_saved_there_and_kept_as_saved() {
     s.shutdown();
 }
 
-/// Keep in my parts, taken back by Undo, and again after a correction here: My parts' item is never written over by a
-/// copy that is no newer, and the toast says what the devices have now.
+/// Keep in my parts, taken back by Undo together with the correction before it, and again after another correction here:
+/// My parts' item is never written over by a copy that is no newer, and the toast says what the devices have now.
 #[test]
 fn a_keep_of_a_part_my_parts_has_already_says_what_differs() {
     let tmp = Tmp::new("leads-kept-before");
@@ -195,10 +187,11 @@ fn a_keep_of_a_part_my_parts_has_already_says_what_differs() {
     let mut s = opened(&tmp, &here.0, Mode::Gui);
     typed(&mut s, "description", "First");
     saved(&mut s);
-    open_used(&mut s, &tmp);
     done(&mut s, "parts.keep", json!({}));
     done(&mut s, "edit.undo", json!({}));
-    open_used(&mut s, &tmp);
+    done(&mut s, "edit.undo", json!({}));
+    let (_, copy) = project_used(&mut s, &tmp);
+    done(&mut s, "parts.open", json!({"part": format!("id:{copy}")}));
     field(&mut s, "description", "Second");
     saved(&mut s);
     assert_eq!(used(&mut s, &tmp), both("", "Second"));
@@ -415,7 +408,7 @@ fn a_keep_that_is_refused_leaves_my_parts_as_it_was() {
     closed(relay(&tmp, Mode::Gui));
     let here = Tmp::new("leads-keep-refused-mine");
     let mut s = opened(&tmp, &here.0, Mode::Gui);
-    open_used(&mut s, &tmp);
+    done(&mut s, "parts.open", json!({"part": RL}));
     let theirs = format!("id:{}", sheet(&s).copy);
     done(&mut s, "parts.keep", json!({}));
     closed(s);

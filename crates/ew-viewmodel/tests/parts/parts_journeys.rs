@@ -1192,7 +1192,6 @@ fn a_save_that_changes_a_size_says_what_moves_on_the_layout() {
             keeps_only: false,
             kept: Vec::new(),
             stays: Vec::new(),
-            fork: false,
             saves: Vec::new(),
             held: Vec::new(),
             blocked: None,

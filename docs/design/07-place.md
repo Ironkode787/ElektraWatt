@@ -316,7 +316,7 @@ lives (§5.8), and one sentence says it:
 | new | writes it to My parts and gives the open project its copy, in one undo step (§5.5) | "CON-18-24 is saved, in My parts and in this project." |
 | his, and the open project does not hold it | writes My parts | "CON-18-24 is saved in My parts." |
 | his, and the open project holds it | writes what the sheet shows to My parts and to the project's copy (§5.8), in one undo step | "CON-18-24 is saved in My parts. This project has the change: -103Q1 uses it.", with Undo and Show -103Q1; "no device uses it yet" where none does |
-| only in this project | corrects the copy the devices use (§5.8) | "CON-18-24 is saved in this project. -103Q1 uses it." |
+| only in this project | corrects the project's copy, in place (§5.8) | "CON-18-24 is saved in this project. -103Q1 uses it." |
 | not his | nothing: the lock line says why and leads on (§5.8) | |
 
 Ctrl+S, the app menu's Save and the quick-access Save are this Save while the sheet holds something to save (the menu
@@ -601,7 +601,7 @@ the two have one version and differ does Save ask before it replaces a value the
 
 A version is a count of writes, not a history. A Save raises it in both places; an import, a table and an outline
 raise My parts' alone; Update them… and `ew import edz --project` raise the project's alone; a correction of a part
-only in this project raises nothing; Update… gives the project My parts'; Undo takes the project's back. So the
+only in this project raises the project's; Update… gives the project My parts'; Undo takes the project's back. So the
 version chooses what a person sees; the older copy's values go without a question. On a tie it cannot choose, and what
 the project has of its own is read from the values.
 
@@ -633,13 +633,12 @@ where nothing drawn or connected changes it is headed "Save BX1?":
 | a script, where nothing drawn or connected changes | Save replaces values that the sheet does not show. {lines} Save with confirm to replace them. | Opslaan vervangt waarden die het blad niet toont. {lines} Sla op met confirm om ze te vervangen. |
 
 **An open sheet with nothing typed on it is read again** by the same function whenever the list is (`parts_refresh`:
-after a Save, an Undo, an update), where it is scrolled to. The next Save then compares with what the last one wrote. A
-copy of a library that is not on this computer is not read again: no Save corrects it itself.
+after a Save, an Undo, an update), where it is scrolled to. The next Save then compares with what the last one wrote.
 
 | The part is | The sheet holds | Save writes | Keep in my parts writes | The devices then have | He is told | What stays as it is |
 |---|---|---|---|---|---|---|
 | only in My parts | My parts' item | My parts | not offered | none uses it | "… is saved in My parts." | placing it embeds My parts' item |
-| only in this project | the copy the devices use | that copy, in place. Of a library that is not on this computer the first Save makes the project's own copy, moves every use to it, and the sheet goes on with that one: a second Save corrects the same copy | that copy, with every Save in it, as a new item of My parts; every use moves to it | every change saved | "… is saved in this project. -1K1 uses it."; "… is kept in My parts." | Save writes nothing to My parts |
+| only in this project (the project's own, or of a library that is not on this computer) | the project's one copy | that copy, in place, its version one higher: a second Save corrects the same copy | that copy, with every Save in it, as an item of My parts; every use moves to it | every change saved, and so does all that names the part: a terminal its end plate, a cabinet its mounting plate | "… is saved in this project. -1K1 uses it."; "… is kept in My parts." | Save writes nothing to My parts; the part is one row |
 | only in this project, and My parts holds its item too (a Keep taken back by Undo) | the copy the devices use | that copy, in place | the project's copy where that is the newer one, else nothing; every use moves to My parts' item | My parts' values | where nothing was written and the two differ, on a tie: "{part} was in My parts already, and this project now uses it as it is there: {fields}." / "{part} stond al in Mijn artikelen, en dit project gebruikt het nu zoals het daar is: {fields}."; My parts newer: "My parts has a newer {part}, and this project now uses that one: {fields}." / "Mijn artikelen heeft een nieuwere {part}, en dit project gebruikt nu die: {fields}."; with Undo, which brings the project's copy back | the project's own copy stays, unused, until purged |
 | a copy of a part taken out of My parts | the project's copy | My parts, which has the part again, and the project | not offered | the sheet's values | as the next row | Remove… leaves the project's copy |
 | in both, My parts newer | My parts' item | both, with no new question | not offered | the sheet's values, a wired piece kept | "… is saved in My parts. This project has the change: -1K1 uses it." | until a Save or Update… the project keeps its copy, and the choosers place that copy |

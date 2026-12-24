@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! `part.edit_copy` at the command layer, in place and as a fork that re-points
-//! every part-copy link of the link table, with each refusal at its pointer; and `copies` on `fields.set` and
+//! `part.edit_copy` at the command layer, in place, with each refusal at its pointer; and `copies` on `fields.set` and
 //! `fields.set_many`.
 // A reader of ew-model's raw API (ADR-0001 amendment 2): the workspace clippy.toml guard does not apply here.
 #![allow(clippy::disallowed_methods)]
@@ -16,9 +15,7 @@ use ew_format::library_copy_hash;
 use ew_ids::{Id, v5};
 use ew_model::Model;
 use ew_model::fixture::*;
-use ew_schema::{
-    Connection, Device, LibCopy, LibDocument, LibItem, Manufacturer, Part, PotentialDef, Sha256,
-};
+use ew_schema::{LibCopy, LibDocument, Manufacturer, Part, Sha256};
 use serde_json::{Value, json};
 
 /// The project ID of the mini project.
@@ -32,8 +29,6 @@ const ITEM_Q: u128 = 0xc001;
 const ITEM_MFR_Q: u128 = 0xc002;
 /// The item of the project-local copy.
 const ITEM_LOCAL: u128 = 0xc010;
-/// The fork's item.
-const FORK: u128 = 0xc020;
 
 fn with_hash<T: Clone>(mut copy: LibCopy<T>, wrap: fn(LibCopy<T>) -> LibDocument) -> LibCopy<T> {
     let hash = library_copy_hash(&wrap(copy.clone())).expect("a hash");
@@ -90,11 +85,10 @@ fn described(copy: &LibCopy<Part>, description: &str) -> Value {
     v
 }
 
-fn edit(copy: Id<Part>, part: Value, fork: Option<u128>) -> EditPartCopy {
+fn edit(copy: Id<Part>, part: Value) -> EditPartCopy {
     EditPartCopy {
         copy,
         part,
-        fork: fork.map(|f| Id::<LibItem>::from_uuid(uuid(f))),
         copies: Vec::new(),
         redraw: Vec::new(),
     }
@@ -115,18 +109,16 @@ fn pointer(err: CmdError) -> String {
     }
 }
 
-/// PS6's command half: a project-local copy is rewritten in place (same IDs and version, the hash of the new item);
+/// PS6's command half: a project-local copy is rewritten in place (same IDs, its version one patch higher, the hash of the new item);
 /// undo restores the records byte for byte. `part.edit_copy` is Bulk: it runs only through a preview.
 #[test]
 fn a_project_local_copy_is_edited_in_place() {
     let mut e = engine(model());
     let before = lines(e.model());
     let c = local_copy();
-    let err = e
-        .execute(&edit(c.id, described(&c, "Changed"), None))
-        .unwrap_err();
+    let err = e.execute(&edit(c.id, described(&c, "Changed"))).unwrap_err();
     assert!(matches!(err, CmdError::NeedsPreview { .. }), "{err:?}");
-    let receipt = run(&mut e, &edit(c.id, described(&c, "MCB 1P+N C4"), None)).expect("in place");
+    let receipt = run(&mut e, &edit(c.id, described(&c, "MCB 1P+N C4"))).expect("in place");
     assert_eq!(
         receipt.outcome.primary,
         Some((ew_schema::Kind::Part, c.id.cast()))
@@ -134,7 +126,7 @@ fn a_project_local_copy_is_edited_in_place() {
     let after = copy_of(&e, c.id).expect("same copy");
     assert_eq!(
         (after.library_id, after.item_id, after.version.as_str()),
-        (c.library_id, c.item_id, "1.0.0")
+        (c.library_id, c.item_id, "1.0.1")
     );
     assert_eq!(after.item.description.as_neutral(), Some("MCB 1P+N C4"));
     assert_eq!(
@@ -146,112 +138,37 @@ fn a_project_local_copy_is_edited_in_place() {
     assert_eq!(lines(e.model()), before);
 }
 
-/// PS7's command half (R7): a copy from a library forks: one new project-local copy with the fork's item ID,
-/// the original's version and `meta.source.fork_of`; every part-copy link of the link table that named the original
-/// names the fork (part use, strip accessory, assembly configuration, a connection's wire part, a potential
-/// definition's wire part); the original copy stays unchanged; undo restores every record.
+/// PS7's command half (R7): a library's copy is corrected in place too: the same copy of the same library and item, its
+/// version one patch higher, no `meta.source.fork_of`, and the use that named it names it still; a version that has no
+/// next patch stays.
 #[test]
-fn a_library_copy_forks_and_every_part_copy_link_is_repointed() {
+fn a_librarys_copy_is_corrected_in_place() {
     let mut e = engine(model());
-    let mcb = PART_MCB;
-    let copy_ref = json!({"copy": mcb.to_string()});
-    e.execute(&set_fields(
-        KindName::Device,
-        DEV_X1031.cast(),
-        "strip.accessories",
-        json!([{"after_seq": 0, "kind": "end_clamp", "part": copy_ref}]),
-    ))
-    .expect("accessory");
-    e.execute(&set_fields(
-        KindName::Device,
-        DEV_102G1.cast(),
-        "assembly",
-        json!({"configs": [{"order_code": "X1", "part": copy_ref}]}),
-    ))
-    .expect("assembly");
-    e.execute(&set_fields(
-        KindName::Connection,
-        CON_W11A.cast(),
-        "overrides.wire_part",
-        copy_ref.clone(),
-    ))
-    .expect("wire part");
-    e.execute(&set_fields(
-        KindName::PotentialDef,
-        PD_24V.cast(),
-        "props",
-        json!({"wire_part": copy_ref}),
-    ))
-    .expect("potential wire part");
-    let before = lines(e.model());
-    let original = copy_of(&e, mcb).expect("held");
-    let receipt = run(
-        &mut e,
-        &edit(mcb, described(&original, "MCB 1P+N C4"), Some(FORK)),
-    )
-    .expect("the fork");
-    let fork_id: Id<Part> = v5::lib_copy_id(project_uuid(), uuid(FORK));
-    assert_eq!(
-        receipt.outcome.primary,
-        Some((ew_schema::Kind::Part, fork_id.cast()))
-    );
-    let fork = copy_of(&e, fork_id).expect("the fork copy");
-    assert_eq!(fork.library_id.as_uuid(), project_uuid());
-    assert_eq!(fork.item_id.as_uuid(), uuid(FORK));
-    assert_eq!(fork.version, original.version);
-    assert_eq!(
-        fork.item.meta.extra.get("source"),
-        Some(&json!({"fork_of": {
-            "library": original.library_id.as_uuid().to_string(),
-            "item": original.item_id.as_uuid().to_string(),
-            "version": original.version,
-        }}))
-    );
-    assert_eq!(
-        Some(fork.sha256.0),
-        library_copy_hash(&LibDocument::Part(fork.clone()))
-    );
-    assert_eq!(copy_of(&e, mcb), Some(original), "the original copy is unchanged");
-    let dev = |d: Id<Device>| e.model().table::<Device>().get(&d).cloned().unwrap();
-    assert_eq!(dev(DEV_101F1).parts[0].part.copy, fork_id, "part use");
-    assert_eq!(
-        dev(DEV_X1031).aspects.strip.as_ref().unwrap().accessories[0]
-            .part
-            .copy,
-        fork_id,
-        "strip accessory"
-    );
-    assert_eq!(
-        dev(DEV_102G1).aspects.assembly.as_ref().unwrap().configs[0]
-            .part
-            .as_ref()
-            .unwrap()
-            .copy,
-        fork_id,
-        "assembly configuration"
-    );
-    let con = e.model().table::<Connection>().get(&CON_W11A).cloned().unwrap();
-    assert_eq!(
-        con.overrides.wire_part.as_ref().unwrap().copy,
-        fork_id,
-        "connection wire part"
-    );
-    let pd = e.model().table::<PotentialDef>().get(&PD_24V).cloned().unwrap();
-    assert_eq!(
-        pd.props.wire_part.as_ref().unwrap().copy,
-        fork_id,
-        "potential wire part"
-    );
-    // A second edit of the fork is in place: no second fork.
-    let again = edit(fork_id, described(&fork, "MCB 1P+N C6"), None);
-    run(&mut e, &again).expect("in place");
-    assert_eq!(
-        copy_of(&e, fork_id).unwrap().item.description.as_neutral(),
-        Some("MCB 1P+N C6")
-    );
-    e.undo(&Origin::Gui).expect("undo the second edit");
-    e.undo(&Origin::Gui).expect("undo the fork");
-    assert_eq!(lines(e.model()), before);
+    let held = copy_of(&e, PART_MCB).expect("held");
+    let copies = |e: &Engine| ew_derive::Q::new(e.model()).parts().iter().count();
+    let before = copies(&e);
+    for (description, version) in [("MCB 1P+N C4", "1.0.1"), ("MCB 1P+N C6", "1.0.2")] {
+        run(&mut e, &edit(PART_MCB, described(&held, description))).expect("in place");
+        let after = copy_of(&e, PART_MCB).expect("the same copy");
+        assert_eq!(
+            (after.library_id, after.item_id, after.version.as_str()),
+            (held.library_id, held.item_id, version)
+        );
+        assert_eq!(after.item.description.as_neutral(), Some(description));
+        assert_eq!(after.item.meta, held.item.meta);
+    }
+    assert_eq!(copies(&e), before, "no second copy");
+    let q = ew_derive::Q::new(e.model());
+    let breaker = q.devices().get(DEV_101F1).expect("held");
+    assert_eq!(breaker.parts[0].part.copy, PART_MCB);
+    let mut odd = local_copy();
+    odd.version = "new".into();
+    let (p, records, _) = mini_project_parts();
+    let mut lib = library();
+    lib.push(LibDocument::Part(odd.clone()));
+    let mut e = engine(Model::from_records(p, records, lib).expect("valid"));
+    run(&mut e, &edit(odd.id, described(&odd, "x"))).expect("in place");
+    assert_eq!(copy_of(&e, odd.id).expect("held").version, odd.version);
 }
 
 /// The refusals, each at its pointer, and the unchanged item refused as a whole.
@@ -266,17 +183,17 @@ fn every_refusal_has_its_pointer() {
         p
     };
     let cases: Vec<(EditPartCopy, &str)> = vec![
-        (edit(id(0xdead), item(), None), "/copy"),
-        (edit(local.id, json!("a part"), None), "/part"),
+        (edit(id(0xdead), item()), "/copy"),
+        (edit(local.id, json!("a part")), "/part"),
         (
-            edit(local.id, with("manufacturer", Value::Null), None),
+            edit(local.id, with("manufacturer", Value::Null)),
             "/part/manufacturer",
         ),
         (
-            edit(local.id, with("part_number", json!("  ")), None),
+            edit(local.id, with("part_number", json!("  "))),
             "/part/part_number",
         ),
-        (edit(local.id, with("unit", json!("pcs")), None), "/part/unit"),
+        (edit(local.id, with("unit", json!("pcs"))), "/part/unit"),
         (
             edit(
                 local.id,
@@ -284,7 +201,6 @@ fn every_refusal_has_its_pointer() {
                     "tech_data",
                     json!([{"key": "in", "value": "C"}, {"key": "in", "value": "B"}]),
                 ),
-                None,
             ),
             "/part/tech_data/1",
         ),
@@ -296,22 +212,8 @@ fn every_refusal_has_its_pointer() {
                     json!({"library": uuid(LIB_Q).to_string(),
                     "item": uuid(ITEM_MFR_Q).to_string(), "version_req": "*"}),
                 ),
-                None,
             ),
             "/part/manufacturer",
-        ),
-        (edit(local.id, described(&local, "x"), Some(FORK)), "/fork"),
-        (
-            edit(PART_MCB, described(&copy_of(&e, PART_MCB).unwrap(), "x"), None),
-            "/fork",
-        ),
-        (
-            edit(
-                PART_MCB,
-                described(&copy_of(&e, PART_MCB).unwrap(), "x"),
-                Some(ITEM_LOCAL),
-            ),
-            "/fork",
         ),
     ];
     for (cmd, at) in cases {
@@ -319,46 +221,42 @@ fn every_refusal_has_its_pointer() {
         assert_eq!(pointer(err), at, "{cmd:?}");
     }
     // Any member of a part changes: a project-local copy takes a new CP pattern, new mechanical data, new contact
-    // data and new free properties, and a library copy's fork new mechanical data (no list of members is fixed).
+    // data and new free properties, and a library's copy new mechanical data (no list of members is fixed).
     let pins = edit(
         local.id,
         with("cp_pattern", json!([{"idx": 1, "designation": "1"}])),
-        None,
     );
     assert!(e.preview(&pins).is_ok(), "a local copy's pins change");
     let mech = edit(
         local.id,
         with("mech", json!({"width": 1_000_000, "height": 1_000_000})),
-        None,
     );
     assert!(e.preview(&mech).is_ok(), "a local copy's size changes");
     let contacts = edit(
         local.id,
         with("contacts", json!([{"kind": "no", "cps": ["13", "14"]}])),
-        None,
     );
     assert!(e.preview(&contacts).is_ok(), "a local copy's contacts change");
     let props = edit(
         local.id,
         with("free_props", json!([{"key": "colour", "value": "grey"}])),
-        None,
     );
     assert!(e.preview(&props).is_ok(), "a local copy's free properties change");
     let mut mcb = serde_json::to_value(&copy_of(&e, PART_MCB).unwrap().item).unwrap();
     mcb["mech"] = json!({"width": 18_000_000, "height": 90_000_000});
     assert!(
-        e.preview(&edit(PART_MCB, mcb, Some(FORK))).is_ok(),
-        "a library copy's fork takes a new size"
+        e.preview(&edit(PART_MCB, mcb)).is_ok(),
+        "a library's copy takes a new size"
     );
     // A document of `copies` that does not read as a library document.
-    let mut bad_copies = edit(local.id, described(&local, "x"), None);
+    let mut bad_copies = edit(local.id, described(&local, "x"));
     bad_copies.copies = vec![json!({"$k": "part"})];
     assert_eq!(
         pointer(e.preview(&bad_copies).map(|_| ()).unwrap_err()),
         "/copies/0"
     );
     // The unchanged item is refused as a whole.
-    match e.preview(&edit(local.id, item(), None)).map(|_| ()).unwrap_err() {
+    match e.preview(&edit(local.id, item())).map(|_| ()).unwrap_err() {
         CmdError::Rejected { text, .. } => assert!(
             text.english().contains("unchanged"),
             "{text}",
@@ -375,7 +273,6 @@ fn every_refusal_has_its_pointer() {
             json!({"library": uuid(LIB_Q).to_string(),
             "item": uuid(ITEM_MFR_Q).to_string(), "version_req": "*"}),
         ),
-        None,
     );
     ok.copies = vec![doc];
     run(&mut e, &ok).expect("with the manufacturer embedded");
@@ -390,7 +287,7 @@ fn technical_data_are_sorted() {
     let mut p = serde_json::to_value(&local.item).unwrap();
     p["tech_data"] = json!([{"key": "rated_current", "value": {"value": "4", "unit": "A"}},
                             {"key": "characteristic", "value": "C"}]);
-    run(&mut e, &edit(local.id, p, None)).expect("unsorted input");
+    run(&mut e, &edit(local.id, p)).expect("unsorted input");
     let keys: Vec<String> = copy_of(&e, local.id)
         .unwrap()
         .item

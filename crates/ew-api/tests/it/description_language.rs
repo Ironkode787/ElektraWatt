@@ -71,7 +71,7 @@ fn the_parts_card_reads_and_writes_a_description_in_the_projects_language() {
     let edit = s.part_edit_command(&sheet).expect("saved");
     let preview = s.preview(&edit).expect("previewed");
     s.commit(preview).expect("committed");
-    // A copy of a library not installed is saved as the person's own fork of it.
+    // A copy of a library not installed is saved in place.
     let saved = json!({"da-DK": "Slange, dansk", "en-GB": "Tube", "nl-NL": "Slang, blauw"});
     assert!(held(&s, "TU-MANY").contains(&saved), "{:?}", held(&s, "TU-MANY"));
 }

@@ -190,6 +190,7 @@ mend.
 - FT-2754 `ew-checks, ew-reports` (second review pass, pneumatics): EW-FL-014 and the tube list's Location change print an empty place for an end without a location ("crosses from  to +FLD").
 - FT-2755 `ew-viewmodel` (second review pass, pneumatics): Undo and Redo of Propose fittings with plugs, of Plug ports and of Set spare read "Fix all of a kind".
 - FT-2756 `xtask` (second review pass, development tools): `gen` builds the guide's pages before it writes the schemas, so after a schema change the record's page comes only with the second `gen`; a new record kind would leave `SUMMARY.md` stale the same way.
+- FT-2757 `ew-api, ew-derive`: A project in which an earlier program corrected a part of a library that is not on the computer holds two copies of it, the part as it came and the project's own (its `meta.source.fork_of`). Parts shows both rows while something names the old one, and a correction of that row can miss the lists, which count the other. If a person meets it: `not_offered` and Keep in my parts ask `accessory_part`'s lookup too.
 
 ## M6
 

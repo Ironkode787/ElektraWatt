@@ -21,7 +21,7 @@ fn run(s: &mut Session, cmd: &AnyCommand) -> Result<ew_api::Receipt, ew_api::Cmd
     }
 }
 
-/// The held part numbered `number` as the project's own part, with `odd` done to its item: the copy.
+/// The held part numbered `number`, only in this project, with `odd` done to its item: the copy.
 fn own_part(s: &mut Session, number: &str, odd: impl Fn(&mut Value)) -> Uuid {
     let copy = (s.query().parts().iter())
         .find(|(_, c)| c.item.part_number.as_str() == number)
@@ -30,16 +30,12 @@ fn own_part(s: &mut Session, number: &str, odd: impl Fn(&mut Value)) -> Uuid {
     let mut item =
         serde_json::to_value(&s.query().parts().get(Id::from_uuid(copy)).expect("held").item).expect("JSON");
     odd(&mut item);
-    let fork = s.next_fork_item(copy);
     let edit = AnyCommand {
         name: "part.edit_copy".into(),
-        params: json!({"copy": copy.to_string(), "part": item, "fork": fork.to_string()}),
+        params: json!({"copy": copy.to_string(), "part": item}),
     };
     run(s, &edit).expect("the part takes what the editor cannot show");
-    (s.query().parts().iter())
-        .find(|(_, c)| c.item_id.as_uuid() == fork)
-        .map(|(id, _)| id.as_uuid())
-        .expect("the project's own part")
+    copy
 }
 
 /// The item of copy `copy` as JSON.

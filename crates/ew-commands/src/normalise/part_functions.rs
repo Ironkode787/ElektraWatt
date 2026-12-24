@@ -3,7 +3,7 @@
 
 //! Normaliser `part_functions` (doc 07 §5.11): a device is drawn as its part draws it, whichever way the part came to
 //! be drawn otherwise, in the same step: its part replaced by one drawn otherwise (`part.assign`, `fields.set` of
-//! `parts`, a Save that forks the part), or the copy it uses changed to draw otherwise (`library.update`, Save of a
+//! `parts`), or the copy it uses changed to draw otherwise (`library.update`, Save of a
 //! part in Parts, `part.edit_copy`).
 //!
 //! - **Trigger.** (a) A device of the transaction whose `parts` differ from the base snapshot where, within one group of
@@ -14,7 +14,7 @@
 //! - **Which functions.** Each normal function of the device that followed an entry of the old part in the base
 //!   snapshot (`ew_schema::template_entry_of_function`) and that no part use of the device follows now; a replacement
 //!   takes only the functions of its own group (a replaced own part never touches an added part's functions, a replaced
-//!   added part never the main function). Where the new part is a version of the old (its copy changed, a fork, one of
+//!   added part never the main function). Where the new part is a version of the old (its copy changed, one of
 //!   its maker and number), a function follows its piece as `ew_derive::part_lay::pairs` pairs them. Of another part,
 //!   and for a piece that pairs with none, the main function follows the new part's main entry, another own one the
 //!   entry at its own index where that entry is no main entry, a function of an added part the entry at its own index

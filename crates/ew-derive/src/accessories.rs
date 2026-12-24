@@ -57,8 +57,8 @@ pub fn accessory_copy(a: &PartAccessory) -> Id<Part> {
 }
 
 /// The part a declared accessory counts: the project's own copy of the item the declaration names where the project
-/// has made one (a part corrected in the project, whose `meta.source.fork_of` names that library and item; the first
-/// in copy ID order), else the copy the declaration names ([`accessory_copy`]). The one resolver of a declaration:
+/// holds one (a part corrected with an earlier program, whose `meta.source.fork_of` names that library and item; the
+/// first in copy ID order), else the copy the declaration names ([`accessory_copy`]). The one resolver of a declaration:
 /// the parts list, the consumables, a strip's length and end brackets and the checks count through it, while a choice
 /// stays keyed by the declared copy.
 pub fn accessory_part(q: &Q, a: &PartAccessory) -> Id<Part> {

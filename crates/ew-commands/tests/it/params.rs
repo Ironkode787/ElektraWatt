@@ -385,7 +385,7 @@ fn examples() -> Vec<(&'static str, Value)> {
         ),
         (
             "part.edit_copy",
-            json!({"copy": PART_MCB.to_string(), "part": {"description": "MCB"}, "fork": DEV_T3.to_string(),
+            json!({"copy": PART_MCB.to_string(), "part": {"description": "MCB"},
                 "copies": [{"$k": "manufacturer"}]}),
         ),
         // The layout IDs are placeholders (resolving never reads the model)

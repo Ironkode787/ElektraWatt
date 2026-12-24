@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Below the shell: the part selection dialog's offers, the command a choice
-//! compiles to and the sheet's draft, refusals, in-place edit and fork, over
+//! compiles to and the sheet's draft, refusals and in-place edit, over
 //! The sample and a project made by the wizard, with the fixture catalogue "Fixture parts" written into a temporary user
 //! tier. No test pins the number of offers or of starter parts: they assert named rows and their order.
 
@@ -13,7 +13,7 @@ use std::path::Path;
 use ew_api::library::{LibraryTiers, Registry, starter};
 use ew_api::output::{NavKind, NavRole};
 use ew_api::{
-    AnyCommand, ApiError, AssignMode, CopyState, Fit, NewProjectKind, OfferView, PartDraftError, PartOffer,
+    AnyCommand, ApiError, AssignMode, Fit, NewProjectKind, OfferView, PartDraftError, PartOffer,
     PartOfferQuery, PartPick, PartTarget, ProjectTemplate, Session, SessionOptions,
 };
 use ew_ids::{Id, Uuid, v5};
@@ -147,8 +147,8 @@ pub(crate) fn sample(tiers: Option<LibraryTiers>) -> Session {
     Session::from_records(project, records, lib, options(tiers)).unwrap()
 }
 
-/// The sample whose parts are copies of a colleague's library that is not installed: his to change, so an edit forks
-/// them (a starter part is never changed).
+/// The sample whose parts are copies of a colleague's library that is not installed: his to change
+/// (a starter part is never changed).
 fn colleague_sample() -> Session {
     let (project, records, mut lib) = crate::common::sample_records();
     crate::common::as_colleagues(&mut lib);
@@ -627,23 +627,15 @@ fn the_part_editor_refuses_with_a_message() {
         PartDraftError::Refused("reason-part-unchanged")
     );
     assert_eq!(s.history().entries().len(), history, "nothing committed");
-    // A project-local copy is edited in place: no fork.
-    assert!(!d.fork && d.library.is_none());
 }
 
-/// PS6: an edit in place: the plan's field diff, devices and BOM rows; one undo step; the copy ID, item ID and version
-/// unchanged and the hash recomputed.
+/// PS6: an edit in place: the plan's field diff, devices and BOM rows; one undo step; the copy ID and the item ID
+/// unchanged, the version one patch higher and the hash recomputed.
 #[test]
 fn an_edit_in_place_is_previewed() {
     let mut s = colleague_sample();
     let f55 = device(&s, "-102F1");
-    // The sample holds library copies only: -102F1's is forked first (PS7), and the fork is edited in place.
-    let library_copy = copy_of(&s, "EW-GEN-MCB-1");
-    let mut fork = s.part_draft(library_copy).unwrap();
-    s.set_draft_field(&mut fork, "description", "MCB 1P C16").unwrap();
-    let plan = s.part_edit_plan(&fork).unwrap();
-    commit(&mut s, &plan.command);
-    let copy = part_uses(&s, f55)[0];
+    let copy = copy_of(&s, "EW-GEN-MCB-1");
     let held = s
         .query()
         .parts()
@@ -652,17 +644,15 @@ fn an_edit_in_place_is_previewed() {
         .unwrap();
     let mut d = s.part_draft(copy).unwrap();
     assert_eq!(d.text("part_number"), "EW-GEN-MCB-1");
-    assert!(!d.fork, "a fork is the project's own copy");
     s.set_draft_field(&mut d, "description", "MCB 1P+N C4").unwrap();
     let plan = s.part_edit_plan(&d).unwrap();
     assert_eq!(plan.command.name, "part.edit_copy");
-    assert_eq!(plan.fork, None);
     assert_eq!(
         plan.fields.iter().map(|f| f.member.as_str()).collect::<Vec<_>>(),
         ["description"]
     );
     assert!(plan.devices.iter().any(|x| x.as_uuid() == f55));
-    // The BOM rows that change are the fork's, where they print its description: each as the column that differs,
+    // The BOM rows that change are the part's, where they print its description: each as the column that differs,
     // in words, never a CSV line.
     assert!(plan.bom_added.is_empty() && plan.bom_removed.is_empty());
     assert!(!plan.bom_changed.is_empty());
@@ -683,7 +673,11 @@ fn an_edit_in_place_is_previewed() {
         .unwrap();
     assert_eq!(
         (after.id, after.item_id, &after.version),
-        (held.id, held.item_id, &held.version)
+        (
+            held.id,
+            held.item_id,
+            &ew_schema::next_patch(&held.version).expect("a next version")
+        )
     );
     assert_ne!(after.sha256, held.sha256);
     assert_eq!(
@@ -692,77 +686,6 @@ fn an_edit_in_place_is_previewed() {
     );
     s.undo(&ew_api::Origin::Gui).unwrap();
     assert_eq!(lines(&s), before, "undo restores the copy");
-}
-
-/// PS7: a copy from a library forks: the fork carries `fork_of`, -102F1's part use names it, the original stays, the
-/// Libraries status says Local fork; undo restores; a second edit of the fork is in place.
-#[test]
-fn a_library_copy_forks() {
-    let mut s = colleague_sample();
-    let f55 = device(&s, "-102F1");
-    // -102F1's part is a copy of a colleague's library: his to change, so an edit forks it.
-    let original = copy_of(&s, "EW-GEN-MCB-1");
-    let held = s
-        .query()
-        .parts()
-        .get(Id::from_uuid(original))
-        .map(|c| (**c).clone())
-        .unwrap();
-    let mut d = s.part_draft(original).unwrap();
-    assert!(d.fork && d.library.is_some());
-    s.set_draft_field(&mut d, "description", "MCB 1P+N C4").unwrap();
-    let plan = s.part_edit_plan(&d).unwrap();
-    let fork_item = s.next_fork_item(original);
-    assert_eq!(plan.fork, Some(fork_item));
-    let before = lines(&s);
-    commit(&mut s, &plan.command);
-    let project = s.query().project().id.as_uuid();
-    let fork_copy = v5::lib_copy_id::<Part>(project, fork_item).as_uuid();
-    let fork = s
-        .query()
-        .parts()
-        .get(Id::from_uuid(fork_copy))
-        .map(|c| (**c).clone())
-        .unwrap();
-    assert_eq!(fork.library_id.as_uuid(), project);
-    assert_eq!(fork.version, held.version);
-    assert_eq!(
-        fork.item.meta.extra["source"]["fork_of"],
-        json!({"library": held.library_id.as_uuid().to_string(), "item": held.item_id.as_uuid().to_string(),
-               "version": held.version})
-    );
-    assert_eq!(
-        part_uses(&s, f55),
-        [fork_copy],
-        "-102F1's part use names the fork"
-    );
-    let still = s
-        .query()
-        .parts()
-        .get(Id::from_uuid(original))
-        .map(|c| (**c).clone())
-        .unwrap();
-    assert_eq!(still, held, "the original copy is unchanged");
-    let status = s.library_status();
-    let row = status
-        .iter()
-        .find(|r| r.copy == fork_copy)
-        .expect("the fork is listed");
-    assert_eq!(row.state, CopyState::LocalFork);
-    // A second edit of the fork is in place.
-    let mut d2 = s.part_draft(fork_copy).unwrap();
-    assert!(!d2.fork);
-    s.set_draft_field(&mut d2, "description", "MCB 1P+N C6").unwrap();
-    let plan2 = s.part_edit_plan(&d2).unwrap();
-    assert_eq!(plan2.fork, None);
-    commit(&mut s, &plan2.command);
-    assert_eq!(part_uses(&s, f55), [fork_copy]);
-    s.undo(&ew_api::Origin::Gui).unwrap();
-    s.undo(&ew_api::Origin::Gui).unwrap();
-    assert_eq!(lines(&s), before, "undo restores");
-    // The next fork skips a held fork item.
-    commit(&mut s, &plan.command);
-    assert_ne!(s.next_fork_item(original), fork_item);
 }
 
 /// FX-MCB-1PN of the fixture catalogue at `version`, its description `description` and its CP designations `cps`.

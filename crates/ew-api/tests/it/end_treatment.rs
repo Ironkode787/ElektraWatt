@@ -533,8 +533,8 @@ fn a_broken_marker_is_corrected_in_its_text() {
     assert_eq!(correct(&mut s, ":L1", ":L2"), ["X1011:L2", "-101Q1:1"]);
 }
 
-/// The part of an end set by hand is a link: a fork of the part takes the end with it, and a part of the project's own
-/// that an end names is not deleted: the delete policy refuses it, naming the wire.
+/// The part of an end set by hand is a link: a part that an end names is not deleted: the delete policy refuses it,
+/// naming the wire.
 #[test]
 fn the_part_of_an_end_set_by_hand_is_a_link() {
     let mut s = common::colleague_sample();
@@ -561,51 +561,14 @@ fn the_part_of_an_end_set_by_hand_is_a_link() {
         end.and_then(|e| e.part).map(|p| p.copy.to_string())
     };
     assert_eq!(stored(&s), Some(copy.clone()));
-    let mut item = {
-        let q = s.query();
-        serde_json::to_value(
-            &q.parts()
-                .get(Id::from_uuid(copy.parse().expect("an ID")))
-                .expect("held")
-                .item,
-        )
-        .expect("JSON")
-    };
-    item["order_number"] = json!("SHOP-2.5");
-    let fork_item = ew_ids::Uuid::from_u128(0x5e47_0000_0000_4000_8000_0000_0000_0f0e).to_string();
-    run(
-        &mut s,
-        "part.edit_copy",
-        json!({"copy": copy, "part": item, "fork": fork_item}),
-    )
-    .expect("the fork");
-    let fork = {
-        let q = s.query();
-        let project = q.project().id.as_uuid();
-        q.parts()
-            .iter()
-            .find(|(_, c)| {
-                c.library_id.as_uuid() == project && c.item.part_number.as_str() == "EW-GEN-FER-2.5"
-            })
-            .map(|(id, _)| id.to_string())
-            .expect("the project's own copy")
-    };
-    assert_eq!(stored(&s), Some(fork.clone()), "the end follows the fork");
-    // The stock follows the fork too: given its library copy back, only the end names the fork.
-    let stock_now: Vec<Value> = s
-        .query()
-        .project()
-        .settings
-        .workshop
-        .stock
-        .iter()
-        .map(|r| {
-            let id = r.copy.to_string();
-            json!({ "copy": if id == fork { copy.clone() } else { id } })
-        })
+    // Taken off the stock, only the end names it.
+    let stock_now: Vec<Value> = (s.query().project().settings.workshop.stock.iter())
+        .map(|r| r.copy.to_string())
+        .filter(|id| *id != copy)
+        .map(|id| json!({ "copy": id }))
         .collect();
-    run(&mut s, "workshop.stock", json!({ "stock": stock_now })).expect("the stock as it was");
-    let refused = match run(&mut s, "part.delete", json!({ "copy": fork })).expect_err("named by an end") {
+    run(&mut s, "workshop.stock", json!({ "stock": stock_now })).expect("the stock without it");
+    let refused = match run(&mut s, "part.delete", json!({ "copy": copy })).expect_err("named by an end") {
         ew_api::CmdError::Model(_, Some(words)) => words.english(),
         other => panic!("refused in words: {other}"),
     };

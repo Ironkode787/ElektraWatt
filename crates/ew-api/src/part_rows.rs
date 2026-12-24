@@ -562,13 +562,11 @@ impl PartSheet {
         ew_derive::part_fields::field(&path).is_none() || self.shows(&path)
     }
 
-    /// Whether the rows of group `group` may be changed: a wire's, a ferrule's and a marker's own data on a new part or
-    /// one of one's own that is not a library copy being forked; the pins' clamps and what goes with the part on any part
+    /// Whether the rows of group `group` may be changed: the pins' clamps and what goes with the part on any part
     /// the editor saves; the others on a part of one's own or a new one.
     pub fn section_editable(&self, group: Group) -> bool {
         match group {
             Group::Connections | Group::GoesWith => true,
-            Group::Wire | Group::Ferrule | Group::Marker => (self.new || self.own) && !self.fork,
             _ => self.own || self.new,
         }
     }
@@ -1402,10 +1400,24 @@ impl Session {
             check_gland(&json)?;
         }
         check_position_range(&json)?;
-        *p = serde_json::from_value(json)
-            .map_err(|e| PartDraftError::Field(said("rows", crate::serde_error_text(&e))))?;
+        *p = <Part as serde::Deserialize>::deserialize(&json).map_err(|e| {
+            let lacking = value_lacking(draft, &json);
+            PartDraftError::Field(lacking.unwrap_or_else(|| said("rows", crate::serde_error_text(&e))))
+        })?;
         Ok(docs)
     }
+}
+
+/// The refusal at the row whose value the part as typed, `json`, cannot be without: a group of values that has others and
+/// lacks that one (a wire's colour without its cross-section).
+fn value_lacking(draft: &PartSheet, json: &Value) -> Option<DraftMessage> {
+    draft.rows.iter().find_map(|d| {
+        let (group, member) = d.path.rsplit_once('.')?;
+        let lacks = value_at(json, group)?.get(member).is_none_or(Value::is_null);
+        let needed = !d.ty.is_optional() && !matches!(d.ty.inner(), FieldType::Bool);
+        let word = ew_derive::part_fields::field(d.path).map(|f| ew_derive::part_fields::word_in(f.word))?;
+        (lacks && needed).then(|| said(d.path, text!("error-part-value-needed", word)))
+    })
 }
 
 /// Whether part `part` of sheet `sheet` has the declared row or table `path` (`mech.width`, `accessories`): one of its

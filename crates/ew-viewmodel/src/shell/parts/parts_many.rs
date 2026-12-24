@@ -395,7 +395,6 @@ impl Area<State> {
             lost: plan.lost.clone(),
             kept: save.with.clone(),
             stays: [plan.stays.clone(), plan.added_kept.clone()].concat(),
-            fork: false,
             saves: sheets.iter().map(|s| s.text("part_number").to_owned()).collect(),
             held: (sheets.iter())
                 .filter(|s| plan.copies.iter().any(|c| c.copy == s.copy))

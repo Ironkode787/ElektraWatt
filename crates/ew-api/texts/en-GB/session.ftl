@@ -23,6 +23,7 @@ part-hole-cell-kind = its kind
 part-hole-cell-size = its size
 part-hole-and = {" and "}
 error-part-cell-needed = Row { $p0 } needs a value here: only a value that may stay empty can be left out.
+error-part-value-needed = Give { $p0 } too: the part cannot be saved with the other values and without it.
 error-parts-written-partly = { $p0 } saved; { $p1 } not saved, as their library could not be written: { $p2 }
 error-part-gland-incomplete = A gland needs its thread and the smallest and largest cable it seals.
 error-part-gland-range = The largest cable a gland seals cannot be smaller than the smallest.

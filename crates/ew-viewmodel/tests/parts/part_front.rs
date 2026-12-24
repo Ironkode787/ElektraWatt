@@ -25,7 +25,7 @@ fn front_of(s: &mut ShellModel) -> (Vec<(String, String)>, usize) {
     let Some(editor) = s.parts_place().and_then(|p| p.sheet.as_ref()) else {
         panic!("the part in Parts")
     };
-    assert!(editor.sheet.own && editor.sheet.fork, "a part of My parts");
+    assert!(editor.sheet.own, "a part of My parts");
     let t = editor.sheet.table("mech.holes").expect("the holes");
     let at = |m: &str| t.columns.iter().position(|(c, _)| *c == m).expect(m);
     let holes = t

@@ -8,7 +8,6 @@
 use super::State;
 use super::dialogs::CabinetOrigin;
 use crate::describe::user;
-use crate::key;
 use crate::shell::whole::Area;
 use crate::strings;
 
@@ -100,12 +99,6 @@ impl Area<State> {
             }
             for r in p.drawn.iter().chain(&p.boxes) {
                 lines.push(format!("  box \"{}\"", user(&strings::render(r))));
-            }
-            if p.fork {
-                lines.push(format!(
-                    "  note \"{}\"",
-                    strings::text(key!("part-edit-fork-note"))
-                ));
             }
         }
     }

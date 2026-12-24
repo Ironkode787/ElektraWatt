@@ -614,12 +614,7 @@ fn an_edit_in_place_is_one_step() {
         text.contains("-101F2 uses it"),
         "the toast names the device: {text}"
     );
-    let (cmd, params) = last(&s);
-    assert_eq!(cmd, "part.edit_copy");
-    assert!(
-        params.get("fork").is_none_or(Value::is_null),
-        "in place: {params}"
-    );
+    assert_eq!(last(&s).0, "part.edit_copy");
     done(&mut s, "edit.undo", json!({}));
     done(&mut s, "parts.open", json!({ "part": "MCB-OWN" }));
     assert_eq!(

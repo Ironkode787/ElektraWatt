@@ -24,6 +24,7 @@ part-hole-cell-kind = zijn soort
 part-hole-cell-size = zijn maat
 part-hole-and = {" en "}
 error-part-cell-needed = Rij { $p0 } heeft hier een waarde nodig: alleen een waarde die leeg mag blijven kan worden weggelaten.
+error-part-value-needed = Geef ook { $p0 } op: het artikel kan niet met de andere waarden en zonder deze worden opgeslagen.
 error-parts-written-partly = { $p0 } opgeslagen; { $p1 } niet opgeslagen, omdat hun bibliotheek niet geschreven kon worden: { $p2 }
 error-part-gland-incomplete = Een wartel heeft zijn schroefdraad nodig en de kleinste en grootste kabel die hij afdicht.
 error-part-gland-range = De grootste kabel die een wartel afdicht kan niet kleiner zijn dan de kleinste.

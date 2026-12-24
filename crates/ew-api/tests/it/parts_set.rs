@@ -1006,10 +1006,10 @@ fn a_map_naming_a_field_no_column_fills_is_refused_when_it_is_made() {
     assert_eq!(names, ["manufacturer", "mech.width", "part_number"]);
 }
 
-/// A row over a wire part held already, with a column of the wire's own data, is refused at that column in words that
-/// say the value stays as it is, never that the sheet has no such field (FT-2546).
+/// A row over a wire part of My parts, with a column of the wire's own data, changes that data; where the wire has no
+/// cross-section, which its other data go with, the row says so in words.
 #[test]
-fn a_row_over_a_held_wire_part_says_its_wire_data_is_kept() {
+fn a_row_over_a_held_wire_part_changes_its_wire_data() {
     let tmp = ew_testdir::Tmp::new("parts-set-held-wire");
     let mut s = project(&tmp.0);
     let mut sheet = s.new_part_draft().expect("a new part");
@@ -1024,26 +1024,32 @@ fn a_row_over_a_held_wire_part_says_its_wire_data_is_kept() {
     let cmd = s.new_part_command(&sheet).expect("its command").command;
     let preview = s.preview(&cmd).expect("previewed");
     s.commit(preview).expect("committed");
-    let table = "Maker;Article;Kind;Colour\nExample;H07-1.5-BU;wire;BU\n";
-    let input = ImportInput::new("t.csv", table.as_bytes().to_vec()).expect("an input");
     let map = ColumnMap::new(
         None,
         [
             ("manufacturer", "Maker"),
             ("part_number", "Article"),
             ("kind", "Kind"),
+            ("sections.wire.csa", "Size"),
             ("sections.wire.colour", "Colour"),
         ],
     )
     .expect("the map");
-    let set = s.table_set(&input, &map).expect("the set");
-    let SetStatus::Refused(SetRefusal::Field { column, why }) = &set.rows[0].status else {
-        panic!("{:#?}", set.rows)
+    let status = |row: &str| {
+        let table = format!("Maker;Article;Kind;Size;Colour\nExample;H07-1.5-BU;wire;{row}\n");
+        let input = ImportInput::new("t.csv", table.into_bytes()).expect("an input");
+        s.table_set(&input, &map).expect("the set").rows[0].status.clone()
     };
-    assert_eq!(column, "Colour");
+    assert_eq!(status("1.5;BU"), SetStatus::Changed);
+    let SetStatus::Refused(SetRefusal::Field { why, .. }) = status(";BU") else {
+        panic!("refused")
+    };
+    let ew_api::PartDraftError::Field(m) = *why else {
+        panic!("at a field: {why:?}")
+    };
     assert_eq!(
-        why.as_ref(),
-        &ew_api::PartDraftError::Refused("reason-part-section-held")
+        (m.text.key(), m.field.as_str()),
+        ("error-part-value-needed", "sections.wire.csa")
     );
 }
 

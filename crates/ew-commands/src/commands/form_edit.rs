@@ -70,12 +70,11 @@ pub struct PictureInCell {
 ///   placeholder (`{project.prop.<key>}` or `{page.prop.<key>}`), the cell's text becoming the name and a colon where
 ///   it had none. `picture` puts an image into the title block, fitted into the cell `picture.cell` at its proportions
 ///   and centred, and an asset of the project.
-/// - A copy that is not the project's own (a starter form, a library's) is **forked**, as `part.edit_copy` forks a
-///   part: a new copy of the project's own with item ID `forks[0]` and `meta.source.fork_of`; for a title block, every
-///   frame the project holds that names it and is not the project's own is forked too, in copy ID order, with item IDs
-///   `forks[1..]`, naming the new block. Every page, report block, form and the frame defaults that named an old copy
-///   name its fork; the old copies stay unused until purged. The caller mints the item IDs (the session's
-///   `next_fork_item`). A copy of the project's own is changed in place.
+/// - A copy that is not the project's own (a starter form, a library's) is **forked**: a new copy of the project's own
+///   with item ID `forks[0]` and `meta.source.fork_of`; for a title block, every frame the project holds that names it
+///   and is not the project's own is forked too, in copy ID order, with item IDs `forks[1..]`, naming the new block. Every page, report block, form and the frame defaults that named an old copy
+///   name its fork; the old copies stay unused until purged. The caller mints the item IDs (`v5::fork_item_id`).
+///   A copy of the project's own is changed in place.
 ///
 /// Rejected, with the pointer: `/copy` not a frame or title block the project holds; `/forks` too few for the copies
 /// to fork, or naming a copy the project holds; `/form` not a form of the copy's kind, a cell that overlaps another or

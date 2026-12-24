@@ -6,7 +6,7 @@
 //! section stood, so the order of the text cannot change.
 
 use super::State;
-use crate::describe::{on_off, user};
+use crate::describe::user;
 use crate::key;
 use crate::shell::whole::Area;
 use crate::strings;
@@ -283,11 +283,7 @@ fn parts_lines(place: &crate::shell::parts_place_state::PartsPlace, lines: &mut 
         Some(name) => format!("library \"{}\"", user(&strings::render(name))),
         None => "project".to_owned(),
     };
-    lines.push(format!(
-        "  source {source} version \"{}\" fork {}",
-        user(&d.version),
-        on_off(d.fork)
-    ));
+    lines.push(format!("  source {source} version \"{}\"", user(&d.version)));
     for m in &d.messages {
         let label = crate::shell::parts_place_state::field_label(&m.field);
         lines.push(format!(

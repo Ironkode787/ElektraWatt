@@ -10,7 +10,7 @@ use ew_model::LINKS;
 #[cfg(test)]
 use ew_model::LinkDecl;
 use ew_schema::{
-    Connection, Device, Kind, LibCopy, LibDocument, LibItem, Manufacturer, Part, PotentialDef, TechValue,
+    Connection, Device, Kind, LibCopy, LibDocument, Manufacturer, Part, PotentialDef, TechValue,
 };
 use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
@@ -33,16 +33,10 @@ const UNITS: [&str; 3] = ["piece", "m", "set"];
 /// `part.edit_copy` (`EditPartCopy`): edits a part copy the project holds, in one undo step. Always previewed
 /// (`Bulk`).
 ///
-/// - A **project-local copy** (`library_id` is the project ID, local forks included) is rewritten in place: the same
-///   copy ID, item ID and version, the item replaced and `sha256` recomputed.
-/// - A **copy from a library** is forked (doc 07 §3.1, "local edits fork the item"; a library item is never edited
-///   from inside a project): a new project-local copy with item ID `fork`, copy ID `v5(NS_LIBCOPY, project ‖ fork)`,
-///   the original's version and `meta.source` = `{"fork_of": {"library", "item", "version"}}`; every reference to the
-///   original copy that the link table (`ew_model::LINKS`) lists as a part-copy link (the part uses, a strip
-///   accessory's part, an assembly configuration's part, a connection's `overrides.wire_part`, a potential
-///   definition's `props.wire_part`, a carrier's part) names the fork afterwards, and so does a placement's `part` (the
-///   part use it realises). The original copy stays, unused, until purged. The
-///   caller mints `fork` (the session's `next_fork_item`), so a replay reproduces it.
+/// The copy is written in place, whatever library it came from: the same copy ID and item ID, the item replaced, the
+/// version one patch higher (`ew_schema::next_patch`; one that has no next patch stays as it is) and `sha256`
+/// recomputed. So everything that names the part, by its copy (a device, a strip, a wire, a placement) or by its library
+/// and item (another part's accessory, a cabinet's mounting plate), has the edited part.
 ///
 /// `part` is the edited part item (its members, without the copy metadata): any member may differ from the copy's, so
 /// a part of the project's own is corrected whole (doc 07 §5.4). The devices that use the copy take the new connection
@@ -54,10 +48,8 @@ const UNITS: [&str; 3] = ["piece", "m", "set"];
 /// the project does not hold and `copies` does not carry; `/part/part_number` empty; `/part/unit` not `piece`, `m` or
 /// `set`; `/part/tech_data/<i>` not a technical value, or a key given twice; `/part/accessories/<i>` a part the project does
 /// not hold (nor `copies` carries) or a wire, ferrule or marker; `/part/variants/<i>` a variant without its own part
-/// number, order number or description; `/fork` absent for a copy from a library,
-/// given for a project-local copy, or naming an item whose copy the project holds; `/copies/<i>` as `library.embed`
-/// refuses, or another version of a held copy. The whole command is refused when the item equals the copy's ("the
-/// part is unchanged"). Bulk. Outcome: the edited copy (the fork's copy for a fork).
+/// number, order number or description; `/copies/<i>` as `library.embed` refuses, or another
+/// version of a held copy. The whole command is refused when the item equals the copy's ("the part is unchanged"). Bulk. Outcome: the edited copy.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct EditPartCopy {
@@ -66,10 +58,6 @@ pub struct EditPartCopy {
     pub copy: Id<Part>,
     /// The edited part item: the part's members, without the copy metadata.
     pub part: Value,
-    /// The item ID of the fork, for a copy from a library only.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(with = "Option<UuidS>")]
-    pub fork: Option<Id<LibItem>>,
     /// Library documents to embed (`lib/` JSON form): a manufacturer the project lacks.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub copies: Vec<Value>,
@@ -217,8 +205,8 @@ pub fn part_copy_uses(
 /// Re-points every reference to the part copy `from` to the copy `to`: each part-copy link of the link table
 /// (`ew_model::LINKS`: the part uses with their variants, a strip accessory's part, an assembly configuration's part, a
 /// connection's `overrides.wire_part`, a potential definition's `props.wire_part`, a carrier's part) and a placement's
-/// `part` (the part use it realises). Only the copy changes: what each use chose stays. A fork (`part.edit_copy`) and
-/// Keep in my parts (`part.keep`) move every use with it.
+/// `part` (the part use it realises). Only the copy changes: what each use chose stays. Keep in my parts
+/// (`part.keep`) moves every use with it.
 pub(crate) fn repoint_part_copy(
     tx: &mut TxBuilder<'_>,
     from: Id<Part>,
@@ -261,8 +249,8 @@ pub(crate) fn repoint_part_copy(
     Ok(())
 }
 
-/// Whether the command re-points a part-copy link of the link table: `true` for the kinds [`repoint_kind`] is
-/// called with in `run`. A link from another kind fails `part_copy_links_are_all_repointed`.
+/// Whether [`repoint_part_copy`] follows a part-copy link of the link table: `true` for the kinds it calls
+/// [`repoint_kind`] with. A link from another kind fails `part_copy_links_are_all_repointed`.
 #[cfg(test)]
 fn repointed_link(link: &LinkDecl) -> bool {
     matches!(
@@ -296,25 +284,7 @@ impl Command for EditPartCopy {
         if held.library_id.as_uuid() == ew_schema::starter::parts_library() {
             return Err(bad("/copy", text!("refusal-part-edit-starter")));
         }
-        let mut part = read_part(&self.part)?;
-        let project = tx.project().id.as_uuid();
-        let local = held.library_id.as_uuid() == project;
-        let fork_copy: Option<Id<Part>> = match (local, self.fork) {
-            (true, Some(_)) => {
-                return Err(bad("/fork", text!("refusal-part-edit-local-fork")));
-            }
-            (false, None) => {
-                return Err(bad("/fork", text!("refusal-part-edit-needs-fork")));
-            }
-            (true, None) => None,
-            (false, Some(f)) => {
-                let id: Id<Part> = v5::lib_copy_id(project, f.as_uuid());
-                if tx.exists::<LibCopy<Part>>(id) {
-                    return Err(bad("/fork", text!("refusal-part-edit-fork-held", f.to_string())));
-                }
-                Some(id)
-            }
-        };
+        let part = read_part(&self.part)?;
         embed_closure(Self::NAME, tx, &self.copies)?;
         // What a part brings with it is a part the project holds (embedded with it), and never one a wire consumes:
         // the consumables count those (doc 07 §2.5).
@@ -383,40 +353,15 @@ impl Command for EditPartCopy {
             ));
         }
         apply_remap(tx, &out.remap)?;
-        let primary = match fork_copy {
-            None => {
-                let mut copy = (*held).clone();
-                copy.item = part;
-                copy.sha256 = hash(&copy)?;
-                tx.put(copy);
-                self.copy
-            }
-            Some(id) => {
-                let fork = self.fork.expect("checked above");
-                part.meta.set_fork_of(&ew_schema::ForkOf {
-                    library: held.library_id.as_uuid(),
-                    item: held.item_id.as_uuid(),
-                    version: held.version.clone(),
-                });
-                let mut copy = LibCopy {
-                    id,
-                    v: held.v,
-                    library_id: Id::from_uuid(project),
-                    item_id: fork,
-                    version: held.version.clone(),
-                    sha256: held.sha256,
-                    item: part,
-                };
-                copy.sha256 = hash(&copy)?;
-                tx.insert(copy)?;
-                repoint_part_copy(tx, self.copy, id)?;
-                id
-            }
-        };
+        let mut copy = (*held).clone();
+        copy.item = part;
+        copy.version = ew_schema::next_patch(&held.version).unwrap_or(copy.version);
+        copy.sha256 = hash(&copy)?;
+        tx.put(copy);
         // The drawn boxes of its devices take the pins and sockets the part has now, each kept pin under its new
         // index.
-        crate::commands::box_follow::follow_part_boxes(tx, primary, &out.remap)?;
-        crate::commands::box_follow::follow_bus_symbols(tx, primary)?;
+        crate::commands::box_follow::follow_part_boxes(tx, self.copy, &out.remap)?;
+        crate::commands::box_follow::follow_bus_symbols(tx, self.copy)?;
         for b in &self.redraw {
             b.run(tx)?;
         }
@@ -425,7 +370,7 @@ impl Command for EditPartCopy {
         notices.extend(crate::commands::layout::sizes_follow_parts(tx));
         Ok(Outcome {
             notices,
-            ..Outcome::primary((Kind::Part, primary.cast()))
+            ..Outcome::primary((Kind::Part, self.copy.cast()))
         })
     }
 }
@@ -471,7 +416,7 @@ mod tests {
         }
     }
 
-    /// Every part-copy link of the link table is one the command re-points.
+    /// Every part-copy link of the link table is one [`repoint_part_copy`] follows.
     #[test]
     fn part_copy_links_are_all_repointed() {
         let links: Vec<String> = LINKS
@@ -481,7 +426,7 @@ mod tests {
             .collect();
         assert!(links.iter().any(|l| l == "device.parts[].part.copy"), "{links:?}");
         for l in LINKS.iter().filter(|l| l.to == Kind::Part && !l.lib_ref) {
-            assert!(repointed_link(l), "{} is not re-pointed by a fork", l.path());
+            assert!(repointed_link(l), "{} is not re-pointed", l.path());
         }
     }
 }

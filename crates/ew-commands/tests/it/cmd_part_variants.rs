@@ -137,10 +137,10 @@ fn replacing_a_part_through_fields_set_drops_the_choice_too() {
     assert!(d.accessory_choices.is_empty(), "{:?}", d.accessory_choices);
 }
 
-/// The fork of a library copy may change what the part brings with it and its variants (doc 07 §2.5); an accessory
+/// The correction of a library's copy may change what the part brings with it and its variants (doc 07 §2.5); an accessory
 /// that is a ferrule and a variant without a number of its own are refused at their rows.
 #[test]
-fn a_fork_changes_accessories_and_variants_and_refuses_a_ferrule_or_a_variant_without_a_number() {
+fn a_correction_changes_accessories_and_variants_and_refuses_a_ferrule_or_a_variant_without_a_number() {
     use ew_commands::commands::EditPartCopy;
     let mut e = engine_with_choice();
     let item = |accessory: u128, variants: serde_json::Value| {
@@ -149,27 +149,24 @@ fn a_fork_changes_accessories_and_variants_and_refuses_a_ferrule_or_a_variant_wi
         };
         serde_json::to_value(&c.item).unwrap()
     };
-    let edit = |part: serde_json::Value, fork: u128| EditPartCopy {
+    let edit = |part: serde_json::Value| EditPartCopy {
         copy: lib_part_id(LIB, T_A),
         part,
-        fork: Some(Id::from_uuid(uuid(fork))),
         copies: vec![],
         redraw: vec![],
     };
-    // EP2 instead of EP, and a red variant with its own number: the fork takes them.
+    // EP2 instead of EP, and a red variant with its own number: the part takes them.
     let red = json!([{"key": "RD", "name": {"en": "Red"}, "part_number": "T-A-RD"}]);
-    let p = e
-        .preview(&edit(item(EP2, red.clone()), 0x0f01))
-        .expect("the fork's preview");
-    e.commit(p).expect("the fork");
+    let p = e.preview(&edit(item(EP2, red.clone()))).expect("its preview");
+    e.commit(p).expect("corrected");
     // A ferrule is no accessory: the consumables count it.
-    match e.preview(&edit(item(FER, red), 0x0f02)) {
+    match e.preview(&edit(item(FER, red))) {
         Err(CmdError::InvalidParams { path, .. }) => assert_eq!(path, "/part/accessories/0"),
         other => panic!("refused: {other:?}"),
     }
     // A variant without a number of its own is refused at its row.
     let bare = json!([{"key": "RD", "name": {"en": "Red"}}]);
-    match e.preview(&edit(item(EP, bare), 0x0f03)) {
+    match e.preview(&edit(item(EP, bare))) {
         Err(CmdError::InvalidParams { path, .. }) => assert_eq!(path, "/part/variants/0"),
         other => panic!("refused: {other:?}"),
     }
