@@ -116,6 +116,62 @@ fn a_library_update_of_the_breakers_rating_names_the_wires_it_resizes() {
     );
 }
 
+/// A library update that gives a duct's part another height gives the duct that height, in the same step, and the
+/// preview counts it; its width, which the part did not change, stays as set by hand.
+#[test]
+fn a_library_update_of_a_ducts_part_resizes_the_duct() {
+    let mut s = common::sample();
+    let (duct, held) = {
+        let q = s.query();
+        let (id, copy) = (q.parts().iter())
+            .find(|(_, c)| c.item.part_number.as_str() == "EW-GEN-DUCT-1")
+            .expect("the sample's duct part");
+        let duct = (q.table::<ew_schema::Carrier>().iter())
+            .find(|(_, c)| c.part.as_ref().is_some_and(|p| p.copy == id));
+        (duct.expect("the sample's duct").0, (**copy).clone())
+    };
+    let size = |s: &ew_api::Session| {
+        let q = s.query();
+        match &q
+            .table::<ew_schema::Carrier>()
+            .get(duct)
+            .expect("the duct")
+            .params
+        {
+            ew_schema::CarrierParams::Duct(d) => (d.width.0 / 1_000_000, d.height.0 / 1_000_000),
+            other => panic!("{other:?}"),
+        }
+    };
+    let edit = s.layout_edit(&ew_api::output::LayoutEdit {
+        kind: "carrier".into(),
+        target: duct.as_uuid(),
+        others: Vec::new(),
+        row: "derived.width".into(),
+        text: "45".into(),
+    });
+    let edit = edit.expect("the width's command");
+    common::run_cmd(&mut s, &edit.name, edit.params);
+    assert_eq!(size(&s), (45, 60));
+    let mut doc = serde_json::to_value(ew_schema::LibDocument::Part(held)).expect("JSON");
+    doc["mech"]["height"] = json!(80_000_000);
+    let parsed = ew_schema::LibDocument::from_value(doc.clone()).expect("a part document");
+    doc["sha256"] = json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).unwrap()).to_string());
+    let cmd = AnyCommand {
+        name: "library.update".into(),
+        params: json!({"copies": [doc]}),
+    };
+    let preview = s.preview(&cmd).expect("the update previews");
+    let notices: Vec<String> = (preview.outcome().notices.iter())
+        .map(ew_api::Text::english)
+        .collect();
+    let said = "Rails and ducts that took the size of the new part: 1";
+    assert!(notices.iter().any(|n| n == said), "{notices:#?}");
+    s.commit(preview).expect("the update commits");
+    assert_eq!(size(&s), (45, 80));
+    s.undo(&ew_api::Origin::Gui).expect("one step");
+    assert_eq!(size(&s), (45, 60));
+}
+
 #[test]
 fn a_breaker_of_the_same_rating_says_nothing_of_wires() {
     let mut s = common::sample();
