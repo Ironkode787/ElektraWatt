@@ -490,7 +490,9 @@ fn r19_a_silent_part_reads_by_its_names_and_its_device() {
 fn r21_two_voltages_on_one_potential_are_a_conflict() {
     let joined = |pins: &[(&str, &str, Value)], defined: bool| {
         let mut fx = own_box(pins, None);
-        wire(&mut fx, 0x2003, Ep::Cp(0x1201, 0), Ep::Cp(0x1202, 0));
+        for i in 1..pins.len() as u128 {
+            wire(&mut fx, 0x2002 + i, Ep::Cp(0x1201, 0), Ep::Cp(0x1201 + i, 0));
+        }
         if defined {
             fx.def(
                 0x3001,
@@ -519,6 +521,13 @@ fn r21_two_voltages_on_one_potential_are_a_conflict() {
         }
         assert_eq!(has, stated(if defined { "24" } else { "12" }, AcDc::Dc));
     }
+    // Every output that does not fit is named, and what to do is said once.
+    let [plus, twelve] = two;
+    let (_, said) = joined(&[plus, twelve, ("+5V", "l_plus", gives("5", "dc"))], true);
+    for part in ["+12V", "12 V DC", "+5V", "5 V DC", "as well."] {
+        assert!(said[0].contains(part), "{part}: {}", said[0]);
+    }
+    assert_eq!(said[0].matches("two voltages").count(), 1, "{}", said[0]);
     let mixed = [("A", "", gives("24", "dc")), ("B", "", gives("24", "ac"))];
     assert_eq!(joined(&mixed, false).1.len(), 1);
     let returns = [

@@ -458,7 +458,14 @@ impl Rule for TypeOrVoltageConflict {
         let attrs = q.get::<PotentialAttrsOf>(p);
         if !attrs.conflicts.is_empty() {
             let (shown, more) = shown_conflicts(&attrs.conflicts);
-            let pieces: Vec<Text> = shown.iter().map(|c| conflict_piece(q, c).text()).collect();
+            let mut pieces: Vec<Text> = Vec::new();
+            let mut said = false;
+            for piece in shown.iter().map(|c| conflict_piece(q, c)) {
+                // Every voltage is held against the one that applies: what to do is said once.
+                let voltage = piece.attribute == "conflict-voltage";
+                pieces.push(piece.text(voltage && said));
+                said |= voltage;
+            }
             let mut fix = None;
             if zero_volt_meets_pe(q, p)
                 && let Some(c) = *q.get::<BondCarrierQ>(p)
@@ -567,8 +574,9 @@ struct ConflictPiece {
 }
 
 impl ConflictPiece {
-    /// The conflict's sentence. A name's tabs and line breaks print as spaces.
-    fn text(self) -> Text {
+    /// The conflict's sentence, without why and what to do where another voltage said it (`again`). A name's tabs and line
+    /// breaks print as spaces.
+    fn text(self, again: bool) -> Text {
         let clean = |s: &str| s.replace(['\t', '\n'], " ");
         let (a, b) = (clean(&self.a), clean(&self.b));
         let page: TextArg = match &self.page {
@@ -577,6 +585,7 @@ impl ConflictPiece {
         };
         let (ak, bk) = (self.a_kind, self.b_kind);
         match self.attribute {
+            "conflict-voltage" if again => text!("pot-conflict-voltage-more", a, ak, b, bk),
             "conflict-voltage" => text!("pot-conflict-voltage", a, ak, b, bk, page),
             "conflict-environment" => text!("pot-conflict-environment", a, ak, b, bk, page),
             "conflict-class" => text!("pot-conflict-class", a, ak, b, bk, page),

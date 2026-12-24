@@ -1124,6 +1124,7 @@ rule-ew-pot-001 = { $form ->
 
 pot-conflict-type = { $p0 } ({ $p1 }) is wired to { $p2 } ({ $p3 }){ $p4 }: a wire joins two different potentials. If one of them is typed wrongly, correct its type; otherwise the wire goes to the wrong place: move it or take it away.
 pot-conflict-voltage = { $p0 } ({ DECIMAL($p1) }) is wired to { $p2 } ({ DECIMAL($p3) }){ $p4 }: one conductor cannot carry two voltages. If one voltage is typed wrongly, correct it; otherwise the wire goes to the wrong place: move it or take it away.
+pot-conflict-voltage-more = { $p0 } ({ DECIMAL($p1) }) is wired to { $p2 } ({ DECIMAL($p3) }) as well.
 pot-conflict-environment = { $p0 } ({ $p1 }) is wired to { $p2 } ({ $p3 }){ $p4 }: one conductor cannot be both. If one setting is wrong, correct it; otherwise the wire goes to the wrong place: move it or take it away.
 pot-conflict-class = { $p0 } ({ $p1 }) is wired to { $p2 } ({ $p3 }){ $p4 }: one conductor cannot be in two circuit classes. If one class is wrong, correct it; otherwise the wire goes to the wrong place: move it or take it away.
 pot-conflict-role = { $p0 } ({ $p1 }) is wired to { $p2 } ({ $p3 }){ $p4 }: a wire joins two different potentials. If the pin is wired to the wrong conductor, move its wire; if { $p2 } is typed wrongly, correct its type.

@@ -1116,6 +1116,7 @@ rule-ew-pot-001 = { $form ->
 
 pot-conflict-type = { $p0 } ({ $p1 }) is verbonden met { $p2 } ({ $p3 }){ $p4 }: een draad verbindt twee verschillende potentialen. Is een van beide verkeerd getypeerd, verbeter dan het type; anders zit de draad op de verkeerde plaats: verplaats hem of haal hem weg.
 pot-conflict-voltage = { $p0 } ({ DECIMAL($p1) }) is verbonden met { $p2 } ({ DECIMAL($p3) }){ $p4 }: één geleider kan geen twee spanningen voeren. Is een spanning verkeerd ingevuld, verbeter die dan; anders zit de draad op de verkeerde plaats: verplaats hem of haal hem weg.
+pot-conflict-voltage-more = Ook { $p0 } ({ DECIMAL($p1) }) is verbonden met { $p2 } ({ DECIMAL($p3) }).
 pot-conflict-environment = { $p0 } ({ $p1 }) is verbonden met { $p2 } ({ $p3 }){ $p4 }: één geleider kan niet allebei zijn. Is een instelling verkeerd, verbeter die dan; anders zit de draad op de verkeerde plaats: verplaats hem of haal hem weg.
 pot-conflict-class = { $p0 } ({ $p1 }) is verbonden met { $p2 } ({ $p3 }){ $p4 }: één geleider kan niet in twee stroomkringklassen zitten. Is een klasse verkeerd, verbeter die dan; anders zit de draad op de verkeerde plaats: verplaats hem of haal hem weg.
 pot-conflict-role = { $p0 } ({ $p1 }) is verbonden met { $p2 } ({ $p3 }){ $p4 }: een draad verbindt twee verschillende potentialen. Zit de pen op de verkeerde geleider, verplaats dan zijn draad; is { $p2 } verkeerd getypeerd, verbeter dan het type.
