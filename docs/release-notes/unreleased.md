@@ -179,3 +179,4 @@ change here.
 - behaviour-change: In the Cable form, "New cable type…" stands at the top of the Cable type list, shielded cables are marked "shielded", cables that cannot be chosen here are listed below with why (with a count at the head of the list), and typing an existing cable part number selects it instead of showing "No part".
 - api-add: `ew_api::window`: `CableSkip`, `CableTypeOffer` and `Session::cable_type_offers`.
 - behaviour-change: The empty Cables panel and the Cable command's tooltip now explain how a cable is made ("Select the wires on a page, then choose Cable.").
+- behaviour-change: A wire's (and potential definition's) Wire part chooser in Properties now offers only wire parts (including starter and library wire parts) and refuses non-wire parts instead of listing enclosures, CPUs and every other part.

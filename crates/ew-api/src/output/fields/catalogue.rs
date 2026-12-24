@@ -1061,6 +1061,9 @@ pub(crate) const LINE_KIND: &str = "line_kind";
 /// The `fields.set` path of a fluid line's tube part override, and of a medium's default tube.
 pub(crate) const TUBE_PART: &str = "tube_part";
 
+/// The leaf member of a wire's or potential definition's wire part (`overrides.wire_part`, `props.wire_part`).
+pub(crate) const WIRE_PART: &str = "wire_part";
+
 /// The `fields.set` path of the part of an actuator's sensors.
 pub(crate) const SENSOR_PART: &str = "sensor_part";
 

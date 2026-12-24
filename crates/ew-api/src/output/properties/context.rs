@@ -79,10 +79,7 @@ impl<'q> SheetCx<'q> {
                 id: c.id.as_uuid().hyphenated().to_string(),
                 number: c.item.part_number.as_str().to_owned(),
                 manufacturer: session.library_manufacturer(&c.item.manufacturer),
-                kind: serde_json::to_value(&c.item.kind)
-                    .ok()
-                    .and_then(|v| v.as_str().map(str::to_owned))
-                    .unwrap_or_default(),
+                kind: crate::part_offers::kind_word(&c.item.kind),
                 description: ew_derive::text_in(&c.item.description, lang.as_ref()).to_owned(),
             })
             .collect();
@@ -236,10 +233,7 @@ impl ParseCx for SheetCx<'_> {
                 id: id.as_uuid().hyphenated().to_string(),
                 number: p.item.part_number.as_str().to_owned(),
                 manufacturer: ew_derive::manufacturer_name(self.q, &p.item.manufacturer),
-                kind: serde_json::to_value(&p.item.kind)
-                    .ok()
-                    .and_then(|v| v.as_str().map(str::to_owned))
-                    .unwrap_or_default(),
+                kind: crate::part_offers::kind_word(&p.item.kind),
                 description: ew_derive::printed_text(self.q, &p.item.description).to_owned(),
             })
             .collect()

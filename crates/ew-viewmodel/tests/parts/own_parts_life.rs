@@ -1321,6 +1321,59 @@ fn a_wires_part_row_takes_a_kept_part_by_its_number() {
     s.shutdown();
 }
 
+/// R2-30: a wire's Part chooser (and a potential definition's wire part) offers only wire parts — never enclosures,
+/// CPUs, relays, cables or tubes — including library wire parts and a user-made wire part.
+#[test]
+fn a_wires_part_chooser_offers_only_wire_parts() {
+    let tmp = Tmp::new("wire-part-chooser");
+    let mut s = tmp.sample_in(Mode::Headless, true, "102");
+    project_parts(
+        &mut s,
+        &tmp,
+        "EX-WR-2,Example,EX-WR-2,wire,,Wire 1.0 GY,m,,,,,,,,,,,\n",
+    );
+    done(&mut s, "page.goto", json!({"folio": "102"}));
+    done(
+        &mut s,
+        "select.set",
+        json!({"refs": ["wire:-102F1:2 -> -X1021:1/a"]}),
+    );
+    done(&mut s, "props.edit", json!({"row": "connection/derived.wire_part"}));
+    let choices = s
+        .property_grid()
+        .choices()
+        .expect("wire part choices")
+        .items
+        .clone();
+    assert!(
+        choices.iter().any(|(w, _)| w.starts_with("EX-WR-2 ")),
+        "user wire part offered: {choices:?}"
+    );
+    assert!(
+        choices.iter().any(|(w, _)| w.starts_with("EW-GEN-WIRE-")),
+        "starter wire parts offered: {choices:?}"
+    );
+    assert!(
+        choices
+            .iter()
+            .all(|(w, _)| w.starts_with("EX-WR-2 ") || w.starts_with("EW-GEN-WIRE-")),
+        "only wire parts offered (no enclosures, CPUs or devices): {choices:?}"
+    );
+    done(&mut s, "props.cancel", json!({}));
+    // Typing a non-wire part (enclosure) into the wire part row is refused; a library wire part is accepted.
+    let bad = s.dispatch(
+        "props.set",
+        &json!({"row": "connection/derived.wire_part", "value": "EW-GEN-ENC-1"}),
+    );
+    assert_ne!(bad, Outcome::Done, "enclosure must not be accepted as a wire part");
+    let good = s.dispatch(
+        "props.set",
+        &json!({"row": "connection/derived.wire_part", "value": "EW-GEN-WIRE-1.5-BK"}),
+    );
+    assert_eq!(good, Outcome::Done, "{}", said(&s));
+    s.shutdown();
+}
+
 /// Where a part of My parts is listed is one rule (doc 07 §5.4, `ew_schema::listed_under`): a coil drawn as its piece,
 /// made with no project open and saved with Listed under empty, is found under its coil's category in a project's part
 /// dialog (from the libraries' index, the project holds no copy), as the sheet proposes it; with a category typed it is
