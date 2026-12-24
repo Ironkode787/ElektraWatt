@@ -316,8 +316,8 @@ pub(in crate::shell) fn chooses_cable_type(form: &FormDialog) -> bool {
     [CABLE_NEW, CABLE_FROM_WIRES].contains(&form.action) && form.fields.iter().any(|f| f.name == "part")
 }
 
-/// The value of New cable type…, the last entry of a Cable form's list of cable types: it opens Parts on a new cable
-/// part (the start `cable`), never names a part (a part number has no angle brackets).
+/// The value of New cable type…, the entry near the top of a Cable form's list of cable types: it opens Parts on a
+/// new cable part (the start `cable`), never names a part (a part number has no angle brackets).
 pub(in crate::shell) const NEW_CABLE_TYPE: &str = "<new cable type>";
 
 /// The value of New enclosure…, the last entry of Create enclosure's list of parts: it opens Parts on a new enclosure,
@@ -330,6 +330,9 @@ pub(in crate::shell) fn first_part(options: &[(String, String)]) -> Option<Strin
         .find(|v| *v != NEW_ENCLOSURE)
         .cloned()
 }
+
+/// Prefix of an unchoosable cable part in Cable…'s list (shown greyed with its reason so nothing is omitted silently).
+pub(in crate::shell) const SKIPPED_CABLE_PREFIX: &str = "<unfit cable>:";
 
 /// The value of New bus cable… and New plug…, the last entry of a bus line's Cable form's lists of cables and plugs:
 /// it opens Parts on a new cable or plug for the bus, never names a part.
@@ -448,11 +451,45 @@ impl Frame {
         }
     }
 
+    /// Whether option `choice` of field `field` in `form` is shown disabled (cannot be chosen, only explains why).
+    pub fn form_option_disabled(&self, form: &FormDialog, field: &str, choice: &str) -> bool {
+        form.action == CABLE_FROM_WIRES && field == "part" && choice.starts_with(SKIPPED_CABLE_PREFIX)
+    }
+
     /// The heading a form's list shows over its option `choice` where the option starts a group: Report block…'s
     /// kinds and the lists of New page…'s types under the headings of the lists
     /// ([`super::creation::report_kind_heading`]), New page…'s page types under Pages, Add accessory's parts that say
-    /// no kind under Kind not said; `None` for an option of the group of the option before it and for every other list.
+    /// no kind under Kind not said, Cable…'s fitting and unchoosable cable types; `None` for an option of the group
+    /// of the option before it and for every other list.
     pub fn form_option_heading(&self, form: &FormDialog, field: &str, choice: &str) -> Option<String> {
+        if form.action == CABLE_FROM_WIRES && field == "part" {
+            let options = &form.fields.iter().find(|f| f.name == field)?.options;
+            let is_fit =
+                |v: &str| !v.is_empty() && v != NEW_CABLE_TYPE && !v.starts_with(SKIPPED_CABLE_PREFIX);
+            let fit_count = options.iter().filter(|(v, _)| is_fit(v)).count();
+            let skip_count = options
+                .iter()
+                .filter(|(v, _)| v.starts_with(SKIPPED_CABLE_PREFIX))
+                .count();
+            let first_fit = options.iter().find(|(v, _)| is_fit(v)).map(|(v, _)| v.as_str());
+            let first_skip = options
+                .iter()
+                .find(|(v, _)| v.starts_with(SKIPPED_CABLE_PREFIX))
+                .map(|(v, _)| v.as_str());
+            if first_fit == Some(choice) && skip_count > 0 {
+                return Some(strings::format(
+                    key!("form-cable-heading-fit"),
+                    &[&fit_count.to_string(), &skip_count.to_string()],
+                ));
+            }
+            if first_skip == Some(choice) {
+                return Some(strings::format(
+                    key!("form-cable-heading-unfit"),
+                    &[&skip_count.to_string()],
+                ));
+            }
+            return None;
+        }
         // Add accessory's Part: Kind not said over the parts that say no kind.
         if let Some(session) = self.project_session()
             && let Some(heading) = accessory_part_heading(session, form, field, choice)
@@ -633,8 +670,8 @@ fn refusal_text(reason: &ew_api::Text) -> ew_api::Text {
 impl Whole {
     /// Sets the text of field `name` of the open creation dialog (a keystroke or a choice) and clears the last refusal.
     pub fn set_form_field(&mut self, name: &str, value: &str) {
-        // New cable type…, the last entry of a Cable form's list of types, and New enclosure… of Create enclosure's
-        // open Parts on a new part of that kind; Save comes back with it chosen.
+        // New cable type… of a Cable form's list of types and New enclosure… of Create enclosure's open Parts on a new
+        // part of that kind; Save comes back with it chosen.
         let start = match &self.dialog {
             Some(Dialog::Form(f)) if name == "part" => match value {
                 NEW_CABLE_TYPE if chooses_cable_type(f) => Some("cable"),
@@ -649,6 +686,13 @@ impl Whole {
                 "parts.new",
                 &Map::from_iter([("start".to_owned(), Value::from(start))])
             );
+            return;
+        }
+        // An unchoosable cable row explains why it is left out; clicking it does not choose it.
+        if name == "part"
+            && value.starts_with(SKIPPED_CABLE_PREFIX)
+            && self.in_form_of(CABLE_FROM_WIRES)
+        {
             return;
         }
         // A bus line's Cable form: New bus cable… and New plug… open Parts on a new cable or plug for the
@@ -727,12 +771,20 @@ impl Whole {
                 {
                     t.value = value.to_owned();
                 }
-                // A size typed is no part: the list says so.
+                // A typed cable number selects its matching part in the list; a typed size selects "No part".
                 if name == "type"
                     && let Some(p) = form.fields.iter_mut().find(|f| f.name == "part")
-                    && p.value != value
                 {
-                    p.value = String::new();
+                    let trimmed = value.trim();
+                    p.value = p
+                        .options
+                        .iter()
+                        .find(|(v, _)| {
+                            let bare = v.strip_prefix(SKIPPED_CABLE_PREFIX).unwrap_or(v.as_str());
+                            !bare.is_empty() && v != NEW_CABLE_TYPE && bare.eq_ignore_ascii_case(trimmed)
+                        })
+                        .map(|(v, _)| v.clone())
+                        .unwrap_or_default();
                 }
                 retype(session, wires, form);
                 if !tick_set

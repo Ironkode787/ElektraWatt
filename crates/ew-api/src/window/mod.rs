@@ -23,7 +23,7 @@ mod plc_bind;
 mod typed;
 
 pub use bus_cable::{BusCableForm, BusLineEnd, BusPartOffer, PlugChoice};
-pub use cable_form::{CableForm, CableRefused, TypeCore};
+pub use cable_form::{CableForm, CableRefused, CableSkip, CableTypeOffer, TypeCore};
 pub(crate) use cable_form::{numbered_cores, written_cores};
 pub use clipboard::{
     CopiedFragment, CopyError, FRAGMENT_HEADER, FragmentError, ParsedFragment, parse_fragment,

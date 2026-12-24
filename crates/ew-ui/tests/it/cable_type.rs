@@ -51,7 +51,7 @@ fn a_cable_form_under_parts_is_back_when_another_row_saves_the_new_type() {
     shown(&mut d);
     d.shell_mut().set_form_field("tag", "-W77");
     let entry = match d.shell_mut().dialog() {
-        Some(Dialog::Form(f)) => f.fields[0].options.last().cloned().expect("a list of types"),
+        Some(Dialog::Form(f)) => f.fields[0].options.get(1).cloned().expect("a list of types"),
         other => panic!("not the Cable form: {other:?}"),
     };
     d.shell_mut().set_form_field("part", &entry.0);
@@ -96,10 +96,10 @@ fn a_cable_type_is_made_in_the_cable_form_and_chosen_there() {
     d.input(&click(d.find("Cable").expect("Cable on the Draw tab")));
     shown(&mut d);
     let entry = match d.shell_mut().dialog() {
-        Some(Dialog::Form(f)) => f.fields[0].options.last().cloned().expect("a list of types"),
+        Some(Dialog::Form(f)) => f.fields[0].options.get(1).cloned().expect("a list of types"),
         other => panic!("not the Cable form: {other:?}"),
     };
-    assert_eq!(entry.1, "New cable type…", "the list's last entry");
+    assert_eq!(entry.1, "New cable type…", "in sight at the top of the list");
     d.shell_mut().set_form_field("part", &entry.0);
     shown(&mut d);
     assert_eq!(title(&mut d), "New part");
@@ -302,5 +302,54 @@ fn a_cable_without_a_part_offers_its_cable_types_the_misfits_greyed() {
         d.shell_mut().property_grid().edit().map(|e| e.row.as_str()),
         Some("device/cable.length")
     );
+    d.shell_mut().shutdown();
+}
+
+/// R2-3 (and typed cable number evidence): the Cable type list puts "New cable type…" at the top in sight,
+/// distinguishes shielded from unshielded cables, shows unchoosable cables (such as EW-GEN-CBL-29 whose cores state no
+/// cross-section) with their reason rather than omitting them silently, and typing an existing cable number into Size
+/// or part number selects that cable instead of showing "No part".
+#[test]
+fn cable_type_list_shows_shielded_omitted_reasons_new_in_sight_and_typed_number() {
+    let tmp = Tmp::new();
+    let mut d = new_project(&tmp);
+    let pixel = two_wires(&mut d);
+    select_both(&mut d, &pixel);
+    d.input(&click(d.find("Cable").expect("Cable on the Draw tab")));
+    shown(&mut d);
+    let (options, cbl8, cbl23, cbl29) = match d.shell_mut().dialog() {
+        Some(Dialog::Form(f)) => {
+            let opts = f.fields[0].options.clone();
+            let find = |num: &str| {
+                opts.iter()
+                    .find(|(v, _)| v == num || v.ends_with(&format!(":{num}")))
+                    .cloned()
+            };
+            let c8 = find("EW-GEN-CBL-8");
+            let c23 = find("EW-GEN-CBL-23");
+            let c29 = find("EW-GEN-CBL-29");
+            (opts, c8, c23, c29)
+        }
+        other => panic!("not the Cable form: {other:?}"),
+    };
+    assert_eq!(options[1].1, "New cable type…", "New cable type… at the top in sight");
+    let (_, w8) = cbl8.expect("EW-GEN-CBL-8 in list");
+    let (_, w23) = cbl23.expect("EW-GEN-CBL-23 in list");
+    assert!(w23.contains("shielded"), "shielded cable says shielded: {w23}");
+    assert!(!w8.contains("shielded"), "unshielded cable does not: {w8}");
+    let (_, w29) = cbl29.expect("EW-GEN-CBL-29 shown with its reason rather than omitted");
+    assert!(
+        w29.contains("cores have no cross-section"),
+        "reason shown: {w29}"
+    );
+    // Typing an existing cable part number selects that part rather than falling back to "No part".
+    d.shell_mut().set_form_field("type", "ew-gen-cbl-23");
+    match d.shell_mut().dialog() {
+        Some(Dialog::Form(f)) => {
+            let part = f.fields.iter().find(|x| x.name == "part").expect("part field");
+            assert_eq!(part.value, "EW-GEN-CBL-23");
+        }
+        other => panic!("not the Cable form: {other:?}"),
+    }
     d.shell_mut().shutdown();
 }

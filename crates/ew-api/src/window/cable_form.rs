@@ -114,6 +114,35 @@ struct FittingCable {
     colours: Vec<Option<ColourSpec>>,
 }
 
+/// Why a cable part in the Cable form's list cannot be chosen for the selected wires.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum CableSkip {
+    /// One or more of its cores state no cross-section (e.g. a sensor or bus cable without sizes).
+    NoCrossSection,
+    /// It has no green-yellow core while a selected wire's potential says PE.
+    NoPe,
+    /// It has fewer non-PE cores than the selected non-PE wires.
+    TooFewCores {
+        /// Available non-PE cores on the cable part.
+        have: usize,
+        /// Selected non-PE wires that need a core.
+        need: usize,
+    },
+}
+
+/// One cable part in the Cable form's type list ([`Session::cable_type_offers`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct CableTypeOffer {
+    /// Its part number.
+    pub number: String,
+    /// Its summary (`number · 7G0.75 · 1 2 3 4 5 6 GNYE`), without the shielded word.
+    pub words: String,
+    /// Whether the cable part has a shield conductor.
+    pub shielded: bool,
+    /// Why it cannot be chosen for these wires; `None` when it fits.
+    pub skip: Option<CableSkip>,
+}
+
 /// The wires of a device's lead (module documentation).
 struct Lead {
     /// The device.
@@ -511,12 +540,43 @@ impl Session {
             .collect()
     }
 
+    /// Every cable part of the project and libraries for the Cable form's type list: fitting cables first in best-fit
+    /// order (`skip: None`), then the remaining cable parts (`skip: Some(reason)`) so nothing is omitted silently; each
+    /// carries `shielded` so shielded and unshielded cables never read the same.
+    pub fn cable_type_offers(&self, wires: &[Uuid], proposed: &str) -> Vec<CableTypeOffer> {
+        let (fit, skipped) = self.evaluate_cables(wires, proposed);
+        fit.into_iter()
+            .map(|(c, shielded)| CableTypeOffer {
+                number: c.number,
+                words: c.words,
+                shielded,
+                skip: None,
+            })
+            .chain(skipped)
+            .collect()
+    }
+
     /// The cable parts of [`Self::cable_parts_for`], each with its cores' colours.
     fn cables_for(&self, wires: &[Uuid], proposed: &str) -> Vec<FittingCable> {
+        self.evaluate_cables(wires, proposed)
+            .0
+            .into_iter()
+            .map(|(c, _)| c)
+            .collect()
+    }
+
+    /// Evaluates every cable part offer once: fitting cables in best-match order with their `shielded` flag, and
+    /// skipped cables with the reason each cannot be chosen for `wires`.
+    fn evaluate_cables(
+        &self,
+        wires: &[Uuid],
+        proposed: &str,
+    ) -> (Vec<(FittingCable, bool)>, Vec<CableTypeOffer>) {
         let pe_wires = wires
             .iter()
             .filter(|w| self.wires_say_pe(std::slice::from_ref(*w)))
             .count();
+        let non_pe_wires = wires.len().saturating_sub(pe_wires);
         let want = written_type(proposed).and_then(|t| ew_derive::text::csa_text(&t.2));
         // The parts of the project's cables, the one made last first (record IDs follow the time they were made in).
         let q = self.query();
@@ -529,7 +589,8 @@ impl Session {
                 used.push(own.part.copy.as_uuid());
             }
         }
-        let mut fit: Vec<((usize, bool, usize, bool), FittingCable)> = Vec::new();
+        let mut fit: Vec<((usize, bool, usize, bool), FittingCable, bool)> = Vec::new();
+        let mut skipped: Vec<((u8, String), CableTypeOffer)> = Vec::new();
         // One read of the offers; each makes its command from itself (each offer read every library again).
         for offer in self.layout_part_offers("cable") {
             let number = offer.number.clone();
@@ -540,29 +601,53 @@ impl Session {
             let cores: Vec<&ConductorSpec> = all.iter().filter(|c| !c.shield).collect();
             let gnye = ColourSpec::two(ColourCode::Iec(IecColour::Gn), ColourCode::Iec(IecColour::Ye));
             let green_yellow_cores = cores.iter().filter(|c| c.colour.as_ref() == Some(&gnye)).count();
+            let non_pe_cores = cores.len().saturating_sub(green_yellow_cores);
             // A cross-section in mm², AWG or kcmil is a word (`1.5`, `AWG18`); a core without one has none.
             let csas: BTreeSet<Option<String>> = cores
                 .iter()
                 .map(|c| c.csa.as_ref().and_then(ew_derive::text::csa_text))
                 .collect();
-            let short =
-                cores.len() - green_yellow_cores < wires.len() - pe_wires || green_yellow_cores < pe_wires;
-            if csas.is_empty() || csas.contains(&None) || short {
-                continue;
-            }
-            let csa = match csas.into_iter().collect::<Vec<_>>().as_slice() {
-                [Some(one)] => Some(one.clone()),
-                _ => None,
-            };
-            // The type as the cable will read it (`3G1.5`, `3G AWG18`).
+            // The type as the cable will read it (`3G1.5`, `3G AWG18`, or its part/type name without sizes).
             let kind = ew_derive::cable_type_text(
                 cores.iter().map(|c| (c.colour.as_ref(), c.csa.as_ref())),
                 Some(name.as_deref().unwrap_or(&number)),
             );
             let names: Vec<&str> = cores.iter().map(|c| c.core.as_str()).collect();
             let mut said = vec![number.clone(), kind, names.join(" ")];
+            said.retain(|s| !s.is_empty());
             said.dedup();
             let words = said.join(" \u{b7} ");
+            let skip = if csas.is_empty() || csas.contains(&None) {
+                Some((0u8, CableSkip::NoCrossSection))
+            } else if green_yellow_cores < pe_wires {
+                Some((1u8, CableSkip::NoPe))
+            } else if non_pe_cores < non_pe_wires {
+                Some((
+                    2u8,
+                    CableSkip::TooFewCores {
+                        have: non_pe_cores,
+                        need: non_pe_wires,
+                    },
+                ))
+            } else {
+                None
+            };
+            if let Some((rank, reason)) = skip {
+                skipped.push((
+                    (rank, number.clone()),
+                    CableTypeOffer {
+                        number,
+                        words,
+                        shielded,
+                        skip: Some(reason),
+                    },
+                ));
+                continue;
+            }
+            let csa = match csas.into_iter().collect::<Vec<_>>().as_slice() {
+                [Some(one)] => Some(one.clone()),
+                _ => None,
+            };
             let off = want.is_none() || want != csa;
             let colours = cores.iter().map(|c| c.colour.clone()).collect();
             fit.push((
@@ -572,13 +657,18 @@ impl Session {
                     words,
                     colours,
                 },
+                shielded,
             ));
         }
-        fit.sort_by(|(a, x), (b, y)| {
+        fit.sort_by(|(a, x, _), (b, y, _)| {
             a.cmp(b)
                 .then_with(|| (&x.number, &x.words).cmp(&(&y.number, &y.words)))
         });
-        fit.into_iter().map(|(_, c)| c).collect()
+        skipped.sort_by(|(a, _), (b, _)| a.cmp(b));
+        (
+            fit.into_iter().map(|(_, c, s)| (c, s)).collect(),
+            skipped.into_iter().map(|(_, o)| o).collect(),
+        )
     }
 
     /// Why `part` does not fit the cable `cable` (the cable's part dialog shows it greyed with this):

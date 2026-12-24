@@ -642,11 +642,16 @@ fn form_fields(
                             if let Some(heading) = shell.form_option_heading(form, &f.name, value) {
                                 ui.label(crate::components::small_secondary(&t, &heading));
                             }
-                            let mut item = crate::components::choice_row(ui, f.value == *value, words);
+                            let disabled = shell.form_option_disabled(form, &f.name, value);
+                            let mut item = ui
+                                .add_enabled_ui(!disabled, |ui| {
+                                    crate::components::choice_row(ui, f.value == *value, words)
+                                })
+                                .inner;
                             if let Some(tip) = shell.form_choice_tip(form, &f.name, value) {
                                 item = item.on_hover_text(tip);
                             }
-                            if item.clicked() {
+                            if !disabled && item.clicked() {
                                 events.push(Event::FormField(f.name.to_string(), value.clone()));
                             }
                         }

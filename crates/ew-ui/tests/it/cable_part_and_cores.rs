@@ -177,12 +177,24 @@ fn every_selected_wire_becomes_a_core_or_the_form_says_which_cannot() {
             .collect::<Vec<_>>(),
         other => panic!("not the Cable form: {other:?}"),
     };
-    match d.shell_mut().dialog() {
+    match d.shell_mut().dialog().cloned() {
         Some(Dialog::Form(f)) => {
             let part = &f.fields[0];
+            let choosable_3g = part.options.iter().any(|o| {
+                !d.shell_mut().form_option_disabled(&f, &part.name, &o.0) && o.1.contains(" \u{b7} 3G")
+            });
             assert!(
-                !part.options.iter().any(|o| o.1.contains(" \u{b7} 3G")),
-                "a 3G cable has two cores for three wires: {:?}",
+                !choosable_3g,
+                "a 3G cable is not choosable for three non-PE wires: {:?}",
+                part.options
+            );
+            assert!(
+                part.options.iter().any(|o| {
+                    d.shell_mut().form_option_disabled(&f, &part.name, &o.0)
+                        && o.1.contains(" \u{b7} 3G")
+                        && o.1.contains("2 cores available, 3 needed")
+                }),
+                "a 3G cable is listed disabled with its reason: {:?}",
                 part.options
             );
             assert!(f.error.is_none(), "{:?}", f.error);

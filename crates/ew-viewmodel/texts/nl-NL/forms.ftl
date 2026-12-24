@@ -239,6 +239,12 @@ form-template-pages = Ook de pagina's en hun apparaten bewaren
 form-template-use = Nieuwe projecten beginnen ermee
 form-hint-project-save-as-template-folder = De bedrijfsstandaard komt in een nieuwe map met deze naam daarin.
 form-cable-type-new = Nieuw kabeltype…
+form-cable-shielded = afgeschermd
+form-cable-skip-no-csa = aders hebben geen doorsnede
+form-cable-skip-no-pe = geen groen-gele ader voor PE
+form-cable-skip-few-cores = { $p0 } aders beschikbaar, { $p1 } nodig
+form-cable-heading-fit = Passend ({ $p0 }) · { $p1 } andere hieronder niet bruikbaar
+form-cable-heading-unfit = Hier niet bruikbaar ({ $p0 })
 
 # A bus line's cable and plugs made in the window
 form-bus-cable-new = Een nieuwe kabel
