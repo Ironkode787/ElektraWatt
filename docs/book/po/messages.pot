@@ -6728,23 +6728,26 @@ msgid ""
 "session a notice says that the EPLAN Data Portal's terms restrict its data "
 "to EPLAN products. Where the open project holds copies of the file's parts, "
 "a line says how many and how many would change, and **Update them…** shows "
-"the changed fields before anything changes."
+"the changed fields before anything changes. A part you already have keeps "
+"every piece you made or changed in Parts, with its symbol and its pins; the "
+"file adds what the part lacks, and **What changes** says where the file "
+"reads a piece otherwise."
 msgstr ""
 
-#: src/how-to/own-parts.md:155
+#: src/how-to/own-parts.md:157
 msgid ""
 "**An outline drawing** (DXF) gives the open part its front outline, as "
 "**Import outline…** does."
 msgstr ""
 
-#: src/how-to/own-parts.md:156
+#: src/how-to/own-parts.md:158
 msgid ""
 "**A symbol file**, on the **Symbols** shelf or on the drawing: a "
 "QElectroTech element, an EPLAN symbol file or a DXF drawing opens as a "
 "drawing of your own."
 msgstr ""
 
-#: src/how-to/own-parts.md:159
+#: src/how-to/own-parts.md:161
 msgid ""
 "What a table or a parts file brings stands in the list as **This import**: "
 "each row **new**, **changed**, **the same** as the part in My parts, or "
@@ -6760,31 +6763,31 @@ msgid ""
 "**Discard** drops the set."
 msgstr ""
 
-#: src/how-to/own-parts.md:168
+#: src/how-to/own-parts.md:170
 msgid "Change many parts at once"
 msgstr ""
 
-#: src/how-to/own-parts.md:170
+#: src/how-to/own-parts.md:172
 msgid ""
 "In the list of Parts, hold **Ctrl** and click each part to take it in or out "
 "of the selection, or hold **Shift** and click to take the rows from the open "
 "part to that one."
 msgstr ""
 
-#: src/how-to/own-parts.md:172
+#: src/how-to/own-parts.md:174
 msgid ""
 "The sheet shows the fields the parts share: a value they all have, or "
 "**mixed** under a field they differ in. Where they have the same pins, the "
 "**Connections** table's cells are there too (\"Pin 1 · Clamp\")."
 msgstr ""
 
-#: src/how-to/own-parts.md:174
+#: src/how-to/own-parts.md:176
 msgid ""
 "Type a value: it goes to all of them. A field you leave **mixed** stays as "
 "each part has it."
 msgstr ""
 
-#: src/how-to/own-parts.md:175
+#: src/how-to/own-parts.md:177
 msgid ""
 "**Save** saves each part as its next version in My parts and brings the open "
 "project's copies to them in one step, which one **Undo** takes back in the "
@@ -6792,7 +6795,7 @@ msgid ""
 "connected, **Save** asks first, as for one part."
 msgstr ""
 
-#: src/how-to/own-parts.md:179
+#: src/how-to/own-parts.md:181
 msgid ""
 "A starter part among them is not yours to change: a line names it, and "
 "**Make my own from** it starts a part of your own from it. Where parts only "
@@ -6801,7 +6804,7 @@ msgid ""
 "them."
 msgstr ""
 
-#: src/how-to/own-parts.md:183
+#: src/how-to/own-parts.md:185
 msgid ""
 "**Export** in the bar of Parts writes the selected parts, or the open one, "
 "as a table (CSV, or Excel for a name ending in `.xlsx`), one column per "
@@ -6812,11 +6815,11 @@ msgid ""
 "**the same**."
 msgstr ""
 
-#: src/how-to/own-parts.md:188
+#: src/how-to/own-parts.md:190
 msgid "A terminal of several levels"
 msgstr ""
 
-#: src/how-to/own-parts.md:190
+#: src/how-to/own-parts.md:192
 msgid ""
 "Start from **Terminal** and choose its **Levels** (1 to 3). The Levels grid "
 "shows a row per level with its deck and its clamps, a on side 1 and b on "
@@ -6828,11 +6831,11 @@ msgid ""
 "the strip's rows in the Terminal strips table."
 msgstr ""
 
-#: src/how-to/own-parts.md:196
+#: src/how-to/own-parts.md:198
 msgid "A pneumatic part"
 msgstr ""
 
-#: src/how-to/own-parts.md:198
+#: src/how-to/own-parts.md:200
 msgid ""
 "**Fluid ▸ Place ▸ New pneumatic part…** opens What is it? at its Pneumatics "
 "cards: **Valve** (on its own, with its coil), **Valve for a terminal** (its "
@@ -6843,7 +6846,7 @@ msgid ""
 "cylinder is a cylinder, whichever card it began from."
 msgstr ""
 
-#: src/how-to/own-parts.md:204
+#: src/how-to/own-parts.md:206
 msgid ""
 "**Pneumatics** holds the table **Ports**, a row per port the pieces draw (A "
 "and B of a cylinder, 1 to 5 of a valve), with what it is (**Connection**), "
@@ -6855,7 +6858,7 @@ msgid ""
 "under Connection points."
 msgstr ""
 
-#: src/how-to/own-parts.md:210
+#: src/how-to/own-parts.md:212
 msgid ""
 "**A fitting** says the thread it screws in with, the tube it takes, and "
 "under **Thread is** whether that thread is external or internal. Type "
@@ -6863,7 +6866,7 @@ msgid ""
 "for a union (one more) or a T (two more): it needs no thread."
 msgstr ""
 
-#: src/how-to/own-parts.md:213
+#: src/how-to/own-parts.md:215
 msgid ""
 "**A valve's coils follow its function.** Choose the valve function under "
 "**What it is** (its row shows its symbol); a bistable valve gets a second "
@@ -6871,7 +6874,7 @@ msgid ""
 "reads 14, 12."
 msgstr ""
 
-#: src/how-to/own-parts.md:216
+#: src/how-to/own-parts.md:218
 msgid ""
 "**A cylinder's piston and stroke are read from its type.** A type written "
 "series-piston-stroke, such as CY-32-100-PPV-A, fills Piston diameter 32 and "
@@ -6880,14 +6883,14 @@ msgid ""
 "until you choose one."
 msgstr ""
 
-#: src/how-to/own-parts.md:219
+#: src/how-to/own-parts.md:221
 msgid ""
 "**A valve terminal** has its **Kind** (Bus node or Multipin), its "
 "**Positions**, **Fewest positions** and **Most positions**, and **Solenoids "
 "per position**, which writes the outputs or the plug pins of every position."
 msgstr ""
 
-#: src/how-to/own-parts.md:222
+#: src/how-to/own-parts.md:224
 msgid ""
 "After **Save**, the message offers **Use it now** for a part a page places "
 "by itself: Parts closes and the part hangs on the pointer on the fluid page, "
@@ -6896,18 +6899,18 @@ msgid ""
 "position of a terminal, Add sensors… on a cylinder, a tube's end."
 msgstr ""
 
-#: src/how-to/own-parts.md:227
+#: src/how-to/own-parts.md:229
 msgid "A device that is a box with pins"
 msgstr ""
 
-#: src/how-to/own-parts.md:229
+#: src/how-to/own-parts.md:231
 msgid ""
 "A circuit protector, a power supply, a drive: a device the program has no "
 "symbol for is drawn as a box with its pins on the edges. The part says which "
 "pins it has and where they stand."
 msgstr ""
 
-#: src/how-to/own-parts.md:232
+#: src/how-to/own-parts.md:234
 msgid ""
 "Under **On the schematic**, **Pins** lists the part's pins, each with its "
 "name, the potential it carries and the voltage it gives. **Add pin** adds "
