@@ -160,7 +160,9 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
 
 ### 14.3 Where the marks stand
 
-1. **At terminals, each mark stands at its own terminal**: two grid steps outside the terminal's free side, joined by a
+1. **Marks that stand free** are a column with the spacing of the terminal row placed last (the user setting
+   `terminal_spacing`, three grid steps until one is chosen), so that a strip drawn beside them meets every arrow.
+   **At terminals, each mark stands at its own terminal**: two grid steps outside the terminal's free side, joined by a
    wire with at most one corner. The arrow points right and the wire starts at its tip
    ([06](06-commands-connecting.md) §3.5), whatever side the terminal faces.
 2. The name stands at the left of its own arrow. Where a name does not fit between two terminals, each mark

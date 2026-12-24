@@ -459,6 +459,14 @@ potential_flow(potential):                              // memo per potential; t
   **Cold**, not memoised; only EW-POT-001 asks for it, and everything it reads is memoised.
 - **FE to PE.** An `FePe` bond declares a deliberate FE–PE link. Without one, FE-role CPs on the PE potential are
   reported (EW-POT-003, D-16). A device's intended earthing point (an earth screw) carries role PE, not FE.
+- **Earth carried on by a device.** A protective conductor is not led on over the clamp of a device, since the devices
+  behind it lose their earth when that device is taken out. EW-POT-026 (warning, online and at release) names such a
+  clamp, with two protective wires and an earth that reaches a device over it alone, the device that would lose it, and
+  the terminal or the bar to join at instead. A terminal, a bar and an earth symbol may carry an earth on, and so may
+  the two earth screws of one device, which are one piece of metal: they count as one earth for EW-POT-008 too. The
+  wire lists follow the drawing and reorder nothing. Where the program itself orders a junction of a protective
+  conductor, it puts no device's clamp in the middle of the chain while one of the junction's wires ends at a terminal
+  or a bar: the devices come last, and where two would be left they start from the terminal as a star, drawn as a dot.
 - **Rail bonding at MVP.** Each location node (`+J-E-2416`) has a virtual "location PE node". The PE CPs of every
   rail-bonded terminal of that location join it as a POTENTIAL edge (FR-CON-015, FR-TRM-017). In the example
   1X1:PE (USLKG 5) and -X1032:1–5 are rail-bonded. -X1032 therefore joins 1X1:PE, and through W6 the PE bar -XPE, in
@@ -712,6 +720,18 @@ rows = [ { class = "control", csa = "0.75" }, { class = "mains", csa = "1.5" } ]
     computed: the size's source says that several circuits return in it and that their sum is not checked. A size a
     person chose, by hand or by a cable's core, is not held against such a return's rating (`required_rating`):
     nothing says whose current that one wire carries.
+  - *Behind a device whose inside is not known* (a filter or a drive drawn as a box) a wire keeps the protection of
+    what feeds that device: the largest feeder among the device's other pins, never the size of its class. The flow
+    lists those feeders (`FlowEntry::feeders`) and passes them on, over a contact as they are and over a protective
+    device as that device. A device that gives a supply (an output that Gives, a source) or protects what is behind it
+    has its own answer; a return, an earth, and a wire whose pin carries Signal are not behind the feeder.
+  - *Before the first protective device* a wire takes its size from what the project's supply states of its own
+    protection: its upstream rating (Project properties, the supply's origin). It holds for the infeeds that come from
+    the project's supply, or, where that names no origin, from where the first infeed drawn comes from, and that carry
+    its current, AC or DC. Where nothing is stated no size is guessed: the wires keep the size of their class,
+    EW-POT-025 (warning, online and at release) names them once for each supply, and a step that raises the rating of
+    a protective device names the wires before it that are too thin for it. One function answers for a potential what
+    protects it (`protector`), and the sizes, the rows, the lists and the check ask it.
   - *What wins.* The rating only raises the size the size profile's row or the built-in default gives (a wire whose
     class's size carries the rating keeps it); a potential definition's cross-section, a cable core's and the wire's
     own override win over it. So it is a proposal the person changes in Properties, whose chip
