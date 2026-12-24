@@ -526,13 +526,13 @@ Stay or Cancel).
 
 #### 4.9.6 The proof
 
-
 - **The walk** (`crates/ew-ui/tests/it/typed_text_walk.rs`): every kind of field (`FieldKind::ALL`), on screen,
   scrolled away, its tab behind another, its column collapsed, Parts over it, its row filtered out, then every way out
   (the rows of the action table that say `leaves_project`) and Save. The text is in its place or still held, and
-  nothing closed without a question. Escape discards in each kind; a refused text stops each way out once. It has no
-  list of its own: a new kind does not compile without its opener, and a new way out is walked by its row.
-- **Each rule in its own case**: T1, T2, T5, T7 and the wire in hand in `typed_text_rules.rs` and T3, T4 in
-  `field_gives_text.rs` beside it; W1 to W6, T6 and Undo in `crates/ew-viewmodel/tests/start/ways_out.rs`, where
+  nothing closed without a question. Escape discards in each kind, its field drawn or not (T4); a refused text stops
+  each way out once. It has no list of its own: a new kind does not compile without its opener, and a new way out is
+  walked by its row. Beside it, a part typed and every way out in turn (W1).
+- **Each rule in its own case**: T1, T2, T5, T7 and the wire in hand in `typed_text_rules.rs`, T3 in
+  `field_gives_text.rs` beside it; W2 to W6, T6 and Undo in `crates/ew-viewmodel/tests/start/ways_out.rs`, where
   everything not saved at once and each two of the five are quit with Save, Discard and Stay at each question.
 - **The record**: `session_record.rs` replays a text held, one dropped and one given to the same project.

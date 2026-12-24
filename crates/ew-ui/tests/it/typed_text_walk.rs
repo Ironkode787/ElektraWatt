@@ -356,6 +356,58 @@ fn change(h: &mut Window) {
     h.run_ok();
 }
 
+/// A part typed in Parts, with a project open and over the start page, then every way out in turn (W1): each asks about
+/// the part or is refused, and Stay keeps it.
+#[test]
+fn every_way_out_asks_about_a_part_typed() {
+    let tmp = Tmp::new();
+    let files = Files::new(&tmp);
+    for (round, project) in [(1, true), (2, false)] {
+        let mut shell = ShellModel::new(Mode::Gui, tmp.config());
+        if project {
+            support::done(
+                &mut shell,
+                "file.open",
+                json!({ "dir": path(&tmp.sample("part.ew")) }),
+            );
+        }
+        support::done(&mut shell, "parts.open", json!({}));
+        support::done(&mut shell, "parts.new", json!({"start": "device"}));
+        let number = json!({"field": "part_number", "value": "OWN-1"});
+        support::done(&mut shell, "parts.field", number);
+        let asks = |shell: &ShellModel| {
+            matches!(
+                shell.dialog(),
+                Some(Dialog::Parts(PartsDialog::ConfirmLeavePart { .. }))
+            )
+        };
+        let epoch = shell.project_epoch();
+        let mut asked = Vec::new();
+        for (n, meta) in ACTIONS.iter().filter(|a| a.leaves_project).enumerate() {
+            let at = format!("{}, a project open: {project}", meta.id);
+            let outcome = shell.dispatch(meta.id, &files.call(meta, round * 100 + n));
+            assert_eq!(shell.project_epoch(), epoch, "{at}: nothing closed or opened");
+            assert!(!shell.should_quit(), "{at}: the program goes on");
+            if asks(&shell) {
+                asked.push(meta.id);
+                assert_eq!(shell.answer_confirm(ConfirmAnswer::Cancel), Outcome::Done, "{at}");
+            } else {
+                // A practice project opens in a second window beside an open one.
+                let beside = project && meta.id == "help.tutorials";
+                let refused = matches!(outcome, Outcome::Refused { .. });
+                assert!(beside || refused, "{at}: {outcome:?}, {:?}", shell.dialog());
+            }
+        }
+        assert!(
+            asked.contains(&"file.open") && asked.contains(&"app.quit"),
+            "{asked:?}"
+        );
+        assert_eq!(shell.dispatch("app.quit", &json!({})), Outcome::Done);
+        assert!(asks(&shell), "the part is still typed");
+        shell.shutdown();
+    }
+}
+
 /// The walk of one kind of field.
 fn walk(kind: FieldKind) {
     let tmp = Tmp::new();
