@@ -350,13 +350,58 @@ check has nothing to say of it.
 
 ### 7.4 Shields
 
-- **Model.** A shield is a conductor with `shield = true` (FR-CBL-007). Its terminations are ordinary `Core`
-  connections to a shield clamp, FE or PE, or to a connector shell CP.
-- **Single-ended shielding** is legal. A shield connected at neither end produces EW-CORE-037 (warning). The rule
-  skips cables carried only by single-line `Bus` lines (§7.5), where the bus connectors terminate the shield. The
-  -3W1 shield is terminated by the connector -3X1 to FE (FR-CBL-007, ▲U-21).
-- **Bonds.** A shield bonded to PE at a cabinet entry may use `Bond{kind: Shield}`, so that FE and PE stay distinct
-  where required.
+**A shield is a core of its cable, drawn as a wire, and either end of it may be left open.** It is a conductor with
+`shield = true` (FR-CBL-007). Its wire runs from a shield clamp, FE, PE or a connector shell to the same at the other
+end, or to an **open end**: the place where the shield is cut back and lands on nothing. Before, a wire had to end on a
+pin, so an open end was drawn on a pin made up for it, which the cable list printed as a terminal.
+
+**An open end** is an interruption point with `IpSpec.open_end = true`, beside `external`: the wire stops there on
+purpose. It has a symbol of its own (`ew.gen.open-end`, a short bar across the line's end, in both grids). A person makes
+one with `P` at the free end of the wire he draws: the card's new choice **Open end** ("Open einde") asks no name; or he
+ticks Open end in the Properties of an interruption point. It never pairs, names no potential, and is refused in words
+together with an external reference or a star source. `EndKind::Open` is what such a wire's end already is; no new kind.
+
+**At which ends is it connected? The one function:** `ew_derive::shield_ends(conductor) -> [Option<CpRef>; 2]`, the ends
+of its wire that are a device's pin or an external point. EW-CORE-037 asks it, and so do the form's note and the
+Properties of the core; the rule no longer asks only whether a wire is on the shield.
+
+**Which wire is the shield's?** `assign_cores` (cable_form.rs) alone says it, before it gives out the cores: a wire with an
+open end, or with an end at a pin that carries **Shield**, a new entry of Carries in Parts (`potential_role: shield`; it
+says what the pin is for and gives no potential a type, so the supply form does not offer it), or whose name starts with
+`SH`. Then N, PE and the others take their cores as before. A PE or FE wire still without a core takes the shield left
+free; any other wire never does.
+
+| Place | Becomes |
+|---|---|
+| Core cell of the Cable form | a list: the type's free cores, the shield as "Shield" ("Scherm"), and none; typing a name still works, in any case |
+| `coreless` (forms.rs) | counts cores without the shield: "… the type's 4 cores are taken; its shield is free: choose Shield in the wire's row, if it is the shield" |
+| Under the form's wires, the type having a shield no wire takes | "The shield is on no wire. Draw one from its clamp, to an open end where it stays open, and choose Shield." |
+| `cables_for` (the list of parts) | the shield's wires are counted by themselves: only parts with a shield are offered, and each says "Shield" after its cores |
+| The SHIELD row in the Cables panel | Properties: cable, core, and From and To; its menu has Go to, as a core's |
+| `end_cells`, `end_mltext` (conn.rs), `marker_end_text` (marking.rs) | an open end prints "not connected" ("niet aangesloten") in the cable list, the terminal diagram, the wire list and on a marker; an interruption point without a partner stays "open L1" |
+| `CableEnds` (cable_overview.rs) | an open end adds nothing to the cable's end A or B |
+| `IpPairingQ`, step 2c of the potential's name, the `ip_form` normaliser | leave an open end out |
+| EW-CORE-051 | says nothing of an open end on a cable's core; on a wire in no cable it stays, "a wire that ends open is no core of a cable" |
+
+A written type (`4G2.5`) has no shield: a shielded cable is chosen as a part, his own from New cable type… with Shielded
+ticked too. A cable carried by a single-line `Bus` line alone is not judged (§7.5): the bus connectors terminate its
+shield (-3W1's by -3X1 to FE, ▲U-21). A shield bonded to PE at a cabinet entry may use `Bond{kind: Shield}`, so that FE
+and PE stay distinct. **Left out:** a shield drawn as a loop round the cores, a clamp part proposed for it, one shield per
+pair, and what the fitter puts on the open end (the lists print `—` there).
+
+**An older project** opens unchanged: a shield on a made-up pin stays on it until a person draws the open end. A shield
+between two unpaired interruption points is now EW-CORE-037's.
+
+| What a person does | The window says |
+|---|---|
+| Wire U, V, W, PE and the clamp SH1 to a motor, PE too; Cable…, a shielded 4G2.5 | the SH1 wire has Shield, the motor's PE wire the green-yellow core, in whatever order they were selected |
+| The same with his own drive, whose clamp is named `S1` and carries Shield | the same |
+| The same with an unshielded 4G2.5 | refused: its 4 cores are taken; the parts offered have a shield |
+| Wire a transmitter's cable, its shield from the drive's clamp to an open end | the cable list: `-101T1:SH2`, "not connected"; the check is silent |
+| Move the clamp's end of it to an open end too | EW-CORE-037: connected at neither end |
+| Land the shield on a terminal, open at the field side | the terminal diagram: "not connected via -101W2 SHIELD" |
+| Leave the shield without a wire | the form's note; EW-CORE-037 |
+| Draw an open end on a wire in no cable | EW-CORE-051 |
 
 ### 7.5 Bus cables, single-line
 
@@ -487,7 +532,7 @@ p = prevent and r = release.
 | EW-CORE-034 | External connection without a cable: the wires of an external point, and the single wires from a cabinet to a device outside it, per pair of devices (§7.7) | FR-CHK-033 | o r | warning |
 | EW-CORE-035 | Pre-assembled core on a pin other than the part's pin map | FR-CHK-056 | o r | warning |
 | EW-CORE-036 | Core assigned to two wires, or more assignments than cores (invariant CI-05) | FR-CBL-003, FR-CBL-011 | p o | error |
-| EW-CORE-037 | Shield connected at neither end | FR-CBL-007 | o | warning |
+| EW-CORE-037 | Shield connected at neither end: on no wire, or both its ends open (§7.4) | FR-CBL-007 | o | warning |
 | EW-CORE-038 | Pre-assembled cable whose part is sold by the metre (§7.3) | FR-CBL-013 | o r | info |
 
 A wire's number of its own has no rule value to deviate from (§5.5), so no rule compares it. The
@@ -677,7 +722,7 @@ derivation profiles keep wire numbers and properties byte-identical across EW re
    joined wire's number is §5.3's.
 4. **Junction on junction** with disagreeing feed arms is resolved deterministically and reported (EW-POT-011).
 5. **Odd chain-mode IPs.** The unpaired point keeps its wire open-ended. The wire record is marked "open end" and is
-   excluded from machine export (FR-CHK-017).
+   excluded from machine export (FR-CHK-017). A point ticked Open end is that on purpose (§7.4).
 6. **Wires to an external connection point** print the external target as their From end ("+J-E-206 /
    JE-N1000-03 (L)"). They are field wiring and are excluded from machine export by default.
    A placed point becomes one by the form What comes in here (`ip.supply_in`, [§14.2](08-supply-potentials.md#142-what-comes-in-here-one-form)): the supply that
