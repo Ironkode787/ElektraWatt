@@ -672,17 +672,6 @@ fn feeds_at(q: &Q, cps: impl IntoIterator<Item = CpRef>) -> Vec<Feed> {
         .collect()
 }
 
-/// Whether `volts` is `other` times √3 to the power `root3` (−1, 0, 1), within 5 %.
-fn is_near(volts: Dec3, other: Dec3, root3: i32) -> bool {
-    let (up, down) = match root3 {
-        0 => (1_000, 1_000),
-        r if r > 0 => (1_732, 1_000),
-        _ => (1_000, 1_732),
-    };
-    let (a, b) = (i128::from(volts.0) * down, i128::from(other.0) * up);
-    (a - b).abs() * 20 <= b
-}
-
 /// The feeding pins of one coil, or of the module that switches it, that do not fit the coil's voltage (doc 08 §14.6
 /// rules 3 to 6): a return is never compared, whatever voltage it states; the voltage of a phase is by convention the
 /// one between the phases, so a coil from a phase to a return fits it or it over √3 and a coil between two phases it or
@@ -702,7 +691,8 @@ fn misfits(q: &Q, pins: &[Feed], voltage: Dec3, env: Option<&AcDc>) -> Vec<Strin
         .filter_map(|p| {
             let v = p.voltage?;
             let fits = if p.is_phase() {
-                is_near(voltage, v, 0) || is_near(voltage, v, if between { 1 } else { -1 })
+                ew_derive::is_near(voltage, v, 0)
+                    || ew_derive::is_near(voltage, v, if between { 1 } else { -1 })
             } else {
                 v == voltage
             };

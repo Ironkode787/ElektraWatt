@@ -627,7 +627,8 @@ fn r6_another_conductor_is_refused_at_a_free_pin_behind_a_breaker() {
         .expect("the pin")
         .at;
     let _ = float(&mut s, phase("L1"), free);
-    assert!(toast(&s).starts_with("L1 comes in as L1, but"), "{}", toast(&s));
+    let words = "L1 comes in as L1, but L2 at -101F1:4 is L2";
+    assert!(toast(&s).starts_with(words), "{}", toast(&s));
     assert_eq!(s.revision(), rev);
     s.shutdown();
 }

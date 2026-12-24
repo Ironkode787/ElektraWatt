@@ -508,7 +508,9 @@ fn r21_two_voltages_on_one_potential_are_a_conflict() {
     for defined in [false, true] {
         let (has, said) = joined(&two, defined);
         assert_eq!(said.len(), 1, "{said:?}");
-        for part in ["+12V", "12 V DC", "+24V", "24 V DC"] {
+        // Against what applies: the definition, else the other output.
+        let other = if defined { "P at " } else { "+24V" };
+        for part in ["+12V", "12 V DC", other, "24 V DC"] {
             assert!(said[0].contains(part), "{part}: {}", said[0]);
         }
         assert_eq!(has, stated(if defined { "24" } else { "12" }, AcDc::Dc));

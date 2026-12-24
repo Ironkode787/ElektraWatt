@@ -22,7 +22,7 @@ use ew_units::Dec3;
 use crate::Q;
 use crate::links::DeclaredLink;
 use crate::memo_keys::PartKey;
-use crate::names::{PotentialAttrsOf, PotentialAttrsV};
+use crate::names::{DefAttr, PotentialAttrsOf, PotentialAttrsV, VoltageSide, role_compatible, voltages_meet};
 use crate::potentials::{Attr, AttrSource, Partition, PotentialId, PotentialPartition};
 use crate::query::{Changes, Policy, Query};
 
@@ -75,7 +75,8 @@ pub struct FlowEntry {
     pub loads: Vec<Load>,
 }
 
-/// A pass-through pair whose two sides carry types of their own that may not meet on one potential (doc 08 §3.6).
+/// A pass-through pair whose two sides carry types of their own that may not meet on one potential (doc 08 §3.6), or
+/// state voltages that may not (§14.13).
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub struct FlowConflict {
     /// The function of the pair.
@@ -84,10 +85,8 @@ pub struct FlowConflict {
     pub a: PotentialId,
     /// The potential of its second CP.
     pub b: PotentialId,
-    /// The own type of `a` (`Debug` text).
-    pub a_type: String,
-    /// The own type of `b` (`Debug` text).
-    pub b_type: String,
+    /// In what the two differ: the type, or where the types meet the voltage.
+    pub attr: DefAttr,
 }
 
 /// The value of [`FlowBfs`]: one BFS over the whole partition. Two values are equal when their entries and
@@ -387,22 +386,29 @@ fn run_flow(q: &Q) -> Flow {
         );
     }
 
-    // Conflicts: a pair whose two sides carry types of their own that may not meet (doc 08 §3.6): closed, it makes the
-    // two one, so the pairs that may meet on one potential may meet here (L1 through a breaker to an L pin).
+    // Conflicts: a pair whose two sides carry types of their own that may not meet (doc 08 §3.6), else voltages stated
+    // there that may not: closed, it makes the two one, so the pairs that may meet on one potential may meet here (L1
+    // through a breaker to an L pin).
+    let side = |i: usize| VoltageSide {
+        ptype: st[i].ptype.as_ref().map(|t| t.value.clone()),
+        ..attrs[i].stated.clone()
+    };
     let mut conflicts: Vec<FlowConflict> = Vec::new();
     for pair in &pairs {
-        let (a, b) = (&attrs[pair.pa], &attrs[pair.pb]);
-        if let (Some(ta), Some(tb)) = (&a.ptype, &b.ptype)
-            && !crate::names::role_compatible(&ta.value, &tb.value)
-        {
-            conflicts.push(FlowConflict {
-                function: pair.function,
-                a: potentials[pair.pa],
-                b: potentials[pair.pb],
-                a_type: format!("{:?}", ta.value),
-                b_type: format!("{:?}", tb.value),
-            });
-        }
+        let types = attrs[pair.pa].ptype.as_ref().zip(attrs[pair.pb].ptype.as_ref());
+        let attr = if types.is_some_and(|(a, b)| !role_compatible(&a.value, &b.value)) {
+            DefAttr::Type
+        } else if !voltages_meet(&side(pair.pa), &side(pair.pb)) {
+            DefAttr::Voltage
+        } else {
+            continue;
+        };
+        conflicts.push(FlowConflict {
+            function: pair.function,
+            a: potentials[pair.pa],
+            b: potentials[pair.pb],
+            attr,
+        });
     }
     conflicts.sort();
     conflicts.dedup();

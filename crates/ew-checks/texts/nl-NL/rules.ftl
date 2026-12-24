@@ -1105,7 +1105,7 @@ rule-ew-iol-002 = { $channel }: { $form ->
     .hint = Houd elk IO-Link-apparaat binnen het venster en de kabellengte van zijn poort.
 
 rule-ew-pot-001 = { $form ->
-        [flow] { $device } voert { $from } door naar { $to }: een contact of een zekering geeft één potentiaal door en kan die niet in een andere veranderen. Verbeter het type aan één kant, of zet er een voeding of een transformator tussen.
+        [flow] { $device } voert { DECIMAL($from) } door naar { DECIMAL($to) }: een contact of een zekering geeft één potentiaal door en kan die niet in een andere veranderen. Verbeter de kant die niet klopt, of zet er een voeding of een transformator tussen.
        *[attrs] { $conflicts }{ $more ->
             [none] {""}
            *[other] {" "}Nog { $more } aansluitpunten zijn op dezelfde manier bedraad.

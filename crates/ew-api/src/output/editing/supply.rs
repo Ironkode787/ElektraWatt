@@ -10,9 +10,9 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use ew_derive::{
-    CpRef, DrawnPageOrder, FunctionCps, NameSource, PageRef, PotentialId, PotentialNameOf,
-    PotentialPartition, Q, UnfedDevices, conductor_of_name, cp_label, currents_differ, first_drawn_at,
-    is_return, is_supply_mark, role_compatible, supply_marks, supply_origin,
+    CpRef, DrawnPageOrder, FunctionCps, NameSource, PageRef, PotentialAttrsOf, PotentialFlow, PotentialId,
+    PotentialNameOf, PotentialPartition, Q, UnfedDevices, VoltageSide, conductor_of_name, cp_label,
+    first_drawn_at, is_return, is_supply_mark, role_compatible, supply_marks, supply_origin, voltages_meet,
 };
 use ew_ids::{Id, Uuid};
 use ew_model::EndpointKey;
@@ -25,8 +25,8 @@ use crate::Session;
 use crate::commands::MarkSupplyIn;
 use crate::geometry::Dir;
 use crate::output::potential_edit::{
-    id_of_potential, lone_point, node_of, point_name, potential_at, potential_of_id, potential_title,
-    said_at, volts_text,
+    given_at, id_of_potential, lone_point, node_of, passed_to, point_name, potential_at, potential_of_id,
+    potential_title, said_at, volts_text,
 };
 use crate::output::properties::device_tag_text;
 use crate::output::{PageTables, TableCp, TableRep};
@@ -133,6 +133,17 @@ pub struct InfeedPlace {
     /// The plain interruption point asked for, which would become the mark: a mark pairs with no point, so the potential
     /// is the one there without that pair.
     point: Option<Id<Function>>,
+    /// At a pin that no wire reaches, the name of the potential on the other side of its breaker or contact.
+    beyond: Option<String>,
+    /// What is stated of the voltage there: see [`stated_at`].
+    stated: Vec<Stated>,
+}
+
+/// What a potential states of its voltage, by its definition or its output, and the name it prints.
+#[derive(Clone, PartialEq, Eq, Debug)]
+struct Stated {
+    side: VoltageSide,
+    potential: String,
 }
 
 /// How a conductor comes in at a place that takes it.
@@ -145,14 +156,19 @@ pub enum ComesIn {
 }
 
 /// In what a conductor differs from the potential at a place, which therefore does not take it.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Differs {
     /// Another name.
     Name,
     /// A type that may not stand with the potential's.
     Type,
-    /// Another voltage, or AC and DC.
-    Voltage,
+    /// A voltage that may not meet the one stated there.
+    Voltage {
+        /// The potential that states it: the one there, or the one on the other side of a device at the place.
+        there: String,
+        /// The voltage it states, as a person types it.
+        volts: String,
+    },
 }
 
 /// Whether `a` and `b` are one name, capitals aside.
@@ -163,8 +179,8 @@ fn same_name(a: &str, b: &str) -> bool {
 impl InfeedPlace {
     /// Whether `conductor` can come in here, and how (doc 08 §14.1, R4): **again** where a person named the potential and
     /// it is that conductor, by its name or an alias; **new** where nobody did. In both its type must be one that may
-    /// stand with the potential's and its voltage must be the potential's; what either side leaves open is not compared,
-    /// nor is the voltage of a return. An infeed that stands here already is the caller's to ask ([`Self::here`]).
+    /// stand with the potential's, and its voltage one that may meet what is stated there (`voltages_meet`, §14.13). An
+    /// infeed that stands here already is the caller's to ask ([`Self::here`]).
     ///
     /// # Errors
     ///
@@ -179,17 +195,26 @@ impl InfeedPlace {
         if types.is_some_and(|(there, new)| !role_compatible(there, new)) {
             return Err(Differs::Type);
         }
-        let returns = [&self.ptype, &conductor.ptype];
-        if returns.into_iter().flatten().any(is_return) {
-            return Ok(how);
+        let new = VoltageSide {
+            ptype: conductor.ptype.clone().or_else(|| self.ptype.clone()),
+            voltage: conductor.voltage,
+            ac_dc: conductor.ac_dc.clone(),
+            returns: false,
+        };
+        match self.stated.iter().find(|s| !voltages_meet(&s.side, &new)) {
+            Some(s) => Err(Differs::Voltage {
+                there: s.potential.clone(),
+                volts: volts_of(s.side.voltage, s.side.ac_dc.as_ref()),
+            }),
+            None => Ok(how),
         }
-        let volts = self.voltage.zip(conductor.voltage);
-        if volts.is_some_and(|(there, new)| there != new)
-            || currents_differ(self.ac_dc.as_ref(), conductor.ac_dc.as_ref())
-        {
-            return Err(Differs::Voltage);
-        }
-        Ok(how)
+    }
+
+    /// The potential here as a sentence names it: as a person named it, at a pin that no wire reaches the one on the other
+    /// side of its device, else as it prints.
+    pub fn there(&self) -> &str {
+        let named = self.given.as_ref().or(self.beyond.as_ref());
+        named.unwrap_or(&self.printed)
     }
 
     /// The potential's own spelling of `name`: the name a person gave it, or its alias; `None` for another name.
@@ -303,6 +328,47 @@ fn infeed(q: &Q, f: Id<Function>) -> Infeed {
     }
 }
 
+/// What is stated of the voltage where a conductor comes in at `cp` on the potential `id` (doc 08 §14.13): on that
+/// potential; where it states no voltage, also on the other side of each device that passes it on, in the order of their
+/// names. A return is held against nothing, so the devices on it are not asked.
+fn stated_at(q: &Q, id: PotentialId, cp: CpRef, printed: &str) -> Vec<Stated> {
+    let ptype = |p| {
+        let flow = q.get::<PotentialFlow>(p);
+        (flow.as_ref().as_ref()).and_then(|e| e.ptype.as_ref().map(|t| t.value.clone()))
+    };
+    let on = |p| VoltageSide {
+        ptype: ptype(p),
+        ..q.get::<PotentialAttrsOf>(p).stated.clone()
+    };
+    let part = q.get::<PotentialPartition>(());
+    let (side, points) = match part.get(id) {
+        Some(p) => (on(id), p.cps.clone()),
+        None => {
+            let points = ew_derive::joined_points(q, cp);
+            let given = given_at(q, &points).as_ref().map(VoltageSide::of_output);
+            let side = VoltageSide {
+                ptype: said_at(q, id, cp).ptype,
+                ..given.unwrap_or_default()
+            };
+            (side, points)
+        }
+    };
+    let alone = side.voltage.is_some() || side.ptype.as_ref().is_some_and(is_return);
+    let mut beyond: Vec<Stated> = Vec::new();
+    if !alone {
+        beyond.extend(passed_to(q, &points).into_iter().map(|p| Stated {
+            side: on(p),
+            potential: q.get::<PotentialNameOf>(p).name.text.clone(),
+        }));
+        beyond.sort_by(|a, b| ew_mltext::natural_cmp(&a.potential, &b.potential));
+    }
+    let own = Stated {
+        side,
+        potential: printed.to_owned(),
+    };
+    std::iter::once(own).chain(beyond).collect()
+}
+
 /// What stands at the point `cp`: see [`Session::infeed_place`]. `point`: it is a plain point that `q` holds as a mark
 /// already.
 pub(super) fn infeed_place(q: &Q, cp: CpRef, point: bool) -> Option<InfeedPlace> {
@@ -338,7 +404,15 @@ pub(super) fn infeed_place(q: &Q, cp: CpRef, point: bool) -> Option<InfeedPlace>
             potential_title(q, potential).unwrap_or_default(),
         ),
     };
+    let beyond = names.is_none().then(|| {
+        let other = passed_to(q, &ew_derive::joined_points(q, cp))
+            .into_iter()
+            .next()?;
+        Some(q.get::<PotentialNameOf>(other).name.text.clone())
+    });
     Some(InfeedPlace {
+        stated: stated_at(q, id, cp, given.as_ref().unwrap_or(&printed)),
+        beyond: beyond.flatten(),
         potential,
         node: node_of(q, cp),
         place: at.map(|cp| place_label(q, cp)),
@@ -686,6 +760,12 @@ mod tests {
 
     /// A place on the potential `there`, named by a person where `given`.
     fn place(there: Conductor, given: bool) -> InfeedPlace {
+        let side = VoltageSide {
+            ptype: there.ptype.clone(),
+            voltage: there.voltage,
+            ac_dc: there.ac_dc.clone(),
+            returns: false,
+        };
         InfeedPlace {
             potential: Uuid::nil(),
             node: Uuid::nil(),
@@ -700,6 +780,11 @@ mod tests {
             voltage: there.voltage,
             ac_dc: there.ac_dc,
             point: None,
+            beyond: None,
+            stated: vec![Stated {
+                side,
+                potential: "Feed".to_owned(),
+            }],
         }
     }
 
@@ -708,7 +793,13 @@ mod tests {
     fn r4_a_potential_takes_the_conductor_it_is() {
         use AcDc::{Ac, Dc};
         use ComesIn::{Again, New};
-        use Differs::{Name, Type, Voltage};
+        use Differs::{Name, Type};
+        let apart = |volts: &str| {
+            Err(Differs::Voltage {
+                there: "Feed".to_owned(),
+                volts: volts.to_owned(),
+            })
+        };
         let dc = |v| Some((v, Dc));
         let ac = |v| Some((v, Ac));
         let c = conductor;
@@ -755,7 +846,7 @@ mod tests {
                 c("+12V", Some(LPlus), dc(12)),
                 false,
                 c("24V", Some(LPlus), dc(24)),
-                Err(Voltage),
+                apart("12 V DC"),
             ),
             (
                 c("PE", Some(Pe), None),
@@ -769,14 +860,14 @@ mod tests {
                 c("L1", Some(L2), ac(230)),
                 Err(Type),
             ),
-            // The voltages are equal or they are not, and AC is not DC.
+            // One system is stated between the phases or to N, and AC is not DC.
             (
                 c("L1", Some(L1), ac(400)),
                 true,
                 c("L1", Some(L1), ac(230)),
-                Err(Voltage),
+                Ok(Again),
             ),
-            (c("X", None, ac(24)), true, c("X", None, dc(24)), Err(Voltage)),
+            (c("X", None, ac(24)), true, c("X", None, dc(24)), apart("24 V AC")),
         ] {
             let words = format!("{comes:?} on {there:?}");
             assert_eq!(place(there, given).takes(&comes), want, "{words}");

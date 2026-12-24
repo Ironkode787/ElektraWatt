@@ -39,8 +39,8 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_mltext::{natural_cmp, natural_key};
 use ew_schema::{
-    Channel, ChannelKind, Endpoint, Function, IpDirection, PlcConfigProject, PotentialDef, PotentialEnv,
-    PotentialType,
+    AcDc, Channel, ChannelKind, Endpoint, Function, IpDirection, PlcConfigProject, PotentialDef,
+    PotentialEnv, PotentialType,
 };
 use ew_units::Dec3;
 
@@ -461,20 +461,19 @@ pub enum AttrConflict {
         /// The other role.
         role: PotentialType,
     },
-    /// Two outputs of sources that give different voltages, or one AC and one DC, neither a return (doc 08 §14.6):
-    /// `cp` against `first`, whose voltage the potential has.
+    /// Two outputs of sources whose voltages do not meet (doc 08 §14.13): `cp` against `first`, whose voltage the
+    /// potential has.
     Outputs {
         /// The first output in printed order, with what it gives.
         first: (CpRef, OutputVoltage),
-        /// The first output in printed order that gives another voltage, with what it gives.
+        /// The other output, with what it gives.
         cp: (CpRef, OutputVoltage),
     },
-    /// An output that is no return gives another voltage than the definition `def` says of what comes in, or AC where that
-    /// says DC (doc 08 §14.6).
+    /// An output whose voltage does not meet the one the definition `def` says of what comes in (doc 08 §14.13).
     Defined {
         /// The definition, whose value the potential has.
         def: Id<PotentialDef>,
-        /// The first output in printed order, with what it gives.
+        /// The output, with what it gives.
         cp: (CpRef, OutputVoltage),
     },
 }
@@ -536,9 +535,11 @@ impl AttrConflict {
 pub struct PotentialAttrsV {
     /// The attributes.
     pub attrs: PotentialAttrs,
+    /// What a definition or an output states of its voltage, for [`voltages_meet`].
+    pub stated: VoltageSide,
     /// The EW-POT-001 conflicts, in the order found: the definitions' type, the member CPs' roles in printed order,
-    /// then the definitions' voltage and environment in rank order, the outputs in printed order, and the definitions'
-    /// class in rank order.
+    /// then the definitions' voltage and their environment in rank order, the outputs in printed order, and the
+    /// definitions' class in rank order.
     pub conflicts: Vec<AttrConflict>,
 }
 
@@ -617,12 +618,7 @@ fn attrs_of(q: &Q, p: &Potential) -> PotentialAttrsV {
         }
     }
     let ptype = ptype.or_else(|| role_type(q, p, &mut conflicts));
-    let voltage = def_attr(&def_rows, DefAttr::Voltage, &mut conflicts, |r| r.voltage);
-    let env = def_attr(&def_rows, DefAttr::Environment, &mut conflicts, |r| {
-        (!r.env.is_empty()).then(|| r.env.clone())
-    });
-    let (out_voltage, out_env) = output_attrs(q, p, (voltage.as_ref(), env.as_ref()), &mut conflicts);
-    let (voltage, env) = (voltage.or(out_voltage), env.or(out_env));
+    let (voltage, env, stated) = voltage_of(q, p, &def_rows, ptype.as_ref(), &mut conflicts);
     let circuit_class = def_attr(&def_rows, DefAttr::Class, &mut conflicts, |r| {
         r.circuit_class.clone()
     });
@@ -633,63 +629,159 @@ fn attrs_of(q: &Q, p: &Potential) -> PotentialAttrsV {
             env,
             circuit_class,
         },
+        stated,
         conflicts,
     }
 }
 
-/// The voltage and the AC or DC the source outputs on the potential give it (doc 08 §14.6): those of the first in
-/// printed order that is no return, else of the first return ([`crate::supply::output_at`]). Every output that is no
-/// return and gives another voltage, or the other of AC and DC, is a conflict with that one, and where they all give one
-/// it is held against the voltage and the AC or DC `defined`, which an infeed brings; returns are never held against
-/// anything.
-fn output_attrs(
+/// Who states a voltage on a potential.
+enum StatedBy {
+    Def(RankedDef),
+    Output(CpRef, OutputVoltage),
+}
+
+/// The voltage and the environment of the potential `p`, and what is stated of them (doc 08 §14.6 rule 1): each by the
+/// first definition that sets it, else by the first output in printed order that is no return, else by the first return
+/// ([`crate::supply::output_at`]). Every other definition and output is held against those by [`voltages_meet`]; the
+/// frequency and the earthing of two definitions must be the same.
+fn voltage_of(
     q: &Q,
     p: &Potential,
-    defined: (Option<&Attr<Dec3>>, Option<&Attr<PotentialEnv>>),
+    def_rows: &[RankedDef],
+    ptype: Option<&Attr<PotentialType>>,
     conflicts: &mut Vec<AttrConflict>,
-) -> (Option<Attr<Dec3>>, Option<Attr<PotentialEnv>>) {
-    let mut rated: Vec<(bool, CpRef, OutputVoltage)> = crate::supply::source_outputs(q, p)
+) -> (Option<Attr<Dec3>>, Option<Attr<PotentialEnv>>, VoltageSide) {
+    let potential_type = ptype.map(|t| t.value.clone());
+    let mut outputs: Vec<(CpRef, OutputVoltage)> = crate::supply::source_outputs(q, p)
         .into_iter()
-        .filter_map(|cp| crate::supply::output_at(q, cp).map(|given| (given.returns, cp, given)))
+        .filter_map(|cp| Some((cp, crate::supply::output_at(q, cp)?)))
         .collect();
     // The pin's text reads its device's tag: only where there is more than one is it asked for.
-    if rated.len() > 1 {
-        rated.sort_by_cached_key(|(returns, cp, _)| (*returns, natural_key(&cp_text(q, *cp)), *cp));
+    if outputs.len() > 1 {
+        outputs.sort_by_cached_key(|(cp, o)| (o.returns, natural_key(&cp_text(q, *cp)), *cp));
     }
-    let Some((returns, cp, given)) = rated.first() else {
-        return (None, None);
+    let defined = def_rows.iter().cloned().map(StatedBy::Def);
+    let stated: Vec<(StatedBy, VoltageSide)> = defined
+        .chain(outputs.into_iter().map(|(cp, o)| StatedBy::Output(cp, o)))
+        .map(|by| {
+            let (own_type, side) = match &by {
+                StatedBy::Def((_, d)) => (
+                    d.ptype.clone(),
+                    VoltageSide {
+                        voltage: d.voltage,
+                        ac_dc: d.env.ac_dc.clone(),
+                        ..VoltageSide::default()
+                    },
+                ),
+                StatedBy::Output(cp, o) => (crate::supply::role_at(q, *cp), VoltageSide::of_output(o)),
+            };
+            let ptype = own_type.or_else(|| potential_type.clone());
+            (by, VoltageSide { ptype, ..side })
+        })
+        .collect();
+    let env_of = |by: &StatedBy| match by {
+        StatedBy::Def((_, d)) => (!d.env.is_empty()).then(|| d.env.clone()),
+        StatedBy::Output(_, o) => Some(PotentialEnv {
+            ac_dc: o.ac_dc.clone(),
+            ..PotentialEnv::default()
+        }),
     };
-    if !returns {
-        let other = |o: &&(bool, CpRef, OutputVoltage)| {
-            let current = crate::supply::currents_differ(o.2.ac_dc.as_ref(), given.ac_dc.as_ref());
-            !o.0 && (o.2.voltage != given.voltage || current)
-        };
-        let volts = defined.0.filter(|v| v.value != given.voltage).map(|v| v.source);
-        let current = defined
-            .1
-            .filter(|env| crate::supply::currents_differ(env.value.ac_dc.as_ref(), given.ac_dc.as_ref()));
-        if let Some((_, c, v)) = rated.iter().find(other) {
-            conflicts.push(AttrConflict::Outputs {
-                first: (*cp, given.clone()),
-                cp: (*c, v.clone()),
-            });
-        } else if let Some(AttrSource::Def(def)) = volts.or(current.map(|env| env.source)) {
-            conflicts.push(AttrConflict::Defined {
-                def,
-                cp: (*cp, given.clone()),
-            });
+    let source = |by: &StatedBy| match by {
+        StatedBy::Def((d, _)) => AttrSource::Def(*d),
+        StatedBy::Output(_, o) => o.source,
+    };
+    // What applies, each with its place in `stated`.
+    let voltage = (stated.iter().enumerate()).find_map(|(i, (by, side))| {
+        Some((
+            i,
+            Attr {
+                value: side.voltage?,
+                source: source(by),
+            },
+        ))
+    });
+    let env = (stated.iter().enumerate()).find_map(|(i, (by, _))| {
+        Some((
+            i,
+            Attr {
+                value: env_of(by)?,
+                source: source(by),
+            },
+        ))
+    });
+    let applied = [voltage.as_ref().map(|v| v.0), env.as_ref().map(|e| e.0)];
+    let apart = |i: usize| {
+        let before = applied.iter().flatten().copied().filter(|a| *a < i);
+        before
+            .into_iter()
+            .find(|a| !voltages_meet(&stated[*a].1, &stated[i].1))
+    };
+    let mut environment: Vec<AttrConflict> = Vec::new();
+    let mut of_outputs: Vec<AttrConflict> = Vec::new();
+    for (i, (by, side)) in stated.iter().enumerate() {
+        let apart = apart(i).map(|a| &stated[a]);
+        match (by, apart) {
+            (StatedBy::Output(cp, o), Some((StatedBy::Def((def, _)), _))) => {
+                of_outputs.push(AttrConflict::Defined {
+                    def: *def,
+                    cp: (*cp, o.clone()),
+                });
+            }
+            (StatedBy::Output(cp, o), Some((StatedBy::Output(first, given), _))) => {
+                of_outputs.push(AttrConflict::Outputs {
+                    first: (*first, given.clone()),
+                    cp: (*cp, o.clone()),
+                });
+            }
+            (StatedBy::Def((def, d)), apart) => {
+                let mut differs = None;
+                if let Some((StatedBy::Def((a, _)), there)) = apart {
+                    // Where one of the two says AC or DC alone, that is what stands apart.
+                    if side.voltage.is_some() && there.voltage.is_some() {
+                        conflicts.push(AttrConflict::Defs {
+                            attr: DefAttr::Voltage,
+                            def: *def,
+                            applied: *a,
+                        });
+                    } else {
+                        differs = Some(*a);
+                    }
+                }
+                let rest = |env: &PotentialEnv| PotentialEnv {
+                    ac_dc: None,
+                    ..env.clone()
+                };
+                if let Some(Attr {
+                    value,
+                    source: AttrSource::Def(a),
+                }) = env.as_ref().map(|e| &e.1)
+                    && !d.env.is_empty()
+                    && rest(&d.env) != rest(value)
+                {
+                    differs = differs.or(Some(*a));
+                }
+                if let Some(applied) = differs {
+                    environment.push(AttrConflict::Defs {
+                        attr: DefAttr::Environment,
+                        def: *def,
+                        applied,
+                    });
+                }
+            }
+            (StatedBy::Output(..), None) => {}
         }
     }
-    let source = given.source;
-    let env = given.ac_dc.clone().map(|ac_dc| Attr {
-        value: PotentialEnv {
-            ac_dc: Some(ac_dc),
-            ..PotentialEnv::default()
-        },
-        source,
-    });
-    let value = given.voltage;
-    (Some(Attr { value, source }), env)
+    conflicts.append(&mut environment);
+    conflicts.append(&mut of_outputs);
+    let (voltage, by) = voltage.map_or((None, None), |(i, v)| (Some(v), Some(&stated[i].1)));
+    let env = env.map(|(_, e)| e).filter(|e| !e.value.is_empty());
+    let side = VoltageSide {
+        ptype: potential_type,
+        voltage: voltage.as_ref().map(|v| v.value),
+        ac_dc: env.as_ref().and_then(|e| e.value.ac_dc.clone()),
+        returns: by.is_some_and(|s| s.returns),
+    };
+    (voltage, env, side)
 }
 
 /// The roles of the member CPs that are not interruption points and declare one, in CP order.
@@ -729,6 +821,63 @@ pub fn role_compatible(defined: &PotentialType, role: &PotentialType) -> bool {
         ) || (*a == Signal && !matches!(b, Pe | Pen | Fe))
     };
     defined == role || pair(defined, role) || pair(role, defined)
+}
+
+/// One side of a point where two voltages meet: what a definition, an output or a conductor that comes in states; each
+/// member empty where it says nothing.
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct VoltageSide {
+    /// Its type; of a side without one of its own, its potential's.
+    pub ptype: Option<PotentialType>,
+    /// Its voltage in V.
+    pub voltage: Option<Dec3>,
+    /// AC or DC.
+    pub ac_dc: Option<AcDc>,
+    /// Whether it is the return of a source, whatever its type.
+    pub returns: bool,
+}
+
+impl VoltageSide {
+    /// What the output `o` states, without a type.
+    pub fn of_output(o: &OutputVoltage) -> VoltageSide {
+        VoltageSide {
+            ptype: None,
+            voltage: Some(o.voltage),
+            ac_dc: o.ac_dc.clone(),
+            returns: o.returns,
+        }
+    }
+}
+
+/// Whether the voltages of `a` and `b` may meet, on one potential or across one device that passes it on (doc 08
+/// §14.13), whichever is drawn last; [`role_compatible`] answers for their types. A return meets every voltage; AC does
+/// not meet DC; what a side leaves open is not compared; and a phase (L1, L2, L3) meets the voltage √3 below its own, as
+/// one system is stated between the phases or to N.
+pub fn voltages_meet(a: &VoltageSide, b: &VoltageSide) -> bool {
+    use PotentialType::{L1, L2, L3};
+    let returns = |s: &VoltageSide| s.returns || s.ptype.as_ref().is_some_and(crate::supply::is_return);
+    if returns(a) || returns(b) {
+        return true;
+    }
+    if crate::supply::currents_differ(a.ac_dc.as_ref(), b.ac_dc.as_ref()) {
+        return false;
+    }
+    let Some((va, vb)) = a.voltage.zip(b.voltage) else {
+        return true;
+    };
+    let (higher, high, low) = if va > vb { (a, va, vb) } else { (b, vb, va) };
+    high == low || (matches!(higher.ptype, Some(L1 | L2 | L3)) && is_near(high, low, 1))
+}
+
+/// Whether `volts` is `other` times √3 to the power `root3` (−1, 0, 1), within 5 %.
+pub fn is_near(volts: Dec3, other: Dec3, root3: i32) -> bool {
+    let (up, down) = match root3 {
+        0 => (1_000, 1_000),
+        r if r > 0 => (1_732, 1_000),
+        _ => (1_000, 1_732),
+    };
+    let (a, b) = (i128::from(volts.0) * down, i128::from(other.0) * up);
+    (a - b).abs() * 20 <= b
 }
 
 /// The rank of a member CP role when the roles of a potential disagree (the lowest applies): the protective

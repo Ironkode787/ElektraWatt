@@ -1,17 +1,18 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A voltage at an end (doc 08 §14.13): the table of that section, a case a row, by what a person does. The return of a
-//! source he makes in Parts is wired, read in Properties and in the wire list.
+//! A voltage at an end (doc 08 §14.13): the two tables of that section, a case a row, by what a person does. The return
+//! of a source he makes in Parts is wired, read in Properties and in the wire list; two voltages are brought together
+//! once with the infeed placed last and once with the wire drawn last, and the two orders agree.
 
 use crate::common;
-use crate::infeeds::{clamps, goto, shown};
-use crate::supply_form::{strip, terminals, wire};
+use crate::infeeds::{clamps, float, goto, point, project, shown};
+use crate::supply_form::{marks, select, strip, terminals, wire};
 
-use common::{Tmp, cursor, done, grid_point, make_project, own_open, tables};
+use common::{Tmp, cursor, done, grid_point, make_project, own_open, tables, toast};
 use ew_api::checks::CheckMode;
 use ew_api::library::LibraryTiers;
-use ew_api::output::{RowExport, row_export};
+use ew_api::output::{RowExport, TableCp, row_export};
 use ew_viewmodel::properties::find_row;
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::{Value, json};
@@ -409,4 +410,261 @@ fn a_breaker_and_a_second_source_change_no_return() {
     }
     assert_eq!(found(&tmp, &mut s), Vec::<String>::new());
     s.shutdown();
+}
+
+/// What joins the two places.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Join {
+    Wire,
+    Bridge,
+    /// Interruption points on two pages.
+    Pages,
+    Breaker,
+    Fuse,
+    Contact,
+    /// A breaker and a fuse in a row.
+    TwoDevices,
+    /// The two throws of a changeover contact, a lamp at its common pin.
+    Changeover,
+    /// The infeed at the pin of a breaker that no wire reaches; there is no wire to draw last.
+    FreePin,
+}
+
+/// What a side states: its conductor, and its voltage as typed.
+type Side = (&'static str, &'static str);
+
+/// The answer of a row in both orders.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Meet {
+    /// S18; EW-POT-001.
+    No,
+    /// Placed; no finding.
+    Yes,
+}
+
+/// The second table of doc 08 §14.13: what stands (`supply` the 24 V DC output of a power supply, else an infeed), what
+/// comes in or is joined, what joins them, and whether they meet.
+fn meetings() -> Vec<(Side, Side, Vec<Join>, Meet)> {
+    use Join::{Breaker, Bridge, Changeover, Contact, FreePin, Fuse, Pages, TwoDevices, Wire};
+    let supply = ("supply", "24 V DC");
+    let dc = |v| ("l_plus", v);
+    let one = || vec![Wire, Bridge, Pages];
+    vec![
+        (supply, dc("12 V DC"), one(), Meet::No),
+        (
+            supply,
+            dc("12 V DC"),
+            vec![Breaker, Fuse, Contact, FreePin],
+            Meet::No,
+        ),
+        (supply, dc("12 V DC"), vec![TwoDevices], Meet::Yes),
+        (dc("24 V DC"), dc("12 V DC"), vec![Changeover], Meet::Yes),
+        (
+            ("l1", "400 V AC"),
+            ("l", "230 V AC"),
+            vec![Breaker, FreePin],
+            Meet::Yes,
+        ),
+        (
+            ("l", "230 V AC"),
+            ("l1", "400 V AC"),
+            vec![Breaker, FreePin],
+            Meet::Yes,
+        ),
+        (("l1", "230 V AC"), ("l1", "400 V AC"), one(), Meet::Yes),
+        (("l1", "400 V AC"), ("l1", "230 V AC"), one(), Meet::Yes),
+        (
+            ("l1", "230 V AC"),
+            ("l", "400 V AC"),
+            vec![Breaker, FreePin],
+            Meet::No,
+        ),
+        (("l1", "400 V AC"), ("l", "110 V AC"), vec![Breaker], Meet::No),
+        (dc("24 V DC"), ("", "24 V AC"), vec![Wire, Breaker], Meet::No),
+        (dc("24 V DC"), dc("24 V"), vec![Wire, Breaker], Meet::Yes),
+        (("m", "24 V DC"), ("m", "12 V DC"), one(), Meet::Yes),
+        (supply, dc("24 V DC"), vec![Wire, Breaker], Meet::Yes),
+    ]
+}
+
+/// A drawing of two places, the first with what stands there.
+struct Drawing {
+    s: ShellModel,
+    /// The clamps of the two places, or the free pin alone at the second.
+    here: Vec<TableCp>,
+    there: Vec<TableCp>,
+    /// The device between them.
+    device: String,
+}
+
+fn infeed((conductor, volts): Side) -> Value {
+    json!({"system": "supply_own", "conductors": [{"name": "Feed", "conductor": conductor, "voltage": volts}]})
+}
+
+/// What the clamp `cp` is labelled now: a wire at a terminal adds its clamp's letter.
+fn label(s: &ShellModel, cp: &TableCp) -> String {
+    let t = tables(s);
+    let at = t
+        .cps
+        .iter()
+        .find(|c| (c.function, c.idx) == (cp.function, cp.idx));
+    at.expect("the clamp").label.clone()
+}
+
+/// What joins the places: all of it, but for its last step where `open`, which [`close`] takes.
+fn draw(tmp: &Tmp, stands: Side, join: Join) -> Drawing {
+    let mut s = project(tmp);
+    let names: &[&str] = if join == Join::Bridge { &["1", "2"] } else { &["1"] };
+    strip(&mut s, names, (12, 24), (4, 0), 0);
+    let ends = |s: &ShellModel| -> Vec<Vec<TableCp>> { terminals(s).iter().map(|r| clamps(s, r)).collect() };
+    let here = ends(&s)[0].clone();
+    if stands.0 == "supply" {
+        let tag = place(&mut s, &json!({ "part": SUPPLY }), (30, 10));
+        wire(&mut s, &[&format!("{tag}:+1"), &here[0].label]);
+    } else {
+        let _ = float(&mut s, infeed(stands), here[0].at);
+        assert_eq!(marks(&s).len(), 1, "{}", toast(&s));
+    }
+    let mut device = String::new();
+    let mut from = here[1].label.clone();
+    let through: &[(Value, &str, &str)] = &match join {
+        Join::Breaker | Join::FreePin => vec![(json!({"part": "EW-GEN-MCB-1"}), "1", "2")],
+        Join::Fuse => vec![(json!({"part": "EW-GEN-FUS-1"}), "1", "2")],
+        Join::Contact => vec![(json!({"part": "EW-GEN-RLY-1", "template": 1}), "11", "14")],
+        Join::Changeover => vec![(json!({"part": "EW-GEN-RLY-1", "template": 1}), "12", "14")],
+        Join::TwoDevices => vec![
+            (json!({"part": "EW-GEN-MCB-1"}), "1", "2"),
+            (json!({"part": "EW-GEN-FUS-1"}), "1", "2"),
+        ],
+        Join::Wire | Join::Bridge | Join::Pages => Vec::new(),
+    };
+    for (i, (part, a, b)) in through.iter().enumerate() {
+        device = place(&mut s, part, (12, 34 + 10 * i64::try_from(i).expect("few")));
+        wire(&mut s, &[&from, &format!("{device}:{a}")]);
+        from = format!("{device}:{b}");
+    }
+    if join == Join::Changeover {
+        let lamp = place(&mut s, &json!({"part": "EW-GEN-RLY-1", "template": 0}), (30, 50));
+        wire(&mut s, &[&format!("{device}:11"), &format!("{lamp}:A1")]);
+    }
+    let there = match join {
+        Join::Bridge => ends(&s)[1].clone(),
+        Join::FreePin => {
+            let pin = tables(&s).cps.iter().find(|c| c.label == from).cloned();
+            vec![pin.expect("the free pin")]
+        }
+        Join::Pages => {
+            goto(&mut s, "102");
+            strip(&mut s, &["1"], (12, 24), (4, 0), 0);
+            ends(&s)[0].clone()
+        }
+        _ => {
+            strip(&mut s, &["1"], (44, 24), (4, 0), 0);
+            let new = |e: &Vec<TableCp>| e[0].function != here[0].function;
+            ends(&s).into_iter().find(new).expect("the second strip")
+        }
+    };
+    Drawing {
+        s,
+        here,
+        there,
+        device,
+    }
+}
+
+/// The step that joins the two places.
+fn close(d: &mut Drawing, join: Join) {
+    let s = &mut d.s;
+    let from = |pin: &str| format!("{}:{pin}", d.device);
+    let there = label(s, d.there.last().expect("a clamp"));
+    match join {
+        Join::Wire => {
+            let here = label(s, &d.here[1]);
+            wire(s, &[&here, &there]);
+        }
+        Join::Bridge => {
+            let both = terminals(s);
+            select(s, &both);
+            done(s, "strip.bridge", json!({}));
+        }
+        Join::Pages => {
+            point(s, "Feed", &d.there[1], "target");
+            goto(s, "101");
+            point(s, "Feed", &d.here[1], "source");
+            goto(s, "102");
+        }
+        Join::Breaker | Join::Fuse | Join::TwoDevices => wire(s, &[&from("2"), &there]),
+        Join::Contact | Join::Changeover => wire(s, &[&from("14"), &there]),
+        Join::FreePin => {}
+    }
+}
+
+/// Two voltages meet or they do not, whichever is drawn last: an infeed that does not is refused with S18, a wire is
+/// EW-POT-001 with both voltages, across a device with its tag. A conductor that comes in on a potential of its own name
+/// leaves it the voltage it has.
+#[test]
+fn two_voltages_meet_in_either_order() {
+    let mut wrong = Vec::new();
+    for (i, (stands, comes, joins, meet)) in meetings().into_iter().enumerate() {
+        for join in joins {
+            let row = format!("{comes:?} on {stands:?} by {join:?}");
+            let tmp = Tmp::new(&format!("voltage-meet-{i}-{join:?}"));
+            let mut d = draw(&tmp, stands, join);
+            close(&mut d, join);
+            let had = marks(&d.s).len();
+            let at = d.there[0].at;
+            let there = label(&d.s, &d.there[0]);
+            let before = read(&mut d.s, &there).0;
+            let _ = float(&mut d.s, infeed(comes), at);
+            let said = toast(&d.s);
+            let placed = marks(&d.s).len() > had;
+            if meet == Meet::Yes {
+                let findings = found(&tmp, &mut d.s);
+                let conflict = findings.iter().any(|f| f.starts_with("EW-POT-001"));
+                if !placed || conflict {
+                    wrong.push(format!("{row}, the infeed last: {placed} {said:?} {findings:?}"));
+                }
+                if placed && [Join::Wire, Join::Bridge, Join::Pages].contains(&join) {
+                    let there = label(&d.s, &d.there[0]);
+                    let now = read(&mut d.s, &there).0;
+                    if now != before {
+                        wrong.push(format!("{row}: the potential had {before} and has {now}"));
+                    }
+                }
+            } else {
+                let there = format!(
+                    "but Feed at {} has {}",
+                    d.there[0].label.split('/').next().unwrap_or_default(),
+                    stands.1
+                );
+                let named = stands.0 == "supply" || join != Join::FreePin || said.contains(&there);
+                if placed || !said.starts_with(&format!("Feed comes in with {}, but ", comes.1)) || !named {
+                    wrong.push(format!("{row}, the infeed last: {placed} {said:?}"));
+                }
+            }
+            d.s.shutdown();
+            if join == Join::FreePin {
+                continue;
+            }
+
+            let tmp = Tmp::new(&format!("voltage-meet-{i}-{join:?}-wire"));
+            let mut d = draw(&tmp, stands, join);
+            let at = d.there[0].at;
+            let _ = float(&mut d.s, infeed(comes), at);
+            close(&mut d, join);
+            let conflicts: Vec<String> = (found(&tmp, &mut d.s).into_iter())
+                .filter(|f| f.starts_with("EW-POT-001"))
+                .collect();
+            let volts = |f: &String| f.contains(stands.1) && f.contains(comes.1) && f.contains(&d.device);
+            let right = match meet {
+                Meet::Yes => conflicts.is_empty(),
+                Meet::No => conflicts.len() == 1 && volts(&conflicts[0]),
+            };
+            if !right {
+                wrong.push(format!("{row}, the wire last: {conflicts:?}"));
+            }
+            d.s.shutdown();
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

@@ -422,7 +422,7 @@ pub const TYPE_OR_VOLTAGE_CONFLICT: RuleMeta = RuleMeta {
 };
 
 /// EW-POT-001: two definitions or member roles of one potential disagree on type, voltage, environment or
-/// circuit class (doc 08 §3.6), or a pass-through function joins two potentials of different types.
+/// circuit class (doc 08 §3.6), or a pass-through function joins two potentials of different types or voltages.
 ///
 /// - **Attributes:** one finding per potential with conflicts, discriminator `attrs` (plus the CP index
 ///   suffix of a potential without a definition). Each conflict is one sentence in the trade's words: what is wired
@@ -430,9 +430,8 @@ pub const TYPE_OR_VOLTAGE_CONFLICT: RuleMeta = RuleMeta {
 ///   "plus L+", "24 V", "DC"), on which page, why that is a fault and what to do (the attributes `conflict-…` of
 ///   the rule's message). The definitions rank in natural order of their names: the first applies its values,
 ///   every definition is a target. Which pairs of roles are a fault is `role_compatible`'s (`ew-derive`).
-/// - **Two outputs** of sources that give different voltages, or one AC and one DC, on one potential: the sentence of two
-///   voltages, naming both pins. The same for an output against the voltage a definition says, as of what comes in at a
-///   supply mark. Returns are never held against anything (doc 08 §14.6).
+/// - **Voltages:** what a definition or an output states against what applies, and the two sides of a pass-through, where
+///   `voltages_meet` (`ew-derive`, doc 08 §14.13) says that they may not. The sentence names both with what they state.
 /// - **0 V joined to PE** (the attribute `conflict-earth`): a 0 V that meets protective earth other than by a wire
 ///   drawn straight from a 0 V point to an earth point (that wire is the bond, doc 08 §3.7). When the member CPs
 ///   carry both a 0 V role and `PE`, the finding carries the quick fix "Declare 0 V–PE bond (PELV)", a `bond.create
@@ -507,11 +506,12 @@ impl Rule for TypeOrVoltageConflict {
                 .get(c.function)
                 .and_then(|f| f.device)
                 .map_or_else(|| "?".into(), |d| full_tag(q, d, "?"));
-            let own = |x: PotentialId, debug: &str| {
-                q.get::<PotentialAttrsOf>(x)
-                    .ptype
-                    .as_ref()
-                    .map_or_else(|| TextArg::from(debug), |t| type_words(&t.value))
+            let own = |x: PotentialId| {
+                let attrs = q.get::<PotentialAttrsOf>(x);
+                match (&attrs.ptype, c.attr) {
+                    (Some(t), DefAttr::Type) => type_words(&t.value),
+                    _ => volts_words(attrs.stated.voltage, attrs.stated.ac_dc.as_ref()),
+                }
             };
             out.push(
                 pt.finding(
@@ -522,8 +522,8 @@ impl Rule for TypeOrVoltageConflict {
                 )
                 .arg("form", "flow")
                 .arg("device", tag)
-                .arg("from", own(c.a, &c.a_type))
-                .arg("to", own(c.b, &c.b_type)),
+                .arg("from", own(c.a))
+                .arg("to", own(c.b)),
             );
         }
         out
@@ -626,9 +626,7 @@ fn def_attr_words(def: &ew_schema::PotentialDef, attr: DefAttr) -> TextArg {
     let none = || TextArg::Plain(String::new());
     match attr {
         DefAttr::Type => def.ptype.as_ref().map_or_else(none, type_words),
-        DefAttr::Voltage => def
-            .voltage
-            .map_or_else(none, |v| TextArg::Plain(format!("{v} V"))),
+        DefAttr::Voltage => volts_words(def.voltage, def.env.ac_dc.as_ref()),
         DefAttr::Environment => {
             let env = &def.env;
             let mut parts: Vec<TextArg> = Vec::new();
@@ -655,6 +653,18 @@ fn def_attr_words(def: &ew_schema::PotentialDef, attr: DefAttr) -> TextArg {
             .as_ref()
             .map_or_else(none, |c| ew_derive::text::circuit_class(c).into()),
     }
+}
+
+/// A voltage with its AC or DC (`24 V DC`), or the current alone (`DC`); empty for neither.
+fn volts_words(voltage: Option<ew_units::Dec3>, ac_dc: Option<&ew_schema::AcDc>) -> TextArg {
+    use ew_schema::AcDc;
+    let words = match (voltage, ac_dc) {
+        (Some(v), current) => super::fluid_media::volts(v, current),
+        (None, Some(AcDc::Ac)) => "AC".to_owned(),
+        (None, Some(AcDc::Dc)) => "DC".to_owned(),
+        (None, _) => String::new(),
+    };
+    TextArg::Plain(words)
 }
 
 /// Whether two types are a 0 V and a protective earth: the pair a drawn wire bonds (doc 08 §3.7).
@@ -761,8 +771,7 @@ fn conflict_piece(q: &Q, c: &AttrConflict) -> ConflictPiece {
             }
         }
         AttrConflict::Outputs { first, cp } => {
-            let volts =
-                |o: &ew_derive::OutputVoltage| super::fluid_media::volts(o.voltage, o.ac_dc.as_ref()).into();
+            let volts = |o: &ew_derive::OutputVoltage| volts_words(Some(o.voltage), o.ac_dc.as_ref());
             ConflictPiece {
                 attribute: "conflict-voltage",
                 a: cp_text(q, cp.0),
@@ -774,18 +783,14 @@ fn conflict_piece(q: &Q, c: &AttrConflict) -> ConflictPiece {
         }
         AttrConflict::Defined { def, cp } => {
             let d = defs.get(*def);
-            let volts = |v, ac_dc| super::fluid_media::volts(v, ac_dc).into();
             ConflictPiece {
                 attribute: "conflict-voltage",
                 a: cp_text(q, cp.0),
-                a_kind: volts(cp.1.voltage, cp.1.ac_dc.as_ref()),
+                a_kind: volts_words(Some(cp.1.voltage), cp.1.ac_dc.as_ref()),
                 b: d.map(|x| def_label(q, x)).unwrap_or_default(),
                 b_kind: d.map_or_else(
                     || TextArg::Plain(String::new()),
-                    |x| match x.voltage {
-                        Some(v) => volts(v, x.env.ac_dc.as_ref()),
-                        None => def_attr_words(x, DefAttr::Environment),
-                    },
+                    |x| def_attr_words(x, DefAttr::Voltage),
                 ),
                 page: d.and_then(|x| def_page(q, x)),
             }

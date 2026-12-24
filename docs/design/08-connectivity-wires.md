@@ -371,12 +371,11 @@ potential_flow(potential):                              // memo per potential; t
   profile's choice (the ELV and LV limits), not quoted standard text.
 - **Conflicts.** Two types or voltages meeting in one potential produce EW-POT-001 (FR-CHK-028). So do a defined
   type that contradicts a member CP role (compatible roles excepted: FE on PE or PEN, PE or N on PEN, L on any one
-  phase L1, L2 or L3, as a single-phase input fed from one phase), definitions that disagree on voltage,
-  environment or class, two outputs that give different voltages
-  ([§14.6](08-supply-potentials.md#146-voltage-type-and-the-coil-check) rule 1; returns are never held against each
-  other), and a
-  pass-through pair (a contact, a breaker, a fuse) whose two sides have types that may not meet on one potential: a
-  closed contact makes the two one, so one list of pairs, below, judges a wire and a pass-through, and L1 feeds a
+  phase L1, L2 or L3, as a single-phase input fed from one phase), definitions that disagree on
+  environment or class, definitions and outputs whose voltages may not meet
+  ([§14.13](08-supply-potentials.md#1413-a-voltage-at-an-end); returns are never held against each other), and a
+  pass-through pair (a contact, a breaker, a fuse) whose two sides have types or voltages that may not meet on one
+  potential: a closed contact makes the two one, so one list of pairs, below, judges a wire and a pass-through, and L1 feeds a
   single-phase power supply's L pin through its breaker as it does by a wire. They are errors; the
   first definition in natural order still gives the value. Nothing merges silently.
   Member roles that disagree on a potential without a

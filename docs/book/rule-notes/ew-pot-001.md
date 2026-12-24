@@ -1,7 +1,7 @@
 ## What it checks
 
 Two definitions or member roles of one potential that disagree on type, voltage, environment or circuit class, and a
-pass-through function (a contact, a fuse) that joins two potentials whose types do not accept each other. One finding per potential for
+pass-through function (a contact, a fuse) that joins two potentials whose types or voltages do not accept each other. One finding per potential for
 its attribute conflicts, naming the definitions and connection points in their printed form, and one per pass-through
 pair. When 0 V and PE meet in one potential, the finding offers the quick fix "Declare 0 V–PE bond (PELV)"; without a
 wire to carry the bond, its message asks you to declare the bond yourself.
@@ -11,7 +11,10 @@ pin on PE or PEN (EW-POT-003 checks that one); a PE or N pin on PEN. An L pin on
 
 Two outputs of power supplies on one potential that give different voltages, or one AC and one DC, are a conflict too.
 So is an output on a potential that is defined with another voltage, as by a supply that comes in there.
+Two voltages on the two sides of one breaker, fuse or contact are a conflict as well; with two such devices in a row
+between them they are not compared.
 Two outputs of the same voltage in parallel are none, and neither are the 0 V of supplies of different voltages.
+A phase L1, L2 or L3 stated as 400 V accepts 230 V: the first is the voltage between the phases, the second that to N.
 
 ## Why
 

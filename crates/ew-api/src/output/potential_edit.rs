@@ -271,24 +271,12 @@ pub(crate) fn said_at(q: &Q, id: PotentialId, cp: CpRef) -> Said {
         let cps = q.get::<FunctionCps>(cp.function);
         cps.iter().find(|c| c.idx == cp.idx)?.potential_role.clone()
     };
-    let gives = |cp: &CpRef| {
-        let cps = q.get::<FunctionCps>(cp.function);
-        cps.iter().find(|c| c.idx == cp.idx && c.source_output)?;
-        ew_derive::output_at(q, *cp)
-    };
-    let through = |cp: &CpRef| {
-        let links = q.get::<FunctionLinksOf>(cp.function);
-        let other = links.passes.iter().find_map(|(a, b)| match cp.idx {
-            i if i == *a => Some(*b),
-            i if i == *b => Some(*a),
-            _ => None,
-        })?;
-        let part = q.get::<PotentialPartition>(());
-        flow(part.potential_at(CpRef::new(cp.function, other).key())?.id)
-    };
-    let beyond = points.iter().find_map(through).unwrap_or_default();
+    let beyond = passed_to(q, &points)
+        .into_iter()
+        .find_map(flow)
+        .unwrap_or_default();
     let ptype = points.iter().find_map(role).or(beyond.ptype);
-    match points.iter().find_map(gives) {
+    match given_at(q, &points) {
         Some(given) => Said {
             ptype,
             voltage: Some(given.voltage),
@@ -296,6 +284,36 @@ pub(crate) fn said_at(q: &Q, id: PotentialId, cp: CpRef) -> Said {
         },
         None => Said { ptype, ..beyond },
     }
+}
+
+/// What the first of `points` that is a source's output gives.
+pub(crate) fn given_at(q: &Q, points: &[CpRef]) -> Option<ew_derive::OutputVoltage> {
+    points.iter().find_map(|cp| {
+        let cps = q.get::<FunctionCps>(cp.function);
+        cps.iter().find(|c| c.idx == cp.idx && c.source_output)?;
+        ew_derive::output_at(q, *cp)
+    })
+}
+
+/// The potentials on the other side of each breaker, fuse or contact that passes one of `points` on, each once.
+pub(crate) fn passed_to(q: &Q, points: &[CpRef]) -> Vec<PotentialId> {
+    let part = q.get::<PotentialPartition>(());
+    let mut out = Vec::new();
+    for cp in points {
+        for (a, b) in &q.get::<FunctionLinksOf>(cp.function).passes {
+            let other = match cp.idx {
+                i if i == *a => *b,
+                i if i == *b => *a,
+                _ => continue,
+            };
+            if let Some(p) = part.potential_at(CpRef::new(cp.function, other).key())
+                && !out.contains(&p.id)
+            {
+                out.push(p.id);
+            }
+        }
+    }
+    out
 }
 
 /// A voltage as a person types it and every place shows it: `230 V AC`, `24 V DC`, `24 V`.

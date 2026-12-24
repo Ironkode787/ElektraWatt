@@ -916,7 +916,7 @@ fn to_write(how: &How, reading: &Reading, now: &InfeedPlace) -> Vec<(String, Val
 ///
 /// That it is another conductor than the potential there, in words (doc 08 §14.7, S16 to S18).
 fn comes_in(place: &InfeedPlace, conductor: &Comes, at: &str) -> Result<ComesIn, String> {
-    let there = place.given.as_ref().unwrap_or(&place.printed);
+    let there = place.there();
     let new = conductor.name.as_str();
     place.takes(conductor).map_err(|differs| match differs {
         Differs::Name => strings::format(key!("notice-supply-other-name"), &[new, at, there]),
@@ -928,11 +928,11 @@ fn comes_in(place: &InfeedPlace, conductor: &Comes, at: &str) -> Result<ComesIn,
                 &[new, &kind, there, at, &kind_there],
             )
         }
-        Differs::Voltage => {
+        Differs::Voltage { there, volts: has } => {
             let volts = |v: String| strings::decimal(&v);
             strings::format(
                 key!("notice-supply-other-voltage"),
-                &[new, &volts(conductor.volts()), there, at, &volts(place.volts())],
+                &[new, &volts(conductor.volts()), &there, at, &volts(has)],
             )
         }
     })

@@ -1113,7 +1113,7 @@ rule-ew-iol-002 = { $channel }: { $form ->
 ## EW-POT: potentials
 
 rule-ew-pot-001 = { $form ->
-        [flow] { $device } carries { $from } through to { $to }: a contact or a fuse passes one potential on, it cannot change it into another. Correct the type on one side, or put a power supply or a transformer between them.
+        [flow] { $device } carries { DECIMAL($from) } through to { DECIMAL($to) }: a contact or a fuse passes one potential on, it cannot change it into another. Correct the side that is wrong, or put a power supply or a transformer between them.
        *[attrs] { $conflicts }{ $more ->
             [none] {""}
            *[other] {" "}{ $more } more connection points are wired the same way.

@@ -231,8 +231,8 @@ pub use fluid_rows::{
     part_number, port_role_text, tube_number_line, tube_spec_text, tube_tag, valve_function,
 };
 pub use names::{
-    AttrConflict, DefAttr, PotentialAttrsOf, PotentialAttrsV, PotentialNameOf, PotentialNames, cp_text,
-    potential_named, ranked_defs, role_compatible,
+    AttrConflict, DefAttr, PotentialAttrsOf, PotentialAttrsV, PotentialNameOf, PotentialNames, VoltageSide,
+    cp_text, is_near, potential_named, ranked_defs, role_compatible, voltages_meet,
 };
 pub use nets::{CpRef, NetId, PageIpNets, PageLocalNets, ZeroVoltIps};
 pub use note::{DeriveNote, NoteFact, SchemeIssue};
@@ -313,9 +313,8 @@ pub use structure::{
     structure_order, structure_parent, structure_without_mount, would_print_location,
 };
 pub use supply::{
-    FedFrom, Feed, OutputVoltage, UnfedDevice, UnfedDevices, conductor_of_name, currents_differ, fed_from,
-    first_drawn_at, is_return, is_return_output, is_supply_mark, name_of_conductor, output_at, supply_marks,
-    supply_origin,
+    FedFrom, Feed, OutputVoltage, UnfedDevice, UnfedDevices, conductor_of_name, fed_from, first_drawn_at,
+    is_return, is_return_output, is_supply_mark, name_of_conductor, output_at, supply_marks, supply_origin,
 };
 pub use tag::{
     DeviceTag, DisplayedTag, FormatIssue, MainFunction, MainRep, MainRepRows, Tag, TagSource,

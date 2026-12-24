@@ -388,7 +388,7 @@ fn pot001_flow_reports_a_pass_through_between_different_types() {
     assert_eq!(
         f[0].message(),
         "-1K4099 carries L+ through to N: a contact or a fuse passes one potential on, it cannot change \
-         it into another. Correct the type on one side, or put a power supply or a transformer between them."
+         it into another. Correct the side that is wrong, or put a power supply or a transformer between them."
     );
     // The same type on both sides is no conflict.
     let mut fx = Fx::base();

@@ -35,7 +35,7 @@ pub fn is_return(t: &PotentialType) -> bool {
 }
 
 /// Whether one of the two is AC and the other DC; a side that states neither is not compared.
-pub fn currents_differ(a: Option<&AcDc>, b: Option<&AcDc>) -> bool {
+pub(crate) fn currents_differ(a: Option<&AcDc>, b: Option<&AcDc>) -> bool {
     matches!(
         (a, b),
         (Some(AcDc::Ac), Some(AcDc::Dc)) | (Some(AcDc::Dc), Some(AcDc::Ac))
@@ -147,6 +147,12 @@ fn output_returns(c: &Cp) -> bool {
         Some(gives) => gives.voltage == Dec3::ZERO,
         None => c.potential_role.as_ref().is_some_and(is_return),
     }
+}
+
+/// What the pin `cp` carries, by its part or its definition.
+pub(crate) fn role_at(q: &Q, cp: CpRef) -> Option<PotentialType> {
+    let cps = q.get::<FunctionCps>(cp.function);
+    cps.iter().find(|c| c.idx == cp.idx)?.potential_role.clone()
 }
 
 /// Whether the source output `cp` is a return ([`OutputVoltage::returns`]), also where nothing states its voltage.
