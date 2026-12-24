@@ -21,6 +21,7 @@ use ew_units::Dec3;
 use serde_json::Value;
 
 use super::wires_of;
+use crate::Session;
 use crate::commands::MarkSupplyIn;
 use crate::geometry::Dir;
 use crate::output::potential_edit::{
@@ -29,7 +30,6 @@ use crate::output::potential_edit::{
 };
 use crate::output::properties::device_tag_text;
 use crate::output::{PageTables, TableCp, TableRep};
-use crate::{AnyCommand, Session};
 
 /// A conductor that comes in: what a row of the form What comes in here, or a mark on the pointer, says (doc 08 §14.1).
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -444,7 +444,13 @@ impl Session {
         {
             return Some(q);
         }
-        let command = AnyCommand::named::<MarkSupplyIn>(serde_json::json!({ "points": [f.to_string()] }));
+        let command = MarkSupplyIn {
+            points: vec![f],
+            location: None,
+            device: None,
+            remove: false,
+            group: None,
+        };
         let model = self.world().model.clone();
         let mut engine = ew_commands::Engine::new(model, ew_commands::EngineOptions::default());
         let preview = engine.preview(&command).ok()?;
