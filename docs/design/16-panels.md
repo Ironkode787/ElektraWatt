@@ -349,7 +349,7 @@ Every state is distinguished by icon and text, not by colour (FR-UI-025).
   Escape cancels. Only the form fields of a screen that takes the whole window (the first run, the company-standard
   wizard, Parts) keep what was typed at Escape, as their next Escape leaves the screen
   ([16](16-onboarding-access.md) §10.2). What a field sends as it is left runs before everything else of that frame
-  (`Event::Left`) and carries the field's text, so the button whose click left it acts on what was typed.
+  (`Event::Typing`) and carries the field's text, so the button whose click left it acts on what was typed.
 - **A typed text is never lost without a word.** The shell holds the text of such a field while it is typed and gives
   it before whatever comes next, whether or not the field is drawn, and every way out of a project asks one function
   about what is not saved: the rules, the types and the proof are [16-interaction](16-interaction.md) §4.9. A text that

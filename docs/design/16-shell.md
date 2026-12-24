@@ -598,9 +598,10 @@ The setters of `crates/ew-ui/src/app/requests.rs`, its whole list besides `dispa
 
 | Event | Shell call | Line, or why none |
 |---|---|---|
-| `PaletteRun`, `PaletteClick` | `run_palette_selection` | What it ran: `{"action":"tools.palette"}` when the run closed the search, then each action the run dispatched, as an action line. The run itself is not replayable: its list is ranked by the recent uses of this run, which shortcuts add to unseen (`note_shortcut_use`), so a replay would run another entry. Written after the run; a comment `# the command search runs its entry` before it stands for a crash inside it |
+| `PaletteRun`, `PaletteClick` | `run_palette_selection` | What it ran: `{"action":"tools.palette"}` when the run closed the search, then each action the run dispatched, as an action line. A replay would run another entry: the list is ranked by the recent uses, which shortcuts add to unseen (`note_shortcut_use`). Written after the run; a comment `# the command search runs its entry` before it stands for a crash inside it |
 | `PaletteQuery`, `PaletteMove`, `PaletteField` | `set_palette_query`, `move_palette_selection`, `set_palette_field` | Not written: the run's lines carry what they chose. A replay's open search shows no text and its first entry |
-| `Confirm` | `answer_confirm` | `{"event":"confirm","for":"file.close","answer":"save"}` (`discard`, `cancel`); `for` names the question by the action it stands before (`app.quit, symbol draft` for the symbol draft's, `file.discard_journal` for the earlier session's journal) |
+| `Confirm` | `answer_confirm` | `{"event":"confirm","for":"file.close","answer":"save"}` (`discard`, `cancel`); `for` names the question by the action it stands before (`app.quit, symbol draft` for the drawing's, `app.quit, part` for a part's, `file.discard_journal` for the journal's) |
+| `Typing` | [16-interaction](16-interaction.md) §4.9.4 | The same place |
 | `SymbolAsk` | `ask_symbol_discard` | `{"event":"symbol_ask","action":…,"params":…}` |
 | `GotoText` | `set_goto_text` | Not written: Go carries the text (`nav.goto`). A Go to closed without Go is lost |
 | `GotoGo` | `dispatch("nav.goto")` | The action line |
@@ -617,8 +618,8 @@ The setters of `crates/ew-ui/src/app/requests.rs`, its whole list besides `dispa
 | `OpenPrivacy` | the platform's `open_url` | Not written: the platform's; it changes nothing of the shell while the file opens |
 | The platform's requests: `open_results`, `open_windows`, `open_log_folder`, `print_requests`, `open_documentation` | `take_…` | Not written: a replay's platform answers them itself |
 
-An event line is new in the format; the visual runner replays it through the same `App::apply`, without a frame, as it
-runs an action line. The other ways the window reaches the shell are not inputs a person gave, and none is written:
+The visual runner replays an event line through the same `App::apply`, without a frame, as it
+runs an action line. The other ways the window reaches the shell are no input of a person, and none is written:
 the dock's layout (`set_layout`: the drags of the tile library's tabs and splitters, whose pointer paths egui_tiles
 reads), F1's context (`set_help_under`; `help.documentation` carries the topic), today's date (`set_today`), the
 window's geometry (`set_window`), the canvas's backend, the shortcut uses of the command search's ranking, the disk
