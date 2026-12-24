@@ -250,12 +250,15 @@ rule-ew-core-045 = { $device } gebruikt { $need_no } maakcontacten, { $need_nc }
     .title = Meer hulpcontacten dan het artikel heeft
     .hint = Verwijder contacten uit de tekening, of kies een artikel met genoeg hoofd- en hulpcontacten.
 
-rule-ew-core-047 = { $device } is op geen pagina getekend, daarom toont het kenmerk ? waar het paginanummer hoort{ $part ->
-        [yes] , en de stuklijst telt het nog mee
-       *[no] {""}
-    }. Teken het op een pagina, of verwijder het als het niet nodig is.
-    .title = Apparaat niet getekend
-    .hint = Open de melding: de eigenschappen van het apparaat openen. Plaats het vanuit de lijst Apparaten op een pagina (sleep het op de pagina), of verwijder het.
+rule-ew-core-047 = { $form ->
+        [cable] { $device } verbindt niets: op zijn aders zit geen draad, en de lijsten tellen hem nog mee. Leg draden op zijn aders, of verwijder hem.
+       *[device] { $device } is op geen pagina getekend, daarom toont het kenmerk ? waar het paginanummer hoort{ $part ->
+            [yes] , en de stuklijst telt het nog mee
+           *[no] {""}
+        }. Teken het op een pagina, of verwijder het als het niet nodig is.
+    }
+    .title = Apparaat niet getekend of niet aangesloten
+    .hint = Open de melding: de eigenschappen van het apparaat openen. Plaats het vanuit de lijst Apparaten op een pagina (sleep het op de pagina), of verwijder het. Leg bij een kabel zijn aders op draden (Tekenen ▸ Verbinden ▸ Aders verbinden…), of verwijder hem.
 
 rule-ew-core-085 = { $device } noemt de variant { $variant }, die { $part } niet heeft
     .title = Variant niet in het artikel

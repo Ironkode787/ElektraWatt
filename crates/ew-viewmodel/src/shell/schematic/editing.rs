@@ -110,22 +110,25 @@ fn box_shape(
     })
 }
 
+/// A device a delete left behind as the toast names it: its tag `before` the delete, with the tag it has `now` where that
+/// differs (`-101K1 (now -?K1)`).
+fn retagged(before: &str, now: Option<String>) -> String {
+    match now {
+        Some(after) if after != before => strings::format(key!("toast-device-retagged"), &[before, &after]),
+        _ => before.to_owned(),
+    }
+}
+
 /// The toast's sentence about the devices a delete left without a symbol: `-101K1 (now -?K1) has no symbol on
-/// a page now; it stays in the Devices navigator and the parts list`. Each device is named by its tag before the
-/// delete, with the tag the navigator shows now when that differs (`now` gives it); the parts list is named when one
-/// of them has a part.
+/// a page now; it stays in the Devices navigator and the parts list`. Each device is named as [`retagged`] names it
+/// (`now` gives its tag); the parts list is named when one of them has a part.
 fn unplaced_text(
     unplaced: &[(EntityRef, String, bool)],
     now: impl Fn(EntityRef) -> Option<String>,
 ) -> Option<String> {
     let tags: Vec<String> = unplaced
         .iter()
-        .map(|(d, before, _)| match now(*d) {
-            Some(after) if after != *before => {
-                strings::format(key!("toast-device-retagged"), &[before, &after])
-            }
-            _ => before.clone(),
-        })
+        .map(|(d, before, _)| retagged(before, now(*d)))
         .collect();
     let part = unplaced.iter().any(|(_, _, p)| *p);
     let key = match (tags.len(), part) {
@@ -374,7 +377,8 @@ impl Area<State> {
                 others,
                 unplaced,
                 undrawn,
-            } => self.say_deleted(now, names, wires, others, unplaced, undrawn),
+                cables,
+            } => self.say_deleted(now, names, wires, others, unplaced, undrawn, cables),
             // A cut says what it took and the wires it removed with it; the paste brings the cut items back.
             ResultNote::Cut {
                 symbols,
@@ -587,8 +591,10 @@ impl Area<State> {
         self.notes.push(Note::of("edit", sentences).offering([undo]));
     }
 
-    /// A delete says the interruption points and the wires it took, the devices it left without a symbol and the
-    /// terminals it left drawn nowhere, with Remove them from the project (it, for one) beside its Undo.
+    /// A delete says the interruption points and the wires it took, the devices it left without a symbol, the
+    /// terminals it left drawn nowhere and the cables it left connecting nothing, the last two with Remove them from the
+    /// project (it, for one) beside its Undo.
+    #[allow(clippy::too_many_arguments)]
     fn say_deleted(
         &mut self,
         now: &PageTables,
@@ -597,6 +603,7 @@ impl Area<State> {
         others: Vec<EntityRef>,
         unplaced: Vec<(EntityRef, String, bool)>,
         undrawn: Vec<EntityRef>,
+        cables: Vec<(EntityRef, String)>,
     ) {
         let gone = wires
             .iter()
@@ -626,26 +633,44 @@ impl Area<State> {
         // Terminals drawn nowhere stay in their strip and the lists, unless removed from the project too.
         let terminals = (!undrawn.is_empty())
             .then(|| strings::format_count(crate::count_key!("toast-terminals-undrawn"), undrawn.len()));
+        // A cable with no core on a wire any more stays in the lists too (doc 08 §7.8).
+        let mut left: Vec<Uuid> = undrawn.iter().map(|e| e.0).collect();
+        let mut tags: Vec<String> = Vec::new();
+        if let Some(session) = self.project_session() {
+            for (cable, before) in &cables {
+                if session.cable_connects_nothing(cable.0) {
+                    left.push(cable.0);
+                    tags.push(retagged(before, session.device_tag(cable.0)));
+                }
+            }
+        }
+        let cables = (!tags.is_empty()).then(|| {
+            strings::format_counted(
+                crate::count_key!("toast-cables-connect-nothing"),
+                tags.len(),
+                &[&tags.join(", ")],
+            )
+        });
         let sentences: Vec<String> = ips
             .into_iter()
             .chain(others)
             .chain(unplaced)
             .chain(terminals)
+            .chain(cables)
             .collect();
         if sentences.is_empty() {
             return;
         }
         // Each sentence ends with its own full stop. Remove it (them) from the project, beside the delete's Undo,
         // removes the terminals the delete left drawn nowhere (and a strip that keeps no terminal and draws
-        // nothing); the notifications list keeps the offer while it can run, after the toast has gone.
+        // nothing) and the cables it left connecting nothing; the notifications list keeps the offer while it can run,
+        // after the toast has gone.
         let undo = self.undo_offer();
-        if undrawn.is_empty() {
+        if left.is_empty() {
             self.notes.push(Note::of("edit", sentences).offering([undo]));
         } else {
-            let terminals: Vec<ew_api::output::Uuid> = undrawn.iter().map(|e| e.0).collect();
-            let label =
-                strings::format_count(crate::count_key!("note-action-remove-undrawn"), terminals.len());
-            let removal = self.removal_command(&terminals);
+            let label = strings::format_count(crate::count_key!("note-action-remove-undrawn"), left.len());
+            let removal = self.removal_command(&left);
             let removal = removal.and_then(|r| AnyCommand::of(&r).ok());
             let remove = self.undo_validity().zip(removal).map(|(v, delete)| {
                 Offer::steps(

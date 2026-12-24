@@ -246,6 +246,10 @@ toast-terminals-undrawn = { $p0 ->
         [one] 1 terminal is no longer drawn; it stays in the project and its lists
        *[other] { $p0 } terminals are no longer drawn; they stay in the project and its lists
     }.
+toast-cables-connect-nothing = { $p0 ->
+        [one] { $p1 } connects nothing now; it stays in the project and its lists
+       *[other] { $p1 } connect nothing now; they stay in the project and its lists
+    }.
 toast-devices-unplaced = { $p0 } have no symbol on a page now; they stay in the Devices navigator and the parts list.
 toast-devices-unplaced-no-part = { $p0 } have no symbol on a page now; they stay in the Devices navigator.
 toast-device-retagged = { $p0 } (now { $p1 })

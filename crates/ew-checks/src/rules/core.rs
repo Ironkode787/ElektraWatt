@@ -71,7 +71,7 @@ impl Rule for CableWithoutLength {
     }
 }
 
-/// EW-CORE-047 "Device not drawn" (doc 15 §4.2): completeness, o r, warning (release: error), device.
+/// EW-CORE-047 "Device not drawn or not connected" (doc 15 §4.2): completeness, o r, warning (release: error), device.
 pub const DEVICE_NOT_IN_SCHEMATIC: RuleMeta = RuleMeta {
     id: "EW-CORE-047",
     message: key!("rule-ew-core-047"),
@@ -87,7 +87,8 @@ pub const DEVICE_NOT_IN_SCHEMATIC: RuleMeta = RuleMeta {
 
 /// EW-CORE-047: a device with functions none of which has a representation on any page (FR-REV-007). A terminal or a
 /// strip is left out (terminal diagrams and strip segments show them, not a schematic symbol); a device without
-/// functions has nothing to draw (a cable has functions and counts, drawn as a graphic). A device with a part says
+/// functions has nothing to draw. A cable is judged by its cores alone (doc 08 §7.8): one that connects nothing
+/// (`cable_connects`) is reported, drawn or not, since the lists still count it. A device with a part says
 /// that the parts list still counts it (the G-PP run's phantom `-?G1`: a device left behind after its only
 /// representation was deleted). Target: the device; no discriminator.
 #[derive(Clone, Copy, Debug)]
@@ -108,11 +109,25 @@ impl Rule for DeviceNotInSchematic {
         if d.aspects.terminal.is_some() || d.aspects.strip.is_some() {
             return Vec::new();
         }
+        if d.aspects.cable.is_some() {
+            if ew_derive::cable_connects(q, device) {
+                return Vec::new();
+            }
+            let tag = full_tag(q, device, text!("word-cable"));
+            let finding = Finding::new(
+                &DEVICE_NOT_IN_SCHEMATIC,
+                [Target::new(Kind::Device, device)],
+                "",
+                tag.clone(),
+            )
+            .arg("form", "cable")
+            .arg("device", tag);
+            return vec![finding];
+        }
         let idx = q.idx();
         let functions: Vec<Id<Function>> = idx.functions_of_device(device).collect();
         // Doc 15 §4.2: a *schematic* representation. A panel-front view, a contact image or a strip segment is a
-        // derived or layout view and does not draw the device in the schematic. A graphic
-        // counts: a cable is drawn in the schematic as a graphic representation. A
+        // derived or layout view and does not draw the device in the schematic. A graphic counts. A
         // representation type of a newer format counts, so that a newer file raises no finding this release cannot
         // judge.
         let schematic = |r| {
@@ -134,6 +149,7 @@ impl Rule for DeviceNotInSchematic {
             "",
             tag.clone(),
         )
+        .arg("form", "device")
         .arg("device", tag)
         .arg("part", if d.parts.is_empty() { "no" } else { "yes" });
         // A valve on a valve terminal drawn as its positions: Draw its valves in the terminal.

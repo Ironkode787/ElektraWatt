@@ -4,7 +4,8 @@
 //! Delete and Cut on a page leave nothing behind unseen (doc 06 §3.4, §3.6): the wire drawn to a deleted or cut
 //! terminal goes with it, so no wire stays drawn on no page, and the toast says so. A delete's toast says the terminal
 //! stays in the project and its lists, and its Remove them from the project takes it out in one step; a cut's says
-//! what it took, and its paste brings back the wires between the cut terminals only.
+//! what it took, and its paste brings back the wires between the cut terminals only. A cable whose last core goes with
+//! a delete stays too, named by the toast and offered the same way (doc 08 §7.8).
 
 use crate::common;
 
@@ -186,4 +187,114 @@ fn a_cut_says_what_it_took_and_its_paste_keeps_the_wires_between_the_cut_termina
         1,
         "the wire between the cut terminals comes back"
     );
+}
+
+/// The EW-CORE-047 findings after Check project, each its row's texts.
+fn not_connected(s: &mut ShellModel) -> Vec<String> {
+    done(s, "messages.show", json!({"on": true}));
+    done(s, "messages.check", json!({}));
+    let t = s
+        .nav(NavKind::Messages)
+        .and_then(|n| n.table())
+        .expect("the Messages table");
+    t.nodes
+        .iter()
+        .filter(|n| n.role == NavRole::Finding && n.cells[1] == "EW-CORE-047")
+        .map(|n| format!("{} {}", n.label, n.cells.join(" ")))
+        .collect()
+}
+
+/// The finding of the cable -104W1 with none of its cores on a wire: without a page, its tag is -W1.
+const CONNECTS_NOTHING: &str = "-W1 connects nothing: no wire is on its cores, and the lists still count it. Put wires \
+                                on its cores, or delete it.";
+
+/// The sample's position switch -104B1 deleted: its two wires are all -104W1 connects, so the toast names the cable
+/// beside Undo and offers to remove it, the check names it while it is there, and Undo or the removal ends that.
+#[test]
+fn a_cable_left_connecting_nothing_is_named_and_offered_for_removal() {
+    let tmp = Tmp::new("delete-leaves-a-cable");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    let cables = rows(&mut s, NavKind::Cables, NavRole::Cable);
+    assert_eq!(not_connected(&mut s), [""; 0]);
+    done(&mut s, "select.set", json!({"refs": ["tag:-104B1"]}));
+    done(&mut s, "edit.delete_selection", json!({}));
+    let toast = s.toast().cloned().expect("the delete's toast");
+    assert_eq!(
+        toast.text,
+        "2 wires that ended at the deleted symbols were deleted with them. \
+         -104W1 (now -W1) connects nothing now; it stays in the project and its lists."
+    );
+    assert_eq!(toast.actions(), ["undo", "remove_undrawn"]);
+    assert_eq!(toast.label("remove_undrawn"), "Remove it from the project");
+    assert_eq!(
+        rows(&mut s, NavKind::Cables, NavRole::Cable),
+        cables,
+        "the lists keep it"
+    );
+    let found = not_connected(&mut s);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].contains(CONNECTS_NOTHING), "{found:?}");
+
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(not_connected(&mut s), [""; 0]);
+
+    done(&mut s, "select.set", json!({"refs": ["tag:-104B1"]}));
+    done(&mut s, "edit.delete_selection", json!({}));
+    let toast = s.toast().cloned().expect("the delete's toast");
+    done(
+        &mut s,
+        "notifications.run",
+        json!({"entry": toast.serial, "action": "remove_undrawn"}),
+    );
+    assert_eq!(rows(&mut s, NavKind::Cables, NavRole::Cable), cables - 1);
+    assert_eq!(not_connected(&mut s), [""; 0]);
+}
+
+/// The two cores of -104W1 deleted one after the other: with one still on a wire nothing is said of the cable, with the
+/// last it is named, though no symbol went.
+#[test]
+fn a_cable_is_named_when_its_last_core_is_deleted() {
+    let tmp = Tmp::new("delete-the-last-core");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    done(
+        &mut s,
+        "select.set",
+        json!({"refs": ["wire:-X1041:1/b -> -104B1:13"]}),
+    );
+    done(&mut s, "edit.delete_selection", json!({}));
+    assert!(
+        !common::toast(&s).contains("connects nothing"),
+        "{}",
+        common::toast(&s)
+    );
+    assert_eq!(not_connected(&mut s), [""; 0]);
+    done(
+        &mut s,
+        "select.set",
+        json!({"refs": ["wire:-104B1:14 -> -X1041:2/b"]}),
+    );
+    done(&mut s, "edit.delete_selection", json!({}));
+    let toast = s.toast().cloned().expect("the delete's toast");
+    assert_eq!(
+        toast.text,
+        "-104W1 (now -W1) connects nothing now; it stays in the project and its lists."
+    );
+    assert_eq!(toast.actions(), ["undo", "remove_undrawn"]);
+    assert_eq!(not_connected(&mut s).len(), 1);
+}
+
+/// Cut on the switch leaves the cable as Delete does: the check names it, the cut's toast does not, since its paste
+/// brings the wires back.
+#[test]
+fn a_cut_names_no_cable_and_the_check_does() {
+    let tmp = Tmp::new("cut-leaves-a-cable");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    done(&mut s, "select.set", json!({"refs": ["tag:-104B1"]}));
+    done(&mut s, "edit.cut", json!({}));
+    let toast = s.toast().cloned().expect("the cut's toast");
+    assert!(!toast.text.contains("connects nothing"), "{}", toast.text);
+    assert_eq!(toast.actions(), ["undo"]);
+    let found = not_connected(&mut s);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].contains(CONNECTS_NOTHING), "{found:?}");
 }

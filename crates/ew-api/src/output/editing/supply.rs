@@ -701,6 +701,15 @@ impl Session {
         }
     }
 
+    /// Whether the project's cable `cable` connects nothing (`ew_derive::cable_connects`, doc 08 §7.8); `false` for a
+    /// device that is no cable or is gone.
+    pub fn cable_connects_nothing(&self, cable: Uuid) -> bool {
+        let q = self.query();
+        let cable = Id::from_uuid(cable);
+        q.devices().get(cable).is_some_and(|d| d.aspects.cable.is_some())
+            && !ew_derive::cable_connects(&q, cable)
+    }
+
     /// Where the interruption point `point` (its function) comes from: its external reference's location by its code and the
     /// device there (`Supply`, `-X0`), each empty where the reference holds none; `None` for a point without one.
     pub fn supply_source(&self, point: Uuid) -> Option<(String, String)> {

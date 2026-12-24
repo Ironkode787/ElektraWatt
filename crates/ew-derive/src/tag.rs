@@ -24,8 +24,8 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_rds::{Aspect, Designation, RdsSyntax};
 use ew_schema::{
-    Conductor, ConnectionKind, Device, DeviceKind, FnRole, Function, Page, RepType, Representation,
-    TagScheme, TagSign,
+    Conductor, Connection, ConnectionKind, Device, DeviceKind, FnRole, Function, Page, RepType,
+    Representation, TagScheme, TagSign,
 };
 
 use crate::Q;
@@ -645,21 +645,34 @@ pub(crate) fn unknown_numbering_token(format: &str) -> Option<String> {
     None
 }
 
-/// The page of a cable's first connected core or bus line: of the connections that are a core of one of its
-/// conductors or a bus line it carries and lie on a page, the one of the smallest ID; `None` for a device that is no
-/// cable or has no such connection. A cable without a drawn definition line is placed through it, as
-/// `ew_commands::numbering::main_page` places it.
-pub fn cable_core_page(q: &Q, device: Id<Device>) -> Option<Id<Page>> {
-    q.devices().get(device)?.aspects.cable.as_ref()?;
-    let conductors: BTreeSet<Id<Conductor>> = q.idx().conductors_of_cable(device).collect();
-    q.connections()
-        .iter()
+/// The connections that the cable `cable` carries, each with its page: a core of one of its conductors, or a bus line
+/// that names it.
+fn cable_connections(q: &Q, cable: Id<Device>) -> Vec<(Id<Connection>, Option<Id<Page>>)> {
+    let conductors: BTreeSet<Id<Conductor>> = q.idx().conductors_of_cable(cable).collect();
+    (q.connections().iter())
         .filter(|(_, c)| match &c.kind {
             ConnectionKind::Core(k) => conductors.contains(k),
-            ConnectionKind::Bus(line) => line.cable == Some(device),
+            ConnectionKind::Bus(line) => line.cable == Some(cable),
             _ => false,
         })
-        .filter_map(|(id, c)| c.page.map(|p| (id, p)))
+        .map(|(id, c)| (id, c.page))
+        .collect()
+}
+
+/// Whether the cable `cable` connects anything (doc 08 §7.8): one of its cores is on a wire, or it carries a bus line.
+/// The lists hold a cable that connects nothing as any other; EW-CORE-047 and a delete's toast name it.
+pub fn cable_connects(q: &Q, cable: Id<Device>) -> bool {
+    !cable_connections(q, cable).is_empty()
+}
+
+/// The page of a cable's first connected core or bus line: of the connections it carries (as [`cable_connects`] asks)
+/// that lie on a page, the one of the smallest ID; `None` for a device that is no cable or has no such connection. A
+/// cable without a drawn definition line is placed through it, as `ew_commands::numbering::main_page` places it.
+pub fn cable_core_page(q: &Q, device: Id<Device>) -> Option<Id<Page>> {
+    q.devices().get(device)?.aspects.cable.as_ref()?;
+    cable_connections(q, device)
+        .into_iter()
+        .filter_map(|(id, page)| page.map(|p| (id, p)))
         .min()
         .map(|(_, p)| p)
 }

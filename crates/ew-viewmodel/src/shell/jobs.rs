@@ -682,9 +682,9 @@ impl Frame {
             .push(Note::new("edit", text).offering([self.undo_offer(), keep]));
     }
 
-    /// The `edit.delete` of the terminals `terminals` and of each strip that would keep none of its terminals and draws
-    /// nothing itself (a strip's segment), in one step.
-    pub(super) fn removal_command(&self, terminals: &[ew_api::output::Uuid]) -> Option<DeleteSelection> {
+    /// The `edit.delete` of the terminals and cables `left` and of each strip that would keep none of its terminals and
+    /// draws nothing itself (a strip's segment), in one step.
+    pub(super) fn removal_command(&self, left: &[ew_api::output::Uuid]) -> Option<DeleteSelection> {
         let session = self.project_session()?;
         let q = session.query();
         let idx = q.idx();
@@ -692,8 +692,8 @@ impl Frame {
             kind: KindName::Device,
             id: Id::from_uuid(id),
         };
-        let mut targets: Vec<TargetRef> = terminals.iter().map(|t| device(*t)).collect();
-        let strips: std::collections::BTreeSet<_> = terminals
+        let mut targets: Vec<TargetRef> = left.iter().map(|d| device(*d)).collect();
+        let strips: std::collections::BTreeSet<_> = left
             .iter()
             .filter_map(|t| {
                 q.devices()
@@ -705,9 +705,7 @@ impl Frame {
             })
             .collect();
         for strip in strips {
-            let emptied = idx
-                .terminals_of_strip(strip)
-                .all(|t| terminals.contains(&t.as_uuid()));
+            let emptied = idx.terminals_of_strip(strip).all(|t| left.contains(&t.as_uuid()));
             let drawn = idx
                 .functions_of_device(strip)
                 .any(|f| idx.reps_of_function(f).next().is_some());

@@ -363,6 +363,9 @@ pub enum ResultNote {
         /// The terminals left drawn nowhere: they stay in the project and its lists, and the toast offers to remove
         /// them.
         undrawn: Vec<EntityRef>,
+        /// The cables that connected something before the delete, each with its tag then: the toast names those that
+        /// connect nothing now, and offers to remove them as the terminals.
+        cables: Vec<(EntityRef, String)>,
     },
     /// A cut (Ctrl+X): how many symbols it took, whether all are terminals, the wires drawn to their pins that it
     /// removes with them (a paste brings back only the wires between the cut items), the page folio and the page's

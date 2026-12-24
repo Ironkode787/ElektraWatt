@@ -249,12 +249,15 @@ rule-ew-core-045 = { $device } uses { $need_no } NO, { $need_nc } NC, { $need_co
     .title = Auxiliary contacts exceed the part
     .hint = Remove contacts from the drawing, or choose a part with enough main and auxiliary contacts.
 
-rule-ew-core-047 = { $device } is not drawn on any page, so its tag shows ? where the page number belongs{ $part ->
-        [yes] , and the parts list still counts it
-       *[no] {""}
-    }. Draw it on a page, or delete it if it is not needed.
-    .title = Device not drawn
-    .hint = Open the message: the device's Properties open. Place it on a page from the Devices list (drag it onto the page), or delete it.
+rule-ew-core-047 = { $form ->
+        [cable] { $device } connects nothing: no wire is on its cores, and the lists still count it. Put wires on its cores, or delete it.
+       *[device] { $device } is not drawn on any page, so its tag shows ? where the page number belongs{ $part ->
+            [yes] , and the parts list still counts it
+           *[no] {""}
+        }. Draw it on a page, or delete it if it is not needed.
+    }
+    .title = Device not drawn or not connected
+    .hint = Open the message: the device's Properties open. Place it on a page from the Devices list (drag it onto the page), or delete it. For a cable, put its cores on wires (Draw ▸ Connect ▸ Connect cores…), or delete it.
 
 rule-ew-core-085 = { $device } names the variant { $variant }, which { $part } does not hold
     .title = Variant not in the part

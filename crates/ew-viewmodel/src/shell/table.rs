@@ -1865,6 +1865,7 @@ impl Whole {
                 id: Id::from_uuid(w.0),
             }))
             .collect();
+        let cables = self.cables_of(wires.iter().map(|w| w.0));
         let out = self.commit_from_host(&DeleteSelection { targets });
         if out == Outcome::Done && !wires.is_empty() {
             self.tools.result_note = Some(crate::tools::ResultNote::Deleted {
@@ -1873,6 +1874,7 @@ impl Whole {
                 others: wires,
                 unplaced: Vec::new(),
                 undrawn: Vec::new(),
+                cables,
             });
         }
         out

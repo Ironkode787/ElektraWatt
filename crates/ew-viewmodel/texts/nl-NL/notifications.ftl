@@ -201,6 +201,10 @@ toast-terminals-undrawn = { $p0 ->
         [one] 1 klem is nergens meer getekend; hij blijft in het project en in de lijsten
        *[other] { $p0 } klemmen zijn nergens meer getekend; ze blijven in het project en in de lijsten
     }.
+toast-cables-connect-nothing = { $p0 ->
+        [one] { $p1 } verbindt nu niets; hij blijft in het project en de lijsten
+       *[other] { $p1 } verbinden nu niets; ze blijven in het project en de lijsten
+    }.
 toast-devices-unplaced = { $p0 } hebben nu geen symbool op een pagina; ze blijven in de navigator Apparaten en de stuklijst.
 toast-devices-unplaced-no-part = { $p0 } hebben nu geen symbool op een pagina; ze blijven in de navigator Apparaten.
 toast-paste-ip-continues = Het geplakte onderbrekingspunt { $p0 } houdt zijn naam en zet daarom { $p0 } voort bij { $p1 }.

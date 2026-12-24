@@ -107,6 +107,47 @@ fn core047_reports_a_device_whose_functions_are_not_drawn() {
     assert_eq!(r[0].severity, Severity::Error, "release blocks");
 }
 
+/// EW-CORE-047 judges a cable by its cores alone (doc 08 §7.8): with no core on a wire it is reported, drawn or not, a
+/// warning and an error in release mode; with one core on a wire, or the bus line it carries, it is not.
+#[test]
+fn core047_reports_a_cable_that_connects_nothing() {
+    let with = |wire: Value| {
+        let mut fx = Fx::base();
+        fx.cable(0x6000, 1);
+        fx.push(json!({"$k": "conductor", "id": us(0x6001), "cable": us(0x6000), "core": "1"}));
+        fx.func(0x1001, P1);
+        fx.func(0x1002, P1);
+        fx.conn(0x2001, P1, cp(0x1001), cp(0x1002), &wire);
+        fx.build()
+    };
+    let loose = with(json!({}));
+    let f = findings_of(&loose, "EW-CORE-047");
+    assert_eq!(f.len(), 1, "{f:#?}");
+    assert_eq!(f[0].severity, Severity::Warning);
+    assert_eq!(targets(&f[0]), [(Kind::Device, uid(0x6000))]);
+    assert!(
+        f[0].message().ends_with(
+            "W1 connects nothing: no wire is on its cores, and the lists still count it. Put wires on its cores, or \
+             delete it."
+        ),
+        "{}",
+        f[0].message()
+    );
+    assert!(dutch(&loose, "EW-CORE-047")[0].contains("W1 verbindt niets: op zijn aders zit geen draad"));
+    let release = release_findings_of(&loose, "EW-CORE-047");
+    assert_eq!(
+        release.iter().map(|f| f.severity).collect::<Vec<_>>(),
+        [Severity::Error]
+    );
+    for wire in [
+        json!({"kind": {"core": us(0x6001)}}),
+        json!({"kind": {"bus": {"cable": us(0x6000)}}}),
+    ] {
+        let f = findings_of(&with(wire.clone()), "EW-CORE-047");
+        assert!(f.is_empty(), "{wire}: {f:#?}");
+    }
+}
+
 /// EW-CORE-047 asks for a schematic representation; a device drawn only on a panel
 /// front is reported, one drawn in a multi-line schematic is not.
 #[test]

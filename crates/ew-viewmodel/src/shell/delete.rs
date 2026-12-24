@@ -41,21 +41,23 @@ fn wires_at(t: &PageTables, reps: &[EntityRef], drawn: &crate::tools::Selection)
 }
 
 /// The result note of a delete of the representations `reps`: the names of the interruption points among them, in
-/// page-table order, the wires `wires` it takes with them, `unplaced`, the devices it leaves without a symbol, and
-/// `undrawn`, the terminals it leaves drawn nowhere; `None` when none applies.
+/// page-table order, the wires `wires` it takes with them, `unplaced`, the devices it leaves without a symbol,
+/// `undrawn`, the terminals it leaves drawn nowhere, and `cables`, those it may leave connecting nothing; `None` when none
+/// applies.
 fn delete_note(
     reps: &[EntityRef],
     t: &PageTables,
     wires: Vec<EntityRef>,
     unplaced: Vec<(EntityRef, String, bool)>,
     undrawn: Vec<EntityRef>,
+    cables: Vec<(EntityRef, String)>,
 ) -> Option<ResultNote> {
     let ips: Vec<&ew_api::output::TableRep> = t
         .reps
         .iter()
         .filter(|r| r.ip.is_some() && reps.contains(&EntityRef(r.id)))
         .collect();
-    if ips.is_empty() && unplaced.is_empty() && wires.is_empty() && undrawn.is_empty() {
+    if ips.is_empty() && unplaced.is_empty() && wires.is_empty() && undrawn.is_empty() && cables.is_empty() {
         return None;
     }
     // An interruption point's wires are its own sentence; the others are counted apart.
@@ -79,6 +81,7 @@ fn delete_note(
         others,
         unplaced,
         undrawn,
+        cables,
     })
 }
 
@@ -241,7 +244,8 @@ impl Whole {
         } else {
             let unplaced = self.devices_kept_unplaced(&reps, &unused);
             let undrawn = self.terminals_left_undrawn(&reps);
-            delete_note(&reps, &page.tables, wires, unplaced, undrawn)
+            let cables = self.cables_of(page.tables.connections.iter().map(|c| c.id));
+            delete_note(&reps, &page.tables, wires, unplaced, undrawn, cables)
         };
         let unmounted = self.sensors_unmounted(&page.tables, &reps, &unused);
         let out = self.commit_from_host(&cmd);
@@ -423,6 +427,19 @@ impl Frame {
                     .all(|f| idx.reps_of_function(f).all(|r| gone.contains(&r)))
             })
             .map(|d| EntityRef(d.as_uuid()))
+            .collect()
+    }
+
+    /// The cables that the connections `connections` are cores or bus lines of, in ID order, each with its tag: those a
+    /// delete of some of them may leave connecting nothing (doc 08 §7.8).
+    pub(super) fn cables_of(&self, connections: impl Iterator<Item = Uuid>) -> Vec<(EntityRef, String)> {
+        let Some(session) = self.project_session() else {
+            return Vec::new();
+        };
+        let cables: std::collections::BTreeSet<Uuid> =
+            connections.filter_map(|c| session.connection_cable(c)).collect();
+        (cables.into_iter())
+            .filter_map(|c| Some((EntityRef(c), session.device_tag(c)?)))
             .collect()
     }
 

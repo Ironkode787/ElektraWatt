@@ -319,7 +319,7 @@ pub use supply::{
     is_return, is_return_output, is_supply_mark, name_of_conductor, output_at, supply_marks, supply_origin,
 };
 pub use tag::{
-    DeviceTag, DisplayedTag, FormatIssue, MainFunction, MainRep, MainRepRows, Tag, TagSource,
+    DeviceTag, DisplayedTag, FormatIssue, MainFunction, MainRep, MainRepRows, Tag, TagSource, cable_connects,
     cable_core_page, format_issue, level_short_tag, main_rep_with, numbering_format, part_levels, rep_level,
     rule_product, short_tag, tag_against,
 };
