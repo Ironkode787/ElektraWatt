@@ -538,6 +538,36 @@ fn a_stored_way_holds_until_what_it_was_laid_from_changes() {
     assert!(matches!(status(&q, W2), RouteStatus::Holds { .. }));
 }
 
+/// A duct that goes there and back, its bend 100 mm further: a wire that leaves it on the way back lies 200 mm longer in
+/// it, though each pin is as far from the duct as it was, so its stored way holds no more.
+#[test]
+fn a_way_past_a_bend_that_went_further_is_stale() {
+    let there_and_back = |fx: &mut Fx, bend: i64| {
+        let path = [(0, 440), (bend, 440), (bend, 400), (0, 400)].map(|(x, y)| [mm(x), mm(y)]);
+        fx.record(D1)["path"] = json!(path);
+    };
+    let run = |fx: &Fx| match status(&Q::new(&fx.build()), W1) {
+        RouteStatus::Holds { run, .. } => Some(run),
+        _ => None,
+    };
+    let mut fx = cabinet(false);
+    there_and_back(&mut fx, 300);
+    let mut now = routed(fx.clone());
+    let was = run(&now).expect("a way that holds");
+    there_and_back(&mut now, 400);
+    let why = match status(&Q::new(&now.build()), W1) {
+        RouteStatus::Stale { why, .. } => Some(why),
+        _ => None,
+    };
+    assert_eq!(why, Some(StaleWhy::DuctChanged(id(D1))));
+    there_and_back(&mut fx, 400);
+    assert_eq!(run(&routed(fx)), Some(Nm(was.0 + mm(200))));
+    // A duct cut short of a pin it was laid to holds its way no more either.
+    let mut short = routed(cabinet(false));
+    short.record(D1)["path"] = json!([[mm(120), mm(440)], [mm(500), mm(440)]]);
+    assert_eq!(run(&short), None);
+}
+
 /// A typed length wins and is not rounded; a routed one is the run with the reserve at both ends rounded up once to
 /// the cut increment; a stale way keeps its length; a change of the reserve changes it at once.
 #[test]

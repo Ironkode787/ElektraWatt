@@ -533,15 +533,16 @@ fn crosses(r: Rect, a: (i128, i128), b: (i128, i128)) -> bool {
 // ---------------------------------------------------------------------------------------------------------
 // The run of a way
 
-/// The perpendicular distance from `at` to the centreline of the segment of `duct` that holds `pos`.
-fn hop(duct: &DuctLine, pos: i128, at: Pt2) -> Option<i128> {
-    let (seg, _) = duct.at(pos)?;
-    let (a, b) = (duct.path[seg], duct.path[seg + 1]);
+/// Where the pin `at` stands straight across from the segment of `duct` that holds `pos` (either one at a bend): the
+/// position there and the distance to it; `None` where it does not any more.
+fn hop(duct: &DuctLine, pos: i128, at: Pt2) -> Option<(i128, i128)> {
     let (x, y) = (i128::from(at.x.0), i128::from(at.y.0));
-    Some(if a.1 == b.1 {
-        (y - a.1).abs()
-    } else {
-        (x - a.0).abs()
+    duct.path.windows(2).enumerate().find_map(|(seg, w)| {
+        let (a, b) = (w[0], w[1]);
+        let start = duct.start_of(seg);
+        let foot = if a.1 == b.1 { (x, a.1) } else { (a.0, y) };
+        let holds = (start..=start + l1(a, b)).contains(&pos) && l1(a, foot) + l1(foot, b) == l1(a, b);
+        holds.then(|| (duct.pos_on(seg, foot), l1(foot, (x, y))))
     })
 }
 
@@ -577,22 +578,31 @@ pub fn measure(q: &Q, ends: &[RouteEnd; 2], way: &[WayStep]) -> Result<Nm, Stale
         let changed = |c: Id<Carrier>| StaleWhy::DuctChanged(c);
         let (first, f) = &lines[0];
         let (last, l) = &lines[lines.len() - 1];
-        // An end the way crosses a door's hinge to takes the rest into the door from where the way leaves its duct.
+        // Where an end meets its duct now, and the rest to it: a pin where it lies at the duct (its stored position runs
+        // from the duct's start, which a bend before it takes elsewhere); an end the way crosses a door's hinge to takes
+        // the rest into the door from where the way leaves its duct.
         let end = |e: &RouteEnd, line: &DuctLine, s: &DuctStretch, pos: Nm, door: bool| {
             let pos = i128::from(pos.0);
             let rest = if door {
                 let plate = q.table::<Carrier>().get(s.carrier).map(|c| c.surface);
-                line.at(pos).and_then(|(_, p)| door_rest(q, plate?, p, e))
+                line.at(pos)
+                    .and_then(|(_, p)| Some((pos, door_rest(q, plate?, p, e)?)))
             } else {
-                hop(line, pos, e.at).map(|h| h + climb(e, line))
+                hop(line, pos, e.at).map(|(pos, h)| (pos, h + climb(e, line)))
             };
             rest.ok_or(changed(s.carrier))
         };
         let door = |step: Option<&WayStep>| matches!(step, Some(WayStep::Door(_)));
-        let mut run = end(e0, first, f, f.from, door(way.first()))?;
-        run += end(e1, last, l, l.to, door(way.last()))?;
+        let (start, into) = end(e0, first, f, f.from, door(way.first()))?;
+        let (finish, out) = end(e1, last, l, l.to, door(way.last()))?;
+        let mut run = into + out;
         for (k, (line, s)) in lines.iter().enumerate() {
-            let (from, to) = (i128::from(s.from.0), i128::from(s.to.0));
+            let from = if k == 0 { start } else { i128::from(s.from.0) };
+            let to = if k + 1 == lines.len() {
+                finish
+            } else {
+                i128::from(s.to.0)
+            };
             let (_, pf) = line.at(from).ok_or(changed(s.carrier))?;
             line.at(to).ok_or(changed(s.carrier))?;
             run += (to - from).abs();

@@ -295,7 +295,8 @@ what changes in the cabinet afterwards changes no length until he routes again. 
 loop and the fill are never stored.
 
 **When a way no longer holds.** A way holds while what it was laid from is as it was: its ends are the pins as they
-are now, and its run, measured again along its stored steps over the ducts as they are now, is the run it stored.
+are now, and its run, measured again along its stored steps over the ducts as they are now, from where each pin stands
+across from its duct, is the run it stored.
 These are the inputs it read, kept as they were and compared as they are, in place of an input hash (ADR-0003,
 amendment 4). It no longer holds (it is **stale**) when:
 
@@ -303,7 +304,7 @@ amendment 4). It no longer holds (it is **stale**) when:
   another part ("-X1031 moved");
 - the wire now lands on another pin at an end ("its end moved from -102Q1:2 to -102Q1:4");
 - an end's device is no longer placed;
-- a duct on its way moved, changed its height, no longer reaches a stretch of the way, or is gone ("duct 1
+- a duct on its way moved, changed its height, no longer reaches a stretch or a pin of the way, or is gone ("duct 1
   changed"). A duct only made wider keeps its ways: the way runs along its centreline, so its run is the same, and
   the fill follows the new width at once.
 
