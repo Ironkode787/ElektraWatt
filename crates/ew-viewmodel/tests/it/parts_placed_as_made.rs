@@ -188,16 +188,29 @@ fn as_made(m: &Made, drawn: &[String]) -> bool {
     pins == drawn
 }
 
-/// One way of placing part `number` at grid point `k` of the page on show: its actions, the last a click there (with
+/// One way of placing part `number` (with the Place tool its piece `piece`, where one is named) at grid point `k` of the page on show: its actions, the last a click there (with
 /// Alt for a terminal, which starts a strip of its own there).
-fn place(s: &mut ShellModel, way: &str, number: &str, k: (i64, i64), alt: bool) -> Result<(), String> {
+fn place(
+    s: &mut ShellModel,
+    way: &str,
+    number: &str,
+    piece: Option<usize>,
+    k: (i64, i64),
+    alt: bool,
+) -> Result<(), String> {
     let steps: Vec<(&str, Value)> = match way {
         "the Device browser" => vec![
             ("tool.place_part", json!({})),
             ("picker.filter", json!({"text": number})),
             ("picker.choose", json!({})),
         ],
-        "the Place tool" => vec![("tool.place", json!({})), ("place.pick", json!({"part": number}))],
+        "the Place tool" => {
+            let mut pick = json!({"part": number});
+            if let Some(n) = piece {
+                pick["template"] = json!(n);
+            }
+            vec![("tool.place", json!({})), ("place.pick", pick)]
+        }
         "Terminal…" => vec![("tool.place_terminal", json!({"part": number, "count": "1"}))],
         _ => {
             let out = s.dispatch("edit.copy", &json!({}));
@@ -324,7 +337,7 @@ fn every_kind_of_part_is_placed_as_it_was_made() {
             // The second way clicks near the drawing area's right edge: a box there moves inside it with every pin.
             let x = if i == 1 { 90 } else { 10 };
             let k = (x, 8 + 16 * i64::try_from(i).unwrap_or(0));
-            if let Err(why) = place(&mut s, way, &number, k, m.levels > 0) {
+            if let Err(why) = place(&mut s, way, &number, None, k, m.levels > 0) {
                 found.push(format!("{number} ({}) by {way} on {page}: {why}", start.name));
                 continue;
             }
@@ -360,180 +373,647 @@ fn every_kind_of_part_is_placed_as_it_was_made() {
     );
 }
 
-/// What a maker's file says of a part drawn as `pieces` (each its function and its pins) with the pins `pins`: `form`
-/// 0 each piece by its function, 1 with the maker's own numbers for its pins, 2 the pieces that have no pin and each
-/// other pin as a device connection (as a sensor's wires come), 3 a function no table knows with every pin. The rows
-/// of the test's own function table number the functions as `functions` lists them.
-fn file_of(form: usize, pieces: &[(String, Vec<String>)], pins: &[String], functions: &[String]) -> String {
+/// The edits a person makes of a card's part: as made (every piece that takes a pin names its pins; a box, a device
+/// and a door get pins, so that none begins empty), then one thing more.
+const EDITS: [&str; 6] = [
+    "as made",
+    "a piece added",
+    "a piece taken out",
+    "pins renamed",
+    "a symbol chosen",
+    "a piece left unnamed",
+];
+
+/// The shapes a maker's file has beside a part.
+const SHAPES: [&str; 7] = [
+    "the same pieces",
+    "a piece fewer",
+    "a piece more",
+    "a function twice",
+    "other names, as many",
+    "other names, not as many",
+    "no names",
+];
+
+/// A part of the walk as a person made it.
+struct Walked {
+    number: String,
+    start: &'static str,
+    /// Its pieces: each function with the names a file gives its pins.
+    pieces: Vec<(String, Vec<String>)>,
+    /// Its pins of no piece (a box's).
+    pins: Vec<String>,
+    fluid: bool,
+    levels: bool,
+    drawn: bool,
+}
+
+/// The sheet of start `start` with edit `edit`, and what a file says of it; `None` where the card has nothing to edit so.
+fn walked(
+    mine: &ew_api::Session,
+    start: &'static ew_api::parts::Start,
+    edit: &str,
+    number: &str,
+) -> Option<(ew_api::PartSheet, Walked)> {
+    let mut d = mine.start_sheet(start).expect(start.name);
+    let set = |d: &mut ew_api::PartSheet, field: &str, value: &str| {
+        (mine.set_draft_field(d, field, value)).unwrap_or_else(|e| panic!("{number} {field}: {e:?}"));
+    };
+    for (field, value) in [("manufacturer", "Walk"), ("part_number", number)] {
+        set(&mut d, field, value);
+    }
+    let fluid = ew_api::part_fields::Has::Fluid.holds(d.read(), &d.fndefs);
+    let pieces = d.drawn_as_pieces();
+    let added = if fluid { "ew.fn.check-valve" } else { "ew.fn.contact-no" };
+    let add = |d: &mut ew_api::PartSheet, pins: &str| {
+        d.add_piece();
+        let i = d.pieces.len() - 1;
+        set(d, &format!("pieces[{i}].what"), added);
+        set(d, &format!("pieces[{i}].pins"), pins);
+    };
+    // A card has the pins of its channels and its supply.
+    if d.pins_from() == Some(ew_api::part_box::PinsFrom::Channels) {
+        for (field, value) in [("plc.l_plus", "L+"), ("plc.m", "M"), ("plc.kind", "di"), ("plc.count", "4")] {
+            if !(d.plc.role == "station" && (field == "plc.kind" || field == "plc.count")) {
+                set(&mut d, field, value);
+            }
+        }
+    }
+    if d.pieces.is_empty() && d.pins_from().is_none() && d.places_pins() && !d.drawn_as_levels() {
+        for name in ["L+", "M", "PE"] {
+            d.add_pin(Some(name));
+        }
+    }
+    match edit {
+        "as made" | "pins renamed" => {}
+        "a piece added" if pieces => add(&mut d, "C1, C2"),
+        "a piece taken out" if d.pieces.len() > 1 => {
+            d.remove_piece(d.pieces.len() - 1);
+        }
+        "a symbol chosen" if !d.pieces.is_empty() => {
+            let symbols = mine.piece_symbols(&d.pieces[0].what, "en");
+            let (symbol, _) = symbols.into_iter().find(|(s, _)| !s.is_empty())?;
+            set(&mut d, "pieces[0].symbol", &symbol);
+        }
+        "a piece left unnamed" if pieces && !d.pieces.is_empty() => add(&mut d, "C1, C2"),
+        _ => return None,
+    }
+    let renamed = edit == "pins renamed";
+    for i in 0..d.pieces.len() {
+        let names = d.piece_standards(i);
+        let unnamed = edit == "a piece left unnamed" && i == 0;
+        if names.is_empty() || unnamed || !d.pieces[i].pins.iter().all(String::is_empty) {
+            continue;
+        }
+        let names: Vec<String> = (0..names.len())
+            .map(|k| if renamed { format!("P{i}{k}") } else { names[k].clone() })
+            .collect();
+        set(&mut d, &format!("pieces[{i}].pins"), &names.join(", "));
+    }
+    if renamed && d.pieces.is_empty() && !d.pins.is_empty() && d.pins_from().is_none() {
+        for idx in d.pins.iter().map(|p| p.idx).collect::<Vec<_>>() {
+            d.set_pin(idx, Some(&format!("R{idx}")), None).expect("a name");
+        }
+    } else if renamed && d.pieces.is_empty() {
+        return None;
+    }
+    let of = |i: usize| -> Vec<String> {
+        let named: Vec<String> = d.pieces[i].named().map(str::to_owned).collect();
+        if named.is_empty() { d.piece_standards(i) } else { named }
+    };
+    let walked = Walked {
+        number: number.to_owned(),
+        start: start.name,
+        pieces: (d.pieces.iter().enumerate())
+            .map(|(i, p)| (p.what.clone(), of(i)))
+            .collect(),
+        pins: d.pins.iter().map(|p| p.name.clone()).collect(),
+        fluid,
+        levels: d.drawn_as_levels(),
+        drawn: ew_api::part_fields::Has::Drawn.holds(d.read(), &d.fndefs) && d.plc.role != "station",
+    };
+    Some((d, walked))
+}
+
+/// What a maker's file of shape `shape` says of part `w`; the rows of the test's own function table number the
+/// functions as `functions` lists them.
+fn shaped(shape: &str, w: &Walked, functions: &[String]) -> String {
+    let code = |key: &str| {
+        let n = functions.iter().position(|f| f == key).expect("a row of the table");
+        format!("7000.1.{}", n + 1)
+    };
     let template = |pins: &[String], code: &str| {
         let named = pins.join("&#10;");
         format!(r#"<functiontemplate connectionDesignation="{named}" functiondefinition="{code}"/>"#)
     };
-    let code = |key: &String| {
-        let n = functions
-            .iter()
-            .position(|f| f == key)
-            .expect("a row of the table");
-        format!("7000.1.{}", n + 1)
-    };
-    let mut number = 0;
-    let mut numbered = |pins: &[String]| -> Vec<String> {
-        (pins.iter().map(|_| {
-            number += 1;
-            number.to_string()
-        }))
-        .collect()
-    };
-    match form {
-        0 => (pieces.iter().map(|(key, pins)| template(pins, &code(key)))).collect(),
-        1 => (pieces
-            .iter()
-            .map(|(key, pins)| template(&numbered(pins), &code(key))))
-        .collect(),
-        2 => {
-            let marks = pieces.iter().filter(|(_, pins)| pins.is_empty());
-            let marks = marks.map(|(key, _)| template(&[], &code(key)));
-            marks
-                .chain(pins.iter().map(|p| template(std::slice::from_ref(p), "1302.1.1")))
-                .collect()
-        }
-        _ => template(pins, "9999.9.9"),
+    let mut pieces: Vec<(String, Vec<String>)> =
+        (w.pieces.iter()).map(|(key, pins)| (code(key), pins.clone())).collect();
+    // A part that is a box: a function no table knows, with every pin.
+    if pieces.is_empty() && !w.pins.is_empty() {
+        pieces.push(("9999.9.9".to_owned(), w.pins.clone()));
     }
+    let with_pins = pieces.iter().rposition(|(_, pins)| !pins.is_empty());
+    let mut number = 0;
+    match shape {
+        "a piece fewer" => {
+            if let Some(n) = with_pins {
+                pieces.remove(n);
+            }
+        }
+        "a piece more" => pieces.push((code("ew.fn.lamp"), vec!["Z1".into(), "Z2".into()])),
+        "a function twice" => {
+            if let Some(n) = with_pins {
+                let (key, pins) = pieces[n].clone();
+                pieces.push((key, pins.iter().map(|p| format!("{p}b")).collect()));
+            }
+        }
+        "other names, as many" | "other names, not as many" => {
+            for (_, pins) in pieces.iter_mut().filter(|(_, p)| !p.is_empty()) {
+                let n = pins.len() + usize::from(shape.contains("not as many"));
+                *pins = (0..n)
+                    .map(|_| {
+                        number += 1;
+                        format!("N{number}")
+                    })
+                    .collect();
+            }
+        }
+        "no names" => pieces.iter_mut().for_each(|(_, pins)| pins.clear()),
+        _ => {}
+    }
+    let said: String = pieces.iter().map(|(code, pins)| template(pins, code)).collect();
+    format!(
+        r#"<part P_ARTICLE_PARTNR="{}" P_ARTICLE_MANUFACTURER="Walk" P_ARTICLE_DESCR1="As the maker has it">{said}</part>"#,
+        w.number
+    )
 }
 
-/// Doc 14 §5.2.1 rule 12, for every start: a part saved as its card begins it, with a maker and a number alone, and
-/// then read from its maker's file, however much of its pieces the file knows ([`file_of`]), is what it was: What
-/// changes names no piece, and every page it is placed on draws the pins of its twin that no file was read for.
-#[test]
-fn a_part_as_its_card_begins_it_is_drawn_the_same_after_its_maker_s_file() {
-    const FORMS: usize = 4;
-    let tmp = Tmp::new("parts-placed-after-file");
-    let imports = tmp.0.join("config").join("imports");
-    let mut functions: Vec<String> = (ew_api::parts::STARTS.iter())
-        .flat_map(|x| x.first.iter().map(|k| (*k).to_owned()))
-        .collect();
-    functions.sort();
-    functions.dedup();
-    let rows: Vec<String> = (functions.iter().enumerate())
-        .map(|(n, f)| {
-            format!(
-                "[[map]]\ncategory = \"7000\"\ngroup = \"1\"\nid = \"{}\"\nfndef = \"{f}\"\n",
-                n + 1
-            )
-        })
-        .collect();
-    std::fs::create_dir_all(&imports).unwrap();
-    std::fs::write(imports.join("fndef-map.toml"), rows.join("\n")).unwrap();
-    // Each start's part once per form and once more, its twin.
+/// The walk's parts by number, each in its JSON form.
+type Parts = std::collections::BTreeMap<String, Value>;
+
+/// Each thing attached: the connection and its side, then the part's number, the piece of it, the pin (none: a point of
+/// its function) and the index an endpoint names.
+type Attached = std::collections::BTreeMap<(String, bool), (String, usize, Option<u16>, u16)>;
+
+/// The walk's part copies of the project in `dir`, and what is attached to them.
+fn in_project(dir: &std::path::Path) -> (Parts, Attached) {
+    let (session, _) = ew_api::Session::open_read_only(dir, "test").expect("the project");
+    let q = session.query();
+    let mut parts = Parts::new();
+    let mut used = std::collections::BTreeMap::new();
+    for (_, c) in q.parts().iter().filter(|(_, c)| c.item.part_number.as_str().starts_with("WALK-")) {
+        let number = c.item.part_number.to_string();
+        for u in ew_api::part_store::used_pins(&q, c) {
+            let piece = u.piece.unwrap_or(usize::MAX);
+            used.insert((u.function, u.end), (number.clone(), piece, u.pin, u.end));
+        }
+        parts.insert(number, serde_json::to_value(&c.item).unwrap());
+    }
+    let mut attached = Attached::new();
+    for (id, c) in q.connections().iter() {
+        for (e, first) in [(&c.a, true), (&c.b, false)] {
+            let end = serde_json::to_value(e).unwrap();
+            let at = (used.iter()).find(|((f, idx), _)| end == json!({"cp": [f.to_string(), idx]}));
+            let at = at.unwrap_or_else(|| panic!("connection {id} ends at no pin: {end}"));
+            attached.insert((id.to_string(), first), at.1.clone());
+        }
+    }
+    (parts, attached)
+}
+
+/// The walk's parts in My parts of `tmp`.
+fn in_my_parts(tmp: &std::path::Path) -> Parts {
+    let tiers = LibraryTiers::under(&tmp.join("data"), &tmp.join("cache"), Vec::new(), Vec::new());
+    let options = ew_api::SessionOptions {
+        libraries: Some(tiers),
+        ..Default::default()
+    };
+    (ew_api::Session::libraries_only(options, None).library_parts().iter())
+        .filter(|c| c.item.part_number.as_str().starts_with("WALK-"))
+        .map(|c| (c.item.part_number.to_string(), serde_json::to_value(&c.item).unwrap()))
+        .collect()
+}
+
+fn list<'a>(part: &'a Value, member: &str) -> &'a [Value] {
+    part[member].as_array().map_or(&[], Vec::as_slice)
+}
+
+/// Rules 5 and 9: what of the person's part `was` is not in `is`, laid from a file: each piece in its place with its
+/// function, its symbol, its tick and its pins, each pin at its index with its name and what is typed on it. A box may
+/// have more pins; a piece without names may have them.
+fn kept(was: &Value, is: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    let now = list(is, "function_template");
+    for (k, a) in list(was, "function_template").iter().enumerate() {
+        let Some(b) = now.get(k) else {
+            out.push(format!("piece {k} went"));
+            continue;
+        };
+        for m in ["fndef", "symbol", "main"] {
+            if a[m] != b[m] {
+                out.push(format!("piece {k}: {m} {} is {}", a[m], b[m]));
+            }
+        }
+        let (a, b) = (list(a, "cps"), list(b, "cps"));
+        if !b.starts_with(a) {
+            out.push(format!("piece {k}: its pins {a:?} are {b:?}"));
+        }
+    }
+    for a in list(was, "cp_pattern") {
+        let b = list(is, "cp_pattern").iter().find(|c| c["idx"] == a["idx"]);
+        let Some(b) = b else {
+            out.push(format!("pin {} went", a["designation"]));
+            continue;
+        };
+        for (m, v) in a.as_object().into_iter().flatten() {
+            if b[m] != *v {
+                out.push(format!("pin {}: {m} {v} is {}", a["designation"], b[m]));
+            }
+        }
+    }
+    out
+}
+
+/// Rule 11: what the parts `was` and `is` differ in that `lines` do not say, and what they say that is no difference.
+fn unsaid(was: &Value, is: &Value, lines: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    let count = |words: &str| lines.iter().filter(|l| l.contains(words)).count();
+    let (a, b) = (list(was, "function_template"), list(is, "function_template"));
+    if count(" comes in") - count(" comes in and waits") != b.len().saturating_sub(a.len()) {
+        out.push(format!("{} pieces came in: {lines:?}", b.len().saturating_sub(a.len())));
+    }
+    let names = |p: &Value| -> Vec<String> {
+        (list(p, "cp_pattern").iter())
+            .map(|c| c["designation"].as_str().unwrap_or_default().to_owned())
+            .collect()
+    };
+    for name in names(is).iter().filter(|n| !names(was).contains(n)) {
+        if count(name) == 0 {
+            out.push(format!("pin {name} came in unsaid: {lines:?}"));
+        }
+    }
+    // A box that lists no pin has every pin of the part.
+    let every = |p: &Value| list(p, "cps").is_empty() && was["cp_pattern"] != is["cp_pattern"] && b.len() == 1;
+    let named = (a.iter().zip(b)).filter(|(a, b)| list(a, "cps") != list(b, "cps") || every(a)).count();
+    let said = count("take their names from the file") + count("now has the pins");
+    if named != said {
+        out.push(format!("{named} pieces have other pins, {said} said: {lines:?}"));
+    }
+    if a == b && was["cp_pattern"] == is["cp_pattern"] && !lines.is_empty() {
+        out.push(format!("said without a difference: {lines:?}"));
+    }
+    out
+}
+
+/// Rule 8: what is attached no more where it was: `was` in the parts `held`, `is` in the parts `laid`, whose pieces have
+/// the same functions unless a person changed them (`functions`).
+fn moved(was: &Attached, is: &Attached, (held, laid): (&Parts, &Parts), functions: bool) -> Vec<String> {
+    let mut out = Vec::new();
+    if was.len() != is.len() {
+        out.push(format!("{} ends were attached, {} are", was.len(), is.len()));
+    }
+    for (key, (number, piece, pin, end)) in was {
+        let Some((n, p, now, _)) = is.get(key) else {
+            continue;
+        };
+        let same = match pin {
+            Some(i) => now.as_ref() == Some(i),
+            // A point of its function: the pin named there.
+            None => now.is_none_or(|i| {
+                let entry = &laid[number]["function_template"][*p];
+                let points = &held[number]["function_template"][*piece];
+                (!functions || points["fndef"] == entry["fndef"]) && list(entry, "cps").contains(&json!(i))
+            }),
+        };
+        let of = |parts: &Parts, k: usize| parts[number]["function_template"][k]["fndef"].clone();
+        if n != number || !same || functions && *piece != usize::MAX && of(held, *piece) != of(laid, *p) {
+            out.push(format!("{number}: piece {piece} pin {pin:?} ({end}) is piece {p} pin {now:?}"));
+        }
+    }
+    out
+}
+
+/// What a copy of the walk's project works on: the shell, its project and the folder of its libraries.
+fn copy_of(base: &Tmp, name: &str) -> (Tmp, ShellModel, std::path::PathBuf) {
+    let tmp = Tmp::new(name);
+    for dir in ["p.ew", "data", "config"] {
+        crate::common::copy_dir(&base.0.join(dir), &tmp.0.join(dir));
+    }
+    let mine = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
+    let mut s = ShellModel::new(Mode::Gui, tmp.config().with_libraries(Some(mine)));
+    let dir = tmp.0.join("p.ew");
+    done(&mut s, "file.open", json!({"dir": dir.to_string_lossy()}));
+    assert!(s.dialog().is_none(), "{:?}", s.dialog());
+    (tmp, s, dir)
+}
+
+/// The walk's project: every start with every edit made in My parts, placed on its page, and every second connection
+/// point on the pages attached; with the parts and the test's function table.
+fn walk_project(tmp: &Tmp) -> (Vec<Walked>, Vec<String>) {
     let tiers = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
     let options = ew_api::SessionOptions {
         libraries: Some(tiers),
         ..Default::default()
     };
     let mut mine = ew_api::Session::libraries_only(options, None);
-    let mut file = String::new();
-    let mut sheets: Vec<ew_api::PartSheet> = Vec::new();
+    let mut parts = Vec::new();
     for (n, start) in ew_api::parts::STARTS.iter().enumerate() {
-        for form in 0..=FORMS {
-            let number = format!("FILE-{n}-{form}");
-            let mut d = mine.start_sheet(start).expect(start.name);
-            for (field, value) in [("manufacturer", "Walk"), ("part_number", &number)] {
-                mine.set_draft_field(&mut d, field, value).unwrap();
+        for (e, edit) in EDITS.iter().enumerate() {
+            let number = format!("WALK-{n:02}-{e}");
+            if let Some((sheet, w)) = walked(&mine, start, edit, &number) {
+                mine.new_part_in_my_parts(&sheet)
+                    .unwrap_or_else(|e| panic!("{number} ({}, {edit}): {e:?}", start.name));
+                parts.push(w);
             }
-            if form < FORMS {
-                let pieces: Vec<(String, Vec<String>)> = (d.pieces.iter().enumerate())
-                    .map(|(i, p)| (p.what.clone(), d.piece_standards(i)))
-                    .collect();
-                let mut pins: Vec<String> = d.pins.iter().map(|p| p.name.clone()).collect();
-                pins.extend(pieces.iter().flat_map(|(_, p)| p.iter().cloned()));
-                let said = file_of(form, &pieces, &pins, &functions);
-                file += &format!(
-                    r#"<part P_ARTICLE_PARTNR="{number}" P_ARTICLE_MANUFACTURER="Walk" P_ARTICLE_DESCR1="As the maker has it">{said}</part>"#
-                );
-            }
-            mine.new_part_in_my_parts(&d).expect(start.name);
-            sheets.push(d);
         }
     }
     drop(mine);
-    let mut s = project(&tmp);
-    let path = tmp.0.join("walk.xml");
-    std::fs::write(&path, format!("<partsmanagement>{file}</partsmanagement>")).unwrap();
-    done(&mut s, "parts.import", json!({"path": path.to_string_lossy()}));
-    s.wait_jobs();
-    let set = s.import_set().and_then(|i| i.set.clone()).expect("the set");
-    let said = |n: &str| (set.import.report.entries.iter()).any(|e| format!("{:?}", e.say).contains(n));
-    assert!(
-        said("9999.9.9") && !said("7000.1"),
-        "the test's own table is read"
-    );
-    let mut found: Vec<String> = Vec::new();
-    assert_eq!(
-        set.counts().1,
-        FORMS * ew_api::parts::STARTS.len(),
-        "each part of the file changes one of his"
-    );
-    for row in &set.rows {
-        for (what, old, new) in ew_viewmodel::shell::parts::row_changes(row) {
-            if !["Description", "Licence", "Under the source's terms"].contains(&what.as_str()) {
-                found.push(format!("{}: {what}: {old} \u{2192} {new}", row.number));
-            }
+    let mut functions: Vec<String> = (parts.iter())
+        .flat_map(|w| w.pieces.iter().map(|(k, _)| k.clone()))
+        .chain(["ew.fn.lamp".to_owned()])
+        .collect();
+    functions.sort();
+    functions.dedup();
+    let rows: Vec<String> = (functions.iter().enumerate())
+        .map(|(n, f)| {
+            format!("[[map]]\ncategory = \"7000\"\ngroup = \"1\"\nid = \"{}\"\nfndef = \"{f}\"\n", n + 1)
+        })
+        .collect();
+    let imports = tmp.0.join("config").join("imports");
+    std::fs::create_dir_all(&imports).unwrap();
+    std::fs::write(imports.join("fndef-map.toml"), rows.join("\n")).unwrap();
+    let mut s = project(tmp);
+    // Each piece with pins on a page of its kind (a box and a terminal whole), two a page.
+    let electrical = ew_api::part_pieces::has_electrical_pins;
+    let mut on: [Vec<(&Walked, Option<usize>)>; 2] = Default::default();
+    for w in parts.iter().filter(|w| w.drawn) {
+        if w.pieces.is_empty() || w.levels {
+            on[usize::from(w.fluid)].push((w, None));
+        }
+        for (i, (key, _)) in w.pieces.iter().enumerate().filter(|(_, (_, pins))| !pins.is_empty()) {
+            on[usize::from(w.fluid && !electrical(key))].push((w, Some(i)));
         }
     }
-    done(&mut s, "parts.save", json!({}));
-    done(&mut s, "parts.back", json!({}));
-    for (n, start) in ew_api::parts::STARTS.iter().enumerate() {
-        for (k, kind) in ["fluid", "multi_line"].into_iter().enumerate() {
-            let d = &sheets[n * (FORMS + 1)];
-            let fluid = ew_api::part_fields::Has::Fluid.holds(d.read(), &d.fndefs);
-            // A station's head is drawn from its view.
-            if d.plc.role == "station" || kind == "fluid" && !fluid {
-                continue;
-            }
-            let folio = 1001 + 2 * n + k;
-            done(
-                &mut s,
-                "command.run",
-                json!({"cmd": "page.create", "params": {
-                    "number": folio, "title": "Walk", "kind": kind, "grid": {"num": 4_000_000, "den": 1},
-                }}),
-            );
+    for (fluid, on) in [false, true].into_iter().zip(on) {
+        for (n, pair) in on.chunks(2).enumerate() {
+            let folio = 1001 + 500 * usize::from(fluid) + n;
+            let kind = if fluid { "fluid" } else { "multi_line" };
+            let page = json!({"cmd": "page.create", "params": {"number": folio, "title": "Walk", "kind": kind,
+                "grid": {"num": 4_000_000, "den": 1}}});
+            done(&mut s, "command.run", page);
             done(&mut s, "page.goto", json!({"folio": folio.to_string()}));
-            let level = d.drawn_as_levels();
-            if level {
-                done(&mut s, "strip.new", json!({"letter": "X"}));
-            }
-            let mut drawn = |form: usize| -> Result<Vec<String>, String> {
-                let number = format!("FILE-{n}-{form}");
-                let before = reps(&s);
-                let at = (10 + 30 * (form as i64 % 3), 8 + 24 * (form as i64 / 3));
-                place(&mut s, "the Device browser", &number, at, level)
-                    .map(|()| {
-                        // A strip numbers its terminals on: its clamps by their letters.
-                        let pins = laid_pins(&s, &before).1.into_iter();
-                        pins.map(|p| p.rsplit('/').next().unwrap_or_default().to_owned())
-                            .collect()
-                    })
-                    .map_err(|why| why.replace(&number, "the part"))
-            };
-            let twin = drawn(FORMS);
-            for form in 0..FORMS {
-                let is = drawn(form);
-                if is != twin {
-                    found.push(format!(
-                        "{} read from file {form} on a {kind} page: {is:?}, its twin {twin:?}",
-                        start.name
-                    ));
+            for (x, (w, piece)) in [10, 60].into_iter().zip(pair) {
+                if w.levels {
+                    done(&mut s, "strip.new", json!({"letter": "X"}));
                 }
+                let way = if piece.is_some() { "the Place tool" } else { "the Device browser" };
+                place(&mut s, way, &w.number, *piece, (x, 12), w.levels)
+                    .unwrap_or_else(|why| panic!("{} ({}) {piece:?}: {why}", w.number, w.start));
+            }
+            // Its points joined two by two; one that takes no such line stays free.
+            let cps: Vec<(String, u16)> = (tables(&s).cps.iter())
+                .map(|c| (c.function.to_string(), c.idx))
+                .collect();
+            let page = crate::common::page_id(&s, &folio.to_string());
+            let end = |(f, idx): &(String, u16)| json!({"cp": {"function": f, "idx": idx}});
+            let kind = if fluid { json!({"fluid": {}}) } else { json!("wire") };
+            for pair in cps.chunks_exact(2) {
+                let draw = json!({"cmd": "connection.draw", "params": {
+                    "a": end(&pair[0]), "b": end(&pair[1]), "page": page, "kind": kind}});
+                let _ = s.dispatch("command.run", &draw);
             }
         }
     }
-    assert!(
-        found.is_empty(),
-        "{} findings:\n{}",
-        found.len(),
-        found.join("\n")
-    );
+    done(&mut s, "file.save", json!({}));
+    s.shutdown();
+    (parts, functions)
+}
+
+/// Doc 14 §5.2.3, the walk of its *Proof*: every start card with every edit of a person ([`EDITS`]), placed and wired in
+/// a project, then its maker's file of every shape ([`SHAPES`]) laid over the project's copy and over My parts, the
+/// project's copy updated from there, and the file read again. Every piece and pin of his is there (rules 5 and 9),
+/// everything attached is where it was (rule 8), what differs is what the lines say (rule 11), the file read again
+/// changes nothing and says the same (rule 12), and one Undo gives the project back.
+#[test]
+fn a_part_of_every_card_stays_what_a_person_made_it_under_every_file() {
+    let base = Tmp::new("parts-walk");
+    let (parts, functions) = walk_project(&base);
+    let (held, attached) = in_project(&base.0.join("p.ew"));
+    assert!(attached.len() > parts.len(), "the parts stand wired: {}", attached.len());
+    let mine = in_my_parts(&base.0);
+    assert_eq!(mine.len(), parts.len());
+    let mut found: Vec<String> = Vec::new();
+    for shape in SHAPES {
+        let mut said = |path: &str, number: &str, what: Vec<String>| {
+            found.extend(what.into_iter().map(|w| format!("{shape}, {path}, {number}: {w}")));
+        };
+        let (tmp, mut s, dir) = copy_of(&base, "parts-walk-shape");
+        let file: String = parts.iter().map(|w| shaped(shape, w, &functions)).collect();
+        let path = tmp.0.join("walk.xml");
+        std::fs::write(&path, format!("<partsmanagement>{file}</partsmanagement>")).unwrap();
+        let read = |s: &mut ShellModel| {
+            done(s, "parts.import", json!({"path": path.to_string_lossy()}));
+            s.wait_jobs();
+            s.import_set().and_then(|i| i.set.clone()).expect("the set")
+        };
+        let set = read(&mut s);
+        let lines = |number: &str, stays: bool| -> Vec<String> {
+            let row = set.rows.iter().find(|r| r.number == number).expect(number);
+            let words = row.laid_said("en-GB");
+            let is_stay = |l: &String| l.contains(" stays ") || l.contains("is not taken");
+            words.into_iter().filter(|l| is_stay(l) == stays).collect()
+        };
+        let before = crate::common::files(&dir);
+        // The file over the project's own copies, one step.
+        done(&mut s, "parts.import", json!({"update": true}));
+        done(&mut s, "preview.apply", json!({}));
+        done(&mut s, "parts.back", json!({}));
+        done(&mut s, "file.save", json!({}));
+        let (now, ends) = in_project(&dir);
+        for (number, was) in &held {
+            said("the project's copy", number, kept(was, &now[number]));
+            // A card without a piece (a tube, a fitting) has none under its file.
+            let pieces = |p: &Value| list(p, "function_template").len();
+            if shape == "the same pieces" && pieces(was) != pieces(&now[number]) {
+                said("the project's copy", number, vec!["another number of pieces".to_owned()]);
+            }
+            said("the project's copy", number, unsaid(was, &now[number], &lines(number, false)));
+        }
+        said("the project's copy", "wires", moved(&attached, &ends, (&held, &now), true));
+        done(&mut s, "edit.undo", json!({}));
+        done(&mut s, "file.save", json!({}));
+        // The manifest counts the saves.
+        let undone: Vec<String> = (before.iter())
+            .filter(|(name, bytes)| *name != "manifest.json" && crate::common::files(&dir).get(*name) != Some(*bytes))
+            .map(|(name, _)| format!("{name} is not as before"))
+            .collect();
+        said("one Undo", "the project", undone);
+        // The file over My parts, and the project's copies updated from there.
+        let set = read(&mut s);
+        let refused: Vec<&str> = (set.rows.iter())
+            .filter(|r| matches!(r.status, ew_api::parts_set::SetStatus::Refused(_)))
+            .map(|r| r.number.as_str())
+            .collect();
+        assert!(refused.is_empty(), "{shape}: {refused:?}");
+        done(&mut s, "parts.save", json!({}));
+        let laid = in_my_parts(&tmp.0);
+        for (number, was) in &mine {
+            said("My parts", number, kept(was, &laid[number]));
+            said("My parts", number, unsaid(was, &laid[number], &lines(number, false)));
+        }
+        done(&mut s, "parts.back", json!({}));
+        done(&mut s, "libraries.update", json!({}));
+        done(&mut s, "preview.apply", json!({}));
+        done(&mut s, "file.save", json!({}));
+        let (now, ends) = in_project(&dir);
+        for number in held.keys() {
+            let same = |m: &str| now[number][m] == laid[number][m];
+            let same = same("function_template") && same("cp_pattern");
+            said("updated from My parts", number, if same { vec![] } else { vec!["not as in My parts".into()] });
+        }
+        said("updated from My parts", "wires", moved(&attached, &ends, (&held, &now), true));
+        // The same file again.
+        let again = read(&mut s);
+        for row in &again.rows {
+            let first = lines(&row.number, true);
+            if row.laid_said("en-GB") != first || row.status != ew_api::parts_set::SetStatus::Same {
+                said("read again", &row.number, vec![format!(
+                    "{:?} says {:?}, first {first:?}", row.status, row.laid_said("en-GB")
+                )]);
+            }
+        }
+        s.shutdown();
+    }
+    let total = found.len();
+    // One of a kind is enough to read.
+    let mut seen = std::collections::BTreeSet::new();
+    found.retain(|l| {
+        let (at, what) = l.rsplit_once(": ").unwrap_or((l, ""));
+        seen.insert((at.split(',').take(2).collect::<String>(), what.chars().take(24).collect::<String>()))
+    });
+    found.truncate(60);
+    assert!(found.is_empty(), "{total} findings:\n{}", found.join("\n"));
+}
+
+/// The same walk under a table, by the window and by the command line (doc 14 §5.2.3 rule 10): a row gives every part
+/// its order number and its description, and leaves its pieces, its pins and where its data came from; then under a
+/// person's own Save in Parts, each change on every part at once: whatever he changes, everything attached stays at
+/// its pin of its piece (rule 8), and one Undo of each gives the project back.
+#[test]
+fn a_part_of_every_card_keeps_its_pieces_under_a_table_and_its_wires_under_a_save() {
+    let base = Tmp::new("parts-walk-own");
+    let (parts, _) = walk_project(&base);
+    let (held, attached) = in_project(&base.0.join("p.ew"));
+    let mine = in_my_parts(&base.0);
+    let mut found: Vec<String> = Vec::new();
+    let rows: String = (parts.iter())
+        .map(|w| format!("Walk,{},O-{},As the table has it\n", w.number, w.number))
+        .collect();
+    let table = format!("Manufacturer,Part number,Order number,Description\n{rows}");
+    for way in ["the window", "the command line"] {
+        let (tmp, mut s, _) = copy_of(&base, "parts-walk-table");
+        let path = tmp.0.join("walk.csv");
+        std::fs::write(&path, &table).unwrap();
+        if way == "the window" {
+            done(&mut s, "parts.import", json!({"path": path.to_string_lossy()}));
+            done(&mut s, "parts.save", json!({}));
+        }
+        s.shutdown();
+        if way == "the command line" {
+            let tiers = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
+            let mut reg = ew_api::library::Registry::open(&tiers).unwrap();
+            let lib = ew_api::eplan::find_user_parts_library(&reg).expect("My parts");
+            let columns = [
+                ("manufacturer", "Manufacturer"),
+                ("part_number", "Part number"),
+                ("order_number", "Order number"),
+                ("description", "Description"),
+            ];
+            let map = ew_api::catalog::ColumnMap::new(None, columns).expect("a map");
+            let input = ew_api::catalog::ImportInput::new("walk.csv", table.clone().into_bytes()).unwrap();
+            ew_api::catalog::import_into_library(&mut reg, lib, &input, &map, None, true, false).unwrap();
+        }
+        let laid = in_my_parts(&tmp.0);
+        for (number, was) in &mine {
+            let is = &laid[number];
+            if is["order_number"] != json!(format!("O-{number}")) {
+                found.push(format!("{way}, {number}: no order number"));
+            }
+            let sources = |p: &Value| p["meta"]["sources"].clone();
+            let told = sources(was);
+            let lost = told.as_array().into_iter().flatten().any(|x| {
+                !(sources(is).as_array().into_iter().flatten()).any(|y| y == x)
+            });
+            let same = |m: &str| was[m] == is[m];
+            if !(same("function_template") && same("cp_pattern") && same("as_read") && same("kind")) || lost {
+                found.push(format!("{way}, {number}: not as it was: {is}"));
+            }
+        }
+    }
+    for change in ["a pin renamed", "the first piece taken out", "a piece added", "another function"] {
+        let (tmp, mut s, dir) = copy_of(&base, "parts-walk-save");
+        let mut steps = 0;
+        for w in parts.iter().filter(|w| held.contains_key(&w.number)) {
+            let other = if w.fluid { "ew.fn.check-valve" } else { "ew.fn.lamp" };
+            let n = w.pieces.len();
+            done(&mut s, "parts.open", json!({"part": w.number}));
+            let took = match change {
+                "a pin renamed" => {
+                    let pins = &sheet(&s).pins;
+                    let at = w.pieces.iter().position(|(_, p)| !p.is_empty());
+                    match (at, pins.first()) {
+                        (Some(i), _) => {
+                            let names: Vec<String> = (0..w.pieces[i].1.len()).map(|k| format!("Q{k}")).collect();
+                            field(&mut s, &format!("pieces[{i}].pins"), &names.join(", "));
+                            true
+                        }
+                        (None, Some(p)) if sheet(&s).pins_from().is_none() => {
+                            let pin = json!({"pin": p.idx, "name": "Q9"});
+                            s.dispatch("part.pin", &pin) == Outcome::Done
+                        }
+                        _ => false,
+                    }
+                }
+                "the first piece taken out" if n > 1 => {
+                    done(&mut s, "parts.row", json!({"table": "pieces", "remove": 1}));
+                    true
+                }
+                "a piece added" if n > 0 && !w.levels => {
+                    done(&mut s, "parts.row", json!({"table": "pieces"}));
+                    field(&mut s, &format!("pieces[{n}].what"), other);
+                    field(&mut s, &format!("pieces[{n}].pins"), "Q1, Q2");
+                    true
+                }
+                "another function" if n > 0 && !w.levels && w.pieces[0].0 != other => {
+                    field(&mut s, "pieces[0].what", other);
+                    true
+                }
+                _ => false,
+            };
+            if took {
+                let before = s.revision();
+                let out = s.dispatch("parts.save", &json!({"confirm": true}));
+                if out != Outcome::Done {
+                    found.push(format!("{change}, {} ({}): {out:?}", w.number, w.start));
+                }
+                steps += usize::from(s.revision() != before);
+            }
+            done(&mut s, "parts.back", json!({"discard": true}));
+        }
+        done(&mut s, "file.save", json!({}));
+        let (now, ends) = in_project(&dir);
+        found.extend(moved(&attached, &ends, (&held, &now), change != "another function").into_iter().map(|w| format!("{change}: {w}")));
+        for _ in 0..steps {
+            done(&mut s, "edit.undo", json!({}));
+        }
+        done(&mut s, "file.save", json!({}));
+        if in_project(&dir) != (held.clone(), attached.clone()) {
+            found.push(format!("{change}: {steps} steps undone are not the project as it was"));
+        }
+        assert_ne!(in_my_parts(&tmp.0), mine, "{change}: My parts has it");
+        s.shutdown();
+    }
+    assert!(found.is_empty(), "{} findings:\n{}", found.len(), found.join("\n"));
 }
 
 /// A station of one's own set up in the PLC station view, for every start that heads a station, with a card of one's
@@ -664,7 +1144,7 @@ fn every_part_with_a_place_in_the_cabinet_is_placed_in_its_size() {
             10 + 22 * i64::try_from(devices.len() % 4).unwrap_or(0),
             8 + 16 * i64::try_from(devices.len() / 4).unwrap_or(0),
         );
-        if let Err(why) = place(&mut s, "the Device browser", &number, k, false) {
+        if let Err(why) = place(&mut s, "the Device browser", &number, None, k, false) {
             found.push(format!("{number} ({}): {why}", start.name));
             continue;
         }
@@ -792,7 +1272,7 @@ fn a_card_wider_than_a_row_continues_on_pages_of_its_own() {
             done(&mut s, "tool.select", json!({}));
             hint
         } else {
-            place(&mut s, way, "WIDE-1", (10, 8), false).unwrap_or_else(|why| panic!("{way}: {why}"));
+            place(&mut s, way, "WIDE-1", None, (10, 8), false).unwrap_or_else(|why| panic!("{way}: {why}"));
             String::new()
         };
         if way == "the Black box tool" {
