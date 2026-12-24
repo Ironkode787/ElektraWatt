@@ -563,6 +563,7 @@ parts-import = Importeren
 parts-scope-import = Deze import
 parts-set-strip = Een import is een deur naar Artikelen: wat hij brengt staat in de lijst, niet opgeslagen, tot u het opslaat in Mijn artikelen.
 parts-set-project = Dit project heeft kopieën van { $p0 } van deze artikelen; { $p1 } daarvan zouden veranderen.
+parts-set-project-stays = De kopie van { $p0 } in het project: { $p1 }.
 parts-set-update = Ze bijwerken…
 parts-set-group = Uit { $p0 }
 parts-set-row = Rij { $p0 }

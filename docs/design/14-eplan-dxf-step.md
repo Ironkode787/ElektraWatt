@@ -368,7 +368,8 @@ or a mark). A project changes only where a part made in Parts has pins and a pie
 names none (beside a named piece, or beside pins that wait) and a device of it is placed: that piece printed the
 part's other pins and now prints its function's. Nothing is rewritten on open, and two checks name it: EW-CORE-087
 (info) on each such piece of a device, EW-CORE-088 (error) where something is attached under an index its piece no
-longer has. That end stays in the file, is in no net until it is taken off and drawn anew, and no reader fails on it;
+longer has, with the quick fix Take it off / Losmaken for a line, a potential and a bond. That end stays in the file, is
+in no net and is not drawn until it is taken off and drawn anew, and no reader fails on it;
 naming the piece's pins in Parts leaves it where it is.
 
 **Words.** `{piece}` and `{theirs}` are a piece by its function's name and its pins, "NO contact (13, 14)". A
@@ -400,7 +401,9 @@ in these words, never a key.
 
 The two checks name a piece by the symbol it is drawn with (piece “Coil, rectangular”).
 "Pin … is added", "Pin … goes", "Pin … is named …" and "What it is: … → …" stay as they are. EW-IMP-211 (§5.2.1)
-is one of these lines each: what stayed as made, was not taken or stays out. A piece with many pins is named by its
+is one of these lines each: what stayed as made, was not taken or stays out. Where nothing of a file is left to do
+for a project's copy, its line stands under What was read, "The project's copy of {part}: {line}." / "De
+kopie van {part} in het project: {line}.", and `ew` prints it. A piece with many pins is named by its
 first three and its last.
 
 **Proof.** One walk, in `ew-viewmodel`'s `parts_placed_as_made`, over four axes, each cell a part placed and wired

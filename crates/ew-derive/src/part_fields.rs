@@ -858,8 +858,10 @@ pub fn lacks_with_empty(p: &Part, pieces: &Pieces, empty: &[&str]) -> Vec<Lack> 
         }
     }
     out.extend(port_sizes_lacking(p));
-    // A sensor whose wires wait for its electrical piece is plugged only: no wire is drawn to it (doc 07 §5.14.5 rule 3).
+    // A sensor whose wires wait for its electrical piece is plugged only: no wire is drawn to it (doc 07 §5.14.5 rule
+    // 3); one that has the piece is wired, though a pin more may wait.
     if pneumatic_kind(p, pieces) == Some(PneuKind::Sensor)
+        && !(0..p.function_template.len()).any(|k| pieces.wired_piece(p, k))
         && p.cp_pattern.iter().any(|c| pieces.waits(p, c.idx))
     {
         out.push(Lack {

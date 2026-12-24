@@ -336,6 +336,14 @@ fn a_sensor_whose_wires_wait_is_plugged_only_and_its_clamps_wait() {
             ("BU", "electrical", true),
         ],
     );
+    // A pin more that waits beside its electrical piece does not make it plugged only.
+    let more = json!({"cp_pattern": [
+        {"idx": 0, "designation": "BN"}, {"idx": 1, "designation": "BK"}, {"idx": 2, "designation": "BU"},
+        {"idx": 3, "designation": "WH"}
+    ]});
+    let (p, read) = part(&[(mark.clone(), &[]), (pnp.clone(), &["BN", "BK", "BU"])], more);
+    assert!(read.waits(&p, 3));
+    assert!(!ready_for(&p, &read).iter().any(|r| matches!(&r.state, Readiness::Lacks(l) if l.iter().any(|l| l.says == "part-says-sensor-plugged-only"))));
     let (p, read) = part(&[(mark, &[]), (pnp, &["BN", "BK", "BU"])], json!({}));
     let ready = ready_for(&p, &read);
     assert!(!ready.iter().any(|r| matches!(&r.state, Readiness::Lacks(l) if l.iter().any(|l| l.says == "part-says-sensor-plugged-only"))));

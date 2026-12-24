@@ -335,6 +335,9 @@ fn set_lines(shown: &crate::shell::parts_place_state::ImportSet, middle: bool, l
             lines.push(format!("    refused \"{}\"", user(&e)));
         }
     }
+    for s in crate::shell::parts::project_stays(shown) {
+        lines.push(format!("  \"{}\"", user(&s)));
+    }
     for (i, r) in shown.set.iter().flat_map(|s| &s.rows).enumerate() {
         lines.push(format!(
             "  set-row \"{}\" \"{}\" {}{}{}",

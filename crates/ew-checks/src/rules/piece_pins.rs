@@ -16,7 +16,7 @@ use ew_schema::Part;
 use ew_schema::{Bond, Channel, Connection, Function, Kind, Medium, MediumDef, PotentialDef};
 use ew_schema::{PiecePins, template_entry_of_function};
 
-use crate::finding::{Finding, Severity, Target};
+use crate::finding::{Finding, QuickFix, Severity, Target};
 use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::listed;
 use crate::rules::term::full_tag;
@@ -218,7 +218,8 @@ fn attached(q: &Q) -> Vec<((Id<Function>, u16), What)> {
 
 /// EW-CORE-088: a wire, a tube, a potential, a medium, a bond or a channel at an index its function has no connection
 /// point of. It is in no net; the file keeps it. A function whose definition the project does not hold is
-/// EW-CORE-008's. One finding per thing attached and end: targets the thing and the device, discriminator the index.
+/// EW-CORE-008's. One finding per thing attached and end: targets the thing (and the device, where it is no line), discriminator the index. Quick
+/// fix for a line, a potential and a bond: Take it off, as an end at no pin is not drawn.
 #[derive(Clone, Copy, Debug)]
 pub struct AttachedAtNoPin;
 
@@ -253,25 +254,33 @@ impl Rule for AttachedAtNoPin {
             });
             let tag = full_tag(q, device, ew_derive::text::record_name(Kind::Device));
             for what in whats {
+                let drawn = matches!(what, What::Wire(..) | What::Tube(..));
                 let (kind, name, target) = what.said();
-                out.push(
-                    Finding::new(
-                        &ATTACHED_AT_NO_PIN,
-                        [
-                            target,
-                            Target::new(Kind::Device, device),
-                            Target::new(Kind::Function, f),
-                        ],
-                        format!("cp {idx}"),
-                        tag.clone(),
-                    )
-                    .arg("device", tag.clone())
-                    .arg("what", kind)
-                    .arg("name", name)
-                    .arg("named", if pin.is_some() { "yes" } else { "no" })
-                    .arg("pin", pin.clone().unwrap_or_default())
-                    .arg("piece", piece_words(q, f, function)),
-                );
+                let fix = match target.kind {
+                    Kind::Connection | Kind::PotentialDef | Kind::Bond => Some(QuickFix {
+                        label: text!("fix-take-off"),
+                        command: "edit.delete".to_owned(),
+                        params: serde_json::json!({
+                            "targets": [{"kind": target.kind.name(), "id": target.id.to_string()}],
+                        }),
+                    }),
+                    _ => None,
+                };
+                // A line is what is taken off, so Go to selects it alone; anything else is found at its device.
+                let mut targets = vec![target];
+                if !drawn {
+                    targets.extend([Target::new(Kind::Device, device), Target::new(Kind::Function, f)]);
+                }
+                let mut finding =
+                    Finding::new(&ATTACHED_AT_NO_PIN, targets, format!("cp {idx}"), tag.clone())
+                        .arg("device", tag.clone())
+                        .arg("what", kind)
+                        .arg("name", name)
+                        .arg("named", if pin.is_some() { "yes" } else { "no" })
+                        .arg("pin", pin.clone().unwrap_or_default())
+                        .arg("piece", piece_words(q, f, function));
+                finding.fix = fix;
+                out.push(finding);
             }
         }
         out

@@ -8,7 +8,7 @@
 use egui::{RichText, ScrollArea, Sense, Ui, UiBuilder, pos2, vec2};
 use ew_viewmodel::ew_api::parts_set::{SetRow, SetStatus};
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::parts::{row_chip, row_reason, row_sentence};
+use ew_viewmodel::shell::parts::{project_stays, row_chip, row_reason, row_sentence};
 use ew_viewmodel::shell::parts_place_state::{ImportSet, PartsPlace};
 use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::{count_key, key, strings};
@@ -317,15 +317,14 @@ fn columns(
     }
 }
 
-/// What was read: a sentence for every row refused, the same or a repeat; a line that every row makes a part.
+/// What was read: what the project's copies keep, a sentence for every row refused, the same or a repeat; a line that
+/// every row makes a part.
 fn what_was_read(ui: &mut Ui, shown: &ImportSet) {
     let t = theme::current(ui.ctx());
     crate::parts_sheet::group_heading(ui, strings::text(key!("parts-set-read")), None, None);
-    let lines: Vec<(bool, String)> = shown
-        .set
-        .iter()
-        .flat_map(|s| &s.rows)
-        .filter_map(|r| row_sentence(r).map(|l| (matches!(r.status, SetStatus::Refused(_)), l)))
+    let rows = shown.set.iter().flat_map(|s| &s.rows);
+    let lines: Vec<(bool, String)> = (project_stays(shown).into_iter().map(|l| (false, l)))
+        .chain(rows.filter_map(|r| row_sentence(r).map(|l| (matches!(r.status, SetStatus::Refused(_)), l))))
         .collect();
     if lines.is_empty() {
         ui.label(components::body_secondary(

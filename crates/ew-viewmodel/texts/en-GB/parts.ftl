@@ -580,6 +580,7 @@ parts-import = Import
 parts-scope-import = This import
 parts-set-strip = An import is a door into Parts: what it brings stands in the list, unsaved, until you save it to My parts.
 parts-set-project = This project holds copies of { $p0 } of these parts; { $p1 } of them would change.
+parts-set-project-stays = The project's copy of { $p0 }: { $p1 }.
 parts-set-update = Update them…
 parts-set-group = From { $p0 }
 parts-set-row = Row { $p0 }

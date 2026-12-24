@@ -899,6 +899,51 @@ fn a_part_of_every_card_stays_what_a_person_made_it_under_every_file() {
 /// its order number and its description, and leaves its pieces, its pins and where its data came from; then under a
 /// person's own Save in Parts, each change on every part at once: whatever he changes, everything attached stays at
 /// its pin of its piece (rule 8), and one Undo of each gives the project back.
+/// Rule 8 where nothing of the file is left to do: the copy of a relay whose contact 23, 24 is drawn and attached stays
+/// whole under a file without that contact, no update is offered for it, and What was read says why, with the device and
+/// the pin, though its row changes My parts.
+#[test]
+fn a_copy_that_stays_whole_for_a_pin_in_use_says_so_in_what_was_read() {
+    let tmp = Tmp::new("parts-copy-stays");
+    let mut s = project(&tmp);
+    let read = |s: &mut ShellModel, contacts: &[&str]| {
+        let contacts: String = (contacts.iter())
+            .map(|c| format!(r#"<functiontemplate connectionDesignation="{c}" functiondefinition="4.2.1"/>"#))
+            .collect();
+        let path = tmp.0.join("relay.xml");
+        std::fs::write(
+            &path,
+            format!(
+                r#"<partsmanagement><part P_ARTICLE_PARTNR="RL-2" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_ORDERNR="RL-2"><functiontemplate connectionDesignation="A1&#10;A2" functiondefinition="4.1.1"/>{contacts}</part></partsmanagement>"#
+            ),
+        )
+        .unwrap();
+        done(s, "parts.import", json!({"path": path.to_string_lossy()}));
+        s.wait_jobs();
+    };
+    read(&mut s, &["13&#10;14", "23&#10;24"]);
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    place(&mut s, "the Place tool", "RL-2", Some(2), (20, 20), false).expect("its second contact");
+    let end = (tables(&s).cps.iter())
+        .find(|c| c.label.ends_with(":23"))
+        .map(|c| json!({"cp": {"function": c.function.to_string(), "idx": c.idx}}))
+        .expect("the contact draws 23");
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "potential.define", "params": {"at": end, "name": "L1", "ptype": "l"}}),
+    );
+    read(&mut s, &["13&#10;14"]);
+    let shown = s.import_set().expect("the set");
+    assert_eq!(shown.project, Some((1, 0)), "nothing is left to update");
+    let said = ew_viewmodel::shell::parts::project_stays(shown);
+    assert_eq!(said.len(), 1, "{said:?}");
+    for word in ["RL-2", "(23, 24)", "stays as it is in this project", "at pin 23"] {
+        assert!(said[0].contains(word), "{word}: {said:?}");
+    }
+}
+
 #[test]
 fn a_part_of_every_card_keeps_its_pieces_under_a_table_and_its_wires_under_a_save() {
     let base = Tmp::new("parts-walk-own");
@@ -1112,6 +1157,12 @@ fn a_project_of_the_old_reading_opens_and_two_checks_name_it() {
     }
     // Every page, every list, the queries and the package read it.
     let (session, _) = ew_api::Session::open_read_only(&dir, "test").expect("the project");
+    // Go to selects the wire alone, so that Delete takes off the wire and no symbol.
+    let lost = session.check(&FULL, CheckMode::Online);
+    let wire = (lost.findings.iter())
+        .find(|f| f.rule == "EW-CORE-088" && f.message().contains("the wire to"))
+        .expect("the wire's finding");
+    assert_eq!(wire.targets.len(), 1, "{:?}", wire.targets);
     let bytes = (session.package_job(&ew_api::PackageAsk::default()).expect("a package"))
         .run(None)
         .expect("the package is written")
@@ -1134,21 +1185,19 @@ fn a_project_of_the_old_reading_opens_and_two_checks_name_it() {
     done(&mut s, "file.save", json!({}));
     assert!(findings(&dir, "EW-CORE-087", CheckMode::Online).is_empty(), "the coil is named");
     assert_eq!(findings(&dir, "EW-CORE-088", CheckMode::Online).len(), 2, "its ends are where they were");
-    // What the finding asks, on the page: each taken off, and the wire drawn again on the coil's pin.
+    // What the finding asks: each taken off by its quick fix, and the wire drawn again on the coil's pin.
     let (session, _) = ew_api::Session::open_read_only(&dir, "test").expect("the project");
-    let wire = session.query().connections().iter().next().expect("the wire").0.to_string();
+    let fixes: Vec<Value> = (session.check(&FULL, CheckMode::Online).findings.iter())
+        .filter(|f| f.rule == "EW-CORE-088")
+        .filter_map(|f| f.fix.as_ref())
+        .map(|f| json!({"cmd": f.command, "params": f.params}))
+        .collect();
     drop(session);
-    let potential = (crate::common::files(&dir).values())
-        .flat_map(|b| String::from_utf8_lossy(b).lines().map(str::to_owned).collect::<Vec<_>>())
-        .filter_map(|l| serde_json::from_str::<Value>(&l).ok())
-        .find(|r| r["name"] == json!("24V1"))
-        .expect("the potential")["id"]
-        .clone();
+    assert_eq!(fixes.len(), 2, "the wire's and the potential's");
+    for fix in fixes {
+        done(&mut s, "command.run", fix);
+    }
     done(&mut s, "page.goto", json!({"folio": "1"}));
-    done(&mut s, "select.set", json!({"ids": [wire]}));
-    done(&mut s, "edit.delete_selection", json!({}));
-    let gone = json!({"targets": [{"kind": "potential_def", "id": potential}]});
-    done(&mut s, "command.run", json!({"cmd": "edit.delete", "params": gone}));
     let end = |pin: &str| {
         let page = tables(&s);
         let c = (page.cps.iter()).find(|c| c.label == format!("-1K1:{pin}")).expect(pin);

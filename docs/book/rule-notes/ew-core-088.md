@@ -21,8 +21,8 @@ at the coil's pin 23.
 
 ## How to fix
 
-Take off what is attached, and draw it again on a pin of the piece. There is no quick fix, as the program cannot know
-which pin was meant.
+Choose the quick fix **Take it off**, and draw the wire or the tube, or set the potential, again on a pin of the piece.
+The program cannot know which pin was meant. Take a medium or a channel off its pin under **Fluid** or **PLC**.
 
 ## Waiving
 

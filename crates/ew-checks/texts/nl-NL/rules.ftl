@@ -1688,6 +1688,7 @@ fix-reset-end = Terugzetten op de regel
 fix-add-end-plate = Eindplaat { $p0 } toevoegen na { $p1 }
 fix-plug-sensor = In { $p0 } van { $p1 } steken
 fix-remove-mount = Montage verwijderen
+fix-take-off = Losmaken
 fix-join-mark = Pen en markering verbinden
 fix-plc-take-out = Uit het rek halen
 fix-plc-part-use-clear = De PLC-gegevens nemen van het eerste artikel dat ze heeft

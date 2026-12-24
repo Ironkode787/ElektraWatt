@@ -1718,6 +1718,7 @@ fix-reset-end = Reset to the rule
 fix-add-end-plate = Add the end plate { $p0 } after { $p1 }
 fix-plug-sensor = Plug into { $p0 } of { $p1 }
 fix-remove-mount = Remove the mount
+fix-take-off = Take it off
 fix-join-mark = Join the pin and the mark
 fix-plc-take-out = Take it out of the rack
 fix-plc-part-use-clear = Take the PLC data from the first part that has them

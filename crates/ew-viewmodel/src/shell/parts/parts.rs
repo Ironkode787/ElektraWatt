@@ -87,6 +87,19 @@ pub fn row_changes(row: &ew_api::parts_set::SetRow) -> Vec<(String, String, Stri
         .collect()
 }
 
+/// What the open project's copies keep where the file says otherwise and no row of the set says it already, a sentence
+/// of What was read each: a piece with a wire at a pin it would lose is the project's alone.
+pub fn project_stays(shown: &ImportSet) -> Vec<String> {
+    let rows: Vec<String> = (shown.set.iter().flat_map(|s| &s.rows))
+        .filter_map(row_sentence)
+        .collect();
+    (shown.stays.iter())
+        .flat_map(|(number, lines)| lines.iter().map(move |l| (number, strings::render(l))))
+        .filter(|(_, line)| !rows.iter().any(|r| r.contains(line.as_str())))
+        .map(|(number, line)| strings::format(key!("parts-set-project-stays"), &[number, &line]))
+        .collect()
+}
+
 /// What a row of the set is, in a sentence of What was read: refused with why, the same, a repeat, changed with its
 /// fields, the cells of the file its part does not hold, and what a new or a changed row lacks that a list or a check
 /// needs of it; `None` for a new row that lacks nothing of that.
@@ -394,6 +407,7 @@ impl Area<State> {
             map,
             input,
             project,
+            stays: Vec::new(),
             held: None,
             texts: Vec::new(),
             ready: Vec::new(),
@@ -509,14 +523,16 @@ impl Area<State> {
             return Outcome::Done;
         };
         let set = session.eplan_set(&input, &fndefs, set);
-        let project = self.project.as_ref().zip(held.as_ref()).and_then(|(p, held)| {
-            let updates = p.session.update_parts_from_import(held).ok()?;
-            let changed = updates.plan.as_ref().map_or(0, |plan| plan.copies.len());
-            (!updates.matched.is_empty()).then_some((updates.matched.len(), changed))
+        let updates = (self.project.as_ref().zip(held.as_ref()))
+            .and_then(|(p, held)| p.session.update_parts_from_import(held).ok());
+        let project = updates.as_ref().and_then(|u| {
+            let changed = u.plan.as_ref().map_or(0, |plan| plan.copies.len());
+            (!u.matched.is_empty()).then_some((u.matched.len(), changed))
         });
         self.show_set(Some(set), None, Some(input), project);
         if let Some(shown) = self.parts_place.as_deref_mut().and_then(|p| p.set.as_deref_mut()) {
             shown.held = held;
+            shown.stays = updates.map(|u| u.stays).unwrap_or_default();
         }
         Outcome::Done
     }
