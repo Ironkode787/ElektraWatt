@@ -277,10 +277,10 @@ reports state that checks do not replace engineering verification (NFR-COMP-04).
 | EW-FL-003 | Slot occupancy contradicts the configurator order code (decoder plugin) | FR-FLU-022 | f r | warning | 1.x |
 | EW-FL-004 | Spare and blank positions, listed | FR-FLU-017 | o | info | MVP |
 | EW-FL-005 | Two different direct media in one fluid net | FR-FLU-019 | o r | error | 1.0 |
-| EW-FL-006 | Tube `p_rating` below the highest `p_nom` in its net; at an end without a fitting, tube od ≠ port `push_in_od`; at an end with a fitting, the fitting's `port_thread` ≠ the port's `thread`, or its `tube_od` ≠ the tube's od; a stem ≠ its push-in | FR-FLU-020, FR-FLU-046 | o r | warning | 1.0 |
+| EW-FL-006 | Tube `p_rating` below the highest `p_nom` in its net; at an end without a fitting, tube od ≠ port `push_in_od`; at an end with a fitting, the fitting's `port_thread` ≠ the port's `thread`, or its `tube_od` ≠ the tube's od; a stem ≠ its push-in; a tee's part that does not take its tubes | FR-FLU-020, FR-FLU-046 | o r | warning | 1.0 |
 | EW-FL-007 | Line without effective tube specification (§5.4) | FR-FLU-020 | o r | warning | 1.0 |
 | EW-FL-008 | Fluid net whose ports all have exhaust roles (3, 5, 82, 84), or that carries an `Exhaust` key, with no silencer, collector line or closure; off by default | FR-FLU-021 | o | info | 1.0 |
-| EW-FL-009 | Coil `voltage` that does not fit the voltage of the potential feeding the coil or its module's valve-supply pin; a return is not compared ([08](08-supply-potentials.md) §14.6) | FR-FLU-019 | o r | error | 1.0 |
+| EW-FL-009 | Coil `voltage` that does not fit the voltage of the potential feeding the coil, its plug pin on a multipin terminal or its module's valve-supply pin; a return is not compared ([08](08-supply-potentials.md) §14.6) | FR-FLU-019 | o r | error | 1.0 |
 | EW-FL-010 | Valve, or manifold gallery-1 segment, whose port-1 net has no medium definition and no member outside the terminal | FR-FLU-020 | o r | warning | 1.0 |
 | EW-FL-011 | `Drives` target ≠ the device reached through the working-port tubes | FR-FLU-029 | o | warning | MVP |
 | EW-FL-012 | Port-role conflict: a valve's working port joined to an exhaust port of another valve without a valve between them; two ports of one valve function joined, unless all are exhausts | FR-FLU-032 | o r | warning | 1.0 |
@@ -315,8 +315,8 @@ in pack EW-FL, on in every shipped scheme, with their catalogue rows, rule pages
 EW-FL-005 … -010, -012 and -014 are in the pack's **1.0 content** and run in the
 shipped schemes (doc 15 §4.1). Scopes: EW-FL-009 and -010 per device, the others per project (no `fluid_net` scope kind). EW-FL-008 counts a line
 (a collector), a closure and a port of another role as treatment; a silencer device is a line's end. EW-FL-009 reads
-the feed, with the voltage the flow brings ([08](08-supply-potentials.md) §14.6), at a physical coil's pins, and at an internal coil the load supply pin (`L+` of a `load` supply group) of
-the bound channel's module or of the first device above it with one. EW-FL-010 counts a junction
+the feed, with the voltage the flow brings ([08](08-supply-potentials.md) §14.6), at a physical coil's pins, and at an internal coil what
+`solenoid_feed` names ([11](11-valve-terminals.md) §3.2). EW-FL-010 counts a junction
 as a member outside the terminal. EW-FL-012 skips a net without a line (a gallery alone); a working port into an
 inlet (port 1 of another valve or of a manifold, a quick-exhaust or shuttle valve's inlet) is a circuit, not a
 conflict, the ports of a component that is no valve never conflict but a supply plate's taps, which are on the
@@ -652,10 +652,8 @@ none where the stock holds none ([13](13-markers-labels.md) §5.3). The parts li
 sum of its tubes' cut lengths, as its head says, not rounded, after "≈" where one is an estimate; a tube without a length counts none, as
 before. The medium overview counts as consumers the **valves** whose port 1 lies in a net carrying the medium (not the
 supply plates that feed it) and the **actuators** whose consumer port (a cylinder's A or B) does, so a medium set on a
-working line counts the cylinder it feeds. The fluid BOM lines are part lines of a device: a closure's part on the
-device of the closed port, a tube's part on the device of its from end in metres, else of its to end (a tube from a
-tee), a fitting on the device of its end, and a tee on the owner of the lowest tube at it that has one; a tube between
-two tees has no owner.
+working line counts the cylinder it feeds. What the parts lists count of tubes,
+tees and fittings: [11](11-printed.md) §8.4 rule 24.
 
 The actuator list is `actuator_rows()` of `ew-derive`, the report kind `actuator_list` ("Actuator list" /
 "Actuatorenlijst"), a report block like the tube list's, and the Actuator table's rows. An input cell prints the

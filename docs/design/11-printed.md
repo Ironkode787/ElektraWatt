@@ -175,6 +175,33 @@ page and the lists alike; and beside it, **a closed port is drawn closed and has
     "none: the device stands in the port. A tube part or a length makes it a tube." / "geen: het apparaat zit in de
     poort. Met een slangartikel of een lengte wordt het een slang." The rows stay, since typing one of them makes it a
     tube (§5.1).
+24. **What the lists count of the tubes, the tees and the fittings** is one question, with one answer: **every tube of
+    `tube_rows()` that has a part, by its cut length; every fitting set at an end of one; every tee's part, once.**
+    One query answers it (`TubePartLines`, `ew-derive`), and everything that counts these parts asks it: the parts
+    summary and the order list by `BomRows`, which takes all its lines, and the parts list and a device's own lines
+    (`DevicePartLines`), which take a device's. The tube list, the cut list and the tube labels read `tube_rows()`
+    themselves, so a tube with a part is in all of them; the consumables count a tube's markers, by the labels, and
+    none of its parts.
+
+    - **A line's device** says where it is printed, never whether it is counted: a tube's is the device of its from end, else
+      of its to end, a fitting's that of its end, a tee's that of the lowest tube at it that has one. A tube from tee to tee
+      or from an interruption point to a tee has none, and nor has a tee with such tubes alone. Its line then has no tag; its
+      Folios is the page of the tube or the tee, and the parts list prints it after the devices, by the tube's name.
+    - **Counted from** says "3 tees" ("3 T-stukken") of tees, whose device is no reason for them.
+    - **A device not fitted** has no lines of its own, but the tube drawn to it is cut and counted. **An order code**
+      replaces the parts of the devices it covers, in the parts summary by assembly, and never a tube, a fitting or a tee.
+    - From the code go the tube, fitting and tee loops of `DevicePartLines`; a closure's part stays its device's line.
+
+    | Case | Every list, read after |
+    |---|---|
+    | Three tees in a row on a supply, eight tubes with a part, two of them from tee to tee; Propose fittings… | the metres of the parts summary and the order list are the sum of the eight cut lengths, as the cut list's order row before its rounding; three T fittings |
+    | An interruption point to a tee, whose other two tubes run to tees | its tubes and its T are counted; Folios names their page |
+    | A tee with one branch at a device | one T, once, on that device, as before |
+    | A tube from tee to tee without a length | the parts summary and the order list count it among the pieces without a length, as the cut list does |
+    | A cylinder set not fitted; a valve covered by an order code, by assembly | its tubes stay in the summary, its own part goes |
+    | A project whose tubes each have a fitted device at an end, and the sample | every quantity as before |
+
+    An older project with such a tube or tee gets the metres and the fittings its order list lacked; its files do not change.
 
 #### What a person can switch off
 

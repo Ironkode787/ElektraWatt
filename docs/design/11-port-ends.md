@@ -198,6 +198,18 @@ reading of rule 2 alone, so that a project whose parts say nothing gets no new w
     holds it. It never reads a joint. A check of a threaded tube end without a fitting speaks at an internal thread only: at an end that goes in
     the form "on a tube" says what is wrong. A check that a line may not join two fittings does not change.
 
+    **At a tee** EW-FL-006 answers one question: does the part set at a tee take the tubes that meet there? `fits_tee`
+    answers it, which Propose fittings… asks too, over one reading of the tees and their tubes' sizes (`open_tees`
+    keeps those without a part). Where it says no, one finding, form `tee`, its target the tee: "the tee of tubes
+    201.3, 201.4 and 201.5: EW-GEN-FIT-T-6 is no fitting for tubes of 8, 8 and 8 mm" ("het T-stuk van slangen 201.3,
+    201.4 en 201.5: EW-GEN-FIT-T-6 is geen koppeling voor slangen van 8, 8 en 8 mm"). A straight fitting, or one with
+    a thread, reads the same. Silent while one of the tubes has no size (EW-FL-007) or the part no fitting data. The
+    tee's Fitting row goes on offering every accessory: its list and a number typed are two places, and the check
+    speaks for both.
+
+    Cases: three 6 mm tubes at a tee with EW-GEN-FIT-T-6 give nothing; their tube part changed to 8 mm, and
+    EW-GEN-FIT-6 set at the tee, each give one finding at the tee.
+
 **In Parts** ([07](07-pneumatic-parts.md) §5.14.1).
 
 25. **The column Connection** ("Aansluiting") stands after Port (and its position on a valve terminal) in the table Ports, for every kind with drawn ports, a

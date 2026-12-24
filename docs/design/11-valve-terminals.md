@@ -233,7 +233,7 @@ one placing offers), **Fewest positions** and **Most positions** ("Minste positi
 `fluid.position_range`, both empty for a part of one size) and **Solenoids per position** ("Spoelen per positie"),
 which writes one of the two usual patterns: one (solenoid 14 on output p, or on plug pin p + 1) or two (14 on output 2p
 and 12 on 2p + 1, or on plug pins 2p + 1 and 2p + 2), a bus node's outputs that many per position (over the positions
-its PLC section is written for, rule 6, else over Positions), a multipin's common on the plug's last pin; another map
+its PLC section is written for, rule 6, else over Positions), a multipin's common on a pin of its own; another map
 stays its raw field's. Save checks Positions, Fewest and Most together, whatever
 order they were typed in: it refuses whole a Positions outside its range, at Positions ("A range of 8 to 32 positions
 leaves out the part's 40: the part's count lies in its range."); a range on a part whose channels are not its solenoid
@@ -242,6 +242,49 @@ needs the same outputs on every position: 10 outputs do not divide over 4 positi
 vraagt evenveel uitgangen per positie: 10 uitgangen zijn niet over 4 posities te verdelen."; and a multipin range whose
 top position needs a pin the plug lacks: "With 12 positions solenoid 12 needs plug pin 26: the plug has 25 pins." /
 "Met 12 posities vraagt spoel 12 stekkerpen 26: de stekker heeft 25 pennen."
+
+*What Kind makes of the part.* The question: which PLC data, which pins and which place in the lists does a terminal's
+part have, given its Kind, Positions and Solenoids per position? One function of the sheet answers it (`terminal_follows`,
+in the place of `terminal_kind_changed` and `terminal_outputs`), at each change of one of these or of Most positions, and
+writes the shape the starter's terminals have. So the picker, the placing, the box, the normalisers and the station's
+view read a terminal made by hand as they read EW-GEN-VTM-1 and EW-GEN-VTP-1, with no rule of their own.
+
+1. **Bus node.** A station with its outputs, which have **no pins** (`plc.pin_of` absent, the pin pattern a card offers
+   not taken over: with one the part is a PLC card to every reader) and are deactivated while no solenoid takes them
+   (`plc.unbound`). Its pins are its supply, L+ and M, given by the PLC group's supply fields and renamed there.
+2. **Multipin.** No PLC section. Its pins are those `fluid.pins` names at every position up to Most positions (else
+   Positions), by their numbers, and one common, `COM`, given where the part has no pin that no solenoid takes. The
+   common is the person's from then on: he names it as the data sheet does (25), and the count never renames it.
+3. **A change** takes away the pins the function gave and gives no more, and adds those it gives now, also where the PLC
+   form is empty (the early return of `pins_follow_plc` left the first kind's pins). A pin the person added or renamed
+   stays, with what he typed at it; one that went and comes back has its row of Connection points again, a supply pin
+   under the name L+ or M. The network port goes with the bus node and comes back with it.
+4. **Listed under** is the starter's (Valve terminals) where the person chose nothing else. The card's presets for the
+   PLC data go: it names Kind, Positions and Solenoids per position alone.
+5. **Nothing on open.** A part opened and saved is written as it was; one that an earlier program saved with a pin
+   pattern keeps it until one of the fields above is changed.
+
+| Case, made on the card Valve terminal in Parts | Then |
+|---|---|
+| Bus node, 4, 6 and 12 positions, two solenoids; Save; Use it now on a fluid page | pins L+ and M; 8, 12 and 24 outputs; its cells on the pointer with Positions where it has a range; placed as its positions, in parts where the page holds fewer; no box of a PLC card |
+| Valves put on its positions | each solenoid is driven by its output, no EW-FL-002; its station's view and the box name the same outputs |
+| The box placed on an electrical page | L+ and M, to be wired; no pin 1 to 8, and Clamp check asks of two pins |
+| Kind Multipin, 4, 6 and 12 positions, two solenoids and one | pins 1 to 8, 12 and 24, or 1 to 4, 6 and 12, and COM; each pin of the plug prints its position and solenoid, COM the common |
+| Multipin of 4 positions, COM renamed 25, a clamp typed at 3; then 6 positions | 1 to 12 and 25; the clamp stands at 3 |
+| Bus node to Multipin and back, a pin FE added first | FE stays through both; the others are the kind's alone; the network port is there again |
+| EW-GEN-VTM-1, EW-GEN-VTM-2 and EW-GEN-VTP-1 placed; a copy of each opened and saved | as before, to the byte; the sample's lists and pages unchanged |
+
+*What feeds a solenoid.* The question of EW-FL-009: which pins feed a solenoid inside a terminal? One function answers it
+(`solenoid_feed`, in the place of `load_supply`): on a multipin the plug pin that `solenoid_pin` names, judged as a coil's
+own pin is; on a bus node the L+ of a `load` supply group, of the bound channel's module or the first device above it,
+and where none is named the pins of the terminal that carry L+. Parts and the starter name no `load` group, so that is
+the usual case. Of several such pins the program does not know which feeds the valves: a finding only where none fits.
+
+| Case | Finding |
+|---|---|
+| A 24 V DC valve on EW-GEN-VTM-1 and on a bus node made in Parts, L+ on 24 V DC; on 48 V DC; on 230 V AC | none; EW-FL-009 at the valve, naming the L+ pin; the same |
+| The same valve on EW-GEN-VTP-1, the pin of its solenoid on 24 V DC; on 230 V AC; the pin of an empty position on 230 V AC | none; EW-FL-009, naming the plug pin; none |
+| Two L+ pins, 24 V DC and 48 V DC, no `load` group; the sample | none; no new finding |
 
 *Stored and derived.* Stored are the part's `fluid.position_range {min, max}` (optional, absent for one size) and the
 device's `valve_terminal.positions` (optional, absent for the part's count, the aspect typed for it, §2.7), both
