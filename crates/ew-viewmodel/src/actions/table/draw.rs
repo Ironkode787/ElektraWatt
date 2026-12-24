@@ -2047,7 +2047,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
                 Command,
                 Menu::Draw,
                 &[],
-                editable_page,
+                writable,
                 None,
                 |s, p| s.lens_mut::<schematic::State>().act_supply_unfed(p),
             ),

@@ -242,7 +242,8 @@ The missing concept is **Fed from**: one derived fact of every potential, shown 
    the project, never per frame.
 3. The button (`supply.unfed`) goes to the page of the first terminal strip in drawing order that feeds an unfed device and
    opens the form on its terminals of the unfed potentials, with those of the same strip and page
-   whose designation is a conductor's word; each has a free side, and of a block it is the levels meant. Without such a terminal the marks float.
+   whose designation is a conductor's word; each has a free side, and of a block it is the levels meant. It goes there from
+   any page, a layout or a list too. Without such a terminal the marks float, on a page that takes them.
 4. **At the wire.** The Cross-section row of a wire no supply reaches says S2 or S3 in words under the value, with the
    link Supply comes in here…, which does as rule 3; where no device is unfed it opens the form on the wire's own
    potential. The same for Colour where the potential has no type (S4). The tooltips go.

@@ -464,6 +464,46 @@ fn the_notice_stands_until_a_supply_reaches_the_breaker() {
     s.shutdown();
 }
 
+/// The finding's fix and the notice go to the strip of an unfed breaker from a layout page too, where they were refused
+/// as if they drew on it; with no such terminal the marks would float over the layout, which is refused in its words.
+#[test]
+fn the_missing_supply_is_reached_from_a_layout_page() {
+    let tmp = Tmp::new("supply-from-layout");
+    let mut s = project(&tmp);
+    let p = grid_point(&s, (20, 34));
+    cursor(&mut s, p);
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", json!({"part": "EW-GEN-MCB-3"}));
+    done(&mut s, "canvas.activate", json!({"alt": true}));
+    done(&mut s, "tool.select", json!({}));
+    let layout = json!({"folio": "900", "type": "panel_layout", "title": "Panel"});
+    done(&mut s, "page.new", layout);
+    done(&mut s, "page.goto", json!({"folio": "900"}));
+    let Outcome::Refused { reason } = s.dispatch("supply.unfed", &json!({})) else {
+        panic!("no terminal the supply could come in at");
+    };
+    assert!(reason.english().contains("layout"), "{}", reason.english());
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    strip(&mut s, &["L1"], (20, 20), (4, 0), 0);
+    let pins = |s: &ShellModel, end: &str| {
+        let of = tables(s)
+            .cps
+            .iter()
+            .filter(|c| c.label.contains(end))
+            .cloned()
+            .collect::<Vec<_>>();
+        of.into_iter().max_by_key(|c| c.at.1).expect("a pin").label
+    };
+    let (low, pole) = (pins(&s, ":L1"), pins(&s, "F1:1"));
+    wire(&mut s, &[&low, &pole]);
+    done(&mut s, "page.goto", json!({"folio": "900"}));
+    done(&mut s, "supply.unfed", json!({}));
+    assert_eq!(rows(&s).len(), 1, "the form on the strip's terminal");
+    assert_eq!(s.submit_form(), Outcome::Done);
+    assert_eq!(marks(&s).len(), 1, "on its page");
+    s.shutdown();
+}
+
 /// What the row `path` of the one wire at the pin `pin` shows, and whether it was set by hand.
 fn wire_row(s: &mut ShellModel, pin: &str, path: &str) -> (String, bool) {
     let wires: Vec<String> = (tables(s).cps.iter())
