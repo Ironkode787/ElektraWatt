@@ -143,6 +143,7 @@ reason-image-tool-only = Kies eerst het gereedschap Afbeelding
 error-image-asset-missing = Het project bevat geen afbeelding { $p0 }.
 error-marker-colour = “{ $p0 }” is geen kleur die dit project kent. Typ een kleurcode ({ $p1 }) of de naam van een kleur uit het kleurprofiel; één kleur voor alle draden, of één per draad, zoals BK, BU.
 reason-marker-tool-only = Kies eerst het gereedschap Draadaanduiding
+reason-marker-tubes = Een draadaanduiding markeert draden: een slang toont haar eigen nummer
 reason-structure-box-tool-only = Kies eerst het gereedschap Structuurkader
 reason-no-cp = De pagina heeft geen aansluitpunt
 reason-no-unconnected-cp = De pagina heeft geen onverbonden aansluitpunt

@@ -558,6 +558,32 @@ fn the_marker_mode_action_sets_clears_and_skips_an_equal_mode() {
 // ---------------------------------------------------------------------------------------------------------------
 // PI7: Escape and Back
 
+/// A line drawn across a tube marks nothing and says why: an annotation prints a size and a colour, a tube has neither,
+/// and what the tool placed over one was on no page. Across a tube and a wire it takes the wire alone
+/// (`only_the_wires_are_crossed`, `ew-viewmodel`'s unit test).
+#[test]
+fn a_line_across_tubes_places_no_wire_annotation_and_says_why() {
+    let tmp = Tmp::new("marker-tubes");
+    let mut s = actual_size(&tmp, "201");
+    let t = tables(&s);
+    let (a, b) = (t.connections.iter())
+        .filter(|c| c.line_kind.is_some())
+        .find_map(|c| vertical_segments(c).into_iter().next())
+        .expect("a tube drawn upright");
+    done(&mut s, "tool.marker", json!({}));
+    let rev = s.revision();
+    let (middle, off) = ((a.1 + b.1) / 2, 1_000_000);
+    press(&mut s, (a.0 - off, middle));
+    pointer(&mut s, (a.0 + off, middle));
+    let q = sheet(&s, (a.0 + off, middle));
+    assert_eq!(
+        refused(&mut s, "canvas.release", at(q, json!({}))),
+        "reason-marker-tubes"
+    );
+    assert_eq!((s.tool().name(), s.tool().state()), ("marker", "armed"));
+    assert_eq!(s.revision(), rev, "nothing is placed");
+}
+
 #[test]
 fn escape_and_back_in_the_marker_and_structure_box_tools() {
     let tmp = Tmp::new("marker-escape");

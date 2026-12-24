@@ -440,3 +440,4 @@ change here.
 - behaviour-change: A wire annotation now names its colours in the order its wires stand: from left to right, and from bottom to top beside level wires. An older project's page prints the new order where wires had changed places or Annotate was drawn right to left or downwards.
 - behaviour-change: A core that a wire annotation lists beside plain wires has its cable's mark as well: one is drawn where the wire becomes a core, and goes along to another page. The page named the cable nowhere, and nothing said so.
 - behaviour-change: A cable's mark that was deleted stays away when one of its cores is moved on that page; it came back.
+- behaviour-change: Annotate takes the wires its line crosses and no tube, and says so where it crosses tubes alone; over a tube it stored an annotation that no page prints.

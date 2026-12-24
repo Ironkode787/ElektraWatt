@@ -155,6 +155,7 @@ reason-image-tool-only = Choose the Image tool first
 error-image-asset-missing = The project holds no image asset { $p0 }.
 error-marker-colour = “{ $p0 }” is not a colour this project knows. Type a colour code ({ $p1 }) or a colour's name from the colour profile; one colour for all wires, or one per wire, as BK, BU.
 reason-marker-tool-only = Choose the Wire annotation tool first
+reason-marker-tubes = A wire annotation marks wires: a tube prints its own number
 reason-structure-box-tool-only = Choose the Structure box tool first
 reason-no-cp = The page has no connection point
 reason-no-unconnected-cp = The page has no unconnected connection point

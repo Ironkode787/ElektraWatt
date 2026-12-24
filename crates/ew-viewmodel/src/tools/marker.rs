@@ -4,7 +4,8 @@
 //! The Wire marker tool (`marker`; doc 06 §4.5): a rubber line across the wires whose
 //! crossing places one group marker (`marker.place`) over them, in the order the line crosses them.
 //!
-//! **The crossing rule** ([`crossed_connections`]). For each connection of the page tables, in table order, and each
+//! **The crossing rule** ([`crossed_connections`]). For each connection of the page tables but the fluid lines (an
+//! annotation prints a wire's size and colour; a tube has neither and prints its own number), in table order, and each
 //! segment `P→Q` of its polyline: the segment counts when it is not parallel to `A→B` and the two closed segments
 //! intersect (the four orientation signs; a segment lying on the line is parallel and never counts, one that ends on
 //! the line does). Its parameter along `A→B` is `t = cross(P−A, Q−P) / cross(B−A, Q−P)`; a connection's key is its
@@ -24,7 +25,7 @@
 //! | armed | `Activate` with a known point p | crossing (from p, to p) | `Transient` |
 //! | armed | `Activate` before any point; `Release` | armed | `None` |
 //! | crossing | `PointerMove`, `CursorMove` to p | crossing (to p) | `Transient`: the dashed line, a `cp` marker per crossing, a `<n> crossed` label |
-//! | crossing | `Release` primary, or `Activate` | typing, or armed (at = to) when nothing is crossed | typing: `Transient` (the line and a grid marker at the marker point); nothing: `Cancel` |
+//! | crossing | `Release` primary, or `Activate` | typing, or armed (at = to) when no wire is crossed | typing: `Transient` (the line and a grid marker at the marker point); nothing: `Cancel`; only tubes: `Refused` |
 //! | crossing | `Press` primary | crossing (unchanged) | `None` |
 //! | typing | `Activate` or `Key(Finish)` | armed (at = the marker point) | `Commit(marker.place …)` |
 //! | typing | `Dwell { ms ≥ 80 }` | typing | `Preview(marker.place …)` |
@@ -40,7 +41,7 @@
 use crate::key;
 use ew_api::AnyCommand;
 use ew_api::commands::PlaceMarker;
-use ew_api::output::PageTables;
+use ew_api::output::{PageTables, TableConnection};
 use ew_dl::EntityRef;
 use ew_units::arith::div_round_ties_away;
 use serde_json::{Map, Value, json};
@@ -74,15 +75,21 @@ struct Crossing {
     order: usize,
 }
 
-/// The crossings of the segment `from`–`to` (page nm), sorted (see [`crossed_connections`]).
+/// The crossings of the segment `from`–`to` (page nm) with the page's wires, sorted (see [`crossed_connections`]).
 fn crossings(tables: &PageTables, from: (i64, i64), to: (i64, i64)) -> Vec<Crossing> {
+    crossings_of(tables, from, to, false)
+}
+
+/// The crossings of the segment `from`–`to` with the page's fluid lines (`tubes`), else with its other connections.
+fn crossings_of(tables: &PageTables, from: (i64, i64), to: (i64, i64), tubes: bool) -> Vec<Crossing> {
     let a = (i128::from(from.0), i128::from(from.1));
     let b = (i128::from(to.0), i128::from(to.1));
     let Some(d) = sub(b, a) else {
         return Vec::new();
     };
     let mut out: Vec<Crossing> = Vec::new();
-    for (order, c) in tables.connections.iter().enumerate() {
+    let asked = |c: &TableConnection| c.line_kind.is_some() == tubes;
+    for (order, c) in tables.connections.iter().enumerate().filter(|(_, c)| asked(c)) {
         let mut best: Option<(i128, i128, bool, (i64, i64))> = None;
         for w in c.polyline.windows(2) {
             let p = (i128::from(w[0].0), i128::from(w[0].1));
@@ -166,8 +173,9 @@ fn crossings(tables: &PageTables, from: (i64, i64), to: (i64, i64)) -> Vec<Cross
     out
 }
 
-/// The connections of `tables` that the segment `from`–`to` (page nm) crosses, in the order of the crossing along it
-/// from `from`, each once at its first crossing; with each, whether the crossed segment is horizontal.
+/// The connections of `tables`, no fluid line, that the segment `from`–`to` (page nm) crosses, in the order of the
+/// crossing along it from `from`, each once at its first crossing; with each, whether the crossed segment is
+/// horizontal.
 pub fn crossed_connections(tables: &PageTables, from: (i64, i64), to: (i64, i64)) -> Vec<(EntityRef, bool)> {
     crossings(tables, from, to)
         .into_iter()
@@ -404,7 +412,10 @@ impl MarkerTool {
             self.state = State::Armed { at: Some(to) };
             self.crossed = 0;
             self.line = None;
-            return ToolOutput::Cancel;
+            if crossings_of(&cx.page.tables, from, to, true).is_empty() {
+                return ToolOutput::Cancel;
+            }
+            return ToolOutput::Refused(key!("reason-marker-tubes"));
         }
         let mid = midpoint(from, to);
         let at = cx
@@ -582,7 +593,7 @@ impl Tool for MarkerTool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ew_api::output::{TableConnection, TableEnd};
+    use ew_api::output::TableEnd;
 
     /// A UUID-typed value from a number (the type is inferred from the field).
     fn uuid<T: std::str::FromStr>(n: u128) -> T
@@ -648,6 +659,15 @@ mod tests {
         assert!(both.iter().all(|(_, horizontal)| !*horizontal));
         // A line across the top ends before the wires start: no crossing.
         assert!(crossed(&t, (0, 35), (30, 35)).is_empty());
+    }
+
+    #[test]
+    fn only_the_wires_are_crossed() {
+        let mut t = page(&[&[(10, 0), (10, 30)], &[(20, 0), (20, 30)]]);
+        t.connections[0].kind = "fluid".into();
+        t.connections[0].line_kind = Some("working".into());
+        let wire = t.connections[1].id.to_string();
+        assert_eq!(crossed(&t, (0, 15), (30, 15)), [wire]);
     }
 
     #[test]
