@@ -2473,7 +2473,7 @@ pub fn length_words(q: &crate::Q, length: WireLength) -> Option<Text> {
 }
 
 /// A stored way of `wire` told along its course (a wire's Way row, under it): "From -104A1-A1:M, into duct 1, along it
-/// to its end, across the hinge to -104E1"; "From -101G1:+#1 straight to -101G1:+#2" for a way over the fronts. Each kind
+/// to its end, across the hinge to -104E1"; "From -101G1:+#1 straight to -101G1:+#2" for a direct way. Each kind
 /// of step is a text of its own. An end is named by its pin; one whose pin is gone since Route laid the way (a contact
 /// changed from NO to NC) by the pin the wire ends at now, and one that names nothing as "an open end", never by
 /// nothing.
@@ -2539,7 +2539,7 @@ pub fn way_line(q: &crate::Q, way: &ew_schema::CommittedRoute, wire: &crate::Phy
 }
 
 /// A way in words (a wire's Way row): the ducts it runs along by their labels, then "door" where it crosses into one
-/// ("Duct 1, door"); "direct" for a way over the fronts.
+/// ("Duct 1, door"); "direct" for a way without a duct.
 pub fn way_words(q: &crate::Q, way: &[ew_schema::WayStep]) -> String {
     let mut parts: Vec<String> = Vec::new();
     for step in way {

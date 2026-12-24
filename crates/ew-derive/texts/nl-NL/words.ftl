@@ -199,6 +199,7 @@ length-source-estimate = schatting
 
 length-routed = Gerouteerd: { $p0 } draadloop, { $p1 } reserve aan elk eind, naar boven afgerond op { $p2 }
 length-routed-door = Gerouteerd: { $p0 } draadloop, { $p1 } reserve aan elk eind en een deurlus van { $p2 }, naar boven afgerond op { $p3 }
+length-over-front = { $p0 }. Hij loopt over de voorkant van een apparaat. Met kabelgoten die recht tegenover beide aansluitpunten liggen, legt Routeren hem daardoor.
 length-stale = Verouderd: { $p0 }. Routeren geeft een nieuwe loop
 length-no-way-yet = Nog geen loop: Routeren op pagina { $p0 } geeft er een, of typ de lengte hier
 length-no-way = Geen loop: { $p0 }
@@ -238,7 +239,7 @@ duct-fill-without = { $p0 } zonder diameter niet meegeteld
 duct-wires-select = Selecteer ze
 way-show-on = Toon op { $p0 }
 way-line = { $p0 }.
-way-line-direct = Van { $p0 } recht naar { $p1 } over de voorkanten.
+way-line-direct = Van { $p0 } recht naar { $p1 }.
 way-line-from = Van { $p0 }
 way-line-into = in { $p0 }
 way-line-along = erlangs

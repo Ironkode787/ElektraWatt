@@ -387,18 +387,18 @@ fn a_pin_enters_the_first_duct_its_line_meets_unless_a_footprint_stands_between(
         let spot = s.spot((id(f(d)), idx)).unwrap().clone();
         entries(&g, &spot, s.footprint, &others)
             .iter()
-            .map(|e| (e.pos, e.stub, e.climb))
+            .map(|e| (e.pos, e.stub, e.climb, e.front))
             .collect::<Vec<_>>()
     };
     let mm = |v: i64| i128::from(mm(v));
     assert_eq!(
         of(K3, 0),
-        [(mm(103), mm(130), 22_500_000)],
+        [(mm(103), mm(130), 22_500_000, false)],
         "forward, up from rail 2"
     );
     assert_eq!(
         of(K1, 0),
-        [(mm(100), mm(180), 7_500_000)],
+        [(mm(100), mm(180), 7_500_000, true)],
         "back across K1's front"
     );
     assert_eq!(of(K4, 0), [], "BLOCK stands between K4:1 and duct 1");
@@ -444,14 +444,116 @@ fn route_lays_each_wire_its_shortest_way() {
     assert_eq!(plan(&Q::new(&m2), &RouteScope::All), p);
 }
 
+/// The cabinet with ducts all round rail 2: duct 1 above it, one below it and one that joins the two at u = 450, and
+/// on the rail K6, its pin 1 at the top and its pin 2 at the bottom.
+fn ringed(mut fx: Fx) -> Fx {
+    fx.push(duct(D_LOW, &[(0, 150), (450, 150)], 40, 60))
+        .push(duct(D_RISE, &[(450, 150), (450, 440)], 40, 60));
+    if !fx.records.iter().any(|r| r["id"] == uid(K6)) {
+        device(&mut fx, K6, 8, Some(PART_K), SYM_DOWN);
+        fx.push(
+            json!({"$k": "placement", "id": uid(pl(K6)), "device": uid(K6), "carrier": {"carrier": uid(R2)},
+                       "pose": pose(mm(300), false)}),
+        );
+    }
+    fx
+}
+
+/// The ducts of a way, in its order.
+fn ducts_of(way: &ew_derive::layout::Way) -> Vec<Id<ew_schema::Carrier>> {
+    way.steps
+        .iter()
+        .filter_map(|s| match s {
+            WayStep::Duct(d) => Some(d.carrier),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A wire never runs over a device's front while the ducts give it another way, however much longer: from a pin on the
+/// underside it goes down to the duct there and round, not up over its own device to the nearer duct; between the top
+/// and the bottom of one device it goes round as well. A jumper along one edge crosses no front and stays direct.
+#[test]
+fn a_wire_goes_round_through_the_ducts_before_it_runs_over_a_front() {
+    let mut fx = ringed(cabinet(false));
+    wire(&mut fx, W7, cp(K6, 1), cp(K1, 1));
+    wire(&mut fx, W8, cp(K6, 0), cp(K6, 1));
+    let m = routed(fx).build();
+    let q = Q::new(&m);
+    let p = plan(&q, &RouteScope::All);
+    let way = |w: u128| match planned(&p, w) {
+        Planned::Way(way) => way,
+        other => panic!("{other:?}"),
+    };
+    let under = way(W7);
+    assert_eq!(ducts_of(&under), [id(D1), id(D_RISE), id(D_LOW)]);
+    assert_eq!(
+        under.run,
+        Nm(mm(80 + 150 + 290 + 350 + 100 + 15)),
+        "down from K6, along, up, along, up to K1, and 7.5 of climb at each end"
+    );
+    assert_eq!(ducts_of(&way(W8)), [id(D_LOW), id(D_RISE), id(D1)]);
+    assert!(way(W2).steps.is_empty(), "along the bottom edges of K1 and K2");
+    for w in [W7, W8, W2] {
+        assert!(!over(&q, w), "{w:#x} runs over no front");
+    }
+}
+
+/// Where the ducts do not reach a pin straight out, the wire takes the way over the front as the only one there is, and
+/// its way says so: to the duct behind its device, or straight to its neighbour where there is no duct at all.
+#[test]
+fn a_wire_no_duct_reaches_runs_over_the_front_and_says_so() {
+    let mut fx = cabinet(false);
+    device(&mut fx, K6, 8, Some(PART_K), SYM_DOWN);
+    fx.push(
+        json!({"$k": "placement", "id": uid(pl(K6)), "device": uid(K6), "carrier": {"carrier": uid(R2)},
+                   "pose": pose(mm(300), false)}),
+    );
+    wire(&mut fx, W7, cp(K6, 1), cp(K1, 1));
+    wire(&mut fx, W8, cp(K6, 0), cp(K6, 1));
+    let m = routed(fx.clone()).build();
+    let q = Q::new(&m);
+    let Planned::Way(back) = planned(&plan(&q, &RouteScope::All), W7) else {
+        panic!("W7 has a way")
+    };
+    assert_eq!(ducts_of(&back), [id(D1)]);
+    assert!(over(&q, W7), "back over K6 to duct 1");
+
+    fx.records.retain(|r| r["id"] != uid(D1));
+    let m = routed(fx).build();
+    let q = Q::new(&m);
+    let p = plan(&q, &RouteScope::All);
+    let Planned::Way(direct) = planned(&p, W8) else {
+        panic!("W8 has a way")
+    };
+    assert!(direct.steps.is_empty());
+    assert_eq!(direct.run, Nm(mm(80)));
+    assert!(over(&q, W8), "from the top to the bottom of K6");
+    assert!(!over(&q, W2), "along the bottom edges of K1 and K2");
+    assert!(matches!(planned(&p, W7), Planned::NoWay(NoWay::NoDuct { .. })));
+}
+
+/// Whether the stored way of `wire` runs over a device's front.
+fn over(q: &Q, wire: u128) -> bool {
+    let set = q.get::<WireRecordSet>(());
+    let r = set.iter().find(|r| r.wire.id == id(wire)).expect("the wire");
+    ew_derive::layout::over_front(q, &ew_derive::layout::stored_way(q, &r.wire).expect("its way"))
+}
+
 /// The pass: each wire takes the shortest way that has room; when the first filled duct 1 to the limit, the second
-/// goes round; with no way of room the wire takes the shortest all the same.
+/// goes round; with no way of room the wire takes the shortest all the same, and so does one that could go round only
+/// over a front.
 #[test]
 fn a_wire_goes_round_a_full_duct_and_takes_the_shortest_where_none_has_room() {
     let mut fx = cabinet(true);
-    // Two more wires through duct 1 between u = 100 and 103; one fills its 10 × 10 (85 mm²) to 10 %, the limit is 15 %.
-    wire(&mut fx, 0x4005, cp(K1, 1), cp(K3, 0));
-    wire(&mut fx, 0x4006, cp(K1, 0), cp(K3, 1));
+    // One more wire through duct 1 between u = 100 and 103; one fills its 10 × 10 (85 mm²) to 10 %, the limit is 15 %.
+    // Both run over one front whichever way they take.
+    device(&mut fx, K6, 6, Some(PART_PLAIN), SYM_UP);
+    fx.push(
+        json!({"$k": "placement", "id": uid(pl(K6)), "device": uid(K6), "carrier": {"carrier": uid(R2)},
+                   "pose": pose(mm(50), false)}),
+    );
+    wire(&mut fx, 0x4005, cp(K2, 0), cp(K6, 0));
     let m = fx.build();
     let q = Q::new(&m);
     let p = plan(&q, &RouteScope::All);
@@ -470,12 +572,20 @@ fn a_wire_goes_round_a_full_duct_and_takes_the_shortest_where_none_has_room() {
         }
         other => panic!("{other:?}"),
     };
-    // W1 and the two wires all want duct 1 between u = 100 and 103: the first in the list's order takes it, the
-    // others go round.
-    let ways: Vec<Vec<_>> = [W1, 0x4005, 0x4006].iter().map(|w| carriers(&p, *w)).collect();
-    assert_eq!(ways.iter().filter(|c| **c == [id(D1)]).count(), 1, "{ways:?}");
+    // Both want duct 1 between u = 100 and 103: the first in the list's order takes it, the other goes round.
+    let ways: Vec<Vec<_>> = [W1, 0x4005].iter().map(|w| carriers(&p, *w)).collect();
     let round: Vec<Id<ew_schema::Carrier>> = vec![id(D_TOP), id(D_RISE), id(D_LOW)];
-    assert_eq!(ways.iter().filter(|c| **c == round).count(), 2, "{ways:?}");
+    assert!(ways.contains(&vec![id(D1)]) && ways.contains(&round), "{ways:?}");
+
+    // Two that cross no front through duct 1 both take it, over the limit, before one goes round over a front.
+    wire(&mut fx, 0x4006, cp(K1, 1), cp(K3, 0));
+    wire(&mut fx, 0x4007, cp(K2, 1), cp(K6, 0));
+    let m = fx.build();
+    let q = Q::new(&m);
+    let p = plan(&q, &RouteScope::All);
+    for w in [0x4006, 0x4007] {
+        assert_eq!(carriers(&p, w), [id(D1)]);
+    }
 
     // With duct 1 alone the second wire takes it all the same, over the limit.
     let mut fx = cabinet(true);
@@ -775,6 +885,7 @@ const K6: u128 = 0xd8; // rail 2, s = 300
 const W7: u128 = 0x4007; // K2:1 → L1:1, through duct 1 and across the hinge
 const W8: u128 = 0x4008; // L1:2 → L2:1, on the door
 const W9: u128 = 0x4009; // L2:2 → K6:1, the door's end first
+const W10: u128 = 0x4010; // K6:2 → L1:1
 
 /// The cabinet with a door hinged on `hinge` in front of the plate (both in one front view at the origin) and two lamps
 /// of a part made here in it (30 × 30, 40 mm behind the door).
@@ -821,6 +932,21 @@ fn door_pin(q: &Q, lamp: u128) -> (i64, i64) {
     assert!(spots.spots.iter().all(|s| s.at == spot.at && s.out == (0, 0)));
     assert_eq!(spot.h, Nm(mm(20)));
     (spot.at.x.0, spot.at.y.0)
+}
+
+/// A wire from a pin on the underside into the door leaves down into the duct there, not up over its device to the
+/// nearer one.
+#[test]
+fn a_wire_from_the_underside_into_the_door_leaves_by_the_duct_below() {
+    let mut fx = ringed(door_cabinet("left"));
+    wire(&mut fx, W10, cp(K6, 1), cp(L1, 0));
+    let m = routed(fx).build();
+    let q = Q::new(&m);
+    let Planned::Way(way) = planned(&plan(&q, &RouteScope::All), W10) else {
+        panic!("W10 has a way")
+    };
+    assert_eq!(ducts_of(&way)[0], id(D_LOW));
+    assert!(way.door() && !over(&q, W10));
 }
 
 /// Into a door (doc 12 §8.1, §9): a wire runs through the ducts to the duct's end on the hinge side, in free air to the

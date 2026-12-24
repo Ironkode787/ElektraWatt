@@ -185,8 +185,8 @@ fn a_wire_to_a_device_without_a_surface_keeps_its_typed_length() {
 
 /// After Route a wire's Length row says how its length is made and its Way row where it runs, with Show on 902 (the
 /// page, then the wire selected, whose way 902 then draws); a typed length says what Route gives; before Route the row
-/// says that Route on 902 gives one. A duct's rows give its inner area and its fill, its Wires row Select them, and its
-/// fullest piece is the duct's mark on 902.
+/// says that Route on 902 gives one; a way over the front of a device says so, a jumper along an edge does not. A
+/// duct's rows give its inner area and its fill, its Wires row Select them, and its fullest piece is the duct's mark on 902.
 #[test]
 fn a_routed_wires_length_and_way_rows_and_a_ducts_fill() {
     let mut s = common::sample_without_ways();
@@ -216,6 +216,12 @@ fn a_routed_wires_length_and_way_rows_and_a_ducts_fill() {
     );
     let (way, chip) = wire_row(&s, "101.9", "way").expect("a Way row");
     assert_eq!((way.as_str(), chip.as_str()), ("Duct 1", "routed"));
+    // -101G1:L is at the top of -101G1 with no duct above it; the jumper runs along the bottom edge.
+    let front = "It runs over a device's front.";
+    let (_, chip) = wire_row(&s, "101.13", "length").unwrap();
+    assert!(chip.starts_with("Routed: ") && chip.contains(front), "{chip}");
+    let (_, chip) = wire_row(&s, "101.15", "length").unwrap();
+    assert!(chip.starts_with("Routed: ") && !chip.contains(front), "{chip}");
     let w = wire(&s, "101.9");
     let link = |s: &Session, id: Uuid, key: &str| {
         s.property_sheet(&[id])

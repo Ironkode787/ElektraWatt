@@ -899,7 +899,7 @@ fn source_link(q: &Q, source: &PropSource, name: &str) -> SourceLink {
 }
 
 /// A wire's Way row (doc 12 §12.5): the ducts its stored way runs along and "door" where it crosses into one ("Duct 1,
-/// door"), "direct" over the fronts, with the chip "routed" or "stale", and Show on its cabinet's page; for the
+/// door"), "direct" from pin to pin, with the chip "routed" or "stale", and Show on its cabinet's page; for the
 /// connections of one wire (the Connections table selects a wire's every stretch, a trunk it shares included), none
 /// for connections of several wires or of no wire, or of a wire without a stored way.
 fn way_row(q: &Q, conns: &[Id<Connection>]) -> Option<Built> {
@@ -940,11 +940,11 @@ fn way_row(q: &Q, conns: &[Id<Connection>]) -> Option<Built> {
 
 /// The chip of a wire's Length row (doc 12 §9): how its length is made, in the words of the derivation, in English.
 /// A typed length says what Route gives where it laid the wire; a missing one of a cabinet's wire what Route does or
-/// why it finds no way, naming the cabinet's page.
+/// why it finds no way, naming the cabinet's page. A way over the front of a device says so.
 fn length_note(q: &Q, r: &ew_derive::WireRecord) -> crate::Text {
     use ew_derive::layout::{
-        CabinetWire, Planned, RouteScope, RouteStatus, cabinet_page, plan_routes, route_status,
-        routed_length, space_of_wire,
+        CabinetWire, Planned, RouteScope, RouteStatus, cabinet_page, over_front, plan_routes, route_status,
+        routed_length, space_of_wire, stored_way,
     };
     match r.length {
         WireLength::Typed(_) => match route_status(q, &r.wire) {
@@ -959,7 +959,13 @@ fn length_note(q: &Q, r: &ew_derive::WireRecord) -> crate::Text {
         },
         WireLength::WithCable(cable) => ew_derive::text!("length-with-cable", device_tag_text(q, cable)),
         WireLength::Routed { .. } | WireLength::Stale { .. } => {
-            ew_derive::text::length_words(q, r.length).unwrap_or_else(|| ew_derive::text!("length-none"))
+            let words =
+                ew_derive::text::length_words(q, r.length).unwrap_or_else(|| ew_derive::text!("length-none"));
+            let holds = matches!(r.length, WireLength::Routed { .. });
+            match stored_way(q, &r.wire) {
+                Some(way) if holds && over_front(q, &way) => ew_derive::text!("length-over-front", words),
+                _ => words,
+            }
         }
         WireLength::Missing => match space_of_wire(q, r) {
             Some((space, CabinetWire::Routed)) => {

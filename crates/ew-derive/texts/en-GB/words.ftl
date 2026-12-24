@@ -203,6 +203,7 @@ length-source-estimate = estimate
 
 length-routed = Routed: { $p0 } of way, { $p1 } reserve at each end, rounded up to { $p2 }
 length-routed-door = Routed: { $p0 } of way, { $p1 } reserve at each end and a { $p2 } door loop, rounded up to { $p3 }
+length-over-front = { $p0 }. It runs over a device's front. With ducts that reach both its terminals straight out, Route lays it through them.
 length-stale = Stale: { $p0 }. Route gives it a new way
 length-no-way-yet = No way yet: Route on page { $p0 } gives it one, or type its length here
 length-no-way = No way: { $p0 }
@@ -242,7 +243,7 @@ duct-fill-without = { $p0 } without a diameter not counted
 duct-wires-select = Select them
 way-show-on = Show on { $p0 }
 way-line = { $p0 }.
-way-line-direct = From { $p0 } straight to { $p1 } over the fronts.
+way-line-direct = From { $p0 } straight to { $p1 }.
 way-line-from = From { $p0 }
 way-line-into = into { $p0 }
 way-line-along = along it
