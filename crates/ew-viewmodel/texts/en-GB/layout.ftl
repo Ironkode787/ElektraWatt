@@ -191,7 +191,7 @@ auto-fill-devices-marked = { $p0 ->
 auto-fill-cause-all-placed = Every device of { $p0 } is placed already.
 auto-fill-cause-none = No device has the location { $p0 } yet: give devices this location in Properties, under Structure.
 layout-show-item-numbers = Show item numbers
-enclosure-new-no-part = No enclosure part is in the project or an installed library; type a part number.
+enclosure-new-no-part = No enclosure part is in the project or an installed library; New enclosure… in the list makes one.
 # The Create enclosure dialog draws an enclosure the location has, and off a panel layout page it makes one.
 enclosure-draw-here = Draw { $p0 } of { $p1 } on this page
 enclosure-draw-new-page = Draw { $p0 } of { $p1 } on a new panel layout page

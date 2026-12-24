@@ -426,7 +426,8 @@ face: the one measure Properties, the ghost, the hole table and the assembly lis
   its part and the plate surface from the enclosure part's `plate`: its frame centres the plate in the enclosure, its
   usable polygon is the plate rectangle. Sizes are never typed on the page. For a location that has its enclosure the
   dialog draws that enclosure as it is: it names the part the enclosure has and offers no other part, and a script
-  that names another is refused in words. **Another cabinet for an enclosure** is one step
+  that names another is refused in words. Elsewhere its list of parts ends in New enclosure…, made in Parts and
+  chosen on return. **Another cabinet for an enclosure** is one step
   (`layout.enclosure.set_part`): Change its cabinet… in that dialog, or a cabinet chosen in Properties ▸ Part ▸
   Choose… of the enclosure's device, opens a card that names first the cabinet's size before and after ("Cabinet:
   600 × 800 × 250 mm → 800 × 800 × 250 mm", where it changes), then each surface whose size changes and what then no

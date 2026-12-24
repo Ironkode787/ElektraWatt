@@ -305,6 +305,17 @@ pub(in crate::shell) fn chooses_cable_type(form: &FormDialog) -> bool {
 /// part (the start `cable`), never names a part (a part number has no angle brackets).
 pub(in crate::shell) const NEW_CABLE_TYPE: &str = "<new cable type>";
 
+/// The value of New enclosure…, the last entry of Create enclosure's list of parts: it opens Parts on a new enclosure,
+/// never names a part.
+pub(in crate::shell) const NEW_ENCLOSURE: &str = "<new enclosure>";
+
+/// The first part of Create enclosure's list; `None` where it offers New enclosure… alone.
+pub(in crate::shell) fn first_part(options: &[(String, String)]) -> Option<String> {
+    (options.iter().map(|(v, _)| v))
+        .find(|v| *v != NEW_ENCLOSURE)
+        .cloned()
+}
+
 /// The value of New bus cable… and New plug…, the last entry of a bus line's Cable form's lists of cables and plugs:
 /// it opens Parts on a new cable or plug for the bus, never names a part.
 pub(in crate::shell) const NEW_BUS_PART: &str = "<new bus part>";
@@ -604,16 +615,21 @@ fn refusal_text(reason: &ew_api::Text) -> ew_api::Text {
 impl Whole {
     /// Sets the text of field `name` of the open creation dialog (a keystroke or a choice) and clears the last refusal.
     pub fn set_form_field(&mut self, name: &str, value: &str) {
-        // New cable type…, the last entry of a Cable form's list of types, opens Parts on a new cable; Save comes
-        // back with the new type chosen.
-        if name == "part"
-            && value == NEW_CABLE_TYPE
-            && matches!(&self.dialog, Some(Dialog::Form(f)) if chooses_cable_type(f))
-        {
+        // New cable type…, the last entry of a Cable form's list of types, and New enclosure… of Create enclosure's
+        // open Parts on a new part of that kind; Save comes back with it chosen.
+        let start = match &self.dialog {
+            Some(Dialog::Form(f)) if name == "part" => match value {
+                NEW_CABLE_TYPE if chooses_cable_type(f) => Some("cable"),
+                NEW_ENCLOSURE if f.action == "layout.enclosure_new" => Some("enclosure"),
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some(start) = start {
             let _ = run_handler!(
                 self,
                 "parts.new",
-                &Map::from_iter([("start".to_owned(), Value::from("cable"))])
+                &Map::from_iter([("start".to_owned(), Value::from(start))])
             );
             return;
         }
@@ -710,7 +726,7 @@ impl Whole {
                 let kept = options.iter().any(|(v, _)| *v == f.value);
                 f.value = held
                     .or_else(|| kept.then(|| f.value.clone()))
-                    .or_else(|| options.first().map(|(v, _)| v.clone()))
+                    .or_else(|| first_part(&options))
                     .unwrap_or_default();
                 f.options = options;
             }

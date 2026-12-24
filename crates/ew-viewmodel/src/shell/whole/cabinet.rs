@@ -99,6 +99,14 @@ impl Whole {
     ) -> (Vec<(String, String)>, Option<String>) {
         self.lens::<cabinet::State>().enclosure_part_choices(location)
     }
+    /// cabinet's `enclosure_part_made`.
+    pub(in crate::shell) fn enclosure_part_made(
+        &mut self,
+        form: crate::shell::FormDialog,
+        copy: Option<Uuid>,
+    ) {
+        self.lens_mut::<cabinet::State>().enclosure_part_made(form, copy)
+    }
     /// cabinet's `focused_page_id`.
     pub(in crate::shell) fn focused_page_id(&self) -> Option<Uuid> {
         self.lens::<cabinet::State>().focused_page_id()

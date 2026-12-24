@@ -134,6 +134,7 @@ form-locate-devices = Devices on the wiring pages without a location (one wired 
 form-locate-tick = In the cabinet
 form-enclosure-new-location = Code of the new location
 form-enclosure-part = Enclosure part
+form-enclosure-part-new = New enclosure…
 form-auto-fill-rail = Rail
 form-auto-fill-order = Order
 form-auto-fill-devices = Devices to place

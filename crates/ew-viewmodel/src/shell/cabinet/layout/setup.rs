@@ -6,7 +6,7 @@
 
 use super::*;
 use crate::shell::cabinet::dialogs::CabinetOrigin;
-use crate::shell::forms::{NEW_LOCATION, new_location_field};
+use crate::shell::forms::{NEW_ENCLOSURE, NEW_LOCATION, first_part, new_location_field};
 use ew_api::AnyCommand;
 use ew_api::commands::SetFields;
 use ew_api::commands::{AutoFill, CreateEnclosureFromPart, CreateStructureNode, FillOrder};
@@ -703,7 +703,7 @@ impl Area<State> {
 
     /// The Create enclosure dialog's part choices for location `location`: the part its enclosure has, alone and
     /// chosen, where it has one (the dialog draws it as it is); else every enclosure part, the project's copies first,
-    /// with no choice made.
+    /// then New enclosure…, with no choice made.
     pub(in crate::shell) fn enclosure_part_choices(
         &self,
         location: &str,
@@ -711,7 +711,7 @@ impl Area<State> {
         let parts =
             (self.project.as_ref()).map_or_else(Vec::new, |p| p.session.layout_part_offers("enclosure"));
         let held = self.enclosure_part(location).map(|(copy, _)| copy);
-        let options = (parts.iter())
+        let mut options: Vec<(String, String)> = (parts.iter())
             .filter(|o| held.is_none_or(|c| o.part == c))
             .map(|o| {
                 let words = if o.description.is_empty() {
@@ -722,7 +722,35 @@ impl Area<State> {
                 (o.part.to_string(), words)
             })
             .collect();
+        if held.is_none() {
+            options.push((
+                NEW_ENCLOSURE.to_owned(),
+                strings::text(key!("form-enclosure-part-new")).to_owned(),
+            ));
+        }
         (options, held.map(|c| c.to_string()))
+    }
+
+    /// Back in the Create enclosure dialog `form` after New enclosure… saved a part, the project's `copy` of it: the
+    /// part list again, the new part in it and chosen.
+    pub(in crate::shell) fn enclosure_part_made(
+        &mut self,
+        mut form: crate::shell::FormDialog,
+        copy: Option<Uuid>,
+    ) {
+        let location = (form.fields.iter())
+            .find(|f| f.name == "location")
+            .map(|f| f.value.clone())
+            .unwrap_or_default();
+        let (options, _) = self.enclosure_part_choices(&location);
+        if let Some(f) = form.fields.iter_mut().find(|f| f.name == "part") {
+            let made = copy.map(|c| c.to_string());
+            if let Some(made) = made.filter(|m| options.iter().any(|(v, _)| v == m)) {
+                f.value = made;
+            }
+            f.options = options;
+        }
+        self.dialog = Some(crate::shell::Dialog::Form(form));
     }
 
     /// The Create enclosure dialog: the location (the given one, else the focused page's, else the first, else a new
@@ -744,10 +772,7 @@ impl Area<State> {
             .or_else(|| locations.first().map(|(id, _)| id.to_string()))
             .unwrap_or_else(|| NEW_LOCATION.to_owned());
         let (parts, held) = self.enclosure_part_choices(&location);
-        let part = held
-            .or(part)
-            .or_else(|| parts.first().map(|(v, _)| v.clone()))
-            .unwrap_or_default();
+        let part = held.or(part).or_else(|| first_part(&parts)).unwrap_or_default();
         let options = std::iter::once((
             NEW_LOCATION.to_owned(),
             strings::text(key!("enclosure-new-location")).to_owned(),
@@ -878,17 +903,17 @@ impl Area<State> {
     }
 
     /// The Create enclosure dialog's line when its part list has nothing to offer: no enclosure part in the project
-    /// or an installed library (the field then takes a typed part number); and the line of [`Self::enclosure_choice`].
+    /// or an installed library (New enclosure… makes one); and the line of [`Self::enclosure_choice`].
     pub fn enclosure_form_notes(&self) -> Vec<String> {
         let Some(crate::shell::Dialog::Form(f)) = &self.dialog else {
             return Vec::new();
         };
-        let empty = |name: &str| f.fields.iter().any(|x| x.name == name && x.options.is_empty());
         let mut notes = Vec::new();
-        if empty("part") {
-            notes.push(strings::text(key!("enclosure-new-no-part")).to_owned());
-        }
         if f.action == "layout.enclosure_new" {
+            let part = f.fields.iter().find(|x| x.name == "part");
+            if part.is_some_and(|x| first_part(&x.options).is_none()) {
+                notes.push(strings::text(key!("enclosure-new-no-part")).to_owned());
+            }
             notes.extend(self.enclosure_shown_line());
         }
         notes.extend(self.enclosure_choice().and_then(|c| c.3));

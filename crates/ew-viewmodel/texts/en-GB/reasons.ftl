@@ -658,7 +658,7 @@ error-no-rail = The page has no rail; draw one first.
 # Cycle 44, FIX44b (W44.2 F1): why the Create enclosure dialog's Create is disabled.
 reason-enclosure-location = Choose a location
 reason-enclosure-new-location = Type the code of the new location
-reason-enclosure-part = Type or choose a part number
+reason-enclosure-part = Choose an enclosure part
 reason-no-external-change = No change on disk is waiting for a choice
 error-external-changed = The project on disk or your edits changed since the choice was shown; choose again.
 error-external-choices = The choices do not fit the change on disk; choose again.

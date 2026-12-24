@@ -393,7 +393,7 @@ impl Area<State> {
             Some(Dialog::Parts(PartsDialog::PartChoose(c))) => Origin::Chooser(c),
             Some(Dialog::Form(f))
                 if crate::shell::forms::chooses_cable_type(&f)
-                    || f.action == crate::shell::forms::BUS_CABLE =>
+                    || [crate::shell::forms::BUS_CABLE, "layout.enclosure_new"].contains(&f.action) =>
             {
                 Origin::Form(Box::new(f))
             }
@@ -2139,6 +2139,10 @@ impl Area<State> {
                 self.parts_place = None;
                 match open.bus_part {
                     Some(b) => self.bus_part_made(*form, &number, b.field),
+                    None if form.action == "layout.enclosure_new" => {
+                        let copy = self.saved_copy(item);
+                        self.enclosure_part_made(*form, copy);
+                    }
                     None => self.cable_type_made(*form, &number),
                 }
                 Outcome::Done

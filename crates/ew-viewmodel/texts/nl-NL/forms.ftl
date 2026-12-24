@@ -132,6 +132,7 @@ form-locate-devices = Apparaten op de schemapagina's zonder locatie (een apparaa
 form-locate-tick = In de kast
 form-enclosure-new-location = Code van de nieuwe locatie
 form-enclosure-part = Kastartikel
+form-enclosure-part-new = Nieuwe kast…
 form-auto-fill-rail = Rail
 form-auto-fill-order = Volgorde
 form-auto-fill-devices = Te plaatsen apparaten

@@ -723,10 +723,7 @@ fn create_enclosure_disabled_at_open_focuses_its_first_control() {
         "two lists, no text field"
     );
     let spec = ew_viewmodel::dialogs::spec(&Dialog::Form(form), h.state().shell());
-    assert_eq!(
-        spec.primary.disabled.as_deref(),
-        Some("Type or choose a part number")
-    );
+    assert_eq!(spec.primary.disabled.as_deref(), Some("Choose an enclosure part"));
     let focused: Vec<(egui::Role, Option<String>)> = h
         .root()
         .children_recursive()
