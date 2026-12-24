@@ -164,8 +164,8 @@ toast-strip-new-no-example = Nieuwe klemmenstrook; de eerste klem geeft haar ken
 toast-strip-new-for-terminal = De klem komt op een nieuwe klemmenstrook: klik waar hij moet staan.
 toast-export-pdf = { $p0 } geëxporteerd: { $p1 }, { $p2 } KiB, in { $p3 }.
 toast-export-replaced = { $p0 ->
-        [one] Wat daar onder die naam stond, is vervangen
-       *[other] Wat daar onder die namen stond, is vervangen
+        [one] Eerder bestand met deze naam vervangen
+       *[other] Eerdere bestanden met deze namen vervangen
     }.
 toast-structure-new = { $p1 } gemaakt ({ $p0 }).
 toast-structure-merged = { $p0 } samengevoegd in { $p1 }.

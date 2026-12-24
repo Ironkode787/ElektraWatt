@@ -475,12 +475,12 @@ impl Frame {
     }
 }
 
-/// `text`, what an export wrote (`files` of them), and that it took the place of an earlier file of that name
-/// (`replaced`), which no undo brings back.
+/// `text`, what an export wrote (`files` of them), after the sentence that it took the place of an earlier file of that
+/// name (`replaced`), which no undo brings back: first, as a long folder at the end of `text` cuts a toast short.
 pub(in crate::shell) fn said_replaced(text: String, files: usize, replaced: bool) -> String {
     if replaced {
         format!(
-            "{text} {}",
+            "{} {text}",
             strings::format_count(count_key!("toast-export-replaced"), files)
         )
     } else {

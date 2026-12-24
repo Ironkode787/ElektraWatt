@@ -1078,6 +1078,25 @@ fn an_export_proposes_its_own_name() {
     done(&mut shell, "file.export_pdf", json!({}));
     let prompt = shell.take_prompt().expect("the save dialog");
     assert_eq!(prompt.file_name.as_deref(), Some("SAMPLE-E V1.0 drawings.pdf"));
+    // A part of the set is named by its pages, so that it never lands on the whole set's name.
+    done(&mut shell, "page.goto", json!({"folio": "101"}));
+    let mut named = |pages: serde_json::Value| {
+        done(&mut shell, "file.export_pdf", json!({}));
+        done(&mut shell, "export_pdf.set", pages);
+        done(&mut shell, "file.export_pdf", json!({}));
+        let prompt = shell.take_prompt().expect("the save dialog");
+        prompt.file_name.expect("a name proposed")
+    };
+    let pages = |text: &str| json!({"range": "pages", "pages": text});
+    assert_eq!(named(pages("101-103")), "SAMPLE-E V1.0 pages 101-103.pdf");
+    assert_eq!(
+        named(pages("201, 101, 102")),
+        "SAMPLE-E V1.0 pages 101-102 201.pdf"
+    );
+    assert_eq!(named(json!({"range": "current"})), "SAMPLE-E V1.0 page 101.pdf");
+    let many = "101, 103, 105, 201, 901, 903, 905, 907, 911, 913, 931";
+    let name = named(pages(many));
+    assert_eq!(name, "SAMPLE-E V1.0 11 pages from 101 to 931.pdf");
     shell.shutdown();
 }
 

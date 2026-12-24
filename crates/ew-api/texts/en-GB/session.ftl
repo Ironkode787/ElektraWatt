@@ -1432,6 +1432,9 @@ package-marks-plates = the plates of the devices in the door
 package-draft-mark = Draft { $p0 }: not released
 package-draft-mark-none = Draft: no revision
 package-drawings-file = { $p0 } drawings.pdf
+package-drawings-page = { $p0 } page { $p1 }.pdf
+package-drawings-pages = { $p0 } pages { $p1 }.pdf
+package-drawings-some = { $p0 } { $p1 } pages from { $p2 } to { $p3 }.pdf
 package-about-pages = Every page of the drawings in page order, the list pages among them.
 package-about-labels = { $count ->
         [one] 1 label.

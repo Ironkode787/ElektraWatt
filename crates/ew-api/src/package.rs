@@ -22,7 +22,9 @@ use serde::Serialize;
 
 use crate::labels::drawing_stem;
 use crate::output::print::{PrintOptions, in_print_language, print_set_hooked};
-use crate::output::{DrillingAsk, DrillingSurface, ListFormat, PdfDate, RowExport, RowsOutput, list_output};
+use crate::output::{
+    DrillingAsk, DrillingSurface, ListFormat, PageSelection, PdfDate, RowExport, RowsOutput, list_output,
+};
 use crate::{LabelScope, Session, checks};
 
 /// One member of the package (doc 13-package §8.2), declared once: the dialog's rows, the manifest's kinds, the lines
@@ -553,14 +555,18 @@ fn file_words(name: &str) -> String {
 }
 
 /// The file of the drawings of the project named `stem` (`SAMPLE-E V1.0`), in its language: "SAMPLE-E V1.0
-/// drawings.pdf". The package's drawings and Export PDF's proposed name.
+/// drawings.pdf". The package's drawings and, of the whole set, Export PDF's proposed name.
 fn drawings_file(q: &Q, stem: &str) -> String {
-    let lang = print_language(q);
-    file_words(&in_print_language(
-        &text!("package-drawings-file", stem.to_owned()),
-        lang.as_ref(),
-    ))
+    in_file_words(q, &text!("package-drawings-file", stem.to_owned()))
 }
+
+/// The words `name` in the project's language, as a file's name.
+fn in_file_words(q: &Q, name: &Text) -> String {
+    file_words(&in_print_language(name, print_language(q).as_ref()))
+}
+
+/// The longest list of pages a file is named by; a longer one is named by its count, its first and its last page.
+const PAGES_IN_NAME: usize = 40;
 
 /// The file of the list of `kind` of the project named `stem` without its folder, in the project's language (`tag`):
 /// "SAMPLE-E V1.0 Parts list.xlsx". The package's lists and Export list…'s proposed name.
@@ -581,10 +587,41 @@ impl Session {
         drawing_and_revision(q, standing.as_ref().map(crate::RevisionStanding::label))
     }
 
-    /// The file name Export PDF proposes: the drawings named as the package names them, "SAMPLE-E V1.0 drawings.pdf".
-    pub fn drawings_file_name(&self) -> String {
+    /// The file name Export PDF proposes for `pages`: the whole set as the package names it, "SAMPLE-E V1.0
+    /// drawings.pdf", a part of it by its pages, "SAMPLE-E V1.0 pages 101-103 201.pdf".
+    pub fn drawings_file_name(&self, pages: &PageSelection) -> String {
         let q = self.query();
-        drawings_file(&q, &self.file_stem(&q))
+        let stem = self.file_stem(&q);
+        let order = q.get::<ew_derive::PageOrder>(());
+        let picked = match pages.resolve(&order, q.sections()) {
+            Ok(picked) if !picked.is_empty() && picked.len() < order.entries.len() => picked,
+            _ => return drawings_file(&q, &stem),
+        };
+        let folio = |i: usize| order.entries[i].folio.clone();
+        let runs: Vec<String> = picked
+            .chunk_by(|a, b| a + 1 == *b)
+            .map(|run| match run {
+                [one] => folio(*one),
+                _ => format!("{}-{}", folio(run[0]), folio(run[run.len() - 1])),
+            })
+            .collect();
+        // A file's name takes no comma.
+        let runs = runs.join(" ");
+        let name = if picked.len() == 1 {
+            text!("package-drawings-page", stem, runs)
+        } else if runs.len() <= PAGES_IN_NAME {
+            text!("package-drawings-pages", stem, runs)
+        } else {
+            let (first, last) = (folio(picked[0]), folio(picked[picked.len() - 1]));
+            text!(
+                "package-drawings-some",
+                stem,
+                picked.len().to_string(),
+                first,
+                last
+            )
+        };
+        in_file_words(&q, &name)
     }
 
     /// The file name Export list… proposes for the list of the report block `block`: as the package names it,

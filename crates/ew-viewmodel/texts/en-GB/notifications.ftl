@@ -192,10 +192,10 @@ toast-strip-new-no-example = New terminal strip; its first terminal tags it: Dra
 toast-strip-new-for-terminal = The terminal goes on a new terminal strip: click where it is to stand.
 toast-export-pdf = Exported { $p0 }: { $p1 }, { $p2 } KiB, in { $p3 }.
 
-# After what an export wrote, where a file of its name, or an earlier DXF set, stood there.
+# Before what an export wrote, where a file of its name, or an earlier DXF set, stood there.
 toast-export-replaced = { $p0 ->
-        [one] It replaced what stood there under that name
-       *[other] What stood there under those names has been replaced
+        [one] Earlier file of this name replaced
+       *[other] Earlier files of these names replaced
     }.
 toast-structure-new = Created { $p0 } { $p1 }.
 toast-structure-merged = Merged { $p0 } into { $p1 }.

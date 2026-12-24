@@ -516,7 +516,10 @@ too; Open or Show in folder on a file or folder moved or deleted since says so (
 written: … export it again"). The save dialog proposes the name the package gives the file, in the
 project's language: Export PDF the drawings' ("SAMPLE-E V1.0 drawings.pdf"), Export list… the drawing's and the list's
 ("SAMPLE-E V1.0 Parts summary.xlsx"), so that two lists, or two revisions of one, never land on one name. An export
-that took the place of an earlier file says so in its toast ("It replaced what stood there under that name.").
+that took the place of an earlier file says so first in its toast ("Earlier file of this name replaced. Exported …"),
+where a long folder's name does not cut it off. A PDF of a part of the set is named by its pages ("SAMPLE-E V1.0 pages
+101-103.pdf"; "SAMPLE-E V1.0 37 pages from 101 to 250.pdf" where they stand in many places), so that it never lands on
+the whole set's name.
 
 **Proven** by reading the files back, never by their bytes (`crates/ew-api/tests/it/dxf_as_pdf.rs`): on every page of
 the sample and on a small project of the test's own (a coil on one page and its contact on another, an input card

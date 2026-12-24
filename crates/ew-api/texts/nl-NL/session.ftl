@@ -1398,6 +1398,9 @@ package-marks-plates = de frontplaatjes van de apparaten in de deur
 package-draft-mark = Concept { $p0 }: niet vrijgegeven
 package-draft-mark-none = Concept: geen revisie
 package-drawings-file = { $p0 } tekeningen.pdf
+package-drawings-page = { $p0 } pagina { $p1 }.pdf
+package-drawings-pages = { $p0 } pagina's { $p1 }.pdf
+package-drawings-some = { $p0 } { $p1 } pagina's van { $p2 } tot { $p3 }.pdf
 package-about-pages = Elke pagina van de tekeningen in paginavolgorde, de lijstpagina's ertussen.
 package-about-labels = { $count ->
         [one] 1 label.

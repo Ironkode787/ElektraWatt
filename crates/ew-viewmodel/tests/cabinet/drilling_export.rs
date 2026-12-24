@@ -62,7 +62,7 @@ fn drilling_is_greyed_without_holes_and_writes_the_door_s_drawings() {
     assert!(!toast.text.contains("replaced"), "{}", toast.text);
     let said = again(&mut s);
     assert!(
-        said.ends_with("What stood there under those names has been replaced."),
+        said.starts_with("Earlier files of these names replaced. "),
         "{said}"
     );
     // The door alone: the toast names it alone.

@@ -303,7 +303,7 @@ fn export_after_the_save_dialog_s_replace_writes_the_file() {
     assert!(
         s.notifications()
             .entries()
-            .any(|n| n.text == "1 part written to family.csv. It replaced what stood there under that name."),
+            .any(|n| n.text == "Earlier file of this name replaced. 1 part written to family.csv."),
         "the toast counts one part, and says what stood there"
     );
     s.shutdown();

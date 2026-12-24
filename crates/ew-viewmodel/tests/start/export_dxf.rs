@@ -85,7 +85,7 @@ fn the_dxf_set_goes_into_its_folder_and_a_folder_of_other_files_is_refused() {
         s.toast()
             .expect("a toast")
             .text
-            .ends_with(" What stood there under those names has been replaced.")
+            .starts_with("Earlier files of these names replaced. ")
     );
 
     // A folder of the person's own pictures (a file type a DXF set holds too): refused in words, nothing in it changes.
