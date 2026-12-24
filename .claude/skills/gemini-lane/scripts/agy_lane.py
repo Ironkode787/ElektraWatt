@@ -1,7 +1,7 @@
-"""Run one brief as a builder lane with the Antigravity command-line agent (`agy`).
+"""Run one brief as a builder lane or a reviewer with the Antigravity command-line agent (`agy`).
 
-    python -I agy_lane.py <worktree> <brief file> --difficulty <1..5> [--model <name>] [--effort <level>]
-        [--conversation <id>]
+    python -I agy_lane.py <worktree> <brief file> --difficulty <1..5> [--role reviewer]
+        [--model <name>] [--effort <level>] [--conversation <id>]
 
 The difficulty picks the model and the effort from `LADDER`; `--model` and `--effort` each replace one of the
 two. The agent works in the worktree with a lane's rights: no command is held back for approval. What `agy`
@@ -28,11 +28,11 @@ LADDER = {
     5: ("gemini-4-neon", "xhigh"),  # format, data loss, safety, irreversible
 }
 
-PROMPT = """You are a builder lane of this repository. Before anything else read `CLAUDE.md` and
-`.claude/agents/lane.md` in this folder whole: they bind you as they bind every lane. Where they name a tool
-you do not have, use your own. Your brief is the file `{brief}`: read it whole, then do it.
-Work only in this folder and on the branch the brief names. Start no subagents, and run one cargo command at a
-time. End with the report the brief asks for, as your last message."""
+PROMPT = """Your role in this repository is `{role}`. Before anything else read `CLAUDE.md` and
+`.claude/agents/{role}.md` in this folder whole: they bind you as they bind every agent of that role. Where
+they name a tool you do not have, use your own. Your brief is the file `{brief}`: read it whole, then do it.
+Work only in this folder. Start no subagents, and run one cargo command at a time.
+End with the report the brief asks for, as your last message."""
 
 
 def find_agy() -> str:
@@ -49,6 +49,7 @@ def main() -> int:
     args = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     args.add_argument("worktree", type=pathlib.Path)
     args.add_argument("brief", type=pathlib.Path)
+    args.add_argument("--role", choices=["lane", "reviewer"], default="lane", help="whose rule file it reads")
     args.add_argument("--difficulty", type=int, choices=sorted(LADDER), required=True)
     args.add_argument("--model", help="replaces the ladder's model")
     args.add_argument("--effort", help="replaces the ladder's effort")
@@ -65,7 +66,7 @@ def main() -> int:
 
     model, effort = LADDER[opt.difficulty]
     model = f"{opt.model or model}-{opt.effort or effort}"
-    prompt = PROMPT.format(brief=opt.brief.resolve().as_posix())
+    prompt = PROMPT.format(role=opt.role, brief=opt.brief.resolve().as_posix())
     command = [agy, "--print", prompt, "--output-format", "json", "--dangerously-skip-permissions"]
     command += ["--model", model]
     if opt.conversation:
@@ -77,7 +78,7 @@ def main() -> int:
         return subprocess.run(["git", *words], cwd=worktree, capture_output=True, text=True).stdout.strip()
 
     print(f"run folder: {run}")
-    print(f"difficulty D{opt.difficulty}: model {model}")
+    print(f"role {opt.role}, difficulty D{opt.difficulty}: model {model}")
     print(f"agy exit code: {code}")
     print(f"branch: {git('rev-parse', '--abbrev-ref', 'HEAD')}  tip: {git('rev-parse', '--short', 'HEAD')}")
     print(f"files not committed: {len(git('status', '--short').splitlines())}")
