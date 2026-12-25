@@ -780,28 +780,17 @@ fn ew_fl_010_reports_a_gallery_or_a_port_1_that_nothing_feeds() {
     assert_eq!(messages(&fx, "EW-FL-010"), Vec::<String>::new());
 
     // A valve alone whose port 1 is joined to its own exhaust 3 only.
-    let valve = |state: Option<&str>| {
-        let mut fx = base();
-        part_of(&mut fx, V1, "Q", 1, (VALVE_DEF, VALVE_SYM));
-        if let Some(s) = state {
-            fx.rec_mut(&us(V1))["state"] = json!(s);
-        }
-        line(&mut fx, 0x4001, at(V1, 0), at(V1, 2));
-        fx
-    };
+    let mut fx = base();
+    part_of(&mut fx, V1, "Q", 1, (VALVE_DEF, VALVE_SYM));
+    line(&mut fx, 0x4001, at(V1, 0), at(V1, 2));
     assert_eq!(
-        messages(&valve(None), "EW-FL-010"),
+        messages(&fx, "EW-FL-010"),
         [
             "-1Q1: no compressed air reaches port 1. Draw the supply line to it, or use Define medium at port there."
         ]
     );
-    let mut fx = valve(None);
     medium_def(&mut fx, 0x5001, at(V1, 0), AIR);
     assert_eq!(messages(&fx, "EW-FL-010"), Vec::<String>::new());
-    assert_eq!(
-        messages(&valve(Some("not_fitted")), "EW-FL-010"),
-        Vec::<String>::new()
-    );
 }
 
 /// EW-FL-016 (doc 11 §2.4 rule 5, §6): a tube without a typed length that takes an estimate says so, an info while

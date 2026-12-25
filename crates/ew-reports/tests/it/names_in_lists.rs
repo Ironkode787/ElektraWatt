@@ -20,10 +20,10 @@ use serde_json::{Value, json};
 /// The tag the two breakers share.
 const SHARED: &str = "F9";
 
-type Records = (Project, Vec<Value>, Vec<LibDocument>);
+pub(crate) type Records = (Project, Vec<Value>, Vec<LibDocument>);
 
 /// The sample's records as the format reads them.
-fn sample() -> Records {
+pub(crate) fn sample() -> Records {
     use ew_format::{Limits, MANIFEST, Manifest};
     let read = |p: &str| std::fs::read(Path::new(ew_testdir::SAMPLE).join(p)).expect("a file of the sample");
     let limits = Limits::default();
@@ -36,14 +36,14 @@ fn sample() -> Records {
     (loaded.project.expect("a project"), values, loaded.lib)
 }
 
-fn model((project, records, lib): &Records) -> Model {
+pub(crate) fn model((project, records, lib): &Records) -> Model {
     let records: Vec<Record> = (records.iter())
         .map(|r| serde_json::from_value(r.clone()).expect("a record"))
         .collect();
     Model::from_records(project.clone(), records, lib.clone()).expect("a valid model")
 }
 
-fn device(m: &Model, tag: &str) -> String {
+pub(crate) fn device(m: &Model, tag: &str) -> String {
     let q = Q::new(m);
     (q.devices().ids())
         .find(|d| ew_derive::short_tag(&q, *d) == tag)
@@ -51,7 +51,7 @@ fn device(m: &Model, tag: &str) -> String {
         .to_string()
 }
 
-fn record<'a>(records: &'a mut Records, id: &str) -> &'a mut Value {
+pub(crate) fn record<'a>(records: &'a mut Records, id: &str) -> &'a mut Value {
     (records.1.iter_mut())
         .find(|r| r["id"] == *id)
         .expect("the record")
@@ -108,9 +108,9 @@ fn bare(text: &str, places: &BTreeMap<String, Vec<String>>, omitted: Option<&str
 }
 
 /// What a list prints: its rows, each with its ID and the texts of its cells by column.
-type Printed = Vec<(String, Vec<(String, String)>)>;
+pub(crate) type Printed = Vec<(String, Vec<(String, String)>)>;
 
-fn printed(q: &Q, set: &RowSet, options: &RenderOptions) -> Printed {
+pub(crate) fn printed(q: &Q, set: &RowSet, options: &RenderOptions) -> Printed {
     let row = |r: &ew_reports::Row| {
         let cells = (set.columns.iter().zip(&r.cells))
             .map(|(c, cell)| (c.key.clone(), render(q, cell, options)))

@@ -1383,7 +1383,7 @@ fn builds_line(q: &Q) -> Option<Text> {
     type Tags = Vec<(ew_mltext::NaturalKey, String)>;
     let mut elsewhere: BTreeMap<(bool, ew_mltext::NaturalKey), (Option<String>, Tags)> = BTreeMap::new();
     for (id, d) in q.devices().iter() {
-        if d.parts.is_empty() {
+        if d.parts.is_empty() || !ew_derive::is_fitted(q, id) {
             continue;
         }
         use ew_derive::layout::Elsewhere;

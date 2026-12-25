@@ -237,7 +237,7 @@ impl Rule for HolesNotKnown {
         let mut out = Vec::new();
         let mut placements: Vec<(Id<Placement>, &Placement)> = Vec::new();
         let table = q.table::<Placement>();
-        for (id, pl) in table.iter() {
+        for (id, pl) in (table.iter()).filter(|(_, p)| ew_derive::is_fitted(q, p.device)) {
             placements.push((id, pl));
         }
         for (_, pl) in placements {
@@ -496,9 +496,11 @@ impl Rule for CableGland {
                 .map(|e| e.space)
         };
         // A hole made for a cable whose cable now runs inside its cabinet only: its gland is gone from the parts list
-        // while the hole would still be drilled.
+        // while the hole would still be drilled. That of a cable that is not fitted is not.
         for (id, f) in features.iter().filter(|(_, f)| f.for_cable) {
-            let Some(cable) = f.cable else { continue };
+            let Some(cable) = f.cable.filter(|c| ew_derive::is_fitted(q, *c)) else {
+                continue;
+            };
             let leaves = space_of(f.surface)
                 .and_then(|s| leaving.get(&s))
                 .is_some_and(|c| c.contains(&cable));

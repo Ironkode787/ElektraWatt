@@ -437,6 +437,19 @@ pub fn parent_chain(q: &Q, device: Id<Device>) -> Vec<Id<Device>> {
     out
 }
 
+/// Whether `device` counts as fitted: it is there, and its state is not Not fitted, nor is that of its strip or of a
+/// device that holds it ([`parent_chain`]: a valve terminal takes its modules and valves). What is bought, cut, drilled,
+/// labelled or mounted reads as if a device that is not fitted were not there; what is drawn keeps it (doc 03 §4.2). A
+/// sensor mounted on a cylinder is not held by it: it keeps its own state.
+pub fn is_fitted(q: &Q, device: Id<Device>) -> bool {
+    let devices = q.devices();
+    let fits = |d: &Id<Device>| devices.get(*d).is_none_or(|x| x.state != DeviceState::NotFitted);
+    let strip = |d: &Device| d.aspects.terminal.as_ref().map(|t| t.strip);
+    devices
+        .get(device)
+        .is_some_and(|d| parent_chain(q, device).iter().all(fits) && strip(d).as_ref().is_none_or(fits))
+}
+
 /// Whether a function is a passive in-line component: no valve, but a switching model (a throttle, a check valve, a
 /// filter, a quick-exhaust valve), whose paths the medium crosses.
 fn passive(q: &Q, f: Id<Function>) -> bool {

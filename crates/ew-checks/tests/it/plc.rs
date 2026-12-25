@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 const CFG: u128 = 0x50;
 const STATION: u128 = 0x1100;
 const M1: u128 = 0x1101;
-const M2: u128 = 0x1102;
+pub(crate) const M2: u128 = 0x1102;
 const VALVE: u128 = 0x1201;
 const COIL: u128 = 0x1301;
 const VALVE_DEF: u128 = 0x520;
@@ -117,7 +117,7 @@ fn fixture_with(meta: &Value) -> Fx {
     fx
 }
 
-fn fixture() -> Fx {
+pub(crate) fn fixture() -> Fx {
     fixture_with(&json!({}))
 }
 

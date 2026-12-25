@@ -96,7 +96,8 @@ diameters a gland seals are not this table's: they are each gland part's data ([
 
 ### 10.4 The features of a surface
 
-`surface_features(surface)` (memo per surface) is every hole of the surface, each with its centre in the surface frame,
+`surface_features(surface)` (memo per surface) is every hole of the surface but those of a device or a cable that is not
+fitted ([03](03-foundations.md) §4.2), each with its centre in the surface frame,
 its `Hole`, how it is made, its owners and its number:
 
 1. **From each placement on the surface**, its part's `mech.holes`, turned with the placement and moved to its pose.

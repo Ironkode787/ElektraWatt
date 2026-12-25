@@ -39,8 +39,8 @@ use ew_ids::Id;
 use ew_l10n::{List, Text, TextArg};
 use ew_model::EndpointKey;
 use ew_schema::{
-    Carrier, ColourSpec, Connection, Csa, Device, DeviceState, LengthSource, MountingSurface, OrderUnit,
-    PartRef, SurfaceFeature, TubeSpec,
+    Carrier, ColourSpec, Connection, Csa, Device, LengthSource, MountingSurface, OrderUnit, PartRef,
+    SurfaceFeature, TubeSpec,
 };
 use ew_units::Dec3;
 
@@ -919,7 +919,8 @@ impl Ids {
 
 /// The labels of devices, terminals, strips and cables between the two states (doc 13 §3.5): one gone (Remove
 /// device, Remove terminal, Remove cable), one new (Mount device, Add terminal, Add cable) or one that says another text
-/// (Re-label), matched by set and target. A device without a part, an enclosure and a mounting plate have no label: they
+/// (Re-label), matched by set and target. The label of a device that stands in both states and is fitted in one of them
+/// is in that device's row ([`part_work`]). A device without a part, an enclosure and a mounting plate have no label: they
 /// go in and come out by their record ([`unlabelled`]), and so does a strip with its terminals, as one thing: Add
 /// terminal and Remove terminal are of a strip that stands in both states. A device that stands in both states is neither mounted nor removed when it
 /// gets or loses the part its label comes with: its parts changed ([`part_work`]). A plate of the door is a text at its
@@ -928,6 +929,10 @@ impl Ids {
 /// wire and tube ends are the wires' and the tubes' (Re-mark, [`tube_work`]).
 fn label_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q) -> Vec<ReworkItem> {
     let (before, after) = (base.get::<LabelRows>(()), now.get::<LabelRows>(()));
+    let goes = |d| {
+        [base, now].iter().all(|q| q.devices().get(d).is_some())
+            && crate::is_fitted(base, d) != crate::is_fitted(now, d)
+    };
     let kept = |l: &&LabelRecord| {
         matches!(
             l.set,
@@ -936,7 +941,7 @@ fn label_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q) -> Vec<ReworkItem> {
                 | LabelSet::CableMarkers
                 | LabelSet::DeviceLabels
                 | LabelSet::Plates
-        )
+        ) && !l.target.device().is_some_and(goes)
     };
     let key = |l: &LabelRecord| (l.set, l.target.clone());
     let find = |rows: &[LabelRecord], l: &LabelRecord| rows.iter().find(|x| key(x) == key(l)).cloned();
@@ -1062,11 +1067,13 @@ fn label_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q) -> Vec<ReworkItem> {
     out
 }
 
-/// The strips of a state that hold a terminal: what stands on a rail as one thing.
+/// The fitted strips of a state that hold a terminal: what stands on a rail as one thing.
 fn strips(q: &Q) -> BTreeSet<Id<Device>> {
-    (q.devices().iter())
+    let mut out: BTreeSet<Id<Device>> = (q.devices().iter())
         .filter_map(|(_, d)| Some(d.aspects.terminal.as_ref()?.strip))
-        .collect()
+        .collect();
+    out.retain(|s| crate::is_fitted(q, *s));
+    out
 }
 
 /// The devices of a state that a fitter mounts and that have no label among `labels`: one without a part
@@ -1076,7 +1083,7 @@ fn unlabelled(q: &Q, labels: &[LabelRecord]) -> Vec<Id<Device>> {
     let mut out: Vec<(ew_mltext::NaturalKey, Id<Device>)> = (q.devices().iter())
         .filter(|(d, x)| {
             !labelled.contains(d)
-                && x.state != DeviceState::NotFitted
+                && crate::is_fitted(q, *d)
                 && x.aspects.terminal.is_none()
                 && x.aspects.cable.is_none()
                 && (crate::lacks_part(q, *d) || cabinet::is_metal(q, *d))
@@ -1264,7 +1271,8 @@ fn part_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, items: &mut Vec<ReworkIte
     devices.sort();
     let (cables, stood, stand) = (cable_ends(cabinet), strips(base), strips(now));
     for (_, d) in devices {
-        // A strip that holds its first terminals, or none any more, goes in or comes out ([`label_work`]).
+        // A strip that is fitted now, or holds its first terminals, goes in, and the other way round it comes out
+        // ([`label_work`]).
         if stood.contains(&d) != stand.contains(&d) {
             continue;
         }
@@ -1276,8 +1284,10 @@ fn part_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, items: &mut Vec<ReworkIte
             places,
             ..ReworkItem::new(action, ReworkSubject::Device(d), changes)
         };
-        let fitted = |q: &Q, x: &Device| {
-            x.state != DeviceState::NotFitted && (!x.parts.is_empty() || crate::lacks_part(q, d))
+        // Whether it has a row where it goes in or comes out: a terminal goes with its strip where that does.
+        let has_row = |q: &Q, x: &Device, other: &BTreeSet<Id<Device>>| match &x.aspects.terminal {
+            Some(t) => other.contains(&t.strip),
+            None => x.aspects.cable.is_some() || !x.parts.is_empty() || crate::lacks_part(q, d),
         };
         let [remove, mount, replace] = if is.aspects.terminal.is_some() {
             [A::RemoveTerminal, A::AddTerminal, A::ReplaceTerminal]
@@ -1286,22 +1296,24 @@ fn part_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, items: &mut Vec<ReworkIte
         } else {
             [A::RemoveDevice, A::MountDevice, A::ReplaceDevice]
         };
-        if was.state != is.state {
-            let not_fitted = |x: &Device| x.state == DeviceState::NotFitted;
-            if not_fitted(&is) && fitted(base, &was) {
-                items.push(row(remove, Vec::new(), crate::layout::device_places(base, d)));
+        match (crate::is_fitted(base, d), crate::is_fitted(now, d)) {
+            (true, true) => {}
+            (true, false) => {
+                if has_row(base, &was, &stand) {
+                    items.push(row(remove, Vec::new(), crate::layout::device_places(base, d)));
+                }
                 continue;
             }
-            if not_fitted(&was) && fitted(now, &is) {
-                let mut item = row(mount, Vec::new(), Vec::new());
-                cabinet.goes_in(mount, d, &mut item);
-                items.push(item);
+            (false, true) => {
+                if has_row(now, &is, &stood) {
+                    let mut item = row(mount, Vec::new(), Vec::new());
+                    cabinet.goes_in(mount, d, &mut item);
+                    items.push(item);
+                }
                 continue;
             }
-        }
-        // Not fitted in either state: nothing of it is there.
-        if is.state == DeviceState::NotFitted {
-            continue;
+            // Not fitted in either state: nothing of it is there.
+            (false, false) => continue,
         }
         let (mut b, mut a) = (Fitted::of(base, now, d), Fitted::of(now, now, d));
         let mut changes = Vec::new();

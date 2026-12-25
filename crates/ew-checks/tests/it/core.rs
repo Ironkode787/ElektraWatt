@@ -12,7 +12,7 @@ use ew_derive::Q;
 use ew_schema::Kind;
 use serde_json::{Value, json};
 
-fn cable(length: Option<&str>) -> Fx {
+pub(crate) fn cable(length: Option<&str>) -> Fx {
     let mut fx = Fx::new();
     fx.cable(0x6000, 1);
     if let Some(l) = length {

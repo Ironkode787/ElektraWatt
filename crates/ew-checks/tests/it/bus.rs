@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 const PNET: u128 = 0x40;
 const LNET: u128 = 0x41;
 const A: u128 = 0x2001;
-const B: u128 = 0x2002;
+pub(crate) const B: u128 = 0x2002;
 const C: u128 = 0x2003;
 
 /// The port names as the rules print them.
@@ -36,7 +36,7 @@ fn port(role: &str, address: Value, termination: Option<&str>) -> Value {
 }
 
 /// The line with the ports `(role, address, termination)` of A, B and C.
-fn line(ports: [(&str, Value, Option<&str>); 3]) -> Fx {
+pub(crate) fn line(ports: [(&str, Value, Option<&str>); 3]) -> Fx {
     let mut fx = Fx::base();
     fx.push(json!({"$k": "physical_net", "id": us(PNET), "name": "DP", "medium": "copper"}));
     fx.push(
@@ -64,7 +64,7 @@ fn line(ports: [(&str, Value, Option<&str>); 3]) -> Fx {
     fx
 }
 
-fn consistent() -> [(&'static str, Value, Option<&'static str>); 3] {
+pub(crate) fn consistent() -> [(&'static str, Value, Option<&'static str>); 3] {
     [
         ("master", json!({"value": {"profibus": 1}}), Some("on")),
         ("slave", json!({"value": {"profibus": 2}}), Some("off")),

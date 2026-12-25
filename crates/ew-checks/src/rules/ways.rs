@@ -144,7 +144,8 @@ fn intrusion(fp: Rect, other: Rect, side: Side, need: i128) -> Option<i128> {
 /// EW-LAY-007: a footprint or a duct of the surface inside the zone a device's part keeps free (its footprint grown by
 /// its clearance top, bottom, left and right, turned with the part), one finding per (device, intruder) with the side
 /// and the amount of the nearest; not the device's own rail (no rail intrudes), not an end bracket, and no zone of an
-/// unknown footprint. Targets: the device, its placement and the intruder; discriminator the intruder.
+/// unknown footprint; a device that is not fitted neither keeps a zone free nor intrudes on one. Targets: the device, its
+/// placement and the intruder; discriminator the intruder.
 #[derive(Clone, Copy, Debug)]
 pub struct Clearance;
 
@@ -160,7 +161,8 @@ impl Rule for Clearance {
         let placements = q.table::<Placement>();
         let carriers = q.table::<Carrier>();
         let mut out = Vec::new();
-        for (id, pl) in placements.iter() {
+        let fitted = || (placements.iter()).filter(|(_, p)| ew_derive::is_fitted(q, p.device));
+        for (id, pl) in fitted() {
             let Some((fp, sides)) = clearance_sides(q, id) else {
                 continue;
             };
@@ -173,7 +175,7 @@ impl Rule for Clearance {
                 continue;
             };
             let mut intruders: Vec<(Rect, Target, ew_l10n::TextArg)> = Vec::new();
-            for (oid, opl) in placements.iter() {
+            for (oid, opl) in fitted() {
                 if oid == id {
                     continue;
                 }

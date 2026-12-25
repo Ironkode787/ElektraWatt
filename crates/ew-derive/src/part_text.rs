@@ -156,7 +156,7 @@ pub fn part_confidence(copy: &LibCopy<Part>, section: &str) -> Confidence {
 /// which the window offers to choose on the finding), a valve terminal's blanking plate, or has functions, and is no
 /// earth connection (an earth or ground symbol stands for a connection to earth, nothing to buy:
 /// [`crate::layout::is_earth_connection`]) and
-/// no lead that comes with its device ([`crate::comes_with`], doc 08 §7.3).
+/// no lead that comes with its device ([`crate::comes_with`], doc 08 §7.3); never one that is not fitted.
 /// The parts list leaves it out, the window says how many there are when it shows the list, and the rework list says of a
 /// new one that no part is chosen for it.
 pub fn lacks_part(q: &Q, device: Id<Device>) -> bool {
@@ -168,6 +168,7 @@ pub fn lacks_part(q: &Q, device: Id<Device>) -> bool {
                 || q.idx().functions_of_device(device).next().is_some())
             && !crate::layout::is_earth_connection(q, d)
             && crate::comes_with(q, device).is_none()
+            && crate::is_fitted(q, device)
     })
 }
 

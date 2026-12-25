@@ -138,7 +138,7 @@ impl ReportKindDef for TubeList {
 
 /// The ports the tube list has no tube for, one sentence each (doc 11 §8.4 rule 22): per plug part the ports it closes
 /// ("Closed with plug EW-GEN-STP-2: -201K1-Q3:2, -201K1-Q3:4."), then the ports closed with a plug without a part; the
-/// same of the silencers; then the devices screwed into a port and those pushed into one (§2.8 rule 9). A sentence with
+/// same of the silencers, both without the ports of a device that is not fitted; then the devices screwed into a port and those pushed into one (§2.8 rule 9). A sentence with
 /// nothing to name is left out. The window's Tube table shows them under its rows.
 pub fn tube_notes(q: &Q) -> Vec<Cell> {
     use ew_schema::ClosureKind;
@@ -146,6 +146,9 @@ pub fn tube_notes(q: &Q) -> Vec<Cell> {
     type By = (bool, bool, ew_mltext::NaturalKey, String);
     let mut closed: std::collections::BTreeMap<By, Vec<ew_derive::CpRef>> = std::collections::BTreeMap::new();
     for p in ew_derive::all_closed_ports(q) {
+        if p.device.is_some_and(|d| !ew_derive::is_fitted(q, d)) {
+            continue;
+        }
         let number = (p.part.as_ref()).map_or_else(String::new, |r| ew_derive::printed_number(q, r));
         let by = (
             p.kind == ClosureKind::Silencer,

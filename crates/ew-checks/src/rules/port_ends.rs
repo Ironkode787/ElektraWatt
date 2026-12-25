@@ -13,9 +13,7 @@ use ew_derive::{
 };
 use ew_ids::Id;
 use ew_l10n::TextArg;
-use ew_schema::{
-    Connection, ContactKind, Device, DeviceState, FluidPortRole, Function, Kind, Part, Representation,
-};
+use ew_schema::{Connection, ContactKind, Device, FluidPortRole, Function, Kind, Part, Representation};
 
 use crate::finding::{Finding, QuickFix, Severity, Target};
 use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
@@ -293,9 +291,7 @@ fn in_the_air(q: &Q, out: &mut Vec<Finding>) {
         return;
     }
     for (d, device) in q.devices().iter() {
-        if device.state == DeviceState::NotFitted
-            || !device.parts.iter().any(|u| parts.contains(&u.part.copy))
-        {
+        if !device.parts.iter().any(|u| parts.contains(&u.part.copy)) || !ew_derive::is_fitted(q, d) {
             continue;
         }
         for f in q.idx().functions_of_device(d) {

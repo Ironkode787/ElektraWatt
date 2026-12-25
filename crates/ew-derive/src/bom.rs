@@ -10,9 +10,9 @@ use std::sync::Arc;
 use ew_ids::Id;
 use ew_mltext::{Ident, MlText, NaturalKey, natural_key};
 use ew_schema::{
-    AccessoryKind, AccessoryPer, BomBasis, Carrier, ConnectionKind, Device, DeviceState, Enclosure,
-    LengthSource, LibRef, MountingSurface, OrderUnit, Page, PageType, Part, PartKind, PartRef, RepType,
-    Representation, SurfaceFeature,
+    AccessoryKind, AccessoryPer, BomBasis, Carrier, ConnectionKind, Device, Enclosure, LengthSource, LibRef,
+    MountingSurface, OrderUnit, Page, PageType, Part, PartKind, PartRef, RepType, Representation,
+    SurfaceFeature,
 };
 use ew_units::Dec3;
 
@@ -207,7 +207,7 @@ impl Query for DevicePartLines {
         let Some(dev) = q.devices().get(*key) else {
             return Arc::new(Vec::new());
         };
-        if dev.state == DeviceState::NotFitted {
+        if !crate::is_fitted(q, *key) {
             return Arc::new(tube_lines_of(q, *key));
         }
         let parts = q.parts();
@@ -1447,7 +1447,7 @@ fn assembly_lines(q: &Q) -> (Vec<Line>, BTreeSet<Id<Device>>) {
         let Some(assembly) = &dev.aspects.assembly else {
             continue;
         };
-        if assembly.bom_basis != BomBasis::Assembly || dev.state == DeviceState::NotFitted {
+        if assembly.bom_basis != BomBasis::Assembly || !crate::is_fitted(q, head) {
             continue;
         }
         let configs: Vec<HeadConfig> = assembly

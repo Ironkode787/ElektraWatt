@@ -1933,9 +1933,9 @@ impl Query for ChannelStates {
                     EffectiveState::Tbd
                 } else if let Some(dev) = target.and_then(|t| t.device).and_then(|d| devices.get(d)) {
                     match dev.state {
+                        _ if !crate::is_fitted(q, dev.id) => EffectiveState::Deactivated,
                         DeviceState::Spare => EffectiveState::Spare,
                         DeviceState::Reserved => EffectiveState::Reserved,
-                        DeviceState::NotFitted => EffectiveState::Deactivated,
                         _ => EffectiveState::Used,
                     }
                 } else if own_pin_wired(q, *key, c) {

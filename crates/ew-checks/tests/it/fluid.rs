@@ -12,7 +12,7 @@ use common::{dutch, findings_of, us};
 use ew_checks::Severity;
 use serde_json::{Value, json};
 
-const TERMINAL: u128 = 0x1100;
+pub(crate) const TERMINAL: u128 = 0x1100;
 const MODULE: u128 = 0x1101;
 const MODULE_2: u128 = 0x1102;
 const VALVE_DEF: u128 = 0x530;
@@ -47,7 +47,7 @@ fn pneumatic(role: &str) -> Value {
 }
 
 /// The definitions, the parts, the valve terminal and the module with its 8 channels (none bound).
-fn base() -> Fx {
+pub(crate) fn base() -> Fx {
     let mut fx = Fx::base();
     fx.fndef_with(
         VALVE_DEF,
@@ -107,7 +107,7 @@ fn module(fx: &mut Fx, n: u128, counter: u32, position: u32) {
 }
 
 /// A valve `n` (tag `-1Q<counter>`) at `position` of `module` in `state`, its body drawn on P1, its coil 14.
-fn valve(fx: &mut Fx, n: u128, counter: u32, position: u32, state: Option<&str>) {
+pub(crate) fn valve(fx: &mut Fx, n: u128, counter: u32, position: u32, state: Option<&str>) {
     fx.device(n, "Q", Some(counter))
         .with("parent", json!(us(MODULE)))
         .with("position", json!(position));
@@ -126,7 +126,7 @@ fn valve(fx: &mut Fx, n: u128, counter: u32, position: u32, state: Option<&str>)
 }
 
 /// A cylinder `n` (tag `-1M<counter>`) drawn on P1.
-fn cylinder(fx: &mut Fx, n: u128, counter: u32) {
+pub(crate) fn cylinder(fx: &mut Fx, n: u128, counter: u32) {
     fx.device(n, "M", Some(counter));
     fx.push(json!({"$k": "function", "id": us(body(n)), "device": us(n), "def": us(CYL_DEF)}));
     fx.push(json!({
@@ -153,19 +153,17 @@ fn messages(fx: &Fx, rule: &str) -> Vec<(Severity, String)> {
     out
 }
 
-const V1: u128 = 0x7001;
+pub(crate) const V1: u128 = 0x7001;
 const V2: u128 = 0x7002;
 const V3: u128 = 0x7003;
 const V4: u128 = 0x7004;
 
-/// EW-FL-001 (FL-9's rule): the open working ports of each placed valve, plugged ports and connected ones left out, a
-/// not-fitted valve none.
+/// EW-FL-001 (FL-9's rule): the open working ports of each placed valve, plugged ports and connected ones left out.
 #[test]
 fn ew_fl_001_lists_the_open_working_ports() {
     let mut fx = base();
     valve(&mut fx, V1, 1, 1, None);
     valve(&mut fx, V2, 2, 2, Some("spare"));
-    valve(&mut fx, V3, 3, 3, Some("not_fitted"));
     valve(&mut fx, V4, 4, 4, None);
     // V2's port 2 is plugged; V4's port 4 has a line to a cylinder
     fx.rec_mut(&us(body(V2)))["cp_overrides"] = json!([{"idx": 1, "closure": {"kind": "plug"}}]);

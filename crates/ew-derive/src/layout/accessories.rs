@@ -50,6 +50,16 @@ pub fn rail_items(q: &Q, carrier: Id<Carrier>) -> Vec<RailItem> {
         .collect()
 }
 
+/// The [`rail_items`] of the devices that are fitted: a strip that is not gets no bracket and closes no neighbour's.
+pub(crate) fn fitted_items(q: &Q, carrier: Id<Carrier>) -> Vec<RailItem> {
+    let placements = q.table::<Placement>();
+    let mut items = rail_items(q, carrier);
+    items.retain(|i| {
+        (i.placement.and_then(|p| placements.get(p))).is_some_and(|p| crate::is_fitted(q, p.device))
+    });
+    items
+}
+
 /// One derived end bracket of a rail.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Bracket {
@@ -104,7 +114,7 @@ impl std::ops::Deref for RailBrackets {
 
 /// `group_accessories(carrier)`: the end brackets of a rail (FR-LAY-060), sorted by `s0` (then `s1`, then the
 /// strip's place in the occupancy): per run of strips, one before each strip (its start bracket; between two strips the
-/// one bracket belongs to the strip that follows) and one after the run's last ([`brackets`]), from [`rail_items`] and
+/// one bracket belongs to the strip that follows) and one after the run's last ([`brackets`]), from [`fitted_items`] and
 /// each strip's end bracket ([`crate::strip_bracket`]). Empty for a duct, a rail
 /// without a valid axis and a rail without strips. The
 /// value also counts the brackets per strip ([`RailBrackets::count_of`]).
@@ -118,7 +128,7 @@ impl Query for GroupAccessories {
     const POLICY: Policy = Policy::Memo;
 
     fn run(q: &Q, key: &Self::Key) -> Arc<RailBrackets> {
-        let items = rail_items(q, *key);
+        let items = fitted_items(q, *key);
         let placements = q.table::<Placement>();
         let devices = q.devices();
         let out = brackets(&items)

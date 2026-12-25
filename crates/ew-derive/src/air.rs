@@ -459,7 +459,7 @@ impl Query for AirRows {
         }
         let mut working: Vec<Working> = Vec::new();
         for (device, dev) in devices.iter() {
-            if !crate::is_actuator(q, device) {
+            if !crate::is_actuator(q, device) || !crate::is_fitted(q, device) {
                 continue;
             }
             let own = crate::actuator_working_ports(q, device);

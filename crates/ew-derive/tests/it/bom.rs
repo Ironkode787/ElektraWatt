@@ -267,9 +267,7 @@ fn fixture() -> Fx {
     );
     // A placed device without parts.
     dev(&mut fx, 0x1300, "F99", false, &[], Some(PAGE101));
-    // A device that is not fitted.
-    dev(&mut fx, 0x1310, "F98", false, &[(P_SPARE, "1")], Some(PAGE101));
-    fx.record(0x1310)["state"] = json!("not_fitted");
+
     // Unplaced: enclosure, plate, rail (two devices, metres), duct.
     dev(
         &mut fx,
@@ -370,17 +368,15 @@ fn one_part_on_two_pages_is_one_row() {
 }
 
 #[test]
-fn devices_without_parts_and_not_fitted_devices_have_no_rows() {
+fn devices_without_parts_have_no_rows() {
     let out = rows(&fixture(), BomMode::Component);
-    assert!(out.iter().all(|r| r.part_number != "D-SPARE"));
     for r in &out {
         assert!(!r.devices.contains(&id(0x1300)));
-        assert!(!r.devices.contains(&id(0x1310)));
     }
     let m = fixture().build();
     let q = Q::new(&m);
     assert!(q.get::<DevicePartLines>(id(0x1300)).is_empty());
-    assert!(q.get::<DevicePartLines>(id(0x1310)).is_empty());
+
     assert!(q.get::<DevicePartLines>(id(0x7777)).is_empty());
 }
 

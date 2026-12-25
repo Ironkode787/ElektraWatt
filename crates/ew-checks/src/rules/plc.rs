@@ -904,6 +904,9 @@ impl Rule for TbdAddress {
         let channels = q.table::<Channel>();
         let mut out = Vec::new();
         for module in cfg_modules(q, cfg) {
+            if !ew_derive::is_fitted(q, module) {
+                continue;
+            }
             let Some(aspect) = q.devices().get(module).and_then(|d| d.aspects.plc_module.clone()) else {
                 continue;
             };

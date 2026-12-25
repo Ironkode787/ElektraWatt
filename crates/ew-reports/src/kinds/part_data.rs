@@ -70,7 +70,14 @@ impl ReportKindDef for PartData {
     fn rows(&self, q: &Q, block: &ReportBlock) -> RowSet {
         let mut set = RowSet::new(self.columns());
         for d in source_devices(q, block) {
-            if push_configs(q, &mut set, d) {
+            if !ew_derive::is_fitted(q, d) {
+                // Its tubes and their fittings stay (doc 11 §8.4 rule 24).
+                let id = RowId::entity(d).with(RowKey::Name("not-fitted".to_owned()));
+                let words = super::conn::words_cell(&text!("cell-not-fitted"));
+                let mut row = Row::data(id, vec![Cell::Empty, Cell::Empty, words, Cell::Empty]);
+                row.sources = vec![d.cast()];
+                set.rows.push(row);
+            } else if push_configs(q, &mut set, d) {
                 continue;
             }
             let lines = q.get::<DevicePartLines>(d);

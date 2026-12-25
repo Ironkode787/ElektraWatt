@@ -95,7 +95,7 @@ impl ReportKindDef for CableOverview {
             let names = Names::new(q);
             let tag = names.device(*cable);
             let part = part_number(q, *cable);
-            let title = match comes_with(q, *cable, &|d, level| names.name(d, level)) {
+            let title = match part_words(q, *cable, &|d, level| names.name(d, level)) {
                 Some(words) => MlText::from_langs(
                     (words.languages()).map(|l| (l.clone(), format!("{tag} {}", words.text_in(Some(l))))),
                 ),
@@ -207,10 +207,14 @@ fn heading(width: usize, key: &str, text: Cell) -> Row {
     }
 }
 
-/// What a list prints for the part of a cable that comes with a device ([`ew_derive::comes_with`]: "comes with -201B1");
-/// `None` for every other device. The device is written by `name`.
-pub(super) fn comes_with(q: &Q, cable: Id<Device>, name: &ew_derive::Naming) -> Option<MlText> {
-    ew_derive::comes_with(q, cable).map(|d| ew_derive::text::comes_with(&name(d, None)))
+/// What a list prints in words where the part number of a device goes: that it is not fitted ([`ew_derive::is_fitted`]),
+/// or the device a cable comes with ([`ew_derive::comes_with`]: "comes with -201B1"), written by `name`; `None` for every
+/// other device.
+pub(super) fn part_words(q: &Q, device: Id<Device>, name: &ew_derive::Naming) -> Option<MlText> {
+    if !ew_derive::is_fitted(q, device) {
+        return Some(crate::words::in_languages(&text!("cell-not-fitted")));
+    }
+    ew_derive::comes_with(q, device).map(|d| ew_derive::text::comes_with(&name(d, None)))
 }
 
 fn part_number(q: &Q, cable: Id<Device>) -> String {
@@ -390,8 +394,8 @@ fn cable_row(
     let (cores, csa, missing_csa) = cores_of(q, cable, by_core);
     let part = part_number(q, cable);
     let names = Names::new(q);
-    let comes_with = comes_with(q, cable, &|d, level| names.name(d, level));
-    let cable_type = match (comes_with, missing_csa) {
+    let words = part_words(q, cable, &|d, level| names.name(d, level));
+    let cable_type = match (words, missing_csa) {
         (Some(words), false) => names.cell(words),
         (Some(words), true) => {
             let no_csa = crate::words::in_languages(&text!("cell-cable-no-csa"));

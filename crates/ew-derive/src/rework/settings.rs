@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use ew_ids::Id;
 use ew_l10n::{Text, TextArg};
-use ew_schema::{AddrValue, Device, DeviceState, Function, OnOff};
+use ew_schema::{AddrValue, Device, Function, OnOff};
 
 use super::{ReworkAction, ReworkChange, ReworkItem, ReworkSubject};
 use crate::Q;
@@ -23,9 +23,9 @@ struct Setting {
 
 /// The settings that changed between the two states, one row each, in the order of the devices' tags.
 pub(super) fn setting_work(base: &Q, now: &Q) -> Vec<ReworkItem> {
-    let mut devices: Vec<(ew_mltext::NaturalKey, Id<Device>)> = (now.devices().iter())
-        .filter(|(_, d)| d.state != DeviceState::NotFitted)
-        .map(|(d, _)| (ew_mltext::natural_key(&crate::short_tag(now, d)), d))
+    let mut devices: Vec<(ew_mltext::NaturalKey, Id<Device>)> = (now.devices().ids())
+        .filter(|d| crate::is_fitted(now, *d))
+        .map(|d| (ew_mltext::natural_key(&crate::short_tag(now, d)), d))
         .collect();
     devices.sort();
     let mut out = Vec::new();

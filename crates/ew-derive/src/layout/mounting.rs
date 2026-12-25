@@ -230,12 +230,13 @@ pub(crate) fn mounted_from(q: &Q, rail: Id<Carrier>, start: RailStart) -> Vec<Mo
     mounted(q, rail, &m)
 }
 
-/// What stands on the rail `rail` measured by `m`, by where it starts, then its placement.
+/// What is mounted on the rail `rail` measured by `m`, by where it starts, then its placement.
 fn mounted(q: &Q, rail: Id<Carrier>, m: &Measure) -> Vec<Mounted> {
     let geometry = |p: Id<Placement>| q.get::<PlacementGeometry>(p);
     let mut items: Vec<Mounted> = q
         .get::<RailOccupancy>(rail)
         .iter()
+        .filter(|o| crate::is_fitted(q, o.device))
         .map(|o| {
             let (s0, s1) = with_brackets(q, rail, o);
             let (from, to) = m.span(s0, s1);
@@ -505,8 +506,8 @@ fn on_surface(
     })
 }
 
-/// `surface_items(surface)`: the devices placed on `surface` itself, without a rail, in natural order of their tags,
-/// then by placement; empty for a missing surface.
+/// `surface_items(surface)`: the fitted devices placed on `surface` itself, without a rail, in natural order of their
+/// tags, then by placement; empty for a missing surface.
 pub fn surface_items(q: &Q, surface: Id<MountingSurface>) -> Vec<OnSurface> {
     let Some(s) = q.table::<MountingSurface>().get(surface).cloned() else {
         return Vec::new();
@@ -516,6 +517,7 @@ pub fn surface_items(q: &Q, surface: Id<MountingSurface>) -> Vec<OnSurface> {
         .idx()
         .placements_on_surface(surface)
         .filter_map(|p| on_surface(q, &s, p, &features))
+        .filter(|i| crate::is_fitted(q, i.device))
         .map(|i| (natural_key(&crate::short_tag(q, i.device)), i))
         .collect();
     out.sort_by(|a, b| (&a.0, a.1.placement).cmp(&(&b.0, b.1.placement)));

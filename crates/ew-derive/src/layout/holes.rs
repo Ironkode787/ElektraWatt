@@ -416,10 +416,10 @@ fn surface_features(q: &Q, surface: Id<MountingSurface>) -> Vec<Feature> {
     placements.dedup();
     let placement_table = q.table::<Placement>();
     for p in placements {
-        let choices = placement_table
-            .get(p)
-            .map(|x| x.hole_choices.as_slice())
-            .unwrap_or_default();
+        let Some(placement) = placement_table.get(p).filter(|x| crate::is_fitted(q, x.device)) else {
+            continue;
+        };
+        let choices = placement.hole_choices.as_slice();
         let named = part_holes(q, p);
         for (i, (at, hole)) in placement_holes(q, p).into_iter().enumerate() {
             let choice = choice_for(choices, i, named.get(i));
@@ -442,7 +442,10 @@ fn surface_features(q: &Q, surface: Id<MountingSurface>) -> Vec<Feature> {
     }
     let feature_table = q.table::<SurfaceFeature>();
     for f in q.idx().features_of_surface(surface) {
-        if let Some(x) = feature_table.get(f) {
+        if let Some(x) = feature_table
+            .get(f)
+            .filter(|x| x.cable.is_none_or(|c| crate::is_fitted(q, c)))
+        {
             raw.push((x.at, x.hole.clone(), Owner::ByHand { feature: f }));
         }
     }

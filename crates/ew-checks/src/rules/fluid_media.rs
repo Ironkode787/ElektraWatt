@@ -18,8 +18,8 @@ use ew_ids::Id;
 use ew_mltext::{Ident, natural_key};
 use ew_model::EndpointKey;
 use ew_schema::{
-    AcDc, ContactKind, CpOverride, Device, DeviceState, FluidPortRole, Function, Kind, LineTagScheme,
-    MountingSurface, NumberSpec, Placement, PotentialType, SupplyKind, SurfaceKind,
+    AcDc, ContactKind, CpOverride, Device, FluidPortRole, Function, Kind, LineTagScheme, MountingSurface,
+    NumberSpec, Placement, PotentialType, SupplyKind, SurfaceKind,
 };
 use ew_units::Dec3;
 
@@ -906,7 +906,7 @@ fn supplied(q: &Q, net: NetId, alone: EndpointKey, inside: &dyn Fn(Id<Device>) -
 
 /// EW-FL-010 (FR-FLU-020): a valve terminal whose gallery-1 segment, or a valve outside a terminal whose port 1,
 /// carries no medium and reaches no member outside the terminal (outside the valve); target the terminal or the
-/// valve. A valve that is not fitted is skipped.
+/// valve. A terminal or a valve that is not fitted is skipped.
 #[derive(Clone, Copy, Debug)]
 pub struct NoSupply;
 
@@ -920,6 +920,9 @@ impl Rule for NoSupply {
             return Vec::new();
         };
         let mut out = Vec::new();
+        if !ew_derive::is_fitted(q, d) {
+            return out;
+        }
         if is_fluid_terminal(q, d) {
             let inside = |x: Id<Device>| parent_chain(q, x).contains(&d);
             for s in q
@@ -946,11 +949,7 @@ impl Rule for NoSupply {
             }
             return out;
         }
-        if q.devices()
-            .get(d)
-            .is_none_or(|x| x.state == DeviceState::NotFitted)
-            || parent_chain(q, d).iter().any(|a| is_fluid_terminal(q, *a))
-        {
+        if parent_chain(q, d).iter().any(|a| is_fluid_terminal(q, *a)) {
             return out;
         }
         let inside = |x: Id<Device>| x == d;
@@ -1214,7 +1213,7 @@ impl Rule for SupplyWithoutMedium {
         let Scope::Device(d) = *scope else {
             return Vec::new();
         };
-        if (q.devices().get(d)).is_none_or(|x| x.state == DeviceState::NotFitted) {
+        if !ew_derive::is_fitted(q, d) {
             return Vec::new();
         }
         let (functions, fndefs) = (q.functions(), q.fndefs());
@@ -1269,7 +1268,7 @@ impl Rule for RegulatorUnset {
         let Scope::Device(d) = *scope else {
             return Vec::new();
         };
-        if (q.devices().get(d)).is_none_or(|x| x.state == DeviceState::NotFitted) {
+        if !ew_derive::is_fitted(q, d) {
             return Vec::new();
         }
         let Some((_, pressure)) = ew_derive::unset_regulator(q, d) else {
@@ -1313,7 +1312,7 @@ impl Rule for RegulatorIdle {
         let Scope::Device(d) = *scope else {
             return Vec::new();
         };
-        if (q.devices().get(d)).is_none_or(|x| x.state == DeviceState::NotFitted) {
+        if !ew_derive::is_fitted(q, d) {
             return Vec::new();
         }
         let Some((set, by)) = ew_derive::idle_regulator(q, d) else {

@@ -294,7 +294,7 @@ displayed tag, the layout labels, a layout legend's rows and the title block's `
 - A strip's tag is printed by the same rule, its terminals with it. The cabinet's side has no mark of its own.
 
 **Who has no location yet is one question:** `unlocated_drawn(q: &Q) -> Vec<(Id<Device>, bool)>`
-(`ew-derive/src/layout/queries.rs`), every device drawn on a wiring page (multi-line or single-line) without a location,
+(`ew-derive/src/layout/queries.rs`), every fitted device drawn on a wiring page (multi-line or single-line) without a location,
 whatever its part says of mounting, placed or not. A terminal, a child and a sensor on an actuator stand where their
 `structure_parent` does, so that one is listed for them. A cable, which runs between places, and an earth connection are
 not listed. The `bool` is `stands_outside`, the guess the ticks start from; first match wins:

@@ -75,7 +75,7 @@ impl ReportKindDef for StructureOverview {
                 Cell::Text(dev.function_text.clone())
             };
             let names = Names::new(q);
-            let part = match super::cable_overview::comes_with(q, id, &|d, level| names.name(d, level)) {
+            let part = match super::cable_overview::part_words(q, id, &|d, level| names.name(d, level)) {
                 Some(words) => names.cell(words),
                 None => (q.get::<DevicePartLines>(id).iter())
                     .find(|l| l.is_own())

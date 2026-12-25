@@ -374,7 +374,7 @@ pub fn layout_legend(q: &Q, surface: Id<MountingSurface>) -> Vec<LegendRow> {
         .into_iter()
         .filter_map(|p| {
             let pl = placements.get(p)?;
-            let device = devices.get(pl.device)?;
+            let device = devices.get(pl.device).filter(|d| crate::is_fitted(q, d.id))?;
             let tag = q.get::<DeviceTag>(pl.device);
             let full = tag.as_ref().as_ref().map_or("", |t| t.full.as_str());
             // The part the placement stands for ([`realisation`]): the use it realises, with the variant the device names

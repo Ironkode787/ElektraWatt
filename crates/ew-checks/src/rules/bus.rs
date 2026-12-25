@@ -211,6 +211,7 @@ impl Rule for BusAddress {
                 continue;
             };
             match &port.address {
+                AddrValue::Tbd if function.device.is_some_and(|d| !ew_derive::is_fitted(q, d)) => {}
                 AddrValue::Tbd => {
                     // An untagged port by the selector `end`, so each language words it.
                     let (name, end, words) = end_words(q, *f);

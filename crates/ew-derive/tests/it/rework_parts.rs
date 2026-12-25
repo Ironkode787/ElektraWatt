@@ -205,14 +205,6 @@ fn an_added_part_is_fitted_and_the_device_stays() {
     assert_eq!(rows, [(ReworkAction::ChangeParts, "fit 2 × BLOCK-1".to_owned())]);
 }
 
-/// A device set to "not fitted" keeps its label and its symbol, and comes out of the cabinet.
-#[test]
-fn a_device_no_longer_fitted_is_removed() {
-    let (items, rows) = work(|fx| fx.record(BREAKER)["state"] = json!("not_fitted"));
-    assert_eq!(rows, [(ReworkAction::RemoveDevice, String::new())]);
-    assert_eq!(items[0].subject, ReworkSubject::Device(id(BREAKER)));
-}
-
 /// Without a layout too a new thing's row says what goes in and where: its part, one a person made himself, with what
 /// comes beside it, and its page; a cable its part. One without a part says that none is chosen.
 #[test]

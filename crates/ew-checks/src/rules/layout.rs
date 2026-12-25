@@ -728,8 +728,8 @@ fn crowded_finding(q: &Q, surface: Id<MountingSurface>) -> Finding {
 }
 
 /// EW-LAY-006 (2D): a positive-area intersection, on one surface, of two placement footprints, of a footprint and a
-/// duct's outline, or of a rail's outline and a duct's, found by a sweep over each surface's rectangles whose
-/// active sets are ordered by y (see `surface_overlaps`). One finding per pair, whatever the number of segment
+/// duct's outline, or of a rail's outline and a duct's, a device that is not fitted left out: found by a sweep over each
+/// surface's rectangles whose active sets are ordered by y (see `surface_overlaps`). One finding per pair, whatever the number of segment
 /// rectangles that overlap; at most [`OVERLAPS_PER_SURFACE`] per surface, then one summary finding on the surface
 /// (`limit`). Two placements of one device read as such (`same`), and a device whose size is not known names that
 /// (`unknown_size`). Targets: the two placements' devices and
@@ -750,7 +750,7 @@ impl Rule for Collision {
         let placements = q.table::<Placement>();
         let carriers = q.table::<Carrier>();
         let mut by_surface: BTreeMap<Id<MountingSurface>, Vec<(Rect, Item)>> = BTreeMap::new();
-        for (id, _) in placements.iter() {
+        for (id, _) in (placements.iter()).filter(|(_, p)| ew_derive::is_fitted(q, p.device)) {
             if let Some(g) = q.get::<PlacementGeometry>(id).as_ref() {
                 by_surface
                     .entry(g.surface)
@@ -1143,7 +1143,7 @@ pub const CARRIER_INCOMPATIBLE: RuleMeta = RuleMeta {
 ///   stay apart.
 ///
 /// Placement and bracket findings target the device and the placement; carrier findings the carrier; limit findings
-/// the extra layout space, enclosure or surface.
+/// the extra layout space, enclosure or surface. A device that is not fitted has none and is in no bracket's way.
 #[derive(Clone, Copy, Debug)]
 pub struct CarrierIncompatible;
 
@@ -1157,7 +1157,7 @@ impl Rule for CarrierIncompatible {
             return Vec::new();
         }
         let mut out = Vec::new();
-        for (_, pl) in q.table::<Placement>().iter() {
+        for (_, pl) in (q.table::<Placement>().iter()).filter(|(_, p)| ew_derive::is_fitted(q, p.device)) {
             placement_cases(q, pl, &mut out);
         }
         for (id, c) in q.table::<Carrier>().iter() {
@@ -1345,7 +1345,8 @@ fn bracket_cases(q: &Q, id: Id<Carrier>, c: &Carrier, out: &mut Vec<Finding>) {
     if brackets.is_empty() {
         return;
     }
-    let occupancy = q.get::<RailOccupancy>(id);
+    let mut occupancy = q.get::<RailOccupancy>(id).as_ref().clone();
+    occupancy.retain(|o| ew_derive::is_fitted(q, o.device));
     let placements = q.table::<Placement>();
     let rail: ew_l10n::TextArg = carrier_label(q, id).map_or_else(
         || text!("word-the-rail-at", carrier_at(c)).into(),

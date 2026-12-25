@@ -125,7 +125,7 @@ pub fn part_brings(q: &Q, device: Id<Device>, part: &PartRef) -> Vec<DerivedAcce
     let Some(dev) = q.devices().get(device).cloned() else {
         return Vec::new();
     };
-    if dev.state == ew_schema::DeviceState::NotFitted {
+    if !crate::is_fitted(q, device) {
         return Vec::new();
     }
     unit_accessories(q, &dev, part.copy, Dec3::ONE)
@@ -480,7 +480,7 @@ impl Query for PartAccessories {
         let Some(dev) = q.devices().get(*key).cloned() else {
             return Arc::new(Vec::new());
         };
-        if dev.state == ew_schema::DeviceState::NotFitted {
+        if !crate::is_fitted(q, *key) {
             return Arc::new(Vec::new());
         }
         let mut out: Vec<DerivedAccessory> = dev

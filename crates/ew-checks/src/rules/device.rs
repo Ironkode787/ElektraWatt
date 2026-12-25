@@ -142,8 +142,8 @@ fn missing_part_data(q: &Q, part: &Part) -> Vec<&'static str> {
 }
 
 /// EW-CORE-042: a part copy used by the device with an empty description or without a manufacturer (the copy's
-/// manufacturer reference names none) (FR-CHK-024, D-04). One finding per device and part copy: targets the device and
-/// the copy, discriminator `part-data`.
+/// manufacturer reference names none) (FR-CHK-024, D-04). One finding per fitted device and part copy: targets the
+/// device and the copy, discriminator `part-data`.
 ///
 /// The catalogue's third condition, "no CP pattern", is not checked: a black-box module's part carries
 /// no CP pattern and is no fault (which parts a CP pattern is due for is open).
@@ -159,7 +159,7 @@ impl Rule for IncompletePartData {
         let Scope::Device(device) = *scope else {
             return Vec::new();
         };
-        let Some(d) = q.devices().get(device) else {
+        let Some(d) = (q.devices().get(device)).filter(|_| ew_derive::is_fitted(q, device)) else {
             return Vec::new();
         };
         let mut out = Vec::new();
@@ -210,7 +210,7 @@ pub const PLACEHOLDER_PART: RuleMeta = RuleMeta {
 /// EW-CORE-043: a placeholder part: a part copy whose part number is `TBD` (FR-CHK-034, D-04, EF-17;
 /// `Part::is_placeholder`), a part that belongs to the device and whose type is not known yet (`part.placeholder`, doc 07
 /// §3.3). One finding per placeholder copy, as EF-17 counts them: targets the copy and
-/// every device that uses it (a part use, or a carrier part line of its enclosure: -UC1's rail
+/// every fitted device that uses it (a part use, or a carrier part line of its enclosure: -UC1's rail
 /// and duct are carriers, not part uses), the fingerprint keyed on the copy, discriminator `placeholder`. It
 /// is reported in the scope of the first of those devices by printed tag, so a further user of the part
 /// changes neither the count nor the fingerprint. Info online (a decision the person recorded, not a gap), an error in
@@ -227,7 +227,7 @@ impl Rule for PlaceholderPart {
         let Scope::Device(device) = *scope else {
             return Vec::new();
         };
-        let Some(d) = q.devices().get(device) else {
+        let Some(d) = (q.devices().get(device)).filter(|_| ew_derive::is_fitted(q, device)) else {
             return Vec::new();
         };
         let mut out = Vec::new();
@@ -239,7 +239,7 @@ impl Rule for PlaceholderPart {
             let mut users: Vec<(Named, Id<Device>)> = q
                 .devices()
                 .iter()
-                .filter(|(x, dev)| uses_copy(q, *x, dev, id))
+                .filter(|(x, dev)| uses_copy(q, *x, dev, id) && ew_derive::is_fitted(q, *x))
                 .map(|(x, _)| {
                     (
                         full_tag(q, x, ew_derive::text::record_name(ew_schema::Kind::Device)),
@@ -328,7 +328,7 @@ pub const OPEN_TBD_VALUE: RuleMeta = RuleMeta {
     release: Release::Mvp,
 };
 
-/// EW-CORE-044: a typed `Tbd` value of the device (FR-CHK-034, D-15): a PLC module's input or output start, the
+/// EW-CORE-044: a typed `Tbd` value of a fitted device (FR-CHK-034, D-15): a PLC module's input or output start, the
 /// address of each of its channels (`AddrSpec::Tbd`), and the station address of each bus port of its functions
 /// (`AddrValue::Tbd`). EW-PLC-015 reports the same module values of a module inside a configuration
 /// project with the same targets, and EW-BUS-001 the same port of a logical net with the port function as target;
@@ -349,6 +349,9 @@ impl Rule for OpenTbdValue {
             return Vec::new();
         };
         let mut out = Vec::new();
+        if !ew_derive::is_fitted(q, device) {
+            return out;
+        }
         let mut ports: Vec<Id<Function>> = q.idx().functions_of_device(device).collect();
         ports.sort();
         for f in ports {
@@ -687,7 +690,8 @@ pub const ORDER_CODES_COVER: RuleMeta = RuleMeta {
 /// part uses exactly once (FR-DEV-020, D-36): only an order code with a configured part covers (doc 03 §7: one
 /// without prints and covers nothing); covers are not transitive, so every descendant with own
 /// part lines is named, and a device named by two order codes would print twice. The assembly device itself may be
-/// covered, at most once. A descendant without part uses has no line to replace. Only an assembly one of whose order
+/// covered, at most once. A descendant without part uses, or that is not fitted, has no line to replace, and an assembly
+/// that is not fitted orders nothing. Only an assembly one of whose order
 /// codes names a part is judged (doc 10 §3.7): codes typed for the configuration list alone order nothing, so the
 /// children's own lines stand. One finding per device and condition: targets the assembly and the device,
 /// discriminator `uncovered` or `covered-twice`. A cover outside the assembly's subtree is not judged here.
@@ -706,7 +710,10 @@ impl Rule for OrderCodesCover {
         let Some(assembly) = q.devices().get(head).and_then(|d| d.aspects.assembly.clone()) else {
             return Vec::new();
         };
-        if assembly.bom_basis != BomBasis::Assembly || !assembly.configs.iter().any(|c| c.part.is_some()) {
+        if assembly.bom_basis != BomBasis::Assembly
+            || !assembly.configs.iter().any(|c| c.part.is_some())
+            || !ew_derive::is_fitted(q, head)
+        {
             return Vec::new();
         }
         let mut covered: BTreeMap<Id<Device>, u32> = BTreeMap::new();
@@ -717,7 +724,9 @@ impl Rule for OrderCodesCover {
         }
         let tag = full_tag(q, head, text!("word-assembly"));
         let mut rows: Vec<(Named, Id<Device>, &'static str, u32)> = Vec::new();
-        let with_parts = |d: Id<Device>| q.devices().get(d).is_some_and(|x| !x.parts.is_empty());
+        let with_parts = |d: Id<Device>| {
+            q.devices().get(d).is_some_and(|x| !x.parts.is_empty()) && ew_derive::is_fitted(q, d)
+        };
         for d in std::iter::once(head).chain(ew_derive::device_descendants(q, head)) {
             let n = covered.get(&d).copied().unwrap_or(0);
             let child = full_tag(q, d, ew_derive::text::record_name(ew_schema::Kind::Device));

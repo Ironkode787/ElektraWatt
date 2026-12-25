@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ew_ids::Id;
 use ew_model::EndpointKey;
 use ew_schema::{
-    BusPlug, Channel, ClosureKind, Connection, ConnectionKind, Device, DeviceState, Endpoint, SensorPosition,
+    BusPlug, Channel, ClosureKind, Connection, ConnectionKind, Device, Endpoint, SensorPosition,
     StructureNode,
 };
 
@@ -264,12 +264,11 @@ fn plugs(q: &Q) -> BTreeMap<Id<Device>, BTreeSet<Id<Channel>>> {
         let Some(d) = c.target.and_then(|f| q.functions().get(f)?.device) else {
             continue;
         };
-        let fitted = (q.devices().get(d)).is_some_and(|x| x.state != DeviceState::NotFitted);
         let inside = crate::station_of(q, d).is_some_and(|s| crate::station_of(q, c.module) == Some(s));
         let wired = matches!(&c.binding, Some(Endpoint::Cp(f, idx))
             if (q.idx().connected_cps_of_function(*f).into_iter())
                 .any(|(i, conns)| i == *idx && !conns.is_empty()));
-        if fitted && !inside && !wired {
+        if crate::is_fitted(q, d) && !inside && !wired {
             out.entry(d).or_default().insert(id);
         }
     }

@@ -316,8 +316,8 @@ without a ":" suffix. The memo families are in `verify-derived`'s sweep.
 ### 2.7 The mountable predicate
 
 EW-LAY-001 and the unplaced list need one definition of "a device that must appear in the layout of its location".
-`ew_derive::layout::Mountable`, first match wins:
-
+`ew_derive::layout::Mountable`; a device that is not fitted ([03](03-foundations.md) §4.2) is exempt, and of the others
+the first match wins:
 1. A device whose location no cabinet holds (neither it nor a location above it has a layout space) is not considered (the field devices of +FLD).
 2. The device of an enclosure or of a surface is exempt: they are the layout (-UC1, -UC1-U1).
 3. A strip with terminals is mountable as one placement without a part (-X1011).

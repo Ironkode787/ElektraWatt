@@ -36,7 +36,7 @@ pub const CABLE_WITHOUT_LENGTH: RuleMeta = RuleMeta {
     release: Release::Mvp,
 };
 
-/// EW-CORE-033: a cable whose length source is `missing` (FR-CBL-009). A manual length and a length from
+/// EW-CORE-033: a fitted cable whose length source is `missing` (FR-CBL-009). A manual length and a length from
 /// the cable part both count as a length; the part's own length is not verified yet.
 #[derive(Clone, Copy, Debug)]
 pub struct CableWithoutLength;
@@ -55,7 +55,7 @@ impl Rule for CableWithoutLength {
             .get(cable)
             .and_then(|d| d.aspects.cable.as_ref())
             .is_some_and(|c| c.length == LengthSource::Missing);
-        if !missing {
+        if !missing || !ew_derive::is_fitted(q, cable) {
             return Vec::new();
         }
         let tag = full_tag(q, cable, text!("word-cable"));
@@ -151,7 +151,14 @@ impl Rule for DeviceNotInSchematic {
         )
         .arg("form", "device")
         .arg("device", tag)
-        .arg("part", if d.parts.is_empty() { "no" } else { "yes" });
+        .arg(
+            "part",
+            if d.parts.is_empty() || !ew_derive::is_fitted(q, device) {
+                "no"
+            } else {
+                "yes"
+            },
+        );
         // A valve on a valve terminal drawn as its positions: Draw its valves in the terminal.
         let finding = match drawn_terminal_of(q, device) {
             Some(terminal) => finding.with_fix(QuickFix {

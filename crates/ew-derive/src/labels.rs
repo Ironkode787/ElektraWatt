@@ -259,10 +259,11 @@ impl Query for LabelRows {
                 }
             }
         }
-        // The devices by their tags, in natural order.
+        // The fitted devices by their tags, in natural order.
         let devices = q.devices();
         let mut by_tag: Vec<(Id<Device>, String)> = devices
             .iter()
+            .filter(|(id, _)| crate::is_fitted(q, *id))
             .map(|(id, _)| (id, short_tag(q, id)))
             .filter(|(_, t)| !t.is_empty())
             .collect();
@@ -283,6 +284,7 @@ impl Query for LabelRows {
             let mut terminals: Vec<_> = q
                 .idx()
                 .terminals_of_strip(*strip)
+                .filter(|t| crate::is_fitted(q, *t))
                 .filter_map(|t| devices.get(t).cloned())
                 .collect();
             terminals.sort_by_key(|t| (t.aspects.terminal.as_ref().map_or(0, |a| a.seq), t.id));

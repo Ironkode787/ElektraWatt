@@ -84,10 +84,7 @@ impl Rule for WorkingPortOpen {
         let Scope::Device(d) = *scope else {
             return Vec::new();
         };
-        let Some(dev) = q.devices().get(d) else {
-            return Vec::new();
-        };
-        if dev.state == DeviceState::NotFitted {
+        if !ew_derive::is_fitted(q, d) {
             return Vec::new();
         }
         let mut out = Vec::new();
@@ -241,7 +238,7 @@ impl Rule for CoilBindings {
                 }
             }
         }
-        if dev.state == DeviceState::Used {
+        if dev.state == DeviceState::Used && ew_derive::is_fitted(q, d) {
             for s in &declared {
                 // A multipin terminal's valve is served by the output wired to its plug pin.
                 if served.contains(s.as_str())
@@ -654,7 +651,7 @@ impl Rule for SensorWithoutInput {
         else {
             return Vec::new();
         };
-        if ew_derive::sensor_input(q, d).is_some() {
+        if ew_derive::sensor_input(q, d).is_some() || !ew_derive::is_fitted(q, d) {
             return Vec::new();
         }
         let mut f = Finding::new(
@@ -782,7 +779,7 @@ impl Rule for PlugWithoutPart {
         let Scope::Device(d) = *scope else {
             return Vec::new();
         };
-        if (q.devices().get(d)).is_none_or(|x| x.state == DeviceState::NotFitted) {
+        if !ew_derive::is_fitted(q, d) {
             return Vec::new();
         }
         let mut ports: Vec<String> = (q.idx().functions_of_device(d))

@@ -618,7 +618,7 @@ fn core042_reports_incomplete_part_data() {
 }
 
 /// Two devices sharing the placeholder part `0x7300` and a real part; the devices' IDs are `ids` (tags K1, K2).
-fn placeholders_fx(ids: [u128; 2]) -> Fx {
+pub(crate) fn placeholders_fx(ids: [u128; 2]) -> Fx {
     let mut fx = Fx::base();
     fx.part(
         0x7300,
@@ -700,7 +700,7 @@ fn core043_names_the_placeholder_in_the_projects_language() {
 }
 
 /// A PLC module `-A1` with its input start `input` and channel 0's address `address`.
-fn module_fx(input: &str, address: &str) -> Fx {
+pub(crate) fn module_fx(input: &str, address: &str) -> Fx {
     let mut fx = Fx::new();
     let module = 0x500u128;
     fx.push(
@@ -894,7 +894,7 @@ fn core045_a_change_over_contact_serves_one_no_or_nc_function() {
 }
 
 /// An assembly `-U1` with children `-U1-Q1` and `-U1-Q2` (both with parts), its order codes covering `covers`.
-fn assembly_fx(covers: &[&[u128]], basis: &str) -> Fx {
+pub(crate) fn assembly_fx(covers: &[&[u128]], basis: &str) -> Fx {
     let configs: Vec<Value> = covers
         .iter()
         .enumerate()

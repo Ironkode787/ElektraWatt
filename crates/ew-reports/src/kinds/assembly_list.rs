@@ -185,6 +185,7 @@ fn strip_block(q: &Q, set: &mut RowSet, a: &StripAssembly, ctx: &StripContext) {
             AssemblyItemKind::Item(StripItemKind::Terminal(t)) => {
                 let spare = q.devices().get(*t).is_some_and(|d| d.state == DeviceState::Spare);
                 match (spare, terminal_wired(q, *t, &by_cp)) {
+                    _ if !ew_derive::is_fitted(q, *t) => Some(text!("cell-not-fitted")),
                     (true, true) => Some(text!("cell-spare-fed")),
                     (true, false) => Some(text!("cell-spare")),
                     _ => None,

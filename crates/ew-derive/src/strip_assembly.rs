@@ -20,7 +20,7 @@ use crate::accessories::{StripBracket, strip_bracket};
 use crate::cut_list::cut_to;
 use crate::layout::{
     BracketRole, CarrierLabelKind, GroupAccessories, Quarter, RailOccupancy, StripItemKind, StripLayout,
-    carrier_label, carrier_length, carrier_order, from_rail_start, places_strip, rail_items,
+    carrier_label, carrier_length, carrier_order, fitted_items, from_rail_start, places_strip,
     rail_measured_back, runs,
 };
 
@@ -135,7 +135,7 @@ fn on_rail(
     let after = own.iter().find(|b| b.role == BracketRole::After);
     // The strips before and after it in its run; the one after closes it with its start bracket where this one has no
     // bracket after it.
-    let items = rail_items(q, rail);
+    let items = fitted_items(q, rail);
     let placements = q.table::<Placement>();
     let neighbour = |run: &[usize], k: Option<usize>| {
         let p = items.get(*run.get(k?)?)?.placement?;
@@ -190,10 +190,13 @@ fn on_rail(
 }
 
 /// `assembly_rows(strip)`: what the assembly list prints of `strip` (see the module documentation); `None` for a
-/// missing device and a device that is not a strip.
+/// missing device, a device that is not a strip and a strip that is not fitted.
 pub fn assembly_rows(q: &Q, strip: Id<Device>) -> Option<StripAssembly> {
     let dev = q.devices().get(strip).cloned()?;
-    dev.aspects.strip.as_ref()?;
+    dev.aspects
+        .strip
+        .as_ref()
+        .filter(|_| crate::is_fitted(q, strip))?;
     let bracket: Option<StripBracket> = strip_bracket(q, &dev);
     let placed = rail_placement(q, &dev).and_then(|(p, c)| on_rail(q, strip, p, c));
     let (bracket_before, bracket_after) = match &placed {

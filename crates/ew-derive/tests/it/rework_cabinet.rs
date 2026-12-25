@@ -21,34 +21,34 @@ use serde_json::{Value, json};
 const MM: i64 = 1_000_000;
 
 pub(crate) const HOME: u128 = 0xa00;
-const SPACE: u128 = 0xa01;
+pub(crate) const SPACE: u128 = 0xa01;
 pub(crate) const BOX: u128 = 0xa02;
 pub(crate) const ENCLOSURE: u128 = 0xa03;
 pub(crate) const PLATE: u128 = 0xa04;
-const DOOR: u128 = 0xa05;
+pub(crate) const DOOR: u128 = 0xa05;
 pub(crate) const RAIL: u128 = 0xa06;
-const RAIL_2: u128 = 0xa07;
+pub(crate) const RAIL_2: u128 = 0xa07;
 pub(crate) const DUCT: u128 = 0xa08;
 pub(crate) const STUD: u128 = 0xa09;
-const FN: u128 = 0xa10;
+pub(crate) const FN: u128 = 0xa10;
 const P_BOX: u128 = 0xa20;
-const P_BREAKER: u128 = 0xa21; // on a rail, 18 mm wide
-const P_LAMP: u128 = 0xa22; // in a door, a hole of 22.3 mm
+pub(crate) const P_BREAKER: u128 = 0xa21; // on a rail, 18 mm wide
+pub(crate) const P_LAMP: u128 = 0xa22; // in a door, a hole of 22.3 mm
 const P_LAMP_30: u128 = 0xa23; // in a door, a hole of 30.5 mm
 const P_HEATER: u128 = 0xa24; // on the plate, two M4 screws
 const P_PLAIN: u128 = 0xa25; // on the plate, a person's own part without holes
-const P_TERMINAL: u128 = 0xa26;
+pub(crate) const P_TERMINAL: u128 = 0xa26;
 const P_RAIL: u128 = 0xa27;
 const P_DUCT: u128 = 0xa28;
 const P_BOX_2: u128 = 0xa2a;
-const F1: u128 = 0xa31;
+pub(crate) const F1: u128 = 0xa31;
 const F2: u128 = 0xa32;
 const F3: u128 = 0xa33;
-const LAMP: u128 = 0xa34;
+pub(crate) const LAMP: u128 = 0xa34;
 pub(crate) const HEATER: u128 = 0xa35;
 const PLAIN: u128 = 0xa36;
-const STRIP: u128 = 0xa37;
-const T: u128 = 0xa40; // terminals 1 … 4
+pub(crate) const STRIP: u128 = 0xa37;
+pub(crate) const T: u128 = 0xa40; // terminals 1 … 4
 const NEW: u128 = 0xa50; // a device a test adds
 /// The placement of the device `n`.
 const AT: u128 = 0x100;
@@ -58,15 +58,15 @@ pub(crate) fn pose(x: i64, y: i64, k: u8) -> Value {
     json!({"t": [x, y, 0], "q": Quarter::new(k).quat()})
 }
 
-fn rail(c: u128) -> Value {
+pub(crate) fn rail(c: u128) -> Value {
     json!({"carrier": uid(c)})
 }
 
-fn face(s: u128) -> Value {
+pub(crate) fn face(s: u128) -> Value {
     json!({"surface": uid(s)})
 }
 
-fn place(fx: &mut Fx, device: u128, on: Value, pose: Value) {
+pub(crate) fn place(fx: &mut Fx, device: u128, on: Value, pose: Value) {
     fx.push(
         json!({"$k": "placement", "id": uid(device + AT), "device": uid(device), "carrier": on, "pose": pose}),
     );
@@ -216,14 +216,14 @@ fn gone(fx: &mut Fx, n: u128) {
 }
 
 /// The device `d` taken out, with its function and its placement.
-fn take_out(fx: &mut Fx, d: u128) {
+pub(crate) fn take_out(fx: &mut Fx, d: u128) {
     for n in [d, d + 0x1000, d + AT] {
         gone(fx, n);
     }
 }
 
 /// A tag that no page numbers.
-fn tag(letter: &str, counter: u32) -> Value {
+pub(crate) fn tag(letter: &str, counter: u32) -> Value {
     json!({"letter": letter, "frozen": {"text": format!("{letter}{counter}")}})
 }
 
@@ -1062,24 +1062,6 @@ fn what_still_stands_in_the_way_is_named() {
         carriers[0].starts_with("Duct 1 is still there") || carriers[0].starts_with("Rail 1 is still there"),
         "{carriers:?}"
     );
-}
-
-/// A device that is not fitted any more leaves its hole open in a door; one the release did not fit either is as it was.
-#[test]
-fn a_device_not_fitted_leaves_its_hole() {
-    let off = |fx: &mut Fx| fx.record(LAMP)["state"] = json!("not_fitted");
-    let rows = work(off);
-    assert_eq!(of(&rows, A::RemoveDevice).len(), 1, "{rows:?}");
-    assert_eq!(
-        of(&rows, A::CloseHole),
-        [
-            "Door of +CAB1 · Ø 22.3 at X 215, Y 515 mm from its bottom-left corner: nothing stands in it any more"
-        ]
-    );
-    let mut base = release();
-    off(&mut base);
-    let (_, rows) = work_on(&base, |fx| fx.record(SPACE)["name"] = json!("Main"));
-    assert_eq!(rows, []);
 }
 
 /// A smaller hole where a larger one is cannot be made: the row stays and says so.

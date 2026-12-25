@@ -275,12 +275,12 @@ pub(crate) fn duct_accessories(q: &Q, carriers: &[Id<Carrier>]) -> Vec<PartRef> 
 /// A cable keyed by its tag: the tag's natural key, the cable, its part and its cut length.
 type KeyedCable = (NaturalKey, Id<Device>, Option<PartRef>, Option<i128>);
 
-/// The cables' rows, in natural order of their tags.
+/// The fitted cables' rows, in natural order of their tags.
 fn cable_rows(q: &Q) -> Vec<CutRow> {
     let mut cables: Vec<KeyedCable> = q
         .devices()
         .iter()
-        .filter(|(id, _)| !crate::pre_assembled(q, *id))
+        .filter(|(id, _)| crate::is_fitted(q, *id) && !crate::pre_assembled(q, *id))
         .filter_map(|(id, d)| {
             let length = match &d.aspects.cable.as_ref()?.length {
                 LengthSource::Manual(n) => Some(cut_to(q, i128::from(n.0))),

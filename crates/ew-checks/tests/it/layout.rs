@@ -21,21 +21,21 @@ use serde_json::{Value, json};
 
 const MM: i64 = 1_000_000;
 
-const LOC: u128 = 0x10;
+pub(crate) const LOC: u128 = 0x10;
 const LOC_206: u128 = 0x11;
 const SPACE: u128 = 0x20;
 const ENCLOSURE: u128 = 0x21;
-const PLATE: u128 = 0x22;
-const R1: u128 = 0x31;
+pub(crate) const PLATE: u128 = 0x22;
+pub(crate) const R1: u128 = 0x31;
 const R2: u128 = 0x32;
 const R3: u128 = 0x33;
 const D2: u128 = 0x42;
 const D4: u128 = 0x44;
 
-const P_MCB: u128 = 0x600; // TS 35, 18 × 85 mm, centre clip
+pub(crate) const P_MCB: u128 = 0x600; // TS 35, 18 × 85 mm, centre clip
 const P_MICO: u128 = 0x601; // TS 35, 45 × 90 mm
 const P_WIDE: u128 = 0x602; // TS 35, 27 × 85 mm, clip (9, 42.5): the layout test part
-const P_SCREW: u128 = 0x603; // screw, 50 × 120 mm
+pub(crate) const P_SCREW: u128 = 0x603; // screw, 50 × 120 mm
 const P_TERM: u128 = 0x604; // TS 35, 6.2 × 47 mm
 const P_COUPLER: u128 = 0x605; // TS 35, 50 × 107 mm (195740)
 const P_EXTRA: u128 = 0x606; // on parent (550208's role on -201U1)
@@ -43,16 +43,16 @@ const P_MOD: u128 = 0x607; // TS 35, 40 × 107 mm
 const P_TS32: u128 = 0x608; // TS 32, 18 × 85 mm
 
 const ENC_DEV: u128 = 0xe0;
-const F101: u128 = 0xd1;
+pub(crate) const F101: u128 = 0xd1;
 const F102: u128 = 0xd2;
 const F102B: u128 = 0xd3;
-const STRIP: u128 = 0xd4;
+pub(crate) const STRIP: u128 = 0xd4;
 const U1: u128 = 0xd5;
 const U2: u128 = 0xd6;
 const U3: u128 = 0xd7;
 const U4: u128 = 0xd8;
-const F55: u128 = 0xd9;
-const T1: u128 = 0xc1; // the strip's terminals T1, T1 + 1, …
+pub(crate) const F55: u128 = 0xd9;
+pub(crate) const T1: u128 = 0xc1; // the strip's terminals T1, T1 + 1, …
 
 const PL_F101: u128 = 0xf1;
 const PL_F102: u128 = 0xf2;
@@ -72,29 +72,29 @@ const RULES: [&str; 6] = [
     "EW-LAY-016",
 ];
 
-fn mm(v: f64) -> i64 {
+pub(crate) fn mm(v: f64) -> i64 {
     (v * MM as f64).round() as i64
 }
 
-fn pose(t: [i64; 3], k: u8) -> Value {
+pub(crate) fn pose(t: [i64; 3], k: u8) -> Value {
     json!({"t": t, "q": Quarter::new(k).quat()})
 }
 
-fn rail_pose(s: f64) -> Value {
+pub(crate) fn rail_pose(s: f64) -> Value {
     pose([mm(s), 0, 0], 0)
 }
 
-fn on(carrier: u128) -> Value {
+pub(crate) fn on(carrier: u128) -> Value {
     json!({"carrier": us(carrier)})
 }
 
-fn mech_part(fx: &mut Fx, n: u128, number: &str, mech: Value) {
+pub(crate) fn mech_part(fx: &mut Fx, n: u128, number: &str, mech: Value) {
     fx.part(n, number, &json!({"mech": mech}));
 }
 
 /// A drawn device in `loc` with the part uses `parts`, its tag frozen at `<letter><counter>` so that it prints as
 /// Golden A's do (`+J-E-2416-F55`).
-fn device(fx: &mut Fx, n: u128, letter: &str, counter: u32, loc: u128, parts: &[u128]) {
+pub(crate) fn device(fx: &mut Fx, n: u128, letter: &str, counter: u32, loc: u128, parts: &[u128]) {
     fx.drawn_device(n, letter, Some(counter), P1);
     located(fx, n, letter, counter, loc);
     if !parts.is_empty() {
@@ -109,7 +109,7 @@ fn located(fx: &mut Fx, n: u128, letter: &str, counter: u32, loc: u128) {
     r["tag"]["frozen"] = json!({"text": format!("{letter}{counter}"), "sign": "hidden"});
 }
 
-fn place(fx: &mut Fx, n: u128, device: u128, part: Option<u128>, carrier: Value, pose: Value) {
+pub(crate) fn place(fx: &mut Fx, n: u128, device: u128, part: Option<u128>, carrier: Value, pose: Value) {
     let mut r =
         json!({"$k": "placement", "id": us(n), "device": us(device), "carrier": carrier, "pose": pose});
     if let Some(p) = part {
@@ -196,7 +196,7 @@ fn strip_device(fx: &mut Fx, n: u128, counter: u32) {
 }
 
 /// The fixture: Golden A's plate in small, nothing wrong but -F55 unplaced.
-fn plate() -> Fx {
+pub(crate) fn plate() -> Fx {
     let mut fx = devices_only();
     let identity = pose([0, 0, 0], 0);
     let usable: Vec<Value> = [(0.0, 0.0), (650.0, 0.0), (650.0, 900.0), (0.0, 900.0)]

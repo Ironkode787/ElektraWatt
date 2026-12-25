@@ -262,11 +262,12 @@ pub(super) fn carrier_moved((base, b): (&Q, Id<Carrier>), (now, a): (&Q, Id<Carr
     }
 }
 
-/// What a strip that goes in or comes out as one thing holds: its terminals from the first to the last with their count,
-/// the end brackets that stand at it on its rail and the accessories in it (an end plate), as far as the project knows
-/// them.
+/// What a strip that goes in or comes out as one thing holds: its fitted terminals from the first to the last with their
+/// count, the end brackets that stand at it on its rail and the accessories in it (an end plate), as far as the project
+/// knows them.
 pub(super) fn strip(q: &Q, strip: Id<Device>) -> Vec<Text> {
-    let terminals = strip_terminals(q, strip);
+    let mut terminals = strip_terminals(q, strip);
+    terminals.retain(|t| crate::is_fitted(q, t.id));
     let designation = |t: &Device| {
         (t.aspects.terminal.as_ref()).map_or_else(String::new, |a| a.designation.as_str().to_owned())
     };

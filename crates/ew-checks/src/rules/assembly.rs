@@ -29,8 +29,8 @@ pub const NO_END_PLATE: RuleMeta = RuleMeta {
     release: Release::V1_0,
 };
 
-/// EW-MFG-020: a strip whose terminals have parts and after whose last terminal (`strip_layout`) no end plate stands:
-/// none of its terminals' parts names one, it was left off, or none was added. A strip whose terminals have no part asks
+/// EW-MFG-020: a fitted strip whose terminals have parts and after whose last terminal (`strip_layout`) no end plate
+/// stands: none of its terminals' parts names one, it was left off, or none was added. A strip whose terminals have no part asks
 /// nothing: the part decides whether one is needed. One finding per strip, target the strip. Its quick fix, where one
 /// of its terminals' parts names an end plate, adds that end plate as the strip's own after the last terminal
 /// (`fields.set` of `strip.accessories`).
@@ -49,7 +49,7 @@ impl Rule for NoEndPlate {
         let Some(dev) = q.devices().get(strip).cloned() else {
             return Vec::new();
         };
-        let Some(aspect) = dev.aspects.strip.as_ref() else {
+        let Some(aspect) = (dev.aspects.strip.as_ref()).filter(|_| ew_derive::is_fitted(q, strip)) else {
             return Vec::new();
         };
         let layout = q.get::<StripLayout>(strip);
@@ -146,7 +146,7 @@ pub const BRIDGE_WITHOUT_PART: RuleMeta = RuleMeta {
     release: Release::V1_0,
 };
 
-/// EW-MFG-021: a bridge group of a strip whose carrier connection names no part (`BridgeGroup::part`), so the parts
+/// EW-MFG-021: a bridge group of a fitted strip whose carrier connection names no part (`BridgeGroup::part`), so the parts
 /// list and the assembly list cannot name it. One finding per bridge, target the strip, discriminator the group
 /// number; named as the lists name it (`BR1`, `bridge_groups`).
 #[derive(Clone, Copy, Debug)]
@@ -163,7 +163,7 @@ impl Rule for BridgeWithoutPart {
         };
         bridge_groups(q)
             .into_iter()
-            .filter(|(_, s, g)| *s == strip && g.part.is_none())
+            .filter(|(_, s, g)| *s == strip && g.part.is_none() && ew_derive::is_fitted(q, strip))
             .map(|(label, _, g)| {
                 let tag = full_tag(q, strip, ew_derive::text::record_name(Kind::Device));
                 // A bridge that passes a terminal is named by what it joins and passes ("1 and 3, over 2").

@@ -1,0 +1,195 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A device set Not fitted lacks nothing (doc 03): the rules that ask for its part, its length, its place or its data are
+//! silent about it, whatever it is and whatever holds it.
+
+use crate::common;
+use crate::{bus, core, core_cables_parts_devices as devices, fluid, layout, plc};
+
+use common::*;
+use serde_json::json;
+
+/// The plate with a further device of the part `part` placed at `s` on the first rail.
+fn beside(part: u128, s: f64) -> Fx {
+    let mut fx = layout::plate();
+    layout::device(&mut fx, 0x9e0, "K", 9, layout::LOC, &[part]);
+    layout::place(
+        &mut fx,
+        0x9f0,
+        0x9e0,
+        Some(part),
+        layout::on(layout::R1),
+        layout::rail_pose(s),
+    );
+    fx
+}
+
+/// Every rule that asks something of a device, over a project where it does, and the device whose state silences it: the
+/// device itself, or the one that holds it.
+fn cases() -> Vec<(&'static str, &'static str, Fx, u128)> {
+    let mut no_part = Fx::base();
+    no_part.func_tagged(0x1001, 1, P1);
+    let mut bare_part = Fx::base();
+    bare_part.part(0x7100, "P-1", &json!({}));
+    bare_part.func_tagged(0x1001, 1, P1);
+    bare_part.with_parts(0x21001, &[0x7100]);
+    let mut placeholder = Fx::base();
+    placeholder.part(0x7100, "TBD", &json!({"description": "Relay"}));
+    placeholder.func_tagged(0x1001, 1, P1);
+    placeholder.with_parts(0x21001, &[0x7100]);
+
+    let mut screwed = layout::plate();
+    layout::device(&mut screwed, 0x9db, "E", 1, layout::LOC, &[layout::P_SCREW]);
+    layout::place(
+        &mut screwed,
+        0x9fb,
+        0x9db,
+        Some(layout::P_SCREW),
+        json!({"surface": us(layout::PLATE)}),
+        layout::pose([layout::mm(300.0), layout::mm(20.0), 0], 0),
+    );
+    // A part of a person's own that keeps 10 mm free on its right, 2 mm from its neighbour.
+    const AIRY: u128 = 0x7f0;
+    let airy = || {
+        let mut fx = beside(AIRY, 120.0);
+        let mech = json!({"width": layout::mm(18.0), "height": layout::mm(85.0), "mount_kind": "ts35x7_5",
+            "clearance": {"right": layout::mm(10.0)}});
+        layout::mech_part(&mut fx, AIRY, "OWN-1", mech);
+        fx
+    };
+    let mut gland = layout::plate();
+    gland.cable(0x6000, 1);
+    gland.push(
+        json!({"$k": "surface_feature", "id": us(0x6100), "surface": us(layout::PLATE),
+        "at": [layout::mm(300.0), layout::mm(50.0)], "hole": {"gland": "m20"}, "cable": us(0x6000), "for_cable": true}),
+    );
+    let mut bridged = layout::plate();
+    for i in 0..2 {
+        let def =
+            json!({"$k": "function", "id": us(0x6200 + i), "device": us(layout::T1 + i), "def": us(FNDEF)});
+        bridged.push(def);
+    }
+    bridged.push(
+        json!({"$k": "connection", "id": us(0x6300), "kind": {"bridge": {"kind": "plug_in", "group": 1, "shaft": 1}},
+        "a": {"cp": [us(0x6200), 0]}, "b": {"cp": [us(0x6201), 0]}}),
+    );
+
+    let valve = || {
+        let mut fx = fluid::base();
+        fluid::valve(&mut fx, fluid::V1, 1, 1, None);
+        fx
+    };
+    let mut sensor = fluid::base();
+    fluid::cylinder(&mut sensor, 0x8001, 1);
+    sensor.drawn_device(0x8301, "B", Some(1), P1);
+    sensor.push(
+        json!({"$k": "device_link", "id": us(0x8201), "from": us(0x8301), "to": us(0x8001), "kind": "senses",
+        "at": "retracted"}),
+    );
+    let mut open_start = plc::fixture();
+    open_start.rec_mut(&us(plc::M2))["plc_module"] = json!({"start": {"output": "tbd"}});
+    let mut ports = bus::consistent();
+    ports[1].1 = json!("tbd");
+
+    vec![
+        (
+            "EW-CORE-033",
+            "a cable without a length",
+            core::cable(None),
+            0x6000,
+        ),
+        ("EW-CORE-041", "a device without a part", no_part, 0x21001),
+        ("EW-CORE-042", "a part that lacks data", bare_part, 0x21001),
+        ("EW-CORE-043", "a part to be determined", placeholder, 0x21001),
+        (
+            "EW-CORE-044",
+            "a module without its address",
+            devices::module_fx("tbd", "auto"),
+            0x500,
+        ),
+        (
+            "EW-CORE-048",
+            "a valve outside its terminal's order code",
+            devices::assembly_fx(&[&[0x101]], "assembly"),
+            0x102,
+        ),
+        (
+            "EW-CORE-048",
+            "the terminal of that valve",
+            devices::assembly_fx(&[&[0x101]], "assembly"),
+            0x100,
+        ),
+        (
+            "EW-PLC-015",
+            "a module of a station without its address",
+            open_start,
+            plc::M2,
+        ),
+        (
+            "EW-BUS-001",
+            "a port without its address",
+            bus::line(ports),
+            bus::B + 0x20_000,
+        ),
+        ("EW-FL-001", "a valve with open ports", valve(), fluid::V1),
+        (
+            "EW-FL-001",
+            "the terminal of that valve",
+            valve(),
+            fluid::TERMINAL,
+        ),
+        ("EW-FL-010", "a terminal without air", valve(), fluid::TERMINAL),
+        ("EW-FL-017", "a sensor that reaches no input", sensor, 0x8301),
+        (
+            "EW-LAY-001",
+            "a device that waits for its place",
+            layout::plate(),
+            layout::F55,
+        ),
+        (
+            "EW-LAY-006",
+            "a device over its neighbour",
+            beside(layout::P_MCB, 145.0),
+            0x9e0,
+        ),
+        ("EW-LAY-007", "a device that keeps its side free", airy(), 0x9e0),
+        (
+            "EW-LAY-007",
+            "a device in a neighbour's free side",
+            airy(),
+            layout::F101,
+        ),
+        (
+            "EW-LAY-010",
+            "a device past its rail",
+            beside(layout::P_MCB, 600.0),
+            0x9e0,
+        ),
+        ("EW-LAY-017", "a part without its holes", screwed, 0x9db),
+        ("EW-LAY-018", "a cable that no longer leaves", gland, 0x6000),
+        (
+            "EW-MFG-020",
+            "a strip without an end plate",
+            layout::plate(),
+            layout::STRIP,
+        ),
+        ("EW-MFG-021", "a bridge without a part", bridged, layout::STRIP),
+    ]
+}
+
+/// Each rule speaks while the device is fitted and is silent once it is not.
+#[test]
+fn a_device_not_fitted_is_asked_for_nothing() {
+    let mut wrong = Vec::new();
+    for (rule, case, mut fx, device) in cases() {
+        if findings_of(&fx.build(), rule).is_empty() {
+            wrong.push(format!("{rule}, {case}: silent while it is fitted"));
+        }
+        fx.rec_mut(&us(device))["state"] = json!("not_fitted");
+        for f in findings_of(&fx.build(), rule) {
+            wrong.push(format!("{rule}, {case}: {}", f.message()));
+        }
+    }
+    assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
+}

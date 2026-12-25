@@ -488,7 +488,8 @@ impl Session {
         let (mut plugs, mut unsized_plugs): (Vec<PlugGroup>, Vec<String>) = (Vec::new(), Vec::new());
         if tubes.is_empty() {
             let bare = (ew_derive::all_closed_ports(&q).into_iter())
-                .filter(|p| p.part.is_none() && p.kind != ew_schema::ClosureKind::Silencer);
+                .filter(|p| p.part.is_none() && p.kind != ew_schema::ClosureKind::Silencer)
+                .filter(|p| p.device.is_none_or(|d| ew_derive::is_fitted(&q, d)));
             let offers = self.plug_offers();
             for p in bare {
                 let Some(size) = ew_derive::port_size(&q, p.function, &p.port) else {

@@ -97,7 +97,7 @@ with that record as its source, so that a block leaves out the rows of a record 
 The For cell names a device as every list does ([09](09-reports-forms.md) §3.6), whatever the marker's text leaves
 out, and a tube in the language the list prints. Every deck of a terminal of several is marked on the
 terminal as built, a deck that carries no wire too, so each keeps its marker, and its For names the deck ("-X1021:1 ·
-Level 2"). A device label's For says where the label goes, from the
+Level 2"). A device that is not fitted ([03](03-foundations.md) §4.2) has no label. A device label's For says where the label goes, from the
 layout's one home of a device's place (`label_place`): the place of the placement of its primary part ("-101Q1 · Rail 1
 · Mounting plate, page 902 · 48.2–102.2 mm from its left end"; the main switch's one label goes on the switch, its door
 handle's cut-out carries the device's plate), a device that mounts on another what it stands on ("-201X2 · on the tube

@@ -253,6 +253,8 @@ pub fn device_placement(q: &Q, device: &Device) -> Option<Id<Placement>> {
 /// Why a device is exempt from the layout (D8, doc 12 §2.7).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Exempt {
+    /// It is not fitted ([`crate::is_fitted`]), whatever it is.
+    NotFitted,
     /// Case 2: the device of an enclosure or of a mounting surface: it is the layout (-UC1, -UC1-U1).
     Layout,
     /// Case 4: a terminal of a strip, placed through its strip.
@@ -316,7 +318,8 @@ impl Mountability {
     }
 }
 
-/// `mountable(dev)`: the mountable predicate as built (doc 12 §2.7), first match wins:
+/// `mountable(dev)`: the mountable predicate as built (doc 12 §2.7) of a device that is fitted ([`crate::is_fitted`]; one
+/// that is not is exempt), first match wins:
 ///
 /// 1. a device whose location has no layout space: not considered (supplied by others, waits for its
 ///    attribute);
@@ -461,6 +464,9 @@ fn is_kind_no_layout_places(q: &Q, dev: Id<Device>) -> bool {
 
 /// Steps 2 to 9 of [`Mountable`]: what the device is mountable as, wherever it is located.
 fn mountability_of_kind(q: &Q, dev: Id<Device>, device: &Device) -> Mountability {
+    if !crate::is_fitted(q, dev) {
+        return Mountability::Exempt(Exempt::NotFitted);
+    }
     // 2
     if q.get::<LayoutExemptDevices>(()).contains(&dev) {
         return Mountability::Exempt(Exempt::Layout);
@@ -682,15 +688,15 @@ fn by_tag(q: &Q, devices: impl IntoIterator<Item = Id<Device>>) -> Vec<Id<Device
     out.into_iter().map(|(_, d)| d).collect()
 }
 
-/// Who has no location yet (doc 12 §5.6): the devices drawn on a wiring page (multi-line or single-line) without one,
-/// whatever their part says of mounting, placed or not, by tag, each with whether it stands outside the cabinet
+/// Who has no location yet (doc 12 §5.6): the fitted devices drawn on a wiring page (multi-line or single-line) without
+/// one, whatever their part says of mounting, placed or not, by tag, each with whether it stands outside the cabinet
 /// ([`stands_outside`]). A terminal, a child and a sensor on an actuator stand where their [`structure_parent`] does,
 /// which is listed for them; a cable, which runs between places, and an earth connection are not listed.
 pub fn unlocated_drawn(q: &Q) -> Vec<(Id<Device>, bool)> {
     let devices = q.devices();
     let without = |d: Id<Device>| location_of(q, d).is_none();
     let listed: BTreeSet<Id<Device>> = (devices.ids())
-        .filter(|d| without(*d) && on_wiring_page(q, *d))
+        .filter(|d| without(*d) && on_wiring_page(q, *d) && crate::is_fitted(q, *d))
         .filter_map(|d| {
             // As many steps as there are devices: a parent cycle no valid snapshot holds ends.
             std::iter::successors(Some(d), |d| structure_parent(q, *d).filter(|p| without(*p)))

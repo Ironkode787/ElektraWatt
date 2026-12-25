@@ -220,8 +220,8 @@ pub use flow::{Feeder, Flow, FlowBfs, FlowEntry, Load, PotentialFlow, Upstream, 
 pub use flow_distance::{CpFlowDistanceOf, CpFlowDistances};
 pub use fluid::{
     FluidNets, FluidTube, FluidTubes, Galleries, PartPositions, PositionCount, SetOnTube, ValvePort,
-    ValveSlot, ValveSlots, divides_over, fluid_reach, gallery_tap, in_module_row, is_fitting, is_fluid,
-    is_valve_terminal, open_working_ports, parent_chain, position_count, position_range_refusal,
+    ValveSlot, ValveSlots, divides_over, fluid_reach, gallery_tap, in_module_row, is_fitted, is_fitting,
+    is_fluid, is_valve_terminal, open_working_ports, parent_chain, position_count, position_range_refusal,
     reached_device, scale_to_count, set_on_tube, tracked_process_tag, tracked_target, tube_of, typed_sum,
     valve_count, valve_functions, valve_positions,
 };

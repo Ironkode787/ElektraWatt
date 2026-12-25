@@ -76,6 +76,7 @@ mod things;
 // The ways of a cabinet (doc 12 §8, §9)
 mod ways;
 
+pub(crate) use accessories::fitted_items;
 pub use accessories::{Bracket, GroupAccessories, RailBrackets, rail_items};
 pub use assembly::{member_order, member_slot};
 pub use carrier::{PathError, RailAxis, check_path, path_length};

@@ -188,7 +188,8 @@ page and the lists alike; and beside it, **a closed port is drawn closed and has
       or from an interruption point to a tee has none, and nor has a tee with such tubes alone. Its line then has no tag; its
       Folios is the page of the tube or the tee, and the parts list prints it after the devices, by the tube's name.
     - **Counted from** says "3 tees" ("3 T-stukken") of tees, whose device is no reason for them.
-    - **A device not fitted** has no lines of its own, but the tube drawn to it is cut and counted. **An order code**
+    - **A device not fitted** ([03](03-foundations.md) §4.2) has no lines of its own, nor has what it holds, but the tube
+      drawn to it is cut and counted. **An order code**
       replaces the parts of the devices it covers, in the parts summary by assembly, and never a tube, a fitting or a tee.
     - From the code go the tube, fitting and tee loops of `DevicePartLines`; a closure's part stays its device's line.
 

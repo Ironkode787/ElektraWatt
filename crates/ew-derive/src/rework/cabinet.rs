@@ -20,9 +20,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use ew_ids::Id;
 use ew_l10n::Text;
 use ew_schema::{
-    Carrier, CarrierKind, CarrierParams, CarrierRef, CommittedRoute, Device, DeviceState, DuctStretch,
-    Enclosure, Function, HoleChoice, LayoutSpace, MountingSurface, Placement, SurfaceFeature, SurfaceKind,
-    WayStep,
+    Carrier, CarrierKind, CarrierParams, CarrierRef, CommittedRoute, Device, DuctStretch, Enclosure,
+    Function, HoleChoice, LayoutSpace, MountingSurface, Placement, SurfaceFeature, SurfaceKind, WayStep,
 };
 use ew_units::{Pt2, Rect};
 
@@ -194,13 +193,6 @@ fn in_order(was: &[(usize, bool)]) -> Vec<bool> {
         at = best[i].1;
     }
     out
-}
-
-/// Whether `d` is there to be fitted in the state `q`.
-fn fitted(q: &Q, d: Id<Device>) -> bool {
-    q.devices()
-        .get(d)
-        .is_some_and(|x| x.state != DeviceState::NotFitted)
 }
 
 fn spot(q: &Q, now: &Q, p: Id<Placement>) -> Option<Spot> {
@@ -388,10 +380,12 @@ impl<'a> Cabinet<'a> {
             elsewhere: BTreeSet::new(),
             heading: crate::project_heading(now),
         };
-        // A strip that holds its first terminals, or none any more, goes in or comes out.
+        // A strip that holds its first terminals, or none any more, goes in or comes out, and so does a device that is
+        // fitted in one state only: one that is fitted in neither is not there.
         let (stood, stand) = (super::strips(base), super::strips(now));
-        let kept =
-            |d: &Id<Device>| base.devices().get(*d).is_some() && stood.contains(d) == stand.contains(d);
+        let kept = |d: &Id<Device>| {
+            [base, now].iter().all(|q| crate::is_fitted(q, *d)) && stood.contains(d) == stand.contains(d)
+        };
         out.kept = now.devices().ids().filter(kept).collect();
         for d in now.devices().ids() {
             out.pair_device(d);
@@ -523,6 +517,7 @@ impl<'a> Cabinet<'a> {
             let was: Vec<_> = strip_terminals(self.base, strip).iter().map(|t| t.id).collect();
             let kept: Vec<(usize, Id<Device>)> = strip_terminals(self.now, strip)
                 .iter()
+                .filter(|t| self.kept.contains(&t.id))
                 .filter_map(|t| Some((was.iter().position(|w| *w == t.id)?, t.id)))
                 .collect();
             let order: Vec<_> = kept.iter().map(|(k, _)| (*k, false)).collect();
@@ -548,9 +543,6 @@ impl<'a> Cabinet<'a> {
             if other || self.passed_terminals.contains(&d) {
                 out.push(ReworkChange::Layout(ReworkAction::MoveTerminal, self.after(d)));
             }
-            return out;
-        }
-        if !fitted(self.base, d) || !fitted(self.now, d) {
             return out;
         }
         for piece in self.pieces(d) {
@@ -704,7 +696,8 @@ impl<'a> Cabinet<'a> {
     pub(super) fn after(&self, t: Id<Device>) -> Text {
         let strip = (self.now.devices().get(t)).and_then(|x| Some(x.aspects.terminal.as_ref()?.strip));
         let Some(strip) = strip else { return Text::bare("") };
-        let terminals = strip_terminals(self.now, strip);
+        let mut terminals = strip_terminals(self.now, strip);
+        terminals.retain(|x| crate::is_fitted(self.now, x.id));
         let before = terminals
             .iter()
             .position(|x| x.id == t)
@@ -783,7 +776,7 @@ impl<'a> Cabinet<'a> {
         if self.elsewhere.contains(&d) {
             return Some(Shift::Moved);
         }
-        if !self.kept.contains(&d) || !fitted(self.base, d) || !fitted(self.now, d) {
+        if !self.kept.contains(&d) {
             return None;
         }
         let at = |q: &Q| self.place(q, d, f).and_then(|p| Some((p, spot(q, self.now, p)?)));
@@ -1153,18 +1146,13 @@ impl<'a> Cabinet<'a> {
     /// Whether the owner of a hole of now, in the metal `metal`, asks for the hole to be made.
     fn needs(&self, owner: &Owner, metal: Metal) -> bool {
         match *owner {
-            Owner::Placement { p, index } => {
-                let device = self.now.table::<Placement>().get(p).map(|x| x.device);
-                device.is_some_and(|d| fitted(self.now, d))
-                    && match self.placements.get(&p) {
-                        Some(Stand::Anew) => true,
-                        Some(Stand::Kept(b)) => {
-                            self.placement_choice(self.base, *b, index)
-                                != self.placement_choice(self.now, p, index)
-                        }
-                        Some(Stand::Unknown) | None => false,
-                    }
-            }
+            Owner::Placement { p, index } => match self.placements.get(&p) {
+                Some(Stand::Anew) => true,
+                Some(Stand::Kept(b)) => {
+                    self.placement_choice(self.base, *b, index) != self.placement_choice(self.now, p, index)
+                }
+                Some(Stand::Unknown) | None => false,
+            },
             Owner::Carrier { c, index } => match self.carrier_stand(c, metal) {
                 Stand::Anew => true,
                 Stand::Kept(b) => carrier_choice(self.base, b, index) != carrier_choice(self.now, c, index),
@@ -1173,11 +1161,13 @@ impl<'a> Cabinet<'a> {
             Owner::ByHand { feature } => {
                 let table = self.now.table::<SurfaceFeature>();
                 let Some(f) = table.get(feature) else { return false };
+                // The hole of a cable that the release did not fit was not made.
+                let new = |cable: Option<Id<Device>>| cable.is_some_and(|d| !crate::is_fitted(self.base, d));
                 match self.base.table::<SurfaceFeature>().get(feature) {
-                    Some(b) => b.surface != f.surface || !meet(b.at, f.at) || b.hole != f.hole,
-                    None => {
-                        metal == Metal::Known || f.cable.is_some_and(|d| self.base.devices().get(d).is_none())
+                    Some(b) => {
+                        new(b.cable) || b.surface != f.surface || !meet(b.at, f.at) || b.hole != f.hole
                     }
+                    None => metal == Metal::Known || new(f.cable),
                 }
             }
         }
@@ -1297,7 +1287,7 @@ impl<'a> Cabinet<'a> {
     /// The rails and ducts of the face `surface` of the release that come out. Those of a plate or an enclosure that is
     /// gone go with it.
     fn gone_carriers(&self, surface: Id<MountingSurface>, out: &mut Vec<ReworkItem>) {
-        if bearer(self.base, surface).is_some_and(|d| !fitted(self.now, d)) {
+        if bearer(self.base, surface).is_some_and(|d| !crate::is_fitted(self.now, d)) {
             return;
         }
         let kept: BTreeSet<_> = self.carriers.values().copied().collect();
@@ -1310,7 +1300,7 @@ impl<'a> Cabinet<'a> {
 
     /// The holes of the face `surface` of the release that nothing needs now, where an open hole lets in dust and water:
     /// in a door and in a wall, never in a plate. A thing that keeps its place keeps its holes, whatever its part or the
-    /// workshop says of them now, unless it is not fitted any more.
+    /// workshop says of them now.
     fn open_holes(&self, surface: Id<MountingSurface>, out: &mut Vec<ReworkItem>) {
         let kind = self
             .now
@@ -1325,8 +1315,7 @@ impl<'a> Cabinet<'a> {
         let kept = self.kept_owners();
         let now = self.now.get::<SurfaceFeatures>(surface);
         for f in self.base.get::<SurfaceFeatures>(surface).iter() {
-            let filled = |n: &Feature| meet(n.at, f.at) && n.owners.iter().any(|o| self.fills(o));
-            if now.iter().any(filled) || f.owners.iter().any(|o| self.keeps(o, &kept)) {
+            if now.iter().any(|n| meet(n.at, f.at)) || f.owners.iter().any(|o| self.keeps(o, &kept)) {
                 continue;
             }
             let Some(subject) = f.owners.first().and_then(|o| subject(self.base, o)) else {
@@ -1352,26 +1341,11 @@ impl<'a> Cabinet<'a> {
         (placements, carriers)
     }
 
-    /// Whether an owner of a hole of now stands in it: not a device that is not fitted, unless the release did not fit it
-    /// either, whose hole is as it was.
-    fn fills(&self, owner: &Owner) -> bool {
-        let Owner::Placement { p, .. } = *owner else {
-            return true;
-        };
-        let device = self.now.table::<Placement>().get(p).map(|x| x.device);
-        device.is_some_and(|d| {
-            fitted(self.now, d) || (self.base.devices().get(d).is_some() && !fitted(self.base, d))
-        })
-    }
-
     /// Whether an owner of a hole of the release keeps its place and its choice of that hole.
     fn keeps(&self, owner: &Owner, (placements, carriers): &KeptOwners) -> bool {
         match *owner {
             Owner::Placement { p, index } => placements.get(&p).is_some_and(|a| {
-                let still = self.fills(&Owner::Placement { p: *a, index });
-                still
-                    && self.placement_choice(self.base, p, index)
-                        == self.placement_choice(self.now, *a, index)
+                self.placement_choice(self.base, p, index) == self.placement_choice(self.now, *a, index)
             }),
             Owner::Carrier { c, index } => carriers
                 .get(&c)

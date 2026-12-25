@@ -271,7 +271,7 @@ fn cable_glands(q: &Q, space: Id<LayoutSpace>) -> Vec<CableGland> {
     let mut cables: Vec<(ew_mltext::NaturalKey, Id<Device>)> = q
         .devices()
         .iter()
-        .filter(|(_, d)| d.aspects.cable.is_some())
+        .filter(|(id, d)| d.aspects.cable.is_some() && crate::is_fitted(q, *id))
         .map(|(id, _)| (ew_mltext::natural_key(&crate::short_tag(q, id)), id))
         .collect();
     cables.sort();

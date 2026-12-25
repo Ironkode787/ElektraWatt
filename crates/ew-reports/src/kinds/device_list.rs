@@ -83,7 +83,7 @@ impl ReportKindDef for DeviceList {
                 );
             }
             let names = Names::new(q);
-            let parts = match super::cable_overview::comes_with(q, id, &|d, level| names.name(d, level)) {
+            let parts = match super::cable_overview::part_words(q, id, &|d, level| names.name(d, level)) {
                 Some(words) => names.cell(words),
                 None => Cell::ident(&parts_text(q, id)),
             };
