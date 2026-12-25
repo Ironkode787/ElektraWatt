@@ -167,14 +167,16 @@ fn dissolve(
         merged.route = join(towards, kept.route.clone());
     }
     tx.put(merged);
-    remove_connection(tx, gone, Some(keep))?;
+    // The kept member takes the place of the other in the order of the junction that one led to.
     if let Endpoint::Junction(far) = far_other {
         tx.update::<Junction>(far, |f| {
-            if !f.sequence.contains(&keep) {
-                f.sequence.push(keep);
+            match f.sequence.iter().position(|m| *m == gone) {
+                Some(at) => f.sequence[at] = keep,
+                None => f.sequence.push(keep),
             }
         })?;
     }
+    remove_connection(tx, gone, Some(keep))?;
     remove_junction(tx, j);
     Ok(())
 }

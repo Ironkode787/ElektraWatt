@@ -41,6 +41,7 @@ change here.
 - text-change: EW-CORE-075 and EW-CORE-076 say that a wire's number and a cable's texts cannot be dragged, and what moves them.
 - behaviour-change: Delete with the keyboard in Pages offers a page only when you chose its row there (Ctrl+click or the arrow keys); else it deletes what the drawing shows as selected. The card of a page's Delete closes when you choose something else.
 - behaviour-change: A new order in Junction sequence… turns the junction's bevel with it.
+- behaviour-change: A tap deleted from a line leaves the wiring order of the next tap on that line as it was. The next tap became the start of its chain, and the wire list gave two wires between other clamps than the page shows.
 - behaviour-change: A click with the Wire or Tube tool one grid step beside a pin always says so; at some places it was refused as a click in free space.
 - behaviour-change: Say what comes in… of No supply (EW-POT-023) also works while a layout or a list is on show: it goes to the page of the terminals.
 - behaviour-change: Placing a supply says how many wires took another size or colour, as a change of a potential does.

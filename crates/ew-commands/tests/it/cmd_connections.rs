@@ -1074,6 +1074,66 @@ fn a_wire_drawn_onto_a_wire_leaves_the_wire_its_values_with_a_bevel_and_with_a_d
     }
 }
 
+/// Two taps on one line, S to E: the wire of the first deleted, its junction dissolves, and the junction of the second
+/// keeps its order with the kept half in the place of the half that went, whichever way that half is drawn, also where a
+/// person put another arm first. The other dissolve tests have one junction.
+#[test]
+fn a_tap_deleted_leaves_the_order_of_the_next_junction_on_the_line() {
+    let [s, e, tap] = clamps3();
+    let next = cp(FN_102F2, 3);
+    let [near, far]: [Id<Junction>; 2] = [id(0x4200), id(0x4201)];
+    let [first, t1, half, t2, rest]: [Id<Connection>; 5] =
+        [id(0x4101), id(0x4102), id(0x4103), id(0x4104), id(0x4105)];
+    let (te, st, se) = ([&next, &e], [&s, &next], [&s, &e]);
+    for (order, kept, wires) in [
+        ([half, t2, rest], [first, t2, rest], [st, te]),
+        ([t2, half, rest], [t2, first, rest], [st, se]),
+    ] {
+        for towards in [false, true] {
+            let (p, mut records, _) = mini_project_parts();
+            let [n, f] = [near, far].map(Endpoint::Junction);
+            let (from, to) = if towards { (&f, &n) } else { (&n, &f) };
+            for (c, a, b) in [
+                (first, &s, &n),
+                (t1, &n, &tap),
+                (half, from, to),
+                (t2, &f, &next),
+                (rest, &f, &e),
+            ] {
+                records.push(Record::Connection(connection(
+                    c,
+                    Some(PAGE_102),
+                    a.clone(),
+                    b.clone(),
+                )));
+            }
+            for (j, sequence) in [(near, vec![first, t1, half]), (far, order.to_vec())] {
+                let mut j = junction(j, PAGE_102, sequence);
+                (j.style, j.wiring) = (JunctionStyle::Bevel(Default::default()), None);
+                records.push(Record::Junction(j));
+            }
+            let mut engine = engine(Model::from_records(p, records, library()).expect("two taps"));
+            engine
+                .execute(&DeleteConnections {
+                    connections: vec![t1],
+                })
+                .expect("the first tap deleted");
+            assert_eq!(
+                row(&engine, far).sequence,
+                kept,
+                "{order:?}, towards the tap: {towards}"
+            );
+            for [x, y] in wires {
+                let seen = wire_seen(engine.model(), x, y);
+                assert!(
+                    seen.is_some(),
+                    "{order:?}, towards the tap: {towards}: {x:?} to {y:?}"
+                );
+            }
+        }
+    }
+}
+
 /// The T of the dissolve tests: `-102F2:4` and `-102F2:5` through a junction of `style`, members drawn towards the
 /// junction or away from it (`towards`), and a branch to `-T2:1`; the wire 4–5 with its own values, the branch's wire
 /// with a length and an end of its own.
