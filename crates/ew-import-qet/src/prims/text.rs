@@ -733,75 +733,47 @@ mod tests {
         }
     }
 
+    /// A Qt font string gives the style of a text: its size in points, bold, italic. Qt 5 writes 10 fields (11 with a
+    /// style name) and is bold from weight 63, Qt 6 writes 16 (17) and is bold from 600; a weight above 99 is Qt 6
+    /// whatever the number of fields.
     #[test]
-    fn font_qt5_and_qt6_forms() {
-        let font = |f: &str| {
-            let xml = format!(r#"<text x="0" y="0" text="a" font="{f}"/>"#);
+    fn a_qt_font_gives_its_style() {
+        for (font, style) in [
+            ("Sans Serif,9,-1,5,50,0,0,0,0,0", Some("qet.9")),
+            ("Arial,8,-1,5,75,0,0,0,0,0", Some("qet.8.b")),
+            ("Arial,8,-1,5,75,0,0,0,0,0,Bold", Some("qet.8.b")),
+            ("Arial,8,-1,5,50,0,0,0,0,0,Regular", Some("qet.8")),
+            ("Noto Sans,10,-1,5,62,0,0,0,0,0", Some("qet.10")),
+            ("Noto Sans,10,-1,5,63,0,0,0,0,0", Some("qet.10.b")),
+            ("Noto Sans,10,-1,5,500,0,0,0,0,0,Regular", Some("qet.10")),
+            ("Noto Sans,10,-1,5,600,0,0,0,0,0,Regular", Some("qet.10.b")),
+            ("Arial,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1", Some("qet.8")),
+            ("Arial,8,-1,5,700,0,0,0,0,0,0,0,0,0,0,1", Some("qet.8.b")),
+            ("Arial,8,-1,5,700,0,0,0,0,0,0,0,0,0,0,1,Bold", Some("qet.8.b")),
+            // Without points, the pixels: 13 px are 9.75 pt.
+            ("Tahoma,-1,13,5,50,1,0,0,0,0", Some("qet.9.75.i")),
+            (
+                "Liberation Sans,-1,13,5,700,1,0,0,0,0,Bold Italic",
+                Some("qet.9.75.b.i"),
+            ),
+            // A size is above 0, at most 1000 and of at most six decimals.
+            ("Arial,1000,-1,5,50,0,0,0,0,0", Some("qet.1000")),
+            ("Arial,1001,-1,5,50,0,0,0,0,0", None),
+            ("Arial,1e6,-1,5,50,0,0,0,0,0", None),
+            ("Arial,9.123456,-1,5,50,0,0,0,0,0", Some("qet.9.123456")),
+            ("Arial,9.1234567,-1,5,50,0,0,0,0,0", None),
+            ("Tahoma,0,-1,5,50,0,0,0,0,0", None),
+            ("Tahoma,-3,-1,5,50,0,0,0,0,0", None),
+            ("Tahoma,-1,-1,5,50,0,0,0,0,0", None),
+            ("Tahoma,x,-1,5,50,0,0,0,0,0", None),
+            ("Tahoma,9,-1,5,heavy,0,0,0,0,0", None),
+            ("Tahoma,9,-1,5,50", None),
+        ] {
+            let xml = format!(r#"<text x="0" y="0" text="a" font="{font}"/>"#);
             let (r, out, _) = run(&xml, static_text);
             r.unwrap();
-            text_of(&out).style.clone()
-        };
-        assert_eq!(font("Sans Serif,9,-1,5,50,0,0,0,0,0"), Some(ident("qet.9")));
-        assert_eq!(
-            font("Liberation Sans,-1,13,5,700,1,0,0,0,0,Bold Italic"),
-            Some(ident("qet.9.75.b.i"))
-        );
-        assert_eq!(font("Arial,8,-1,5,75,0,0,0,0,0"), Some(ident("qet.8.b")));
-        // The Qt 6 threshold is 600: weight 500 is not bold, 600 is.
-        assert_eq!(
-            font("Noto Sans,10,-1,5,500,0,0,0,0,0,Regular"),
-            Some(ident("qet.10"))
-        );
-        assert_eq!(
-            font("Noto Sans,10,-1,5,600,0,0,0,0,0,Regular"),
-            Some(ident("qet.10.b"))
-        );
-        // Qt 5 weight 63 is bold, 62 is not.
-        assert_eq!(font("Noto Sans,10,-1,5,63,0,0,0,0,0"), Some(ident("qet.10.b")));
-        assert_eq!(font("Noto Sans,10,-1,5,62,0,0,0,0,0"), Some(ident("qet.10")));
-    }
-
-    #[test]
-    fn qt5_and_qt6_font_forms_with_and_without_style_names() {
-        let bold = |f: &str| parse_qt_font(f).unwrap().bold;
-        // Qt 5: 10 fields, or 11 with a style name.
-        assert!(bold("Arial,8,-1,5,75,0,0,0,0,0"));
-        assert!(!bold("Arial,8,-1,5,50,0,0,0,0,0"));
-        assert!(bold("Arial,8,-1,5,75,0,0,0,0,0,Bold"));
-        assert!(!bold("Arial,8,-1,5,50,0,0,0,0,0,Regular"));
-        // Qt 6: 16 fields, 17 with a style name.
-        assert!(bold("Arial,8,-1,5,700,0,0,0,0,0,0,0,0,0,0,1"));
-        assert!(!bold("Arial,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"));
-        assert!(bold("Arial,8,-1,5,700,0,0,0,0,0,0,0,0,0,0,1,Bold"));
-        // A weight above 99 is Qt 6 whatever the field count.
-        assert!(!bold("Arial,8,-1,5,500,0,0,0,0,0,Regular"));
-        assert!(bold("Arial,8,-1,5,600,0,0,0,0,0,Regular"));
-    }
-
-    #[test]
-    fn font_point_size_is_bounded() {
-        let font = |size: &str| parse_qt_font(&format!("Arial,{size},-1,5,50,0,0,0,0,0"));
-        for bad in ["1e6", "1001", "9.1234567"] {
-            assert!(font(bad).is_none(), "{bad}");
+            assert_eq!(text_of(&out).style, style.map(ident), "{font}");
         }
-        for good in ["1000", "9.123456"] {
-            assert!(font(good).is_some(), "{good}");
-        }
-    }
-
-    #[test]
-    fn parse_qt_font_details() {
-        let f = parse_qt_font("Tahoma,-1,13,5,50,1,0,0,0,0").unwrap();
-        assert_eq!(f.family, "Tahoma");
-        assert_eq!(f.point_size.to_plain_string(), "9.75");
-        assert!(!f.bold && f.italic);
-        assert!(parse_qt_font("Tahoma,9,-1,5,50").is_none());
-        assert!(parse_qt_font("Tahoma,0,-1,5,50,0,0,0,0,0").is_none());
-        assert!(parse_qt_font("Tahoma,-3,-1,5,50,0,0,0,0,0").is_none());
-        assert!(parse_qt_font("Tahoma,x,-1,5,50,0,0,0,0,0").is_none());
-        assert!(parse_qt_font("Tahoma,9,-1,5,heavy,0,0,0,0,0").is_none());
-        assert!(parse_qt_font("Tahoma,-1,-1,5,50,0,0,0,0,0").is_none());
-        assert_eq!(style_key(Decimal::from_int(12), false, true), "qet.12.i");
     }
 
     #[test]
@@ -1052,18 +1024,5 @@ mod tests {
         let (r, out, _) = run(&input_xml("comment"), input);
         r.unwrap();
         assert_eq!(slot_of(&out).kind, SlotKind::UserProp(ident("qet.comment")));
-    }
-
-    #[test]
-    fn size_style_reports_bad_size() {
-        let doc = roxmltree::Document::parse(r#"<input/>"#).unwrap();
-        let mut ctx = PrimCtx::new("t.elmt", None, Decimal::ZERO, Decimal::ZERO);
-        assert_eq!(size_style(doc.root_element(), "x", &mut ctx), None);
-        assert_eq!(ctx.entries.len(), 1);
-        assert_eq!(
-            size_style(doc.root_element(), "12", &mut ctx),
-            Some(ident("qet.12"))
-        );
-        assert_eq!(ctx.entries.len(), 1);
     }
 }

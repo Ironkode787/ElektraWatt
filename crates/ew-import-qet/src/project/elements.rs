@@ -1785,72 +1785,49 @@ mod tests {
         Decimal::parse(s).unwrap()
     }
 
+    /// Where an element whose cell a cross-reference prints lies on a line of QET's frame (rows at 25 + 80 k px, columns
+    /// at 25 + 60 k px), it moves into the cell QET prints: the upper row, the left column. Everything else keeps its
+    /// exact position, so its connection points stay on the 10 px grid.
     #[test]
-    fn an_element_on_a_row_line_moves_into_the_upper_row() {
-        let b = qet_border();
-        // y = 265 px = 25 + 3 × 80 lies on the line between rows C and D; QET prints C.
-        assert_eq!(
-            qet_cell_nudge("next_report", px("135"), px("265"), &b),
-            (0, LINE_NUDGE_NM)
-        );
-        assert_eq!(
-            qet_cell_nudge("next_report", px("135"), px("585.0"), &b),
-            (0, LINE_NUDGE_NM)
-        );
-        // Inside a row, on the frame edges (25, 665) and in the header band: no move.
-        for y in ["266", "264.5", "25", "665", "10"] {
-            assert_eq!(
-                qet_cell_nudge("next_report", px("135"), px(y), &b),
-                (0, 0),
-                "y = {y}"
-            );
-        }
-    }
-
-    #[test]
-    fn an_element_on_a_column_line_moves_into_the_left_column() {
-        let b = qet_border();
-        // x = 925 px = 25 + 15 × 60 lies on the line between columns 15 and 16; QET prints 15.
-        assert_eq!(
-            qet_cell_nudge("next_report", px("925"), px("130"), &b),
-            (LINE_NUDGE_NM, 0)
-        );
-        assert_eq!(
-            qet_cell_nudge("next_report", px("925"), px("265"), &b),
-            (LINE_NUDGE_NM, LINE_NUDGE_NM)
-        );
-        for x in ["926", "25", "1045", "0"] {
-            assert_eq!(
-                qet_cell_nudge("next_report", px(x), px("130"), &b),
-                (0, 0),
-                "x = {x}"
-            );
-        }
-        // Another border has no QET frame form, so nothing moves.
+    fn an_element_on_a_frame_line_moves_into_the_cell_qet_prints() {
+        const UP: (i64, i64) = (0, LINE_NUDGE_NM);
+        const LEFT: (i64, i64) = (LINE_NUDGE_NM, 0);
+        const BOTH: (i64, i64) = (LINE_NUDGE_NM, LINE_NUDGE_NM);
+        const NO: (i64, i64) = (0, 0);
         let other = Border {
             cols: Some(10),
             ..qet_border()
         };
-        assert_eq!(
-            qet_cell_nudge("next_report", px("925"), px("265"), &other),
-            (0, 0)
-        );
-    }
-
-    #[test]
-    fn only_elements_with_a_printed_cell_move() {
-        let b = qet_border();
-        // A terminal, a simple element and an element without link type on the row line y = 265 px keep
-        // their exact position, so their connection points stay on the 10 px grid.
-        for link in ["terminal", "simple", ""] {
-            assert_eq!(qet_cell_nudge(link, px("925"), px("265"), &b), (0, 0), "{link}");
-        }
-        // Interruption points, masters and slaves move: a cross-reference prints their cell.
-        for link in ["previous_report", "next_report", "master", "slave"] {
+        for (link, x, y, border, moved) in [
+            // On the lines below the rows C and G; inside a row, on the frame's edges and in the header band.
+            ("next_report", "135", "265", qet_border(), UP),
+            ("next_report", "135", "585.0", qet_border(), UP),
+            ("next_report", "135", "266", qet_border(), NO),
+            ("next_report", "135", "264.5", qet_border(), NO),
+            ("next_report", "135", "25", qet_border(), NO),
+            ("next_report", "135", "665", qet_border(), NO),
+            ("next_report", "135", "10", qet_border(), NO),
+            // On the line right of column 15; inside a column, on the frame's edges and left of it.
+            ("next_report", "925", "130", qet_border(), LEFT),
+            ("next_report", "926", "130", qet_border(), NO),
+            ("next_report", "25", "130", qet_border(), NO),
+            ("next_report", "1045", "130", qet_border(), NO),
+            ("next_report", "0", "130", qet_border(), NO),
+            // The kinds whose cell is printed, and those without one.
+            ("next_report", "925", "265", qet_border(), BOTH),
+            ("previous_report", "925", "265", qet_border(), BOTH),
+            ("master", "925", "265", qet_border(), BOTH),
+            ("slave", "925", "265", qet_border(), BOTH),
+            ("terminal", "925", "265", qet_border(), NO),
+            ("simple", "925", "265", qet_border(), NO),
+            ("", "925", "265", qet_border(), NO),
+            // Another border has no QET frame form.
+            ("next_report", "925", "265", other, NO),
+        ] {
             assert_eq!(
-                qet_cell_nudge(link, px("925"), px("265"), &b),
-                (LINE_NUDGE_NM, LINE_NUDGE_NM),
-                "{link}"
+                qet_cell_nudge(link, px(x), px(y), &border),
+                moved,
+                "{link:?} at {x}, {y}"
             );
         }
     }
