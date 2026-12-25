@@ -34,7 +34,7 @@ use ew_schema::{
 
 use crate::potentials::{PotentialId, potential_id_at, potential_part};
 use crate::profile;
-use crate::protection::{Protection, Reach, protection, supply_protection};
+use crate::protection::{Protection, Reach, is_fed, protected};
 use crate::query::{Policy, Query};
 use crate::settings;
 use crate::supply::{current_of, currents_differ};
@@ -343,7 +343,7 @@ impl Query for EndRating {
     fn run(q: &Q, scope: &EndScope) -> Arc<Self::Value> {
         let rated = potentials_of_functions(q, scope_functions(q, scope))
             .into_iter()
-            .filter_map(|p| protection(q, p))
+            .filter_map(|p| protected(q, p).rating)
             .max();
         Arc::new(rated)
     }
@@ -371,7 +371,7 @@ fn feeder_rating(q: &Q, load: Id<Function>, back: PotentialId) -> Option<Protect
             let own = fed.ac_dc.or_else(|| current_of(fed.ptype.as_ref()?));
             !currents_differ(own.as_ref(), Some(&current))
         })
-        .filter_map(|p| protection(q, p))
+        .filter_map(|p| protected(q, p).rating)
         .max()
 }
 
@@ -425,15 +425,18 @@ pub(crate) fn potentials_of_functions(
     potentials
 }
 
-/// The rating a wire's size must carry: for a wire of its class, its potential's ([`protection`]), else that of the
+/// The rating a wire's size must carry: for a wire of its class, its potential's ([`protected`]), else that of the
 /// largest feeder it returns ([`ReturnRating`]), else, for a return before the first protective device, the supply's; for a
 /// PE wire, the highest rating at its two ends (the potentials of each end's function and [`EndRating`] of its device or
 /// strip), as the PE rule reads the class there. `None` where nothing that is known protects it.
 fn rating(q: &Q, wire: &PhysicalWire, key: PotentialId, rule: SizeRule) -> Option<Protection> {
     match rule {
-        SizeRule::Class => protection(q, key)
-            .or_else(|| *q.get_value_part::<ReturnRating>(key))
-            .or_else(|| supply_protection(q, key)),
+        SizeRule::Class => {
+            let own = protected(q, key);
+            (own.rating)
+                .or_else(|| *q.get_value_part::<ReturnRating>(key))
+                .or_else(|| own.stated(Reach::Behind))
+        }
         SizeRule::PeHighestAtEnds => wire
             .ends
             .iter()
@@ -441,7 +444,7 @@ fn rating(q: &Q, wire: &PhysicalWire, key: PotentialId, rule: SizeRule) -> Optio
             .flat_map(|e| {
                 let own = potentials_of_functions(q, [e.cp.function])
                     .into_iter()
-                    .filter_map(|p| protection(q, p));
+                    .filter_map(|p| protected(q, p).rating);
                 let scope = q
                     .functions()
                     .get(e.cp.function)
@@ -483,7 +486,7 @@ pub fn required_rating(q: &Q, key: PotentialId, wire: &PhysicalWire) -> Option<P
 
 /// The protective device at an end of the connection `conn` whose rating no size takes because no supply feeds its
 /// potential (doc 08 §4.2): a function of a protective device (its FnDef's category) whose device has a rated current,
-/// ending the connection on a potential the flow does not reach. Properties says so on the wire's Cross-section row;
+/// ending the connection on a potential that neither a supply nor a feeder of a box reaches. Properties says so on the wire's Cross-section row;
 /// `None` otherwise.
 pub fn unfed_protection(q: &Q, conn: Id<Connection>) -> Option<Id<Device>> {
     let c = q.connections().get(conn)?;
@@ -498,10 +501,7 @@ pub fn unfed_protection(q: &Q, conn: Id<Connection>) -> Option<Id<Device>> {
         let device = q.functions().get(f)?.device?;
         crate::part_text::rated_current(q, device)?;
         let potential = potential_id_at(q, at)?;
-        let reached = (*q.get::<crate::PotentialFlow>(potential))
-            .as_ref()
-            .is_some_and(|flow| flow.distance.is_some());
-        (!reached).then_some(device)
+        (!is_fed(q, potential)).then_some(device)
     })
 }
 
@@ -511,15 +511,16 @@ pub fn unfed_protection(q: &Q, conn: Id<Connection>) -> Option<Id<Device>> {
 pub enum Unrated {
     /// It ends on this protective device, whose potential no supply reaches ([`unfed_protection`]).
     UnfedProtection(Id<Device>),
-    /// No supply reaches its potential.
+    /// No supply reaches its potential, over a device whose inside is not known either.
     NoSupply,
-    /// A supply reaches it, no protective device stands upstream, and it returns the circuit of none that is known.
+    /// Only supplies that state nothing reach it, before any protective device, and it returns the circuit of none that is
+    /// known.
     NoProtection,
 }
 
 /// Why no protective device's rating sizes the connection `conn` (doc 08 §4.2): a protective device at an end that no
 /// supply feeds, else no supply reaching its potential, else no protective device upstream; `None` where a rating sizes
-/// the wire ([`wire_rating`], a return's largest feeder too), and where the device upstream states none.
+/// the wire ([`wire_rating`], a return's largest feeder too), and where what protects it states none.
 pub fn unrated(q: &Q, conn: Id<Connection>) -> Option<Unrated> {
     let c = q.connections().get(conn)?;
     let potential = [&c.a, &c.b]
@@ -534,11 +535,10 @@ pub fn unrated(q: &Q, conn: Id<Connection>) -> Option<Unrated> {
     if let Some(device) = unfed_protection(q, conn) {
         return Some(Unrated::UnfedProtection(device));
     }
-    let flow = q.get::<crate::PotentialFlow>(potential);
-    match (*flow).as_ref() {
-        Some(f) if f.distance.is_some() => f.protected_by.is_none().then_some(Unrated::NoProtection),
-        _ => Some(Unrated::NoSupply),
+    if !is_fed(q, potential) {
+        return Some(Unrated::NoSupply);
     }
+    (protected(q, potential).by.is_none()).then_some(Unrated::NoProtection)
 }
 
 /// The reads shared by the wires of one query.

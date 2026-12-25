@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What protects a wire that no breaker of the drawing stands before (doc 08 §4.2): behind a device drawn as a box, the
-//! largest feeder of that device; before the first protective device, what the project states of its supply, and where it
-//! states nothing the check names the wires (EW-POT-025). The box and the breakers are a person's own parts.
+//! What protects a wire that no breaker of the drawing stands before (doc 08 §4.2.1): behind a device drawn as a box, the
+//! largest feeder at any depth; before the first protective device, what the supply states of itself, the project's in
+//! Project properties and a power supply or a battery at its Output current. Where it states nothing the check names the
+//! wires (EW-POT-025). The boxes, the breakers and the battery are a person's own parts.
 
 use crate::common;
-use crate::infeeds::{clamps, float};
+use crate::infeeds::{clamps, float, shown};
 use crate::own_sources::{SOURCES, back_to_the_page, field, found, make, own_box, place, project, save};
 use crate::supply_form::{strip, terminals, wire, wire_row};
 
@@ -154,6 +155,211 @@ fn the_wires_before_the_first_breaker_answer_to_the_supply() {
     assert!(
         said.len() == 1 && said[0].contains("+UPS / -G9") && !said[0].contains("Upstream rating"),
         "{said:?}"
+    );
+    s.shutdown();
+}
+
+/// A breaker of one's own for `amperes`.
+fn own_breaker(s: &mut ShellModel, number: &str, amperes: &str) {
+    own_open(s, "EW-GEN-MCB-1", number);
+    field(s, "tech:rated_current", &format!("{amperes} A"));
+    save(s);
+}
+
+/// The number of the wire at `pin`.
+fn number(s: &mut ShellModel, pin: &str) -> String {
+    wire_row(s, pin, "connection/derived.number").0
+}
+
+/// A drive behind a mains filter, with a control feeder of its own: the motor's wires take the 25 A of the mains, two
+/// devices away, and not the 2 A that is nearer; the control wire keeps its size.
+#[test]
+fn a_smaller_feeder_nearer_by_thins_nothing() {
+    let tmp = Tmp::new("behind-two-boxes");
+    let mut s = project(&tmp);
+    make(&mut s, &SOURCES[0]);
+    own_breaker(&mut s, "MAINS", "25");
+    own_breaker(&mut s, "CONTROL", "2");
+    own_box(&mut s, "FILTER", &[("1", ""), ("2", "")]);
+    own_box(&mut s, "DRIVE", &[("L", ""), ("24V", ""), ("U", "")]);
+    back_to_the_page(&mut s);
+    let source = place(&mut s, "ONE", (30, 12));
+    let mains = place(&mut s, "MAINS", (12, 28));
+    let control = place(&mut s, "CONTROL", (40, 28));
+    let filter = place(&mut s, "FILTER", (12, 40));
+    let drive = place(&mut s, "DRIVE", (20, 52));
+    let motor = place(&mut s, "EW-GEN-LMP-1", (44, 48));
+    wire(&mut s, &[&format!("{source}:+"), &format!("{mains}:1")]);
+    wire(&mut s, &[&format!("{mains}:1"), &format!("{control}:1")]);
+    wire(&mut s, &[&format!("{mains}:2"), &format!("{filter}:1")]);
+    wire(&mut s, &[&format!("{filter}:2"), &format!("{drive}:L")]);
+    wire(&mut s, &[&format!("{drive}:U"), &format!("{motor}:X1")]);
+    let before = size(&mut s, &format!("{drive}:U"));
+    assert_eq!(before.0, "6 mm²", "{before:?}");
+    wire(&mut s, &[&format!("{control}:2"), &format!("{drive}:24V")]);
+    let words = format!("behind {mains}, rated 25 A");
+    for pin in [format!("{filter}:2"), format!("{drive}:U")] {
+        let (mm2, from) = size(&mut s, &pin);
+        assert_eq!(mm2, "6 mm²", "{pin}: {from}");
+        assert!(from.contains(&words), "{pin}: {from}");
+    }
+    assert_eq!(size(&mut s, &format!("{control}:2")).0, "0.75 mm²");
+    s.shutdown();
+}
+
+/// A box with one feeder that nothing protects and one behind 10 A: the wires behind it take the 10 A, and the check names
+/// them with those before the box, once, under the supply that states nothing.
+#[test]
+fn an_unprotected_feeder_beside_a_protected_one_is_named() {
+    let tmp = Tmp::new("mixed-feeders");
+    let mut s = project(&tmp);
+    make(&mut s, &SOURCES[0]);
+    own_breaker(&mut s, "TEN", "10");
+    own_box(&mut s, "MIX", &[("1", ""), ("2", ""), ("3", "")]);
+    back_to_the_page(&mut s);
+    let source = place(&mut s, "ONE", (30, 12));
+    let ten = place(&mut s, "TEN", (12, 28));
+    let mix = place(&mut s, "MIX", (24, 44));
+    let lamp = place(&mut s, "EW-GEN-LMP-1", (44, 48));
+    wire(&mut s, &[&format!("{source}:+"), &format!("{ten}:1")]);
+    wire(&mut s, &[&format!("{ten}:2"), &format!("{mix}:1")]);
+    wire(&mut s, &[&format!("{ten}:1"), &format!("{mix}:2")]);
+    wire(&mut s, &[&format!("{mix}:3"), &format!("{lamp}:X1")]);
+    let behind = size(&mut s, &format!("{mix}:3"));
+    assert!(
+        behind.1.contains(&format!("behind {ten}, rated 10 A")),
+        "{behind:?}"
+    );
+    let named = [format!("{mix}:3"), format!("{mix}:2")].map(|pin| number(&mut s, &pin));
+    let said = found(&tmp, &mut s, "EW-POT-025");
+    assert!(
+        said.len() == 1 && said[0].contains(&source) && named.iter().all(|n| said[0].contains(n)),
+        "{named:?}: {said:?}"
+    );
+    s.shutdown();
+}
+
+/// A project whose only supply is 24 V DC: the rating of its protection typed first starts the settings from what is
+/// drawn, sizes the wires to the first breaker and answers the check.
+#[test]
+fn a_project_of_24_v_dc_alone_states_its_protection() {
+    let tmp = Tmp::new("dc-only");
+    let mut s = project(&tmp);
+    strip(&mut s, &["24V", "0V"], (20, 20), (20, 0), 0);
+    let at = terminals(&s);
+    let clamp = clamps(&s, &at[0])[0].at;
+    let params = json!({
+        "system": "supply_own",
+        "conductors": [{"name": "24V", "conductor": "l_plus", "voltage": "24 V DC"}],
+        "location": "Supply",
+        "device": "-X0",
+    });
+    assert_eq!(float(&mut s, params, clamp), Outcome::Done, "{}", toast(&s));
+    let breaker = place(&mut s, "EW-GEN-MCB-1", (20, 32));
+    let lower = clamps(&s, &at[0])[1].label.clone();
+    wire(&mut s, &[&lower, &format!("{breaker}:1")]);
+    let said = found(&tmp, &mut s, "EW-POT-025");
+    assert!(said.len() == 1 && said[0].contains("Upstream rating"), "{said:?}");
+
+    done(&mut s, "props.project", json!({}));
+    done(&mut s, "props.set", json!({"row": RATING, "value": "63"}));
+    let rows = ["u_nom", "frequency", "neutral"].map(|m| shown(&s, &format!("project/supply.{m}")));
+    assert!(rows[0].starts_with("24") && rows[1].starts_with('0'), "{rows:?}");
+    let (mm2, from) = size(&mut s, &format!("{breaker}:1"));
+    assert_eq!(mm2, "25 mm²", "{from}");
+    assert_eq!(found(&tmp, &mut s, "EW-POT-025"), Vec::<String>::new());
+    s.shutdown();
+}
+
+/// A battery of one's own before a breaker: the check names the wires from it, its fix opens its Output current, and so
+/// does the step that raises the breaker. Typed there it counts for that battery, typed in Parts for each.
+#[test]
+fn the_wires_from_a_battery_answer_to_its_output_current() {
+    let tmp = Tmp::new("own-battery");
+    let mut s = project(&tmp);
+    make(&mut s, &SOURCES[5]);
+    back_to_the_page(&mut s);
+    let battery = place(&mut s, "BATTERY", (30, 12));
+    let breaker = place(&mut s, "EW-GEN-MCB-1", (14, 32));
+    let lamp = place(&mut s, "EW-GEN-LMP-1", (14, 46));
+    wire(&mut s, &[&format!("{battery}:+"), &format!("{breaker}:1")]);
+    wire(&mut s, &[&format!("{breaker}:2"), &format!("{lamp}:X1")]);
+    let pin = format!("{breaker}:1");
+    let wire_number = number(&mut s, &pin);
+    let said = found(&tmp, &mut s, "EW-POT-025");
+    assert!(
+        said.len() == 1
+            && said[0].contains(&wire_number)
+            && said[0].contains(&battery)
+            && said[0].contains("Output current"),
+        "{said:?}"
+    );
+
+    let from = s.notifications().len();
+    done(&mut s, "select.set", json!({"refs": [format!("tag:{breaker}")]}));
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "device/derived.tech.rated_current", "value": "63 A"}),
+    );
+    let log = s.notifications();
+    assert!(
+        (log.entries().take(log.len() - from))
+            .any(|n| n.text.contains(&format!("the 63 A of {breaker}")) && n.text.contains(&wire_number)),
+        "the wire before it is named"
+    );
+
+    // The finding's fix opens the row, where the value is typed.
+    const OUTPUT: &str = "device/derived.tech.output_current";
+    let finding = {
+        let session = crate::supply_form::saved(&tmp, &mut s);
+        let report = session.check(session.online_scheme(), ew_api::checks::CheckMode::Online);
+        let open = report
+            .findings
+            .iter()
+            .find(|f| f.is_open() && f.rule == "EW-POT-025");
+        open.expect("the finding").fingerprint.to_string()
+    };
+    done(&mut s, "messages.fix", json!({ "finding": finding }));
+    assert_eq!(s.property_grid().edit().map(|e| e.row.as_str()), Some(OUTPUT));
+    done(&mut s, "props.input", json!({"text": "63 A"}));
+    done(&mut s, "props.commit", json!({}));
+    let (mm2, words) = size(&mut s, &pin);
+    assert_eq!(mm2, "25 mm²", "{words}");
+    assert!(
+        words.contains(&format!("protected by the supply {battery}, rated 63 A")),
+        "{words}"
+    );
+    assert_eq!(found(&tmp, &mut s, "EW-POT-025"), Vec::<String>::new());
+
+    // Taken back there and typed in Parts.
+    done(&mut s, "select.set", json!({"refs": [format!("tag:{battery}")]}));
+    done(&mut s, "props.set", json!({"row": OUTPUT, "value": ""}));
+    assert_eq!(found(&tmp, &mut s, "EW-POT-025").len(), 1);
+    done(&mut s, "parts.open", json!({"part": "BATTERY"}));
+    field(&mut s, "tech:output_current", "63 A");
+    save(&mut s);
+    back_to_the_page(&mut s);
+    assert_eq!(size(&mut s, &pin).0, "25 mm²");
+    assert_eq!(found(&tmp, &mut s, "EW-POT-025"), Vec::<String>::new());
+    s.shutdown();
+}
+
+/// A power supply whose part states its output current: nothing is said, and Protected by names it with that current.
+#[test]
+fn a_power_supply_that_states_its_output_current_protects_its_wires() {
+    let tmp = Tmp::new("stated-supply");
+    let mut s = project(&tmp);
+    let supply = place(&mut s, "EW-GEN-PSU-1", (30, 12));
+    let breaker = place(&mut s, "EW-GEN-MCB-1", (14, 32));
+    let pin = format!("{breaker}:1");
+    wire(&mut s, &[&format!("{supply}:+1"), &pin]);
+    assert_eq!(found(&tmp, &mut s, "EW-POT-025"), Vec::<String>::new());
+    assert_eq!(size(&mut s, &pin).0, "0.75 mm²");
+    done(&mut s, "potential.show", json!({"at": pin}));
+    assert_eq!(
+        shown(&s, "potential_def/derived.protected_by"),
+        format!("the supply {supply}, 5 A")
     );
     s.shutdown();
 }

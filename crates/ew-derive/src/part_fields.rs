@@ -205,6 +205,9 @@ pub enum Has {
     /// An [`Has::Electric`] device whose supply voltage a feature reads, but not a solenoid valve: its voltage is its
     /// coil's, asked once, as Coil voltage (doc 07 §5.14, `fluid.coil`).
     Supply,
+    /// An [`Has::Electric`] device with a pin that gives a voltage, by itself or by its piece: a power supply, a battery, a
+    /// transformer. Not a PLC module, whose outputs switch a supply that is another one.
+    Gives,
     /// A part with a PLC section: a module or a station.
     Plc,
     /// A part that holds cylinder data: a cylinder, a gripper, a rotary drive (doc 11 §2.6).
@@ -310,6 +313,14 @@ impl Has {
                         pneumatic_kind(p, pieces),
                         Some(PneuKind::Valve | PneuKind::TerminalValve)
                     )
+            }
+            Has::Gives => {
+                let gives = |c: &ew_schema::CpData| {
+                    (c.output.as_ref()).is_some_and(|o| o.voltage > ew_units::Dec3::ZERO)
+                };
+                Has::Electric.holds(p, pieces)
+                    && !Has::Plc.holds(p, pieces)
+                    && (p.cp_pattern.iter().any(gives) || pieces.has_output(p))
             }
             Has::Plc => p.sections.plc.is_some(),
             Has::Cylinder => p.sections.fluid.as_ref().is_some_and(|f| f.cylinder.is_some()),
@@ -1086,7 +1097,8 @@ impl Has {
             | Has::StemFitting
             | Has::StemlessFitting
             | Has::Electric
-            | Has::Supply => key!("part-not-here-kind"),
+            | Has::Supply
+            | Has::Gives => key!("part-not-here-kind"),
             Has::Mounted => key!("part-not-here-mounted"),
             Has::Brings => key!("part-not-here-brings"),
             Has::Placed => key!("part-not-here-placed"),

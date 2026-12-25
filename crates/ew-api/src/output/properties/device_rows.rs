@@ -287,6 +287,11 @@ fn tech_values(q: &Q, device: Id<Device>) -> Vec<TechValue> {
         })
         .map(str::to_owned)
         .collect();
+    // What it is drawn as may give a voltage where its part does not say so.
+    let output = "output_current".to_owned();
+    if part.is_some() && !keys.contains(&output) && ew_derive::is_supply_device(q, device) {
+        keys.push(output);
+    }
     let of_part = part
         .as_ref()
         .map(|p| ew_derive::part_values(&p.item))

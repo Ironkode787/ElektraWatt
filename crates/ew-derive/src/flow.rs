@@ -223,8 +223,10 @@ fn inherit<T: Clone>(own: &Option<Attr<T>>, up: &Option<Attr<T>>, function: Id<F
 }
 
 /// The feeders of the unreached potentials ([`FlowEntry::feeders`]), over the devices whose inside is not known: a
-/// function without a pass-through pair that gives nothing and protects nothing. Behind one, a contact passes them on and
-/// a protective device takes their place. A return, an earth and a signal are fed by none.
+/// function without a pass-through pair that gives nothing and protects nothing. Such a device and a contact pass on all
+/// they get, until a pass adds none, so a feeder two devices away counts as one beside. A potential first reached over a
+/// protective device stands behind it: that device is its one feeder, which it passes on, but not back over the device. A
+/// return, an earth and a signal are fed by none.
 fn feeders(
     part: &Partition,
     links: &BTreeMap<Id<Function>, &crate::links::FunctionLinks>,
@@ -262,12 +264,15 @@ fn feeders(
             own.into_iter().collect()
         })
         .collect();
-    let mut frontier: Vec<usize> = (0..st.len()).filter(|i| !out[*i].is_empty()).collect();
+    // The potentials that take no feeder more: those a supply reaches, and those first reached over a protective device.
+    let mut settled: Vec<bool> = st.iter().map(|s| s.distance.is_some()).collect();
+    let mut behind: Vec<Option<Id<Function>>> = vec![None; st.len()];
+    let mut frontier: BTreeSet<usize> = (0..st.len()).filter(|i| !out[*i].is_empty()).collect();
     while !frontier.is_empty() {
         let mut next: BTreeMap<usize, BTreeSet<Feeder>> = BTreeMap::new();
+        let mut first: BTreeMap<usize, Id<Function>> = BTreeMap::new();
         for &u in &frontier {
-            let behind = boxes[u].iter().flat_map(|f| &ends[f]);
-            for &d in behind.filter(|d| out[**d].is_empty()) {
+            for &d in boxes[u].iter().flat_map(|f| &ends[f]).filter(|d| !settled[**d]) {
                 next.entry(d).or_default().extend(&out[u]);
             }
             // The flow itself went over the pairs of a potential it reaches.
@@ -277,20 +282,35 @@ fn feeders(
                 .filter(|_| st[u].distance.is_none())
             {
                 let (d, ..) = pair.from(u);
-                if !out[d].is_empty() {
+                if settled[d] || behind[u] == Some(pair.function) {
                     continue;
                 }
-                let to = next.entry(d).or_default();
-                if links.get(&pair.function).is_some_and(|l| l.protection) {
-                    to.insert(Feeder::Protected(pair.function));
+                if !links.get(&pair.function).is_some_and(|l| l.protection) {
+                    next.entry(d).or_default().extend(&out[u]);
+                } else if out[d].is_empty() {
+                    let f = first.entry(d).or_insert(pair.function);
+                    *f = pair.function.min(*f);
                 } else {
-                    to.extend(&out[u]);
+                    next.entry(d)
+                        .or_default()
+                        .insert(Feeder::Protected(pair.function));
                 }
             }
         }
-        frontier = next.keys().copied().collect();
+        frontier.clear();
+        for (d, f) in first {
+            next.remove(&d);
+            out[d].insert(Feeder::Protected(f));
+            settled[d] = true;
+            behind[d] = Some(f);
+            frontier.insert(d);
+        }
         for (d, set) in next {
-            out[d] = set;
+            let had = out[d].len();
+            out[d].extend(set);
+            if out[d].len() > had {
+                frontier.insert(d);
+            }
         }
     }
     for (s, set) in st.iter().zip(&mut out) {

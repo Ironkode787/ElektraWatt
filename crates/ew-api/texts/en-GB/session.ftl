@@ -1077,6 +1077,7 @@ via-override-on-another = override on another connection
 via-no-supply = no supply
 via-colour-untyped = no type
 via-colour-no-row = built-in default: the colour profile has no row for its potential's type
+protected-by-supply = { $p0 }, { $p1 } A
 via-no-protection = no protective device upstream sizes it
 via-frozen = frozen
 via-frozen-sign-hidden = frozen (sign hidden)

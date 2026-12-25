@@ -284,20 +284,35 @@ pub(super) fn potential_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<B
     if let [p] = potentials.as_slice() {
         out.extend(gives_row(q, *p));
     }
-    let protected = potentials
-        .iter()
+    out.push(protected_row(q, cx, &potentials));
+    out
+}
+
+/// Protected by (doc 08 §4.2.1): the protective device, or the supply that states its own protection, with that.
+fn protected_row(q: &Q, cx: &SheetCx<'_>, potentials: &[PotentialId]) -> Built {
+    let by: Vec<Option<crate::Text>> = (potentials.iter())
         .map(|p| {
-            let by = ew_derive::protector(q, *p).map(|by| by.words(q));
+            let protected = ew_derive::protected(q, *p);
+            let by = protected.by?;
+            Some(match (by, protected.rating) {
+                (ew_derive::Protector::Supply(_), Some(r)) => {
+                    text!("protected-by-supply", by.words(q), r.current.to_string())
+                }
+                _ => crate::Text::bare(by.words(q).english()),
+            })
+        })
+        .collect();
+    let per = (by.iter())
+        .map(|by| {
+            let via = text!("via-connectivity");
             (
-                by.map(|by| Value::String(by.english())),
-                Provenance::Derived {
-                    via: text!("via-connectivity"),
-                },
+                by.as_ref().map(|by| Value::String(by.english())),
+                Provenance::Derived { via },
             )
         })
         .collect();
-    let (value, provenance) = merge(cx, &FieldType::Text, protected);
-    out.push(derived(DerivedRow {
+    let (value, provenance) = merge(cx, &FieldType::Text, per);
+    let mut built = derived(DerivedRow {
         kind: "potential_def",
         name: "protected_by",
         label: text!("field-word-protected-by").into(),
@@ -307,8 +322,12 @@ pub(super) fn potential_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<B
         value,
         provenance,
         actions: Vec::new(),
-    }));
-    out
+    });
+    // One value for all is given in words once.
+    if let (RowValue::One { .. }, Some(Some(words))) = (&built.row.value, by.first()) {
+        built.row.words = vec![words.clone()];
+    }
+    built
 }
 
 /// Fed from (doc 08 §14.4 rule 7): what the flow comes from, or "nothing".

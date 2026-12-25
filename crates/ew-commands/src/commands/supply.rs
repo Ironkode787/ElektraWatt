@@ -37,7 +37,8 @@ pub const SETTABLE_SUPPLY: &[&str] = &[
 /// `path` is one of [`SETTABLE_SUPPLY`]; `value` is the member's JSON form, read back into the supply type (a value it
 /// does not accept is invalid at `/value`); `null` removes an optional member. Validated in words at `/value`: one to three phases, a nominal voltage above 0, a frequency of 0
 /// (DC) or above, an upstream rating and a short-circuit current above 0. A schematic project without a supply (a new
-/// one's) takes the supply of one phase with N and PE, 230 V, 50 Hz, its earthing unset, with the first member set.
+/// one's) starts from the supply that is drawn, with the first member set ([`ew_derive::drawn_supply`]: one phase with N
+/// and PE, 230 V, 50 Hz where none is), its earthing unset.
 /// Rejected: a basic or macro project, which has no supply (FR-PRJ-026), and an `origin.source` that names no
 /// external reference ([`CmdError::NotFound`]). The cover page and the title blocks print the supply. Only the
 /// project record changes.
@@ -46,16 +47,7 @@ pub(crate) fn set(tx: &mut TxBuilder<'_>, path: &str, value: &Value) -> Result<O
     let mut project = (*tx.project()).clone();
     let supply = match (&project.supply, &project.kind) {
         (Some(s), _) => s.clone(),
-        (None, ProjectKind::Schematic) => SupplySpec {
-            phases: 1,
-            neutral: true,
-            pe: true,
-            earthing: None,
-            u_nom: Dec3(230_000),
-            frequency: Dec3(50_000),
-            origin: None,
-            extra: Default::default(),
-        },
+        (None, ProjectKind::Schematic) => ew_derive::drawn_supply(&ew_derive::Q::new(tx.planning_model()?)),
         (None, _) => return tx.reject(text!("refusal-supply-none")),
     };
     let mut json = serde_json::to_value(&supply)

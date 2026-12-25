@@ -669,7 +669,7 @@ fn narrowness(has: ew_api::part_fields::Has) -> u8 {
         H::Coloured | H::StripAccessory => 0,
         H::Cutout | H::Behind => 1,
         H::Placed | H::Stands | H::Reaches | H::Mounted => 2,
-        H::Wired | H::Drawn | H::Pinned | H::Clamps | H::Electric | H::Supply | H::Brings => 3,
+        H::Wired | H::Drawn | H::Pinned | H::Clamps | H::Electric | H::Supply | H::Gives | H::Brings => 3,
         H::Every | H::Landed => 4,
     }
 }

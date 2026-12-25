@@ -1050,6 +1050,7 @@ via-override-on-another = overschrijving op een andere verbinding
 via-no-supply = geen voeding
 via-colour-untyped = geen type
 via-colour-no-row = ingebouwde standaard: het kleurprofiel heeft geen regel voor het potentiaaltype van zijn potentiaal
+protected-by-supply = { $p0 }, { $p1 } A
 via-no-protection = geen beveiligingsapparaat vóór de draad bepaalt de doorsnede
 via-frozen = vastgezet
 via-frozen-sign-hidden = vastgezet (teken verborgen)

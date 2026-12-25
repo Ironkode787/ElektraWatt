@@ -980,17 +980,16 @@ pub(crate) fn potentials(s: &Source<'_>) -> Vec<Row> {
             for page in ew_derive::bus_line_pages(q, &wires.partition, p.id) {
                 pages.insert((order.position(PageRef::Drawn(page)).unwrap_or(usize::MAX), page));
             }
-            let protected_device = ew_derive::protector(q, p.id).and_then(|by| match by {
-                ew_derive::Protector::Device(d) => Some(d),
-                ew_derive::Protector::Supply => None,
-            });
-            let protected_cp = flow.as_ref().as_ref().and_then(|f| {
-                let up = f.upstream.as_ref()?;
-                if Some(up.function) == f.protected_by {
-                    Some(conn::cp_designation(q, CpRef::new(up.function, up.to_idx)))
-                } else {
-                    None
-                }
+            // The protective device, with its pin where it stands directly before the potential; empty for a supply.
+            let protected_device = match ew_derive::protected(q, p.id).by {
+                Some(ew_derive::Protector::Device(d)) => Some(d),
+                _ => None,
+            };
+            let protected_cp = protected_device.and_then(|d| {
+                let up = flow.as_ref().as_ref()?.upstream?;
+                let before = q.get::<ew_derive::FunctionLinksOf>(up.function).protection
+                    && q.functions().get(up.function)?.device == Some(d);
+                before.then(|| conn::cp_designation(q, CpRef::new(up.function, up.to_idx)))
             });
             let bond_ids: Vec<String> = wires
                 .partition

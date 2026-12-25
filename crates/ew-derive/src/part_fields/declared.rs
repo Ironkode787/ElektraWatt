@@ -1735,6 +1735,15 @@ pub static PART_FIELDS: &[PartField] = &[
     .called(key!("part-sheet-rated-current"))
     .unit("A"),
     f(
+        "tech_data.output_current",
+        key!("part-field-tech-output-current"),
+        G::Technical,
+        Has::Gives,
+        Field,
+        &[r(Ft::WireSizing, Printed, key!("part-says-output-current"))],
+    )
+    .unit("A"),
+    f(
         "tech_data.i_load",
         key!("part-field-tech-load-current"),
         G::Technical,

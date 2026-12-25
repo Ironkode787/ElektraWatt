@@ -888,17 +888,19 @@ fn source_link(q: &Q, source: &PropSource, name: &str) -> SourceLink {
             },
         },
         PropSource::ColourRow { .. } => project("colour_profile"),
-        // A size from the rating of what protects the wire: the device's Parts row, whose part gives the rating, or
-        // the project's supply, which states its own.
+        // A size from the rating of what protects the wire: the device's Parts row, whose part gives the rating or
+        // the output current, or the project's supply, which states its own.
         PropSource::SizeRow {
             rule: ew_derive::SizeRule::Rating(rating),
             ..
         } => match rating.by {
-            ew_derive::Protector::Device(device) => SourceLink::Record {
+            ew_derive::Protector::Device(device)
+            | ew_derive::Protector::Supply(ew_derive::WireSupply::Device(device)) => SourceLink::Record {
                 id: device.as_uuid(),
                 row: CABLE_SOURCE_ROW.to_owned(),
             },
-            ew_derive::Protector::Supply => SourceLink::Project {
+            // Any other infeed states nothing, so no size is of it.
+            ew_derive::Protector::Supply(_) => SourceLink::Project {
                 row: SUPPLY_RATING_ROW.to_owned(),
             },
         },

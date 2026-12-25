@@ -1439,19 +1439,27 @@ rule-ew-pot-024 = Cable { $cable } has { $count ->
     .hint = Choose another part for the cable, or write a larger size in Cable… where it has none; or put a device of a lower rating before it.
 
 rule-ew-pot-025 = { $count ->
-        [one] Wire { $wires } runs
+        [one] Wire { $wires } takes its
        *[many] Wires { $wires }{ $more ->
             [none] {""}
            *[other] {" "}and { $more } more
-        } run
-    } from the supply{ $supply ->
+        } take their
+    } current from the supply{ $supply ->
         [none] {""}
        *[named] {" "}{ $origin }
-    } to the first protective device, and the project knows no protection of { $count ->
-        [one] it, so its
-       *[many] them, so their
-    } size answers to no rating. { $form ->
+    } before any protective device, and nothing says what protects that supply, so { $count ->
+        [one] its
+       *[many] their
+    } size does not answer to it. { $form ->
         [project] Type the rated current of the protection before the supply point under Upstream rating in Project properties, or draw a protective device before { $count ->
+            [one] it
+           *[many] them
+        }.
+        [device] Type the Output current of { $origin }, in its Properties or in Parts, or draw a protective device before { $count ->
+            [one] it
+           *[many] them
+        }.
+        [bare] Choose a part for { $origin } that states its Output current, or draw a protective device before { $count ->
             [one] it
            *[many] them
         }.
@@ -1461,7 +1469,7 @@ rule-ew-pot-025 = { $count ->
         }.
     }
     .title = Wires before the first protection
-    .hint = Type the rated current of the protection before the supply point in Project properties (Supply, Upstream rating), or draw the protective device that stands before these wires.
+    .hint = Type what protects the supply: for the project's supply the Upstream rating in Project properties, for a power supply, a battery or a transformer its Output current; or draw the protective device that stands before these wires.
 
 rule-ew-pot-026 = Clamp { $clamp } carries the protective earth on to { $lost }{ $more ->
         [none] {""}
@@ -1772,6 +1780,7 @@ fix-choose-gland = Choose gland…
 fix-open-cable = Open the cable…
 fix-say-supply = Say what comes in…
 fix-open-project-supply = Open Project properties
+fix-type-output-current = Type the output current…
 fix-edit-stock = Edit stock…
 fix-add-generic-stock = Add the generic stock
 fix-make-cable = Make a cable of them…

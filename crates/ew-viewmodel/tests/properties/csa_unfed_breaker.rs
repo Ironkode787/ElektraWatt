@@ -62,12 +62,18 @@ fn page_vias(shell: &mut ew_viewmodel::shell::ShellModel) -> Vec<ew_viewmodel::e
 }
 
 /// Where no rating sizes a wire, its Cross-section row says why at the size: on the supply page a mains wire before
-/// any protective device ("no protection"), and behind a breaker whose feed is taken away a wire that does not end on
+/// any protective device, the supply stating none of its own ("no protection"), and behind a breaker whose feed is taken away a wire that does not end on
 /// it ("no supply"); a size from the profile said only "profile" there.
 #[test]
 fn a_wire_no_protective_device_sizes_says_why_at_its_size() {
     let tmp = Tmp::new("csa-unrated");
     let mut shell = tmp.sample_in(Mode::Headless, true, "101");
+    let unstated = json!({"member": "supply.origin.upstream_rating", "value": null});
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "project.settings.set", "params": unstated}),
+    );
     let none = page_vias(&mut shell)
         .into_iter()
         .find(|v| v.english().ends_with("no protective device upstream sizes it"))

@@ -289,8 +289,8 @@ pub use profile::{
     by_version as profile_by_version, numbering_settings, scheme_for, shipped as shipped_profiles,
 };
 pub use protection::{
-    OpenInfeed, ProjectSupply, Protection, Protector, Raised, Reach, StatedSupply, protection, protector,
-    raised_ratings, unprotected_from,
+    ProjectSupply, Protected, Protection, Protector, Raised, Reach, StatedSupply, Supply as WireSupply,
+    drawn_supply, protected, raised_ratings, takes_current,
 };
 pub use q::{Cycle, IdxView, Q, TableView};
 pub use query::{Changes, Policy, Query};
@@ -331,8 +331,8 @@ pub use structure::{
 };
 pub use supply::{
     FedFrom, Feed, OutputVoltage, UnfedDevice, UnfedDevices, conductor_of_name, fed_from, first_drawn_at,
-    is_return, is_return_output, is_supply_mark, name_of_conductor, output_at, silent_channel, supply_marks,
-    supply_origin,
+    is_return, is_return_output, is_supply_device, is_supply_mark, name_of_conductor, output_at,
+    silent_channel, supply_marks, supply_origin,
 };
 pub use tag::{
     DeviceTag, DisplayedTag, FormatIssue, MainFunction, MainRep, MainRepRows, Naming, Tag, TagSource,
