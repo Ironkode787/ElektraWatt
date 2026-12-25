@@ -316,8 +316,8 @@ for a rail inside.
 | `unlocated_drawn`, `stands_outside` | As above |
 | `unlocated` | Stays for Auto-fill rail…: the devices to mount that have no location and no place, drawn or not |
 | `fill_candidates`, `fill_offer` | A device without a location that `stands_outside` starts unticked, as in Give location…; marked devices start ticked whatever the guess |
-| `proposed_cabinet_location` | The page's own, else the one most devices on the wiring pages have; none where no device has one. Never a supply's |
-| Create enclosure's form (`enclosure_form`) | With nothing proposed: New location where the project has no location but a supply's; else an empty list with the line "Choose a location" under it |
+| `proposed_cabinet_location` | The order under this table |
+| Create enclosure's form (`enclosure_form`) | With nothing proposed: New location where the project has no location but a supply's; else an empty list with the line "Choose a location. These have an enclosure: +CAB1, +CAB2." under it |
 | Give location… (`act_layout_locate_devices`) | **New location** last in its list, its code typed under it (`new_location_field`, empty at first); parameter `new_location?`. It opens at the cabinet's location while a listed device starts inside, else at the location outside every cabinet that most devices have (never a supply's), else at New location. Choosing a location sets the ticks: the devices inside for a location of this cabinet, those outside for any other. A script that names neither location nor devices gives the cabinet's to those inside |
 | Its words | Title "Give devices their location"; tick column "Takes it"; refusal "Tick the devices that take the location". The toast names Unplaced devices for a location of the cabinet alone, else it is that of Devices ▸ Location… |
 | Devices ▸ Location…, Move to location… (`act_devices_set_location`) | New location likewise, also in a project without a location, where the form was refused |
@@ -327,6 +327,13 @@ for a rail inside.
 | `gland_note`, `gland_why` | One reading of `unlocated_drawn` gives the sentence and the button. Some wait: "No cable leaves this cabinet: each has its ends in one location, or an end not wired or on a device without a location. Give the devices outside the cabinet their location." with Give location… as its button. None waits: "No cable leaves this cabinet: each has its ends in one location, or an end not wired. Give the devices outside the cabinet another location: Location in Properties." without a button. Place cable glands is refused in the same words |
 | The plate's hint "Next: give the cabinet's devices the location …" (`command_bar.rs`) | Stands while a listed device starts inside: a motor left over does not hold up the next step |
 | The user guide (Panel layout), the release lines of Give location… and Create enclosure | Say the above; the line on the page's tick goes |
+
+**Which location Create enclosure… means** is one question too, `proposed_cabinet_location(q, page)`, for a person does
+not choose what the program knows. First match wins: that of the enclosure the page shows; the one typed for the page
+or its section; the one most devices on the wiring pages have; the only one with an enclosure; the project's first. A
+supply's counts only where its enclosure is on the page. Where several have an enclosure and nothing before that
+decides, the list stays empty and the form names them: the one case a person answers. Change its cabinet… takes the
+location chosen in the form.
 
 The walk: page 101 has no location and draws -101F1, -101K1 and strip -X1 for the cabinet, motor -101M1 on a cable, and
 -101B1, a field device whose part is not mounted.

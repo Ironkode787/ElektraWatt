@@ -734,12 +734,37 @@ fn location_of_most(q: &Q, of: impl Fn(Id<StructureNode>) -> bool) -> Option<Id<
         .map(|(_, l)| l)
 }
 
-/// The location a new cabinet is proposed at: that of `page` where it has one that is no supply's, else the one most
-/// devices on the wiring pages have ([`location_of_most`]).
+/// The location Create enclosure… means, opened on `page` (doc 12 §5.6). First match wins, a supply's counting only as
+/// the first:
+///
+/// 1. that of the enclosure the page shows;
+/// 2. the one typed for the page or its section;
+/// 3. the one most devices on the wiring pages have ([`location_of_most`]);
+/// 4. the only one with an enclosure; with several none, which is the person's to choose;
+/// 5. the first in the structure's order.
 pub fn proposed_cabinet_location(q: &Q, page: Option<Id<Page>>) -> Option<Id<StructureNode>> {
-    page.and_then(|p| q.get::<crate::PageStructure>(p).node(Aspect::Location))
-        .filter(|l| !supply_locations(q).contains(l))
-        .or_else(|| location_of_most(q, |_| true))
+    if let Some(shown) = page.and_then(|p| shown_location(q, p)) {
+        return Some(shown);
+    }
+    let supplies = supply_locations(q);
+    let typed = page.and_then(|p| q.get::<crate::PageStructure>(p).node(Aspect::Location));
+    if let Some(known) = (typed.filter(|l| !supplies.contains(l))).or_else(|| location_of_most(q, |_| true)) {
+        return Some(known);
+    }
+    let laid = super::laid_locations(q);
+    let mut laid = laid.difference(&supplies);
+    match (laid.next(), laid.next()) {
+        (Some(_), Some(_)) => None,
+        (Some(only), None) => Some(*only),
+        (None, _) => {
+            let nodes = q.structure_nodes();
+            (crate::structure_order(q).into_iter().map(|(l, _)| l)).find(|l| {
+                !supplies.contains(l)
+                    && (nodes.get(*l))
+                        .is_some_and(|n| matches!(n.aspect, ew_schema::Open::Known(Aspect::Location)))
+            })
+        }
+    }
 }
 
 /// The location that devices outside the cabinet are proposed: of those outside every cabinet the one most devices on

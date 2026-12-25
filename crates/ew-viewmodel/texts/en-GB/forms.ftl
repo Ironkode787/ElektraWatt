@@ -133,6 +133,8 @@ form-locate-location = Location
 form-locate-devices = Devices on the wiring pages without a location. A tag prints its location where its page shows another.
 form-locate-tick = Takes it
 form-enclosure-new-location = Code of the new location
+# $p0: the locations with an enclosure ("+CAB1, +CAB2").
+form-enclosure-location-several = Choose a location. These have an enclosure: { $p0 }.
 form-enclosure-part = Enclosure part
 form-enclosure-part-new = New enclosure…
 form-auto-fill-rail = Rail

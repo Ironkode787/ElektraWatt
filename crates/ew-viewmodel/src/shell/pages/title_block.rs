@@ -253,8 +253,8 @@ impl Area<State> {
 
     /// The line under field `field` of the open form `form`: Terminal…'s Part replaced by a choice of Kind or Levels
     /// (schematic's `terminal_part_note`), a cable part's word that no gland is proposed for it (schematic's
-    /// `cable_part_note`), the form's own ([`FormDialog::note`]), what Add sensors… adds under its
-    /// Sensor part, Add accessory's Part where no part
+    /// `cable_part_note`), the locations with an enclosure where Create enclosure has none chosen, the form's own
+    /// ([`FormDialog::note`]), what Add sensors… adds under its Sensor part, Add accessory's Part where no part
     /// says it is the kind chosen, New page's place
     /// under its folio ([`Frame::new_page_place`](crate::shell::Frame::new_page_place)), and the Title
     /// block fields form's rule of the revision label before Apply (a "B" must not be refused
@@ -293,6 +293,23 @@ impl Area<State> {
             let kind = form.fields.iter().find(|f| f.name == field)?;
             let words = strings::in_sentence(&crate::shell::creation::report_kind_words(&kind.value));
             return Some(strings::format(key!("form-report-none"), &[&words]));
+        }
+        // Create enclosure without a location, where several have an enclosure: which to choose from.
+        if (form.action, field) == ("layout.enclosure_new", "location")
+            && (form.fields.iter()).any(|f| f.name == field && f.value.is_empty())
+            && let Some(session) = self.project_session()
+        {
+            let laid = session.layout_spaces();
+            let codes: Vec<String> = (session.layout_locations().into_iter())
+                .filter(|(id, _)| laid.iter().any(|(_, _, at)| *at == Some(*id)))
+                .map(|(_, code)| code)
+                .collect();
+            if codes.len() > 1 {
+                return Some(strings::format(
+                    key!("form-enclosure-location-several"),
+                    &[&codes.join(", ")],
+                ));
+            }
         }
         if let Some(note) = form.note(field) {
             return Some(note.to_owned());

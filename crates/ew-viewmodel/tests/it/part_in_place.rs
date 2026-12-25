@@ -241,8 +241,7 @@ impl Second {
     /// The enclosure of folio 301 gets the cabinet WALK-CAB: Change its cabinet… and Replace.
     pub(crate) fn cabinet_replaced(&mut self) {
         done(&mut self.s, "page.goto", json!({"folio": "301"}));
-        let code = self.s.panel_tables().expect("the plate").location.clone();
-        crate::common::enclosure_at(&mut self.s, &code);
+        done(&mut self.s, "layout.enclosure_new", json!({}));
         let dialog = ew_viewmodel::dialogs::spec(self.s.dialog().expect("the form"), &self.s);
         let change = (dialog.secondary.iter())
             .find(|b| b.label == "Change its cabinet\u{2026}")

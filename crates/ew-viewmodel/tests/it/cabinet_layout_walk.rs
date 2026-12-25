@@ -62,8 +62,8 @@ fn buttons(s: &ShellModel) -> Vec<String> {
 }
 
 /// Create enclosure… proposes the location that most devices on the wiring pages carry, never the one a supply comes
-/// from: with no other it starts with a new one, as in a project without a location. Where the project has another that no
-/// device has, its location is empty, with what to do under it and on its button.
+/// from: with no other it starts with a new one, as in a project without a location. Where no device has one it proposes
+/// the first of the project that is no supply's.
 #[test]
 fn create_enclosure_proposes_the_devices_location_and_never_a_supplys() {
     let proposed = |s: &mut ShellModel| {
@@ -105,18 +105,14 @@ fn create_enclosure_proposes_the_devices_location_and_never_a_supplys() {
     let (words, _, offered) = proposed(&mut s);
     assert_eq!(words.as_deref(), Some("New location"));
     assert_eq!(offered, ["New location", "+Supply"], "it can still be chosen");
-    // A location that no device has is not guessed.
+    // Another location is proposed, though no device has it yet.
     done(
         &mut s,
         "structure.new",
         json!({"kind": "location", "designation": "AREA"}),
     );
     let (words, why, _) = proposed(&mut s);
-    assert_eq!((words, why.as_deref()), (None, Some("Choose a location")));
-    done(&mut s, "layout.enclosure_new", json!({}));
-    let under = s.form_note(&common::form(&s), "location");
-    assert_eq!(under.as_deref(), Some("Choose a location"));
-    done(&mut s, "ui.dismiss", json!({}));
+    assert_eq!((words.as_deref(), why), (Some("+AREA"), None));
     // One device in the area, which stands before the cabinet, and two in the cabinet: the cabinet's.
     done(
         &mut s,
@@ -308,7 +304,7 @@ fn an_enclosure_made_elsewhere_is_drawn_on_the_layout_page_and_the_cabinet_is_fi
         json!({"folio": "301", "type": "panel_layout", "title": "Cabinet layout"}),
     );
     assert!(s.panel_tables().is_none());
-    common::enclosure_at(&mut s, "+CAB1");
+    done(&mut s, "layout.enclosure_new", json!({}));
     assert_eq!(buttons(&s)[0], "Draw -UC1 of +CAB1 on this page");
     assert_eq!(
         spec(s.dialog().unwrap(), &s).body,
@@ -360,9 +356,9 @@ fn off_a_layout_page_the_enclosure_is_drawn_on_a_new_layout_page() {
         "panel_layout"
     );
     assert_eq!(panel(&s).location, "+CAB1");
-    // Back on 101 the location's enclosure, chosen, is offered to be drawn on another new page.
+    // Back on 101 the location's enclosure is offered to be drawn on another new page.
     done(&mut s, "page.goto", json!({"folio": "101"}));
-    common::enclosure_at(&mut s, "+CAB1");
+    done(&mut s, "layout.enclosure_new", json!({}));
     assert_eq!(
         buttons(&s),
         [

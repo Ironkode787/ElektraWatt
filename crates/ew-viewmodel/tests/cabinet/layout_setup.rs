@@ -420,7 +420,7 @@ fn a_new_projects_panel_page_takes_the_fitting_scale() {
         "structure.new",
         json!({"kind": "location", "designation": "CAB1"}),
     );
-    common::enclosure_at(&mut s, "+CAB1");
+    done(&mut s, "layout.enclosure_new", json!({}));
     assert!(
         matches!(s.submit_form(), Outcome::Done),
         "the starter's enclosure"
@@ -514,7 +514,7 @@ fn an_empty_layout_page_names_its_first_step_and_plate_chooses_a_plate() {
         "structure.new",
         json!({"kind": "location", "designation": "CAB1"}),
     );
-    common::enclosure_at(&mut s, "+CAB1");
+    done(&mut s, "layout.enclosure_new", json!({}));
     assert!(matches!(s.submit_form(), Outcome::Done));
     done(&mut s, "page.goto", json!({"folio": "2"}));
     assert!(plate_entry(&s).0);
@@ -1023,7 +1023,7 @@ fn the_starter_enclosure_is_offered_by_the_create_dialog() {
         "structure.new",
         json!({"kind": "location", "designation": "CAB1"}),
     );
-    common::enclosure_at(&mut s, "+CAB1");
+    done(&mut s, "layout.enclosure_new", json!({}));
     let spec = ew_viewmodel::dialogs::spec(s.dialog().unwrap(), &s);
     assert_eq!(
         (
@@ -1850,7 +1850,7 @@ fn a_door_that_fills_its_page_stands_inside_the_frame_with_its_caption() {
         "page.new",
         json!({"folio": "2", "type": "panel_layout", "title": "Panel"}),
     );
-    common::enclosure_at(&mut s, "+CAB1");
+    done(&mut s, "layout.enclosure_new", json!({}));
     assert_eq!(s.submit_form(), Outcome::Done, "the starter's enclosure");
     done(&mut s, "layout.surface_page", json!({"surface": "door"}));
     let t = panel(&s);

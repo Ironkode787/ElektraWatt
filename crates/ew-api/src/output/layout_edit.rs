@@ -1877,8 +1877,9 @@ impl Session {
             .collect()
     }
 
-    /// The location Create enclosure proposes, opened on the page `page`: the page's own, else the one most devices on
-    /// the wiring pages have; never one a supply comes from (`ew_derive::layout::proposed_cabinet_location`).
+    /// The location Create enclosure proposes, opened on the page `page`; `None` where the person chooses between
+    /// several with an enclosure, or no location is left but a supply's
+    /// (`ew_derive::layout::proposed_cabinet_location`).
     pub fn proposed_cabinet_location(&self, page: Option<Uuid>) -> Option<Uuid> {
         ew_derive::layout::proposed_cabinet_location(&self.query(), page.map(Id::from_uuid))
             .map(|l| l.as_uuid())

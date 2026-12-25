@@ -714,8 +714,8 @@ impl Area<State> {
 
     /// The Create enclosure dialog: the location (the given one, else the proposed one,
     /// `Session::proposed_cabinet_location`; where none is, a new one in a project without a location but a supply's:
-    /// the list's first choice "New location", with its code proposed in the field under it; else an empty list, with
-    /// what to do under it) and the enclosure
+    /// the list's first choice "New location", with its code proposed in the field under it; else, between several
+    /// enclosures, an empty list with their locations named under it) and the enclosure
     /// part (the part of the location's enclosure, where it has one; else the given one, else the first: the project's
     /// copies, then the libraries' parts).
     fn enclosure_form(&self, location: Option<String>, part: Option<String>) -> crate::shell::FormDialog {

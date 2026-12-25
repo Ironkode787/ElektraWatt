@@ -545,3 +545,55 @@ fn a_fan_and_a_door_sensor_in_a_cut_out_start_in_the_cabinet() {
     ]);
     assert_eq!(ticks(&mut w.s, "layout.locate_devices"), want);
 }
+
+/// Create enclosure… proposes the location the program knows: on a page that shows an enclosure that one's, whatever
+/// the devices have; else the one location with an enclosure, before one that comes first in the project. With two and
+/// no device in either it proposes none and names them; a device's location decides again.
+#[test]
+fn create_enclosure_asks_only_between_two_enclosures() {
+    let mut w = Walk::new("loc-which");
+    let proposed = |w: &mut Walk, folio: &str| {
+        w.go(folio);
+        done(&mut w.s, "layout.enclosure_new", json!({}));
+        let note = w.s.form_note(&common::form(&w.s), "location");
+        let why = spec(w.s.dialog().expect("the form"), &w.s).primary.disabled;
+        let words = w.form().0;
+        done(&mut w.s, "ui.dismiss", json!({}));
+        (words, note, why)
+    };
+    w.enclosure("CAB1");
+    let first = w.s.current_folio().expect("its page").to_owned();
+    w.new_location("AREA");
+    assert_eq!(proposed(&mut w, "101"), ("+CAB1".to_owned(), None, None));
+    w.enclosure("CAB2");
+    let second = w.s.current_folio().expect("its page").to_owned();
+    let (words, note, why) = proposed(&mut w, "101");
+    assert_eq!((words.as_str(), why.as_deref()), ("", Some("Choose a location")));
+    assert_eq!(
+        note.as_deref(),
+        Some("Choose a location. These have an enclosure: +CAB1, +CAB2.")
+    );
+    assert_eq!(w.typed("-101F1", "+CAB2"), Outcome::Done);
+    assert_eq!(proposed(&mut w, "101").0, "+CAB2", "the devices' location");
+    assert_eq!(proposed(&mut w, &first).0, "+CAB1", "the enclosure on the page");
+    assert_eq!(proposed(&mut w, &second).0, "+CAB2");
+}
+
+/// A project on disk whose page without a location draws the cabinet's devices beside the field's: opened, the page
+/// prints the cabinet's tags short and names it, and nothing is written on the page.
+#[test]
+fn a_mixed_page_opened_from_disk_shows_its_cabinet() {
+    let mut w = Walk::new("loc-disk");
+    w.cabinet();
+    w.new_location("FIELD");
+    for tag in ["-101M1", "-101B1"] {
+        assert_eq!(w.typed(tag, "+FIELD"), Outcome::Done);
+    }
+    done(&mut w.s, "file.save", json!({}));
+    w.s.shutdown();
+    w.s = ShellModel::new(Mode::Gui, w.tmp.config());
+    let dir = w.tmp.0.join("cab.ew");
+    done(&mut w.s, "file.open", json!({"dir": dir.to_string_lossy()}));
+    assert_eq!(w.printed(), (tags("", "+FIELD"), located("+CAB1")));
+    assert!(!w.s.is_dirty(), "opening writes nothing");
+}

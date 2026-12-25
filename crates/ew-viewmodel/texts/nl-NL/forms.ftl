@@ -131,6 +131,8 @@ form-locate-location = Locatie
 form-locate-devices = Apparaten op de schemapagina's zonder locatie. Een kenmerk drukt zijn locatie af waar de pagina een andere toont.
 form-locate-tick = Krijgt de locatie
 form-enclosure-new-location = Code van de nieuwe locatie
+# $p0: the locations with an enclosure ("+CAB1, +CAB2").
+form-enclosure-location-several = Kies een locatie. Deze hebben een kast: { $p0 }.
 form-enclosure-part = Kastartikel
 form-enclosure-part-new = Nieuwe kast…
 form-auto-fill-rail = Rail
