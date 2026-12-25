@@ -4,7 +4,7 @@
 //! The layout tables of the test tables' cabinet (U-50): the records they give, the mechanical
 //! columns of `parts.csv`, and the defective rows the emitter refuses.
 
-use crate::common;
+use crate::common::{self, check_defects};
 
 use ew_import_tables::ids::record_id;
 use ew_interop_api::{Code, ImportBatch, ImportInput};
@@ -187,131 +187,25 @@ fn the_parts_carry_their_mechanical_data() {
     assert_eq!(rail.profile, MountKind::Ts35x7_5);
 }
 
-/// A placement on a duct, of a part the device does not use, or a second one of the same device and part is dropped
-/// with a finding; an unknown carrier is unresolved.
+/// Folio 902's view columns give its surface view (the plate of -UC1, its origin at (25, 167) mm,
+/// abbreviated labels).
 #[test]
-fn defective_placements_are_dropped_with_a_finding() {
-    let text = "key,device,part,carrier,s\n\
-                a,-102G1,2904602,D1,10\n\
-                b,-102G1,195740,R1,10\n\
-                c,-102G1,2904602,R1,10\n\
-                d,-102G1,2904602,R1,90\n\
-                e,-102F1,,R9,10\n\
-                f,-102F2,,R1,-1\n";
-    let b = fixture_with("placements.csv", text);
-    let malformed = messages(&b, Code::MALFORMED_ITEM);
-    assert!(
-        malformed.iter().any(|m| m.starts_with("tables-carrier-is-duct")),
-        "{malformed:?}"
-    );
-    assert!(
-        malformed
-            .iter()
-            .any(|m| m == "tables-device-not-using-part: device=-102G1, part=195740"),
-        "{malformed:?}"
-    );
-    assert!(
-        malformed
-            .iter()
-            .any(|m| m.starts_with("tables-device-already-placed")),
-        "{malformed:?}"
-    );
-    assert!(
-        malformed.iter().any(|m| m == "tables-rail-position-negative"),
-        "{malformed:?}"
-    );
-    let unresolved = messages(&b, Code::UNRESOLVED_REFERENCE);
-    assert!(
-        unresolved
-            .iter()
-            .any(|m| m == "tables-unknown: what=carrier, value=R9"),
-        "{unresolved:?}"
-    );
-    assert_eq!(placements(&b).len(), 1, "only row c is kept");
-}
-
-/// A rail of three points, a slanted duct and a rail without a profile are dropped with a finding.
-#[test]
-fn defective_carriers_are_dropped_with_a_finding() {
-    let text = "key,surface,kind,part,path,profile,width,height,pe_bond\n\
-                R1,-UC1,rail,,0 0;10 0;20 0,ts35x7_5,,,\n\
-                D1,-UC1,duct,,0 0;10 10,,40,60,\n\
-                R2,-UC1,rail,,0 0;10 0,,,,\n\
-                R3,-UC9,rail,,0 0;10 0,ts32,,,\n";
-    let b = fixture_with("carriers.csv", text);
-    let malformed = messages(&b, Code::MALFORMED_ITEM);
-    assert!(
-        malformed.iter().any(|m| m == "tables-path-rail-points: count=3"),
-        "{malformed:?}"
-    );
-    assert!(
-        malformed.iter().any(|m| m.starts_with("tables-path-slanted")),
-        "{malformed:?}"
-    );
-    assert!(
-        malformed.iter().any(|m| m == "tables-rail-profile-bad"),
-        "{malformed:?}"
-    );
-    let unresolved = messages(&b, Code::UNRESOLVED_REFERENCE);
-    assert!(
-        unresolved
-            .iter()
-            .any(|m| m.starts_with("tables-unknown-in: what=enclosure, value=-UC9")),
-        "{unresolved:?}"
-    );
-    assert!(!b.records.iter().any(|r| matches!(r, Record::Carrier(_))));
-}
-
-/// A second layout space for one location and an unknown location are refused.
-#[test]
-fn a_location_has_one_layout_space() {
-    let b = fixture_with(
-        "layout_spaces.csv",
-        "key,location,name\n+J-E-2416,+J-E-2416,\nsecond,+J-E-2416,\nnowhere,+NOWHERE,\n",
-    );
-    let malformed = messages(&b, Code::MALFORMED_ITEM);
-    assert!(
-        malformed
-            .iter()
-            .any(|m| m.starts_with("tables-location-has-space")),
-        "{malformed:?}"
-    );
-    let unresolved = messages(&b, Code::UNRESOLVED_REFERENCE);
-    assert!(
-        unresolved
-            .iter()
-            .any(|m| m == "tables-unknown: what=structure_node, value=+NOWHERE"),
-        "{unresolved:?}"
-    );
-    let spaces = b
+fn the_view_columns_give_902_its_surface_view() {
+    let b = fixture();
+    let views: Vec<_> = b
         .records
         .iter()
-        .filter(|r| matches!(r, Record::LayoutSpace(_)))
-        .count();
-    assert_eq!(spaces, 1);
-}
-
-/// Folio 902's view columns give its surface view (the plate of -UC1, its origin at (25, 167) mm,
-/// abbreviated labels); a view on a schematic page, an unknown enclosure and a view without its datum are refused.
-#[test]
-fn the_view_columns_give_902_its_surface_view_and_refuse_the_defective_ones() {
-    let views = |b: &ImportBatch| -> Vec<(ew_schema::PageItem, ew_schema::SurfaceView)> {
-        b.records
-            .iter()
-            .filter_map(|r| match r {
-                Record::PageItem(i) => match &i.kind {
-                    ew_schema::PageItemKind::SurfaceView(v) => Some((i.clone(), v.clone())),
-                    _ => None,
-                },
+        .filter_map(|r| match r {
+            Record::PageItem(i) => match &i.kind {
+                ew_schema::PageItemKind::SurfaceView(v) => Some((i.page, v)),
                 _ => None,
-            })
-            .collect()
-    };
-    let b = fixture();
-    let found = views(&b);
-    assert_eq!(found.len(), 1);
-    let (item, view) = &found[0];
-    assert_eq!(item.page, record_id("pages", "902"));
+            },
+            _ => None,
+        })
+        .collect();
+    assert_eq!(views.len(), 1);
+    let (page, view) = views[0];
+    assert_eq!(page, record_id("pages", "902"));
     assert_eq!(
         (view.surface, view.datum_at, view.label_mode.clone()),
         (
@@ -320,42 +214,128 @@ fn the_view_columns_give_902_its_surface_view_and_refuse_the_defective_ones() {
             ew_schema::SurfaceLabelMode::Abbreviated
         )
     );
+}
 
-    let pages = std::fs::read_to_string(common::fixture_dir().join("pages.csv")).unwrap();
-    let text: String = pages
-        .lines()
-        .map(|l| {
-            if l.starts_with("101,") {
-                l.replace(",qet10,,,", ",qet10,-UC1,0 0,full")
-            } else if l.starts_with("902,") {
-                l.replace("-UC1,25 167,", "-UC9,25 167,")
-            } else if l.starts_with("102,") {
-                l.replace(",qet10,,,", ",qet10,-UC1,,")
-            } else {
-                l.to_owned()
-            }
-        })
-        .map(|l| l + "\n")
-        .collect();
-    let b = fixture_with("pages.csv", &text);
-    let malformed = messages(&b, Code::MALFORMED_ITEM);
-    for expected in [
-        "tables-surface-view-needs-panel-layout",
-        "tables-view-columns-go-together",
-    ] {
-        assert!(
-            malformed.iter().any(|m| m.contains(expected)),
-            "{expected}: {malformed:?}"
-        );
-    }
-    let unresolved = messages(&b, Code::UNRESOLVED_REFERENCE);
-    assert!(
-        unresolved
-            .iter()
-            .any(|m| m == "tables-unknown-in: what=enclosure, value=-UC9, column=view_surface"),
-        "{unresolved:?}"
+/// A cabinet at +A: the enclosure -UC1 with a rail and a duct, and the devices -1G1 with its part and -1F1.
+const CABINET: [(&str, &str); 6] = [
+    ("structure.csv", "key,aspect,code\n+A,location,A\n+B,location,B\n"),
+    ("layout_spaces.csv", "key,location\n+A,+A\n"),
+    (
+        "parts.csv",
+        "key,manufacturer,part_number,mount_kind\nPSU,ACME,PSU,ts35x7_5\nNODE,ACME,NODE,ts35x7_5\n",
+    ),
+    (
+        "devices.csv",
+        "key,letter,counter,parts\n-1F1,F,1,\n-2F1,F,2,\n-3F1,F,3,\n-1G1,G,1,PSU\n-UC1,U,1,\n-UC1-plate,U,2,\n",
+    ),
+    (
+        "enclosures.csv",
+        "key,space,device,plate_device,plate_frame,plate_usable\n\
+         -UC1,+A,-UC1,-UC1-plate,50 50,0 0;650 0;650 900;0 900\n",
+    ),
+    (
+        "carriers.csv",
+        "key,surface,kind,path,profile,width,height\n\
+         D1,-UC1,duct,0 880;650 880,,40,60\nR1,-UC1,rail,40 740;610 740,ts35x7_5,,\n",
+    ),
+];
+
+/// The rows of the layout tables and of the view columns of pages.csv.
+#[test]
+fn a_bad_layout_row_is_dropped() {
+    let views = [
+        ("multi_line", "-UC1,0 0,full"),
+        ("panel_layout", "-UC9,25 167,abbreviated"),
+        ("panel_layout", "-UC1,,"),
+    ]
+    .map(|(kind, columns)| {
+        format!(
+            "key,number,kind,form,grid,view_surface,view_datum,view_label_mode\n\
+             101,101,multi_line,ew.frame.qet-a4-landscape-grid,qet10,,,\n\
+             902,902,{kind},ew.frame.qet-a4-landscape-grid,qet10,{columns}\n"
+        )
+    });
+    check_defects(
+        &CABINET,
+        &[
+            (
+                "placements on a duct, of a part of another device, twice, on no carrier and before the rail",
+                &[(
+                    "placements.csv",
+                    "key,device,part,carrier,s\n\
+                     a,-1G1,PSU,D1,10\n\
+                     b,-1G1,NODE,R1,10\n\
+                     c,-1G1,PSU,R1,10\n\
+                     d,-1G1,PSU,R1,90\n\
+                     e,-1F1,,R9,10\n\
+                     f,-2F1,,R1,-1\n",
+                )],
+                &[
+                    "002 placements|a tables-carrier-is-duct: carrier=D1",
+                    "002 placements|b tables-device-not-using-part: device=-1G1, part=NODE",
+                    "002 placements|d tables-device-already-placed: device=-1G1, first=c",
+                    "003 placements|e tables-unknown: what=carrier, value=R9",
+                    "002 placements|f tables-rail-position-negative",
+                ],
+                &["placements|c"],
+            ),
+            (
+                "a rail of three points, a slanted duct, a rail without a profile and one in no enclosure",
+                &[(
+                    "carriers.csv",
+                    "key,surface,kind,path,profile,width,height\n\
+                     R1,-UC1,rail,0 0;10 0;20 0,ts35x7_5,,\n\
+                     D1,-UC1,duct,0 0;10 10,,40,60\n\
+                     R2,-UC1,rail,0 0;10 0,,,\n\
+                     R3,-UC9,rail,0 0;10 0,ts32,,\n",
+                )],
+                &[
+                    "002 carriers|R1 tables-path-rail-points: count=3",
+                    "002 carriers|D1 tables-path-slanted: index=0",
+                    "002 carriers|R2 tables-rail-profile-bad",
+                    "003 carriers|R3 tables-unknown-in: what=enclosure, value=-UC9, column=surface",
+                ],
+                &[],
+            ),
+            (
+                "a second space of one location and one of an unknown location",
+                &[(
+                    "layout_spaces.csv",
+                    "key,location\n+A,+A\nsecond,+A\nnowhere,+NOWHERE\n",
+                )],
+                &[
+                    "002 layout_spaces|second tables-location-has-space: first=+A",
+                    "003 layout_spaces|nowhere tables-unknown: what=structure_node, value=+NOWHERE",
+                ],
+                &["layout_spaces|+A"],
+            ),
+            (
+                "a cabinet view on a schematic page",
+                &[("pages.csv", &views[0])],
+                &["002 pages|902 tables-surface-view-needs-panel-layout"],
+                &["pages|101", "pages|902"],
+            ),
+            (
+                "a cabinet view of an unknown enclosure",
+                &[("pages.csv", &views[1])],
+                &[
+                    "003 pages|902 tables-unknown-in: what=enclosure, value=-UC9, column=view_surface",
+                ],
+                &["pages|101", "pages|902"],
+            ),
+            (
+                "a cabinet view without its datum",
+                &[("pages.csv", &views[2])],
+                &["002 pages|902 tables-view-columns-go-together"],
+                &["pages|101", "pages|902"],
+            ),
+        ],
     );
-    assert!(views(&b).is_empty(), "no view is imported");
+    // The page of a bad view stays, without the view.
+    for pages in &views {
+        let b = common::run(&[&CABINET[..], &[("pages.csv", pages)]].concat());
+        assert!(!b.records.iter().any(|r| matches!(r, Record::PageItem(_))), "{pages}");
+    }
 }
 
 /// Of a repeated `pages.csv` key, the page and its view come from the same row. A malformed first row of 902
