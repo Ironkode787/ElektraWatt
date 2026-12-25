@@ -18,7 +18,7 @@ use ew_schema::{DeviceState, LibCopy, Medium, Part, ReportBlock, ReportKind, Sen
 use super::conn::{ml_cell, put, words_cell};
 use crate::kind::ReportKindDef;
 use crate::names::Names;
-use crate::rowset::{Cell, CellType, ColumnDef, QtyUnit, Row, RowId, RowKey, RowKind, RowSet};
+use crate::rowset::{Cell, CellType, ColumnDef, MissingReason, QtyUnit, Row, RowId, RowKey, RowKind, RowSet};
 use crate::words::in_languages;
 
 /// A tube end: its `DT:port`, or "tee" in the reader's language for a junction.
@@ -231,11 +231,12 @@ fn tube_row(q: &Q, columns: &[ColumnDef], r: &TubeRow) -> Row {
         columns,
         &mut cells,
         "length",
-        // No length: a short mark; the Source column says that it is missing. An estimate after "≈".
-        r.length.value().map_or_else(
-            || Cell::ident("—"),
-            |n| Cell::stale_if(Cell::metres(n), !r.length.exact()),
-        ),
+        // No length says so, as in the cable list. An estimate after "≈".
+        r.length
+            .value()
+            .map_or(Cell::Missing(MissingReason::Length), |n| {
+                Cell::stale_if(Cell::metres(n), !r.length.exact())
+            }),
     );
     put(
         columns,

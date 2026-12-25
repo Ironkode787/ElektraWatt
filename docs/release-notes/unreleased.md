@@ -19,6 +19,7 @@ change here.
 - behaviour-change: The lists of the workshop package and `ew export report --kind` hold the rows you typed into the project's list of that kind, and the package's lists have the columns chosen for it with their headings. `ew export bom` writes the chosen columns too. What was left out of a list on purpose now stays out of the package's list and of `ew export report --kind` too, as it did of `ew export bom`.
 - behaviour-change: On a marker too short for its text, only a tag loses the minus it begins with. The name of a potential such as `-24V` and a text you set by hand such as `-24V1 spare` keep theirs, and the check says when they do not fit (EW-MFG-004); they were printed without it.
 - behaviour-change: EW-FL-030 also names a tube at a port of which the part gives neither a thread nor a push-in size, such as a part of your own whose ports are not filled in; its fitting was missing from the parts list with no word of it. Such a project gets new warnings.
+- text-change: The tube list says "length missing" for a tube without a length, as the cable list does; it printed "—".
 - text-change: While a rubber band is drawn the hint line says what it takes: to the right only what lies wholly inside, to the left all it touches.
 - behaviour-change: The pointer holds a regulator, an air supply, a silencer and every other symbol without a pin's line through its insertion point by its middle; it hung right of and under the pointer.
 - behaviour-change: The symbol on the pointer shows the number of each of its pins.

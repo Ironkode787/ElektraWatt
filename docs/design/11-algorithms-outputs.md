@@ -637,7 +637,7 @@ the place of its main representation (a module of inputs: its card). A valve's *
 else "Spare" where it is set spare, else the text of the actuator it drives, as the I/O list prints it at the valve's output ([10](10-plc-behaviour.md)
 §3.4); the process tag has a column of its own. The tube
 list prints lengths in metres, an estimate after "≈" with the source "estimate", a typed one with
-"entered by hand", none as "—" with "missing". The cut list's Tubes group counts the pieces of each tube part and length;
+"entered by hand", none as "length missing" with "missing". The cut list's Tubes group counts the pieces of each tube part and length;
 after the pieces of a part (else of a material, size and colour) stands its **order row**: Part number and
 Description as its pieces', For "Order length" ("Bestellengte"), Pieces their count, Total m their total, and the
 cut list's column **Order m** ("Bestel m", empty in every other row) that total rounded up to the part's order
