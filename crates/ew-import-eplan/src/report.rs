@@ -620,7 +620,8 @@ pub fn read_report(
                             seq: *n,
                             designation: desig,
                             levels: Vec::new(),
-                            rail_bonded: pe,
+                            // A report says what a terminal is for, not how it is mounted: a person ticks the bond.
+                            rail_bonded: false,
                             extra: BTreeMap::new(),
                         }),
                         ..DeviceAspects::default()

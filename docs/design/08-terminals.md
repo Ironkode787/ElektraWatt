@@ -50,7 +50,7 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
 | Type (FR-TRM-019) | FnDef internal links (FR-TRM-020) | Effect |
 |---|---|---|
 | Feed-through | `Short` over all CPs of a level, shaft included | W29 (clamp a) and the BN core (clamp b) of -X1031:1 form one signal |
-| PE | `Short` over clamps, shaft and rail foot; `rail_bonded` default true | joins the location PE node (§3.7) |
+| PE | `Short` over clamps, shaft and rail foot; `rail_bonded` is ticked by a person or stated by an imported table | joins the location PE node (§3.7) once bonded |
 | Multi-level | `Short` per level; levels separate | an `InterLevel` bridge joins two levels |
 | Disconnect, N isolating | `PassThrough{opens: true}`; N isolating sets `n_isolation` | splits potentials; EW-POT-013 reports N isolating terminals as info, not error |
 | Fuse | `PassThrough{opens: true}`, category Protection | the downstream potential is `protected_by` the terminal |
@@ -211,8 +211,10 @@ A chapter of [Connections, terminals and cables](08-connections-terminals-cables
 
 ### 6.4 PE terminals
 
-PE terminals are rail-bonded by default. Clearing the flag cuts their rail join. At MVP an island then appears as a
-second PE potential in the location, which EW-POT-008 reports. At 1.0 the full continuity rule EW-POT-007 traces
+A person ticks Rail bonded on a PE terminal that stands on a bonded rail, or the column of an imported table states
+it; no other import claims it, since a report says what a terminal is for, not how it is mounted. Without the flag the
+terminal has no rail join: at MVP an island then appears as a second PE potential in the location, which EW-POT-008
+reports. At 1.0 the full continuity rule EW-POT-007 traces
 wires, bridges, rail feet, carriers and surfaces to the main PE point (§8.2). FR-TRM-017 asks for exactly this:
 "the PE continuity check needs no drawn wire to the rail".
 

@@ -369,8 +369,8 @@ fn a_report_spreadsheet_becomes_a_project_without_drawings_and_a_newer_export_up
     );
     assert!(terminals.iter().any(|t| t.levels.len() == 2));
     assert!(
-        terminals.iter().any(|t| t.rail_bonded),
-        "PE is bonded to the rail"
+        terminals.iter().all(|t| !t.rail_bonded),
+        "a report says nothing of the rail"
     );
     let code = |n: u16| {
         batch
@@ -475,6 +475,57 @@ fn a_report_import_says_what_it_leaves_out_and_reads_what_the_map_names() {
     let wires = "Source;Target\n-X1:1;-X2:1\n-X1:1;-X2:2\n";
     let text = messages(&report("wires.csv", wires, "connections-en"));
     assert!(!text.iter().any(|m| m.contains("listed twice")), "{text:?}");
+}
+
+/// A report says what a terminal is for, not how it is mounted: the earth of two strips, each drawn with its wire and
+/// none between them, is the two PE networks EW-POT-008 names, until a person ticks Rail bonded.
+#[test]
+fn the_pe_terminals_of_a_report_drawn_unconnected_are_a_pe_island() {
+    let wires = "Source;Target\n-X1:PE;-X1:1\n-X2:PE;-X2:1\n";
+    let batch = report("wires.csv", wires, "connections-en");
+    let mut s = ew_api::import::session_from_batch(&batch, SessionOptions::default()).unwrap();
+    let section = common::made(&common::run_cmd(
+        &mut s,
+        "section.create",
+        json!({"number": 1, "folio_range": [100, 199], "title": "Power", "divider": false}),
+    ));
+    let page = common::made(&common::run_cmd(
+        &mut s,
+        "page.create",
+        json!({"section": section.to_string(), "number": 101}),
+    ));
+    let tags = ["-X1:PE", "-X2:PE", "-X1:1", "-X2:1"];
+    let terminals = tags.map(|t| s.resolve_reference(&format!("tag:{t}")).expect(t));
+    for (i, terminal) in (1..).zip(terminals) {
+        let pe = i <= 2;
+        let key = if pe { "ew.iec.terminal-pe@qet10" } else { "ew.iec.terminal@qet10" };
+        if let Some(embed) = s.starter_embed(key) {
+            common::run_cmd(&mut s, "library.embed", json!(embed));
+        }
+        let symbol = s.starter_symbol_copy(key).expect("the terminal's symbol");
+        let function = (s.query().idx().functions_of_device(Id::from_uuid(terminal)).next()).expect("its function");
+        common::run_cmd(
+            &mut s,
+            "device.place",
+            json!({"page": page.to_string(), "symbol": symbol.to_string(), "pos": [i * 79_375_000, 79_375_000],
+                "target": {"existing_function": {"function": function.to_string()}}}),
+        );
+    }
+    let islands = |s: &Session| {
+        s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release)
+            .findings
+            .iter()
+            .filter(|f| f.rule == "EW-POT-008")
+            .count()
+    };
+    assert_eq!(islands(&s), 2, "each of the two networks is named");
+    let devices = [terminals[0].to_string(), terminals[1].to_string()];
+    common::run_cmd(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": devices, "path": "terminal.rail_bonded", "value": true}),
+    );
+    assert_eq!(islands(&s), 0, "the person bonds them");
 }
 
 /// The fluid rows of doc 14 §5.2 with the starter's function definitions, on made-up parts: a cylinder's type gives
