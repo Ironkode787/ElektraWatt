@@ -500,7 +500,10 @@ cell-label-does-not-fit = past niet op het merkerartikel
 
 cell-assembly-heading = { $strip } · { $rail ->
         [0] op geen rail
-       *[other] op rail { $rail } · { $surface } · van { $from } tot { $to } mm{ $cut ->
+       *[other] op rail { $rail }{ $surface ->
+            [none] {""}
+           *[other] {" · "}{ $surface } ·
+        } van { $from } tot { $to } mm{ $cut ->
             [none] {""}
            *[other] {" · "}rail afgezaagd op { $cut } mm
         }{ $abuts ->

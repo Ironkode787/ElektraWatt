@@ -852,16 +852,17 @@ fn heading(q: &Q, columns: &[ColumnDef], id: RowId, words: &Text) -> Row {
     }
 }
 
-/// The heading of a strip (doc 13 §6.1): its tag, where it goes, the rail with its surface, the rail's cut length, the strip its start bracket stands
-/// against and the strip whose start bracket closes it, whether it is turned, its terminals and its length with its end
-/// brackets, as one text.
+/// The heading of a strip (doc 13 §6.1): its tag, where it goes (the rail, with its surface where the project has more
+/// than one enclosure), the rail's cut length, the strip its start bracket stands against and the strip whose start
+/// bracket closes it, whether it is turned, its terminals and its length with its end brackets, as one text.
 fn heading_words(q: &Q, a: &StripAssembly) -> Text {
     let none = || "none".to_owned();
     let surface = (a.on.as_ref())
+        .filter(|_| ew_derive::text::names_enclosures(q))
         .and_then(|on| q.table::<ew_schema::Carrier>().get(on.rail))
         .map_or_else(
-            || Text::bare(String::new()),
-            |c| ew_derive::text::surface_heading(q, c.surface),
+            || TextArg::from(none()),
+            |c| ew_derive::text::surface_heading(q, c.surface).into(),
         );
     let (rail, from, to, cut, abuts, closed, turned) = match &a.on {
         Some(on) => (
@@ -886,7 +887,7 @@ fn heading_words(q: &Q, a: &StripAssembly) -> Text {
     selecting(key!("cell-assembly-heading"))
         .with("strip", short_tag(q, a.strip))
         .with("rail", TextArg::Number(rail))
-        .with("surface", TextArg::Text(surface))
+        .with("surface", surface)
         .with("from", from)
         .with("to", to)
         .with("cut", cut)

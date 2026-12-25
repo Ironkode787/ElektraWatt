@@ -2064,10 +2064,16 @@ pub fn enclosure_tag(q: &crate::Q, enclosure: ew_ids::Id<ew_schema::Enclosure>) 
     }
 }
 
+/// Whether the lists name the enclosure of a place: the project has more than one, each with its own door, bottom and
+/// Rail 1.
+pub fn names_enclosures(q: &crate::Q) -> bool {
+    q.table::<ew_schema::Enclosure>().len() > 1
+}
+
 /// A surface as every list of the project heads it: "Mounting plate", after its enclosure's tag where the project has
-/// more than one ("-UC2 mounting plate"), since each enclosure has its own door, bottom and Rail 1.
+/// more than one ("-UC2 mounting plate", [`names_enclosures`]).
 pub fn surface_heading(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurface>) -> Text {
-    if q.table::<ew_schema::Enclosure>().len() > 1 {
+    if names_enclosures(q) {
         Text::bare(surface_words(q, surface))
     } else {
         surface_name(q, surface)

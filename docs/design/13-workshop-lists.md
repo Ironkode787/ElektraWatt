@@ -171,8 +171,9 @@ one strip marker goes at the start of each strip, printed on the terminals' mark
    its own block, and a Gap row for every space between two items, before the first ("from the rail's start") and
    after the last ("to the rail's end"); a gap beside a device without a width is not measured from the placeholder:
    after the last of such devices a Gap row says that the place after it is not known. In a project with more than one
-   enclosure the surface in this heading and in those of 3, 4 and 5 names its enclosure ("Rail 1 · -UC2 mounting plate,
-   page 920", `surface_heading`), as every cabinet has a Rail 1;
+   enclosure the surface in this heading and in those of 4 and 5 names its enclosure ("Rail 1 · -UC2 mounting plate,
+   page 920", `surface_heading`), as every cabinet has a Rail 1, and a strip's heading names the surface too ("-X1041 ·
+   on rail 1 · -UC2 mounting plate · from 30 to 93.8 mm");
 3. **the blocks of the strips on that rail**, in the order they stand on it;
 4. **each duct** in its surface's legend order (`duct_assembly`), measured as a rail is: a heading with the duct, its
    surface and page, its cut length, where it lies and how it stands on the plate ("Duct 1 · Mounting plate, page 902 ·
@@ -196,7 +197,7 @@ at 437.2"). A block that chooses its strips (Report block…) lists those strips
 surface or cabinet block.
 
 **A strip's block: what he reads first** is the strip's heading row: its tag, where it goes and how long it is, as one
-text with arguments ("-X1011 · on rail 1 · Mounting plate · from 0 to 48.2 mm · rail cut to 470 mm · 5 terminals · 48.2 mm with its end
+text with arguments ("-X1011 · on rail 1 from 0 to 48.2 mm · rail cut to 470 mm · 5 terminals · 48.2 mm with its end
 brackets"). A strip on no rail says "on no rail"; a strip turned on its rail says that its first terminal stands at
 the right. A strip stands on its rail as a whole: the heading names its placement on the rail that comes first in
 the legend's order, and a heading per piece comes with placing a strip in pieces

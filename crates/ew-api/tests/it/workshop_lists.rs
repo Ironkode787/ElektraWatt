@@ -190,9 +190,9 @@ fn the_cut_increment_rounds_each_piece_once() {
     );
     assert!(cut.iter().any(|l| l.contains(",103.8,1,800,0.8")), "{cut:#?}");
     assert!(
-        lines(&s, "assembly_list").iter().any(|l| l.starts_with(
-            "heading,-X1011 · on rail 1 · Mounting plate · from 30 to 78.2 mm · rail cut to 475 mm · "
-        )),
+        lines(&s, "assembly_list")
+            .iter()
+            .any(|l| l.starts_with("heading,-X1011 · on rail 1 from 30 to 78.2 mm · rail cut to 475 mm · ")),
         "the heading"
     );
 }
@@ -975,7 +975,7 @@ fn the_assembly_lists_count_from_a_datum_corner_on_the_right() {
         .expect("-X1011 on its rail");
     assert!(strip.contains(",391.8–440,"), "{strip}");
     assert!(
-        row("heading,-X1011 ").contains("on rail 1 · Mounting plate · from 391.8 to 440 mm"),
+        row("heading,-X1011 ").contains("on rail 1 from 391.8 to 440 mm"),
         "{all:#?}"
     );
     let terminals: Vec<String> = all
