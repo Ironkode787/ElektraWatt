@@ -63,3 +63,4 @@ change here.
 - behaviour-change: Create enclosure proposes the location most devices on the wiring pages have (it was the first of the project), and never one a supply comes from; where only that one exists its Location is empty until you choose.
 - behaviour-change: Give location… leaves sensors, motors and the like unticked, and a device that hangs on a cable from the cabinet alone; Auto-fill rail's first ticks follow the same rule.
 - behaviour-change: Place cable glands starts in the corner of each face nearest the mounting plate; it started in the corner the workshop measures from, on the top and with another corner than bottom left that is the door's edge.
+- behaviour-change: Where no cable leaves the cabinet, the page of its bottom, top or side says to give the devices outside it another location, with Give location… as its button.

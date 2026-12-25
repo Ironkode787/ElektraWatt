@@ -732,7 +732,7 @@ no function and no schematic symbol.
   - *Wrong surface kind* (plate or door): `"A gland goes through a wall of the cabinet: place it on the bottom, the top or a side."`
   - *Missing cable diameter (`NoGland::NoDiameter`)*: names the cable and part (`"-103W1's part EW-GEN-CBL-17 gives no outer diameter: set Outer diameter in Parts or choose a gland in Properties."`).
   - *No stock gland seals the cable (`NoGland::NoneSeals { od }`)*: names the cable and outer diameter (`"No gland in workshop stock seals -103W1 (23 mm): add a matching gland to stock or choose one in Properties."`).
-  - *Location mismatch*: when the project has cables but none crosses the cabinet's location boundary (`"No cable enters or leaves +CAB: check the locations of the devices at each cable's ends."`).
+  - *Location mismatch*: when the project has cables but none crosses the cabinet's location boundary (`"No cable leaves this cabinet: …"`), with Give location… as its button.
   - *Pre-assembled cables only*: `"The cables that leave +CAB are pre-assembled, so no gland is asked for them: choose
     one in a cable's Properties (Gland) where it takes its own."`
   - *Already placed*: when every crossing cable already has a placed gland (`"Every cable gland for +CAB is already placed."`).

@@ -181,7 +181,8 @@ impl Area<State> {
     /// Why cable glands do not wait on the side, the top or the bottom on show (doc 12 §3.9), where the person looks for
     /// them (its page's HUD, Unplaced devices), with the way to its cure: cables leaving the cabinet whose part gives no
     /// outer diameter (Edit part… at that field) or whose diameter no gland of the workshop stock seals (New part… of a
-    /// gland), said also while other glands wait; else no cable that leaves the cabinet. `None` when every cable that
+    /// gland), said also while other glands wait; else no cable that leaves the cabinet (Give location…, while a device
+    /// has none). `None` when every cable that
     /// leaves has its gland, and on a plate's or a door's page.
     pub fn gland_note(&self) -> Option<GlandNote> {
         let tables = self.panel_tables()?;
@@ -228,6 +229,16 @@ impl Area<State> {
                 strings::text(key!("gland-note-new-gland")),
                 "parts.new",
                 json!({ "start": "gland" }),
+            ))
+        } else if !diag.location_mismatch.is_empty()
+            && diag.already_placed.is_empty()
+            && diag.pre_assembled.is_empty()
+            && self.has_devices_to_locate()
+        {
+            Some(button(
+                strings::text(key!("action-layout-locate-devices")),
+                "layout.locate_devices",
+                Value::Null,
             ))
         } else {
             None

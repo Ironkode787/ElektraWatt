@@ -171,15 +171,7 @@ fn ticks(s: &mut ShellModel, action: &str) -> Vec<(String, bool)> {
 #[test]
 fn a_device_at_the_far_end_of_a_cable_starts_unticked() {
     let tmp = Tmp::new("cabinet-cable");
-    let mut s = project(&tmp);
-    let reps: Vec<String> = common::tables(&s).reps.iter().map(|r| r.id.to_string()).collect();
-    wired(&mut s, (&reps[0], &[1]), (&reps[1], &[0]), false);
-    let far = put(&mut s, "EW-GEN-SW-1", (20, 60));
-    wired(&mut s, (&reps[1], &[1, 0]), (&far, &[0, 1]), true);
-    let motor = put(&mut s, "EW-GEN-MOT-1", (60, 60));
-    wired(&mut s, (&reps[0], &[0, 1]), (&motor, &[0, 1]), true);
-    let enclosure = json!({"location": "new", "new_location": "CAB1", "part": "EW-GEN-ENC-1", "new_page": true});
-    done(&mut s, "layout.enclosure_new", enclosure);
+    let mut s = cabled(&tmp);
     let offered = |tag: &str, on: bool| (tag.to_owned(), on);
     let want = [
         offered("-101F1", true),
@@ -189,6 +181,52 @@ fn a_device_at_the_far_end_of_a_cable_starts_unticked() {
     ];
     assert_eq!(ticks(&mut s, "layout.locate_devices"), want);
     s.shutdown();
+}
+
+/// The bottom of a cabinet no cable leaves says how one comes to leave it, Give location… for the devices outside, and
+/// has its button; pressed for each side of the cables in turn, the bottom has its cables.
+#[test]
+fn a_bottom_that_no_cable_leaves_leads_to_give_location() {
+    let tmp = Tmp::new("cabinet-no-gland");
+    let mut s = cabled(&tmp);
+    done(&mut s, "layout.surface_page", json!({"surface": "bottom"}));
+    done(&mut s, "structure.new", json!({"kind": "location", "designation": "FIELD"}));
+    for (location, summary) in [("+CAB1", true), ("+FIELD", true), ("", false)] {
+        let note = s.gland_note().expect("why no gland waits");
+        assert_eq!(note.summary.contains("Give location\u{2026}"), summary, "{}", note.summary);
+        if location.is_empty() {
+            break;
+        }
+        let cure = note.cure.expect("the button");
+        assert_eq!(cure.label, "Give location\u{2026}");
+        done(&mut s, cure.action, cure.params);
+        let form = common::form(&s);
+        let place = form.fields.iter().find(|f| f.name == "location").unwrap();
+        let (value, _) = place.options.iter().find(|(_, w)| w == location).unwrap().clone();
+        s.set_form_field("location", &value);
+        if location == "+FIELD" {
+            for i in 0..form.table.expect("the devices left").rows.len() {
+                s.set_form_table_cell(i, Some(0), ew_viewmodel::shell::TICKED);
+            }
+        }
+        assert_eq!(s.submit_form(), Outcome::Done);
+    }
+    s.shutdown();
+}
+
+/// The project with a third switch and a motor, each on a cable of its own from a device of the cabinet, and the
+/// enclosure of +CAB1; no device has a location.
+fn cabled(tmp: &Tmp) -> ShellModel {
+    let mut s = project(tmp);
+    let reps: Vec<String> = common::tables(&s).reps.iter().map(|r| r.id.to_string()).collect();
+    wired(&mut s, (&reps[0], &[1]), (&reps[1], &[0]), false);
+    let far = put(&mut s, "EW-GEN-SW-1", (20, 60));
+    wired(&mut s, (&reps[1], &[1, 0]), (&far, &[0, 1]), true);
+    let motor = put(&mut s, "EW-GEN-MOT-1", (60, 60));
+    wired(&mut s, (&reps[0], &[0, 1]), (&motor, &[0, 1]), true);
+    let enclosure = json!({"location": "new", "new_location": "CAB1", "part": "EW-GEN-ENC-1", "new_page": true});
+    done(&mut s, "layout.enclosure_new", enclosure);
+    s
 }
 
 #[test]
