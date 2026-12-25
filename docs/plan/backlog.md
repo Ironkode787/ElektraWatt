@@ -215,6 +215,7 @@ mend.
 - FT-2801 `crates/*/texts/nl-NL` (review of the QElectroTech import): Dutch calls a connection's pin both "pen, pennen" and "pin, pinnen", now and then in one dialog. One word in every text.
 - FT-2870 `ew-derive, ew-checks` (rule for names in lists): On a list page and in the rework list, a device without a location reads like one in the heading's location with the same typed tag (both `-102F1`); the list's CSV and Excel file tell them apart. A row because only a location for the first one helps, and no check asks for it: a rule could, as EW-RDS-004 does for one full designation.
 - FT-2871 `ew-checks` (third review pass, names in lists): A finding about a connection point names its device without the location (EW-POT-009: `-102S3:13`), where a finding about a device prints it (`+FLD-102F1`): in Check project, the open items and the package's Contents, two devices of one typed tag with the same open point read alike. A row because the words of a connection point are shared by the findings of many rules.
+- FT-2873 `ew-ui` (third review pass, names in lists): The Actuator table at 1920×1080 keeps every value column and cuts its Function text column to one letter ("C…") once the valve and both sensors carry a location; the whole text is only in the tooltip. A table with more columns than its panel holds scrolls sideways or wraps its heads before a text column falls under a few letters.
 
 ## M6
 
