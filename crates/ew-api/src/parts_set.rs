@@ -16,6 +16,7 @@ use std::collections::BTreeMap;
 use ew_ids::Uuid;
 use ew_import_catalog::{Build, Built, MapError, Member, RowRefusal, RowStatus};
 use ew_interop_api::{CatalogSay, Datum, PartMember, Say};
+use ew_mltext::LangTag;
 use ew_schema::{Kind, LibCopy, LibDocument, Manufacturer, Part};
 use serde_json::{Map, Value};
 
@@ -703,7 +704,7 @@ impl Session {
                 other: Datum::from_file(column(&unit)),
             });
         }
-        let part = self.sectioned_item(&sheet).map_err(|e| {
+        let mut part = self.sectioned_item(&sheet).map_err(|e| {
             let m = match &e {
                 PartDraftError::Field(msg) => texts
                     .keys()
@@ -714,6 +715,17 @@ impl Session {
             };
             refused(&m, e)
         })?;
+        // The row's descriptions, a column per language.
+        let described: Vec<(Option<LangTag>, &str)> = texts
+            .iter()
+            .filter_map(|(m, t)| match m {
+                Member::Description(lang) => {
+                    Some((Some(lang.parse().expect("a map's language")), t.as_str()))
+                }
+                _ => None,
+            })
+            .collect();
+        part.description = self.described(&part.description, sheet.new, &described);
         let mut json = serde_json::to_value(&part).expect("a part has a JSON form");
         // A new cable a row gives no cores has none: the form's three cores are the window's start, not the row's.
         if cable
@@ -723,25 +735,6 @@ impl Session {
             && let Some(sections) = json.get_mut("sections").and_then(Value::as_object_mut)
         {
             sections.remove("cable_cores");
-        }
-        // A description per language, where it reads otherwise than the part's neutral one.
-        let langs: Vec<(&String, &String)> = texts
-            .iter()
-            .filter_map(|(m, t)| match m {
-                Member::Description(lang) => Some((lang, t)),
-                _ => None,
-            })
-            .collect();
-        let neutral = part.description.as_neutral().map(str::to_owned);
-        if !langs.is_empty() && !langs.iter().all(|(_, t)| neutral.as_deref() == Some(t.as_str())) {
-            let mut description = match json.get("description") {
-                Some(Value::Object(o)) => o.clone(),
-                _ => Map::new(),
-            };
-            for (lang, t) in langs {
-                description.insert(lang.clone(), Value::String(t.clone()));
-            }
-            json["description"] = Value::Object(description);
         }
         // Free properties, kept as text.
         let free: Vec<Value> = texts

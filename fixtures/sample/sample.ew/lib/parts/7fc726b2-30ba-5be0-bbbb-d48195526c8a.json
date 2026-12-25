@@ -3,8 +3,8 @@
   "id": "7fc726b2-30ba-5be0-bbbb-d48195526c8a",
   "library_id": "019b76da-aa6c-7000-8000-00000000026c",
   "item_id": "019b76da-aa6b-7000-8000-00000000026b",
-  "version": "0.1.1",
-  "sha256": "sha256:b8f6180dfb0aebfe76531c1831c06e9167777ebf634aa020e20e74ca94bb8d51",
+  "version": "0.1.0",
+  "sha256": "sha256:8adc344b26ff517eec1ce6fb46552c61506e97de5cafe81d933fce5d6b3587a3",
   "meta": {"key": "EX-VTM-8", "licence": "CC0-1.0", "sources": ["ew.original"]},
   "manufacturer": {
     "library": "019b76da-aa6c-7000-8000-00000000026c",
@@ -12,10 +12,7 @@
     "version_req": "^1"
   },
   "part_number": "EX-VTM-8",
-  "description": {
-    "en": "Valve terminal with PROFIBUS DP bus node, 4 to 8 valve positions, 2 outputs each",
-    "nl": "Ventieleiland met PROFIBUS DP-busknooppunt, 4 tot 8 ventielposities, elk 2 uitgangen"
-  },
+  "description": "Valve terminal with PROFIBUS DP bus node, 4 to 8 valve positions, 2 outputs each",
   "category": ["ValveTerminalNode", "Station", "Generic"],
   "tech_data": [{"key": "rated_voltage", "value": {"value": "24", "unit": "V"}}],
   "cp_pattern": [

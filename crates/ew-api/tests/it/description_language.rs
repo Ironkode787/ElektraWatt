@@ -110,3 +110,24 @@ fn without_a_project_the_windows_language_stands_in() {
     ]);
     assert_eq!(ew_derive::printed_text(&s.query(), &text), "Slang");
 }
+
+/// A copy that a part's Save corrects in place keeps every other language, but one that is still a starter part's own
+/// words: a copy saved before its description was typed (doc 07 §5.5).
+#[test]
+fn a_description_typed_takes_a_starters_words_out_of_a_saved_part() {
+    let mut s = crate::valve_count::project(2322);
+    let starter = (s.library_parts().into_iter())
+        .find(|c| c.item.part_number.as_str() == "EW-GEN-TUB-6")
+        .expect("the starter tube");
+    let mut words = serde_json::to_value(&starter.item.description).expect("JSON");
+    words["da"] = json!("Slange, dansk");
+    let copy = tube(&mut s, "TU-OLD", 3, words, "nl-NL");
+    let mut sheet = s.part_draft(copy).expect("its sheet");
+    s.set_draft_field(&mut sheet, "description", "Slang, blauw")
+        .expect("typed");
+    let edit = s.part_edit_command(&sheet).expect("saved");
+    let preview = s.preview(&edit).expect("previewed");
+    s.commit(preview).expect("committed");
+    let saved = json!({"da": "Slange, dansk", "nl": "Slang, blauw"});
+    assert!(held(&s, "TU-OLD").contains(&saved), "{:?}", held(&s, "TU-OLD"));
+}

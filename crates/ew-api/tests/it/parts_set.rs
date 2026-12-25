@@ -1185,3 +1185,76 @@ fn a_maker_my_parts_has_twice_is_one_again() {
     assert!(maker_of("FT-3").is_some());
     assert_eq!(maker_of("FT-3"), maker_of("FT-4"));
 }
+
+/// A new part's description is its row's words alone, in whichever language the row has a column for; the part its Like
+/// names gives its own only where the row says nothing (doc 07 §5.5). A row over a part of his writes the languages it
+/// names and leaves the others.
+#[test]
+fn a_row_with_like_takes_no_words_of_the_part_it_is_like() {
+    let tmp = ew_testdir::Tmp::new("parts-set-words-like");
+    let mut s = project(&tmp.0);
+    const LIKE: &str = "EW-GEN-CON-1";
+    let starter = (s.library_parts().into_iter())
+        .find(|c| c.item.part_number.as_str() == LIKE)
+        .expect("the starter contactor");
+    let read = |s: &Session, columns: &[&str], cells: &str| {
+        let table = format!("{}\n{cells}\n", columns.join(";"));
+        let input = ImportInput::new("t.csv", table.into_bytes()).expect("an input");
+        let map = ColumnMap::new(None, columns.iter().map(|c| (*c, *c))).expect("the map");
+        s.table_set(&input, &map).expect("the set")
+    };
+    let words = |set: &ew_api::parts_set::PartsSet| {
+        let part = set.rows[0]
+            .part
+            .as_ref()
+            .unwrap_or_else(|| panic!("{:#?}", set.rows));
+        part.description.clone()
+    };
+    let tag = |t: &str| t.parse::<ew_mltext::LangTag>().expect("a tag");
+    let who = ["manufacturer", "part_number", "like"];
+    let row = |more: &[&'static str], cells: &str| {
+        let columns: Vec<&str> = who.iter().copied().chain(more.iter().copied()).collect();
+        read(&s, &columns, &format!("Example;C-1;{LIKE}{cells}"))
+    };
+    for (columns, cells) in [
+        (vec!["description"], ";My contactor"),
+        (vec!["description.en"], ";My contactor"),
+        (vec!["description.nl"], ";My contactor"),
+    ] {
+        let said = words(&row(&columns, cells));
+        for lang in ["en-GB", "nl-NL"] {
+            assert_eq!(
+                said.text_in(Some(&tag(lang))),
+                "My contactor",
+                "{columns:?} in {lang}"
+            );
+        }
+    }
+    assert_eq!(words(&row(&[], "")), starter.item.description, "nothing said");
+    // His own part with both languages from a table: a row, and a sheet, write the language they name.
+    let both = row(
+        &["description.en", "description.nl"],
+        ";My contactor;Mijn schakelaar",
+    );
+    s.save_set(&both).expect("saved");
+    let columns = ["manufacturer", "part_number", "description.en"];
+    let one = read(&s, &columns, "Example;C-1;My contactor, 9 A");
+    let kept = serde_json::json!({"en": "My contactor, 9 A", "nl": "Mijn schakelaar"});
+    assert_eq!(serde_json::to_value(words(&one)).expect("JSON"), kept);
+    s.save_set(&one).expect("saved");
+    // Another like it on that part, a description typed: his words are the new part's one text.
+    let mine = (s.library_parts().into_iter())
+        .find(|c| c.item.part_number.as_str() == "C-1")
+        .expect("his part");
+    let sheet = s
+        .library_part_draft(mine.library_id.as_uuid(), mine.item_id.as_uuid())
+        .expect("its sheet");
+    let mut new = s.new_part_draft_copying(&sheet).expect("Another like it");
+    for (f, v) in [("part_number", "C-2"), ("description", "The small one")] {
+        s.set_draft_field(&mut new, f, v).expect(f);
+    }
+    assert_eq!(
+        s.sheet_part(&new).description,
+        ew_mltext::MlText::neutral("The small one")
+    );
+}

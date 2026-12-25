@@ -1168,12 +1168,6 @@
 {"action":"parts.field","params":{"field":"description","value":"Valve terminal with PROFIBUS DP bus node, 4 to 8 valve positions, 2 outputs each"}}
 {"action":"parts.save","params":{}}
 {"action":"parts.back","params":{}}
-{"action":"command.run","params":{"cmd":"project.settings.set","params":{"member":"languages","value":{"source":"nl-NL"}}}}
-{"action":"parts.open","params":{"part":"EX-VTM-8"}}
-{"action":"parts.field","params":{"field":"description","value":"Ventieleiland met PROFIBUS DP-busknooppunt, 4 tot 8 ventielposities, elk 2 uitgangen"}}
-{"action":"parts.save","params":{}}
-{"action":"parts.back","params":{}}
-{"action":"command.run","params":{"cmd":"project.settings.set","params":{"member":"languages","value":{"source":"en","date":"dd_mm_yyyy","decimal_separator":"point"}}}}
 {"action":"page.goto","params":{"folio":"201"}}
 {"action":"select.set","params":{"refs":["tag:-201K1"]}}
 {"action":"part.replace","params":{"target":"parts"}}

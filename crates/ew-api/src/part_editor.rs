@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ew_commands::commands::{EditPartCopy, FieldChange, classify_update};
 use ew_derive::{FunctionCps, Q};
 use ew_ids::{Id, Uuid};
-use ew_mltext::Ident;
+use ew_mltext::{Ident, LangTag, MlText};
 use ew_schema::{
     BusSection, BusSystem, Device, Kind, LibCopy, LibDocument, LibRef, MountKind, OrderUnit, Part,
     PartBusPort, PartKind, PortRole, TechVal, TechValue,
@@ -1665,14 +1665,9 @@ impl Session {
         p.type_designation = opt("type_designation");
         p.order_number = opt("order_number");
         p.gtin = opt("gtin");
-        // A description typed is written in the language the sheet shows it in, the others kept.
-        let description = draft.text("description").trim().to_owned();
-        let language = ew_derive::print_language(&self.query());
-        if description != p.description.text_in(language.as_ref()) {
-            match p.description.printed_tag(language.as_ref()).cloned() {
-                Some(tag) => p.description.set_lang(tag, &description),
-                None => p.description.set_neutral(&description),
-            }
+        let description = text("description");
+        if description != ew_derive::printed_text(&self.query(), &p.description) {
+            p.description = self.described(&p.description, draft.new, &[(None, &description)]);
         }
         p.kind = serde_json::from_value(Value::String(text("kind"))).expect("checked");
         // Written on an accessory part only; on another kind a value it had is kept, unread (doc 07 §2.5).
@@ -1743,6 +1738,43 @@ impl Session {
         p.tech_data = ew_schema::KeyedList::from_vec(tech)
             .map_err(|e| PartDraftError::Field(said("tech", crate::schema_error_text(&e))))?;
         Ok((p, docs))
+    }
+
+    /// The description `held` with the texts `written` for it, each in its language or, typed on a sheet, in none (doc 07
+    /// §5.5): the one way a part's description is written. On a `new` part they are all there is, whatever the part it was
+    /// made from says. On a saved part a text without a language is written over the one the sheet shows, and the other
+    /// languages stay, but for one that is still a starter part's own words, which the person never wrote. Nothing
+    /// written, or a held text without a language written again, gives `held`.
+    pub(crate) fn described(&self, held: &MlText, new: bool, written: &[(Option<LangTag>, &str)]) -> MlText {
+        if written.iter().all(|(_, text)| held.as_neutral() == Some(*text)) {
+            return held.clone();
+        }
+        let mut out = if new { MlText::new() } else { held.clone() };
+        let shown = ew_derive::print_language(&self.query());
+        let shown = (!new).then(|| held.printed_tag(shown.as_ref())).flatten();
+        let tags: Vec<Option<&LangTag>> = written.iter().map(|(l, _)| l.as_ref().or(shown)).collect();
+        for (tag, (_, text)) in tags.iter().zip(written) {
+            match tag {
+                Some(tag) => out.set_lang((*tag).clone(), text),
+                None => out.set_neutral(text),
+            }
+        }
+        let others: Vec<LangTag> = (out.languages())
+            .filter(|l| !tags.contains(&Some(*l)))
+            .cloned()
+            .collect();
+        if !others.is_empty() {
+            let starters = (self.libraries()).documents(crate::library::starter_parts_library(), Kind::Part);
+            for tag in others {
+                let words = out.get(&tag);
+                let a_starters = (starters.iter())
+                    .any(|d| matches!(d, LibDocument::Part(c) if c.item.description.get(&tag) == words));
+                if a_starters {
+                    out.remove_lang(&tag);
+                }
+            }
+        }
+        out
     }
 
     /// `part.edit_copy` of a draft of a part only in this project: its copy written in place.
