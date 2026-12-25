@@ -180,7 +180,7 @@ continuation through -X1031:1). Overview connections never take part.
   the minimum member CP ID, so the ID is stable under edits that do not touch the definitions or the members, and a
   second definition symbol does not change it (FR-CON-013). Nets and signals use the minimum member ID.
 - **Name:** the `PotentialDef.name`; else the name of the first source IP in page order; else a deterministic
-  fallback `<displayed tag>:<CP designation>` of the minimum member. All other IP names on the potential are aliases
+  fallback `(<displayed tag>:<CP designation>)` of the minimum member. All other IP names on the potential are aliases
   (D-24, FR-CON-012): 24VDC-1 has aliases 24VDC-AIR1…AIR4; signals take the first IP name inside them.
 - **Type:** the definition's type; else the `potential_role` of member CPs (PSU "+" → L+, "−" → M, a PE pin → PE);
   else the type propagated across a `PassThrough` pair from the upstream potential. Passing a pair with

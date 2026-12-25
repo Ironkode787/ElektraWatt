@@ -45,7 +45,7 @@ The project has one of two schemes, a drawing setting apart ([03](03-domain-mode
   specification codes them, circuit number included, and every wire of the potential prints that code; a number of
   one's own still prints in place of the code; two potentials of one name are one. *What it is not:* it does not make
   the codes nor the circuit number, which the model does not have; it gives no code to a potential named only by its
-  fallback `<tag>:<cp>` (the wire prints none: name the potential), to a protective earth (type PE or PEN: its colour
+  fallback `(<tag>:<cp>)` (the wire prints none: name the potential), to a protective earth (type PE or PEN: its colour
   names it) nor to a bond wire, which joins two potentials. The counters of §5.1 stay stored underneath and print
   again when the scheme is switched back.
 

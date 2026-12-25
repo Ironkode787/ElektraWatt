@@ -314,7 +314,7 @@ fn cp_pin_parts(q: &Q, cp: CpRef) -> Option<Pin> {
 
 /// The 1-based position of CP `idx` among the function's CPs of `designation` in index order, when the designation
 /// is shared by more than one CP (the label's `#n`); `None` when it is not shared.
-fn designation_nth(cps: &[crate::Cp], idx: u16, designation: &str) -> Option<u32> {
+pub(crate) fn designation_nth(cps: &[crate::Cp], idx: u16, designation: &str) -> Option<u32> {
     let mut same: Vec<u16> = cps
         .iter()
         .filter(|c| c.designation == designation)

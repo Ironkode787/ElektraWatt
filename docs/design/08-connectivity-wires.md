@@ -272,7 +272,7 @@ an undefined one.
 
      2a. the printed address (`I0.3`) of the PLC channel bound to one of its CPs, the first in natural order, where no
      interruption point names the potential: a signal reads by the address the program and the drawing share. With more
-     than one PLC configuration project the tag of the channel's module stands before it (`102A2:I0.3`), since two
+     than one PLC configuration project the tag of the channel's module stands before it (`102A2/I0.3`), since two
      controllers may both have an I0.3. A channel without an address names nothing, and neither does an input that only
      watches a supply: a potential whose own pins give it a supply's or an earth's type, or that a protective device is
      on, keeps the name of the steps below. This step names the potential in the lists, the window and the checks. What
@@ -293,10 +293,15 @@ an undefined one.
      direction, so a supply drawn at the page's left edge as a target with no source yet, or one
      coming in from elsewhere (Supply comes in here…), names its wires. Its own rule still reports it unpaired. An
      open end ([08](08-numbering-terminals-cables.md) §7.4) names nothing.
-  3. a fallback `<displayed tag>:<CP designation>` of the member CP that comes first in (page order, row, column),
+  3. a fallback `(<displayed tag without its leading aspect sign>:<CP designation>)`, for example `(X3:2:1)`, of the member CP that comes first in (page order, row, column),
      ties by that fallback text in natural order, then by CP ID (so two CPs of one anchor cell, such as a terminal's two sides, give the same name in every fresh copy of a project, whose IDs are random; blind replay, §6 item 3).
      A protective earth (type PE) whose first CP is an earth connection's, which has no tag, is `PE`, not that pin's
      designation (an imported earth point's `1`).
+
+  The names of steps 2b and 3 are computed from a connection point and never written as one: no sign before the tag, and
+  a supply before it or brackets round it (`computed_name`, the one place that words them). Two points never share a
+  computed name: tag and designation are joined by the colon, which no tag holds, and a designation that its function
+  prints more than once takes the `#n` of its label. A dot there would let `-F1` pin `1.2` and `-F1.1` pin `2` read alike.
 
   An external source interruption point counts as a source IP for step 2.
   A potential named only by step 3 may be **offered** a name, never given one: the window

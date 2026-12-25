@@ -489,7 +489,7 @@ fn coincident_cps_and_fallback_names_do_not_depend_on_new_ids() {
         .find(|v| v["action"] == "page.describe")
         .and_then(|v| v["describe"].as_str())
         .unwrap();
-    assert!(describe.contains("potential \"-X1991:1:1\""), "{describe}");
+    assert!(describe.contains("potential \"(X1991:1:1)\""), "{describe}");
     for (n, b) in runs.iter().enumerate().skip(1) {
         assert_eq!(a, b, "run {} prints other bytes than run 1", n + 1);
     }

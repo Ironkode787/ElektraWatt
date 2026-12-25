@@ -14,7 +14,7 @@
 //!   named by this step), `<tag>` f's displayed tag without its leading aspect sign and `<designation>` the
 //!   pair's downstream CP (`L/S51:2`); else (step 2c) the first interruption point of any other direction in page
 //!   order, non-external ones first (a target no source feeds, a supply coming in, still names the potential it
-//!   carries); else `<tag>:<designation>` of the first member CP in (page position, row,
+//!   carries); else `(<tag>:<designation>)` of the first member CP in (page position, row,
 //!   column) order, ties by that name in natural order and then by CP ID. The aliases are every other distinct IP name on the potential,
 //!   external points included, in natural order; points on a bond's `via` path (doc 03
 //!   §9.6) are named on the bond, not on the potential. A signal takes the first IP name inside it, in page
@@ -46,6 +46,7 @@ use ew_units::Dec3;
 
 use crate::flow::FlowBfs;
 use crate::ip::{IpFnInfo, IpInfoOf};
+use crate::joins::designation_nth;
 use crate::links::{BondPathsQ, FunctionLinksOf};
 use crate::memo_keys::PartKey;
 use crate::nets::{CpRef, NetId};
@@ -74,6 +75,25 @@ pub struct PotentialNames {
     pub ip_names: Vec<String>,
     /// The name of each signal of the potential (ID order): the first IP name inside it in page order.
     pub signals: Vec<(NetId, Option<String>)>,
+}
+
+/// The words of a name the program computes from the connection point `cp` (steps 2b and 3 of the module text): the
+/// point ([`cp_text`]) without its tag's sign, after the potential `root` it comes from (`24V/102S2:14`), else in
+/// brackets (`(X3:2:1)`), so that it is never read as the point itself. The colon joins tag and pin, for no tag holds
+/// one: with a sign that tags and pins hold themselves, two points could give one name. A pin that its function prints
+/// more than once takes the `#n` of its label ([`cp_label`](crate::joins::cp_label)).
+fn computed_name(q: &Q, root: Option<&str>, cp: CpRef) -> String {
+    let point = cp_text(q, cp);
+    let point = point.strip_prefix('-').unwrap_or(&point);
+    let cps = q.get::<FunctionCps>(cp.function);
+    let nth = (cps.iter().find(|c| c.idx == cp.idx))
+        .and_then(|c| designation_nth(&cps, c.idx, &c.designation))
+        .map(|n| format!("#{n}"))
+        .unwrap_or_default();
+    match root {
+        Some(root) => format!("{root}/{point}{nth}"),
+        None => format!("({point}{nth})"),
+    }
 }
 
 /// The name of an unknown potential.
@@ -199,7 +219,7 @@ impl Query for PotentialNameOf {
 
 /// Step 2a of doc 08 §3.5: the printed address (`I0.3`) of the PLC channel bound to a member CP, the first in natural
 /// order where several are; with more than one PLC configuration project, whose addresses may be alike, after the tag
-/// of the channel's module (`102A2:I0.3`). `None` where an interruption point names the potential, where no channel
+/// of the channel's module (`102A2/I0.3`). `None` where an interruption point names the potential, where no channel
 /// with an address is on it, and where it is a supply that an input only watches: its own pins give it a supply's or an
 /// earth's type, or a protective device is on it.
 fn channel_name(q: &Q, p: &Potential, ip_names: &[String]) -> Option<PotentialName> {
@@ -220,7 +240,7 @@ fn channel_name(q: &Q, p: &Potential, ip_names: &[String]) -> Option<PotentialNa
             Some((
                 tag.map_or_else(
                     || text.clone(),
-                    |t| format!("{}:{text}", t.strip_prefix('-').unwrap_or(&t)),
+                    |t| format!("{}/{text}", t.strip_prefix('-').unwrap_or(&t)),
                 ),
                 id,
             ))
@@ -238,7 +258,7 @@ fn channel_name(q: &Q, p: &Potential, ip_names: &[String]) -> Option<PotentialNa
     })
 }
 
-/// Step 2b of doc 08 §3.5: `<root>/<tag without aspect sign>:<designation>` of the pass-through
+/// Step 2b of doc 08 §3.5: `<root>/<tag without aspect sign>:<designation>` ([`computed_name`]) of the pass-through
 /// pair that enters `key` from upstream (its flow entry's `upstream`), the designation the pair's CP on this side.
 /// `<root>` is the name of the nearest upstream potential named by a definition or a source point; potentials
 /// named by this step, those a channel's address names among them, are walked through. `None` (step 3 applies) when the potential has no upstream, when the
@@ -265,10 +285,8 @@ fn supply_name(q: &Q, key: PotentialId) -> Option<PotentialName> {
             NameSource::Fallback(_) | NameSource::Channel(_) => return None,
         }
     };
-    let text = cp_text(q, CpRef::new(up.function, up.to_idx));
-    let text = text.strip_prefix('-').unwrap_or(&text);
     Some(PotentialName {
-        text: format!("{root}/{text}"),
+        text: computed_name(q, Some(&root), CpRef::new(up.function, up.to_idx)),
         source: NameSource::Supply { via: up.function },
     })
 }
@@ -344,7 +362,7 @@ pub fn cp_text(q: &Q, cp: CpRef) -> String {
     format!("{tag}:{designation}")
 }
 
-/// The fallback name `<tag>:<designation>` of the first member CP (not an IP) in (page position, row, column) order
+/// The fallback name `(<tag without aspect sign>:<designation>)` ([`computed_name`]) of the first member CP (not an IP) in (page position, row, column) order
 /// of its function's first representation; ties go to the name in natural order (then bytes) and only then to the CP
 /// ID, so two CPs of one anchor cell (a terminal's two sides) name the potential alike in every fresh copy of a
 /// project (an ID of a new project is random).
@@ -384,7 +402,7 @@ fn fallback_name(q: &Q, p: &Potential) -> PotentialName {
             },
         )
         .into_iter()
-        .map(|cp| (cp_text(q, cp), cp))
+        .map(|cp| (computed_name(q, None, cp), cp))
         .min_by(|(ta, a), (tb, b)| {
             natural_cmp(ta, tb)
                 .then_with(|| ta.cmp(tb))

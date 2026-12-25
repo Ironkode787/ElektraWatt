@@ -291,6 +291,8 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
         .collect();
     dispatch(&mut h, "select.set", json!({ "ids": row }));
     checked.insert(check_form(&mut h, "terminals.spacing", json!({})));
+    dispatch(&mut h, "select.set", json!({ "ids": row }));
+    checked.insert(check_form(&mut h, "terminal.to_strip", json!({})));
     dispatch(&mut h, "select.set", json!({ "ids": [] }));
     // Add accessory… in the strip editor on -X1021 (its cursor on the first row).
     dispatch(&mut h, "strip.edit", json!({ "strip": "-X1021" }));
