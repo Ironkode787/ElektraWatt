@@ -412,7 +412,11 @@ rule-ew-core-076 = { $owner ->
     } { $place ->
         [off-grid] on folio { $page }
        *[cell] at { $cell }
-    }. Move the text or the symbol.
+    }. { $owner ->
+        [wire] Move the symbol or the wire.
+        [mark] Move the symbol or the wire.
+       *[text] Move the text or the symbol.
+    }
     .title = Text on a symbol
     .hint = Drag the text to a free place, or move the symbol it lies on. A wire's number and a cable's texts cannot be dragged: move the symbol or the wire.
 

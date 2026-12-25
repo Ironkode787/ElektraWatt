@@ -413,7 +413,11 @@ rule-ew-core-076 = { $owner ->
     } { $place ->
         [off-grid] op folio { $page }
        *[cell] in { $cell }
-    }. Verplaats de tekst of het symbool.
+    }. { $owner ->
+        [wire] Verplaats het symbool of de draad.
+        [mark] Verplaats het symbool of de draad.
+       *[text] Verplaats de tekst of het symbool.
+    }
     .title = Tekst op een symbool
     .hint = Sleep de tekst naar een vrije plek, of verplaats het symbool waar hij op staat. Het nummer van een draad en de teksten van een kabel kunt u niet slepen: verplaats het symbool of de draad.
 

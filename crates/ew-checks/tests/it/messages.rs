@@ -320,6 +320,46 @@ fn built(rule: &str, discriminator: &str, args: &[(&'static str, TextArg)]) -> e
     f
 }
 
+/// EW-CORE-076 asks for a move that the window has: a wire's number and a cable's mark cannot be dragged.
+#[test]
+fn ew_core_076_asks_to_move_what_can_be_moved() {
+    for (owner, en, nl) in [
+        (
+            "symbol",
+            "Move the text or the symbol.",
+            "Verplaats de tekst of het symbool.",
+        ),
+        (
+            "wire",
+            "Move the symbol or the wire.",
+            "Verplaats het symbool of de draad.",
+        ),
+        (
+            "mark",
+            "Move the symbol or the wire.",
+            "Verplaats het symbool of de draad.",
+        ),
+    ] {
+        let f = built(
+            "EW-CORE-076",
+            "",
+            &[
+                ("owner", owner.into()),
+                ("text", "101.1".into()),
+                ("device", "-101W1".into()),
+                ("symbol", "device".into()),
+                ("part", "-101K1".into()),
+                ("place", "cell".into()),
+                ("cell", "C4".into()),
+                ("page", "101".into()),
+            ],
+        );
+        assert!(f.message().ends_with(en), "{owner}: {}", f.message());
+        let dutch = render(&f, "nl-NL");
+        assert!(dutch.ends_with(nl), "{owner}: {dutch}");
+    }
+}
+
 /// EW-TERM-002's prevent finding carries its pattern's arguments, so nl-NL words it with each remedy.
 #[test]
 fn nl_nl_words_ew_term_002_s_prevent_finding() {
