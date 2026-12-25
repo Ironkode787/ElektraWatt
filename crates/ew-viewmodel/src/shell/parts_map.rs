@@ -107,7 +107,8 @@ impl PartsMap {
             .collect();
         let start = typed.trim().to_lowercase();
         if !start.is_empty() {
-            let begins = |m: &str| (Self::plain_words(m).iter()).any(|w| w.to_lowercase().starts_with(&start));
+            let begins =
+                |m: &str| (Self::plain_words(m).iter()).any(|w| w.to_lowercase().starts_with(&start));
             found.sort_by_key(|(m, _)| !begins(m));
         }
         found

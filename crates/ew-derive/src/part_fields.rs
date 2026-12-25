@@ -1383,7 +1383,11 @@ mod tests {
             (asked, shown)
         };
         assert_eq!(sizes(Some("ts35x7_5")), (SIZES.to_vec(), true));
-        assert_eq!(sizes(None), (SIZES.to_vec(), true), "nobody has said how it mounts");
+        assert_eq!(
+            sizes(None),
+            (SIZES.to_vec(), true),
+            "nobody has said how it mounts"
+        );
         assert_eq!(sizes(Some("none")), (vec![], true));
         // A contact block takes no place of its own; the closed door has to clear it behind its operator.
         assert_eq!(sizes(Some("on_parent")), (vec!["mech.depth"], true));
