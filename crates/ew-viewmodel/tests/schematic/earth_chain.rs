@@ -47,7 +47,10 @@ fn an_earth_over_a_devices_clamp_is_a_finding() {
     let said = found(&tmp, &mut s, "EW-POT-026");
     let terminal = first.split('/').next().expect("a terminal");
     assert!(
-        said.len() == 1 && [screw.as_str(), &two, terminal].iter().all(|x| said[0].contains(x)),
+        said.len() == 1
+            && [screw.as_str(), &two, terminal]
+                .iter()
+                .all(|x| said[0].contains(x)),
         "{terminal}: {said:?}"
     );
     done(&mut s, "edit.undo", json!({}));
@@ -97,7 +100,11 @@ fn a_junction_of_an_earth_leads_through_no_device() {
         done(&mut s, "canvas.activate", json!({}));
         done(&mut s, "tool.select", json!({}));
         assert_eq!(tables(&s).junctions.len(), 1, "a junction");
-        assert_eq!(found(&tmp, &mut s, "EW-POT-026"), Vec::<String>::new(), "{to_terminal}");
+        assert_eq!(
+            found(&tmp, &mut s, "EW-POT-026"),
+            Vec::<String>::new(),
+            "{to_terminal}"
+        );
         s.shutdown();
         std::fs::remove_dir_all(tmp.0.join("new.ew")).expect("the project goes");
     }

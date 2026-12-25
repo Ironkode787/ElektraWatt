@@ -28,7 +28,11 @@ fn a_strip_beside_the_arrows_of_a_supply_meets_each_of_them() {
         }
         let at = grid_point(&s, (20, 20));
         assert_eq!(float(&mut s, json!({"system": "supply_dc"}), at), Outcome::Done);
-        done(&mut s, "tool.place_terminal", json!({"strip": "new", "count": "2"}));
+        done(
+            &mut s,
+            "tool.place_terminal",
+            json!({"strip": "new", "count": "2"}),
+        );
         done(&mut s, "tool.rotate_cw", json!({}));
         let pin = |s: &_, i: usize| {
             let rep = marks(s)[i].0.id;
@@ -43,8 +47,13 @@ fn a_strip_beside_the_arrows_of_a_supply_meets_each_of_them() {
         let joined = marks(&s);
         assert_eq!(joined.len(), 2);
         for (mark, wire) in joined {
-            let line = wire.unwrap_or_else(|| panic!("{spacing:?}: no wire at {:?}", mark.ip)).polyline;
-            assert!(line.iter().all(|p| p.1 == line[0].1), "{spacing:?}: straight: {line:?}");
+            let line = wire
+                .unwrap_or_else(|| panic!("{spacing:?}: no wire at {:?}", mark.ip))
+                .polyline;
+            assert!(
+                line.iter().all(|p| p.1 == line[0].1),
+                "{spacing:?}: straight: {line:?}"
+            );
         }
         s.shutdown();
     }

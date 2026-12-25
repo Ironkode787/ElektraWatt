@@ -10,6 +10,9 @@ use crate::rules::system::{counted, named, one_or_many};
 /// How many wires the finding names; the rest are counted.
 const SHOWN_WIRES: usize = 6;
 
+/// A wire's name with the wire.
+type NamedWire = (String, Id<Connection>);
+
 /// EW-POT-025 "Wires before the first protection" (doc 08 §4.2): safety, o r, warning, project.
 pub const UNPROTECTED_INFEED: RuleMeta = RuleMeta {
     id: "EW-POT-025",
@@ -40,7 +43,7 @@ impl Rule for UnprotectedInfeed {
         if *scope != Scope::Project {
             return Vec::new();
         }
-        let mut supplies: BTreeMap<(String, bool), BTreeSet<(String, Id<Connection>)>> = BTreeMap::new();
+        let mut supplies: BTreeMap<(String, bool), BTreeSet<NamedWire>> = BTreeMap::new();
         for p in q.get::<PotentialPartition>(()).potentials() {
             let keys: BTreeSet<(String, bool)> = ew_derive::unprotected_from(q, p.id)
                 .into_iter()
@@ -49,7 +52,7 @@ impl Rule for UnprotectedInfeed {
             if keys.is_empty() {
                 continue;
             }
-            let wires: Vec<(String, Id<Connection>)> = (owned_wires(q, p.id).iter())
+            let wires: Vec<NamedWire> = (owned_wires(q, p.id).iter())
                 .map(|(w, _)| (wire_text(q, w), w.id))
                 .collect();
             for key in keys {
@@ -60,7 +63,7 @@ impl Rule for UnprotectedInfeed {
             .into_iter()
             .filter(|(_, wires)| !wires.is_empty())
             .map(|((origin, of_project), wires)| {
-                let mut wires: Vec<(String, Id<Connection>)> = wires.into_iter().collect();
+                let mut wires: Vec<NamedWire> = wires.into_iter().collect();
                 wires.sort_by(|a, b| natural_cmp(&a.0, &b.0).then_with(|| a.cmp(b)));
                 let more = wires.len().saturating_sub(SHOWN_WIRES);
                 let shown = wires.iter().take(SHOWN_WIRES).map(|(n, _)| n.clone());

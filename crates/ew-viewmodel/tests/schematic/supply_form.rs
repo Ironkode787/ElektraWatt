@@ -64,7 +64,11 @@ fn strip_tagged(
 
 /// The next row of terminals, and with it the arrows of a supply, `steps` grid steps apart.
 pub(crate) fn spaced(s: &mut ShellModel, steps: &str) {
-    done(s, "tool.place_terminal", json!({"strip": "new", "spacing": steps}));
+    done(
+        s,
+        "tool.place_terminal",
+        json!({"strip": "new", "spacing": steps}),
+    );
     done(s, "tool.select", json!({}));
 }
 
