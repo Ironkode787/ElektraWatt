@@ -1078,6 +1078,7 @@ via-no-supply = no supply
 via-colour-untyped = no type
 via-colour-no-row = built-in default: the colour profile has no row for its potential's type
 protected-by-supply = { $p0 }, { $p1 } A
+protected-by-unrated = { $p0 }, no rated current
 via-no-protection = no protective device upstream sizes it
 via-frozen = frozen
 via-frozen-sign-hidden = frozen (sign hidden)

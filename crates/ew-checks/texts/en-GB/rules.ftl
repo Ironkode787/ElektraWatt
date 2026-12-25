@@ -1447,38 +1447,50 @@ rule-ew-pot-024 = Cable { $cable } has { $count ->
     .title = Cable cores below their protection
     .hint = Choose another part for the cable, or write a larger size in Cable… where it has none; or put a device of a lower rating before it.
 
-rule-ew-pot-025 = { $count ->
-        [one] Wire { $wires } takes its
-       *[many] Wires { $wires }{ $more ->
+rule-ew-pot-025 = { $protection ->
+        [unrated] { $origin } has no rated current: { $count ->
+            [one] wire { $wires } behind it is
+           *[many] wires { $wires }{ $more ->
+                [none] {""}
+               *[other] {" "}and { $more } more
+            } behind it are
+        } not sized by it. { $form ->
+            [bare] Choose a part for { $origin } that states its Rated current.
+           *[device] Type the Rated current of { $origin } at its part in Parts, or in its Properties.
+        }
+       *[supply] { $count ->
+            [one] Wire { $wires } takes its
+           *[many] Wires { $wires }{ $more ->
+                [none] {""}
+               *[other] {" "}and { $more } more
+            } take their
+        } current from the supply{ $supply ->
             [none] {""}
-           *[other] {" "}and { $more } more
-        } take their
-    } current from the supply{ $supply ->
-        [none] {""}
-       *[named] {" "}{ $origin }
-    } before any protective device, and nothing says what protects that supply, so { $count ->
-        [one] its
-       *[many] their
-    } size does not answer to it. { $form ->
-        [project] Type the rated current of the protection before the supply point under Upstream rating in Project properties, or draw a protective device before { $count ->
-            [one] it
-           *[many] them
-        }.
-        [device] Type the Output current of { $origin }, in its Properties or in Parts, or draw a protective device before { $count ->
-            [one] it
-           *[many] them
-        }.
-        [bare] Choose a part for { $origin } that states its Output current, or draw a protective device before { $count ->
-            [one] it
-           *[many] them
-        }.
-       *[other] Draw the protective device that stands before { $count ->
-            [one] it
-           *[many] them
-        }.
+           *[named] {" "}{ $origin }
+        } before any protective device, and nothing says what protects that supply, so { $count ->
+            [one] its
+           *[many] their
+        } size does not answer to it. { $form ->
+            [project] Type the rated current of the protection before the supply point under Upstream rating in Project properties, or draw a protective device before { $count ->
+                [one] it
+               *[many] them
+            }.
+            [device] Type the Output current of { $origin }, in its Properties or in Parts, or draw a protective device before { $count ->
+                [one] it
+               *[many] them
+            }.
+            [bare] Choose a part for { $origin } that states its Output current, or draw a protective device before { $count ->
+                [one] it
+               *[many] them
+            }.
+           *[other] Draw the protective device that stands before { $count ->
+                [one] it
+               *[many] them
+            }.
+        }
     }
-    .title = Wires before the first protection
-    .hint = Type what protects the supply: for the project's supply the Upstream rating in Project properties, for a power supply, a battery or a transformer its Output current; or draw the protective device that stands before these wires.
+    .title = Wires whose protection is not known
+    .hint = Type what protects the supply: for the project's supply the Upstream rating in Project properties, for a power supply, a battery or a transformer its Output current; or draw the protective device that stands before these wires. For a protective device, enter its Rated current at its part in Parts.
 
 rule-ew-pot-026 = Clamp { $clamp } carries the protective earth on to { $lost }{ $more ->
         [none] {""}
@@ -1791,6 +1803,7 @@ fix-junction-sequence = Junction sequence…
 fix-say-supply = Say what comes in…
 fix-open-project-supply = Open Project properties
 fix-type-output-current = Type the output current…
+fix-type-rated-current = Type the rated current…
 fix-edit-stock = Edit stock…
 fix-add-generic-stock = Add the generic stock
 fix-make-cable = Make a cable of them…

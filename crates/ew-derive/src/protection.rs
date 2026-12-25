@@ -112,6 +112,8 @@ pub struct Protected {
     pub rating: Option<Protection>,
     /// The supplies that reach them before any protective device, each with the current it states of its protection.
     pub supplies: Vec<(Supply, Option<Dec3>)>,
+    /// The protective devices they stand behind, directly or over a box, that state no rated current.
+    pub unrated: Vec<Id<Device>>,
 }
 
 impl Protected {
@@ -159,6 +161,7 @@ pub fn protected(q: &Q, p: PotentialId) -> Protected {
             by: d.map(Protector::Device),
             rating: d.and_then(|d| rated(d, Reach::Behind)),
             supplies: Vec::new(),
+            unrated: d.filter(|d| rated_current(q, *d).is_none()).into_iter().collect(),
         };
     }
     let mut out = Protected::default();
@@ -182,6 +185,10 @@ pub fn protected(q: &Q, p: PotentialId) -> Protected {
     }
     out.supplies.sort();
     out.supplies.dedup();
+    let silent: BTreeSet<_> = (devices.iter().map(|(_, d)| *d))
+        .filter(|d| rated_current(q, *d).is_none())
+        .collect();
+    out.unrated = silent.into_iter().collect();
     let known = devices.iter().filter_map(|(_, d)| rated(*d, Reach::Through));
     out.rating = known.chain(out.stated(Reach::Through)).max();
     let first = || devices.iter().min_by_key(|(f, _)| (first_drawn_at(q, *f), *f));

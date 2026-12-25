@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! EW-POT-025 (doc 08 §4.2.1): the wires a supply reaches before any protective device, where nothing states what
-//! protects that supply.
+//! protects that supply, and those behind a protective device that states no rated current.
 
 use super::*;
 use crate::rules::system::{counted, named, one_or_many};
@@ -14,7 +14,7 @@ const SHOWN_WIRES: usize = 6;
 /// A wire's name with the wire.
 type NamedWire = (String, Id<Connection>);
 
-/// EW-POT-025 "Wires before the first protection" (doc 08 §4.2.1): safety, o r, warning, project.
+/// EW-POT-025 "Wires whose protection is not known" (doc 08 §4.2.1): safety, o r, warning, project.
 pub const UNPROTECTED_INFEED: RuleMeta = RuleMeta {
     id: "EW-POT-025",
     message: key!("rule-ew-pot-025"),
@@ -32,11 +32,12 @@ pub const UNPROTECTED_INFEED: RuleMeta = RuleMeta {
 /// whose inside is not known too, while nothing states the protection of that supply ([`ew_derive::Protected::open`]):
 /// their size does not answer to it. One finding per supply (the infeeds that come from one place, or a device that gives a
 /// voltage), its targets the wires, which it names. It asks for that protection at the one place where that supply states
-/// it.
+/// it. One finding likewise per protective device before such wires that states no rated current
+/// ([`ew_derive::Protected::unrated`]).
 #[derive(Clone, Copy, Debug)]
 pub struct UnprotectedInfeed;
 
-/// Where the supply of a finding states its protection.
+/// Where the protection of a finding's wires is stated.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 enum Stated {
     /// In Project properties.
@@ -45,6 +46,30 @@ enum Stated {
     Drawing(String),
     /// At the device that gives the voltage.
     Device(Id<Device>),
+    /// At the protective device: its rated current.
+    Protection(Id<Device>),
+}
+
+/// The form, the discriminator and the fix of a finding whose device `d` states the current that is asked for: its row
+/// `row` in Properties, named by `label`, or the dialog that gives it a part.
+fn at_device(
+    q: &Q,
+    d: Id<Device>,
+    role: &str,
+    label: ew_l10n::Text,
+    row: &str,
+) -> (&'static str, String, Option<QuickFix>) {
+    let (form, label, row) = if ew_derive::main_part(q, d).is_some() {
+        ("device", label, row)
+    } else {
+        ("bare", text!("fix-choose-part"), "device/parts")
+    };
+    let fix = QuickFix {
+        label,
+        command: "props.edit".to_owned(),
+        params: serde_json::json!({ "record": d.to_string(), "row": row }),
+    };
+    (form, format!("{role}:{d}"), Some(fix))
 }
 
 impl Rule for UnprotectedInfeed {
@@ -59,19 +84,27 @@ impl Rule for UnprotectedInfeed {
         let mut supplies: BTreeMap<Stated, (String, BTreeSet<NamedWire>)> = BTreeMap::new();
         for p in q.get::<PotentialPartition>(()).potentials() {
             let protected = ew_derive::protected(q, p.id);
-            if protected.open().next().is_none() || !ew_derive::takes_current(q, p.id) {
+            let unrated =
+                (protected.unrated.iter()).map(|d| (ew_derive::short_tag(q, *d), Stated::Protection(*d)));
+            let stated: Vec<(String, Stated)> = (protected.open())
+                .map(|supply| {
+                    let place = supply.place(q);
+                    let at = match supply {
+                        WireSupply::Project => Stated::Project,
+                        WireSupply::Mark(_) => Stated::Drawing(place.clone()),
+                        WireSupply::Device(d) => Stated::Device(d),
+                    };
+                    (place, at)
+                })
+                .chain(unrated)
+                .collect();
+            if stated.is_empty() || !ew_derive::takes_current(q, p.id) {
                 continue;
             }
             let wires: Vec<NamedWire> = (owned_wires(q, p.id).iter())
                 .map(|(w, _)| (wire_text(q, w), w.id))
                 .collect();
-            for supply in protected.open() {
-                let place = supply.place(q);
-                let at = match supply {
-                    WireSupply::Project => Stated::Project,
-                    WireSupply::Mark(_) => Stated::Drawing(place.clone()),
-                    WireSupply::Device(d) => Stated::Device(d),
-                };
+            for (place, at) in stated {
                 let of = supplies.entry(at).or_insert_with(|| (place, BTreeSet::new()));
                 of.1.extend(wires.iter().cloned());
             }
@@ -94,24 +127,24 @@ impl Rule for UnprotectedInfeed {
                         ("project", format!("project:{place}"), Some(fix))
                     }
                     Stated::Drawing(_) => ("other", format!("other:{place}"), None),
-                    Stated::Device(d) => {
-                        // Its Output current in Properties, or the dialog that gives it a part.
-                        let (form, label, row) = if ew_derive::main_part(q, *d).is_some() {
-                            (
-                                "device",
-                                text!("fix-type-output-current"),
-                                "device/derived.tech.output_current",
-                            )
-                        } else {
-                            ("bare", text!("fix-choose-part"), "device/parts")
-                        };
-                        let fix = QuickFix {
-                            label,
-                            command: "props.edit".to_owned(),
-                            params: serde_json::json!({ "record": d.to_string(), "row": row }),
-                        };
-                        (form, format!("device:{d}"), Some(fix))
-                    }
+                    Stated::Device(d) => at_device(
+                        q,
+                        *d,
+                        "device",
+                        text!("fix-type-output-current"),
+                        "device/derived.tech.output_current",
+                    ),
+                    Stated::Protection(d) => at_device(
+                        q,
+                        *d,
+                        "protection",
+                        text!("fix-type-rated-current"),
+                        "device/derived.tech.rated_current",
+                    ),
+                };
+                let protection = match at {
+                    Stated::Protection(_) => "unrated",
+                    _ => "supply",
                 };
                 let finding = Finding::new(
                     &UNPROTECTED_INFEED,
@@ -119,6 +152,7 @@ impl Rule for UnprotectedInfeed {
                     discriminator,
                     place.clone(),
                 )
+                .arg("protection", protection)
                 .arg("supply", if place.is_empty() { "none" } else { "named" })
                 .arg("origin", place)
                 .arg("wires", named(shown, more))

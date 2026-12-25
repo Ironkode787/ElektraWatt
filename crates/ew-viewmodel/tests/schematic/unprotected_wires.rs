@@ -363,3 +363,71 @@ fn a_power_supply_that_states_its_output_current_protects_its_wires() {
     );
     s.shutdown();
 }
+
+/// A breaker of one's own whose part states no rated current, behind a supply that states its own: the check names it with
+/// the wires behind it, behind a box too, and Protected by says it beside the tag; the fix opens its Rated current. Typed
+/// at the part the wires take their size from it and the finding goes.
+#[test]
+fn a_breaker_without_a_rated_current_is_named_until_it_has_one() {
+    let tmp = Tmp::new("silent-breaker");
+    let mut s = project(&tmp);
+    own_open(&mut s, "EW-GEN-MCB-1", "SILENT");
+    field(&mut s, "tech:rated_current", "");
+    save(&mut s);
+    own_box(&mut s, "FILTER", &[("1", ""), ("2", "")]);
+    back_to_the_page(&mut s);
+    let supply = place(&mut s, "EW-GEN-PSU-1", (30, 12));
+    let breaker = place(&mut s, "SILENT", (14, 32));
+    let filter = place(&mut s, "FILTER", (14, 46));
+    let lamp = place(&mut s, "EW-GEN-LMP-1", (30, 46));
+    let pins = [
+        format!("{breaker}:1"),
+        format!("{breaker}:2"),
+        format!("{filter}:2"),
+    ];
+    wire(&mut s, &[&format!("{supply}:+1"), &pins[0]]);
+    wire(&mut s, &[&pins[1], &format!("{filter}:1")]);
+    wire(&mut s, &[&pins[2], &format!("{lamp}:X1")]);
+    let [before, behind, through] = pins.clone().map(|pin| number(&mut s, &pin));
+    let thin = size(&mut s, &pins[1]).0;
+
+    let said = found(&tmp, &mut s, "EW-POT-025");
+    assert!(
+        said.len() == 1
+            && said[0].starts_with(&format!("{breaker} has no rated current"))
+            && [&behind, &through].iter().all(|n| said[0].contains(*n))
+            && !said[0].contains(&before)
+            && said[0].contains("in Parts"),
+        "{said:?}"
+    );
+    let by = |s: &mut ShellModel| {
+        done(s, "potential.show", json!({"at": pins[1]}));
+        shown(s, "potential_def/derived.protected_by")
+    };
+    assert_eq!(by(&mut s), format!("{breaker}, no rated current"));
+
+    let finding = {
+        let session = crate::supply_form::saved(&tmp, &mut s);
+        let report = session.check(session.online_scheme(), ew_api::checks::CheckMode::Online);
+        let open = (report.findings.iter()).find(|f| f.is_open() && f.rule == "EW-POT-025");
+        open.expect("the finding").fingerprint.to_string()
+    };
+    done(&mut s, "messages.fix", json!({ "finding": finding }));
+    assert_eq!(
+        s.property_grid().edit().map(|e| e.row.as_str()),
+        Some("device/derived.tech.rated_current")
+    );
+    done(&mut s, "ui.dismiss", json!({}));
+
+    done(&mut s, "parts.open", json!({"part": "SILENT"}));
+    field(&mut s, "tech:rated_current", "63 A");
+    save(&mut s);
+    back_to_the_page(&mut s);
+    assert_ne!(thin, "25 mm²");
+    for pin in &pins[1..] {
+        assert_eq!(size(&mut s, pin).0, "25 mm²", "{pin}");
+    }
+    assert_eq!(by(&mut s), breaker);
+    assert_eq!(found(&tmp, &mut s, "EW-POT-025"), Vec::<String>::new());
+    s.shutdown();
+}

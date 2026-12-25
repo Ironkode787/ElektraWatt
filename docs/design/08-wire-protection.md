@@ -18,6 +18,7 @@ struct Protected {
     by: Option<Protector>,          // what protects it, its rating stated or not
     rating: Option<Protection>,     // the largest rating that is known: what the size reads
     supplies: Vec<(Supply, Option<Dec3>)>, // those that reach it before any protective device, with what each states
+    unrated: Vec<Id<Device>>,       // the protective devices it stands behind that state no rated current
 }
 enum Protector { Device(Id<Device>), Supply(Supply) }
 enum Supply { Project, Mark(Id<Function>), Device(Id<Device>) }
@@ -26,7 +27,8 @@ enum Supply { Project, Mark(Id<Function>), Device(Id<Device>) }
 A supply that states nothing is *open*. A box with a known and an open feeder has a rating and an open supply.
 
 1. *A protective device before it*, with no box between: that device alone, as the flow's `protected_by` says it. One
-   that states no rated current is still what protects the wire (`by`), without a rating.
+   that states no rated current is still what protects the wire (`by`), without a rating: nothing looks further
+   upstream for another.
 2. *A box* is a device whose inside is not known: a function that passes nothing through, gives nothing and protects
    nothing (a filter, a drive). A wire on it that no supply reaches by itself takes the largest rating among **all** its
    feeders, at any depth, through two boxes too. A feeder whose rating is not known neither raises nor lowers it. The
@@ -73,6 +75,12 @@ place of the table above, and its fix opens that place: Project properties, or t
 without a part, the choice of a part. For a mark it has no fix. The lists print the size such a wire has and flag
 nothing in the row.
 
+**A protective device without a rated current gets the same word.** EW-POT-025 names it too, one finding per device, with
+every wire of a mains or control circuit behind it, also behind a box that has a known feeder beside it: "-F1 has no
+rated current: wires 3 and 4 behind it are not sized by it." It asks for the Rated current at the device's part in Parts;
+its fix opens that row in the device's Properties, or the choice of a part for a device without one. Protected by in
+Properties says "-F1, no rated current".
+
 | Place that asks or answers today | Becomes |
 |---|---|
 | `protection`, `protector`, `supply_protection`, `unprotected_from`, `OpenInfeed` | gone: members of `Protected` |
@@ -88,7 +96,7 @@ nothing in the row.
 | `raised_ratings` | walks the wires where `by` is none and a supply is open |
 | Protected by in Properties, `prop_via` and its link | `by`; a supply that is a device links to its Parts row, as a breaker does |
 | `protected_by_device_id`, `protected_by_cp` in the SQL views | both from `by`: a protective device and, where it stands directly before the potential, its pin; empty for a supply |
-| EW-POT-025 | the open ones of `supplies`; a third form for a device |
+| EW-POT-025 | the open ones of `supplies`, with a third form for a device; and `unrated`, with words of their own |
 
 | What a person does | The window says |
 |---|---|
@@ -97,14 +105,16 @@ nothing in the row.
 | Draws only a 24 V DC supply and types 63 A as Upstream rating | the settings hold 24 V DC; the wires to the first breaker become 25 mm² and the finding goes |
 | Draws a battery of his own before a 63 A breaker | EW-POT-025: the wires from -G1 answer to no rating, type its Output current. With 63 A typed they become 25 mm² |
 | Draws a power supply whose part states 5 A | nothing; Protected by says the supply -G2, 5 A, and the wires keep 0.75 mm² |
+| Draws a breaker of his own whose part states no rated current | EW-POT-025: -F1 has no rated current, type it in Parts; Protected by says "-F1, no rated current". With 63 A typed the wires behind it become 25 mm² |
 | Draws a second supply on a page of its own | a finding of its own, which asks for a protective device; the Upstream rating does not answer it |
 
 **An older project** is not rewritten on opening. Derived sizes follow the rule at once: wires behind a box can become
 thicker, and so can wires from a power supply that states more than they carry; a size set by hand and a cable keep
 theirs and are held against the rating (EW-POT-022, EW-POT-024). A DC project whose settings were written as 230 V AC
 has its Upstream rating counted; its title block prints the settings until a person corrects them. EW-POT-025 can be
-new for a supply, and for a device that gives a voltage without a stated Output current.
+new for a supply, for a device that gives a voltage without a stated Output current, and for a protective device without
+a rated current.
 
-**Left out:** a check beside EW-POT-025, for a protective device without a rated current too; a column or a mark in the
-lists; an output current for each pin; the sum of feeders; selectivity. A control output of a box, drawn as neither
-Signal nor a pin that gives, takes the largest feeder too: thicker than it needs, never thinner.
+**Left out:** a column or a mark in the lists; an output current for each pin; the sum of feeders; selectivity. A control
+output of a box, drawn as neither Signal nor a pin that gives, takes the largest feeder too: thicker than it needs, never
+thinner.

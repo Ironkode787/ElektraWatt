@@ -288,7 +288,8 @@ pub(super) fn potential_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<B
     out
 }
 
-/// Protected by (doc 08 §4.2.1): the protective device, or the supply that states its own protection, with that.
+/// Protected by (doc 08 §4.2.1): the protective device, with a word where it states no rated current, or the supply that
+/// states its own protection, with that.
 fn protected_row(q: &Q, cx: &SheetCx<'_>, potentials: &[PotentialId]) -> Built {
     let by: Vec<Option<crate::Text>> = (potentials.iter())
         .map(|p| {
@@ -298,6 +299,7 @@ fn protected_row(q: &Q, cx: &SheetCx<'_>, potentials: &[PotentialId]) -> Built {
                 (ew_derive::Protector::Supply(_), Some(r)) => {
                     text!("protected-by-supply", by.words(q), r.current.to_string())
                 }
+                (ew_derive::Protector::Device(_), None) => text!("protected-by-unrated", by.words(q)),
                 _ => crate::Text::bare(by.words(q).english()),
             })
         })

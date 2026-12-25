@@ -1424,26 +1424,38 @@ rule-ew-pot-024 = Kabel { $cable } heeft { $count ->
     .title = Kabeladers kleiner dan de beveiliging vraagt
     .hint = Kies een ander artikel voor de kabel, of schrijf een grotere doorsnede in Kabel… als hij er geen heeft; of zet er een apparaat van een lagere nominale stroom voor.
 
-rule-ew-pot-025 = { $count ->
-        [one] Draad { $wires } krijgt zijn
-       *[many] De draden { $wires }{ $more ->
+rule-ew-pot-025 = { $protection ->
+        [unrated] { $origin } heeft geen nominale stroom: de doorsnede van { $count ->
+            [one] draad { $wires }
+           *[many] de draden { $wires }{ $more ->
+                [none] {""}
+               *[other] {" "}en nog { $more }
+            }
+        } erachter is er niet op berekend. { $form ->
+            [bare] Kies voor { $origin } een artikel dat zijn Nominale stroom vermeldt.
+           *[device] Vul de Nominale stroom van { $origin } in, bij Artikelen of in de eigenschappen.
+        }
+       *[supply] { $count ->
+            [one] Draad { $wires } krijgt zijn
+           *[many] De draden { $wires }{ $more ->
+                [none] {""}
+               *[other] {" "}en nog { $more }
+            } krijgen hun
+        } stroom van de voeding{ $supply ->
             [none] {""}
-           *[other] {" "}en nog { $more }
-        } krijgen hun
-    } stroom van de voeding{ $supply ->
-        [none] {""}
-       *[named] {" "}{ $origin }
-    } vóór elk beveiligingsapparaat, en nergens staat wat die voeding beveiligt: { $count ->
-        [one] zijn
-       *[many] hun
-    } doorsnede is daar niet op berekend. { $form ->
-        [project] Vul de nominale stroom van de beveiliging vóór het voedingspunt in bij Voorbeveiliging in de projecteigenschappen, of teken er een beveiligingsapparaat voor.
-        [device] Vul de Uitgangsstroom van { $origin } in, in de eigenschappen of bij Artikelen, of teken er een beveiligingsapparaat voor.
-        [bare] Kies voor { $origin } een artikel dat zijn Uitgangsstroom vermeldt, of teken er een beveiligingsapparaat voor.
-       *[other] Teken het beveiligingsapparaat dat ervoor staat.
+           *[named] {" "}{ $origin }
+        } vóór elk beveiligingsapparaat, en nergens staat wat die voeding beveiligt: { $count ->
+            [one] zijn
+           *[many] hun
+        } doorsnede is daar niet op berekend. { $form ->
+            [project] Vul de nominale stroom van de beveiliging vóór het voedingspunt in bij Voorbeveiliging in de projecteigenschappen, of teken er een beveiligingsapparaat voor.
+            [device] Vul de Uitgangsstroom van { $origin } in, in de eigenschappen of bij Artikelen, of teken er een beveiligingsapparaat voor.
+            [bare] Kies voor { $origin } een artikel dat zijn Uitgangsstroom vermeldt, of teken er een beveiligingsapparaat voor.
+           *[other] Teken het beveiligingsapparaat dat ervoor staat.
+        }
     }
-    .title = Draden vóór de eerste beveiliging
-    .hint = Vul in wat de voeding beveiligt: voor de voeding van het project de Voorbeveiliging in de projecteigenschappen, voor een voedingsapparaat, een accu of een transformator de Uitgangsstroom; of teken het beveiligingsapparaat dat vóór deze draden staat.
+    .title = Draden waarvan de beveiliging niet bekend is
+    .hint = Vul in wat de voeding beveiligt: voor de voeding van het project de Voorbeveiliging in de projecteigenschappen, voor een voedingsapparaat, een accu of een transformator de Uitgangsstroom; of teken het beveiligingsapparaat dat vóór deze draden staat. Vul voor een beveiligingsapparaat de Nominale stroom in bij zijn artikel, onder Artikelen.
 
 rule-ew-pot-026 = Klem { $clamp } voert de beschermingsaarde door naar { $lost }{ $more ->
         [none] {""}
@@ -1750,6 +1762,7 @@ fix-junction-sequence = Volgorde van aftakking…
 fix-say-supply = Opgeven wat er binnenkomt…
 fix-open-project-supply = Projecteigenschappen openen
 fix-type-output-current = Uitgangsstroom invullen…
+fix-type-rated-current = Nominale stroom invullen…
 fix-edit-stock = Voorraad bewerken…
 fix-add-generic-stock = Algemene voorraad toevoegen
 fix-make-cable = Maak er een kabel van…

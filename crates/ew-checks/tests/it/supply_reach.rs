@@ -164,6 +164,50 @@ fn a_breaker_no_supply_reaches_is_reported_until_a_mark_does() {
     );
 }
 
+/// EW-POT-025 names a fed breaker without a rated current with the wire behind it, in both languages: one without a part
+/// asks for a part, one whose part does not state it for the value.
+#[test]
+fn a_fed_breaker_without_a_rated_current_is_named_with_the_wires_behind_it() {
+    let named = |m: &Model| {
+        let own = |f: &ew_checks::Finding| f.discriminator.starts_with("protection:");
+        let found: Vec<_> = findings_of(m, "EW-POT-025").into_iter().filter(own).collect();
+        assert_eq!(found.len(), 1, "{found:#?}");
+        (
+            found[0].message(),
+            ew_checks::messages::render(&found[0], "nl-NL"),
+        )
+    };
+    let (en, nl) = named(&breaker(true).build());
+    assert!(en.starts_with("-1K4097 has no rated current: wire "), "{en}");
+    assert!(
+        en.ends_with(
+            "behind it is not sized by it. Choose a part for -1K4097 that states its Rated current."
+        ),
+        "{en}"
+    );
+    assert!(
+        nl.starts_with("-1K4097 heeft geen nominale stroom: de doorsnede van draad "),
+        "{nl}"
+    );
+    assert!(
+        nl.ends_with("Kies voor -1K4097 een artikel dat zijn Nominale stroom vermeldt."),
+        "{nl}"
+    );
+
+    let mut fx = breaker(true);
+    fx.part(0x673, "MY-MCB", &json!({}));
+    fx.rec_mut(&us(0x2_1001))["parts"] = json!([{"part": {"copy": us(0x673)}, "qty": "1"}]);
+    let (en, nl) = named(&fx.build());
+    assert!(
+        en.ends_with("Type the Rated current of -1K4097 at its part in Parts, or in its Properties."),
+        "{en}"
+    );
+    assert!(
+        nl.ends_with("Vul de Nominale stroom van -1K4097 in, bij Artikelen of in de eigenschappen."),
+        "{nl}"
+    );
+}
+
 /// A power supply is unfed while only its output or its earth is wired to something, and names what feeds each side
 /// once its input is.
 #[test]
