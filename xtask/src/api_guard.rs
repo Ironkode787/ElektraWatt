@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! `api-guard`: the guard of the published file-format surface (ADR-0011 amendment 6).
+//! `api-guard`: the guard of the published file-format surface (ADR-0011 amendments 6 and 10).
 //!
 //! Each format folder `schemas/<f>/` is compared with its base, the oldest final release tag (`v<X.Y.Z>`, no `-rc`)
 //! whose tree holds `schemas/<f>/index.json`; without one the format is not released and the guard prints `format <f>:
@@ -9,8 +9,9 @@
 //! `<kind> <path>` (a property path through `properties` as `a.b` and through `items` as `a[]`, from the top level and
 //! from each `$defs` entry by its name). Description texts are not compared.
 //!
-//! Against the base, **breaking**, which always fails with its own line: a schema file or a kind removed; a property
-//! removed, its type changed or newly required; an `enum` value, a `const` or a `oneOf`/`anyOf` branch removed; a
+//! Against the base, **breaking**, each with its own line, and each fails but a declared removal: a schema file or a
+//! kind removed; a property or a `$defs` definition removed; a property's type changed or newly required; an `enum`
+//! value, a `const` or a `oneOf`/`anyOf` branch removed; a
 //! constraint keyword of a node (`format`, `minimum`, `exclusiveMinimum`, `maximum`, `exclusiveMaximum`, `minLength`,
 //! `maxLength`, `minItems`, `maxItems`, `pattern`, `additionalProperties`, `uniqueItems`, `minProperties`,
 //! `maxProperties`, `propertyNames`) added, removed or changed, also on a `oneOf`/`anyOf` branch (the item
@@ -18,11 +19,16 @@
 //! `schema` changed (a reserved kind that gains them is additive), or the index's `format`; any file of
 //! `fixtures/format/<f>/<project>/` changed, added or removed (the `<project>.expected/` folders may change). The walk
 //! also enters `prefixItems` (`a[0]`), a map's value schema (`additionalProperties` as a schema, `a{}`) and its key
-//! schema (`propertyNames`, `a{key}`), and sees through a `$defs` definition renamed with its content unchanged. A new
-//! value or branch of a node the base holds passes only when `docs/release-notes/unreleased.md` gains `- format-variant:
-//! <kind> <path> <value>` (the reviewer checks the type's `Unknown(Value)` arm, ADR-0011 amendment 1); this line check
+//! schema (`propertyNames`, `a{key}`), and sees through a `$defs` definition renamed with its content unchanged.
+//!
+//! Two changes pass only when `docs/release-notes/unreleased.md` gains their line. A **new value** or branch of a node
+//! the base holds: `- format-variant: <kind> <path> <value>` (the reviewer checks the type's `Unknown(Value)` arm,
+//! ADR-0011 amendment 1). A **removed** property or definition, with all below it: `- format-removed: <kind> <path>:
+//! <what brings an older project over>` (amendment 10); the line passes no other breaking change of that path, and none
+//! of a path that stays. This line check
 //! compares with the **newest** final tag whose tree holds the format, among those whose version is not above the
-//! working tree's `[workspace.package].version`, since a release's cut empties the notes. The cut moves the lines to
+//! working tree's `[workspace.package].version`, since a release's cut empties the notes: what that release lacked
+//! already, its own notes declared. The cut moves the lines to
 //! the notes of the release, `docs/release-notes/<X.Y.Z>.md`, so the guard reads that file of the working tree's
 //! version beside the unreleased notes, and a candidate passes before its final tag exists; a missing line is asked
 //! for in that file once it exists. A new optional property and a new kind's schema are additive.
@@ -43,6 +49,8 @@ const SCHEMAS_DIR: &str = "schemas";
 const FIXTURES_DIR: &str = "fixtures/format";
 /// The sixth surface's name.
 const FORMAT_SURFACE: &str = "format";
+/// What the guard says of a schema file, a property or a definition that is gone.
+const REMOVED: &str = "removed";
 /// The nesting depth up to which property paths are followed (a bound on hostile input).
 const MAX_DEPTH: usize = 32;
 
@@ -364,7 +372,7 @@ fn compare_format(
         let after = match std::fs::read_to_string(root.join(path)) {
             Ok(after) => after,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                changes.push((true, item.to_owned(), "removed".to_owned()));
+                changes.push((true, item.to_owned(), REMOVED.to_owned()));
                 continue;
             }
             Err(e) => return Err(e).with_context(|| format!("reading {path}")),
@@ -380,6 +388,8 @@ fn compare_format(
             node_changes(item, &b, &a, &mut changes, &mut Vec::new());
         }
     }
+    // The changes since the line base, from which the removals that need their line now are read.
+    let mut since_line = Vec::new();
     if line_tag != tag {
         let (line_before, line_notes) = format_blobs(root, &dir, line_tag)?;
         notes_before = line_notes;
@@ -393,7 +403,7 @@ fn compare_format(
                 json(text, path, line_tag)?,
                 json(&after, path, "the working tree")?,
             );
-            node_changes(item, &b, &a, &mut Vec::new(), &mut variants);
+            node_changes(item, &b, &a, &mut since_line, &mut variants);
         }
     }
     let new: BTreeSet<String> = std::fs::read_dir(root.join(&dir))
@@ -407,9 +417,32 @@ fn compare_format(
         let item = name.strip_suffix(".schema.json").unwrap_or(&name).to_owned();
         changes.push((false, item, "added".to_owned()));
     }
+    let gained: BTreeSet<&str> = notes_before.lines().collect();
+    let added: Vec<&str> = notes_after.lines().filter(|l| !gained.contains(l)).collect();
+    let removals = removed_nodes(&changes);
+    let undeclared: BTreeSet<String> = {
+        let now = if line_tag == tag {
+            removals.clone()
+        } else {
+            removed_nodes(&since_line)
+        };
+        // A line speaks for the removed node it names and for what is below it.
+        let declared: Vec<&str> = (added.iter())
+            .filter_map(|l| l.strip_prefix("- format-removed: ")?.split_once(": "))
+            .filter(|(item, how)| now.contains(*item) && !how.trim().is_empty())
+            .map(|(item, _)| item)
+            .collect();
+        let covered = |item: &str| {
+            (declared.iter())
+                .filter_map(|d| item.strip_prefix(d))
+                .any(|below| below.is_empty() || below.starts_with(['.', '[', '{']))
+        };
+        now.iter().filter(|item| !covered(item)).cloned().collect()
+    };
     let ending = "a released format changes only additively (ADR-0011 amendment 6)";
     for (breaking, item, what) in changes {
-        if breaking {
+        let declared = what == REMOVED && removals.contains(&item) && !undeclared.contains(&item);
+        if breaking && !declared {
             out.failure
                 .push(format!("format {f}: {item}: {what} since {tag}; {ending}"));
         }
@@ -421,8 +454,6 @@ fn compare_format(
             what,
         );
     }
-    let gained: BTreeSet<&str> = notes_before.lines().collect();
-    let added: Vec<&str> = notes_after.lines().filter(|l| !gained.contains(l)).collect();
     for (item, value) in variants {
         let line = format!("- format-variant: {item} {value}");
         let covered = added.iter().any(|l| {
@@ -465,6 +496,15 @@ fn compare_format(
         }
     }
     Ok(())
+}
+
+/// The properties and definitions removed among `changes`, each `<kind> <path>`: a removed schema file is its kind
+/// alone, and no line declares it.
+fn removed_nodes(changes: &[(bool, String, String)]) -> BTreeSet<String> {
+    (changes.iter())
+        .filter(|(_, item, what)| what == REMOVED && item.contains(' '))
+        .map(|(_, item, _)| item.clone())
+        .collect()
 }
 
 /// The changes of the format's `index.json`: its `format`, and each kind's `file`, `rank`, `v` and `schema` break (but a
@@ -752,7 +792,7 @@ fn node_changes(
         let Some(new) = a.get(path) else {
             // A branch removed is its node's value removed, reported there.
             if !node.branch {
-                out.push((true, item(path), "removed".to_owned()));
+                out.push((true, item(path), REMOVED.to_owned()));
             }
             continue;
         };
@@ -1078,6 +1118,110 @@ mod tests {
                 failure: vec![],
             }
         );
+    }
+
+    /// The schema `edit` makes of the released one, with `line` in the unreleased notes: what the guard says.
+    fn with_line(name: &str, edit: impl Fn(&mut Value), line: &str) -> (Scratch, Report) {
+        let s = Scratch::new(name);
+        format_state(&s);
+        s.commit("base");
+        s.git(&["tag", "v0.1.0"]);
+        s.write_json("schemas/0.1/device.schema.json", &device_schema(edit));
+        s.write(RELEASE_NOTES, &format!("{NOTES_WITHOUT}\n{line}\n"));
+        let report = format_report(&s);
+        (s, report)
+    }
+
+    /// The property `side` and its definition `Side`, a union with a member of its own, taken out.
+    fn without_side(d: &mut Value) {
+        d["properties"].as_object_mut().unwrap().remove("side");
+        d["$defs"].as_object_mut().unwrap().remove("Side");
+    }
+
+    const SIDE_GONE: &str = "- format-removed: device side: read and left out\n\
+         - format-removed: device Side: gone with `side`";
+
+    /// A property and a definition whose removal is declared pass, the definition's members with it, and the report
+    /// still names each. The release that carries the lines empties the notes: the removal passes after it too.
+    #[test]
+    fn a_declared_removal_passes() {
+        let (s, report) = with_line("format-removed", without_side, SIDE_GONE);
+        assert_eq!(report.failure, Vec::<String>::new());
+        for item in ["side", "Side", "Side.at"] {
+            let line = format!("breaking: format 0.1 device {item}: removed");
+            assert!(report.lines.contains(&line), "{item}: {:?}", report.lines);
+        }
+        s.git(&["tag", "v0.2.0"]);
+        s.write(RELEASE_NOTES, NOTES_WITHOUT);
+        assert_eq!(format_report(&s).failure, Vec::<String>::new());
+    }
+
+    /// The same removal fails without its lines, with the line of the property alone, with one that does not say what
+    /// brings an older project over, and with one that names a member below the definition.
+    #[test]
+    fn an_undeclared_removal_fails() {
+        for (name, line, fails) in [
+            ("none", "", &["Side", "Side.at", "side"][..]),
+            (
+                "one",
+                "- format-removed: device side: read and left out",
+                &["Side", "Side.at"],
+            ),
+            (
+                "no-reason",
+                "- format-removed: device side",
+                &["Side", "Side.at", "side"],
+            ),
+            (
+                "below",
+                "- format-removed: device Side.at: left out",
+                &["Side", "side"],
+            ),
+        ] {
+            let (_s, report) = with_line(&format!("format-removed-{name}"), without_side, line);
+            let expected: Vec<String> = (fails.iter())
+                .map(|item| {
+                    format!(
+                        "format 0.1: device {item}: removed since v0.1.0; a released format changes only additively \
+                         (ADR-0011 amendment 6)"
+                    )
+                })
+                .collect();
+            assert_eq!(report.failure, expected, "{name}");
+        }
+    }
+
+    /// A `format-removed` line passes nothing but a removal: a changed type, a new required member, a changed
+    /// constraint, a value taken from a property that stays, and a changed frozen copy fail beside their lines.
+    #[test]
+    fn a_line_for_a_removal_passes_no_other_change() {
+        type Edit = fn(&mut Value);
+        let edits: [(&str, &str, Edit); 4] = [
+            ("type", "device note", |d| {
+                d["properties"]["note"]["type"] = json!("integer");
+            }),
+            ("required", "device note", |d| {
+                d["required"] = json!(["tag", "note"]);
+            }),
+            ("constraint", "device note", |d| {
+                d["properties"]["note"]["maxLength"] = json!(40);
+            }),
+            ("value", "device mode", |d| {
+                d["properties"]["mode"]["enum"] = json!(["a"]);
+            }),
+        ];
+        for (name, item, edit) in edits {
+            let line =
+                format!("- format-removed: {item}: read and left out\n- format-removed: {item} b: the same");
+            let (_s, report) = with_line(&format!("format-stays-{name}"), edit, &line);
+            assert_eq!(report.failure.len(), 1, "{name}: {:?}", report.failure);
+            assert!(report.failure[0].contains(item), "{name}: {:?}", report.failure);
+        }
+        let file = "fixtures/format/0.1/p.ew/manifest.json";
+        let line = format!("- format-removed: {file}: read and left out");
+        let (s, _) = with_line("format-stays-fixture", |_| {}, &line);
+        s.write(file, "{}\n");
+        assert_eq!(format_report(&s).failure.len(), 1);
     }
 
     /// The line check reads the newest final tag not above the tree's version. A value added

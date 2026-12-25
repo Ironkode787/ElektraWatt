@@ -7,8 +7,8 @@ SPDX-License-Identifier: CC-BY-4.0
 
 The changes since the last release, 0.4.5, one line each, and nowhere else: a change that a user, a script or a
 reader of the format can see writes its line here, in the commit that makes it. A line starts with its kind:
-`api-add`, `api-break`, `behaviour-change`, `dependency`, `format-variant` or `text-change`; a fix is a
-`behaviour-change`. `cargo xtask api-guard` reads the `format-variant` lines.
+`api-add`, `api-break`, `behaviour-change`, `dependency`, `format-removed`, `format-variant` or `text-change`; a fix is
+a `behaviour-change`. `cargo xtask api-guard` reads the `format-variant` and `format-removed` lines.
 
 When a release branch is cut, `docs/release-notes/<X.Y.Z>.md` is written from these lines, with its summary
 (`## In short`, at most 30 one-line bullets for a draughtsman: docs/release/README.md, section 3), and the lines go
@@ -462,3 +462,6 @@ change here.
 - behaviour-change: Check project counts the contacts a part's sheet shows. A contactor made with Another like it, Make my own from it or a table's Like, with contacts added or taken off, was counted with the starter part's contacts (EW-CORE-045). An older project, My parts folder or crash journal opens with nothing to do.
 - behaviour-change: Ready for no longer names Contact image: nothing read what it asked for.
 - api-break: the part member `contacts` is gone, from the format, `schemas/0.1/part.schema.json` and `ew_schema` (`Part::contacts`, `ContactData`), and with it `ew_derive::part_fields::Feature::ContactImage`: a part's contacts are the entries of its `function_template`. An older file's list is dropped where it is read.
+- format-removed: part contacts: every reader of a stored part leaves the list out and takes the part's hash of what is left (`ew_format::drop_part_contacts`): a project, a merge, a pasted fragment, a parts library, a crash journal, a command log.
+- format-removed: part ContactData: the entries of that list, gone with it.
+- format-removed: part ContactKind: the kind of such an entry, gone with it; a function definition keeps its own.

@@ -177,8 +177,9 @@ changes. There is no CLA and no copyright assignment. The main rows:
 ## Review
 
 - Every PR needs one approving review by someone other than the author.
-- A released file format changes only additively (ADR-0011): `cargo xtask api-guard` names any other change to
-  `schemas/<format>/` and any change to its frozen copy `fixtures/format/<format>/`.
+- A released file format gains members freely; a new value and a removed member each need their line in the release
+  notes, `format-variant` or `format-removed` (ADR-0011 amendment 10). `cargo xtask api-guard` refuses any other change
+  to `schemas/<format>/` and any change to its frozen copy `fixtures/format/<format>/`.
 - Licence, governance, format-major and API-break changes are decided in an ADR in `docs/adr/`.
 
 ## Pull request checklist
