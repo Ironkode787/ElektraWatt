@@ -349,10 +349,11 @@ pub enum CableFit { Fits, ShieldFree, Thinner, NoSize, Skip(CableShort) }
    which one is the shield's is not known, and a protective conductor on a shield is a wrong document.
 8. **The shield's wire** is known by its core, where it has or was given one that is a shield. Without a core, **a wire
    with an end at a pin or a terminal named SH, with or without a number, or SHIELD counts as the shield's only where
-   its potential says no phase, no N and no voltage, and its other end is not at a device's pin named otherwise than SH,
-   SHIELD or PE.** In doubt it is not the shield's, so `ShieldFree` asks the person. No other place reads that name.
-   `assign_cores` asks `core_needs`: it gives the shield's wire the free shield, then N the blue core, a PE the
-   green-yellow one, and the others what is left. A wire on PE that nothing names a shield's is a PE wire.
+   its potential is said to be protective earth (PE) or functional earth (FE).** Every other wire, a potential that says
+   nothing included, is not the shield's, so `ShieldFree` asks the person, as it does for a clamp named S1. No other
+   place reads that name. `assign_cores` asks `core_needs`: it gives the shield's wire the free shield, then N the blue
+   core, a PE the green-yellow one, and the others what is left. A wire on PE that nothing names a shield's is a PE
+   wire.
 9. **A device's lead** keeps its own proposal (`lead_proposal`, by the pins' colours), and rules 1 to 5 do not bind it:
    the lead is as thick as its maker made it, and the size its wires have before is only the cabinet's wire rule. What it
    proposes has a place for every wire. Its last step takes the first offer with the pins' colours that is `Fits` or
@@ -391,9 +392,9 @@ sentence of rule 8, and nothing else here changes. A PE wire without a core does
 | Phase 1L1 from a terminal named SH to -103M1:U1, with V, W and PE | EW-GEN-CBL-16, 4G2.5; the phase takes BN, not SHIELD |
 | The same phase at a motor pin named SH | EW-GEN-CBL-16, 4G2.5; the phase takes BN, not SHIELD |
 | The same phase added to an EW-GEN-CBL-25 that exists (GY free) | the phase takes GY, not SHIELD |
-| 24 V from a terminal SH3 to -104B1:13, with one more wire | EW-GEN-CBL-4, 2X0.75; 24 V takes BN, not SHIELD |
-| -104B1:14 to a terminal SH2 (no potential type or voltage said), with 24 V | EW-GEN-CBL-4, 2X0.75; the wire takes BU, not SHIELD |
-| A sensor's BK wire to a terminal SH2, with its BN and BU | EW-GEN-CBL-29, 3X0.25; BK takes its black core (CQ), not SHIELD |
+| PLC signal from a terminal SH4 to another strip's terminal, with 24 V | EW-GEN-CBL-4, 2X0.75; the signal takes a normal core, not SHIELD |
+| M without a voltage, Signal, PEN, or an untyped wire from a terminal SH to another strip's terminal, with 24 V | EW-GEN-CBL-4, 2X0.75; none is taken as SHIELD |
+| A PE wire at a terminal named sh (lowercase), or an FE wire at a terminal SH | taken as SHIELD |
 | Three control wires of 0.75 mm²; two of them | EW-GEN-CBL-6, 4G0.75; EW-GEN-CBL-4, 2X0.75 |
 | Chooses the shielded EW-GEN-CBL-25 for a motor without a shield's wire | made, its shield on no wire; EW-CORE-037 says so |
 | Types EW-GEN-CBL-17 (5G2.5, no shield) for the motor with its shield | the shield's wire is named: no shield left for it. He gives it BU by hand, and it is made |

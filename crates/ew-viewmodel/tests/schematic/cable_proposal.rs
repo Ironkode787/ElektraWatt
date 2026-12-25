@@ -805,8 +805,129 @@ fn unshielded_part_for_shielded_cable_is_greyed_and_refused_with_same_reason() {
     }
 }
 
-/// Doc 08 §7.2.1 rule 8 (major 7): six cases where an end is named SH, SH<n> or SHIELD on a live wire or a wire to
-/// another device pin — none of them may be taken for the cable's shield.
+/// Adds a terminal `desig` on strip `-X1041` (`same_strip == true`) or another strip (`same_strip == false`),
+/// reusing `-X1041`'s terminal FnDef, and returns its function UUID string.
+fn add_terminal_on_strip(s: &mut ShellModel, tmp: &Tmp, same_strip: bool, desig: &str) -> String {
+    let x1041_fn = tables(s)
+        .cps
+        .iter()
+        .find(|c| c.label.starts_with("-X1041:") && c.label.ends_with("/a"))
+        .expect("a terminal of -X1041 on page 104")
+        .function
+        .to_string();
+    done(s, "file.save", json!({}));
+    let (session, _) = Session::open_read_only(&tmp.sample_copy(), "test").expect("saved copy");
+    let q = session.query();
+    let (_, f1041) = q
+        .functions()
+        .iter()
+        .find(|(id, _)| id.as_uuid().to_string() == x1041_fn)
+        .expect("-X1041 terminal function");
+    let fndef_id = f1041.def;
+    let strip_1041 = q
+        .devices()
+        .get(f1041.device.expect("terminal device"))
+        .and_then(|d| d.aspects.terminal.as_ref())
+        .expect("terminal aspect")
+        .strip;
+    let strip_id = if same_strip {
+        strip_1041
+    } else {
+        q.devices()
+            .iter()
+            .find(|(id, d)| d.aspects.strip.is_some() && *id != strip_1041)
+            .map(|(id, _)| id)
+            .expect("another terminal strip in sample")
+    };
+    let strip_str = strip_id.to_string();
+    let fndef_str = fndef_id.to_string();
+    drop(q);
+    drop(session);
+    done(
+        s,
+        "command.run",
+        json!({
+            "cmd": "terminal.add",
+            "params": {
+                "strip": strip_str,
+                "fndef": fndef_str,
+                "terminals": [{"designation": desig}]
+            }
+        }),
+    );
+    done(s, "file.save", json!({}));
+    let (session, _) = Session::open_read_only(&tmp.sample_copy(), "test").expect("saved copy");
+    let q = session.query();
+    q.devices()
+        .iter()
+        .find(|(_, d)| {
+            d.aspects
+                .terminal
+                .as_ref()
+                .is_some_and(|t| t.strip == strip_id && t.designation.as_str() == desig)
+        })
+        .and_then(|(dev_id, _)| {
+            q.functions()
+                .iter()
+                .find(|(_, f)| f.device == Some(dev_id))
+                .map(|(fid, _)| fid.to_string())
+        })
+        .unwrap_or_else(|| panic!("added terminal {desig} not found"))
+}
+
+/// Draws a 0.75 mm² wire on page 104 from `(fn_a, 1)` to `(fn_b, 0)` (optionally defining a potential of `ptype`
+/// with no voltage at `(fn_a, 1)`) and returns the new wire's UUID string.
+fn draw_terminal_wire_104(
+    s: &mut ShellModel,
+    tmp: &Tmp,
+    fn_a: &str,
+    fn_b: &str,
+    ptype: Option<(&str, &str)>,
+) -> String {
+    let t = tables(s);
+    let before: std::collections::BTreeSet<Uuid> = t.connections.iter().map(|c| c.id).collect();
+    let page_104 = t.page.to_string();
+    done(
+        s,
+        "command.run",
+        json!({
+            "cmd": "connection.draw",
+            "params": {
+                "page": page_104,
+                "a": {"cp": {"function": fn_a, "idx": 1}},
+                "b": {"cp": {"function": fn_b, "idx": 0}}
+            }
+        }),
+    );
+    if let Some((pot_name, pt)) = ptype {
+        done(
+            s,
+            "command.run",
+            json!({
+                "cmd": "potential.define",
+                "params": {
+                    "at": {"cp": {"function": fn_a, "idx": 1}},
+                    "name": pot_name,
+                    "ptype": pt
+                }
+            }),
+        );
+    }
+    let wire_id = tables(s)
+        .connections
+        .iter()
+        .map(|c| c.id)
+        .find(|id| !before.contains(id))
+        .expect("new terminal wire")
+        .to_string();
+    set_wire_csa(s, &wire_id, "0.75");
+    let _ = tmp;
+    wire_id
+}
+
+/// Doc 08 §7.2.1 rule 8: an end named `SH`, `SH<n>` or `SHIELD` (any case) counts as the shield's ONLY where the
+/// wire's potential says PE or FE; every other wire (PLC signal, M without voltage, Signal, PEN, untyped, live phase)
+/// is not taken as the shield.
 #[test]
 fn live_or_other_pin_wires_named_sh_are_not_taken_for_shield() {
     #[derive(Clone, Copy)]
@@ -814,9 +935,14 @@ fn live_or_other_pin_wires_named_sh_are_not_taken_for_shield() {
         PhaseFromShTerminal,
         PhaseAtMotorPinSh,
         PhaseAddedToExistingShielded,
-        Supply24vFromSh3,
-        UntypedSwitchPin14ToSh2,
-        SensorBkToSh2,
+        PlcSignalSh4ToTerminal,
+        MWithoutVoltageToTerminal,
+        SignalToTerminal,
+        PenToTerminal,
+        UntypedToTerminal,
+        PeAtShTaken,
+        PeAtLowercaseShTaken,
+        FeAtShTaken,
     }
     let rows: &[(&str, Case, Option<&str>, &str, &str)] = &[
         (
@@ -841,33 +967,77 @@ fn live_or_other_pin_wires_named_sh_are_not_taken_for_shield() {
             "GY",
         ),
         (
-            "24V from terminal SH3 to -104B1:13",
-            Case::Supply24vFromSh3,
+            "PLC signal from -X1041:SH4 to another strip's terminal 7",
+            Case::PlcSignalSh4ToTerminal,
             Some("EW-GEN-CBL-4"),
-            "-104B1:13",
+            "-X1041:SH4",
             "BN",
         ),
         (
-            "-104B1:14 (no type/voltage) to terminal SH2",
-            Case::UntypedSwitchPin14ToSh2,
+            "M without voltage from -X1041:SH to another strip's terminal 7",
+            Case::MWithoutVoltageToTerminal,
             Some("EW-GEN-CBL-4"),
-            "-104B1:14",
-            "BU",
+            "a connection point of another page",
+            "BN",
         ),
         (
-            "sensor BK to terminal SH2",
-            Case::SensorBkToSh2,
-            Some("EW-GEN-CBL-29"),
-            "-201B1:BK",
-            "CQ",
+            "Signal from -X1041:SH to another strip's terminal 7",
+            Case::SignalToTerminal,
+            Some("EW-GEN-CBL-4"),
+            "a connection point of another page",
+            "BN",
+        ),
+        (
+            "PEN from -X1041:SH to another strip's terminal 7",
+            Case::PenToTerminal,
+            Some("EW-GEN-CBL-4"),
+            "a connection point of another page",
+            "BN",
+        ),
+        (
+            "untyped wire from -X1041:SH to another strip's terminal 7",
+            Case::UntypedToTerminal,
+            Some("EW-GEN-CBL-4"),
+            "a connection point of another page",
+            "BN",
+        ),
+        (
+            "PE wire at -X1031:SH taken",
+            Case::PeAtShTaken,
+            Some("EW-GEN-CBL-25"),
+            "-X1031:SH",
+            "SHIELD",
+        ),
+        (
+            "PE wire at lowercase -X1031:sh taken",
+            Case::PeAtLowercaseShTaken,
+            Some("EW-GEN-CBL-25"),
+            "-X1031:sh",
+            "SHIELD",
+        ),
+        (
+            "FE wire from -X1041:SH to another strip's terminal 7 taken",
+            Case::FeAtShTaken,
+            Some("EW-GEN-CBL-22"),
+            "a connection point of another page",
+            "SHIELD",
         ),
     ];
     let mut failures: Vec<String> = Vec::new();
     for (label, case, want_part, wire_needle, want_core) in rows {
         let tmp = Tmp::new(&format!("proposal-r8-{}", *case as u8));
         let folio = match case {
-            Case::PhaseFromShTerminal | Case::PhaseAtMotorPinSh | Case::PhaseAddedToExistingShielded => "103",
-            Case::Supply24vFromSh3 | Case::UntypedSwitchPin14ToSh2 | Case::SensorBkToSh2 => "104",
+            Case::PhaseFromShTerminal
+            | Case::PhaseAtMotorPinSh
+            | Case::PhaseAddedToExistingShielded
+            | Case::PeAtShTaken
+            | Case::PeAtLowercaseShTaken => "103",
+            Case::PlcSignalSh4ToTerminal
+            | Case::MWithoutVoltageToTerminal
+            | Case::SignalToTerminal
+            | Case::PenToTerminal
+            | Case::UntypedToTerminal
+            | Case::FeAtShTaken => "104",
         };
         let mut s = tmp.sample_in(Mode::Gui, true, folio);
         match case {
@@ -924,54 +1094,102 @@ fn live_or_other_pin_wires_named_sh_are_not_taken_for_shield() {
                 rename_terminal(&mut s, "-X1031:U", "SH");
                 select_ids(&mut s, &[u1, v1, w1, pe]);
             }
-            Case::Supply24vFromSh3 | Case::UntypedSwitchPin14ToSh2 => {
+            Case::PlcSignalSh4ToTerminal => {
                 done(
                     &mut s,
                     "command.run",
                     json!({"cmd": "cable.delete", "params": {"cable": {"ref": "tag:-104W1"}}}),
                 );
-                if matches!(case, Case::Supply24vFromSh3) {
-                    rename_terminal(&mut s, "-X1041:1", "SH3");
-                } else {
-                    rename_terminal(&mut s, "-X1041:2", "SH2");
-                }
                 done(
                     &mut s,
                     "select.set",
-                    json!({"refs": [
-                        if matches!(case, Case::Supply24vFromSh3) {
-                            "wire:-X1041:SH3/b -> -104B1:13"
-                        } else {
-                            "wire:-X1041:1/b -> -104B1:13"
-                        },
-                        if matches!(case, Case::UntypedSwitchPin14ToSh2) {
-                            "wire:-104B1:14 -> -X1041:SH2/b"
-                        } else {
-                            "wire:-104B1:14 -> -X1041:2/b"
-                        }
-                    ]}),
+                    json!({"refs": ["wire:-104B1:14 -> -X1041:2/b"]}),
                 );
-            }
-            Case::SensorBkToSh2 => {
-                let _b2 = sensor_wires(&mut s, &tmp, "-201B2");
-                let b1 = sensor_wires(&mut s, &tmp, "-201B1");
+                done(&mut s, "edit.delete_selection", json!({}));
+                rename_terminal(&mut s, "-X1041:2", "SH4");
+                let term_7 = add_terminal_on_strip(&mut s, &tmp, false, "7");
                 done(&mut s, "file.save", json!({}));
                 let (session, _) = Session::open_read_only(&tmp.sample_copy(), "test").expect("saved copy");
-                let bk_term = b1
+                let q = session.query();
+                let sh4_fn = q
+                    .devices()
                     .iter()
-                    .find_map(|w| {
-                        let words = session.connection_words("104", w.parse().ok()?)?.english();
-                        if !words.contains("-201B1:BK") {
-                            return None;
-                        }
-                        words
-                            .split_whitespace()
-                            .find(|tok| tok.starts_with("-X1041:"))
-                            .map(|tok| tok.split('/').next().unwrap().to_owned())
+                    .find(|(_, d)| {
+                        d.aspects
+                            .terminal
+                            .as_ref()
+                            .is_some_and(|t| t.designation.as_str() == "SH4")
                     })
-                    .expect("terminal on -201B1:BK");
-                rename_terminal(&mut s, &bk_term, "SH2");
-                select_ids(&mut s, &b1);
+                    .and_then(|(dev_id, _)| {
+                        q.functions()
+                            .iter()
+                            .find(|(_, f)| f.device == Some(dev_id))
+                            .map(|(fid, _)| fid.to_string())
+                    })
+                    .expect("-X1041:SH4 function");
+                drop(q);
+                drop(session);
+                let plc_wire = draw_terminal_wire_104(&mut s, &tmp, &sh4_fn, &term_7, None);
+                let companion = tables(&s)
+                    .connections
+                    .iter()
+                    .find(|c| {
+                        let (session, _) =
+                            Session::open_read_only(&tmp.sample_copy(), "test").expect("saved copy");
+                        session
+                            .connection_words("104", c.id)
+                            .is_some_and(|w| w.english().contains("-104B1:13"))
+                    })
+                    .expect("companion 24V wire")
+                    .id
+                    .to_string();
+                select_ids(&mut s, &[companion, plc_wire]);
+            }
+            Case::MWithoutVoltageToTerminal
+            | Case::SignalToTerminal
+            | Case::PenToTerminal
+            | Case::UntypedToTerminal
+            | Case::FeAtShTaken => {
+                done(
+                    &mut s,
+                    "command.run",
+                    json!({"cmd": "cable.delete", "params": {"cable": {"ref": "tag:-104W1"}}}),
+                );
+                let sh_fn = add_terminal_on_strip(&mut s, &tmp, true, "SH");
+                let term_7 = add_terminal_on_strip(&mut s, &tmp, false, "7");
+                let ptype = match case {
+                    Case::MWithoutVoltageToTerminal => Some(("M0", "m")),
+                    Case::SignalToTerminal => Some(("SIG1", "signal")),
+                    Case::PenToTerminal => Some(("PEN1", "pen")),
+                    Case::UntypedToTerminal => None,
+                    Case::FeAtShTaken => Some(("FE1", "fe")),
+                    _ => unreachable!(),
+                };
+                let test_wire = draw_terminal_wire_104(&mut s, &tmp, &sh_fn, &term_7, ptype);
+                done(&mut s, "file.save", json!({}));
+                let (session, _) = Session::open_read_only(&tmp.sample_copy(), "test").expect("saved copy");
+                let companion = tables(&s)
+                    .connections
+                    .iter()
+                    .find(|c| {
+                        session
+                            .connection_words("104", c.id)
+                            .is_some_and(|w| w.english().contains("-104B1:13"))
+                    })
+                    .expect("companion 24V wire")
+                    .id
+                    .to_string();
+                drop(session);
+                select_ids(&mut s, &[companion, test_wire]);
+            }
+            Case::PeAtShTaken => {
+                let [u1, v1, w1, pe, sh] = motor_five_wires(&mut s, &tmp);
+                select_ids(&mut s, &[u1, v1, w1, pe, sh]);
+            }
+            Case::PeAtLowercaseShTaken => {
+                let [u1, v1, w1, pe, sh] = motor_five_wires(&mut s, &tmp);
+                rename_terminal(&mut s, "-X1031:SH", "sh");
+                select_ids(&mut s, &[u1, v1, w1, pe, sh]);
             }
         }
         done(&mut s, "cable.from_wires", json!({}));
@@ -983,15 +1201,16 @@ fn live_or_other_pin_wires_named_sh_are_not_taken_for_shield() {
                 continue;
             }
         }
-        let got_core = f
-            .table
-            .as_ref()
-            .expect("cores table")
-            .rows
+        let rows_table = &f.table.as_ref().expect("cores table").rows;
+        let got_core = rows_table
             .iter()
             .find(|r| r.key.contains(wire_needle))
-            .map(|r| r.cells.first().cloned().unwrap_or_default())
-            .unwrap_or_else(|| panic!("{label}: no row matching {wire_needle}"));
+            .map(|r| r.cells.first().cloned().unwrap_or_default());
+        let Some(got_core) = got_core else {
+            let keys: Vec<&str> = rows_table.iter().map(|r| r.key.as_str()).collect();
+            failures.push(format!("{label}: no row matching {wire_needle} in {keys:?}"));
+            continue;
+        };
         if got_core != *want_core {
             failures.push(format!(
                 "{label}: core for {wire_needle} got {got_core:?}, want {want_core:?}"

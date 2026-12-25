@@ -317,82 +317,37 @@ fn end_is_shield_named(q: &Q, end: &ew_schema::Endpoint) -> bool {
         .is_some_and(|t| is_shield_name(t.designation.as_str()))
 }
 
-/// Whether `other` satisfies doc 08 §7.2.1 rule 8 condition 2: it is not at a non-terminal device's pin named
-/// otherwise than `SH` (with or without a number), `SHIELD` or `PE`.
-fn other_end_allows_shield(q: &Q, other: &ew_schema::Endpoint) -> bool {
-    let ew_schema::Endpoint::Cp(f, idx) = other else {
-        return true;
-    };
-    let Some(dev) = q
-        .functions()
-        .get(*f)
-        .and_then(|func| func.device)
-        .and_then(|d| q.devices().get(d))
-    else {
-        return true;
-    };
-    if dev.aspects.terminal.is_some() {
-        return true;
-    }
-    q.get::<crate::FunctionCps>(*f)
-        .iter()
-        .find(|cp| cp.idx == *idx)
-        .is_some_and(|cp| is_shield_name(&cp.designation) || cp.designation.trim().eq_ignore_ascii_case("PE"))
-}
-
-/// What `conn`'s potential says of its type and voltage, from [`crate::PotentialFlow`] (propagated through
-/// pass-through pairs) and [`crate::said_type`] (own type or conductor-named potential).
-fn wire_potential(
+/// What `conn`'s potential says of its type, from [`crate::PotentialFlow`] (propagated through pass-through pairs) and
+/// [`crate::said_type`] (own type or conductor-named potential).
+fn wire_potential_type(
     q: &Q,
     partition: &crate::Partition,
     conn: &ew_schema::Connection,
-) -> (Option<ew_schema::PotentialType>, Option<ew_units::Dec3>) {
-    let Some(pot) = ew_model::EndpointKey::of(&conn.a)
+) -> Option<ew_schema::PotentialType> {
+    let pot = ew_model::EndpointKey::of(&conn.a)
         .or_else(|| ew_model::EndpointKey::of(&conn.b))
-        .and_then(|ep| partition.potential_at(ep))
-    else {
-        return (None, None);
-    };
-    let flow = q.get::<crate::PotentialFlow>(pot.id);
-    let ptype = flow
+        .and_then(|ep| partition.potential_at(ep))?;
+    q.get::<crate::PotentialFlow>(pot.id)
         .as_ref()
         .as_ref()
         .and_then(|e| e.ptype.as_ref().map(|a| a.value.clone()))
-        .or_else(|| crate::said_type(q, pot.id));
-    let voltage = flow
-        .as_ref()
-        .as_ref()
-        .and_then(|e| e.voltage.as_ref().map(|a| a.value));
-    (ptype, voltage)
+        .or_else(|| crate::said_type(q, pot.id))
 }
 
 /// The one answer to whether `conn` is the shield's wire (doc 08 §7.2.1 rule 8): its core says so when it has one;
-/// without a core, an end named `SH` (with or without a number) or `SHIELD` counts only where its potential says no
-/// phase, no N and no voltage, and its other end is not at a device's pin named otherwise than `SH`, `SHIELD` or `PE`.
+/// without a core, an end named `SH` (with or without a number) or `SHIELD` counts only where the wire's potential
+/// is said to be protective earth (`PE`) or functional earth (`FE`).
 fn is_shield_wire(q: &Q, partition: &crate::Partition, conn: &ew_schema::Connection) -> bool {
     if let ew_schema::ConnectionKind::Core(k) = conn.kind {
         return q.conductors().get(k).is_some_and(|c| c.shield);
     }
-    let (ptype, voltage) = wire_potential(q, partition, conn);
-    let live_type = matches!(
-        ptype,
-        Some(
-            ew_schema::PotentialType::L1
-                | ew_schema::PotentialType::L2
-                | ew_schema::PotentialType::L3
-                | ew_schema::PotentialType::L
-                | ew_schema::PotentialType::N
-                | ew_schema::PotentialType::LPlus
-                | ew_schema::PotentialType::LMinus
-        )
-    );
-    let has_voltage = voltage.is_some_and(|v| v > ew_units::Dec3::ZERO);
-    if live_type || has_voltage {
+    if !matches!(
+        wire_potential_type(q, partition, conn),
+        Some(ew_schema::PotentialType::Pe | ew_schema::PotentialType::Fe)
+    ) {
         return false;
     }
-    [(&conn.a, &conn.b), (&conn.b, &conn.a)]
-        .into_iter()
-        .any(|(end, other)| end_is_shield_named(q, end) && other_end_allows_shield(q, other))
+    end_is_shield_named(q, &conn.a) || end_is_shield_named(q, &conn.b)
 }
 
 /// Whether `c` is a green-yellow protective conductor core (not a shield).
@@ -423,7 +378,7 @@ pub fn core_needs<'a>(q: &Q, cores: &[(&[Id<ew_schema::Connection>], Option<&'a 
                 if is_shield_wire(q, &partition, conn) {
                     shield = true;
                 }
-                if wire_potential(q, &partition, conn).0 == Some(ew_schema::PotentialType::Pe) {
+                if wire_potential_type(q, &partition, conn) == Some(ew_schema::PotentialType::Pe) {
                     is_pe = true;
                 }
             }
@@ -648,7 +603,7 @@ mod tests {
 
     fn model_with(
         term_desig: &str,
-        dev_pin: &str,
+        other_pin: Option<&str>,
         ptype: Option<&str>,
         voltage: Option<&str>,
         shield_core: bool,
@@ -674,9 +629,19 @@ mod tests {
             json!({"$k": "device", "id": uid(10), "tag": {"letter": "X", "counter": 1}, "kind": "terminal_strip", "strip": {}}),
             json!({"$k": "device", "id": uid(11), "tag": {"letter": "X", "counter": 2}, "kind": "terminal", "terminal": {"strip": uid(10), "seq": 1, "designation": term_desig}}),
             json!({"$k": "function", "id": uid(12), "device": uid(11), "def": uid(30)}),
-            json!({"$k": "device", "id": uid(20), "tag": {"letter": "M", "counter": 1}}),
-            json!({"$k": "function", "id": uid(21), "device": uid(20), "def": uid(31)}),
         ];
+        let other_cp_name = match other_pin {
+            Some(pin) => {
+                raw.push(json!({"$k": "device", "id": uid(20), "tag": {"letter": "M", "counter": 1}}));
+                pin
+            }
+            None => {
+                raw.push(json!({"$k": "device", "id": uid(19), "tag": {"letter": "X", "counter": 2}, "kind": "terminal_strip", "strip": {}}));
+                raw.push(json!({"$k": "device", "id": uid(20), "tag": {"letter": "X", "counter": 3}, "kind": "terminal", "terminal": {"strip": uid(19), "seq": 1, "designation": "7"}}));
+                "a"
+            }
+        };
+        raw.push(json!({"$k": "function", "id": uid(21), "device": uid(20), "def": uid(31)}));
         let kind = if shield_core {
             raw.push(json!({"$k": "device", "id": uid(50), "tag": {"letter": "W", "counter": 1}, "kind": "cable", "cable": {}}));
             raw.push(
@@ -708,13 +673,13 @@ mod tests {
             .into_iter()
             .map(|v| serde_json::from_value(v).unwrap())
             .collect();
-        let model = Model::from_records(project, records, vec![fndef(30, "a"), fndef(31, dev_pin)])
+        let model = Model::from_records(project, records, vec![fndef(30, "a"), fndef(31, other_cp_name)])
             .expect("valid test model");
         (model, Id::from_uuid(ew_ids::Uuid::from_u128(40)))
     }
 
-    /// Doc 08 §7.2.1 rule 8: `is_shield_wire` / `core_needs` across shield cores, PE/live/voltage potentials, and
-    /// device pin names.
+    /// Doc 08 §7.2.1 rule 8: `is_shield_wire` / `core_needs` takes a shield core, or a wire named `SH`/`SH<n>`/`SHIELD`
+    /// (any case) ONLY where its potential says PE or FE; every other wire is not the shield's.
     #[test]
     fn rule_8_shield_wire_table() {
         use CorePlace::{Core, GreenYellow, Shield};
@@ -722,7 +687,7 @@ mod tests {
             (
                 "shield core always Shield",
                 "U",
-                "U1",
+                Some("U1"),
                 Some("l1"),
                 Some("400"),
                 true,
@@ -731,25 +696,79 @@ mod tests {
             (
                 "SH terminal to PE pin on PE",
                 "SH",
-                "PE",
+                Some("PE"),
                 Some("pe"),
                 None,
                 false,
                 Shield,
             ),
             (
-                "SH terminal to SHIELD pin untyped",
-                "SH",
-                "SHIELD",
-                None,
+                "sh lowercase terminal to PE pin on PE",
+                "sh",
+                Some("PE"),
+                Some("pe"),
                 None,
                 false,
                 Shield,
             ),
             (
+                "SH terminal to terminal 7 on FE",
+                "SH",
+                None,
+                Some("fe"),
+                None,
+                false,
+                Shield,
+            ),
+            (
+                "PLC signal from SH4 to terminal 7",
+                "SH4",
+                None,
+                None,
+                None,
+                false,
+                Core,
+            ),
+            (
+                "M without voltage from SH to terminal 7",
+                "SH",
+                None,
+                Some("m"),
+                None,
+                false,
+                Core,
+            ),
+            (
+                "Signal from SH to terminal 7",
+                "SH",
+                None,
+                Some("signal"),
+                None,
+                false,
+                Core,
+            ),
+            (
+                "PEN from SH to terminal 7",
+                "SH",
+                None,
+                Some("pen"),
+                None,
+                false,
+                Core,
+            ),
+            (
+                "untyped wire from SH to terminal 7",
+                "SH",
+                None,
+                None,
+                None,
+                false,
+                Core,
+            ),
+            (
                 "SH terminal to U1 on L1 400V",
                 "SH",
-                "U1",
+                Some("U1"),
                 Some("l1"),
                 Some("400"),
                 false,
@@ -758,72 +777,35 @@ mod tests {
             (
                 "U terminal to SH pin on L1 400V",
                 "U",
-                "SH",
+                Some("SH"),
                 Some("l1"),
                 Some("400"),
                 false,
                 Core,
             ),
             (
-                "SH3 terminal to pin 13 on 24V L+",
-                "SH3",
-                "13",
-                Some("l_plus"),
-                Some("24"),
-                false,
-                Core,
-            ),
-            (
-                "SH terminal to PE pin on N",
-                "SH",
-                "PE",
-                Some("n"),
-                None,
-                false,
-                Core,
-            ),
-            (
-                "SH terminal to PE pin on untyped 24V",
-                "SH",
-                "PE",
-                None,
-                Some("24"),
-                false,
-                Core,
-            ),
-            (
-                "SH2 terminal to pin 14 untyped",
-                "SH2",
-                "14",
-                None,
-                None,
-                false,
-                Core,
-            ),
-            (
-                "SH2 terminal to sensor BK untyped",
-                "SH2",
-                "BK",
-                None,
-                None,
-                false,
-                Core,
-            ),
-            (
                 "S1 clamp to PE pin on PE",
                 "S1",
-                "PE",
+                Some("PE"),
                 Some("pe"),
                 None,
                 false,
                 GreenYellow,
             ),
         ];
-        for (name, term, pin, ptype, voltage, shield_core, want) in cases {
-            let (model, wire) = model_with(term, pin, ptype, voltage, shield_core);
+        let mut failures = Vec::new();
+        for (name, term, other_pin, ptype, voltage, shield_core, want) in cases {
+            let (model, wire) = model_with(term, other_pin, ptype, voltage, shield_core);
             let q = Q::new(&model);
             let got = core_needs(&q, &[(&[wire], None)])[0].place;
-            assert_eq!(got, want, "{name}");
+            if got != want {
+                failures.push(format!("{name}: got {got:?}, want {want:?}"));
+            }
         }
+        assert!(
+            failures.is_empty(),
+            "rule 8 unit table failures:\n{}",
+            failures.join("\n")
+        );
     }
 }
