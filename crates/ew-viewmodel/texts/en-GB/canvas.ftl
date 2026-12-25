@@ -233,7 +233,9 @@ hud-name = Tool
 
 # The pick stack in words.
 hud-stack = { $p0 } objects overlap here · click again to select the next
-hud-selected = { $p0 } selected · { $p2 } deletes · { $p1 } rotates
+hud-selected = { $p0 } selected · { $p1 } deletes
+hud-selected-rotates = { $p0 } rotates
+hud-selected-moves = { $p0 } moves
 chip-clamp-side = { $p0 } · { $p1 ->
         [field] field side
        *[other] cabinet side

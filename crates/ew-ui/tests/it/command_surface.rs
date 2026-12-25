@@ -351,7 +351,7 @@ fn one_hud_with_the_prompt_of_the_selection() {
     let value = support::hud_value(&h);
     assert!(value.starts_with("Select"), "{value}");
     assert!(
-        value.ends_with("1 selected \u{b7} Del deletes \u{b7} R rotates"),
+        value.ends_with("1 selected \u{b7} Del deletes \u{b7} R rotates \u{b7} M moves"),
         "{value}"
     );
     assert!(

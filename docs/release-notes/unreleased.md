@@ -26,6 +26,7 @@ change here.
 - behaviour-change: A copied terminal goes on with its strip on a page that draws it, and takes a new strip on another page; the line at the pointer says which, and S changes it before the click.
 - api-add: `terminal.move` takes `strip`, `new_strip` and `designations`, and `edit.paste` takes `strips`: the strip of the project that the copied terminals of a strip go on with.
 - behaviour-change: Terminal… proposes a protective-earth terminal and its part for the name PE, alone or among other names (L1, N, PE); The terminal named PE says which it is and can be set to as the others.
+- text-change: The pill for a selection names only the keys that work for it, M for moving among them: a junction has no R.
 - text-change: New strip in Terminal… says the tag typed for it.
 - behaviour-change: Delete stands in the menu of a terminal's row in Terminal strips, also for one no page draws; the message says which part and bridge went with it.
 - behaviour-change: An interruption point placed level with a free pin close by joins it with a wire, as a symbol does; Alt places it free.

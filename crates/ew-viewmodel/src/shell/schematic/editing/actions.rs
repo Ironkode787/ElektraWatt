@@ -783,6 +783,21 @@ impl Area<State> {
         }
     }
 
+    /// Whether R rotates something of the selection and M moves something of it, as [`Self::act_tool_key`] and
+    /// [`Self::act_tool_move`] take it: its symbols, and its symbols, texts and boxes; a device or a function selected
+    /// by reference as its symbols here.
+    pub(crate) fn selection_turns_and_moves(&self) -> (bool, bool) {
+        let Some(c) = self.canvas() else {
+            return (false, false);
+        };
+        let drawn = !self.drawn_reps_of_selection().is_empty();
+        let reps = selection_kinds(&self.tools.selection, &c.page().tables)
+            .iter()
+            .any(|(_, k)| *k == EntityKind::Rep);
+        let movable = !transform::selected_movable(&self.tools.selection, c.page()).is_empty();
+        (reps || drawn, movable || drawn)
+    }
+
     /// The representations of the page shown that the selection names by reference: for a selected device or function
     /// the page tables do not list, the representations drawing it; empty when nothing of the selection is drawn here.
     /// An actuator's marks are not among them: N-FL-6 puts them where its turn or move leaves them (doc 11 §3.4 rule 4).

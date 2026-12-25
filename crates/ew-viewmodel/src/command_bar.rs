@@ -1815,14 +1815,20 @@ fn select_prompt(model: &Whole, stack: &mut usize, buttons: &mut Vec<HudButton>)
             )
         }
     } else if selected > 0 {
-        let line = strings::format(
+        let mut line = strings::format(
             key!("hud-selected"),
-            &[
-                &selected.to_string(),
-                &key_name(model, "tool.rotate_cw"),
-                &key_name(model, "edit.delete_selection"),
-            ],
+            &[&selected.to_string(), &key_name(model, "edit.delete_selection")],
         );
+        // The keys that do something with it: a junction neither rotates nor moves, a text does not rotate.
+        let (rotates, moves) = model.lens::<schematic::State>().selection_turns_and_moves();
+        for (works, words, action) in [
+            (rotates, key!("hud-selected-rotates"), "tool.rotate_cw"),
+            (moves, key!("hud-selected-moves"), "tool.move"),
+        ] {
+            if works {
+                line = format!("{line} · {}", strings::format(words, &[&key_name(model, action)]));
+            }
+        }
         // A terminal says which of its clamps is the cabinet's side.
         match model.lens::<schematic::State>().terminal_sides_hint() {
             Some(sides) => format!("{line} · {sides}"),

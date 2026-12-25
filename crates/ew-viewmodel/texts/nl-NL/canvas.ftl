@@ -216,7 +216,9 @@ canvas-stats-tiles = tegels in wachtrij { $p0 }
 canvas-stats-backend = backend { $p0 }
 hud-name = Gereedschap
 hud-stack = { $p0 } objecten overlappen hier · klik opnieuw om het volgende te selecteren
-hud-selected = { $p0 } geselecteerd · { $p2 } verwijdert · { $p1 } draait
+hud-selected = { $p0 } geselecteerd · { $p1 } verwijdert
+hud-selected-rotates = { $p0 } draait
+hud-selected-moves = { $p0 } verplaatst
 chip-clamp-side = { $p0 } · { $p1 ->
         [field] veldzijde
        *[other] kastzijde

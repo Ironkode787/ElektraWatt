@@ -423,7 +423,7 @@ fn a_page_chosen_in_the_page_list_is_not_counted_on_the_canvas() {
         .map(|f| f.text)
         .collect();
     assert_eq!(selected, ["1 selected"]);
-    assert_eq!(hud(&s).prompt, "1 selected \u{b7} Del deletes \u{b7} R rotates");
+    assert_eq!(hud(&s).prompt, "1 selected \u{b7} Del deletes \u{b7} R rotates \u{b7} M moves");
     // A click on a drawn item counts.
     let (_, p) = common::entity_points(s.canvas().unwrap())[0];
     click(&mut s, p, json!({}));
@@ -432,8 +432,48 @@ fn a_page_chosen_in_the_page_list_is_not_counted_on_the_canvas() {
     s.shutdown();
 }
 
+/// The pill names a key only where it does something: a junction answered R with "Nothing is selected", and no pill said
+/// that M moves what the arrow keys do not.
+#[test]
+fn the_pill_names_the_keys_that_work_for_the_selection() {
+    let tmp = Tmp::new("pill-keys");
+    let mut s = tmp.sample_in(Mode::Headless, true, "102");
+    let t = common::tables(&s);
+    let junction = t.junctions.first().expect("a junction").id.to_string();
+    let button = t.cps.iter().find(|c| c.label.starts_with("-102S1:")).expect("the button's pin");
+    let symbol = button.rep.to_string();
+    for (ids, prompt, turns, moves) in [
+        (vec![junction.clone()], "1 selected \u{b7} Del deletes", false, false),
+        (
+            vec![symbol.clone()],
+            "1 selected \u{b7} Del deletes \u{b7} R rotates \u{b7} M moves",
+            true,
+            true,
+        ),
+        (
+            vec![junction, symbol],
+            "2 selected \u{b7} Del deletes \u{b7} R rotates \u{b7} M moves",
+            true,
+            true,
+        ),
+    ] {
+        done(&mut s, "select.set", json!({ "ids": ids }));
+        assert_eq!(hud(&s).prompt, prompt);
+        for (action, works) in [("tool.rotate_cw", turns), ("tool.move", moves)] {
+            let was = s.revision();
+            let out = s.dispatch(action, &json!({}));
+            assert_eq!(out == ew_viewmodel::shell::Outcome::Done, works, "{prompt}: {action}");
+            done(&mut s, "tool.select", json!({}));
+            if s.revision() != was {
+                done(&mut s, "edit.undo", json!({}));
+            }
+            done(&mut s, "select.set", json!({ "ids": ids }));
+        }
+    }
+}
+
 /// With Select and one selected object the prompt is "1 selected · Del deletes · R
-/// rotates"; with the pointer over a pick stack of n objects it is "n objects overlap here · click again to select the
+/// rotates · M moves"; with the pointer over a pick stack of n objects it is "n objects overlap here · click again to select the
 /// next".
 #[test]
 fn the_hud_prompts_the_selection_and_the_pick_stack() {
@@ -454,8 +494,8 @@ fn the_hud_prompts_the_selection_and_the_pick_stack() {
     // comes in on b.
     assert_eq!(
         hud(&s).prompt,
-        "1 selected \u{b7} Del deletes \u{b7} R rotates \u{b7} -X1011: a (right) is the cabinet side, b (left) the \
-         field side"
+        "1 selected \u{b7} Del deletes \u{b7} R rotates \u{b7} M moves \u{b7} -X1011: a (right) is the cabinet side, \
+         b (left) the field side"
     );
     // At an overlap of two wires and a symbol (the overlap point on folio 101 at actual size).
     done(&mut s, "view.zoom_actual", json!({}));
