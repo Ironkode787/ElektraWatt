@@ -639,7 +639,8 @@ Steps 1 to 4, 6 and 7 run in `ew-import-dxf` for every named block; each block o
 drawing in Parts (its Import… takes a `.dxf`; `ew import dxf --as symbol --library <dir>` saves the drafts),
 whose connection-point tool is step 5 and whose save is step 8. A block that moves a CP more than 0.1 mm reports
 EW-IMP-256 with the uniform scale that would put the CP spacing on the grid, in the draft's details only (no shipped
-rule: a draft is no project). **Part
+rule: a draft is no project). The details also name what the import left out of the block, in the words of a page
+import's report, and a block that lost all it draws is a drawing too. **Part
 outline:** `ew import dxf --as outline --library <dir> --part <number>` writes the drawing's lines as the part's
 `mech.front_2d`, as its next patch version. The drilling half needs the `FeaturePattern` record
 ([12](12-panel-layout.md) §10), which is not built.

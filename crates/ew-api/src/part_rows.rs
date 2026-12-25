@@ -984,7 +984,8 @@ impl Session {
 
     /// Import outline… of Front view and holes: the front outline of the DXF drawing at `path` into `draft`, read as
     /// the command line's outline import reads it, in millimetres where the drawing names no unit (a front is drawn in
-    /// millimetres); the number of its lines. A file larger than an import takes is refused before it is read.
+    /// millimetres); what the import noticed (the unit it took, what it left out). A file larger than an import takes is
+    /// refused before it is read.
     ///
     /// # Errors
     ///
@@ -994,7 +995,7 @@ impl Session {
         &self,
         draft: &mut PartSheet,
         path: &std::path::Path,
-    ) -> Result<usize, crate::Text> {
+    ) -> Result<Vec<crate::import::ReportEntry>, crate::Text> {
         if !draft.section_editable(Group::Cabinet) {
             return Err(text!("error-part-outline-locked"));
         }
@@ -1027,10 +1028,9 @@ impl Session {
                 ));
             }
         };
-        let lines = crate::dxf::read_outline(&name, &bytes, Some(ew_import_dxf::Unit::Millimetre))?;
-        let n = lines.len();
-        draft.outline = lines;
-        Ok(n)
+        let outline = crate::dxf::read_outline(&name, &bytes, Some(ew_import_dxf::Unit::Millimetre))?;
+        draft.outline = outline.lines;
+        Ok(outline.entries)
     }
 
     /// The text the sheet of Parts shows for value `v` of the part member at `path` (`mech.width`,

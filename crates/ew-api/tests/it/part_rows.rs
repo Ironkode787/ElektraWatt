@@ -353,11 +353,13 @@ fn a_parts_front_view_and_holes_are_read_checked_and_saved() {
     let (list, sheet) = d.front_preview().expect("a front to preview");
     assert_eq!(list.items.len(), 3);
     assert_eq!(sheet.0, sheet.1);
-    // An outline of a drawing without a unit, read in millimetres.
+    // An outline of a drawing without a unit, read in millimetres, which the import says.
     let tmp = ew_testdir::Tmp::new("ew-api-part-outline");
     let dxf = tmp.path("front.dxf");
     std::fs::write(&dxf, SQUARE_DXF).unwrap();
-    assert_eq!(s.draft_outline_import(&mut d, &dxf), Ok(1));
+    let noticed = s.draft_outline_import(&mut d, &dxf).expect("an outline");
+    let codes: Vec<String> = noticed.iter().map(|e| e.code.to_string()).collect();
+    assert_eq!(codes, ["EW-IMP-251"]);
     let made = s.new_part_command(&d).expect("the new part's command");
     run(&mut s, &made.command).expect("the part is made");
     let copy = copy_of(&s, "OWN-LAMP");

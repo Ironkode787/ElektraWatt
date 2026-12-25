@@ -219,3 +219,4 @@ change here.
 - behaviour-change: Switching the window's language refreshes the symbol names in Place and Terminal… at once; they kept the earlier language until the page or the project changed.
 - behaviour-change: The DXF export leaves the holes of the letters in a logo open (an O, an A); it filled them.
 - behaviour-change: `ew export dxf` names the pages with parts that a DXF cannot clip or make transparent, which it draws whole and opaque, and no longer draws what is wholly transparent.
+- behaviour-change: A symbol made from a DXF block names what the import left out of it: lines on a layer that is off or frozen, types it does not read. A block with nothing else opens too; it was left out without a word.

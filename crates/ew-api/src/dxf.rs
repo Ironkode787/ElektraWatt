@@ -349,6 +349,8 @@ pub struct PartOutline {
     pub version: String,
     /// The outline's polylines.
     pub lines: usize,
+    /// What the import noticed: the unit it took, what it left out.
+    pub entries: Vec<crate::import::ReportEntry>,
 }
 
 /// The front outline of a vendor drawing as the part's `mech.front_2d` (doc 14 §6.2, FR-IMP-035): the DXF `bytes`
@@ -366,7 +368,8 @@ pub fn import_part_outline(
     bytes: &[u8],
     unit: Option<Unit>,
 ) -> Result<PartOutline, String> {
-    let lines = read_outline(name, bytes, unit).map_err(|t| t.english())?;
+    let ew_import_dxf::FrontOutline { lines, entries } =
+        read_outline(name, bytes, unit).map_err(|t| t.english())?;
     let mut tiers = crate::library::LibraryTiers::for_user(vec![], vec![])
         .ok_or("No user library directory is configured.")?;
     tiers.company.push(library.to_path_buf());
@@ -394,11 +397,13 @@ pub fn import_part_outline(
     Ok(PartOutline {
         version: part.version,
         lines: lines.len(),
+        entries,
     })
 }
 
 /// The front outline of the DXF drawing `bytes` named `name` (read in `unit` when its header names none) through the
-/// front door, as `mech.front_2d` holds it: the command line's outline import and the sheet's Import outline….
+/// front door, its lines as `mech.front_2d` holds them, with what the import noticed: the command line's outline import
+/// and the sheet's Import outline….
 ///
 /// # Errors
 ///
@@ -407,21 +412,21 @@ pub(crate) fn read_outline(
     name: &str,
     bytes: &[u8],
     unit: Option<Unit>,
-) -> Result<Vec<Vec<ew_units::Pt2>>, crate::Text> {
+) -> Result<ew_import_dxf::FrontOutline, crate::Text> {
     let limits = Limits::default();
-    let lines = front_door(name, &[bytes.len() as u64], &limits, None, || {
-        ew_import_dxf::outline(bytes, &limits, unit).map(Outline)
+    let outline = front_door(name, &[bytes.len() as u64], &limits, None, || {
+        ew_import_dxf::outline(bytes, &limits, unit, name).map(Outline)
     })
     .map_err(|r| DxfError::from(r).text())?
     .0;
-    if lines.is_empty() {
+    if outline.lines.is_empty() {
         return Err(text!("dxf-outline-empty", name));
     }
-    Ok(lines)
+    Ok(outline)
 }
 
 /// An outline through the front door.
-struct Outline(Vec<Vec<ew_units::Pt2>>);
+struct Outline(ew_import_dxf::FrontOutline);
 
 impl crate::import::FrontDoorOutput for Outline {}
 
