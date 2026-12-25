@@ -510,7 +510,11 @@ fn a_turned_or_mirrored_window_macro_turns_its_bevel_junctions() {
             .idx()
             .reps_by_page(Id::from_uuid(page_of(&s, "101")))
             .filter_map(|id| q.reps().get(id))
-            .find(|r| r.functions.iter().any(|f| q.functions().get(*f).and_then(|f| f.device) == Some(d)))
+            .find(|r| {
+                r.functions
+                    .iter()
+                    .any(|f| q.functions().get(*f).and_then(|f| f.device) == Some(d))
+            })
             .expect("-101F1 rep");
         r.symbol
     };
