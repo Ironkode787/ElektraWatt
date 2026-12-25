@@ -58,9 +58,9 @@ symbol wired to the supply's PE terminal. One conductor is missing on purpose: t
    The workshop stock has wires of the usual sizes and colours, and EW-MFG-023 is gone.
 10. Choose **Check ▸ Check project** (`F7`).
     The Messages pane shows the migration report again, with no error. The record of the import is 1 warning
-    (EW-IMP-119) and 7 infos (EW-IMP-006, EW-IMP-103 twice, EW-IMP-117, EW-IMP-122 and EW-NUM-001 twice). The 5 other
-    warnings say what this small drawing leaves out: the supply's part has a mains side, L and N, and a second + and -,
-    which have no wire (EW-POT-009, four times), and nothing feeds it (EW-POT-023). In a project of your own you draw
+    (EW-IMP-119) and 7 infos (EW-IMP-006, EW-IMP-103 twice, EW-IMP-117, EW-IMP-122 and EW-NUM-001 twice). The 3 other
+    warnings say what this small drawing leaves out: the supply's part has a mains side, L and N, which have no wire
+    (EW-POT-009, twice), and nothing feeds it (EW-POT-023). In a project of your own you draw
     what feeds the supply.
 11. Choose **File ▸ Save** (`Ctrl+S`).
     The title bar no longer marks the project as changed.
