@@ -592,44 +592,16 @@ fn motor_with_clamp_s1_proposes_shielded_leaves_pe_wires_empty_until_named() {
     assert!(s.dialog().is_none(), "cable made once GNYE and SHIELD given");
 }
 
-/// Row 7: two wires of 0.75 mm² and one from a terminal SH propose EW-GEN-CBL-22 (2X0.75 shielded) with BN, BU,
+/// Row 7: two wires of 0.75 mm² and one from a terminal SH to PE propose EW-GEN-CBL-22 (2X0.75 shielded) with BN, BU,
 /// SHIELD, made by Enter and also with the cores given by hand.
 #[test]
 fn two_075_wires_and_sh_propose_2x075_shielded() {
     let tmp = Tmp::new("proposal-2x075-sh");
-    let mut s = tmp.sample_in(Mode::Gui, true, "104");
-    // Two plain 0.75 mm² non-PE wires on page 104, plus one wire from a terminal renamed to SH.
-    let plain = control_wires_104(&mut s, &tmp, 2);
-    done(
-        &mut s,
-        "command.run",
-        json!({"cmd": "cable.delete", "params": {"cable": {"ref": "tag:-104W2"}}}),
-    );
-    done(&mut s, "file.save", json!({}));
-    let (session, _) = Session::open_read_only(&tmp.sample_copy(), "test").expect("saved copy");
-    let (sh_wire, sh_term) = tables(&s)
-        .connections
-        .iter()
-        .filter(|c| c.kind == "wire" && !plain.contains(&c.id.to_string()))
-        .find_map(|c| {
-            let w = session.connection_words("104", c.id)?.english();
-            let term = w
-                .split_whitespace()
-                .find(|tok| tok.starts_with("-X1041:") && tok.ends_with("/b"))
-                .map(|tok| tok.split('/').next().unwrap().to_owned())?;
-            // Ensure neither of the two plain wires touches this terminal.
-            let touches_plain = plain.iter().any(|pw| {
-                pw.parse::<Uuid>()
-                    .ok()
-                    .and_then(|u| session.connection_words("104", u))
-                    .is_some_and(|pw| pw.english().contains(&format!("{term}/")))
-            });
-            (!touches_plain).then_some((c.id.to_string(), term))
-        })
-        .expect("a -X1041/b wire distinct from the two plain wires");
-    rename_terminal(&mut s, &sh_term, "SH");
-
-    let sel = [plain[0].clone(), plain[1].clone(), sh_wire];
+    let mut s = tmp.sample_in(Mode::Gui, true, "103");
+    let [u1, v1, _, _, sh] = motor_five_wires(&mut s, &tmp);
+    set_wire_csa(&mut s, &u1, "0.75");
+    set_wire_csa(&mut s, &v1, "0.75");
+    let sel = [u1, v1, sh];
     select_ids(&mut s, &sel);
     done(&mut s, "cable.from_wires", json!({}));
     let f = form(&s);
@@ -693,16 +665,16 @@ fn unshielded_5g25_typed_for_motor_with_shield_names_shield_wire_and_accepts_han
     assert!(s.dialog().is_none(), "hand-given BU must apply");
 }
 
-/// Row 11: two wires from SH1 and SH2 on a part with one shield grey it with "no shield left for a shield's wire";
-/// typing it names the second wire, and giving SHIELD twice is refused.
+/// Row 11: two wires from SH1 and SH2 (to PE) on a part with one shield grey it with "no shield left for a shield's
+/// wire"; typing it names the second wire, and giving SHIELD twice is refused.
 #[test]
 fn two_shield_wires_grey_single_shield_part_and_refuse_duplicate_shield() {
     let tmp = Tmp::new("proposal-two-shields");
     let mut s = tmp.sample_in(Mode::Gui, true, "103");
-    let [u1, v1, _, _, _] = motor_five_wires(&mut s, &tmp);
-    rename_terminal(&mut s, "-X1031:U", "SH1");
-    rename_terminal(&mut s, "-X1031:V", "SH2");
-    select_ids(&mut s, &[u1, v1]);
+    let [_, _, _, pe, sh] = motor_five_wires(&mut s, &tmp);
+    rename_terminal(&mut s, "-X1031:PE", "SH1");
+    rename_terminal(&mut s, "-X1031:SH", "SH2");
+    select_ids(&mut s, &[pe, sh]);
     done(&mut s, "cable.from_wires", json!({}));
     let f = form(&s);
     assert_eq!(value(&f, "part"), "");
@@ -764,16 +736,7 @@ fn own_shielded_4g25_fits_motor_and_comes_first_after_use() {
     assert_eq!(form_cores(&f), ["BN", "BK", "GY", "GNYE", "SHIELD"]);
     assert_eq!(s.submit_form(), Outcome::Done);
 
-    // On another selection (delete the cable we made, keep the part — wait: make another cable using another set or
-    // keep one cable with OWN-4G2.5-SH and open on a second cable: here we check OWN-4G2.5-SH is ranked first while
-    // a cable of that part exists in the project).
-    done(
-        &mut s,
-        "command.run",
-        json!({"cmd": "cable.create", "params": {"parts": [], "conductors": []}}),
-    );
-    // Undo-safe check: make a second shielded cable of OWN-4G2.5-SH on the sample's wires after duplicating via
-    // opening the form on the five wires while a cable already holds OWN-4G2.5-SH.
+    // Detach the wires while keeping the cable holding OWN-4G2.5-SH so the own part ranks first on next open.
     done(
         &mut s,
         "command.run",
@@ -840,4 +803,210 @@ fn unshielded_part_for_shielded_cable_is_greyed_and_refused_with_same_reason() {
         ),
         other => panic!("expected refusal from part.assign: {other:?}"),
     }
+}
+
+/// Doc 08 §7.2.1 rule 8 (major 7): six cases where an end is named SH, SH<n> or SHIELD on a live wire or a wire to
+/// another device pin — none of them may be taken for the cable's shield.
+#[test]
+fn live_or_other_pin_wires_named_sh_are_not_taken_for_shield() {
+    #[derive(Clone, Copy)]
+    enum Case {
+        PhaseFromShTerminal,
+        PhaseAtMotorPinSh,
+        PhaseAddedToExistingShielded,
+        Supply24vFromSh3,
+        UntypedSwitchPin14ToSh2,
+        SensorBkToSh2,
+    }
+    let rows: &[(&str, Case, Option<&str>, &str, &str)] = &[
+        (
+            "1L1 from terminal SH to -103M1:U1",
+            Case::PhaseFromShTerminal,
+            Some("EW-GEN-CBL-16"),
+            "-103M1:U1",
+            "BN",
+        ),
+        (
+            "1L1 at motor pin SH",
+            Case::PhaseAtMotorPinSh,
+            Some("EW-GEN-CBL-16"),
+            "-103M1:SH",
+            "BN",
+        ),
+        (
+            "1L1 added to existing EW-GEN-CBL-25 (GY free)",
+            Case::PhaseAddedToExistingShielded,
+            None,
+            "-103M1:U1",
+            "GY",
+        ),
+        (
+            "24V from terminal SH3 to -104B1:13",
+            Case::Supply24vFromSh3,
+            Some("EW-GEN-CBL-4"),
+            "-104B1:13",
+            "BN",
+        ),
+        (
+            "-104B1:14 (no type/voltage) to terminal SH2",
+            Case::UntypedSwitchPin14ToSh2,
+            Some("EW-GEN-CBL-4"),
+            "-104B1:14",
+            "BU",
+        ),
+        (
+            "sensor BK to terminal SH2",
+            Case::SensorBkToSh2,
+            Some("EW-GEN-CBL-29"),
+            "-201B1:BK",
+            "CQ",
+        ),
+    ];
+    let mut failures: Vec<String> = Vec::new();
+    for (label, case, want_part, wire_needle, want_core) in rows {
+        let tmp = Tmp::new(&format!("proposal-r8-{}", *case as u8));
+        let folio = match case {
+            Case::PhaseFromShTerminal | Case::PhaseAtMotorPinSh | Case::PhaseAddedToExistingShielded => "103",
+            Case::Supply24vFromSh3 | Case::UntypedSwitchPin14ToSh2 | Case::SensorBkToSh2 => "104",
+        };
+        let mut s = tmp.sample_in(Mode::Gui, true, folio);
+        match case {
+            Case::PhaseFromShTerminal => {
+                let [u1, v1, w1, pe, _] = motor_five_wires(&mut s, &tmp);
+                rename_terminal(&mut s, "-X1031:SH", "S0");
+                rename_terminal(&mut s, "-X1031:U", "SH");
+                select_ids(&mut s, &[u1, v1, w1, pe]);
+            }
+            Case::PhaseAtMotorPinSh => {
+                let [u1, v1, w1, pe, _] = motor_five_wires(&mut s, &tmp);
+                // Rename motor pin U1 (cp idx 0) to SH.
+                let (session, _) = Session::open_read_only(&tmp.sample_copy(), "test").expect("saved copy");
+                let q = session.query();
+                let u1_id = ew_viewmodel::ew_api::output::Id::from_uuid(u1.parse().unwrap());
+                let conn = q.connections().get(u1_id).expect("u1 connection");
+                let motor_fn = [&conn.a, &conn.b]
+                    .into_iter()
+                    .filter_map(|e| e.function())
+                    .find(|f| {
+                        q.functions()
+                            .get(*f)
+                            .and_then(|func| func.device)
+                            .and_then(|d| q.devices().get(d))
+                            .is_some_and(|d| d.aspects.terminal.is_none())
+                    })
+                    .expect("-103M1 function")
+                    .to_string();
+                drop(q);
+                drop(session);
+                done(
+                    &mut s,
+                    "command.run",
+                    json!({
+                        "cmd": "fields.set",
+                        "params": {
+                            "kind": "function",
+                            "targets": [motor_fn],
+                            "path": "cp_overrides",
+                            "value": [{"idx": 0, "designation": "SH"}]
+                        }
+                    }),
+                );
+                select_ids(&mut s, &[u1, v1, w1, pe]);
+            }
+            Case::PhaseAddedToExistingShielded => {
+                let [u1, v1, w1, pe, _] = motor_five_wires(&mut s, &tmp);
+                // Make EW-GEN-CBL-25 on v1, w1, pe so GY and SHIELD are both free; then add u1 from terminal SH.
+                select_ids(&mut s, &[v1.clone(), w1.clone(), pe.clone()]);
+                done(&mut s, "cable.from_wires", json!({}));
+                s.set_form_field("part", "EW-GEN-CBL-25");
+                assert_eq!(s.submit_form(), Outcome::Done);
+                rename_terminal(&mut s, "-X1031:SH", "S0");
+                rename_terminal(&mut s, "-X1031:U", "SH");
+                select_ids(&mut s, &[u1, v1, w1, pe]);
+            }
+            Case::Supply24vFromSh3 | Case::UntypedSwitchPin14ToSh2 => {
+                done(
+                    &mut s,
+                    "command.run",
+                    json!({"cmd": "cable.delete", "params": {"cable": {"ref": "tag:-104W1"}}}),
+                );
+                if matches!(case, Case::Supply24vFromSh3) {
+                    rename_terminal(&mut s, "-X1041:1", "SH3");
+                } else {
+                    rename_terminal(&mut s, "-X1041:2", "SH2");
+                }
+                done(
+                    &mut s,
+                    "select.set",
+                    json!({"refs": [
+                        if matches!(case, Case::Supply24vFromSh3) {
+                            "wire:-X1041:SH3/b -> -104B1:13"
+                        } else {
+                            "wire:-X1041:1/b -> -104B1:13"
+                        },
+                        if matches!(case, Case::UntypedSwitchPin14ToSh2) {
+                            "wire:-104B1:14 -> -X1041:SH2/b"
+                        } else {
+                            "wire:-104B1:14 -> -X1041:2/b"
+                        }
+                    ]}),
+                );
+            }
+            Case::SensorBkToSh2 => {
+                let _b2 = sensor_wires(&mut s, &tmp, "-201B2");
+                let b1 = sensor_wires(&mut s, &tmp, "-201B1");
+                done(&mut s, "file.save", json!({}));
+                let (session, _) = Session::open_read_only(&tmp.sample_copy(), "test").expect("saved copy");
+                let bk_term = b1
+                    .iter()
+                    .find_map(|w| {
+                        let words = session.connection_words("104", w.parse().ok()?)?.english();
+                        if !words.contains("-201B1:BK") {
+                            return None;
+                        }
+                        words
+                            .split_whitespace()
+                            .find(|tok| tok.starts_with("-X1041:"))
+                            .map(|tok| tok.split('/').next().unwrap().to_owned())
+                    })
+                    .expect("terminal on -201B1:BK");
+                rename_terminal(&mut s, &bk_term, "SH2");
+                select_ids(&mut s, &b1);
+            }
+        }
+        done(&mut s, "cable.from_wires", json!({}));
+        let f = form(&s);
+        if let Some(part) = want_part {
+            let got_part = value(&f, "part");
+            if got_part != *part {
+                failures.push(format!("{label}: part got {got_part:?}, want {part:?}"));
+                continue;
+            }
+        }
+        let got_core = f
+            .table
+            .as_ref()
+            .expect("cores table")
+            .rows
+            .iter()
+            .find(|r| r.key.contains(wire_needle))
+            .map(|r| r.cells.first().cloned().unwrap_or_default())
+            .unwrap_or_else(|| panic!("{label}: no row matching {wire_needle}"));
+        if got_core != *want_core {
+            failures.push(format!(
+                "{label}: core for {wire_needle} got {got_core:?}, want {want_core:?}"
+            ));
+            continue;
+        }
+        if let Err(err) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            assert_eq!(s.submit_form(), Outcome::Done);
+        })) {
+            failures.push(format!("{label}: submit failed: {err:?}"));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "rule 8 table failures:\n{}",
+        failures.join("\n")
+    );
 }

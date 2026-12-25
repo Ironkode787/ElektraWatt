@@ -298,30 +298,101 @@ fn is_shield_name(name: &str) -> bool {
         && s[2..].bytes().all(|b| b.is_ascii_digit())
 }
 
-/// Whether `conn` ends at a pin or a terminal named `SH` (with or without a number) or `SHIELD` (doc 08 §7.2.1
-/// rule 8).
-fn has_shield_end(q: &Q, conn: &ew_schema::Connection) -> bool {
-    for end in [&conn.a, &conn.b] {
-        let ew_schema::Endpoint::Cp(f, idx) = end else {
-            continue;
-        };
-        if q.get::<crate::FunctionCps>(*f)
-            .iter()
-            .any(|cp| cp.idx == *idx && is_shield_name(&cp.designation))
-        {
-            return true;
-        }
-        let term = q
-            .functions()
-            .get(*f)
-            .and_then(|func| func.device)
-            .and_then(|dev| q.devices().get(dev))
-            .and_then(|dev| dev.aspects.terminal.as_ref());
-        if term.is_some_and(|t| is_shield_name(t.designation.as_str())) {
-            return true;
-        }
+/// Whether `end` is at a pin or a terminal named `SH` (with or without a number) or `SHIELD` (doc 08 §7.2.1 rule 8).
+fn end_is_shield_named(q: &Q, end: &ew_schema::Endpoint) -> bool {
+    let ew_schema::Endpoint::Cp(f, idx) = end else {
+        return false;
+    };
+    if q.get::<crate::FunctionCps>(*f)
+        .iter()
+        .any(|cp| cp.idx == *idx && is_shield_name(&cp.designation))
+    {
+        return true;
     }
-    false
+    q.functions()
+        .get(*f)
+        .and_then(|func| func.device)
+        .and_then(|dev| q.devices().get(dev))
+        .and_then(|dev| dev.aspects.terminal.as_ref())
+        .is_some_and(|t| is_shield_name(t.designation.as_str()))
+}
+
+/// Whether `other` satisfies doc 08 §7.2.1 rule 8 condition 2: it is not at a non-terminal device's pin named
+/// otherwise than `SH` (with or without a number), `SHIELD` or `PE`.
+fn other_end_allows_shield(q: &Q, other: &ew_schema::Endpoint) -> bool {
+    let ew_schema::Endpoint::Cp(f, idx) = other else {
+        return true;
+    };
+    let Some(dev) = q
+        .functions()
+        .get(*f)
+        .and_then(|func| func.device)
+        .and_then(|d| q.devices().get(d))
+    else {
+        return true;
+    };
+    if dev.aspects.terminal.is_some() {
+        return true;
+    }
+    q.get::<crate::FunctionCps>(*f)
+        .iter()
+        .find(|cp| cp.idx == *idx)
+        .is_some_and(|cp| is_shield_name(&cp.designation) || cp.designation.trim().eq_ignore_ascii_case("PE"))
+}
+
+/// What `conn`'s potential says of its type and voltage, from [`crate::PotentialFlow`] (propagated through
+/// pass-through pairs) and [`crate::said_type`] (own type or conductor-named potential).
+fn wire_potential(
+    q: &Q,
+    partition: &crate::Partition,
+    conn: &ew_schema::Connection,
+) -> (Option<ew_schema::PotentialType>, Option<ew_units::Dec3>) {
+    let Some(pot) = ew_model::EndpointKey::of(&conn.a)
+        .or_else(|| ew_model::EndpointKey::of(&conn.b))
+        .and_then(|ep| partition.potential_at(ep))
+    else {
+        return (None, None);
+    };
+    let flow = q.get::<crate::PotentialFlow>(pot.id);
+    let ptype = flow
+        .as_ref()
+        .as_ref()
+        .and_then(|e| e.ptype.as_ref().map(|a| a.value.clone()))
+        .or_else(|| crate::said_type(q, pot.id));
+    let voltage = flow
+        .as_ref()
+        .as_ref()
+        .and_then(|e| e.voltage.as_ref().map(|a| a.value));
+    (ptype, voltage)
+}
+
+/// The one answer to whether `conn` is the shield's wire (doc 08 §7.2.1 rule 8): its core says so when it has one;
+/// without a core, an end named `SH` (with or without a number) or `SHIELD` counts only where its potential says no
+/// phase, no N and no voltage, and its other end is not at a device's pin named otherwise than `SH`, `SHIELD` or `PE`.
+fn is_shield_wire(q: &Q, partition: &crate::Partition, conn: &ew_schema::Connection) -> bool {
+    if let ew_schema::ConnectionKind::Core(k) = conn.kind {
+        return q.conductors().get(k).is_some_and(|c| c.shield);
+    }
+    let (ptype, voltage) = wire_potential(q, partition, conn);
+    let live_type = matches!(
+        ptype,
+        Some(
+            ew_schema::PotentialType::L1
+                | ew_schema::PotentialType::L2
+                | ew_schema::PotentialType::L3
+                | ew_schema::PotentialType::L
+                | ew_schema::PotentialType::N
+                | ew_schema::PotentialType::LPlus
+                | ew_schema::PotentialType::LMinus
+        )
+    );
+    let has_voltage = voltage.is_some_and(|v| v > ew_units::Dec3::ZERO);
+    if live_type || has_voltage {
+        return false;
+    }
+    [(&conn.a, &conn.b), (&conn.b, &conn.a)]
+        .into_iter()
+        .any(|(end, other)| end_is_shield_named(q, end) && other_end_allows_shield(q, other))
 }
 
 /// Whether `c` is a green-yellow protective conductor core (not a shield).
@@ -339,36 +410,24 @@ fn is_green_yellow_core(c: &ew_schema::CableCore) -> bool {
 pub fn core_needs<'a>(q: &Q, cores: &[(&[Id<ew_schema::Connection>], Option<&'a str>)]) -> Vec<CoreNeed<'a>> {
     let partition = q.get::<crate::PotentialPartition>(());
     let connections = q.connections();
-    let conductors = q.conductors();
     cores
         .iter()
         .map(|(wires, core)| {
             let core = core.map(str::trim).filter(|s| !s.is_empty());
-            let mut has_core = false;
-            let mut is_shield_core = false;
-            let mut has_sh_end = false;
+            let mut shield = false;
             let mut is_pe = false;
             for w in *wires {
                 let Some(conn) = connections.get(*w) else {
                     continue;
                 };
-                if let ew_schema::ConnectionKind::Core(k) = conn.kind {
-                    has_core = true;
-                    if conductors.get(k).is_some_and(|c| c.shield) {
-                        is_shield_core = true;
-                    }
-                } else if has_shield_end(q, conn) {
-                    has_sh_end = true;
+                if is_shield_wire(q, &partition, conn) {
+                    shield = true;
                 }
-                let ptype = ew_model::EndpointKey::of(&conn.a)
-                    .or_else(|| ew_model::EndpointKey::of(&conn.b))
-                    .and_then(|ep| partition.potential_at(ep))
-                    .and_then(|p| crate::said_type(q, p.id));
-                if ptype == Some(ew_schema::PotentialType::Pe) {
+                if wire_potential(q, &partition, conn).0 == Some(ew_schema::PotentialType::Pe) {
                     is_pe = true;
                 }
             }
-            let place = if is_shield_core || (!has_core && has_sh_end) {
+            let place = if shield {
                 CorePlace::Shield
             } else if is_pe {
                 CorePlace::GreenYellow
@@ -573,5 +632,198 @@ fn amperes(q: &Q, device: Id<Device>, key: &str) -> Option<ew_units::Dec3> {
     match tech_value(q, device, key)? {
         TechVal::Quantity(rated) if rated.unit == Unit::A => Some(rated.value),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ew_model::Model;
+    use ew_schema::{LibDocument, Project, Record};
+    use serde_json::json;
+
+    fn uid(n: u128) -> String {
+        ew_ids::Uuid::from_u128(n).hyphenated().to_string()
+    }
+
+    fn model_with(
+        term_desig: &str,
+        dev_pin: &str,
+        ptype: Option<&str>,
+        voltage: Option<&str>,
+        shield_core: bool,
+    ) -> (Model, Id<ew_schema::Connection>) {
+        let project: Project =
+            serde_json::from_value(json!({"id": uid(1), "derivation_profile": "2027.1"})).unwrap();
+        let fndef = |fid: u128, pin: &str| -> LibDocument {
+            serde_json::from_value(json!({
+                "$k": "fndef",
+                "id": uid(fid),
+                "library_id": uid(100),
+                "item_id": uid(fid + 100),
+                "version": "1.0.0",
+                "sha256": format!("sha256:{}", "00".repeat(32)),
+                "meta": {},
+                "category": ["test", "test", "test"],
+                "contact_kind": "pole",
+                "cps": [{"idx": 0, "designation": pin}]
+            }))
+            .unwrap()
+        };
+        let mut raw = vec![
+            json!({"$k": "device", "id": uid(10), "tag": {"letter": "X", "counter": 1}, "kind": "terminal_strip", "strip": {}}),
+            json!({"$k": "device", "id": uid(11), "tag": {"letter": "X", "counter": 2}, "kind": "terminal", "terminal": {"strip": uid(10), "seq": 1, "designation": term_desig}}),
+            json!({"$k": "function", "id": uid(12), "device": uid(11), "def": uid(30)}),
+            json!({"$k": "device", "id": uid(20), "tag": {"letter": "M", "counter": 1}}),
+            json!({"$k": "function", "id": uid(21), "device": uid(20), "def": uid(31)}),
+        ];
+        let kind = if shield_core {
+            raw.push(json!({"$k": "device", "id": uid(50), "tag": {"letter": "W", "counter": 1}, "kind": "cable", "cable": {}}));
+            raw.push(
+                json!({"$k": "conductor", "id": uid(51), "cable": uid(50), "core": "SHIELD", "shield": true}),
+            );
+            json!({"core": uid(51)})
+        } else {
+            json!("wire")
+        };
+        raw.push(json!({
+            "$k": "connection",
+            "id": uid(40),
+            "a": {"cp": [uid(12), 0]},
+            "b": {"cp": [uid(21), 0]},
+            "kind": kind
+        }));
+        if ptype.is_some() || voltage.is_some() {
+            let mut def =
+                json!({"$k": "potential_def", "id": uid(60), "at": {"cp": [uid(12), 0]}, "name": "P"});
+            if let Some(t) = ptype {
+                def["ptype"] = json!(t);
+            }
+            if let Some(v) = voltage {
+                def["voltage"] = json!(v);
+            }
+            raw.push(def);
+        }
+        let records: Vec<Record> = raw
+            .into_iter()
+            .map(|v| serde_json::from_value(v).unwrap())
+            .collect();
+        let model = Model::from_records(project, records, vec![fndef(30, "a"), fndef(31, dev_pin)])
+            .expect("valid test model");
+        (model, Id::from_uuid(ew_ids::Uuid::from_u128(40)))
+    }
+
+    /// Doc 08 §7.2.1 rule 8: `is_shield_wire` / `core_needs` across shield cores, PE/live/voltage potentials, and
+    /// device pin names.
+    #[test]
+    fn rule_8_shield_wire_table() {
+        use CorePlace::{Core, GreenYellow, Shield};
+        let cases = [
+            (
+                "shield core always Shield",
+                "U",
+                "U1",
+                Some("l1"),
+                Some("400"),
+                true,
+                Shield,
+            ),
+            (
+                "SH terminal to PE pin on PE",
+                "SH",
+                "PE",
+                Some("pe"),
+                None,
+                false,
+                Shield,
+            ),
+            (
+                "SH terminal to SHIELD pin untyped",
+                "SH",
+                "SHIELD",
+                None,
+                None,
+                false,
+                Shield,
+            ),
+            (
+                "SH terminal to U1 on L1 400V",
+                "SH",
+                "U1",
+                Some("l1"),
+                Some("400"),
+                false,
+                Core,
+            ),
+            (
+                "U terminal to SH pin on L1 400V",
+                "U",
+                "SH",
+                Some("l1"),
+                Some("400"),
+                false,
+                Core,
+            ),
+            (
+                "SH3 terminal to pin 13 on 24V L+",
+                "SH3",
+                "13",
+                Some("l_plus"),
+                Some("24"),
+                false,
+                Core,
+            ),
+            (
+                "SH terminal to PE pin on N",
+                "SH",
+                "PE",
+                Some("n"),
+                None,
+                false,
+                Core,
+            ),
+            (
+                "SH terminal to PE pin on untyped 24V",
+                "SH",
+                "PE",
+                None,
+                Some("24"),
+                false,
+                Core,
+            ),
+            (
+                "SH2 terminal to pin 14 untyped",
+                "SH2",
+                "14",
+                None,
+                None,
+                false,
+                Core,
+            ),
+            (
+                "SH2 terminal to sensor BK untyped",
+                "SH2",
+                "BK",
+                None,
+                None,
+                false,
+                Core,
+            ),
+            (
+                "S1 clamp to PE pin on PE",
+                "S1",
+                "PE",
+                Some("pe"),
+                None,
+                false,
+                GreenYellow,
+            ),
+        ];
+        for (name, term, pin, ptype, voltage, shield_core, want) in cases {
+            let (model, wire) = model_with(term, pin, ptype, voltage, shield_core);
+            let q = Q::new(&model);
+            let got = core_needs(&q, &[(&[wire], None)])[0].place;
+            assert_eq!(got, want, "{name}");
+        }
     }
 }

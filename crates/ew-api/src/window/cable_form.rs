@@ -813,7 +813,8 @@ impl Session {
                             length = known;
                             text
                         }
-                        None => written.0,
+                        None if written.1 => written.0,
+                        None => String::new(),
                     }
                 } else {
                     match offers
