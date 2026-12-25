@@ -18,7 +18,7 @@ workspace = true
 # The format: paths, canonical lines, manifest, reader.
 ew-format = { path = "../ew-format" }
 # The writer reads rows untracked (ARCH §3 rule 1, ADR-0001 amendment 2): `ew-store` is one of the three
-# crates allowed to enable `raw-read` (ci/dep-rules.toml).
+# crates that enable `raw-read`.
 ew-model = { path = "../ew-model", features = ["raw-read"] }
 # The lock record and the journal lines (doc 05 §7.1, §8.1); rows as JSON for the journal's field diffs.
 serde_json = "1.0.157"

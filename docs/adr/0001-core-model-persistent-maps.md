@@ -120,6 +120,10 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
    no manifest ever set the lint to `allow`), the scan for shadowing `clippy.toml` files and for `CLIPPY_CONF_DIR` in
    the cargo configuration and the workflows (none was ever committed; there is no CI before 1.0), and the
    `[[raw_read.allow]]` list, empty since the reason moved onto the helper.
+6. **The clippy list alone holds the reader list** (2026-12-25, M5.5). The feature rule of `cargo xtask rules` no
+   longer reads which package requests `raw-read` (amendment 1): it looks only at what ships. A crate above
+   `ew-derive` has the readers compiled either way, and the generated `clippy.toml` refuses their use wherever they
+   are compiled, outside the reader crates.
 
 ## Consequences
 

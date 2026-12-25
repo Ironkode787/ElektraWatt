@@ -521,12 +521,10 @@ fn check_features(root: &Path, ws: &Workspace) -> Result<Violations> {
         features: &policy.banned_features,
         crates: &policy.banned_crates,
     };
-    let packages = features::from_metadata(metadata);
-    let mut violations = features::check(&rules, &packages);
-    violations.extend(features::check_required(
+    let mut violations = features::check_required(
         &policy.required_features,
         &features::resolved_from_metadata(metadata),
-    ));
+    );
     // The shipped binaries: every workspace package with a binary target, the development tools aside.
     let shipped: Vec<&str> = metadata
         .workspace_packages()

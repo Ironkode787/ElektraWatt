@@ -138,8 +138,8 @@ of a shipped program.
 1. **Model access.** `ew-model`'s tables are `pub(crate)`, and its raw read API is compiled only with the feature
    `raw-read`, which `ew-derive`, `ew-commands` and `ew-store` alone enable on normal edges. Every other crate
    reads the model through the tracked context `Q` (inside queries) or through `TxBuilder` (inside commands); a
-   query receives only `&Q`. The rule file's feature rule and the generated `clippy.toml` (the raw readers as
-   `disallowed-methods`) enforce it. Rows do not leave by another route: the public surface of `ew-commands`
+   query receives only `&Q`. The generated `clippy.toml` (the raw readers as
+   `disallowed-methods`) enforces it. Rows do not leave by another route: the public surface of `ew-commands`
    carries summaries of ops, never rows. Asset bytes under a hash are outside the gate, since they never change;
    asset presence is read by no memoised query but the listed accessors of `Q` (ADR-0001, ADR-0002).
 2. **SQLite.** Only `ew-sqlview` and `ew-library` link rusqlite.

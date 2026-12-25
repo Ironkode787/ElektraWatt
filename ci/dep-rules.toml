@@ -21,7 +21,7 @@
 # The feature rules below ([[banned_features]], banned_crates, [[required_features]])
 # keep test-only features and crates, and network clients, out of the shipped binaries.
 
-# Crates that may appear as dev-dependencies only (NFR-SEC-09: egui_mcp in any non-test target).
+# Crates that no shipped binary may hold (NFR-SEC-09: egui_mcp in any non-test target).
 # ew-testids, the seeded ID source of the tests (doc 18 §2.2), likewise; and ew-testkit, the test-only crate of the
 # builder DSL and the hostile corpus (doc 18 §11.2).
 # No HTTP, TLS, DNS or crash-upload client in the shipped binaries; a dev edge
@@ -125,8 +125,7 @@ crates = ["wgpu", "wgpu-*"]
 owners = ["ew-render2d"]
 reason = "ARCH §3 rule 3 (GPU)"
 
-# Feature bans (doc 18 §3.5, NFR-SEC-09): test-only or unsafe features that must never be enabled on a non-test edge.
-# allowed_kinds lists the dependency kinds (normal, dev, build) on which enabling the feature is fine.
+# Feature bans (doc 18 §3.5, NFR-SEC-09): test-only or unsafe features that no shipped binary may enable.
 # spec section 4 rule 5: the application build needs no system package. wgpu-hal's `gles`
 # feature turns on `wayland-sys/dlopen`; without it wayland-sys' build script runs pkg-config for libwayland and
 # links it. The feature rule of `cargo xtask rules` fails when either feature leaves the resolved graph while its crate is in it.
@@ -153,48 +152,34 @@ reason = "without it the build script probes pkg-config and the binary links lib
 [[banned_features]]
 crate = "egui"
 feature = "inspection"
-allowed_kinds = []
 
 # Doc 05 §3.1, §10.3: canonical JSON needs serde_json's sorted `Map`; `preserve_order` switches every
 # `Map` in the build to insertion order through feature unification and would change the bytes of unknown
-# records and manifest members. Requested on no edge of any kind; ew-format's unit test
-# `serde_json_objects_serialise_in_key_order` catches a third-party crate that enables it.
+# records and manifest members. ew-format's unit test `serde_json_objects_serialise_in_key_order` catches it in a test
+# build too.
 [[banned_features]]
 crate = "serde_json"
 feature = "preserve_order"
-allowed_kinds = []
 
 # Doc 18 §3.5: identifier and random generators outside the one ID generator (ew-ids, `getrandom` and the
 # seeded source of ew-testids). These `uuid` and `rand` features compile `Uuid::new_v4`, `Uuid::now_v7` and an
 # OS-seeded thread generator, whose paths the generated clippy.toml bans with `allow-invalid` (so it only bites
-# once they exist): enabling one is a design change, so it is allowed on dev edges only.
+# once they exist): enabling one in what ships is a design change.
 [[banned_features]]
 crate = "uuid"
 feature = "v4"
-allowed_kinds = ["dev"]
 
 [[banned_features]]
 crate = "uuid"
 feature = "v7"
-allowed_kinds = ["dev"]
 
 [[banned_features]]
 crate = "uuid"
 feature = "fast-rng"
-allowed_kinds = ["dev"]
 
 [[banned_features]]
 crate = "rand"
 feature = "thread_rng"
-allowed_kinds = ["dev"]
-
-# ARCH §3 rule 1, ADR-0002 decision 1: the untracked read API of ew-model. The tracked read layer, the
-# transaction layer and the writer may enable it; any crate may enable it for tests.
-[[banned_features]]
-crate = "ew-model"
-feature = "raw-read"
-allowed_kinds = ["dev"]
-allowed_packages = ["ew-derive", "ew-commands", "ew-store"]
 
 # ARCH §3 Rule 4: importers depend on ew-interop-api, their parsers and permissive helpers only; they never
 # see ew-model. Packages matching `pattern` may depend on permissive workspace crates only.

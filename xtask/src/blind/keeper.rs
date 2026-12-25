@@ -138,7 +138,7 @@ pub fn session_path(run: &Run) -> PathBuf {
 
 /// A fresh token in the shape of a UUID v4 (version and variant bits set), 122 random bits from the operating
 /// system's random source: the standard library seeds every [`std::hash::RandomState`] from it, so no new package and
-/// no `uuid` feature is needed (`uuid/v4` is banned outside dev edges, CI-PR-09, doc 18 §3.5). The token is a secret of
+/// no `uuid` feature is needed. The token is a secret of
 /// one run on the loopback and is written only to `session.json`.
 // Allowed: the keeper's token is the one place that needs a secret from the operating system, and it never reaches a
 // persisted result a test compares (it lives in `session.json` of one run and dies with the keeper).

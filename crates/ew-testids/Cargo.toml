@@ -14,8 +14,8 @@ publish = false
 [lints]
 workspace = true
 
-# Dev-only: every edge to this crate is a dev-dependency (`banned_crates` in ci/dep-rules.toml), so it changes no
-# feature of ew-ids and the seeded source never reaches a shipped build.
+# Dev-only: every edge to this crate is a dev-dependency, so it changes no feature of ew-ids; the seeded source never
+# reaches a shipped build (`banned_crates` in ci/dep-rules.toml).
 [dependencies]
 ew-ids = { path = "../ew-ids" }
 # The same lines proptest uses (rand 0.10), so the graph holds one getrandom and one rand_core.

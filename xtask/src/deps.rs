@@ -42,13 +42,13 @@ pub struct Policy {
     /// Crates whose dependents are restricted.
     #[serde(default)]
     pub confined: Vec<Confined>,
-    /// Features that may only be enabled on the listed dependency kinds (the feature rule of `cargo xtask rules`).
+    /// Features that no shipped binary may enable (the feature rule of `cargo xtask rules`).
     #[serde(default)]
     pub banned_features: Vec<crate::features::BannedFeature>,
     /// Features that must stay enabled when their crate is in the build (the feature rule of `cargo xtask rules`).
     #[serde(default)]
     pub required_features: Vec<crate::features::RequiredFeature>,
-    /// Crates that may only be dev-dependencies (the feature rule of `cargo xtask rules`).
+    /// Crates that no shipped binary may hold (the feature rule of `cargo xtask rules`).
     #[serde(default)]
     pub banned_crates: Vec<String>,
     /// The source-level guard for a gated feature's readers (the raw-read rule of `cargo xtask rules`).

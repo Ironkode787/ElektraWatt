@@ -93,7 +93,7 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
 2. **"Does not compile" in practice** (2026-10-18, core team; ADR-0001 amendment 1;
    [architecture](../design/04-architecture.md) §3 rule 1). Rust cannot limit visibility to chosen crates, so
    decision 1's guarantee is carried by two facts: the raw read API of `ew-model` exists only with its cargo feature
-   `raw-read`, which only `ew-derive`, `ew-commands` and `ew-store` may enable (the feature rule of `cargo xtask rules`); and a
+   `raw-read`, which only `ew-derive`, `ew-commands` and `ew-store` may enable (ADR-0001 amendment 6); and a
    query receives only `&Q`, which exposes tracked accessors and never the `Model` itself. A crate outside the
    dependency cone of those three cannot name the raw API at all. Because cargo features are additive, crates that
    depend on `ew-derive` compile with the raw API present; for them the guarantee rests on `Q` being the only handle

@@ -4,9 +4,8 @@
 //! The raw-read rule of `cargo xtask rules`: the guard of ADR-0001 amendments 2, 4 and 5 for the raw readers of
 //! `ew-model`, driven by the `[raw_read]` section of `ci/dep-rules.toml`.
 //!
-//! The feature rule (`features.rs`) stops a crate from *requesting* the `raw-read` feature of `ew-model`, but cargo
-//! features are additive: a crate that depends on `ew-derive` is compiled with the raw readers present. Clippy closes
-//! the remainder with a type-aware list that this rule generates and keeps current, and the rule keeps the opt-out of
+//! Cargo features are additive: a crate that depends on `ew-derive` is compiled with the raw readers of `ew-model`
+//! present, whether it requests the `raw-read` feature or not. Clippy stops their use with a type-aware list that this rule generates and keeps current, and the rule keeps the opt-out of
 //! that list narrow. It holds no other lexical rule: `raw_read!` is not exported, so no other crate can invoke it, and a
 //! `cfg(feature = "raw-read")` in a crate without that feature is an unexpected cfg, which `-D warnings` fails.
 //!
@@ -69,7 +68,7 @@
 //!
 //! # Test code
 //!
-//! Test code is exempt from the suppression and asset-presence rules, as the feature rule's dev exemption is. That
+//! Test code is exempt from the suppression and asset-presence rules. That
 //! means files under a package's top-level `tests/`, `benches/`, `examples/` and `target/` directories; any item (fn, mod, impl,
 //! use, statement block) preceded by an attribute `#[cfg(test)]` or `#[cfg(all(test, ...))]` (a `test`
 //! argument at the top level of an `all`), skipped through its matching `}` or its `;`; a leading inner
@@ -147,7 +146,7 @@ const RANDOM_STATE_REASON: &str = "a randomly keyed hasher is a source of random
 
 /// The generators that the workspace's feature sets do not compile today: entries with `allow-invalid = true`, so
 /// that clippy accepts the path while it does not resolve and bans it once a crate enables the generator (the
-/// feature bans of the feature rule keep that from happening unseen).
+/// feature rule keeps it out of what ships).
 pub const OPTIONAL_METHODS: [(&str, &str); 5] = [
     ("uuid::Uuid::new_v4", RANDOM_REASON),
     ("uuid::Uuid::now_v7", CLOCK_REASON),

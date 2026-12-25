@@ -201,7 +201,7 @@ after the raw readers of ADR-0001 amendment 2, `std::time::SystemTime::now` and 
 krilla's GIF and WebP image constructors. `Uuid::new_v4`, `Uuid::now_v7` and the `rand` functions are listed with
 `allow-invalid = true`: `uuid` has the `v5` feature only and `rand` 0.10 without its `thread_rng` feature is loaded by
 `proptest` alone, so the paths do not resolve today and bite when a crate enables a generator, which `cargo xtask rules`
-bans outside dev edges. The rule is not scoped by crate or module ("outside `ew-ids`", "outside the settings module"): a
+bans in what ships. The rule is not scoped by crate or module ("outside `ew-ids`", "outside the settings module"): a
 use is allowed with `#[allow(clippy::disallowed_types)]` or `#[allow(clippy::disallowed_methods)]` and a one-line
 justification. The four reader crates (`ew-model`, `ew-derive`, `ew-commands`, `ew-store`) opt out of
 `disallowed_methods` at their target roots, so the rule does not reach them. The sanctioned sources are the `ew-ids`

@@ -6,8 +6,8 @@
 //! It was the `testkit` feature of `ew-ids`. A crate of its own changes no feature of `ew-ids`, so a package set
 //! that uses it compiles `ew-ids` (and every crate above it) the same way as one that does not (T1).
 //!
-//! **Test-only by policy:** every edge to this crate is a dev-dependency. The feature rule of `cargo xtask rules` fails on a
-//! normal or build edge (`banned_crates` in `ci/dep-rules.toml`) and on the crate in a shipped binary's graph, and
+//! **Test-only by policy:** every edge to this crate is a dev-dependency. The feature rule of `cargo xtask rules` fails on the
+//! crate in a shipped binary's graph (`banned_crates` in `ci/dep-rules.toml`), and
 //! the release pipeline asserts that it is absent (CI-R-09).
 
 use chacha20::ChaCha20Rng;
