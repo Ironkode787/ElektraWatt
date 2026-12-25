@@ -784,6 +784,12 @@ SPDX-License-Identifier = "CC-BY-4.0"
         let or_gpl = pkg("or-gpl", Some("MIT OR GPL-2.0-or-later"), false);
         let one_of_two = graph(&[("p-schema", "or-gpl")], vec![or_gpl]);
         assert_eq!(boundary(&one_of_two), Vec::<String>::new());
+        let krate = CrateInfo {
+            name: "p-units".into(),
+            manifest: "crates/p-units/Cargo.toml".into(),
+            license: Some("MIT OR Apache-2.0".into()),
+        };
+        assert_eq!(check_crates(&map(), &[krate]), Vec::<String>::new());
     }
 
     fn pkg(name: &str, license: Option<&str>, license_file: bool) -> Package {
@@ -894,13 +900,13 @@ SPDX-License-Identifier = "CC-BY-4.0"
             ("a dependency with a licence file only", depends("only", None, true), "`only 1.0.0`", "only a `license-file`"),
         ];
         for (case, violations, at, words) in rows {
-            assert_violation(&violations, words);
             assert!(
-                violations.iter().all(|v| v.contains(at)),
-                "{case}: {violations:#?}"
+                violations.iter().any(|v| v.contains(words)) && violations.iter().all(|v| v.contains(at)),
+                "{case}: {words:?} at {at:?}, got {violations:#?}"
             );
         }
         let v = boundary(&graph(&[("p-format", "g-model")], vec![]));
         assert_violation(&v, "(via p-format -> g-model -> gpl-crate)");
+        assert_violation(&v, "reaches `g-model 1.0.0`, whose licence `GPL-3.0-or-later`");
     }
 }

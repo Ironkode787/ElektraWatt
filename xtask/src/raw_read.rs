@@ -1886,17 +1886,13 @@ mod tests {
                 &["outer"],
             ),
             ("#[cfg(not(feature = \"raw-read\"))] pub fn not_gated() {}", &[]),
+            // Each owner is read from its own header, not from an earlier one.
             (
-                "impl<'a, T: Fn() -> u8> crate::index::Wrapper<'a, T> { raw_read! { fn one(&self) {} } }",
-                &["Wrapper::one"],
-            ),
-            (
-                "impl<T> Trait<T> for path::Holder<T> where T: Clone { raw_read! { fn two(&self) {} } }",
-                &["Holder::two"],
-            ),
-            (
-                "fn make() -> impl Iterator<Item = u8> { raw_read! { fn four() {} } 0..1 }",
-                &["four"],
+                "impl<'a, T: Fn() -> u8> crate::index::Wrapper<'a, T> { raw_read! { fn one(&self) {} } }\n\
+                 impl<T> Trait<T> for path::Holder<T> where T: Clone { raw_read! { fn two(&self) {} } }\n\
+                 impl Plain { raw_read! { fn three(&self) {} } }\n\
+                 fn make() -> impl Iterator<Item = u8> { raw_read! { fn four() {} } 0..1 }",
+                &["Wrapper::one", "Holder::two", "Plain::three", "four"],
             ),
         ] {
             assert_eq!(gated(src), items, "{src}");
@@ -1949,6 +1945,13 @@ mod tests {
                 .map(|(path, _)| *path),
         );
         assert_eq!(paths("disallowed-methods"), methods);
+        // The reason, which clippy prints at a reader's use, says what to do instead.
+        let reason = config["disallowed-methods"][0]["reason"].as_str().unwrap();
+        assert!(
+            reason.contains("raw reader of ew-model (raw-read feature") && reason.contains("read through Q"),
+            "{reason}"
+        );
+        assert!(text.contains("`ew-model`, `ew-derive`, `ew-commands`, `ew-store`"));
         // An entry that the build may not hold says so, or clippy warns about it.
         let entries = config["disallowed-methods"].as_array().unwrap();
         let optional = entries.iter().filter(|e| e.get("allow-invalid").is_some());
@@ -1970,8 +1973,13 @@ mod tests {
         let exports: BTreeSet<String> = ["Model", "Table"].map(String::from).into();
         let errors = clippy_config(&policy(), &items, &exports).expect_err("owner and function missing");
         assert_eq!(errors.len(), 2, "{errors:#?}");
-        assert!(errors[0].contains("`BaseIndexes::by_page`"), "{errors:#?}");
-        assert!(errors[1].contains("`snapshot_rows`"), "{errors:#?}");
+        for (error, item, head) in [
+            (&errors[0], "`BaseIndexes::by_page`", "`BaseIndexes`"),
+            (&errors[1], "`snapshot_rows`", "`snapshot_rows`"),
+        ] {
+            let why = format!("{head} is not re-exported at the crate root of ew-model");
+            assert!(error.contains(item) && error.contains(&why), "{error}");
+        }
         // The check of the workspace says it too, at the crate's root.
         let source = MODEL.replace("pub use index::BaseIndexes;", "");
         let packages = [package("ew-model", &[(MODEL_PATH, &source)])];
@@ -1992,12 +2000,18 @@ mod tests {
         let stale = good.replacen("ew_model::Table::len", "x", 1);
         let line = 1 + stale.lines().position(|l| l.contains("\"x\"")).unwrap();
         let end = 1 + good.lines().count();
-        for (case, committed, wrong_at) in [
-            ("as generated", Some(good.clone()), None),
-            ("CRLF", Some(good.replace('\n', "\r\n")), None),
-            ("missing", None, Some(1)),
-            ("stale", Some(stale), Some(line)),
-            ("edited", Some(format!("{good}msrv = \"1.80\"\n")), Some(end)),
+        let edited = "is stale or was edited by hand";
+        for (case, committed, wrong_at, words) in [
+            ("as generated", Some(good.clone()), None, ""),
+            ("CRLF", Some(good.replace('\n', "\r\n")), None, ""),
+            ("missing", None, Some(1), "is missing"),
+            ("stale", Some(stale), Some(line), edited),
+            (
+                "edited",
+                Some(format!("{good}msrv = \"1.80\"\n")),
+                Some(end),
+                edited,
+            ),
         ] {
             let ws = WorkspaceFiles {
                 clippy_config: committed,
@@ -2006,7 +2020,8 @@ mod tests {
             let at: Vec<&str> = places(&v).into_iter().map(|(place, _)| place).collect();
             let wanted: Vec<String> = wrong_at.map(|n| format!("clippy.toml:{n}")).into_iter().collect();
             assert_eq!(at, wanted, "{case}: {v:#?}");
-            assert!(v.iter().all(|v| v.contains("cargo xtask gen")), "{case}: {v:#?}");
+            let says = |v: &String| v.contains(words) && v.contains("cargo xtask gen");
+            assert!(v.iter().all(says), "{case}: {v:#?}");
         }
     }
 
@@ -2029,16 +2044,18 @@ mod tests {
             ("expect", "#[expect(clippy::disallowed_methods, reason = \"x\")]\nfn c() {}".into(), Some((1, "expect(clippy::disallowed_methods)"))),
             ("a group, second", "#[allow(dead_code, clippy::style)]\nfn d() {}".into(), Some((1, "allow(clippy::style)"))),
             ("the old name", "#![allow(clippy::disallowed_method)]".into(), Some((1, "allow(clippy::disallowed_method)"))),
+            ("without `clippy::`", "#![allow(disallowed_methods)]".into(), Some((1, "allow(disallowed_methods)"))),
+            ("the old name without it", "#![allow(disallowed_method)]".into(), Some((1, "allow(disallowed_method)"))),
             ("the warning of the old name", "#[cfg_attr(x, allow(renamed_and_removed_lints))]\nfn b() {}".into(), Some((1, "allow(renamed_and_removed_lints)"))),
             ("one use site, with its reason", "#[allow(clippy::disallowed_methods, reason = \"read once\")]\nfn e() {}".into(), None),
             ("other lints", "#![allow(clippy::too_many_arguments)]\n#[expect(clippy::needless_return)]\n#[cfg(all(unix, not(windows)))]\n#[warn(clippy::disallowed_methods)]\n#[deny(warnings)]\nfn f() {}".into(), None),
             ("calls", "fn f(m: Model, t: Table<Device>) { let _ = (m.delete_plan(&k), Table::len(&t), ew_model::snapshot_rows()); }".into(), None),
-            ("test code", format!("#[cfg(test)]\n#[{guard}]\nmod tests {{ {BAD} }}\nfn run() {{\n#[cfg(test)]\n{{ {BAD} }}\n}}"), None),
+            ("test code", format!("#[cfg(test)]\n#[{guard}]\nmod tests {{ {BAD} }}\n#[cfg(test)]\n{BAD}\nfn run() {{\n#[cfg(test)]\n{{ {BAD} }}\n}}"), None),
             ("a field and an import of test code", format!("struct S {{\n#[cfg(test)]\na: Vec<A, B>,\n}}\n#[cfg(test)]\nuse x::y;\n{BAD}"), Some((7, all))),
             ("after test code", format!("#[cfg(test)]\nfn g() {{}}\nfn h() {{ {BAD} }}"), Some((3, all))),
             ("a test file", format!("#![cfg(all(test, unix))]\nfn h() {{ {BAD} }}"), None),
             ("comments", "// #[allow(warnings)]\n/* /* nested */ #![allow(clippy::all)] */\n/// #[allow(clippy::all)]\nfn f() {}".into(), None),
-            ("literals", r###"fn f<'a>() { let _ = ("#[allow(warnings)]", '"', '\'', '\\', r"#[allow(warnings)]", r##"a "# #[allow(warnings)] "##, br#"#[allow(warnings)]"#, b'x'); }"###.into(), None),
+            ("literals", r###"fn f<'a>() { let _ = ("#[allow(warnings)]", '"', '\'', '\\', r"#[allow(warnings)]", b"#[allow(warnings)]", r##"a "# #[allow(warnings)] "##, br#"#[allow(warnings)]"#, b'x'); }"###.into(), None),
             ("the line after literals of many lines", format!("/* a\nb */\nlet _ = \"multi\nline\";\nlet r = r#\"x\"y\"#;\n{BAD}"), Some((6, all))),
         ];
         for (case, src, found) in rows {
@@ -2050,6 +2067,12 @@ mod tests {
                 .collect();
             assert_eq!(places(&v), place, "{case}");
         }
+        // Each of two attributes in one file is found once, at its own line.
+        let two = "#![allow(clippy::style)]\n#[expect(disallowed_methods)]\nfn f() {}";
+        let v = run_app(&[(APP_LIB, two)]).violations;
+        let found: Vec<&str> = places(&v).into_iter().map(|(_, attribute)| attribute).collect();
+        assert_eq!(found, ["allow(clippy::style)", "expect(disallowed_methods)"]);
+        assert!(v[0].starts_with(&format!("{APP_LIB}:1: ")) && v[1].starts_with(&format!("{APP_LIB}:2: ")));
         for (cfg, is_test) in [
             ("test", true),
             ("all(test, feature = \"x\")", true),

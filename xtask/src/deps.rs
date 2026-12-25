@@ -894,7 +894,7 @@ mod tests {
                 &[("g-host", "g-top", Normal)], &["confined"], "`g-host` reaches `g-import-qet` via g-host -> g-top -> g-import-qet"),
             ("a confined crate reached from the permissive layer", &[], None, &[("p-units", "g-top", Normal)],
                 &["confined", "edge", "order"], "`p-units` reaches `g-import-qet` via p-units -> g-top -> g-import-qet"),
-            ("an entry of a crate that is gone", &[(r#""xtask" = []"#, "\"xtask\" = []\n\"g-gone\" = []")], None, &[], &["policy"], "`g-gone`"),
+            ("an entry of a crate that is gone", &[(r#""xtask" = []"#, "\"xtask\" = []\n\"g-gone\" = []")], None, &[], &["policy"], "[allowed_edges] names `g-gone`"),
             ("an owner that is gone", &[(r#"owners = ["g-sql"]"#, r#"owners = ["g-sql", "g-nowhere"]"#)], None, &[], &["policy"], "`g-nowhere`"),
         ];
         for (case, edits, without, extra, rules, names) in rows {
