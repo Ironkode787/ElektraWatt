@@ -11,7 +11,7 @@ use ew_schema::{OrderUnit, PartRef, ReportBlock, ReportKind};
 use super::conn::{measured_cell, put, wire_type_cell, words_cell};
 use super::cut_list::head_rows;
 use super::parts::{part_number_cell, qty_cell, unit_cell};
-use super::wire_list::{cut_on_site, ends_on_site};
+use super::wire_list::{cut_on_site, ends_on_site, stale_note};
 use crate::kind::ReportKindDef;
 use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowKind, RowSet};
 use crate::words::selecting;
@@ -248,11 +248,13 @@ impl ReportKindDef for Consumables {
         let left_out: Vec<TextArg> = (lengths.into_iter().chain(ends_on_site(&c)))
             .map(TextArg::Text)
             .collect();
+        let mut head = Vec::new();
         if !left_out.is_empty() {
             let between = || Text::bare(" ");
-            let said = Text::bare(List::new(left_out, between(), between()));
-            set.rows.extend(head_rows(set.columns.len(), &[said]));
+            head.push(Text::bare(List::new(left_out, between(), between())));
         }
+        head.extend(stale_note(c.wires.iter().any(|w| w.stale)));
+        set.rows.extend(head_rows(set.columns.len(), &head));
         for (g, (words, rows)) in groups.into_iter().enumerate() {
             if rows.is_empty() {
                 continue;

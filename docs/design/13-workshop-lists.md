@@ -55,7 +55,9 @@ says what it serves ("12 wires", "2.5 mm²", "Wire markers"). Nothing is rounded
 list's, and the order list (§3.7) prints the same metres. A length along a way that no longer holds
 ([12-3d](12-3d-routing-thermal.md) §8.5) is summed as the wire list prints it, and the row's metres print after "≈" when
 one of them is such a length, beside the wires without a length too ("≈ 0.45 and 6 wires without a length"). Whether a
-length is exact is asked in one place, the wire record's length, which the wire list's "≈" reads as well.
+length is exact is asked in one place, the wire record's length, which the wire list's "≈" reads as well. The head of
+the wire list, the cut list, the consumables and the order list says in one sentence (`stale_note`) what the sign means
+and that Route on the cabinet's panel page mends it; a row of the rework list says it itself.
 
 ## 3.7 The order list (FR-REP-025)
 
@@ -282,9 +284,9 @@ total in metres. No cell names more than one piece, so a name never shrinks or i
 file, however many pieces share a part and a length. A piece without a length prints
 "length missing"; a field wire or a tube made on site (`site_ends`, [13](13-manufacturing-outputs.md) §2.1) is
 cut on site and left out (from `cut_list` and `tube_cut_list` alike). A wire's length along a way that no longer holds
-([12-3d](12-3d-routing-thermal.md) §8.5) prints after "≈", piece and total alike. The cut increment is the project's
-(`workshop.cut_increment`, [07](07-symbols-parts-macros.md) §2.5; Project properties ▸ Workshop ▸ Cut to), 5 mm unless
-set; a piece is rounded once, here. A cable's core is cut with its cable and is no wire row; a duct's cover is one
+([12-3d](12-3d-routing-thermal.md) §8.5) prints after "≈", piece and total alike, and the head says so (§3.6). The cut
+increment is the project's (`workshop.cut_increment`, [07](07-symbols-parts-macros.md) §2.5; Project properties ▸
+Workshop ▸ Cut to), 5 mm unless set; a piece is rounded once, here. A cable's core is cut with its cable and is no wire row; a duct's cover is one
 piece of the duct's length per duct. Rails and ducts come from the layout: a project without one lists none.
 
 **The list is the shop's, and says so.** A tube to a cylinder is cut where it is laid, because its length follows the

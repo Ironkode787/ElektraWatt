@@ -375,6 +375,13 @@ fn bridge_potential(q: &Q, b: &Bridge) -> Cell {
     Cell::Empty
 }
 
+/// The sentence at the head of a list that prints a wire's length along a way that no longer holds (`stale`), alone or
+/// in a sum: what its "≈" means and what to do. The wire list, the cut list and the consumables ask it; the order list
+/// takes it over with the consumables' head.
+pub(super) fn stale_note(stale: bool) -> Option<Text> {
+    stale.then(|| text!("read-length-stale"))
+}
+
 /// How to read the fitter's papers (doc 13 §3.1): one short block in the project's language, printed once where the
 /// fitter starts, before the wire list's first wire and in the package's Contents. Each line stands only where it is
 /// true of the project: what its lengths hold (a routed one's reserve, and the door loop where a way crosses a hinge; a
@@ -422,9 +429,7 @@ pub fn reading_notes(q: &Q, markers: bool) -> Vec<Text> {
         out.push(text!("read-length", sentences(lengths, "; ")));
     }
     let mut marks = Vec::new();
-    if any(&|r| !r.length.exact()) {
-        marks.push(text!("read-length-stale"));
-    }
+    marks.extend(stale_note(any(&|r| !r.length.exact())));
     if any(&|r| r.length == WireLength::Missing) {
         marks.push(text!("read-length-missing"));
     }

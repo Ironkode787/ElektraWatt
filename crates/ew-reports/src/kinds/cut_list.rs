@@ -11,7 +11,7 @@ use ew_units::Dec3;
 
 use super::conn::{measured_cell, ml_cell, put, wire_type_cell, words_cell};
 use super::parts::part_number_cell;
-use super::wire_list::{cut_on_site, ends_on_site};
+use super::wire_list::{cut_on_site, ends_on_site, stale_note};
 use crate::kind::ReportKindDef;
 use crate::rowset::{Cell, CellType, ColumnDef, MissingReason, QtyUnit, Row, RowId, RowKey, RowKind, RowSet};
 use crate::words::{in_languages, selecting};
@@ -65,6 +65,8 @@ impl ReportKindDef for CutList {
         }
         head.extend(ends_on_site(&ew_derive::consumable_rows(q)));
         head.extend(allowance_note(q, &groups));
+        let wires = groups.iter().filter(|(g, _)| *g == CutGroup::Wires);
+        head.extend(stale_note(wires.flat_map(|(_, rows)| rows).any(|r| r.stale)));
         set.rows.extend(head_rows(set.columns.len(), &head));
         for (group, rows) in groups {
             if rows.is_empty() {
