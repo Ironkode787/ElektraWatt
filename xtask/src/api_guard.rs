@@ -5,10 +5,11 @@
 //!
 //! Each format folder `schemas/<f>/` is compared with every final release tag (`v<X.Y.Z>`, no `-rc`) whose tree holds
 //! `schemas/<f>/index.json` and whose version is not above the working tree's `[workspace.package].version`; without one
-//! the format is not released and the guard prints `format <f>: not released; nothing to compare`. The items
-//! are `index.json`, `<kind>` (a schema file or an index entry) and `<kind> <path>` (a property path through
-//! `properties` as `a.b` and through `items` as `a[]`, from the top level and from each `$defs` entry by its name).
-//! Description texts are not compared.
+//! the format is not released and the guard prints `format <f>: not released; nothing to compare`. A release below the
+//! tree's version that the tree has notes of (`docs/release-notes/<X.Y.Z>.md`) and the clone has no tag of fails the
+//! guard before anything is compared. The items are `index.json`, `<kind>` (a schema file or an index entry) and
+//! `<kind> <path>` (a property path through `properties` as `a.b` and through `items` as `a[]`, from the top level and
+//! from each `$defs` entry by its name). Description texts are not compared.
 //!
 //! Against any of them, **breaking**, each with its own line, and each fails but a declared removal: a schema file or a
 //! kind removed; a property or a `$defs` definition removed; a property's type changed or newly required; an `enum`
@@ -44,6 +45,8 @@ use serde_json::Value;
 
 /// The release notes of the next release.
 const RELEASE_NOTES: &str = "docs/release-notes/unreleased.md";
+/// The release notes, one file `<X.Y.Z>.md` per release: they name the releases the tree knows.
+const RELEASE_NOTES_DIR: &str = "docs/release-notes";
 /// The published schemas of the file format, one folder per format.
 const SCHEMAS_DIR: &str = "schemas";
 /// The frozen copies of each released format's projects (ADR-0011 amendment 6).
@@ -115,17 +118,30 @@ fn guard(root: &Path) -> Result<Report> {
     };
     // The unreleased notes, and the notes of the working tree's own version: a release's cut moves the lines there,
     // so a missing line belongs in that file once it exists.
+    let tree = tree_version(root);
+    let tags = final_tags(root)?;
+    let missing = untagged_releases(root, tree, &tags)?;
+    if !missing.is_empty() {
+        return Ok(Report {
+            lines: Vec::new(),
+            failure: missing,
+        });
+    }
     let mut notes_after = read(RELEASE_NOTES);
     let mut notes_file = RELEASE_NOTES.to_owned();
-    if let Some((x, y, z)) = tree_version(root) {
-        let own = format!("docs/release-notes/{x}.{y}.{z}.md");
+    let mut untagged = None;
+    if let Some((x, y, z)) = tree {
+        let own = format!("{RELEASE_NOTES_DIR}/{x}.{y}.{z}.md");
         notes_after.push('\n');
         notes_after.push_str(&read(&own));
         if root.join(&own).is_file() {
             notes_file = own;
+            untagged = (!tags.contains(&format!("v{x}.{y}.{z}"))).then(|| {
+                format!("v{x}.{y}.{z} has no tag here: taken as the release being cut, not compared")
+            });
         }
     }
-    let format = format_guard(root, (&notes_after, &notes_file))?;
+    let format = format_guard(root, tree, tags, (&notes_after, &notes_file))?;
     let mut lines: Vec<String> = format.changes.iter().map(Change::line).collect();
     let [breaking, declared, additive] = [BREAKING, DECLARED, ADDITIVE]
         .map(|class| format.changes.iter().filter(|c| c.class == class).count());
@@ -133,7 +149,7 @@ fn guard(root: &Path) -> Result<Report> {
         "api-guard: {breaking} breaking, {declared} declared, {additive} additive"
     ));
     let summary = lines.len() - 1;
-    lines.splice(summary..summary, format.notes);
+    lines.splice(summary..summary, format.notes.into_iter().chain(untagged));
     Ok(Report {
         lines,
         failure: format.failure,
@@ -259,11 +275,15 @@ struct FormatReport {
 /// release tag whose tree holds `schemas/<f>/index.json` and whose version is not above the working tree's, with `notes`
 /// the working tree's release notes and the file a missing line belongs in. Without such a tag the format is not
 /// released and nothing is compared.
-fn format_guard(root: &Path, notes: (&str, &str)) -> Result<FormatReport> {
+fn format_guard(
+    root: &Path,
+    tree: Option<(u64, u64, u64)>,
+    tags: Vec<String>,
+    notes: (&str, &str),
+) -> Result<FormatReport> {
     let mut out = FormatReport::default();
     let mut releases: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    let tree = tree_version(root);
-    for tag in final_tags(root)? {
+    for tag in tags {
         if tree.is_some_and(|v| tag_version(&tag).is_some_and(|t| t > v)) {
             continue;
         }
@@ -304,6 +324,37 @@ fn final_tags(root: &Path) -> Result<Vec<String>> {
         .collect();
     tags.sort();
     Ok(tags.into_iter().map(|(_, t)| t).collect())
+}
+
+/// One failure per release that the tree has notes of (`docs/release-notes/<X.Y.Z>.md`), below its version `tree`, and
+/// that has no tag among `tags`: the format cannot be compared with it. The tree's own version may be the release being
+/// cut, whose tag comes last.
+fn untagged_releases(root: &Path, tree: Option<(u64, u64, u64)>, tags: &[String]) -> Result<Vec<String>> {
+    let mut releases = BTreeSet::new();
+    match std::fs::read_dir(root.join(RELEASE_NOTES_DIR)) {
+        Ok(entries) => {
+            for entry in entries {
+                let name = entry
+                    .with_context(|| format!("reading {RELEASE_NOTES_DIR}"))?
+                    .file_name();
+                releases.extend(name.to_str().and_then(|n| version_of(n.strip_suffix(".md")?)));
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e).with_context(|| format!("reading {RELEASE_NOTES_DIR}")),
+    }
+    Ok(releases
+        .into_iter()
+        .filter(|v| tree.is_none_or(|t| *v < t))
+        .map(|(x, y, z)| (format!("v{x}.{y}.{z}"), format!("{RELEASE_NOTES_DIR}/{x}.{y}.{z}.md")))
+        .filter(|(tag, _)| !tags.contains(tag))
+        .map(|(tag, file)| {
+            format!(
+                "the release tag {tag} is missing in this clone ({file} names the release), so the format cannot be \
+                 compared with it: run `git fetch --tags`"
+            )
+        })
+        .collect())
 }
 
 /// The version of a final release tag `v<X.Y.Z>`; `None` for any other name.
@@ -996,6 +1047,44 @@ mod tests {
                 failure: vec![],
             }
         );
+    }
+
+    /// Every release below the tree's version that the tree has notes of needs its tag: one the clone lacks fails with
+    /// its name, and so does a clone without any. The release being cut has none yet, and a later one is not asked for.
+    #[test]
+    fn a_release_without_its_tag_fails() {
+        let rows: [(&str, &str, &[&str], &[&str]); 5] = [
+            ("all", "0.3.0", &["v0.1.0", "v0.2.0"], &[]),
+            ("one-missing", "0.3.0", &["v0.1.0"], &["v0.2.0"]),
+            ("candidate-only", "0.3.0", &["v0.1.0", "v0.2.0-rc.1"], &["v0.2.0"]),
+            ("none", "0.3.0", &[], &["v0.1.0", "v0.2.0"]),
+            ("older-tree", "0.2.0", &["v0.1.0"], &[]),
+        ];
+        let mut wrong = Vec::new();
+        for (name, version, tags, missing) in rows {
+            let s = Scratch::new(&format!("format-tags-{name}"));
+            format_state(&s);
+            for release in ["0.1.0", "0.2.0", "0.3.0"] {
+                s.write(&format!("docs/release-notes/{release}.md"), "# Notes\n");
+            }
+            s.write(
+                "Cargo.toml",
+                &format!("[workspace.package]\nversion = \"{version}\"\n"),
+            );
+            s.commit("base");
+            for tag in tags {
+                s.git(&["tag", tag]);
+            }
+            let failure = guard(&s.dir).unwrap().failure;
+            let named = failure.len() == missing.len()
+                && (failure.iter().zip(missing)).all(|(line, tag)| {
+                    line.contains(&format!(" {tag} ")) && line.contains("`git fetch --tags`")
+                });
+            if !named {
+                wrong.push(format!("{name}: {failure:?}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
     /// Against the release tag `v0.1.0` each breaking change of the list fails with S5, a new value
