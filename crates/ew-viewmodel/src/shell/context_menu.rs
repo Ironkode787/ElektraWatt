@@ -415,14 +415,18 @@ impl Whole {
             if !rep.symbol_key.is_empty() {
                 params["kind"] = Value::String(rep.symbol_key.clone());
             }
-            // Its part; without one, Terminal…'s proposal.
+            // Its part and variant; without a part, Terminal…'s proposal.
             let part = self.project.as_ref().zip(rep.device).and_then(|(p, d)| {
                 let q = p.session.query();
                 let device = q.devices().get(d.to_string().parse().ok()?)?;
-                device.own_part().map(|u| u.part.copy.as_uuid())
+                let part = &device.own_part()?.part;
+                Some(schematic::terminals::part_value(
+                    part.copy.as_uuid(),
+                    part.variant.as_ref().map(ew_api::symbols::Ident::as_str),
+                ))
             });
             if let Some(part) = part {
-                params["part"] = Value::String(part.to_string());
+                params["part"] = Value::String(part);
             }
             let label = strings::text(key!("canvas-place-terminals")).to_owned();
             out.extend(self.aimed("tool.place_terminal", params, label));

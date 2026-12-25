@@ -248,7 +248,7 @@ impl PartChoice {
 
 The browser holds the `PartChoice` of the part its Variant row was last used on, and gives it with that part's rows
 only; any other part's is `PartChoice::of`. Place, Enter and a double click are one action (`picker.choose`), which
-takes it from there. `place.pick` and Terminal…, which ask no variant, make it with `of`. `Pick::PartFn` and
+takes it from there. `place.pick`, which asks no variant, makes it with `of`; Terminal… by its Part (`named_part`). `Pick::PartFn` and
 `Pick::PartSymbol` hold the choice in place of the part's index, so nothing is armed for a part without one, and
 `target` alone writes a placement's `part`.
 
@@ -265,8 +265,10 @@ takes it from there. `place.pick` and Terminal…, which ask no variant, make it
 | A valve terminal's position (Fill…, Replace…: `fill_cell`) | `valve.set_positions` and `valve.set_occupancy` take an optional `part_variant` beside `part`: a valve made there, or one that takes another part, has it, absent the own numbers. A valve that has the part already changes its variant alone, by the edit of the Variant row of Properties; without the member the commands leave its variant as it is |
 | `place.variant` while a tool is armed | sets the armed tool's choice, a box's and a bus symbol's too |
 
-Three ways ask no variant and place the own numbers: Terminal…, Use it now on a new part's toast, and
-`place.pick` in a script (`place.variant` after it chooses). No part is dragged from the browser onto a page; what is
+Two ways ask no variant and place the own numbers: Use it now on a new part's toast, and
+`place.pick` in a script (`place.variant` after it chooses). **One more like the one that stands there has its variant:**
+Place terminals… in a terminal's menu, Terminal…, which proposes the part and variant of the strip's last terminal and
+names the variant in its Part list, and Add valve and Fill down on a valve terminal. No part is dragged from the browser onto a page; what is
 dragged from a navigator is a function or a device the project has, with the variant it has.
 
 | What a person does | The window says |

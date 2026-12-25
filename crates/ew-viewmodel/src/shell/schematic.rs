@@ -8,7 +8,7 @@ mod box_pins;
 pub mod dialogs;
 mod editing;
 mod interruption;
-mod terminals;
+pub(in crate::shell) mod terminals;
 // What comes in here: the one form of Supply… and Supply comes in here….
 mod supply_form;
 // Supply comes in here… on terminals and interruption points.

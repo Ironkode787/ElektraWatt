@@ -540,7 +540,7 @@ takes `copies`), as the Tube part row does. A tube's Tube length chip reads "est
 
 The device's fluid actions stand on its symbol's menu as on
 its rows, so a valve terminal's box offers Add valve and Generate overview…. **Add valve at position n** is the window
-action `fluid.valve_add {module, position}`: one `valve.set_occupancy` with the part of the terminal's other valves,
+action `fluid.valve_add {module, position}`: one `valve.set_occupancy` with the part and variant of the terminal's other valves,
 else the system libraries' valve for its positions (the first by part number of the parts that name solenoids the
 module's map names, with no PLC section and no CP pattern, embedded in the same step; `Session::fluid_menu`), then the
 new valve's symbol on the pointer (`place.pick` of its main function) when the page shown takes it, and a toast that

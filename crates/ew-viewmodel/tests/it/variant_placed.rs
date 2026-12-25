@@ -7,6 +7,7 @@
 
 use crate::common::{Tmp, click_at, done, failed, grid_point, refused, tables, toast};
 use crate::parts_placed_as_made::{field, project_in};
+use ew_viewmodel::command_bar::{MenuSpot, canvas_menu};
 use ew_viewmodel::ew_api::Session;
 use ew_viewmodel::ew_api::output::{RowExport, Uuid, row_export};
 use ew_viewmodel::shell::{Dialog, Mode, ShellModel};
@@ -476,5 +477,141 @@ fn a_valve_of_a_position_has_the_variant_chosen() {
             "{part} {variant}"
         );
     }
+    s.shutdown();
+}
+
+/// One more like the one that stands there has its variant, of a starter part and of one's own: Place terminals… of a
+/// terminal's menu, Terminal…'s proposal from the strip's last terminal, and its form, which names the variant.
+#[test]
+fn one_more_terminal_has_the_variant_of_the_one_there() {
+    let tmp = Tmp::new("variant-more-terminals");
+    let mut s = window(&tmp, "multi_line");
+    own(&mut s, TERMINAL, "TB-OWN", &[("bu", "Blue", "TB-OWN-BU")]);
+    for (row, number, variant, listed) in [(20, TERMINAL, "Blue", BLUE), (40, "TB-OWN", "bu", "TB-OWN-BU")] {
+        choose(&mut s, number, variant);
+        // The strip chooser, once there is a strip.
+        if s.picker().is_some() {
+            done(&mut s, "picker.choose", json!({}));
+        }
+        click(&mut s, (20, row));
+        done(&mut s, "tool.select", json!({}));
+        let first = tables(&s).reps.last().expect("the terminal").id;
+        crate::common::select_ids(&mut s, &[first.to_string()]);
+        let more = (canvas_menu(&s, MenuSpot::Object, None).into_iter())
+            .find(|i| i.id == "tool.place_terminal")
+            .expect("Place terminals…");
+        done(&mut s, more.id, more.params);
+        assert!(
+            label(&mut s, (30, row)).ends_with(" \u{b7} Blue"),
+            "{}",
+            shown(&s)
+        );
+        click(&mut s, (30, row));
+        done(&mut s, "tool.select", json!({}));
+        assert_eq!(ordered(&mut s, &tmp, number), lines(&[(listed, "2")]), "its menu");
+
+        done(&mut s, "tool.place_terminal", json!({"count": "1"}));
+        click(&mut s, (40, row));
+        done(&mut s, "tool.select", json!({}));
+        assert_eq!(
+            ordered(&mut s, &tmp, number),
+            lines(&[(listed, "3")]),
+            "the proposal"
+        );
+
+        done(&mut s, "tool.place_terminal", json!({}));
+        let form = crate::common::form(&s);
+        let part = form.fields.iter().find(|f| f.name == "part").expect("Part");
+        let words = (part.options.iter()).find(|(v, _)| *v == part.value).map(|(_, w)| w.as_str());
+        assert!(words.is_some_and(|w| w.starts_with(listed)), "{words:?}");
+        let given: serde_json::Map<String, serde_json::Value> = (form.fields.iter())
+            .filter(|f| !f.value.is_empty())
+            .map(|f| (f.name.to_string(), json!(f.value)))
+            .collect();
+        done(&mut s, "tool.place_terminal", given.into());
+        click(&mut s, (50, row));
+        done(&mut s, "tool.select", json!({}));
+        assert_eq!(ordered(&mut s, &tmp, number), lines(&[(listed, "4")]), "the form");
+    }
+    s.shutdown();
+}
+
+/// The PE of a row of other names, and PE typed alone, have the part and the variant of the strip's last PE.
+#[test]
+fn the_pe_of_a_row_has_the_variant_of_the_strips_last_pe() {
+    let tmp = Tmp::new("variant-pe");
+    let mut s = window(&tmp, "multi_line");
+    own(&mut s, "EW-GEN-TRM-2", "PE-OWN", &[("long", "Long", "PE-OWN-L")]);
+    choose(&mut s, "PE-OWN", "long");
+    click(&mut s, (20, 20));
+    done(&mut s, "tool.select", json!({}));
+    done(&mut s, "tool.place_terminal", json!({"from": "L1, PE"}));
+    click(&mut s, (30, 20));
+    done(&mut s, "tool.select", json!({}));
+    assert_eq!(
+        ordered(&mut s, &tmp, "PE-OWN"),
+        lines(&[("PE-OWN-L", "2")]),
+        "in a row"
+    );
+    done(&mut s, "tool.place_terminal", json!({}));
+    s.set_form_field("from", "PE");
+    let form = crate::common::form(&s);
+    let part = form.fields.iter().find(|f| f.name == "part").expect("Part");
+    let words = (part.options.iter()).find(|(v, _)| *v == part.value);
+    assert!(
+        words.is_some_and(|(_, w)| w.starts_with("PE-OWN-L") && w.ends_with("Long")),
+        "{words:?}"
+    );
+    s.shutdown();
+}
+
+/// Add valve and Fill down take the variant with the part of the valve they follow; a valve that has the part with its
+/// own numbers gets the variant too.
+#[test]
+fn one_more_valve_has_the_variant_of_the_one_it_follows() {
+    let tmp = Tmp::new("variant-more-valves");
+    let mut s = window(&tmp, "fluid");
+    let variants = [("230v", "230 V", "VLV-A-230"), ("24v", "24 V", "VLV-A-24")];
+    own(&mut s, "EW-GEN-VLV-3", "VLV-A", &variants);
+    done(&mut s, "fluid.valve_terminal", json!({}));
+    done(&mut s, "place.pick", json!({"part": "EW-GEN-VTM-1"}));
+    click(&mut s, (10, 40));
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "tool.select", json!({}));
+    let (terminal, module) = (tables(&s).reps.iter())
+        .find_map(|r| Some((r.device?, r.black_box.as_ref()?.cells.first()?.module)))
+        .expect("the terminal drawn as its positions");
+    for (position, variant) in [(1, "24v"), (3, "")] {
+        done(
+            &mut s,
+            "fluid.cell_fill",
+            json!({"terminal": terminal.to_string(), "module": module.to_string(), "position": position}),
+        );
+        to_row(&mut s, "VLV-A");
+        done(&mut s, "place.variant", json!({ "variant": variant }));
+        done(&mut s, "picker.choose", json!({}));
+    }
+    done(
+        &mut s,
+        "fluid.valve_add",
+        json!({"module": module.to_string(), "position": 2}),
+    );
+    let mixed = lines(&[("VLV-A", "1"), ("VLV-A-24", "2")]);
+    assert_eq!(ordered(&mut s, &tmp, "VLV-"), mixed, "Add valve");
+    done(&mut s, "plc.rack_editor", json!({"station": terminal.to_string()}));
+    for (position, to) in [(1, false), (4, true)] {
+        done(
+            &mut s,
+            "plc.rack_select",
+            json!({"module": module.to_string(), "position": position, "to": to}),
+        );
+    }
+    done(&mut s, "plc.rack_positions", json!({"op": "fill_down"}));
+    done(&mut s, "preview.apply", json!({}));
+    assert_eq!(
+        ordered(&mut s, &tmp, "VLV-"),
+        lines(&[("VLV-A-24", "4")]),
+        "Fill down"
+    );
     s.shutdown();
 }

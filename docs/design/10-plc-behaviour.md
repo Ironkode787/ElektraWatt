@@ -514,7 +514,7 @@ The valve terminal is **one device tree in three disciplines** (ARCH §4.3, REF-
   3. **State** ▸ Used, Spare, Reserved, Not fitted ("Status" ▸ In gebruik, Reserve, Gereserveerd, Niet geplaatst):
      every valve of the range; Spare plugs their open working ports in the same step, as Set spare does
      ([11](11-printed.md) §8.4 rule 7);
-  4. **Fill down** (Ctrl+D): the first row's part, or its state with the cursor in the State column, onto the range's
+  4. **Fill down** (Ctrl+D): the first row's part and variant, or its state with the cursor in the State column, onto the range's
      other rows;
   5. **Paste** (Ctrl+V, Edit ▸ Paste) of part numbers onto the Part column, below.
 

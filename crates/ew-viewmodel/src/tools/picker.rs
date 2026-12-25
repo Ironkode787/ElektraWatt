@@ -101,6 +101,11 @@ impl PartChoice {
         self.variants.get(self.chosen?)
     }
 
+    /// The number it is ordered by: the chosen variant's, else the part's own.
+    pub fn ordered_number(&self) -> &str {
+        self.chosen().map_or(self.number.as_str(), |v| v.2.as_str())
+    }
+
     /// The part copy.
     pub fn copy(&self) -> Uuid {
         self.copy

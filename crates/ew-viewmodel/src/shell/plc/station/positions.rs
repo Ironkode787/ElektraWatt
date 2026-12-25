@@ -12,6 +12,7 @@ use ew_api::commands::{
     FixAll, FixCommand, NewPartPage, OccupancyParam, PositionRow, SetCount, SetPositions, ValveStateParam,
 };
 use ew_api::output::{CataloguePart, Id, RackView, Uuid};
+use ew_api::symbols::schema::PartRef;
 use serde_json::{Map, Value};
 
 use crate::area::{RackFact, StationCursor, rack_range};
@@ -205,7 +206,7 @@ impl Area<State> {
     /// range of positions (else the cursor's position), each one `valve.set_positions` previewed in the Preview tab
     /// (doc 10 §3.7): `fill` puts valve part `part` on every position (a held valve takes it in place), `blank` a
     /// blanking plate, `empty` empties them, `state` sets every valve's state (`used`, `spare`, `reserved`,
-    /// `not_fitted`), `fill_down` puts the first row's part (with `column` `state`, its state) on the other rows, and
+    /// `not_fitted`), `fill_down` puts the first row's part and variant (with `column` `state`, its state) on the other rows, and
     /// `paste` puts the lines of `text` (the clipboard's) one a position from the cursor's (paste rules 1 to 5).
     pub(crate) fn act_plc_rack_positions(&mut self, p: &Map<String, Value>) -> Outcome {
         let op = match string_param(p, "op") {
@@ -294,12 +295,12 @@ impl Area<State> {
                     }
                     // A plate's part goes down with it.
                     Some(at) if !by_state && at.blank => Some(OccupancyParam::Blank {
-                        part: self.holder_part(at.holder).map(Id::from_uuid),
+                        part: self.holder_part(at.holder).map(|p| p.copy),
                     }),
                     Some(at) if !by_state => self.holder_part(at.holder).map(|part| OccupancyParam::Valve {
                         state: ValveStateParam::Used,
-                        part: Some(Id::from_uuid(part)),
-                        part_variant: None,
+                        part: Some(part.copy),
+                        part_variant: part.variant,
                     }),
                     _ => None,
                 };
@@ -312,12 +313,16 @@ impl Area<State> {
                 rest.iter()
                     .map(|(m, n)| {
                         let holds = match &holds {
-                            OccupancyParam::Valve { part: Some(part), .. } => OccupancyParam::Valve {
+                            OccupancyParam::Valve {
+                                part: Some(part),
+                                part_variant,
+                                ..
+                            } => OccupancyParam::Valve {
                                 state: cell(*m, *n)
                                     .and_then(|c| c.at.state)
                                     .unwrap_or(ValveStateParam::Used),
                                 part: Some(*part),
-                                part_variant: None,
+                                part_variant: part_variant.clone(),
                             },
                             other => other.clone(),
                         };
@@ -339,20 +344,33 @@ impl Area<State> {
         self.range_refused(cursor, out)
     }
 
-    /// The part copy of the valve or blanking plate `holder`, as its row names it; `None` for an empty position or a
-    /// holder without a part.
-    fn holder_part(&self, holder: Option<Uuid>) -> Option<Uuid> {
-        let session = self.project_session()?;
-        session.device_part(holder?)
+    /// The part of the valve or blanking plate `holder`, with its variant; `None` for an empty position or a holder
+    /// without a part.
+    fn holder_part(&self, holder: Option<Uuid>) -> Option<PartRef> {
+        let q = self.project_session()?.query();
+        let device = q.devices().get(Id::from_uuid(holder?))?;
+        Some(device.own_part()?.part.clone())
     }
 
-    /// Whether `holds` leaves a position holding `at` as it is: the same valve part in the same state, a blanking plate
+    /// Whether `holds` leaves a position holding `at` as it is: the same valve part in the same state (and in the variant
+    /// named; a command that names none keeps the valve's), a blanking plate
     /// (of the same part where one is named), or nothing where nothing is.
     fn holds_already(&self, at: &ew_api::output::RackPosition, holds: &OccupancyParam) -> bool {
-        let same_part = |part: Option<Uuid>| part.is_none_or(|p| self.holder_part(at.holder) == Some(p));
+        let same_part = |part: Option<Uuid>| {
+            part.is_none_or(|p| self.holder_part(at.holder).is_some_and(|h| h.copy.as_uuid() == p))
+        };
         match holds {
-            OccupancyParam::Valve { state, part, .. } => {
-                at.state == Some(*state) && same_part(part.map(|p| p.as_uuid()))
+            OccupancyParam::Valve {
+                state,
+                part,
+                part_variant,
+            } => {
+                at.state == Some(*state)
+                    && same_part(part.map(|p| p.as_uuid()))
+                    && (part_variant.is_none()
+                        || self
+                            .holder_part(at.holder)
+                            .is_some_and(|h| h.variant == *part_variant))
             }
             OccupancyParam::Blank { part } => at.blank && same_part(part.map(|p| p.as_uuid())),
             OccupancyParam::Empty => at.holder.is_none(),

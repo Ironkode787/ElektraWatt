@@ -1539,7 +1539,7 @@ impl Session {
                     .devices()
                     .get(*device)
                     .and_then(|d| d.own_part())
-                    .map(|u| u.part.copy.as_uuid()),
+                    .map(|u| u.part.clone()),
                 _ => None,
             })
         };
@@ -1560,7 +1560,7 @@ impl Session {
                     .into_iter()
                     .flatten()
                     .find(|m| ew_derive::valve_positions(&q, *m).is_some())?;
-                self.library_valve_part(&q, module)
+                (self.library_valve_part(&q, module)).map(|p| ew_schema::PartRef::new(Id::from_uuid(p)))
             });
         let open_ports = ew_derive::valve_functions(&q, id)
             .into_iter()
@@ -2251,8 +2251,8 @@ pub struct FluidMenu {
     pub positions: Vec<(u32, &'static str)>,
     /// A valve's or plate's own place: (module, position, its state word or `blank`).
     pub own: Option<(Uuid, u32, String)>,
-    /// The part copy a new valve on the module takes.
-    pub valve_part: Option<Uuid>,
+    /// The part a new valve on the module takes, with the variant of the valve it is taken from.
+    pub valve_part: Option<ew_schema::PartRef>,
     /// The open working ports: (function, CP index, designation).
     pub open_ports: Vec<(Uuid, u16, String)>,
     /// Its closed ports, in the same form.

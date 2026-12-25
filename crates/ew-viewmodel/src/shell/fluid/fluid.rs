@@ -71,7 +71,7 @@ impl Area<State> {
     }
 
     /// `fluid.valve_add {module, position}` (doc 11 §7): a valve terminal's Add valve at position
-    /// n: one `valve.set_occupancy` with the part of its other valves, else the libraries' valve for its positions
+    /// n: one `valve.set_occupancy` with the part and variant of its other valves, else the libraries' valve for its positions
     /// (embedded with it), then the new valve's symbol on the pointer when the page shown takes it, so that a click
     /// places it; a toast names the valve and its position, and asks for the click only where the valve is not drawn in
     /// its cell.
@@ -87,9 +87,12 @@ impl Area<State> {
         // The position is the script's or the menu's parameter: the engine reads it and refuses one past its range.
         let mut params = json!({
             "module": module.to_string(), "position": position,
-            "occupancy": { "valve": { "state": "used", "part": part.to_string() } },
+            "occupancy": { "valve": { "state": "used", "part": part.copy.to_string() } },
         });
-        let copies = valve_copies(session, module, part);
+        if let Some(variant) = &part.variant {
+            params["occupancy"]["valve"]["part_variant"] = json!(variant);
+        }
+        let copies = valve_copies(session, module, part.copy.as_uuid());
         if !copies.is_empty() {
             params["copies"] = Value::Array(copies);
         }
