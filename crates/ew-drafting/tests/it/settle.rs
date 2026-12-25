@@ -6,8 +6,8 @@
 use crate::kit::{Page, SHORT, TAG, find, fixed, id, p, s, tag_of};
 use ew_drafting::consts::LABEL_CLEAR;
 use ew_drafting::{
-    DraftPage, FixedText, LabelId, LabelKind, Owner, PartId, Places, Pt, Rect, Settled, Side,
-    TextRef, settle_labels,
+    DraftPage, FixedText, LabelId, LabelKind, Owner, PartId, Places, Pt, Rect, Settled, Side, TextRef,
+    settle_labels,
 };
 
 /// Whether no two settled labels come nearer than [`LABEL_CLEAR`].
@@ -1108,7 +1108,13 @@ fn pole_row(pitch: i32, length: i32, width: i32) -> (Page, Vec<LabelId>) {
     let numbers = [("2", "1"), ("4", "3"), ("6", "5")]
         .map(|(up, down)| {
             let w = b.run(&format!("w{up}"), b.pin("F1", up), b.pin("F2", down), &[]);
-            b.label(Owner::Wire(w), 0, LabelKind::WireNumber, (width, 16), Places::AlongWire)
+            b.label(
+                Owner::Wire(w),
+                0,
+                LabelKind::WireNumber,
+                (width, 16),
+                Places::AlongWire,
+            )
         })
         .to_vec();
     (b, numbers)

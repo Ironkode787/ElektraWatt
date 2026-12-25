@@ -352,7 +352,11 @@ fn the_wires_of_a_three_pole_part_dropped_on_another_hold_their_numbers() {
         if !s.wire_numbers_on() {
             done(&mut s, "project.wire_numbers", json!({}));
         }
-        done(&mut s, "page.new", json!({"folio": "1010", "title": "Poles", "type": "multi_line"}));
+        done(
+            &mut s,
+            "page.new",
+            json!({"folio": "1010", "title": "Poles", "type": "multi_line"}),
+        );
         done(&mut s, "page.goto", json!({"folio": "1010"}));
         let mut place = |symbol: &str, at: Option<(i64, i64)>| {
             done(&mut s, "tool.place", json!({}));
@@ -369,23 +373,47 @@ fn the_wires_of_a_three_pole_part_dropped_on_another_hold_their_numbers() {
         };
         let t = place(above, None);
         let lowest = t.cps.iter().map(|c| c.at.1).max().expect("a pin");
-        let first = (t.cps.iter().filter(|c| c.at.1 == lowest).map(|c| c.at)).min().expect("a pole");
+        let first = (t.cps.iter().filter(|c| c.at.1 == lowest).map(|c| c.at))
+            .min()
+            .expect("a pole");
         // How far the first upper pin of the part stands from its insertion point, from one laid clear of the poles.
-        let away = place(below, Some((first.0 + (first.0 - t.reps[0].pos.0) + 120 * MM, first.1)));
+        let away = place(
+            below,
+            Some((first.0 + (first.0 - t.reps[0].pos.0) + 120 * MM, first.1)),
+        );
         let laid = away.reps.iter().find(|r| r.id != t.reps[0].id).expect("laid");
-        let pin = away.cps.iter().filter(|c| c.rep == laid.id).map(|c| (c.at.1, c.at.0)).min().expect("a pin");
-        let now = place(below, Some((first.0 + laid.pos.0 - pin.1, first.1 + laid.pos.1 - pin.0)));
+        let pin = away
+            .cps
+            .iter()
+            .filter(|c| c.rep == laid.id)
+            .map(|c| (c.at.1, c.at.0))
+            .min()
+            .expect("a pin");
+        let now = place(
+            below,
+            Some((first.0 + laid.pos.0 - pin.1, first.1 + laid.pos.1 - pin.0)),
+        );
         assert_eq!(now.connections.len(), 3, "{below}: {:?}", toasts(&s));
         let step = now.grid.0 / now.grid.1.max(1);
         for w in &now.connections {
             let (a, b) = (w.polyline[0], w.polyline[w.polyline.len() - 1]);
-            assert!(((a.1 - b.1).abs() - 3 * step).abs() <= 3, "{below}: three steps, {a:?} to {b:?}");
+            assert!(
+                ((a.1 - b.1).abs() - 3 * step).abs() <= 3,
+                "{below}: three steps, {a:?} to {b:?}"
+            );
         }
         done(&mut s, "messages.show", json!({"on": true}));
         done(&mut s, "messages.check", json!({}));
-        let messages = s.nav(NavKind::Messages).and_then(|n| n.table()).expect("the Messages table");
+        let messages = s
+            .nav(NavKind::Messages)
+            .and_then(|n| n.table())
+            .expect("the Messages table");
         let said: Vec<&String> = (messages.nodes.iter())
-            .filter(|n| ["EW-CORE-075", "EW-CORE-076"].iter().any(|r| n.cells.iter().any(|c| c == r)))
+            .filter(|n| {
+                ["EW-CORE-075", "EW-CORE-076"]
+                    .iter()
+                    .any(|r| n.cells.iter().any(|c| c == r))
+            })
             .map(|n| &n.label)
             .filter(|l| l.contains("1010."))
             .collect();
