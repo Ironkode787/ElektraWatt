@@ -370,7 +370,10 @@ fills it: `ew_schema::starter::stands_for(&FnDef) -> Option<key>`, beside `form_
 QElectroTech's kind, state, path and number of points tell. The FnDef then takes that function's category, contact kind
 and inner links, and each point the side and level of its pin. A point keeps its index, so no wire moves, and a name the
 element gives it; a point without a name takes the pin's, and so does one a person says the pin of (What it is…).
-Points pair with pins by name; where none has a name, by order. **Which pin of a part a point then is:**
+Points pair with pins by name; where none has a name, by order. **What an element is does not say which conductor a
+point carries:** the potential role of a pin (the L and N of a heater) goes only to a point whose own name is the pin's,
+or whose pin a person says. A point without a name whose pin has such a role is numbered, 1 and 2, so that three heaters
+in delta stay on phase wires. **Which pin of a part a point then is:**
 [07-behaviour-libraries](07-behaviour-libraries.md) §3.3.1, one rule for an import, with or without the map, and for a
 device drawn here. The symbol map (§4.17) still comes first and binds as it did.
 
