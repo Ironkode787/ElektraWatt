@@ -306,9 +306,9 @@ fn a_cable_without_a_part_offers_its_cable_types_the_misfits_greyed() {
 }
 
 /// R2-3 (and typed cable number evidence): the Cable type list puts "New cable type…" at the top in sight,
-/// distinguishes shielded from unshielded cables, shows unchoosable cables (such as EW-GEN-CBL-29 whose cores state no
-/// cross-section) with their reason rather than omitting them silently, and typing an existing cable number into Size
-/// or part number selects that cable instead of showing "No part".
+/// distinguishes shielded from unshielded cables, keeps cables without cross-section (such as EW-GEN-CBL-29)
+/// choosable with "no cross-section" as a fact ranked after sized cables and not auto-proposed for non-lead wires,
+/// and typing an existing cable number into Size or part number selects that cable instead of showing "No part".
 #[test]
 fn cable_type_list_shows_shielded_omitted_reasons_new_in_sight_and_typed_number() {
     let tmp = Tmp::new();
@@ -317,31 +317,47 @@ fn cable_type_list_shows_shielded_omitted_reasons_new_in_sight_and_typed_number(
     select_both(&mut d, &pixel);
     d.input(&click(d.find("Cable").expect("Cable on the Draw tab")));
     shown(&mut d);
-    let (options, cbl8, cbl23, cbl29) = match d.shell_mut().dialog() {
-        Some(Dialog::Form(f)) => {
-            let opts = f.fields[0].options.clone();
-            let find = |num: &str| {
-                opts.iter()
-                    .find(|(v, _)| v == num || v.ends_with(&format!(":{num}")))
-                    .cloned()
-            };
-            let c8 = find("EW-GEN-CBL-8");
-            let c23 = find("EW-GEN-CBL-23");
-            let c29 = find("EW-GEN-CBL-29");
-            (opts, c8, c23, c29)
-        }
-        other => panic!("not the Cable form: {other:?}"),
-    };
+    let (options, proposed_part, cbl8, cbl23, cbl29, cbl29_disabled, cbl8_pos, cbl29_pos) =
+        match d.shell_mut().dialog().cloned() {
+            Some(Dialog::Form(f)) => {
+                let opts = f.fields[0].options.clone();
+                let find = |num: &str| {
+                    opts.iter()
+                        .position(|(v, _)| v == num || v.ends_with(&format!(":{num}")))
+                        .map(|i| (i, opts[i].clone()))
+                };
+                let (i8, c8) = find("EW-GEN-CBL-8").expect("EW-GEN-CBL-8 in list");
+                let (_, c23) = find("EW-GEN-CBL-23").expect("EW-GEN-CBL-23 in list");
+                let (i29, c29) = find("EW-GEN-CBL-29").expect("EW-GEN-CBL-29 in list");
+                let dis29 = d.shell_mut().form_option_disabled(&f, "part", &c29.0);
+                (opts, f.fields[0].value.clone(), c8, c23, c29, dis29, i8, i29)
+            }
+            other => panic!("not the Cable form: {other:?}"),
+        };
     assert_eq!(
         options[1].1, "New cable type…",
         "New cable type… at the top in sight"
     );
-    let (_, w8) = cbl8.expect("EW-GEN-CBL-8 in list");
-    let (_, w23) = cbl23.expect("EW-GEN-CBL-23 in list");
-    assert!(w23.contains("shielded"), "shielded cable says shielded: {w23}");
-    assert!(!w8.contains("shielded"), "unshielded cable does not: {w8}");
-    let (_, w29) = cbl29.expect("EW-GEN-CBL-29 shown with its reason rather than omitted");
-    assert!(w29.contains("cores have no cross-section"), "reason shown: {w29}");
+    assert!(cbl23.1.contains("shielded"), "shielded cable says shielded: {}", cbl23.1);
+    assert!(!cbl8.1.contains("shielded"), "unshielded cable does not: {}", cbl8.1);
+    assert!(
+        !cbl29_disabled,
+        "missing cross-section is not a refusal: {:?}",
+        cbl29
+    );
+    assert!(
+        cbl29.1.contains("no cross-section"),
+        "missing cross-section noted as fact: {}",
+        cbl29.1
+    );
+    assert!(
+        cbl8_pos < cbl29_pos,
+        "cables without cross-section rank after sized cables: {cbl8_pos} vs {cbl29_pos}"
+    );
+    assert_ne!(
+        proposed_part, "EW-GEN-CBL-29",
+        "missing-csa cable is not auto-proposed for non-lead wires"
+    );
     // Typing an existing cable part number selects that part rather than falling back to "No part".
     d.shell_mut().set_form_field("type", "ew-gen-cbl-23");
     match d.shell_mut().dialog() {
@@ -351,6 +367,271 @@ fn cable_type_list_shows_shielded_omitted_reasons_new_in_sight_and_typed_number(
         }
         other => panic!("not the Cable form: {other:?}"),
     }
+    d.shell_mut().shutdown();
+}
+
+/// R2-3 / N-59: on a sensor's three wires (-201B1), EW-GEN-CBL-29 is choosable (not greyed) and carries "no
+/// cross-section" as a fact; choosing it and opening the form on a second sensor of the same part (-201B2) shows
+/// EW-GEN-CBL-29 in Cable type (not "No part"). A user-made cable type via New cable type… goes the same way, and a
+/// cable with too few cores is both greyed and refused by Apply with the same sentence when its number is typed.
+#[test]
+fn sensor_lead_offers_sensor_cable_reopens_on_second_sensor_and_refuses_too_few_cores_consistently() {
+    use ew_viewmodel::navigators::NavKind;
+
+    let tmp = Tmp::new();
+    let mut d = crate::support::driver_on_sample(&tmp, "104");
+    for tag in ["-104W2", "-104W3"] {
+        assert_eq!(
+            d.shell_mut().dispatch(
+                "command.run",
+                &serde_json::json!({"cmd": "cable.delete", "params": {"cable": {"ref": format!("tag:{tag}")}}}),
+            ),
+            Outcome::Done
+        );
+    }
+    assert_eq!(
+        d.shell_mut()
+            .dispatch("messages.show", &serde_json::json!({"on": true})),
+        Outcome::Done
+    );
+    shown(&mut d);
+
+    let open_sensor_cable = |d: &mut Driver, sensor_tag: &str| {
+        let key = d
+            .shell_mut()
+            .nav(NavKind::Messages)
+            .and_then(|n| n.table())
+            .and_then(|t| {
+                t.nodes.iter().find(|n| {
+                    n.cells.get(1).is_some_and(|c| c == "EW-CORE-034")
+                        && n.cells.iter().any(|c| c.contains(sensor_tag))
+                })
+            })
+            .map(|n| n.key.clone())
+            .unwrap_or_else(|| panic!("EW-CORE-034 finding for {sensor_tag}"));
+        assert_eq!(
+            d.shell_mut().dispatch(
+                "navigator.row",
+                &serde_json::json!({"kind": "messages", "key": key})
+            ),
+            Outcome::Done
+        );
+        assert_eq!(
+            d.shell_mut()
+                .dispatch("messages.fix", &serde_json::json!({})),
+            Outcome::Done
+        );
+        shown(d);
+    };
+
+    // First sensor (-201B1): EW-GEN-CBL-29 is offered (not greyed) with "no cross-section" as a fact.
+    open_sensor_cable(&mut d, "-201B1");
+    match d.shell_mut().dialog().cloned() {
+        Some(Dialog::Form(f)) => {
+            let part = f.fields.iter().find(|x| x.name == "part").expect("part field");
+            let c29 = part
+                .options
+                .iter()
+                .find(|(v, _)| v == "EW-GEN-CBL-29" || v.ends_with(":EW-GEN-CBL-29"))
+                .expect("EW-GEN-CBL-29 in Cable type list");
+            assert!(
+                !d.shell_mut().form_option_disabled(&f, "part", &c29.0),
+                "EW-GEN-CBL-29 must be choosable on sensor wires: {c29:?}"
+            );
+            assert!(c29.1.contains("no cross-section"), "fact shown: {}", c29.1);
+        }
+        other => panic!("not the Cable form: {other:?}"),
+    }
+    d.shell_mut().set_form_field("part", "EW-GEN-CBL-29");
+    shown(&mut d);
+    d.input(&click(d.find("Apply").expect("Apply")));
+    shown(&mut d);
+    assert!(d.shell_mut().dialog().is_none(), "cable created on -201B1");
+
+    // Second sensor of the same part (-201B2, N-59): Cable type names EW-GEN-CBL-29 (not "No part").
+    open_sensor_cable(&mut d, "-201B2");
+    match d.shell_mut().dialog() {
+        Some(Dialog::Form(f)) => {
+            let val = |n: &str| f.fields.iter().find(|x| x.name == n).map(|x| x.value.as_str());
+            assert_eq!(val("type"), Some("EW-GEN-CBL-29"));
+            assert_eq!(
+                val("part"),
+                Some("EW-GEN-CBL-29"),
+                "N-59: Cable type must name EW-GEN-CBL-29, not No part"
+            );
+        }
+        other => panic!("not the Cable form: {other:?}"),
+    }
+    d.input(&key("escape"));
+    shown(&mut d);
+
+    // Undo -201B1's cable, make an own 3-core cable via New cable type…, apply on -201B1, and verify -201B2 opens
+    // with that own cable named in Cable type.
+    assert_eq!(
+        d.shell_mut().dispatch("edit.undo", &serde_json::json!({})),
+        Outcome::Done
+    );
+    assert_eq!(
+        d.shell_mut()
+            .dispatch("messages.show", &serde_json::json!({"on": true})),
+        Outcome::Done
+    );
+    shown(&mut d);
+    open_sensor_cable(&mut d, "-201B1");
+    let new_entry = match d.shell_mut().dialog() {
+        Some(Dialog::Form(f)) => f.fields[0].options[1].0.clone(),
+        other => panic!("not the Cable form: {other:?}"),
+    };
+    d.shell_mut().set_form_field("part", &new_entry);
+    shown(&mut d);
+    fill(&mut d, "Maker", "Example");
+    fill(&mut d, "Part number", "OWN-SENS-3C");
+    fill(&mut d, "Number of cores", "3");
+    assert_eq!(
+        d.shell_mut().dispatch(
+            "parts.field",
+            &serde_json::json!({"field": "cable.pe", "value": "false"})
+        ),
+        Outcome::Done
+    );
+    fill(&mut d, "Cross-section", "0.34");
+    d.input(&click(d.find("Save").expect("Save")));
+    shown(&mut d);
+    match d.shell_mut().dialog() {
+        Some(Dialog::Form(f)) => {
+            let val = |n: &str| f.fields.iter().find(|x| x.name == n).map(|x| x.value.as_str());
+            assert_eq!(val("part"), Some("OWN-SENS-3C"));
+            assert_eq!(val("type"), Some("OWN-SENS-3C"));
+        }
+        other => panic!("not the Cable form after Save: {other:?}"),
+    }
+    d.input(&click(d.find("Apply").expect("Apply")));
+    shown(&mut d);
+    assert!(d.shell_mut().dialog().is_none(), "own cable applied on -201B1");
+    open_sensor_cable(&mut d, "-201B2");
+    match d.shell_mut().dialog() {
+        Some(Dialog::Form(f)) => {
+            let val = |n: &str| f.fields.iter().find(|x| x.name == n).map(|x| x.value.as_str());
+            assert_eq!(val("type"), Some("OWN-SENS-3C"));
+            assert_eq!(val("part"), Some("OWN-SENS-3C"));
+        }
+        other => panic!("not the Cable form on -201B2: {other:?}"),
+    }
+
+    // A cable with too few cores (EW-GEN-CBL-1: 3G1.5 has 2 non-PE cores) is greyed on 3 non-PE wires AND refused by
+    // Apply with the exact same sentence when its number is typed.
+    let tmp2 = Tmp::new();
+    let mut d2 = new_project(&tmp2);
+    let pixel = crate::wires_and_cables::named_wires(&mut d2, &["L1", "L2", "L3"]);
+    for (i, mods) in [
+        egui::Modifiers::NONE,
+        egui::Modifiers::SHIFT,
+        egui::Modifiers::SHIFT,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let at = crate::wires_and_cables::on_wire(&mut d2, &pixel, i);
+        d2.input(&Input::Hover { at });
+        d2.input(&Input::Click {
+            at,
+            button: egui::PointerButton::Primary,
+            mods,
+        });
+        d2.settle();
+    }
+    d2.input(&click(d2.find("Cable").expect("Cable")));
+    shown(&mut d2);
+    match d2.shell_mut().dialog().cloned() {
+        Some(Dialog::Form(f)) => {
+            let part = f.fields.iter().find(|x| x.name == "part").expect("part field");
+            let c1 = part
+                .options
+                .iter()
+                .find(|(v, _)| v.ends_with(":EW-GEN-CBL-1") || v == "EW-GEN-CBL-1")
+                .expect("EW-GEN-CBL-1 in list");
+            assert!(
+                d2.shell_mut().form_option_disabled(&f, "part", &c1.0),
+                "EW-GEN-CBL-1 must be greyed on 3 non-PE wires"
+            );
+            assert!(
+                c1.1.contains("2 cores available, 3 needed"),
+                "list reason: {}",
+                c1.1
+            );
+        }
+        other => panic!("not the Cable form: {other:?}"),
+    }
+    d2.shell_mut().set_form_field("type", "EW-GEN-CBL-1");
+    shown(&mut d2);
+    d2.input(&click(d2.find("Apply").expect("Apply")));
+    shown(&mut d2);
+    match d2.shell_mut().dialog() {
+        Some(Dialog::Form(f)) => {
+            assert_eq!(
+                f.error
+                    .as_ref()
+                    .and_then(ew_viewmodel::strings::Kept::words)
+                    .as_deref(),
+                Some("2 cores available, 3 needed"),
+                "Apply must refuse with the exact same sentence as the greyed row"
+            );
+        }
+        other => panic!("Apply should have refused EW-GEN-CBL-1: {other:?}"),
+    }
+    // An own cable with too few cores made via New cable type… follows the same rule: greyed and refused identically.
+    let new_entry2 = match d2.shell_mut().dialog() {
+        Some(Dialog::Form(f)) => f.fields[0].options[1].0.clone(),
+        other => panic!("not the Cable form: {other:?}"),
+    };
+    d2.shell_mut().set_form_field("part", &new_entry2);
+    shown(&mut d2);
+    fill(&mut d2, "Maker", "Example");
+    fill(&mut d2, "Part number", "OWN-2C-UNFIT");
+    fill(&mut d2, "Number of cores", "2");
+    assert_eq!(
+        d2.shell_mut().dispatch(
+            "parts.field",
+            &serde_json::json!({"field": "cable.pe", "value": "false"})
+        ),
+        Outcome::Done
+    );
+    fill(&mut d2, "Cross-section", "1.5");
+    d2.input(&click(d2.find("Save").expect("Save")));
+    shown(&mut d2);
+    match d2.shell_mut().dialog().cloned() {
+        Some(Dialog::Form(f)) => {
+            let part = f.fields.iter().find(|x| x.name == "part").expect("part field");
+            assert!(
+                d2.shell_mut().form_option_disabled(&f, "part", &part.value),
+                "unfit own cable must stay greyed: {}",
+                part.value
+            );
+            assert_eq!(
+                f.error
+                    .as_ref()
+                    .and_then(ew_viewmodel::strings::Kept::words)
+                    .as_deref(),
+                Some("2 cores available, 3 needed")
+            );
+        }
+        other => panic!("not the Cable form after Save: {other:?}"),
+    }
+    d2.input(&click(d2.find("Apply").expect("Apply")));
+    shown(&mut d2);
+    match d2.shell_mut().dialog() {
+        Some(Dialog::Form(f)) => {
+            assert_eq!(
+                f.error
+                    .as_ref()
+                    .and_then(ew_viewmodel::strings::Kept::words)
+                    .as_deref(),
+                Some("2 cores available, 3 needed")
+            );
+        }
+        other => panic!("Apply should have refused OWN-2C-UNFIT: {other:?}"),
+    }
+    d2.shell_mut().shutdown();
     d.shell_mut().shutdown();
 }
 

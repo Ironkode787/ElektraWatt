@@ -334,6 +334,29 @@ pub(in crate::shell) fn first_part(options: &[(String, String)]) -> Option<Strin
 /// Prefix of an unchoosable cable part in Cable…'s list (shown greyed with its reason so nothing is omitted silently).
 pub(in crate::shell) const SKIPPED_CABLE_PREFIX: &str = "<unfit cable>:";
 
+/// The one lookup turning what stands in "Size or part number" (`type_text`) into the matching choice in Cable…'s
+/// `part` list (empty string for "No part" when `type_text` is a written size or matches no cable part).
+pub(in crate::shell) fn cable_part_choice(options: &[(String, String)], type_text: &str) -> String {
+    let trimmed = type_text.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    options
+        .iter()
+        .find(|(v, _)| {
+            let bare = v.strip_prefix(SKIPPED_CABLE_PREFIX).unwrap_or(v.as_str());
+            !bare.is_empty() && v != NEW_CABLE_TYPE && bare.eq_ignore_ascii_case(trimmed)
+        })
+        .map(|(v, _)| v.clone())
+        .unwrap_or_default()
+}
+
+/// The one rendering of a [`ew_api::window::CableRefused`] (used by greyed rows, live typing and Apply).
+pub(in crate::shell) fn cable_refused_text(refused: &ew_api::window::CableRefused) -> String {
+    let args: Vec<&str> = refused.args.iter().map(String::as_str).collect();
+    strings::format(Key::run_time(refused.key), &args)
+}
+
 /// The value of New bus cable… and New plug…, the last entry of a bus line's Cable form's lists of cables and plugs:
 /// it opens Parts on a new cable or plug for the bus, never names a part.
 pub(in crate::shell) const NEW_BUS_PART: &str = "<new bus part>";
@@ -394,16 +417,27 @@ pub(in crate::shell) fn retype(
             *cell = core;
         }
     }
-    // A new cable (its form asks for a part) says at once which wire the type leaves without a core, and why (three wires
-    // listed, the cable made from two).
+    // A new cable (its form asks for a part) says at once why a cable part cannot take these wires (the same
+    // sentence as the greyed row and Apply), or which wire a written type leaves without a core.
     if form.fields.iter().any(|f| f.name == "part") {
-        let rows: Vec<(String, String)> = table
-            .rows
+        let typed = form
+            .fields
             .iter()
-            .map(|r| (r.key.clone(), r.cells.first().cloned().unwrap_or_default()))
-            .collect();
-        if let Some(message) = coreless(&cores, &rows) {
-            form.error = Some(message.into());
+            .find(|f| f.name == "type")
+            .map_or("", |f| f.value.as_str());
+        if let Some(skip) = session.cable_part_skip(wires, typed) {
+            let refused = skip.refused();
+            let args: Vec<ew_api::TextArg> = refused.args.into_iter().map(Into::into).collect();
+            form.error = Some(strings::keyed(Key::run_time(refused.key), args).into());
+        } else {
+            let rows: Vec<(String, String)> = table
+                .rows
+                .iter()
+                .map(|r| (r.key.clone(), r.cells.first().cloned().unwrap_or_default()))
+                .collect();
+            if let Some(message) = coreless(&cores, &rows) {
+                form.error = Some(message.into());
+            }
         }
     }
 }
@@ -772,16 +806,7 @@ impl Whole {
                 if name == "type"
                     && let Some(p) = form.fields.iter_mut().find(|f| f.name == "part")
                 {
-                    let trimmed = value.trim();
-                    p.value = p
-                        .options
-                        .iter()
-                        .find(|(v, _)| {
-                            let bare = v.strip_prefix(SKIPPED_CABLE_PREFIX).unwrap_or(v.as_str());
-                            !bare.is_empty() && v != NEW_CABLE_TYPE && bare.eq_ignore_ascii_case(trimmed)
-                        })
-                        .map(|(v, _)| v.clone())
-                        .unwrap_or_default();
+                    p.value = cable_part_choice(&p.options, value);
                 }
                 retype(session, wires, form);
                 if !tick_set
