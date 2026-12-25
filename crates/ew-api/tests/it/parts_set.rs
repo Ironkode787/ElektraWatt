@@ -373,6 +373,60 @@ Example;CY-4K;cable;4;250 kcmil
     }
 }
 
+/// A cable's row like another cable keeps the cores of that one where its count is theirs, and their cross-section where
+/// it is not, until a column gives one; where neither gives a size the refusal names the column that would.
+#[test]
+fn a_cable_row_like_another_keeps_what_its_columns_do_not_give() {
+    let tmp = ew_testdir::Tmp::new("parts-set-like-cable");
+    let s = project(&tmp.0);
+    let table = "Maker;Article;Kind;Works like;Cores;Core mm
+Example;CB-1;cable;EW-GEN-CBL-29;3;
+Example;CB-2;cable;EW-GEN-CBL-17;7;
+Example;CB-3;cable;EW-GEN-CBL-29;5;
+Example;CB-4;cable;EW-GEN-CBL-17;7;4
+";
+    let input = ImportInput::new("cables.csv", table.as_bytes().to_vec()).expect("an input");
+    let set = |size: bool| {
+        let mut pairs = vec![
+            ("manufacturer", "Maker"),
+            ("part_number", "Article"),
+            ("kind", "Kind"),
+            ("like", "Works like"),
+            ("cable.cores", "Cores"),
+        ];
+        pairs.extend(size.then_some(("cable.csa", "Core mm")));
+        s.table_set(&input, &ColumnMap::new(None, pairs).expect("the map"))
+            .expect("the set")
+    };
+    let read = set(false);
+    let cores = |set: &ew_api::parts_set::PartsSet, i: usize| -> Vec<(String, String)> {
+        let part = set.rows[i].part.clone().unwrap_or_else(|| panic!("{:?}", set.rows[i]));
+        (part.sections.cable_cores.iter())
+            .map(|c| {
+                let size = c.csa.as_ref().and_then(ew_derive::csa_with_unit).unwrap_or_default();
+                (c.core.as_str().to_owned(), size)
+            })
+            .collect()
+    };
+    let names: Vec<String> = cores(&read, 0).into_iter().map(|(c, _)| c).collect();
+    assert_eq!(names, ["L+", "CQ", "L-"], "its three cores as they are");
+    let seven = cores(&read, 1);
+    assert_eq!(seven.len(), 7);
+    assert!(seven.iter().all(|(_, size)| size == "2.5 mm²"), "{seven:?}");
+    assert!(cores(&set(true), 3).iter().all(|(_, size)| size == "4 mm²"), "its own column wins");
+    let refused = |set: &ew_api::parts_set::PartsSet| match &set.rows[2].status {
+        SetStatus::Refused(SetRefusal::Field { column, why }) => match why.as_ref() {
+            ew_api::PartDraftError::Field(m) => (column.clone(), m.text.english()),
+            other => panic!("{other:?}"),
+        },
+        other => panic!("{other:?}"),
+    };
+    let (column, why) = refused(&read);
+    assert_eq!(column.as_deref(), Some("Cores"));
+    assert!(why.contains("the column that goes to Cable ▸ Cross-section"), "{why}");
+    assert_eq!(refused(&set(true)).0.as_deref(), Some("Core mm"));
+}
+
 /// A cross-section that reads two ways (`1,500` is 1.5 or 1500) is refused in those words where nothing asks which is
 /// meant (doc 16 §6.3): a parts table's cell, the part editor's cross-section and the Cable form's type; Properties
 /// asks.

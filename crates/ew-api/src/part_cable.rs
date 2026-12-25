@@ -474,6 +474,8 @@ impl Session {
             // `1,500` is one; it reads two ways, which is said (doc 16 §6.3).
             let key = if crate::output::csa_reads_two_ways(&rows.csa) {
                 key!("refusal-input-ambiguous")
+            } else if rows.csa.trim().is_empty() {
+                key!("error-cable-section-no-csa")
             } else {
                 key!("error-cable-section-csa")
             };

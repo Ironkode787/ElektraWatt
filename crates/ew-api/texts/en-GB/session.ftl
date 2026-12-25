@@ -654,6 +654,9 @@ error-part-pin-role = { $p0 } is no potential a pin can carry
 rack-channel-no-device = Nothing is wired to this channel yet: its function text will be that of the device wired to it. Until then the card prints the channel's symbol name in its cell: give it one.
 error-cable-section-cores = “{ $p0 }” is no number of cores: type a whole number from 1 to { $p1 }, such as 3
 error-cable-section-pe = A cable of one core has no protective conductor beside it: give it two cores or more, or untick the protective conductor
+error-cable-section-no-csa = The cores have no cross-section: type the square millimetres, such as 1.5, or a size such as AWG20 or 250 kcmil
+# A parts table's row: $p0 the count of its cores, $p1 the member that gives their size ("Cable ▸ Cross-section").
+error-cable-row-no-size = { $p0 } cores need a size: give it in the column that goes to { $p1 }, or name in Like a cable that has one
 error-cable-section-csa = “{ $p0 }” is no cross-section: type the square millimetres, such as 1.5, or a size such as AWG20 or 250 kcmil
 error-cable-section-core = Core { $p0 } needs a name of its own (“{ $p1 }”), such as 1 or BN
 error-cable-section-colour = Core { $p0 }: “{ $p1 }” is no colour code; type one such as BK, BN or GNYE, or leave it empty

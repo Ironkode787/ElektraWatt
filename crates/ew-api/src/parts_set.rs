@@ -26,7 +26,7 @@ use crate::catalog::{
 };
 use crate::eplan::FndefMap;
 use crate::part_cable::{PRE_ASSEMBLED, TickAndUnit};
-use crate::part_editor::{PartDraftError, PartSheet};
+use crate::part_editor::{DraftMessage, PartDraftError, PartSheet};
 use crate::part_store::{Functions, Word, put};
 use crate::{Session, library};
 
@@ -593,8 +593,9 @@ impl Session {
         if let Ok(k) = serde_json::from_value(Value::String(sheet.text("kind").to_owned())) {
             shape.kind = k;
         }
-        // A cable's cores: a count gives that many numbered cores of the cross-section's column, as the sheet's Cores
-        // form makes them ("Cores: n, Named: Numbers"); an empty count leaves the cores as they are.
+        // A cable's cores: a count gives that many numbered cores of the cross-section's column, else of the part it is
+        // like, as the sheet's Cores form makes them ("Cores: n, Named: Numbers"). An empty count, or the count of the
+        // cores it has already, leaves the cores as they are.
         let cable = shape.kind == ew_schema::PartKind::Cable;
         let cell = |m: &str| {
             texts
@@ -603,8 +604,25 @@ impl Session {
                 .filter(|t| !t.is_empty())
         };
         let (count, csa) = (cell(CABLE_CORES[0]), cell(CABLE_CORES[1]));
-        if cable && let Some(n) = count {
-            let cores = Member::field(CABLE_CORES[0]);
+        let as_it_is = (held.is_some() || texts.contains_key(&Member::Like))
+            && count.is_some_and(|n| n == sheet.text("cable.cores").trim());
+        if cable
+            && !as_it_is
+            && let Some(n) = count
+        {
+            let (cores, size) = (Member::field(CABLE_CORES[0]), Member::field(CABLE_CORES[1]));
+            // Neither the row nor the part it is like gives them a size: the column that would is named.
+            if csa.is_none() && sheet.text("cable.csa").trim().is_empty() {
+                let column = if headers.contains_key(&size) { &size } else { &cores };
+                let member = ew_derive::part_fields::member_text(&size.name(), "");
+                return Err(refused(
+                    column,
+                    PartDraftError::Field(DraftMessage {
+                        field: "cable.csa".to_owned(),
+                        text: text!("error-cable-row-no-size", n, member),
+                    }),
+                ));
+            }
             for (f, v) in [
                 ("cable.marking", "numbers"),
                 ("cable.pe", "false"),
