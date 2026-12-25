@@ -258,6 +258,47 @@ fn the_lists_are_the_lists_exports_and_contents_counts_the_wires_without_a_lengt
     );
 }
 
+/// Contents tells two strips of one typed tag in two cabinets apart, as the wire list's first page does (doc 09 §3.6):
+/// it said of `-X1021` that both its sides are the cabinet's and that its field side differs per terminal, each of
+/// another strip.
+#[test]
+fn contents_tells_two_strips_of_one_tag_apart() {
+    let mut s = common::sample();
+    let id = |s: &Session, tag: &str| s.resolve_reference(&format!("tag:{tag}")).expect("the strip");
+    let strip = id(&s, "-X1041");
+    let field = (s.layout_locations().into_iter())
+        .find(|(_, code)| code == "+FLD")
+        .map(|(id, _)| id.to_string())
+        .expect("the field");
+    let part = (s.layout_part_offers("enclosure").into_iter())
+        .find(|o| o.number == "EW-GEN-ENC-1" && o.copies.is_empty())
+        .expect("the enclosure part")
+        .part;
+    common::run_cmd(
+        &mut s,
+        "layout.enclosure.create_from_part",
+        serde_json::json!({"location": field, "part": part.to_string()}),
+    );
+    for (path, value) in [
+        ("structure.location", serde_json::json!(field)),
+        ("tag.frozen", serde_json::json!({"text": "X1021"})),
+    ] {
+        common::run_cmd(
+            &mut s,
+            "fields.set",
+            serde_json::json!({"kind": "device", "targets": [strip.to_string()], "path": path, "value": value}),
+        );
+    }
+    let (_, entries) = package(&s, &ask());
+    let contents = String::from_utf8(entry(&entries, |n| n == "Contents.txt").data.clone()).expect("UTF-8");
+    let sides: Vec<&str> = contents.lines().filter(|l| l.starts_with("  On ")).collect();
+    assert!(
+        ["+CAB-X1021", "+FLD-X1021"].iter().all(|t| sides.iter().any(|l| l.contains(t))),
+        "{sides:#?}"
+    );
+    assert!(!sides.iter().any(|l| l.contains(" -X1021")), "{sides:#?}");
+}
+
 /// A draft's pages carry the draft mark; the package of a release carries none, and one whose only finding is EW-MFG-001
 /// (wires without a length: an info) is written.
 #[test]

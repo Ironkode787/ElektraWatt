@@ -1537,7 +1537,8 @@ fn contents_txt(
         lines.push(String::new());
     }
     // How to read the papers, as the wire list's first page says it (doc 13 §3.1); Contents prints no marker.
-    let notes = ew_reports::kinds::reading_notes(q, false, &ew_derive::short_names(q));
+    let heading = ew_derive::project_heading(q);
+    let notes = ew_reports::kinds::reading_notes(q, false, &ew_derive::list_names(q, &heading));
     if let Some((head, rest)) = notes.split_first() {
         lines.push(words(head));
         lines.extend(rest.iter().map(|n| format!("  {}", words(n))));

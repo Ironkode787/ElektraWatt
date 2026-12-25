@@ -596,7 +596,7 @@ no list prints what they return.
 | `fluid.rs` `sources_text`, for the medium overview and the air consumption's heading and Note | the points a medium is defined at (`MediumRow::sources`) | takes a `Naming` |
 | `cable_overview.rs`: headings, cable and core rows, `comes_with` (the device list and the structure overview too), `cable_end_cells` | cables, their ends, what a cable comes with | `Names` |
 | `wire_list.rs` `wire_no`, also for the labels list | a core's No. (`-103W1 BN`), a twin's partner, a wire joined on site | takes a `Naming` |
-| `wire_list.rs` `side_notes` | the strips in the notes at the head | takes a `Naming`: the page's; the package's Contents gives short tags |
+| `wire_list.rs` `side_notes` | the strips in the notes at the head | takes a `Naming`: the page's; the package's Contents names them against `project_heading` |
 | `fluid.rs` `tube_notes`; the actuator list's inputs, through and intermediates | the notes at the head of the tube list; a sensor's way | `Names` |
 | `cut_list.rs` `cut_row` | "length missing": the device without a location | `Names` |
 | `terminal_diagram.rs`, `plc_overview.rs`, `plc_bus_lists.rs`, `numbering_report.rs`, `parts.rs` `counted_phrase` (the order list too) | the targets of a terminal and of a channel, ports of stations, the devices of a finding, what a counted part belongs to | `Names` |
@@ -612,7 +612,7 @@ no list prints what they return.
 
 Not in the table, because they print no device's displayed tag: the full designation of the device list and the
 structure overview; the open items, which repeat a finding as Check project words it; a potential's name; a marker's
-text; the package's Contents, which groups the devices by location ("the devices of +FLD (…)"); and the trees of the
+text; the devices that the package's Contents groups by location ("the devices of +FLD (…)"); and the trees of the
 window, whose rows are no list's.
 
 **What a person sees.** The heading reads +CAB unless the row says otherwise.
