@@ -217,3 +217,24 @@ fn an_undrawn_terminal_is_removed_from_terminal_strips() {
         assert!(!left.contains(&"6".to_owned()), "{left:?}");
     }
 }
+
+/// After Move to strip… the terminal stands at the end of its new strip, and Alt+Arrow Up on its row in Terminal strips
+/// puts it in its place there, each time one row up.
+#[test]
+fn a_terminal_that_came_to_a_strip_is_moved_to_its_place_there() {
+    let tmp = Tmp::new("terminal-to-strip-place");
+    let mut s = tmp.sample_in(Mode::Headless, true, "104");
+    select(&mut s, &["-X1041:3"]);
+    done(&mut s, "terminal.to_strip", json!({"strip": "-X1031"}));
+    done(&mut s, "strip.edit", json!({"strip": "-X1031"}));
+    let mut order = common::strip_texts(&s, "Terminal");
+    let came = order.last().cloned().expect("the terminal that came");
+    let row = common::strip_row(&s, "Terminal", &came);
+    done(&mut s, "navigator.select", json!({"kind": "strips", "keys": [row]}));
+    for _ in 0..2 {
+        done(&mut s, "strip.move", json!({"step": -1}));
+        let at = order.iter().position(|t| *t == came).expect("its row");
+        order.swap(at - 1, at);
+        assert_eq!(common::strip_texts(&s, "Terminal"), order);
+    }
+}
