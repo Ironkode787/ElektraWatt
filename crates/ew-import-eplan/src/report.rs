@@ -242,14 +242,18 @@ fn ident(text: &str) -> Option<Ident> {
     Ident::from_input(text.trim()).ok()
 }
 
-/// The frozen tag of a product designation: the letters of its last level that has any as the letter code (`A1-K1`:
-/// `K`), the designation as printed.
-fn tag_of(product: &str) -> Option<TagSpec> {
-    let letters: String = product
+/// The letters of a product designation: those its last level that has any begins with (`A1-K1`: `K`, `X1-2`: `X`).
+fn letters_of(product: &str) -> String {
+    product
         .rsplit('-')
         .map(|level| level.chars().take_while(|c| c.is_alphabetic()).collect())
         .find(|l: &String| !l.is_empty())
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
+
+/// The frozen tag of a product designation: its letters as the letter code, the designation as printed.
+fn tag_of(product: &str) -> Option<TagSpec> {
+    let letters = letters_of(product);
     let letter = ident(if letters.is_empty() { "X" } else { &letters })?;
     Some(TagSpec {
         letter,
@@ -496,8 +500,7 @@ pub fn read_report(
                         for member in ["from", "to"] {
                             // Only a terminal strip ("X…") names terminals; a device pin is no terminal.
                             if let Some((s, d)) = find(row, &table.headers, map, member).rsplit_once(':')
-                                && (split_dt(s).1.rsplit('-').next())
-                                    .is_some_and(|l| l.starts_with(['X', 'x']))
+                                && letters_of(split_dt(s).1).starts_with(['X', 'x'])
                             {
                                 rows.push((
                                     n + 2,

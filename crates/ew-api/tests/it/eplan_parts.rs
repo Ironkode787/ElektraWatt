@@ -592,9 +592,11 @@ fn a_device_list_keeps_the_levels_of_a_tag_and_passes_over_a_repeated_header() {
     ];
     assert_eq!(tags, wanted.map(|(t, l)| (t.to_owned(), l.to_owned())).into());
     // A strip below another device is still a strip of a connection list, under its whole tag.
-    let batch = report("wires.csv", "Source;Target\n-A1-X1:1;-X2:1\n", "connections-en");
+    let batch = report("wires.csv", "Source;Target\n-A1-X1:1;-X2-1:1\n", "connections-en");
     let s = ew_api::import::session_from_batch(&batch, SessionOptions::default()).unwrap();
-    s.resolve_reference("tag:-A1-X1").expect("the strip");
+    for strip in ["tag:-A1-X1", "tag:-X2-1"] {
+        s.resolve_reference(strip).expect(strip);
+    }
 }
 
 /// The fluid rows of doc 14 §5.2 with the starter's function definitions, on made-up parts: a cylinder's type gives

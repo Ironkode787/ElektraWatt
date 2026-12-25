@@ -165,6 +165,7 @@ change here.
 - behaviour-change: The colour of a tube in an EPLAN parts file is read in small letters too (bu); a colour that is no code of ElektraWatt (BL) is named in What was read, where the tube came in without a colour and without a word.
 - behaviour-change: A device or a strip that an EPLAN report calls -A1-K1 keeps that whole tag; it printed -K1 without a word.
 - behaviour-change: A station or module that a file of the PLC software brings and you create unplaced keeps its whole name or designation as its tag: PLC-1 became -1, and -A1-K1 became -K1.
+- behaviour-change: The connections of a strip called -X1-2 come in from an EPLAN connection list; they were left out.
 - behaviour-change: A header that an EPLAN report repeats on each printed page is passed over; it became a device or a strip named as the header.
 - behaviour-change: An instrument list is read by Dutch column names too (Omschrijving, Signaaltype, Bereik, Veldlocatie, Voorkeursstation): its descriptions were left out without a word. A column Signal type goes before one called Type.
 - behaviour-change: An EPLAN report in which a column of the mapping stands twice is refused, naming the column; the first of the two was read.
