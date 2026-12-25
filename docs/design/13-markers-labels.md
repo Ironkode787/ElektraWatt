@@ -47,11 +47,14 @@ level of a block prints its own number; its clamp letter and side are never prin
 (`sections.marker.lines`, `chars`), a text that does not fit is shortened by these steps, in order, until it fits:
 
 1. The text as made, one line (two for Both ends).
-2. A line that begins with the product sign `-` loses it: `-104A1-A2:L+` becomes `104A1-A2:L+`. A structure sign
-   (`+`, `=`) is never dropped: it says where the far end is. Nor is the minus of a number: `-10 V reference`.
+2. A tag that begins with the product sign `-` loses it: `-104A1-A2:L+` becomes `104A1-A2:L+`. A structure sign
+   (`+`, `=`) is never dropped: it says where the far end is. Whoever makes the text says whether it is a tag, never its
+   letters: the far end, a core by its cable, and the label of a strip, a cable, a device or a tube are; a wire number, the
+   name of a potential (`-24V`), a terminal's number, a function text and a text set by hand (`-24V1 spare`) are not
+   and keep their minus.
 3. A line too long is broken into the marker's further lines at its last space that leaves the first part within the
    line ("Running (green" and "lamp)" on two lines of 14), else after its last `:` that does, else after its last `-` or
-   `+`: `+CAB-104A1-A2:L+` on two lines of 12 is `+CAB-104A1-` and `A2:L+`.
+   `+`, never right behind one it begins with: `+CAB-104A1-A2:L+` on two lines of 12 is `+CAB-104A1-` and `A2:L+`.
 4. What still does not fit keeps its text whole: the label is marked "does not fit" and EW-MFG-004 names it. A
    character is never cut, because a cut marker names a wrong place.
 

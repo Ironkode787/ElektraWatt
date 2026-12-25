@@ -114,7 +114,7 @@ impl std::error::Error for LabelError {}
 fn misfit_words(q: &ew_derive::Q, l: &LabelRecord) -> Option<crate::Text> {
     let part = q.parts().get(l.marker_part?)?;
     let marker = part.item.sections.marker.as_ref()?;
-    let (form, needs) = match ew_derive::chars_needed(&l.lines, marker.lines) {
+    let (form, needs) = match ew_derive::chars_needed(&l.lines, l.tag, marker.lines) {
         Some(chars) => ("chars", chars),
         None => ("lines", l.lines.len()),
     };

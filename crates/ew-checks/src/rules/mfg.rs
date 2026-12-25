@@ -63,7 +63,8 @@ impl Rule for MarkerDoesNotFit {
                 let Some((connection, _)) = ew_derive::end_connection(q, &r.wire, i) else {
                     continue;
                 };
-                let (form, needs, limit) = match (ew_derive::chars_needed(text, lines), chars) {
+                let (form, needs, limit) = match (ew_derive::chars_needed(text, end.marker_tag, lines), chars)
+                {
                     (Some(needs), Some(c)) => ("chars", needs, c),
                     _ => ("lines", text.len(), lines.unwrap_or(0)),
                 };
@@ -152,7 +153,7 @@ fn labels_finding(q: &Q, set: LabelSet, found: &[&LabelRecord]) -> Option<Findin
     // The characters the longest of them needs; a text of more lines than the marker has fits on none, however long.
     let needs: Option<Vec<usize>> = found
         .iter()
-        .map(|l| ew_derive::chars_needed(&l.lines, marker.lines))
+        .map(|l| ew_derive::chars_needed(&l.lines, l.tag, marker.lines))
         .collect();
     let (form, needs) = match needs {
         Some(chars) => ("chars", chars.into_iter().max().unwrap_or(0)),

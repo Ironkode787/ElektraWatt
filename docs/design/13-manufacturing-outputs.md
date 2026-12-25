@@ -230,6 +230,7 @@ pub struct EndRecord {
     pub site: bool,                   // made on site, not in the shop (§2.1)
     pub treated_by: TreatedBy,        // Rule{row, assumed: Assumption} | Hand | Outside (an external end)
     pub marker: MarkerText,           // Lines(1 to 3 lines) | NotMarked(why) (§5)
+    pub marker_tag: bool,             // its text is a tag, whose product sign may go (§5.2)
     pub marked_by: MarkedBy,          // Setting | Hand
     pub marker_fits: bool,            // false: the text does not fit the wire markers' part (§5.2, EW-MFG-004)
 }
@@ -238,6 +239,7 @@ pub struct LabelRecord {              // label_rows(): every label in the order 
                                       //   | TubeMarkers | Plates
     pub target: LabelTarget,          // the wire end, terminal, strip, cable, device or tube end it labels
     pub lines: SmallVec<[String; 3]>,
+    pub tag: bool,                    // its text is a tag, whose product sign may go (§5.2)
     pub copies: u8,
     pub marker_part: Option<Id<Part>>,    // the stock's marker that marks its set (§5.3)
     pub fits: bool,                   // false: the text does not fit the marker part (§5.2)
