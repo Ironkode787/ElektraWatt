@@ -525,7 +525,8 @@ pub const PE_ISLAND: RuleMeta = RuleMeta {
 ///   named by its first device CP in printed order and that CP's page, targets the location node and the
 ///   potential's targets, keyed on the node and the potential's identity, discriminator `island` (plus the
 ///   potential's suffix). Clearing `rail_bonded` on a strip whose PE reaches no earth otherwise gives one, naming
-///   that strip's PE (D-21, MVP part).
+///   that strip's PE (D-21, MVP part). The PE pins of one device, its two earth screws, are one piece of metal, so
+///   the PE potentials at them count as one: one of them that reaches the earth earths the others.
 #[derive(Clone, Copy, Debug)]
 pub struct PeIsland;
 
@@ -583,6 +584,7 @@ fn pe_islands(q: &Q) -> Vec<Finding> {
     let mut located: BTreeMap<Id<Device>, Option<RailLocation>> = BTreeMap::new();
     // The PE potentials that reach the location's earth: an earth symbol, or the incoming PE (an external point).
     let mut earthed: BTreeSet<PotentialId> = BTreeSet::new();
+    let mut at_pins: BTreeMap<Id<Device>, BTreeSet<PotentialId>> = BTreeMap::new();
     for potential in partition.potentials() {
         if final_type(q, potential.id) != Some(PotentialType::Pe) {
             continue;
@@ -602,6 +604,10 @@ fn pe_islands(q: &Q) -> Vec<Finding> {
             let Some(device) = function.device else {
                 continue;
             };
+            let role = |c: &&ew_derive::Cp| c.idx == cp.idx && c.potential_role == Some(PotentialType::Pe);
+            if q.get::<FunctionCps>(cp.function).iter().any(|c| role(&c)) {
+                at_pins.entry(device).or_default().insert(potential.id);
+            }
             let location = *located
                 .entry(device)
                 .or_insert_with(|| device_location(q, device));
@@ -610,11 +616,38 @@ fn pe_islands(q: &Q) -> Vec<Finding> {
             }
         }
     }
+    // The first of the potentials that the PE pins of devices join with one.
+    let mut first: BTreeMap<PotentialId, PotentialId> = BTreeMap::new();
+    let one =
+        |first: &BTreeMap<PotentialId, PotentialId>, p: PotentialId| first.get(&p).copied().unwrap_or(p);
+    for joined in at_pins.into_values().filter(|j| j.len() > 1) {
+        let had: BTreeSet<PotentialId> = joined.iter().map(|p| one(&first, *p)).collect();
+        let Some(new) = had.first().copied() else { continue };
+        for p in first.values_mut().filter(|p| had.contains(p)) {
+            *p = new;
+        }
+        first.extend(joined.into_iter().chain(had).map(|p| (p, new)));
+    }
+    let earthed: BTreeSet<PotentialId> = earthed.into_iter().map(|p| one(&first, p)).collect();
     let mut out = Vec::new();
     for (location, potentials) in by_location {
         // Every earthed network of the location is the location's earth: one network.
-        let (earth, islands): (Vec<PotentialId>, Vec<PotentialId>) =
-            potentials.into_iter().partition(|p| earthed.contains(p));
+        let (earth, islands): (Vec<PotentialId>, Vec<PotentialId>) = potentials
+            .into_iter()
+            .partition(|p| earthed.contains(&one(&first, *p)));
+        // One finding for the potentials that are one, at the point that prints first.
+        let mut named: BTreeMap<PotentialId, (PotentialId, (String, String))> = BTreeMap::new();
+        for p in islands {
+            let Some(at) = first_point(q, &partition, p) else {
+                continue;
+            };
+            let earlier = |had: &(String, String)| natural_cmp(&at.0, &had.0).is_lt();
+            let key = one(&first, p);
+            if named.get(&key).is_none_or(|(_, had)| earlier(had)) {
+                named.insert(key, (p, at));
+            }
+        }
+        let islands: BTreeMap<PotentialId, (String, String)> = named.into_values().collect();
         if islands.len() + usize::from(!earth.is_empty()) < 2 {
             continue;
         }
@@ -622,10 +655,7 @@ fn pe_islands(q: &Q) -> Vec<Finding> {
             RailLocation::Node(n) => (Some(n), location_text(q, n)),
             RailLocation::Main => (None, "the main location".into()),
         };
-        for p in islands {
-            let Some((at, page)) = first_point(q, &partition, p) else {
-                continue;
-            };
+        for (p, (at, page)) in islands {
             let pt = potential_targets(q, p);
             let key: Vec<Target> = node
                 .map(|n| Target::new(Kind::StructureNode, n))

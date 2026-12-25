@@ -7,7 +7,7 @@
 
 use crate::common;
 use crate::infeeds::{clamps, float};
-use crate::own_sources::{SOURCES, field, found, make, part, place, project, save};
+use crate::own_sources::{SOURCES, back_to_the_page, field, found, make, own_box, place, project, save};
 use crate::supply_form::{strip, terminals, wire, wire_row};
 
 use common::{Tmp, done, own_open, toast};
@@ -23,24 +23,6 @@ fn size(s: &mut ShellModel, pin: &str) -> (String, String) {
     let (text, _) = wire_row(s, pin, SIZE);
     let (_, row) = find_row(s.property_grid().sheet().expect("the wire"), SIZE).expect("its size");
     (text, chip_text(&row.provenance))
-}
-
-/// A box of one's own with the pins `pins`, each with what it carries.
-fn own_box(s: &mut ShellModel, number: &str, pins: &[(&str, &str)]) {
-    part(s, "box", number);
-    for (idx, (name, role)) in pins.iter().enumerate() {
-        done(s, "part.pin", json!({"add": true, "name": name}));
-        if !role.is_empty() {
-            done(s, "part.pin", json!({"pin": idx, "role": role}));
-        }
-    }
-    save(s);
-}
-
-fn back_to_the_page(s: &mut ShellModel) {
-    while s.parts_place().is_some() {
-        done(s, "parts.back", json!({}));
-    }
 }
 
 /// The wires behind a box that two breakers feed, one of 16 and one of 25 A, take the size of the larger feeder and say

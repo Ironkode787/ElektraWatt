@@ -182,6 +182,24 @@ pub(crate) fn make(s: &mut ShellModel, source: &Source) {
     save(s);
 }
 
+/// A box of one's own with the pins `pins`, each with what it carries.
+pub(crate) fn own_box(s: &mut ShellModel, number: &str, pins: &[(&str, &str)]) {
+    part(s, "box", number);
+    for (idx, (name, role)) in pins.iter().enumerate() {
+        done(s, "part.pin", json!({"add": true, "name": name}));
+        if !role.is_empty() {
+            done(s, "part.pin", json!({"pin": idx, "role": role}));
+        }
+    }
+    save(s);
+}
+
+pub(crate) fn back_to_the_page(s: &mut ShellModel) {
+    while s.parts_place().is_some() {
+        done(s, "parts.back", json!({}));
+    }
+}
+
 /// A relay of one's own whose coil takes `volts`.
 fn relay(s: &mut ShellModel, volts: &str) {
     part(s, "device", &format!("RLY-{volts}"));
