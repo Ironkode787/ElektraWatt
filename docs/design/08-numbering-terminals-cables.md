@@ -235,10 +235,11 @@ proposed is the
 one the cable takes: the scheme's format for a device with the `cable` aspect on the page shown, not the strips'
 format. A wire without a core takes one by what its potential says it is: its type, or without one a name (from a
 definition, a source point or the supply) that is a type's own word (`N`, `PE`, `L1`, `L2`, `L3`, `L`, `L+`, `L-`, `M`,
-`0V`). An N takes the blue core and a PE the green-yellow one (a PE with no green-yellow core left takes none); the
-other wires take the cores left in the selection's order, never the green-yellow one. The type proposed for wires
-in no cable is a cable part that fits them (§7.2.1). Retyping the type proposes the cores of the wires not yet in a
-cable afresh (a core typed for one is proposed again), and a wire of the cable keeps its core where the new type has it. On a selection that holds a
+`0V`). The shield's wire takes the shield (§7.2.1 rule 8), an N the blue core and a PE the green-yellow one (a PE with
+no green-yellow core left takes none); the other wires take the cores left in the selection's order, never the
+green-yellow one. The type proposed for wires in no cable is a cable part that fits them (§7.2.1). Retyping the type
+proposes the cores of the wires not yet in a cable afresh (a core typed for one is proposed again), and a wire of the
+cable keeps its core where the new type has it. On a selection that holds a
 cable's wire the same form opens that cable: a wire added takes a free core, a core emptied takes the wire out, a
 changed type sets the cores' cross-section. One press of Apply is one `cable.apply`, one transaction and one undo
 step that applies whole or not at all: a new cable made as `cable.create` makes it with its conductors' wires, or
@@ -285,59 +286,112 @@ one goes first.
 
 #### 7.2.1 Which cable is proposed
 
-**The program never proposes a cable thinner than the wires.** The proposal is what Enter makes, so it is the first
-cable of the list that has a core for every wire and is as thick as they are, or there is none. Before, the list put the
-fewest spare cores before the size: a motor's three phases of 2.5 mm² got the sensor cable 3X0.25, its two phases 2X1.5,
-and the page, the wire list and the ferrules took the thin size.
+**The program never proposes a cable that is thinner than the wires, or that has no place for one of them.** The
+proposal is what Enter makes, so it is the first cable of the list that fits, or there is none. A place is a core, for a
+PE wire the green-yellow core, and for the shield's wire the shield. The shield's wire mostly lands on PE; counted as a
+PE wire, a motor's three phases, PE and shield were refused every cable, also with every core given by hand.
 
-**The one function,** `Session::cable_type_offers(&self, wires: &[Uuid]) -> Vec<CableTypeOffer>`: every cable part of the
-project and the libraries, read once, in the list's order. Each offer carries its cores' colours and one answer in place
-of `missing_csa` and `skip`:
+**The one count,** `cable_room` in `ew-derive` (`part_text.rs`), for a new cable and for another part of one that exists:
 
 ```rust
-/// How a cable part suits the wires, best first: the list's order. Only `Fits` is ever proposed.
-pub enum CableFit { Fits, Thinner, NoSize, Skip(CableSkip) }
+/// What a wire needs: the core it was given or has, and the place it needs where the part has no core of that name.
+pub struct CoreNeed<'a> { pub core: Option<&'a str>, pub place: CorePlace }
+pub enum CorePlace { Core, GreenYellow, Shield }
+/// One need per core: its wires, several where a cable's core runs on over pages, and the name of the core they were
+/// given or have. The one answer to which wire is a PE's and which the shield's.
+pub fn core_needs<'a>(q: &Q, cores: &[(&[Id<Connection>], Option<&'a str>)]) -> Vec<CoreNeed<'a>>;
+/// The core of the part each wire takes, and what is short, if anything.
+pub fn cable_room(cores: &[CableCore], wires: &[CoreNeed]) -> CableRoom;
+pub struct CableRoom { pub given: Vec<Option<usize>>, pub short: Option<CableShort> }
+pub enum CableShort { ShieldFree, GreenYellow, Cores { have: usize, need: usize }, Shields }
+```
+
+A core that was given or that the wire has, and that the part names, goes first, whatever its colour. Of the rest each
+wire takes a place of its own kind; no wire but a PE's takes a green-yellow core, and none but the shield's a shield.
+`ShieldFree`: wires are left without a place, and the part has as many shields free.
+
+**The one list,** `Session::cable_type_offers(&self, wires: &[Uuid]) -> Vec<CableTypeOffer>`: every cable part of the
+project and the libraries, read once, in the list's order, each with one answer:
+
+```rust
+/// How a cable part suits the wires, best first: the list's order.
+pub enum CableFit { Fits, ShieldFree, Thinner, NoSize, Skip(CableShort) }
 ```
 
 1. **The wires' size** is the largest cross-section among the selected wires as they are now, by a rule or by hand,
-   compared as an area (`Csa::area_mm2`, `Csa::same_area`); 1.5 mm² where none has one, as the written type takes.
-2. **The answer,** by one rule (`cable_fit`, which asks `cores_skip` first): `Skip`, greyed with its reason, without a
-   core for every wire; `NoSize` where a core states no cross-section; `Thinner` where a core is thinner than the wires;
-   else `Fits`. The shield is not asked. One thin core makes the cable thin, also a reduced protective conductor.
+   compared as an area (`Csa::area_mm2`, `Csa::same_area`); 1.5 mm² where none has one, as the written type takes. The
+   shield's wire is not asked.
+2. **The answer** (`cable_fit`, which asks `cable_room` first): `Skip`, greyed with its reason, where a wire has no place
+   and no shield is free for it; `NoSize` where a core states no cross-section; `Thinner` where a core is thinner than the
+   wires; `ShieldFree`; else `Fits`. The shield's own size is not asked. One thin core makes the cable thin, also a
+   reduced protective conductor.
 3. **The order:** by that answer; then the size nearest to the wires', the same size first; then the fewest spare cores;
    then the part of the cable made last, unshielded, and the number. A green-yellow core counts as spare where no wire is
    a PE: 3X2.5 comes before 4G2.5, and 4G2.5 before 5G2.5. Skipped parts follow by reason and number.
-4. **The proposal** is the first offer, if it `Fits`. `Session::cable_form` gives its number as the type, and the window
-   finds it in the list by `cable_part_choice`; it chooses nothing itself.
+4. **The proposal** is the first offer, if it `Fits` or is `ShieldFree`; of the second Enter makes nothing before the
+   person has said which wire is the shield's (rule 7). `Session::cable_form` gives its number as the type, and the
+   window finds it in the list by `cable_part_choice`; it chooses nothing itself.
 5. **None fits:** the part and the type are empty, and the form says "No cable part here fits 3X16. Type 3X16 for a cable
-   without a part, or choose one from the list." Enter makes nothing: the form asks for the size or part number, as it
-   does for any empty one.
-6. **By hand** every part with a core for each wire can be chosen or typed, and Apply takes it. A thinner one says
-   "thinner than the wires" in its row, as one without a size says "no cross-section".
-7. **A device's lead** keeps its own proposal (`lead_proposal`, by the pins' colours), and rules 1 to 5 do not bind it:
-   the lead is as thick as its maker made it, and the size its wires have before is only the cabinet's wire rule. Its last
-   step takes the first offer with the pins' colours that is `Fits` or `Thinner`; where nothing is known, the written
-   size in the pins' colours stays proposed. Where a person gave one of the device's wires a size by hand, rules 1 to 5
-   bind the lead too, so a `Thinner` offer is not proposed.
+   without a part, or choose one from the list." Where the written type itself has no place for one of the wires (a
+   shield's, a second PE), it says instead "No cable part here fits these wires. Choose one from the list and give each
+   wire its core, or make one with New cable type…." Enter makes nothing: the form asks for the size or part number, as
+   it does for any empty one.
+6. **By hand** every part that is not greyed can be chosen, and every part can be typed. Apply looks at the rows alone:
+   where each wire has a core of the part, or its shield, it takes them, whatever the count says. A row says what its
+   part is: "thinner than the wires", "no cross-section", "one wire left for its shield".
+7. **A wire that gets nothing** is named, at typing and at Apply, by one sentence (`coreless`) that says what is so:
+   - the shield is free: "103.5 gets no core: if it is the shield's wire, type SHIELD in its row; else choose a type with
+     more cores.", with the name the part gives its shield;
+   - a PE wire: the type has no green-yellow core left for it; the shield's wire: it has no shield left for it;
+   - any other: the cores are taken, or the free one is green-yellow, as before.
 
-| Place today | Becomes |
+   Where more wires say PE than the type has green-yellow cores and a shield is free, none of them is given a core:
+   which one is the shield's is not known, and a protective conductor on a shield is a wrong document.
+8. **The shield's wire** is known by its core, where it has or was given one that is a shield. Without one: **a wire with
+   an end at a pin or a terminal that is named SH, with or without a number, or SHIELD.** No other place reads that
+   name. `assign_cores` asks `core_needs`: it gives the shield's wire the free shield, then N the blue core, a PE the
+   green-yellow one, and the others what is left. A wire on PE that nothing names a shield's is a PE wire.
+9. **A device's lead** keeps its own proposal (`lead_proposal`, by the pins' colours), and rules 1 to 5 do not bind it:
+   the lead is as thick as its maker made it, and the size its wires have before is only the cabinet's wire rule. What it
+   proposes has a place for every wire. Its last step takes the first offer with the pins' colours that is `Fits` or
+   `Thinner`; where nothing is known, the written size in the pins' colours stays proposed. Where a person gave one of the
+   device's wires a size by hand, rules 1 to 5 bind the lead too, so a `Thinner` offer is not proposed.
+
+**When §7.4 is built** (a shield's wire with an open end, a pin that carries Shield), its two signs join the bold
+sentence of rule 8, and nothing else here changes. A PE wire without a core does not take a free shield there either.
+
+| Place | What it does |
 |---|---|
-| `evaluate_cables`: the key (no size, spare cores, another size, made last, shielded) | the body of `cable_type_offers`, with rules 2 and 3 |
-| `cable_parts_for`, `cables_for`, `FittingCable`, and the parameter `proposed` with the written size | gone; the function reads the size from the wires |
-| `cable_part_skip` (typing, Apply, the lead) | asks `cable_fit` and refuses on `Skip` alone |
-| `cable_form`: proposes the written type of the first wire's size | the proposal's number, or empty with the written type of rule 1's size for the line of rule 5; a lead as rule 7 |
-| `cable_from_wires_form` (window): picks the first sized offer itself, or the lead's | `cable_part_choice` of the form's type, for both |
-| the note under the type (`size_words`): why the first wire has its size | why the thickest one has |
-| `lead_proposal`, last step | rule 7 |
-| `cable_type_made` (back from New cable type…) | the same list; the new part is chosen, as now |
-| the fixes of EW-CORE-034 and EW-CORE-041 | open the same form, so nothing of their own |
+| `cores_skip`, `CableSkip`, `cable_part_skip`, `wire_pe_counts` | gone: `cable_room` and `CableShort` |
+| `cable_type_offers`, `cable_fit` | rules 1 to 3; the only reader of the cable parts for the form |
+| `cable_form` | the proposal's number, or empty with the written type of rule 1's size for the line of rule 5, the shield's wire not counted in it; a lead as rule 9 |
+| `cable_from_wires_form` (window) | `cable_part_choice` of the form's type, for a lead and other wires alike; the line of rule 5 |
+| the note under the type (`size_words`) | why the thickest wire has its size |
+| `lead_proposal`, its first steps | take a part where `cable_room` is short of nothing |
+| typing (`retype`) | gives the cores and says rule 7's sentence, no longer the greyed row's |
+| Apply (`cable_apply`, `coreless`) | rule 6: no count of its own; a wire without a core is refused by rule 7's sentence |
+| the list's headings (`form_option_heading`) | "Fitting (n)" over those that `Fits`; "Can be chosen, but do not fit (n)" over the rest that can be chosen; "Cannot be chosen here (n)" |
+| `part.assign` (`cores_from_part`) and the part dialog (`cable_part_misfit`) | the same count over the cable's wires with the cores they have, so both refuse alike; a wire that is no PE no longer lands on a green-yellow core, and one without a place is refused |
+| the reasons: `form-cable-skip-…` and `part-misfit-cores`, `-pe`, `-shield` | one text for each `CableShort`, for the greyed rows of both dialogs |
+| `said_type` (`ew-api`), which says what a potential is | moves to `ew-derive`, for `core_needs` |
+| `cable_type_made` (back from New cable type…) | the same list, the new part chosen |
+| the fix of EW-CORE-034 | opens the same form on the wires, the shield's among them; EW-CORE-041's opens it on the cable that exists, which proposes nothing |
 
 | What a person does | The window says |
 |---|---|
 | Selects a motor's U1, V1, W1 of 2.5 mm² ▸ Cable… | EW-GEN-CBL-16, 4G2.5; the sensor cable stands lower, "thinner than the wires" |
 | The motor's two phases | EW-GEN-CBL-15, 3G2.5 |
 | The motor with its PE | EW-GEN-CBL-16, 4G2.5 |
+| The sample's motor with the wire from -X1031:SH to its PE, by Enter or by EW-CORE-034's fix | EW-GEN-CBL-25, 4G2.5 shielded: BN BK GY GNYE, and SHIELD on that wire, in whatever order they were selected; the unshielded parts are greyed, "no shield left for a shield's wire" |
+| The same, the part typed and BN BK GY GNYE SHIELD given | made |
+| The same with a drive's clamp named S1 | EW-GEN-CBL-25 proposed; the two wires on PE stay empty and one is named; Enter makes nothing until he gives GNYE and SHIELD |
+| Two wires of 0.75 mm² and one from a terminal SH | EW-GEN-CBL-22, 2X0.75 shielded: BN BU SHIELD; made by Enter, and with the cores given |
 | Three control wires of 0.75 mm²; two of them | EW-GEN-CBL-6, 4G0.75; EW-GEN-CBL-4, 2X0.75 |
+| Chooses the shielded EW-GEN-CBL-25 for a motor without a shield's wire | made, its shield on no wire; EW-CORE-037 says so |
+| Types EW-GEN-CBL-17 (5G2.5, no shield) for the motor with its shield | the shield's wire is named: no shield left for it. He gives it BU by hand, and it is made |
+| Two wires from SH1 and SH2, a part with one shield | greyed, "no shield left for a shield's wire"; typed: the second is named, and SHIELD given twice is refused as now |
+| His own part 4G2.5 with Shielded ticked, the sample's five wires | as the starter's; after he made one with it, his comes first |
+| Another part for a cable whose shield carries a wire: one without a shield | greyed in the part dialog, and refused by a script, with the same reason |
 | Three wires of 1 mm² | EW-GEN-CBL-11, 4G1.5: the nearest above |
 | One wire of 0.75 and two of 2.5 mm² | EW-GEN-CBL-16: the thickest wire counts |
 | Three phases of 16 mm² | no part, no type, and the line of rule 5; Enter makes nothing |
@@ -347,9 +401,11 @@ pub enum CableFit { Fits, Thinner, NoSize, Skip(CableSkip) }
 | A sensor's BN, BK, BU | EW-GEN-CBL-29, 3X0.25, or what the last such sensor has |
 
 **Left out:** a new check, command or setting; a refusal of a thinner cable; a size reckoned from length or current here
-(the wires' own size carries it). The wires of a device whose pins are named BN, BK and BU count as its lead whatever
-their size, so a heater with such pins may be proposed the sensor cable; EW-POT-024 names it behind a rated device. Cables already made keep
-what they have: an updated cable part does not reach their cores (backlog).
+(the wires' own size carries it). Two wires and a shield from a clamp that nothing names a shield's read as two wires and
+a PE, so 3G0.75 is proposed until §7.4 is built; the shielded part can be chosen. The wires of a device whose pins are
+named BN, BK and BU count as its lead whatever their size, so a heater with such pins may be proposed the sensor cable;
+EW-POT-024 names it behind a rated device. Cables already made keep what they have: an updated cable part does not reach
+their cores (backlog).
 
 ### 7.3 Pre-assembled cables
 
