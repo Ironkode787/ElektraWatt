@@ -387,30 +387,96 @@ pub fn list_display_structure(q: &Q, page: crate::PageRef) -> ResolvedStructure 
 
 /// Whether giving `device` (a strip with its terminals) the location `location` makes its tags print that location on
 /// a page that draws them ([`PageDisplayStructure`]): a page whose own or shown location is another, or one that draws
-/// a device of another location. What Give location's preview says before Apply.
-pub fn would_print_location(q: &Q, device: Id<Device>, location: Id<StructureNode>) -> bool {
-    let (reps, functions, idx) = (q.reps(), q.functions(), q.idx());
-    let pages: std::collections::BTreeSet<Id<Page>> = std::iter::once(device)
+/// a device of another location; a page of `taking` prints against the location it takes ([`pages_to_locate`]). What
+/// Give location's preview says before Apply.
+pub fn would_print_location(
+    q: &Q,
+    device: Id<Device>,
+    location: Id<StructureNode>,
+    taking: &BTreeMap<Id<Page>, Id<StructureNode>>,
+) -> bool {
+    pages_drawing(q, device).into_iter().any(|page| {
+        match taking.get(&page).copied().or_else(|| own_location(q, page)) {
+            Some(own) => own != location,
+            None => devices_on(q, page)
+                .into_iter()
+                .filter_map(|d| q.get::<StructureOf>(d).node(Aspect::Location))
+                .any(|l| l != location),
+        }
+    })
+}
+
+/// The pages that take a location of their own once `devices` stand at `location`, each with it, so that the tags of
+/// the cabinet's devices stay short there whatever else the page draws: a page that draws one of `devices`, has no
+/// location, and draws devices of one location in a cabinet; those of the field beside them print theirs. Not a page
+/// with a device that has no location then (a cable aside): it would take the page's, and stand in the cabinet.
+pub fn pages_to_locate(
+    q: &Q,
+    devices: &[Id<Device>],
+    location: Id<StructureNode>,
+) -> BTreeMap<Id<Page>, Id<StructureNode>> {
+    // Where a device stands after the step: a terminal with its strip, a child with its parent.
+    let after = |d: Id<Device>| {
+        let mut at = Some(d);
+        for _ in 0..8 {
+            let d = at?;
+            if devices.contains(&d) {
+                return Some(location);
+            }
+            at = structure_parent(q, d);
+        }
+        None
+    };
+    let pages: std::collections::BTreeSet<_> =
+        devices.iter().flat_map(|d| pages_drawing(q, *d)).collect();
+    let takes = |page: Id<Page>| {
+        if own_location(q, page).is_some() {
+            return None;
+        }
+        let mut cabinet = None;
+        for d in devices_on(q, page) {
+            let stands = after(d).or_else(|| q.get::<StructureOf>(d).node(Aspect::Location));
+            let Some(l) = stands else {
+                if q.devices().get(d).is_some_and(|d| d.aspects.cable.is_some()) {
+                    continue;
+                }
+                return None;
+            };
+            if crate::layout::cabinet_of(q, l).is_some() && cabinet.replace(l).is_some_and(|c| c != l) {
+                return None;
+            }
+        }
+        cabinet
+    };
+    pages.into_iter().filter_map(|p| Some((p, takes(p)?))).collect()
+}
+
+/// The pages that draw `device`, a strip through its terminals.
+fn pages_drawing(q: &Q, device: Id<Device>) -> std::collections::BTreeSet<Id<Page>> {
+    let (reps, idx) = (q.reps(), q.idx());
+    std::iter::once(device)
         .chain(idx.terminals_of_strip(device))
         .flat_map(|d| idx.functions_of_device(d))
         .flat_map(|f| idx.reps_of_function(f))
         .filter_map(|r| reps.get(r).map(|r| r.page))
-        .collect();
-    pages.into_iter().any(|page| {
-        let own = q
-            .get::<PageStructure>(page)
-            .node(Aspect::Location)
-            .or_else(|| crate::layout::shown_location(q, page));
-        if let Some(own) = own {
-            return own != location;
-        }
-        q.idx()
-            .reps_by_page(page)
-            .filter_map(|r| reps.get(r))
-            .flat_map(|r| r.functions.iter().filter_map(|f| functions.get(*f)?.device))
-            .filter_map(|d| q.get::<StructureOf>(d).node(Aspect::Location))
-            .any(|l| l != location)
-    })
+        .collect()
+}
+
+/// The location of `page` itself or its section, else the one it shows (a layout page's cabinet).
+fn own_location(q: &Q, page: Id<Page>) -> Option<Id<StructureNode>> {
+    q.get::<PageStructure>(page)
+        .node(Aspect::Location)
+        .or_else(|| crate::layout::shown_location(q, page))
+}
+
+/// The devices `page` draws.
+fn devices_on(q: &Q, page: Id<Page>) -> std::collections::BTreeSet<Id<Device>> {
+    let (reps, functions) = (q.reps(), q.functions());
+    q.idx()
+        .reps_by_page(page)
+        .filter_map(|r| reps.get(r))
+        .flat_map(|r| r.functions.iter().filter_map(|f| functions.get(*f)?.device))
+        .collect()
 }
 
 /// The device a device inherits its structure from, the one a slot of source [`SlotSource::Parent`] comes from: the

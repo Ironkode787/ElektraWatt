@@ -1856,9 +1856,28 @@ impl Session {
     }
 
     /// Whether giving `device` the location node `location` makes its tags print that location on a page that draws
-    /// them (`ew_derive::would_print_location`); `false` for an ID that names neither.
-    pub fn would_print_location(&self, device: Uuid, location: Uuid) -> bool {
-        ew_derive::would_print_location(&self.query(), Id::from_uuid(device), Id::from_uuid(location))
+    /// them, once the pages `taking` have theirs (`ew_derive::would_print_location`); `false` for an ID that names
+    /// neither.
+    pub fn would_print_location(&self, device: Uuid, location: Uuid, taking: &[(Uuid, Uuid)]) -> bool {
+        let taking = (taking.iter())
+            .map(|(p, l)| (Id::from_uuid(*p), Id::from_uuid(*l)))
+            .collect();
+        ew_derive::would_print_location(
+            &self.query(),
+            Id::from_uuid(device),
+            Id::from_uuid(location),
+            &taking,
+        )
+    }
+
+    /// The pages that take a location once `devices` stand at the location node `location`, each with it, so that the
+    /// cabinet's tags stay short there (`ew_derive::pages_to_locate`).
+    pub fn pages_to_locate(&self, devices: &[Uuid], location: Uuid) -> Vec<(Uuid, Uuid)> {
+        let devices: Vec<_> = devices.iter().copied().map(Id::from_uuid).collect();
+        ew_derive::pages_to_locate(&self.query(), &devices, Id::from_uuid(location))
+            .into_iter()
+            .map(|(p, l)| (p.as_uuid(), l.as_uuid()))
+            .collect()
     }
 
     /// The project's locations (the structure nodes of the location aspect) as `(node, +code path)`, in the one order

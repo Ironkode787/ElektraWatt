@@ -292,6 +292,52 @@ fn give_location_announces_a_location_its_tags_will_print() {
     assert_eq!(tags_on(&mut d, "1"), before, "one Undo takes the step back");
 }
 
+/// Give location… gives a page its cabinet's location once every device on it has one, offered ticked: with the card of
+/// the field given +FIELD, that card alone prints where it stands and the cabinet's tags stay short. Before that the
+/// page takes none, as the card without a location would take it. Unticked, every tag grows. One Undo takes back the
+/// devices' and the page's location.
+#[test]
+fn give_location_gives_the_pages_too_so_that_tags_stay_short() {
+    use crate::own_parts::press;
+    for with_pages in [true, false] {
+        let tmp = Tmp::new();
+        let mut d = cabinet_project(&tmp);
+        press(&mut d, "Give location +CAB1…");
+        let pages = |d: &mut Driver| match d.shell_mut().dialog() {
+            Some(ew_viewmodel::shell::Dialog::Form(f)) => {
+                (f.fields.iter().find(|f| f.name == "pages")).map(|f| f.value.clone())
+            }
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(pages(&mut d).as_deref(), Some("true"), "offered ticked");
+        press(&mut d, "Give location");
+        // The card in the field, left over, gets +FIELD.
+        for (action, params) in [
+            ("structure.new", json!({"kind": "location", "designation": "FIELD"})),
+            ("layout.locate_devices", json!({"location": "+FIELD"})),
+        ] {
+            assert_eq!(d.shell_mut().dispatch(action, &params), Outcome::Done, "{action}");
+        }
+        d.input(&ew_ui::visual::Input::Wait { ms: 50 });
+        let rows = preview_rows(&mut d);
+        assert_eq!(rows.len(), 1, "the page did not put it in the cabinet: {rows:?}");
+        if !with_pages {
+            d.shell_mut().set_form_field("pages", "false");
+        }
+        d.shell_mut()
+            .set_form_table_cell(0, Some(0), ew_viewmodel::shell::TICKED);
+        press(&mut d, "Give location");
+        let tags = tags_on(&mut d, "1");
+        let card = if with_pages { "-1A1" } else { "+CAB1-1A1" };
+        for tag in [card, "+FIELD-1A2"] {
+            assert!(tags.iter().any(|t| t == tag), "{tag}: {tags:?}");
+        }
+        assert_eq!(d.shell_mut().dispatch("edit.undo", &json!({})), Outcome::Done);
+        let tags = tags_on(&mut d, "1");
+        assert!(tags.iter().any(|t| t == "-1A2"), "one Undo: {tags:?}");
+    }
+}
+
 /// A new project like his: a card above wired to a terminal's inner side, one below wired to its field side (side 2,
 /// `b`) alone, none with a location, and a layout page 301 with the enclosure of +CAB1, on show.
 fn cabinet_project(tmp: &Tmp) -> Driver {

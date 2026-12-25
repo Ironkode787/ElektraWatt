@@ -163,7 +163,9 @@ At a small scale the tags of one rail would run into each other, so:
   `{page.location}` read): a page without a location of its own takes the cabinet its view shows, else the one location
   every device drawn on it has (a page whose devices have two locations, or none, takes none), so a schematic page of
   one cabinet prints "-102A1" and says "+CAB" once in its title block. Devices still take their structure from the
-  page's own slots only.
+  page's own slots only. Give location… sets that slot, unless its tick is off, on a page on which every device then has
+  a location, one of them alone in a cabinet: the page takes the cabinet's, and only the field's devices on it print
+  theirs (`pages_to_locate`). A page with a device that has none takes none, since the device would stand in the cabinet.
 - **A label can be moved.** A drag of a label (or balloon) that stands off its footprint moves it alone; one inside
   its footprint moves alone once its placement is selected, else it goes with its device's drag. With one placement
   selected its label shows a dashed box 2 points off the text with a handle outside its top right corner, so that the

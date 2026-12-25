@@ -129,6 +129,7 @@ form-cable-length-note = U kunt het nu leeg laten: Project controleren noemt de 
 form-hint-cable-from-wires-pre-assembled = Vink dit aan als de fabrikant de uiteinden heeft gemaakt: een kabel die aan de sensor is gespoten of een met een steker. Hij wordt dan niet geknipt en krijgt geen wartel en geen adereindhulzen bij de sensor. Laat het uit voor een kabel van de haspel.
 form-locate-location = Locatie
 form-locate-devices = Apparaten op de schemapagina's zonder locatie (niet aangevinkt: sensoren, motoren en dergelijke, en wat alleen op de veldzijde van klemmen of aan een kabel hangt)
+form-locate-pages = Geef een pagina de locatie van haar kast zodra elk apparaat erop er een heeft: de kenmerken van de kast blijven kort
 form-locate-tick = In de kast
 form-enclosure-new-location = Code van de nieuwe locatie
 form-enclosure-part = Kastartikel

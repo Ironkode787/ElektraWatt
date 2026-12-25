@@ -6,7 +6,7 @@
 
 use super::*;
 use crate::shell::cabinet::dialogs::CabinetOrigin;
-use crate::shell::forms::{NEW_ENCLOSURE, NEW_LOCATION, first_part, new_location_field};
+use crate::shell::forms::{NEW_ENCLOSURE, NEW_LOCATION, first_part, given_flag, new_location_field};
 use ew_api::AnyCommand;
 use ew_api::commands::SetFields;
 use ew_api::commands::{AutoFill, CreateEnclosureFromPart, CreateStructureNode, FillOrder};
@@ -1201,7 +1201,7 @@ impl Area<State> {
         });
         let located = match location {
             Some(location) if !unlocated.is_empty() => {
-                let out = self.give_location(&unlocated, location);
+                let out = self.give_location(KindName::Device, &unlocated, location);
                 if out != Outcome::Done {
                     return self.layout_form_done(ACTION, out);
                 }
@@ -1254,26 +1254,29 @@ impl Area<State> {
             .is_some_and(|p| !p.session.unlocated_drawn_devices().is_empty())
     }
 
-    /// Gives `devices` the location node `location`: one `fields.set` of `structure.location`, one undo step.
-    fn give_location(&mut self, devices: &[Uuid], location: Uuid) -> Outcome {
+    /// Gives the devices or pages `targets` the location node `location`: one `fields.set` of `structure.location`, one
+    /// undo step.
+    fn give_location(&mut self, kind: KindName, targets: &[Uuid], location: Uuid) -> Outcome {
         self.commit_from_host(&SetFields {
-            kind: KindName::Device,
-            targets: devices.iter().copied().map(Id::from_uuid).collect(),
+            kind,
+            targets: targets.iter().copied().map(Id::from_uuid).collect(),
             path: "structure.location".to_owned(),
             value: Value::String(location.to_string()),
             copies: Vec::new(),
         })
     }
 
-    /// `layout.locate_devices {location?, devices?}` (a layout page's Give location…: many devices at once,
+    /// `layout.locate_devices {location?, devices?, pages?}` (a layout page's Give location…: many devices at once,
     /// not Properties for each): gives devices the location `location` (its `+` path or node ID; by
     /// default the cabinet's the page shows) in one step. `devices` are device IDs, or the rows of the window's table
     /// in its order (a ticked row's device); by default the devices drawn on the wiring pages without a location
     /// (`Session::unlocated_drawn_devices`) but those outside the cabinet. In the window without `devices`
     /// the preview opens: the location, and those devices each with its tick, those outside unticked, a device
     /// whose tag will then print that location in front saying so (`Session::would_print_location`, for the location
-    /// the preview opened with). A toast says how many took the location and where they wait. A drawn tag stays as it
-    /// was where the pages draw only the cabinet's devices and devices without a location (`PageDisplayStructure`).
+    /// the preview opened with). With `pages` (the default; a tick of the preview) a page on which every device then has
+    /// a location takes its cabinet's in the same undo step (`Session::pages_to_locate`), so that the cabinet's tags
+    /// stay short there beside the field's. A toast says how many took the location and where they wait, and which
+    /// pages took theirs.
     pub(crate) fn act_layout_locate_devices(&mut self, p: &Map<String, Value>) -> Outcome {
         const ACTION: &str = "layout.locate_devices";
         let Some(panel) = self.panel_tables() else {
@@ -1293,13 +1296,16 @@ impl Area<State> {
         let Some((location, code)) = location.cloned() else {
             return failed(key!("error-bad-param"), &["location"]);
         };
+        let with_pages = given_flag(p, "pages").unwrap_or(true);
+        let inside: Vec<Uuid> = candidates.iter().filter(|(_, f)| !f).map(|(d, _)| *d).collect();
+        let taking = project.session.pages_to_locate(&inside, location);
         // Each row names its device, and says where its tag will print the location in front: on a page that
         // draws another location (the prefix came unannounced).
         let tags: Vec<String> = candidates
             .iter()
             .map(|(d, _)| {
                 let tag = project.session.device_tag(*d).unwrap_or_default();
-                if project.session.would_print_location(*d, location) {
+                if project.session.would_print_location(*d, location, &taking) {
                     strings::format(key!("locate-row-prefixed"), &[&tag, &code])
                 } else {
                     tag
@@ -1316,17 +1322,27 @@ impl Area<State> {
                     action: ACTION,
                     title_key: key!("locate-title"),
                     ok_key: key!("locate-ok"),
-                    fields: vec![crate::shell::FormField {
-                        label: None,
-                        name: "location".into(),
-                        label_key: key!("form-locate-location"),
-                        choices: &crate::shell::choices::NONE,
-                        options: locations
-                            .iter()
-                            .map(|(id, c)| (id.to_string(), c.clone()))
-                            .collect(),
-                        value: location.to_string(),
-                    }],
+                    fields: vec![
+                        crate::shell::FormField {
+                            label: None,
+                            name: "location".into(),
+                            label_key: key!("form-locate-location"),
+                            choices: &crate::shell::choices::NONE,
+                            options: locations
+                                .iter()
+                                .map(|(id, c)| (id.to_string(), c.clone()))
+                                .collect(),
+                            value: location.to_string(),
+                        },
+                        crate::shell::FormField {
+                            label: None,
+                            name: "pages".into(),
+                            label_key: key!("form-locate-pages"),
+                            choices: &crate::shell::choices::BOOL,
+                            options: Vec::new(),
+                            value: with_pages.to_string(),
+                        },
+                    ],
                     error: None,
                     table: Some(crate::shell::FormTable {
                         name: "devices",
@@ -1353,7 +1369,7 @@ impl Area<State> {
                 };
                 return self.open_dialog(crate::shell::Dialog::Form(form));
             }
-            None | Some(Value::Null) => candidates.iter().filter(|(_, f)| !f).map(|(d, _)| *d).collect(),
+            None | Some(Value::Null) => inside,
             Some(Value::Array(items)) => {
                 let mut out = Vec::new();
                 for (i, item) in items.iter().enumerate() {
@@ -1385,10 +1401,40 @@ impl Area<State> {
             let message = strings::text(key!("reason-locate-none")).to_owned();
             return self.form_failed(ACTION, message);
         }
-        let out = self.give_location(&devices, location);
+        let mut pages: std::collections::BTreeMap<Uuid, Vec<Uuid>> = Default::default();
+        if let Some(project) = self.project.as_ref().filter(|_| with_pages) {
+            for (page, l) in project.session.pages_to_locate(&devices, location) {
+                pages.entry(l).or_default().push(page);
+            }
+        }
+        let mut out = self.give_location(KindName::Device, &devices, location);
+        for (l, pages) in &pages {
+            // All or nothing: one undo takes back the pages' location with the devices'.
+            if out != Outcome::Done {
+                break;
+            }
+            let mark = self.step_mark();
+            out = self.give_location(KindName::Page, pages, *l);
+            if out == Outcome::Done {
+                self.fold_since(&mark);
+            } else {
+                let _ = run_handler!(self, "edit.undo", &Map::new());
+            }
+        }
         if out == Outcome::Done {
             let n = strings::format_count(count_key!("auto-fill-devices"), devices.len());
-            self.notify(strings::format(key!("toast-locate-devices"), &[&n, &code]), true);
+            let mut text = strings::format(key!("toast-locate-devices"), &[&n, &code]);
+            for (l, pages) in &pages {
+                let folios: Vec<String> = pages.iter().filter_map(|p| self.folio_of(*p)).collect();
+                let of = locations.iter().find(|(id, _)| id == l).map_or("", |(_, c)| c);
+                text.push(' ');
+                text.push_str(&strings::format_counted(
+                    count_key!("toast-locate-pages"),
+                    folios.len(),
+                    &[&folios.join(", "), of],
+                ));
+            }
+            self.notify(text, true);
         }
         self.layout_form_done(ACTION, out)
     }

@@ -1142,7 +1142,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     ),
     // The layout page's Give location…, offered by its HUD while the cabinet's devices have no location.
     with_params(
-        "location?:text, devices?:json",
+        "location?:text, devices?:json, pages?:bool",
         hidden(act(
             "layout.locate_devices",
             Command,

@@ -131,6 +131,7 @@ form-cable-length-note = You can leave it empty for now: Check project then list
 form-hint-cable-from-wires-pre-assembled = Tick it when its maker made its ends: a cable moulded on the sensor, or one with a plug. It is then not cut, and gets no gland and no ferrules at the sensor. Leave it off for a cable from the reel.
 form-locate-location = Location
 form-locate-devices = Devices on the wiring pages without a location (unticked: sensors, motors and the like, and what hangs on terminals' field side or on a cable alone)
+form-locate-pages = Give a page its cabinet's location once every device on it has one: the cabinet's tags stay short
 form-locate-tick = In the cabinet
 form-enclosure-new-location = Code of the new location
 form-enclosure-part = Enclosure part

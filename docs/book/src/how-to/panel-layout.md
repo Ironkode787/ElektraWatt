@@ -57,7 +57,9 @@ the parts list and the enclosure legend read it from there.
 5. Show **View ▸ Panels ▸ Navigators ▸ Unplaced devices**. It lists the devices of the page's location that have no
    place yet. A device without a location is not listed: give it the location in Properties, under Structure, or
    give many at once: in the Devices list, mark their rows (or their group "(none)"), right-click and choose
-   **Location…**.
+   **Location…**. On the layout page itself **Give location…** offers the devices of the wiring pages without a
+   location, those of the field unticked. Once every device on a page has one, it gives the page its cabinet's, so that
+   the cabinet's tags stay short there and only the field's print theirs; a tick turns that off.
 6. Drag a device from the list onto a rail, or select its row, press `Enter` and click the place. On a rail it
    snaps to its neighbour, the rail's ends or the plate grid; a device mounted by screws goes on the plate. To take a
    device off again, right-click it and choose **Take off the plate** (on a door's page **Take off the door**), or

@@ -64,3 +64,4 @@ change here.
 - behaviour-change: Give location… leaves sensors, motors and the like unticked, and a device that hangs on a cable from the cabinet alone; Auto-fill rail's first ticks follow the same rule.
 - behaviour-change: Place cable glands starts in the corner of each face nearest the mounting plate; it started in the corner the workshop measures from, on the top and with another corner than bottom left that is the door's edge.
 - behaviour-change: Where no cable leaves the cabinet, the page of its bottom, top or side says to give the devices outside it another location, with Give location… as its button.
+- behaviour-change: Give location… also gives a page its cabinet's location once every device on the page has a location, in the same undo step, so that only the field's tags print theirs; a device drawn on that page later stands in the cabinet until you give it another. A tick turns it off (`layout.locate_devices {pages}`).
