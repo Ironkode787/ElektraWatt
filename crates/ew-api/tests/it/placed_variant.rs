@@ -119,6 +119,45 @@ fn a_valve_put_on_a_position_has_the_variant_named() {
     }
 }
 
+/// Replacing a valve that carries a variant by another part's own numbers (without `part_variant`) emits the position
+/// change alone and no variant-lost notice, even where the new part has no variant of that key.
+#[test]
+fn replacing_a_valve_with_another_parts_own_numbers_emits_no_variant_lost_notice() {
+    let (mut s, t, [a, _], mut copies) = terminal(2305);
+    let starter = library_part(&s, "EW-GEN-VLV-3");
+    let starter_copy = (s.library_parts().into_iter())
+        .find(|c| c.id.as_uuid() == starter)
+        .expect("the starter valve");
+    copies.push(serde_json::to_value(ew_schema::LibDocument::Part(starter_copy)).expect("JSON"));
+    let set = |s: &mut Session, part: Uuid, variant: Option<&str>| {
+        let mut valve = json!({"state": "used", "part": part.to_string()});
+        if let Some(v) = variant {
+            valve["part_variant"] = json!(v);
+        }
+        let rows = json!([{"position": 1, "holds": {"valve": valve}}]);
+        run(
+            s,
+            "valve.set_positions",
+            json!({"terminal": t.to_string(), "rows": rows, "copies": copies}),
+        )
+    };
+    set(&mut s, a, Some("24v")).expect("made with variant");
+    assert_eq!(ordered(&s, "VLV-A"), ["VLV-A-24"]);
+    let out = set(&mut s, starter, None).expect("replaced with starter's own numbers");
+    assert_eq!(ordered(&s, "VLV-A"), Vec::<String>::new());
+    assert_eq!(ordered(&s, "EW-GEN-VLV-3"), ["EW-GEN-VLV-3"]);
+    let said = notices(&out);
+    assert_eq!(
+        said.len(),
+        1,
+        "only the position change notice, no variant-lost notice: {said:?}"
+    );
+    assert!(
+        said[0].contains("VLV-A-24") && said[0].contains("EW-GEN-VLV-3"),
+        "{said:?}"
+    );
+}
+
 /// `bus.place_ports` of a new CPU of one's own on a new bus page, with the variant `variant`.
 fn bus_station(s: &mut Session, variant: Option<&str>) -> Result<(), String> {
     let after = first_page(s).to_string();

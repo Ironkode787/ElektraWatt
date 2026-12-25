@@ -366,6 +366,16 @@ pub(crate) fn set_position(
                                 name
                             ));
                         }
+                        // The part chosen is the one ordered: clear the old part's variant before `part.assign` so it
+                        // neither carries over onto a part that shares the key nor emits a variant-lost notice when the
+                        // new part lacks it.
+                        if part_variant.is_none() {
+                            tx.update::<Device>(v.id, |d| {
+                                if let Some(own) = d.parts.iter_mut().find(|u| u.added.is_none()) {
+                                    own.part.variant = None;
+                                }
+                            })?;
+                        }
                         let assign = crate::commands::assign::AssignPart {
                             devices: vec![v.id],
                             part,
@@ -381,14 +391,6 @@ pub(crate) fn set_position(
                         let out = assign.run(tx)?;
                         for n in out.notices {
                             tx.notice(n);
-                        }
-                        // The part chosen is the one ordered: the old part's variant does not stay on it.
-                        if part_variant.is_none() {
-                            tx.update::<Device>(v.id, |d| {
-                                if let Some(own) = d.parts.iter_mut().find(|u| u.added.is_none()) {
-                                    own.part.variant = None;
-                                }
-                            })?;
                         }
                     } else if let Some(own) = own {
                         crate::commands::device::give_device_variant(tx, v.id, own, part_variant.as_ref())?;
