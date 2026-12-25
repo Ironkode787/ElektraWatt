@@ -197,7 +197,7 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
      family to 100 timed samples when its warm-up median exceeded ten times the budget (the row decided by its
      median). Both deviations from [quality](../design/18-quality-security-release.md) §4 are accepted as evidence
      for this outcome only, because every gap is an order of magnitude beyond the machine factor (about 1.5–2 to
-     BM). The re-test after the recycle runs on a BM-class runner by §4.3.
+     BM). The re-test after the recycle runs on a BM-class runner by §4.
    - **ADR-0001 is unchanged.** Push invalidation works over the existing row, index-key and table stamps; the
      page-level keys are **required in the reverse-dependency index** (56 MB at XL with row-level keys) and live only
      there, and per-member settings keys are projection memos over the one project-row stamp. Page-scoped stamps in

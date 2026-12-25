@@ -33,7 +33,7 @@
 # staged README and the archive's root folder. The programs print the workspace version (CARGO_PKG_VERSION); the jobs
 # assert that they print the version of Cargo.toml and that `<v>` is that version, alone or followed by `-`.
 #
-# Hardening (§5.4, NFR-SEC-19): actions pinned by commit SHA with a version comment, the image by
+# Hardening (doc 18 §5, NFR-SEC-19): actions pinned by commit SHA with a version comment, the image by
 # digest, every download by version and SHA-256, read-only default token, no secret, credentials not persisted by the
 # checkout. Policy data: ci/README.md.
 
