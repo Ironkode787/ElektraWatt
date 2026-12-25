@@ -562,3 +562,50 @@ fn a_moved_text_keeps_the_name_of_its_own_slot() {
     );
     assert!(!names.contains("TAG_2"), "{insert:?}");
 }
+
+/// The DXF of the sample's cover, which draws the logo twice, with the SVG `body` in a view box of 40 × 10 as its logo.
+fn cover_with_logo(body: &str) -> DxfExport {
+    let mut s = common::sample();
+    let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 10">{body}</svg>"#);
+    run(
+        &mut s,
+        "project.company.set",
+        json!({"logo": ew_api::base64_encode(svg.as_bytes())}),
+    );
+    let options = ExportOptions {
+        pages: ew_api::output::PageSelection::parse("1").expect("a folio"),
+        ..ExportOptions::default()
+    };
+    s.export_dxf(&options, &DxfLayers::default(), false)
+        .expect("the DXF set")
+}
+
+/// The boundary path flags of each hatch of `colour` in the export's page: one entry per loop.
+fn hatches(dxf: &DxfExport, colour: u32) -> Vec<Vec<String>> {
+    entities(&dxf.files[0].text)
+        .iter()
+        .filter(|e| get(e, 0) == Some("HATCH") && get(e, 420) == Some(colour.to_string().as_str()))
+        .map(|e| {
+            let loops: Vec<String> = e
+                .iter()
+                .filter(|(c, _)| *c == 92)
+                .map(|(_, v)| v.clone())
+                .collect();
+            assert_eq!(get(e, 91), Some(loops.len().to_string().as_str()));
+            loops
+        })
+        .collect()
+}
+
+/// A logo's outlined letters are one path, their holes drawn the other way round: one hatch whose loops are the letters
+/// (3: outer, a polyline) and the holes (2: a polyline), so a CAD program leaves the holes open. Shapes of one path that
+/// all run the same way have no hole where they overlap (the display list's non-zero rule): a hatch each.
+#[test]
+fn the_holes_of_a_logos_letters_stay_open() {
+    let dxf = cover_with_logo(
+        r##"<path fill="#123456" d="M0 0H10V10H0Z M3 3V7H7V3Z M20 0H30V10H20Z M23 3V7H27V3Z"/>
+            <path fill="#654321" d="M32 0H38V4H32Z M34 2H40V6H34Z"/>"##,
+    );
+    assert_eq!(hatches(&dxf, 0x12_34_56), [["3", "2", "3", "2"]; 2]);
+    assert_eq!(hatches(&dxf, 0x65_43_21), [["3"]; 4]);
+}

@@ -217,3 +217,4 @@ change here.
 - behaviour-change: A contact, a terminal, a solenoid or another function that is not drawn yet is placed with the symbol its part has for it, by Add contact, from Devices or a strip, and by Add valve; and Terminal… lays a terminal part that has a symbol of its own with that symbol. They took the starter's. A terminal part that names no symbol, and a terminal without a part, is laid with the starter's also beside terminal symbols of your own, which Kind lists after the starter's.
 - A part of the project with a symbol of its own is placed with that symbol on a page of another grid also where the library of the symbol is not installed.
 - behaviour-change: Switching the window's language refreshes the symbol names in Place and Terminal… at once; they kept the earlier language until the page or the project changed.
+- behaviour-change: The DXF export leaves the holes of the letters in a logo open (an O, an A); it filled them.

@@ -184,8 +184,9 @@ partial file (FR-UI-024).
   `ew_export::dxf` is an own writer (no dxf crate, whose graph brings random GUIDs
   and clock-stamped headers) from the sheet display lists, one `<label>.dxf` per page, AutoCAD 2010 (`AC1024`) in
   UTF-8 (§4.9: the version, the type, the picture, the blocks and attributes, the links), `$EXTMIN`/`$EXTMAX` the
-  sheet so a re-import puts the drawing back where it was. A fill is a solid `HATCH`, a colour other than black a
-  true colour. A `STYLE` is one per face, not per text style, and names the face's font file; a `TEXT` is as high as
+  sheet so a re-import puts the drawing back where it was. A filled path is one solid `HATCH` with its
+  subpaths as loops, so the holes of a logo's letters stay open (subpaths that all run the same way have no hole: a
+  `HATCH` each); a colour other than black is a true colour. A `STYLE` is one per face, not per text style, and names the face's font file; a `TEXT` is as high as
   its face's capitals (§4.8). The layer names are options (`ew export dxf --layer <class>=<name>`), and printed
   underlays go to `EW-UNDERLAY`. No date, user name or GUID is written: the same pages give the same bytes. AC-37's
   DXF half is `crates/ew-api/tests/it/dxf_round_trip.rs`.

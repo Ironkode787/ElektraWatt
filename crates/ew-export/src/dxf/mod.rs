@@ -15,7 +15,7 @@
 //! | the texts right after an `Instance` with its entity | the symbol's own texts, in its block (the first insert's; an insert whose own texts differ keeps them as `TEXT`s) |
 //! | [`DxfSheet::attributes`] | the `ATTRIB`s of the insert with that entity, named as given (`_2`, `_3` for a name again), on the texts layer; an `ATTDEF` per name in the block, where its first insert has it |
 //! | `Path` | one `LWPOLYLINE` per subpath (closed with `70 = 1`); quadratic and cubic Béziers flattened to within [`FLATNESS_NM`]; the stroke width as the nearest standard lineweight; a dash pattern as an `LTYPE` |
-//! | a filled `Path` | a solid `HATCH` per closed subpath; a colour other than black as a true colour (420); a fill of the paper's colour (`Brush::Paper`, the ground of a layout page's text) none: a DXF has no paper, its drawing stands on the CAD program's background |
+//! | a filled `Path` | one solid `HATCH` whose loops are its subpaths, a subpath that runs against the largest a hole (a hatch each where they all run the same way: `fill_hatches`); a colour other than black as a true colour (420); a fill of the paper's colour (`Brush::Paper`, the ground of a layout page's text) none: a DXF has no paper, its drawing stands on the CAD program's background |
 //! | `Glyphs` | a `TEXT` at the start of its glyphs on the baseline, its face's cap height ([`DxfFace::cap`]: 0.714 em for the Noto faces), angle and width factor (`text`); one `STYLE` per face, naming its font file and its family (doc 09 §4.8) |
 //! | a `Link::Source` | a hyperlink (`PE_URL`) on its texts to the file of the page that draws the target |
 //! | `Group` | its transform applied to its items; a clip is not written |
@@ -405,6 +405,38 @@ fn subpaths(els: &[PathEl], t: Transform) -> Vec<(Vec<Pt2>, bool)> {
     out
 }
 
+/// The hatches that fill a path of `subpaths` as its non-zero rule does, each the loops of one `HATCH` (a loop's points,
+/// and whether it is a hole). A hatch leaves open what lies in an even number of its loops: the holes of letters, which
+/// run against their outlines. Loops that all run the same way leave nothing open, so each is a hatch of its own.
+fn fill_hatches(subpaths: &[(Vec<Pt2>, bool)]) -> Vec<Vec<(&[Pt2], bool)>> {
+    let area = |pts: &[Pt2]| -> f64 {
+        let next = pts.iter().cycle().skip(1);
+        pts.iter()
+            .zip(next)
+            .map(|(a, b)| a.x.0 as f64 * b.y.0 as f64 - b.x.0 as f64 * a.y.0 as f64)
+            .sum()
+    };
+    let loops: Vec<(&[Pt2], f64)> = subpaths
+        .iter()
+        .filter(|(pts, _)| pts.len() >= 3)
+        .map(|(pts, _)| (pts.as_slice(), area(pts)))
+        .collect();
+    let largest = loops
+        .iter()
+        .map(|(_, a)| *a)
+        .max_by(|a, b| a.abs().total_cmp(&b.abs()))
+        .unwrap_or(0.0);
+    let loops: Vec<(&[Pt2], bool)> = loops
+        .into_iter()
+        .map(|(pts, a)| (pts, a * largest < 0.0))
+        .collect();
+    if loops.iter().any(|(_, hole)| *hole) {
+        vec![loops]
+    } else {
+        loops.into_iter().map(|l| vec![l]).collect()
+    }
+}
+
 /// The name of a symbol geometry whose symbol has no name in words.
 fn block_name(id: &SymbolGeomId) -> String {
     let mut s = format!("EW_{}_{}", id.symbol.simple(), id.variant.letter());
@@ -739,13 +771,14 @@ impl Writer<'_> {
                         continue;
                     }
                     let lay = self.layer(dl, "path");
-                    for (pts, closed) in subpaths(&p.path.els, t) {
-                        if let Some(fill) = p.fill.as_ref().filter(|f| **f != Brush::Paper)
-                            && pts.len() >= 3
-                        {
-                            out.push(self.hatch(&pts, fill, &lay, block));
+                    let subpaths = subpaths(&p.path.els, t);
+                    if let Some(fill) = p.fill.as_ref().filter(|f| **f != Brush::Paper) {
+                        for loops in fill_hatches(&subpaths) {
+                            out.push(self.hatch(&loops, fill, &lay, block));
                         }
-                        if let Some(stroke) = &p.stroke {
+                    }
+                    if let Some(stroke) = &p.stroke {
+                        for (pts, closed) in &subpaths {
                             let mut body = String::new();
                             if let Some(d) = stroke.drawn_dash() {
                                 let segs: Vec<i64> = d.segments.iter().map(|n| n.0).collect();
@@ -760,9 +793,9 @@ impl Writer<'_> {
                                 body,
                                 "100\nAcDbPolyline\n 90\n{}\n 70\n{}\n 43\n0\n",
                                 pts.len(),
-                                u8::from(closed)
+                                u8::from(*closed)
                             );
-                            for p in &pts {
+                            for p in pts {
                                 let (x, y) = if block { Self::block_xy(*p) } else { self.xy(*p) };
                                 let _ = write!(body, " 10\n{x}\n 20\n{y}\n");
                             }
@@ -886,21 +919,32 @@ impl Writer<'_> {
         Some((body, k))
     }
 
-    fn hatch(&mut self, pts: &[Pt2], fill: &Brush, layer: &str, block: bool) -> Ent {
+    /// The solid `HATCH` of `loops` ([`fill_hatches`]): a loop's points, and whether it is a hole.
+    fn hatch(&mut self, loops: &[(&[Pt2], bool)], fill: &Brush, layer: &str, block: bool) -> Ent {
         let mut body = String::new();
         if let Some(c) = text::colour(*fill) {
             let _ = write!(body, "420\n{c}\n");
         }
         let _ = write!(
             body,
-            "100\nAcDbHatch\n 10\n0\n 20\n0\n 30\n0\n210\n0\n220\n0\n230\n1\n  2\nSOLID\n 70\n1\n 71\n0\n 91\n1\n 92\n3\n 72\n0\n 73\n1\n 93\n{}\n",
-            pts.len()
+            "100\nAcDbHatch\n 10\n0\n 20\n0\n 30\n0\n210\n0\n220\n0\n230\n1\n  2\nSOLID\n 70\n1\n 71\n0\n 91\n{}\n",
+            loops.len()
         );
-        for p in pts {
-            let (x, y) = if block { Self::block_xy(*p) } else { self.xy(*p) };
-            let _ = write!(body, " 10\n{x}\n 20\n{y}\n");
+        for (pts, hole) in loops {
+            // A loop's type: a polyline (2), and the outer boundary (1) unless it is a hole.
+            let _ = write!(
+                body,
+                " 92\n{}\n 72\n0\n 73\n1\n 93\n{}\n",
+                if *hole { 2 } else { 3 },
+                pts.len()
+            );
+            for p in *pts {
+                let (x, y) = if block { Self::block_xy(*p) } else { self.xy(*p) };
+                let _ = write!(body, " 10\n{x}\n 20\n{y}\n");
+            }
+            body.push_str(" 97\n0\n");
         }
-        body.push_str(" 97\n0\n 75\n0\n 76\n1\n 98\n0\n");
+        body.push_str(" 75\n0\n 76\n1\n 98\n0\n");
         Ent::new("HATCH", layer.to_owned(), body)
     }
 
