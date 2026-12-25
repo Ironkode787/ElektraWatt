@@ -61,8 +61,10 @@ fn a_held_part_and_a_library_part_are_found_by_one_rule() {
             .map(|o| (o.part_number, o.held))
             .collect()
     };
-    let motors = offers("motor 400");
-    assert!(motors.iter().any(|(n, _)| n == "EW-GEN-MOT-1"), "{motors:?}");
+    for typed in ["motor 400", "motor 400V"] {
+        let motors = offers(typed);
+        assert!(motors.iter().any(|(n, _)| n == "EW-GEN-MOT-1"), "{typed}: {motors:?}");
+    }
     // A word inside a word finds what the whole word finds, whether the project holds the part or not.
     let (whole, inside) = (offers("breaker"), offers("reaker"));
     for held in [true, false] {
@@ -74,8 +76,6 @@ fn a_held_part_and_a_library_part_are_found_by_one_rule() {
     }
     let buttons = offers("button");
     let at = |start: &str| buttons.iter().position(|(n, _)| n.starts_with(start));
-    assert!(
-        at("EW-GEN-VLV") < at("EW-GEN-PB"),
-        "a word's start first: {buttons:?}"
-    );
+    let (start, inside) = (at("EW-GEN-VLV").expect("a valve"), at("EW-GEN-PB").expect("a button"));
+    assert!(start < inside, "a word's start first: {buttons:?}");
 }

@@ -118,9 +118,10 @@ contactor first (its description names an auxiliary contact). The dialog searche
 part gets new data and no list of synonyms is kept.
 - *Its words:* the part number (tiers 1 to 3), and the type, the manufacturer, the description in every language and
   the keywords (tiers 4 and 5; a held copy's description in every language too). The keywords hold the part's data, so
-  "motor 400" finds the motor for 400 V. A row shows the description in one
-  language, the window's, else English, else the first (`ew_derive::text_in`), never every language joined;
-  the device browser and Properties' list of library parts show it in the project's language by the same order.
+  "motor 400" and "motor 400V" find the motor for 400 V, and "cable 2.5mm2" the cables of 2.5 mm². A row shows the
+  description in one language, the window's, else English, else the first (`ew_derive::text_in`), never every language
+  joined; the device browser and Properties' list of library parts show it in the project's language by the same
+  order.
 - *What it is for:* the window reads from the text the function categories and contact kinds it names. A category is
   named when every typed word starts one of its words, or (from four letters) stands inside one, its words being its
   `function-category-<key>` text in English and Dutch and its key split at its capitals ("sensor" names Position

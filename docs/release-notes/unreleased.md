@@ -109,7 +109,7 @@ change here.
 - behaviour-change: In the pin table of a part's box a click in a row selects its pin, Enter goes to the next pin, Add a pin puts it after the selected one with its name ready to be typed over, and an edge chosen for one pin leaves the others where they stand.
 - behaviour-change: A box whose pins stand 8 mm apart is placed on a 2.65 mm page with its pins under the poles of the starter symbols; they came a grid step wider. Boxes placed already stay as they are.
 - The holes of a part say where X and Y are measured from.
-- behaviour-change: Every search of parts (Parts, Choose part, Insert device, a station's parts) finds a part by one rule: each word typed at the start of a word, then inside one ("button" finds Pushbutton), a number also in the part's data ("motor 400").
+- behaviour-change: Every search of parts (Parts, Choose part, Insert device, a station's parts) finds a part by one rule: each word typed at the start of a word, then inside one ("button" finds Pushbutton), a number also in the part's data, its unit apart or against it ("motor 400", "400V", "2.5mm2").
 - behaviour-change: Open in Parts on a part in Insert device opens the part's sheet; it opened the drawing of its symbol. A starter symbol that is only viewed lists nothing to do and is not "Not saved yet".
 - behaviour-change: Another cable in the part dialog says under Wires which cores take another size ("2.5 mm² becomes 6 mm² on cores BN and BU of -101W1"); it said "No wire changes".
 - behaviour-change: Save and use for stands on a part's sheet only where the devices can take the part: an end plate, a rail or a part without the pins they have wired offers Save alone. The part dialog and this button ask the same: does it fit.
