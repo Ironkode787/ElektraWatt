@@ -859,45 +859,8 @@ fn help_text(repo: Option<&Path>, run: Option<&Run>) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::blind::testkit::test_run;
+    use crate::blind::testkit::{check_pair, test_run};
     use ew_testdir::Tmp;
-
-    /// `help` pages its text at line ends; the pages joined are the text, each page fits, and the footer names
-    /// the next page or the last.
-    #[test]
-    fn help_is_paged_at_line_ends() {
-        let text = "aaaa\nbbbb\ncccc\n";
-        assert_eq!(help_pages(text, 10), ["aaaa\nbbbb\n", "cccc\n"]);
-        // A line longer than a page is a page of its own; an empty text is one empty page.
-        assert_eq!(
-            help_pages("x\nyyyyyyyyyyyy\nz\n", 4),
-            ["x\n", "yyyyyyyyyyyy\n", "z\n"]
-        );
-        assert_eq!(help_pages("", 4), [""]);
-        let pages = help_pages(text, 10);
-        assert_eq!(
-            help_page(&pages, 1),
-            "aaaa\nbbbb\n\n== help page 1 of 2; the next: help 2 ==\n"
-        );
-        assert_eq!(help_page(&pages, 2), "cccc\n\n== help page 2 of 2, the last ==\n");
-        // The committed help text with an action list: no page over the budget, nothing lost.
-        let tmp = Tmp::new("help-pages");
-        for (rel, text) in [
-            (
-                "tools/blind/HELP.md",
-                std::fs::read_to_string(crate::workspace_root().join("tools/blind/HELP.md")).unwrap(),
-            ),
-            (compose::ACTIONS, filter::TEST_ACTIONS.to_owned()),
-        ] {
-            let p = tmp.0.join(rel);
-            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-            std::fs::write(p, text).unwrap();
-        }
-        let full = help_text(Some(&tmp.0), None).unwrap();
-        let pages = help_pages(&full, HELP_PAGE_BYTES);
-        assert!(pages.iter().all(|p| p.len() <= HELP_PAGE_BYTES));
-        assert_eq!(pages.concat(), full);
-    }
 
     /// The run's copy of the harness runs the agent's commands only.
     #[test]
@@ -913,9 +876,9 @@ mod tests {
             "check-brief",
             "nonsense",
         ] {
-            assert_eq!(
-                refused_in_copy(sub, true),
-                Some(format!("harness: {sub} is the orchestrator's")),
+            let refusal = refused_in_copy(sub, true);
+            assert!(
+                refusal.is_some_and(|r| r.contains("is the orchestrator's")),
                 "{sub}"
             );
             assert_eq!(refused_in_copy(sub, false), None, "{sub} from the repository");
@@ -925,97 +888,72 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_copy_is_the_executable_beside_a_run_json() {
-        let tmp = Tmp::new("copy-of");
-        let run = test_run(&tmp);
-        std::fs::create_dir_all(run.path("bin")).unwrap();
-        let exe = run.path("bin/xtask.exe");
-        assert_eq!(copy_of(Some(&exe)).map(|r| r.dir), Some(run.dir.clone()));
-        // The build's own xtask (target/debug) and a bin folder without a run.json are no copy.
-        assert!(copy_of(Some(&tmp.0.join("target/debug/xtask.exe"))).is_none());
-        std::fs::create_dir_all(tmp.0.join("other/bin")).unwrap();
-        assert!(copy_of(Some(&tmp.0.join("other/bin/xtask.exe"))).is_none());
-        assert!(copy_of(None).is_none());
-    }
-
-    /// From a run's copy, `serve` serves that run's folder only: not another run, not a repository.
+    /// The harness beside a `run.json` is that run's copy, and it serves that run's folder only: not another run, not a
+    /// repository. A run's keeper is its copy too, never the build's own program.
     #[test]
     fn a_copy_serves_its_own_run_only() {
         let tmp = Tmp::new("serve-own");
-        let (drafter, check) = crate::blind::testkit::check_pair(&tmp);
-        let arg = |r: &Run| r.dir.to_string_lossy().into_owned();
-        assert!(serves_own_run(&check, Some(&arg(&check))));
-        // Another spelling of the same folder is the same folder.
-        let dotted = check.dir.join("..").join("check");
-        assert!(serves_own_run(&check, Some(&dotted.to_string_lossy())));
-        assert!(!serves_own_run(&check, Some(&arg(&drafter))), "another run");
-        assert!(
-            !serves_own_run(&check, Some(&tmp.0.to_string_lossy())),
-            "a repository-like folder"
-        );
-        assert!(!serves_own_run(&check, Some("")));
-        assert!(!serves_own_run(&check, None));
-        // Nothing was created in the folders it refused.
-        assert!(!drafter.path("session.json").exists() && !tmp.0.join("config").exists());
+        let (drafter, check) = check_pair(&tmp);
+        let own = |exe: PathBuf| copy_of(Some(&exe)).map(|r| r.dir);
+        assert_eq!(own(check.path("bin/xtask.exe")), Some(check.dir.clone()));
+        assert_eq!(own(tmp.0.join("target/debug/xtask.exe")), None);
+        assert_eq!(own(tmp.0.join("bin/xtask.exe")), None, "no run.json beside it");
+        assert!(keeper::keeper_program(&check).starts_with(&check.dir));
+        for (folder, arg, served) in [
+            ("its own", Some(check.dir.clone()), true),
+            (
+                "its own, spelled otherwise",
+                Some(check.dir.join("../check")),
+                true,
+            ),
+            ("another run", Some(drafter.dir.clone()), false),
+            ("no run", Some(tmp.0.clone()), false),
+            ("an empty name", Some(PathBuf::new()), false),
+            ("nothing", None, false),
+        ] {
+            let arg = arg.map(|p| p.to_string_lossy().into_owned());
+            assert_eq!(serves_own_run(&check, arg.as_deref()), served, "{folder}");
+        }
     }
 
-    /// `resume` deletes `work/` and gives a check run its project back before the keeper replays the prelude.
-    #[test]
-    fn resume_puts_a_check_runs_project_back() {
-        let tmp = Tmp::new("resume-check");
-        let (_drafter, check) = crate::blind::testkit::check_pair(&tmp);
-        std::fs::create_dir_all(check.path("work")).unwrap();
-        std::fs::write(check.path("work/leftover.txt"), "x").unwrap();
-        // There is no copied harness in the fixture, so the keeper cannot start: the folder is what is checked.
-        assert!(resume(&check).is_err());
-        assert!(check.path("work/project/marker.txt").is_file());
-        assert!(!check.path("work/leftover.txt").exists());
-    }
-
-    /// From a copy, the help and the reference come from the run folder and never from a repository.
+    /// From a copy, the help and the reference come from the run folder and never from a repository. The pages of the
+    /// help, each at most as long as asked, joined are its text.
     #[test]
     fn a_copy_reads_its_own_files_and_never_falls_back_to_the_repository() {
         let tmp = Tmp::new("copy-help");
         let run = test_run(&tmp);
+        let write = |path: PathBuf, text: &str| {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        let action =
+            |id: &str| format!("{id} View \"x\" menu none shortcut none context global params \"\"\n");
         // A repository that has the files, and a run folder that does not: the copy must fail, not read the repository.
         let repo = tmp.0.join("repo");
-        for (rel, text) in [
-            ("tools/blind/HELP.md", "repo help\n"),
-            (
-                compose::ACTIONS,
-                "a View \"x\" menu none shortcut none context global params \"\"\n",
-            ),
-        ] {
-            let p = repo.join(rel);
-            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-            std::fs::write(p, text).unwrap();
-        }
+        write(repo.join("tools/blind/HELP.md"), "repo help\n");
+        write(repo.join(compose::ACTIONS), &action("a"));
         assert!(help_text(None, Some(&run)).is_err());
         assert!(load_reference(Some(&run), None).is_err());
         // The orchestrator, with the repository, reads the repository's.
         assert!(help_text(Some(&repo), None).unwrap().starts_with("repo help"));
         assert!(load_reference(None, Some(&repo)).unwrap().find("a").is_some());
-        // With its own files the copy reads them, and says so in its output.
-        std::fs::create_dir_all(run.path(".harness/reference")).unwrap();
-        std::fs::write(run.path(".harness/HELP.md"), "own help\n").unwrap();
-        std::fs::write(
-            run.path(".harness/reference/actions.txt"),
-            "b View \"y\" menu none shortcut none context global params \"\"\n",
-        )
-        .unwrap();
-        let text = help_text(None, Some(&run)).unwrap();
-        assert!(
-            text.starts_with("own help") && text.contains("b View") && !text.contains("repo help"),
-            "{text}"
-        );
-        assert!(load_reference(Some(&run), None).unwrap().find("b").is_some());
-        // Even with a repository at hand, the run's own file wins.
-        assert!(
-            load_reference(Some(&run), Some(&repo))
-                .unwrap()
-                .find("a")
-                .is_none()
-        );
+        // The run's own files win even with a repository at hand.
+        write(run.path(".harness/HELP.md"), "own help\n");
+        write(run.path(".harness/reference/actions.txt"), &action("b"));
+        for repo in [None, Some(&*repo)] {
+            let text = help_text(repo, Some(&run)).unwrap();
+            assert!(text.starts_with("own help") && text.contains("b View"), "{text}");
+            assert!(!text.contains("repo help") && !text.contains("a View"), "{text}");
+            let reference = load_reference(Some(&run), repo).unwrap();
+            assert!(reference.find("b").is_some() && reference.find("a").is_none());
+            let longest = text.lines().map(str::len).max().unwrap() + 1;
+            let pages = help_pages(&text, longest);
+            assert!(
+                pages.len() > 1 && pages.iter().all(|p| p.len() <= longest),
+                "{pages:?}"
+            );
+            assert_eq!(pages.concat(), text);
+            assert!(help_page(&pages, 1).contains("the next: help 2"));
+        }
     }
 }

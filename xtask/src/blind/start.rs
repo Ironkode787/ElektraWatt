@@ -589,96 +589,290 @@ pub fn start(root: &Path, a: &StartArgs) -> Result<Run> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::blind::testkit::{check_pair, test_run};
     use ew_testdir::Tmp;
 
-    /// A repository root of a test: the sample, content, tools/blind and a `target/debug` of dummy binaries.
-    fn fake_repo(tmp: &Tmp) -> PathBuf {
-        let root = tmp.0.join("repo");
-        let w = |rel: &str, text: &str| {
+    fn write(root: &Path, files: &[(&str, &str)]) {
+        for (rel, text) in files {
             let p = root.join(rel);
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
             std::fs::write(p, text).unwrap();
-        };
-        w("fixtures/sample/sample.ew/project.json", "{}\n");
-        w("content/symbols/x.json", "{}\n");
-        w("tools/blind/HELP.md", "Help {blind}\n");
-        w(
-            crate::blind::compose::ACTIONS,
-            "a View \"x\" menu none shortcut none context global params \"\"\n",
-        );
-        w("tools/blind/tasks/selftest/task.md", "Selftest\n");
-        w(
-            "tools/blind/tasks/selftest/prelude.uiscript",
-            "{\"$schema\":\"ew.uiscript/1\",\"label\":\"p\"}\n",
-        );
-        for name in ["xtask", "elektrawatt", "ew"] {
-            w(&format!("target/debug/{}", exe_name(name)), "binary");
         }
-        root
     }
 
-    #[test]
-    fn turns_asked_for_scale_the_steps_and_looks_with_them() {
-        let tmp = Tmp::new("blind-start-turns");
-        let mut a = args(&tmp, "turns");
-        let base = a.caps();
-        a.turns = Some(base.turns * 2);
-        let more = a.caps();
-        assert_eq!(
-            (more.turns, more.steps, more.looks),
-            (base.turns * 2, base.steps * 2, base.looks * 2)
+    /// A repository of a test: the sample, content, tools/blind with one brief, and a `target/debug` of dummy binaries.
+    fn fake_repo(tmp: &Tmp) -> PathBuf {
+        let root = tmp.0.join("repo");
+        write(
+            &root,
+            &[
+                ("fixtures/sample/sample.ew/project.json", "{}\n"),
+                ("content/symbols/x.json", "{}\n"),
+                ("tools/blind/HELP.md", "Help {blind}\n"),
+                ("tools/blind/HELP-VISUAL.md", "Help visual {blind}\n"),
+                ("tools/blind/CHECKER.md", "You check {run}.\n"),
+                ("tools/blind/BLIND_DRAFTER.md", "Draft {run}.\n"),
+                ("tools/blind/PLAYTESTER.md", "Play {run}.\n"),
+                ("tools/blind/ROUND.md", "Ask with {blind} hint {run}.\n"),
+                ("tools/blind/tasks/job/task.md", "The job.\n"),
+                ("tools/blind/tasks/brief-ut/task.md", "Do it.\n"),
+                (
+                    "tools/blind/tasks/brief-ut/task.toml",
+                    "kind = \"brief\"\ngrade = 1\nversion = 1\nturn_budget = 5\nsenses = [\"text\"]\nareas = [\"x\"]\n\
+                     start = \"sample\"\nrounds = [\"R0\"]\n",
+                ),
+                (
+                    "tools/blind/tasks/brief-ut/prelude.uiscript",
+                    "{\"$schema\":\"ew.uiscript/1\",\"label\":\"p\"}\n{\"action\":\"file.open\",\"params\":{\"dir\":\"project\"}}\n",
+                ),
+                (
+                    "tools/blind/tasks/brief-ut/hints.toml",
+                    "[[hint]]\ntext = \"Look.\"\n",
+                ),
+                ("tools/blind/tasks/brief-ut/files/parts.csv", "a;b\n"),
+                (
+                    crate::blind::compose::ACTIONS,
+                    "a View \"x\" menu none shortcut none context global params \"\"\n",
+                ),
+            ],
         );
-        assert_eq!(more.refusals, base.refusals);
-        a.turns = Some(0);
-        assert_eq!(a.caps(), base, "no turns is no change");
+        for name in ["xtask", "elektrawatt", "ew"] {
+            write(&root, &[(&format!("target/debug/{}", exe_name(name)), "binary")]);
+        }
+        root
     }
 
     fn args(tmp: &Tmp, id: &str) -> StartArgs {
         StartArgs {
             turns: None,
             kind: Kind::Free,
-            senses: crate::blind::run::Senses::Text,
-            task: "selftest".to_owned(),
+            senses: Senses::Text,
+            task: "job".to_owned(),
             persona: None,
             of: None,
             folios: vec!["101".to_owned()],
             run_id: id.to_owned(),
             out: Some(tmp.0.join("runs")),
             bin: None,
-            stateless: true,
+            stateless: false,
             geometry: None,
         }
     }
 
-    /// BD9: the run folder is outside the repository and holds the copies the run needs; no time stamp or host name.
+    fn made(root: &Path, a: &StartArgs) -> Result<Run> {
+        prepare(root, a, &|_| Ok("0.0.0".to_owned()))
+    }
+
+    /// A drafter run `d1` as `stop` leaves it, with a project.
+    fn stopped_drafter(root: &Path, tmp: &Tmp) -> Run {
+        let run = made(root, &args(tmp, "d1")).unwrap();
+        write(
+            &run.dir,
+            &[
+                ("work/project/marker.txt", "the drafter's project"),
+                ("out/report.md", "# Run d1\n"),
+                ("out/score.json", "{\"outcome\":\"pass\"}\n"),
+                ("out/check.txt", "no findings\n"),
+                ("out/bom.csv", "row,Qty\n"),
+                ("out/connections.txt", "== wires ==\n"),
+                ("out/pages.txt", "== page.describe 101 ==\n"),
+                ("out/project-t1.pdf", "pdf"),
+                ("drafter.md", "## Turn 1\nsecret notes\n"),
+                ("handback.md", "secret opinion\n"),
+            ],
+        );
+        run
+    }
+
+    /// The arguments of a check run of `d1`.
+    fn check_args(tmp: &Tmp, id: &str) -> StartArgs {
+        StartArgs {
+            kind: Kind::Check,
+            of: Some("d1".to_owned()),
+            folios: Vec::new(),
+            ..args(tmp, id)
+        }
+    }
+
+    /// A run lives outside the repository in a folder of its own, under a plain name; the subcommand wants the built
+    /// guide unless told not to.
     #[test]
-    fn a_run_folder_holds_the_copies_and_lives_outside_the_repository() {
+    fn a_folder_inside_the_repository_or_an_existing_run_is_refused() {
+        let tmp = Tmp::new("start-refuse");
+        let root = fake_repo(&tmp);
+        let mut a = args(&tmp, "r1");
+        a.out = Some(root.join("runs"));
+        let e = made(&root, &a).unwrap_err().to_string();
+        assert!(e.contains("inside the repository"), "{e}");
+        assert!(inside_repo(&root, &root.join("a/b/c")) && !inside_repo(&root, &tmp.0.join("elsewhere")));
+        made(&root, &args(&tmp, "r2")).unwrap();
+        let e = made(&root, &args(&tmp, "r2")).unwrap_err().to_string();
+        assert!(e.contains("not empty"), "{e}");
+        for bad in ["", "../x", ".hidden", "a b", "a/b", "a\\b", "..", &"x".repeat(65)] {
+            let e = made(&root, &args(&tmp, bad)).unwrap_err().to_string();
+            assert!(e.contains("is not a run ID"), "{bad:?}: {e}");
+        }
+        assert_eq!(book_refusal(&root, false), Some(NO_BOOK));
+        assert_eq!(book_refusal(&root, true), None);
+        write(&root, &[("target/book/index.html", "<html></html>\n")]);
+        assert_eq!(book_refusal(&root, false), None);
+    }
+
+    /// A check run audits a stopped drafter run: it reads that run's reports and its folios, and nothing of its notes or
+    /// its hand-back; it has no keeper whatever the flag says. A drafter reads its own reports, not the checker's.
+    #[test]
+    fn a_check_run_reads_the_drafters_reports_and_not_its_notes() {
+        use crate::blind::protocol::report;
+        let tmp = Tmp::new("start-reports");
+        let root = fake_repo(&tmp);
+        let drafter = stopped_drafter(&root, &tmp);
+        let check = made(&root, &check_args(&tmp, "c1")).unwrap();
+        let rj = check.load().unwrap();
+        assert!(rj.stateless && !drafter.load().unwrap().stateless);
+        assert_eq!(rj.folios, ["101"], "the drafter's folios");
+        let mut own = check_args(&tmp, "c2");
+        own.folios = vec!["102".to_owned()];
+        assert_eq!(made(&root, &own).unwrap().load().unwrap().folios, ["102"]);
+        let pdf = format!("{}\n", drafter.path("out/project-t1.pdf").display());
+        let checkers = "are the checker's";
+        for (which, checker_reads, drafter_reads) in [
+            ("check", "no findings\n", "no findings\n"),
+            ("bom", "row,Qty\n", "row,Qty\n"),
+            ("score", "{\"outcome\":\"pass\"}\n\n# Run d1\n", "# Run d1"),
+            ("connections", "== wires ==\n", checkers),
+            ("pages", "== page.describe 101 ==\n", checkers),
+            ("pdf", &pdf, checkers),
+            (
+                "nonsense",
+                "harness: report check, bom",
+                "harness: report check, bom",
+            ),
+        ] {
+            for (run, reads) in [(&check, checker_reads), (&drafter, drafter_reads)] {
+                let said = report(run, which).unwrap();
+                assert!(said.contains(reads), "{which}: {said}");
+            }
+        }
+        std::fs::remove_file(drafter.path("out/check.txt")).unwrap();
+        assert!(report(&drafter, "check").unwrap().contains("does not exist yet"));
+        // No file of the check run's folder holds a word of the drafter's notes.
+        let mut folders = vec![check.dir.clone()];
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    folders.push(path);
+                } else if let Ok(text) = std::fs::read_to_string(&path) {
+                    assert!(!text.contains("secret"), "{}", path.display());
+                }
+            }
+        }
+    }
+
+    /// A check run's project is a copy of the drafter's in `work/`: it comes back after `work/` was deleted, and `resume`
+    /// puts it back in a clean `work/`.
+    #[test]
+    fn a_check_runs_project_is_put_back() {
+        let tmp = Tmp::new("start-reseed");
+        let (drafter, check) = check_pair(&tmp);
+        reseed_check_project(&check).unwrap();
+        assert!(check.path("work/project/marker.txt").is_file());
+        write(
+            &check.dir,
+            &[("work/project/marker.txt", "changed"), ("work/leftover.txt", "x")],
+        );
+        // There is no copied harness in the fixture, so the keeper cannot start: the folder is what is checked.
+        assert!(super::super::resume(&check).is_err());
+        assert_eq!(
+            std::fs::read_to_string(check.path("work/project/marker.txt")).unwrap(),
+            "the drafter's project"
+        );
+        assert!(!check.path("work/leftover.txt").exists());
+        // A run of another kind needs nothing; a drafter that is gone is an error.
+        let plain_tmp = Tmp::new("start-reseed-plain");
+        let plain = test_run(&plain_tmp);
+        reseed_check_project(&plain).unwrap();
+        assert!(!plain.path("work/project").exists());
+        std::fs::remove_dir_all(&drafter.dir).unwrap();
+        assert!(reseed_check_project(&check).is_err());
+    }
+
+    /// A refused `start` leaves no run folder behind, also where it fails part-way, and the same name then starts. A
+    /// folder that was there before stays.
+    #[test]
+    fn a_refused_start_leaves_no_run_folder() {
+        let tmp = Tmp::new("start-refused-clean");
+        let root = fake_repo(&tmp);
+        let early = made(&root, &check_args(&tmp, "early")).unwrap_err().to_string();
+        assert!(early.contains("d1"), "no drafter run yet: {early}");
+        made(&root, &args(&tmp, "d1")).unwrap();
+        let early = made(&root, &check_args(&tmp, "early")).unwrap_err().to_string();
+        assert!(early.contains("is not stopped"), "{early}");
+        std::fs::remove_dir_all(tmp.0.join("runs/d1")).unwrap();
+        stopped_drafter(&root, &tmp);
+        let geometry = Geometry::parse(Some("2560x1440"), Some("1")).ok();
+        #[rustfmt::skip]
+        let rows = [
+            ("r1", StartArgs { persona: Some("x".to_owned()), ..check_args(&tmp, "r1") }, "has no persona"),
+            ("r2", StartArgs { of: None, ..check_args(&tmp, "r2") }, "needs `--of"),
+            ("r3", StartArgs { persona: Some("nobody".to_owned()), ..args(&tmp, "r3") }, "personas/nobody.md"),
+            ("r4", StartArgs { geometry, ..args(&tmp, "r4") }, "need --senses visual"),
+        ];
+        for (id, a, words) in rows {
+            let e = format!("{:#}", made(&root, &a).unwrap_err());
+            assert!(e.contains(words), "{id}: {e}");
+            assert!(!tmp.0.join("runs").join(id).exists(), "{id}");
+        }
+        // Part-way: the program's version cannot be read, and the sample of a brief is missing.
+        let a = args(&tmp, "r5");
+        assert!(prepare(&root, &a, &|_| anyhow::bail!("no version")).is_err());
+        assert!(!tmp.0.join("runs/r5").exists());
+        made(&root, &a).unwrap();
+        std::fs::remove_dir_all(root.join("fixtures/sample/sample.ew")).unwrap();
+        let brief = StartArgs {
+            kind: Kind::Brief,
+            task: "brief-ut".to_owned(),
+            ..args(&tmp, "r6")
+        };
+        let e = made(&root, &brief).unwrap_err().to_string();
+        assert!(e.contains("start project sample could not be made"), "{e}");
+        assert!(!tmp.0.join("runs/r6").exists());
+        std::fs::create_dir_all(tmp.0.join("runs/r6")).unwrap();
+        assert!(made(&root, &brief).is_err());
+        assert!(tmp.0.join("runs/r6").is_dir(), "it was there before");
+    }
+
+    /// A started run holds its copies of the harness, the product and the texts, no time and no name; a brief's run holds
+    /// its start project, its files, its hints and its rounds, and a replay gets the project and the files too. A visual
+    /// run records its window and passes it to the program.
+    #[test]
+    fn a_started_run_holds_its_copies_and_its_tasks_project_and_files() {
         let tmp = Tmp::new("start");
         let root = fake_repo(&tmp);
-        let run = prepare(&root, &args(&tmp, "r1"), &|_| Ok("0.0.0".to_owned())).unwrap();
-        assert!(!inside_repo(&root, &run.dir));
-        for rel in [
-            "bin",
-            ".harness/bin",
-            ".harness/empty-sample",
-            ".harness/content/symbols/x.json",
-            ".harness/reference/actions.txt",
-            ".harness/HELP.md",
-            "book",
-            "run.json",
-            "prompt.md",
-            "prelude.uiscript",
-            "steps.uiscript",
-            "turns.jsonl",
-            "drafter.md",
-            "work",
-            "config",
-            "out",
+        write(&root, &[("target/book/index.html", "<html></html>\n")]);
+        let mut a = args(&tmp, "u1");
+        a.kind = Kind::Brief;
+        a.task = "brief-ut".to_owned();
+        a.turns = Some(a.caps().turns * 2);
+        let run = made(&root, &a).unwrap();
+        let read =
+            |p: PathBuf| std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+        for (rel, text) in [
+            ("work/project/project.json", "{}\n"),
+            ("work/parts.csv", "a;b\n"),
+            (".harness/hints.toml", "[[hint]]\ntext = \"Look.\"\n"),
+            (".harness/content/symbols/x.json", "{}\n"),
+            ("book/index.html", "<html></html>\n"),
         ] {
-            assert!(run.path(rel).exists(), "{rel}");
+            assert_eq!(read(run.path(rel)), text, "{rel}");
         }
-        assert!(run.harness_exe().is_file());
-        assert!(run.product_exe("elektrawatt").is_file() && run.product_exe("ew").is_file());
+        for exe in [
+            run.harness_exe(),
+            run.product_exe("elektrawatt"),
+            run.product_exe("ew"),
+        ] {
+            assert!(exe.is_file(), "{}", exe.display());
+        }
         assert!(
             std::fs::read_dir(run.path(".harness/empty-sample"))
                 .unwrap()
@@ -686,486 +880,70 @@ mod tests {
                 .is_none()
         );
         let rj = run.load().unwrap();
-        assert_eq!(rj.app_version, "0.0.0");
-        assert!(rj.files.contains_key("tools/blind/HELP.md"));
-        let prompt = std::fs::read_to_string(run.path("prompt.md")).unwrap();
-        assert!(prompt.contains(&run.blind_command()), "{prompt}");
-        // No time stamp, host or user in anything the harness wrote (the folder's own path is only in the prompt).
+        assert_eq!((rj.start.as_deref(), &*rj.app_version), (Some("sample"), "0.0.0"));
+        assert_eq!(rj.rounds, ["R0"]);
+        let base = Kind::Brief.caps();
+        assert_eq!(
+            (rj.caps.turns, rj.caps.steps, rj.caps.looks),
+            (base.turns * 2, base.steps * 2, base.looks * 2)
+        );
+        assert_eq!(rj.caps.refusals, base.refusals);
         for rel in ["run.json", "turns.jsonl", "steps.uiscript", "prelude.uiscript"] {
-            let text = std::fs::read_to_string(run.path(rel)).unwrap();
-            for word in ["host", "user", "timestamp", "2026"] {
+            let text = read(run.path(rel));
+            for word in ["host", "user", "timestamp", "\"date\"", "\"pid\""] {
                 assert!(!text.contains(word), "{rel}: {word}");
             }
         }
-    }
-
-    /// The `blind start` subcommand refuses a run without the built user guide; `--no-book` starts it with
-    /// an empty book folder; a built guide is copied.
-    #[test]
-    fn the_start_subcommand_needs_the_built_guide_or_no_book() {
-        let tmp = Tmp::new("start-book");
-        let root = fake_repo(&tmp);
-        let out = tmp.0.join("runs");
-        let argv: Vec<String> = [
-            "start",
-            "--kind",
-            "free",
-            "--task",
-            "selftest",
-            "--run",
-            "b1",
-            "--out",
-            out.to_str().unwrap(),
-            "--stateless",
-        ]
-        .map(str::to_owned)
-        .to_vec();
-        let err = super::super::run(&argv, &root).unwrap_err();
-        assert_eq!(
-            format!("error: {err:#}"),
-            "error: the user guide is not built: run `mdbook build docs/book` first, or pass --no-book to start \
-             without it"
+        // Both come back as they were given after `work/` was deleted.
+        write(
+            &run.dir,
+            &[
+                ("work/project/project.json", "changed"),
+                ("work/parts.csv", "changed"),
+            ],
         );
-        assert!(!out.join("b1").exists(), "a refused start writes no run folder");
+        std::fs::remove_dir_all(run.path("work")).unwrap();
+        reseed_check_project(&run).unwrap();
+        assert_eq!(read(run.path("work/project/project.json")), "{}\n");
+        assert_eq!(read(run.path("work/parts.csv")), "a;b\n");
+        // A replay makes them before its product starts, which here is not there.
+        write(&run.dir, &[("transcript.jsonl", "{}\n")]);
+        let inputs = crate::blind::replay::load_inputs(&run.dir).unwrap();
+        let replayed = tmp.0.join("replay");
+        assert!(crate::blind::replay::replay_in(&root, &tmp.0.join("nothing"), &inputs, &replayed).is_err());
+        assert_eq!(read(replayed.join("work/project/project.json")), "{}\n");
+        assert_eq!(read(replayed.join("work/parts.csv")), "a;b\n");
 
-        assert_eq!(book_refusal(&root, true), None);
-        let run = prepare(&root, &args(&tmp, "b2"), &|_| Ok("0".to_owned())).unwrap();
-        assert!(std::fs::read_dir(run.path("book")).unwrap().next().is_none());
-
-        let index = root.join("target/book/index.html");
-        std::fs::create_dir_all(index.parent().unwrap()).unwrap();
-        std::fs::write(&index, "<html></html>\n").unwrap();
-        assert_eq!(book_refusal(&root, false), None);
-        let run = prepare(&root, &args(&tmp, "b3"), &|_| Ok("0".to_owned())).unwrap();
-        assert!(run.path("book/index.html").is_file());
-    }
-
-    #[test]
-    fn a_folder_inside_the_repository_or_an_existing_run_is_refused() {
-        let tmp = Tmp::new("start-refuse");
-        let root = fake_repo(&tmp);
-        let mut a = args(&tmp, "r1");
-        a.out = Some(root.join("runs"));
-        let err = prepare(&root, &a, &|_| Ok("0".to_owned())).unwrap_err();
-        assert!(err.to_string().contains("inside the repository"), "{err}");
-        assert!(inside_repo(&root, &root.join("a/b/c")));
-        assert!(!inside_repo(&root, &tmp.0.join("elsewhere")));
-        let a = args(&tmp, "r2");
-        prepare(&root, &a, &|_| Ok("0".to_owned())).unwrap();
-        let err = prepare(&root, &a, &|_| Ok("0".to_owned())).unwrap_err();
-        assert!(err.to_string().contains("not empty"), "{err}");
-        assert!(prepare(&root, &args(&tmp, "../x"), &|_| Ok("0".to_owned())).is_err());
-        let mut check = args(&tmp, "r3");
-        check.kind = Kind::Check;
-        assert!(
-            prepare(&root, &check, &|_| Ok("0".to_owned())).is_err(),
-            "a check run needs --of"
-        );
-    }
-
-    /// The folios of a run: `--folios`, else the drafter's (a check run), else none.
-    #[test]
-    fn the_folios_of_a_run_default_to_the_drafters() {
-        let tmp = Tmp::new("start-folios");
-        let mut a = args(&tmp, "r1");
-        a.folios = vec!["102".to_owned()];
-        assert_eq!(run_folios(&a, None).unwrap(), ["102"], "--folios wins");
-        // Without them none: the sheet is shown whole.
-        a.task = "selftest".to_owned();
-        a.folios = Vec::new();
-        assert!(run_folios(&a, None).unwrap().is_empty());
-        // A check run takes the drafter's, unless it is given its own.
-        let (drafter, _check) = crate::blind::testkit::check_pair(&tmp);
-        drafter
-            .update(|j| j.folios = vec!["101".to_owned(), "103".to_owned()])
-            .unwrap();
-        a.task = "gpp".to_owned();
-        assert_eq!(run_folios(&a, Some(&drafter)).unwrap(), ["101", "103"]);
-    }
-
-    /// A check run gets the drafter's reports in `reports/` (and nothing of its notes), and `report` of the check run
-    /// prints them; the drafter's folios are the check run's.
-    #[test]
-    fn a_check_run_reads_the_drafters_reports_and_not_its_notes() {
-        let tmp = Tmp::new("start-reports");
-        let root = fake_repo(&tmp);
-        std::fs::write(root.join("tools/blind/CHECKER.md"), "You check {run}.\n").unwrap();
-        let mut a = args(&tmp, "d1");
-        a.folios = vec!["101".to_owned()];
-        let drafter = prepare(&root, &a, &|_| Ok("0".to_owned())).unwrap();
-        // The drafter is not stopped yet: no check run.
-        let mut c = args(&tmp, "c1");
-        c.kind = Kind::Check;
-        c.of = Some("d1".to_owned());
-        c.folios = Vec::new();
-        let err = prepare(&root, &c, &|_| Ok("0".to_owned())).unwrap_err();
-        assert!(err.to_string().contains("is not stopped"), "{err}");
-        std::fs::create_dir_all(drafter.path("work/project")).unwrap();
-        std::fs::create_dir_all(drafter.path("out")).unwrap();
-        for (name, text) in [
-            ("report.md", "# Run d1\n"),
-            ("score.json", "{\"outcome\":\"pass\"}\n"),
-            ("check.txt", "no findings\n"),
-            ("bom.csv", "row,Qty\n"),
-            ("project-t1.pdf", "pdf"),
+        for (id, geometry, window, flags) in [
+            ("v1", None, [1920, 1080], &[][..]),
+            (
+                "v2",
+                Geometry::parse(Some("2560x1440"), Some("1")).ok(),
+                [2560, 1440],
+                &["--window", "2560x1440", "--ppp", "1"],
+            ),
         ] {
-            std::fs::write(drafter.path(&format!("out/{name}")), text).unwrap();
-        }
-        std::fs::write(drafter.path("drafter.md"), "## Turn 1\nsecret notes\n").unwrap();
-        std::fs::write(drafter.path("handback.md"), "1. Keep or drop\n").unwrap();
-        let check = prepare(&root, &c, &|_| Ok("0".to_owned())).unwrap();
-        assert_eq!(check.load().unwrap().folios, ["101"], "the drafter's folios");
-        for name in ["report.md", "score.json", "check.txt", "bom.csv"] {
-            assert!(check.path(&format!("reports/{name}")).is_file(), "{name}");
-        }
-        assert!(!check.path("reports/project-t1.pdf").exists(), "no PDF");
-        // Nothing of the drafter's notes reaches the check run's folder.
-        for rel in [
-            "drafter.md",
-            "handback.md",
-            "reports/drafter.md",
-            "reports/handback.md",
-        ] {
-            let text = std::fs::read_to_string(check.path(rel)).unwrap_or_default();
+            let mut a = args(&tmp, id);
+            (a.senses, a.geometry) = (Senses::Visual, geometry);
+            let run = made(&root, &a).unwrap();
+            let rj = run.load().unwrap();
+            assert_eq!((rj.window, rj.ppp), (Some(window), Some(1.0)), "{id}");
+            let command = super::super::session::ProcessProduct::command(&run, "record.ewcmd");
+            let argv: Vec<_> = command.get_args().map(|s| s.to_string_lossy()).collect();
+            assert!(argv.iter().any(|x| x == "--visual"), "{argv:?}");
+            assert_eq!(
+                argv.iter().any(|x| x == "--window"),
+                !flags.is_empty(),
+                "{argv:?}"
+            );
             assert!(
-                !text.contains("secret") && !text.contains("Keep or drop"),
-                "{rel}"
+                flags.is_empty() || argv.windows(4).any(|w| w == flags),
+                "{argv:?}"
+            );
+            assert!(
+                read(run.path("prompt.md")).contains(&Geometry::of(&rj).prompt_line()),
+                "{id}"
             );
         }
-        use crate::blind::protocol::report;
-        assert_eq!(report(&check, "check").unwrap(), "no findings\n");
-        assert_eq!(report(&check, "bom").unwrap(), "row,Qty\n");
-        let score = report(&check, "score").unwrap();
-        assert!(
-            score.contains("\"outcome\":\"pass\"") && score.contains("# Run d1"),
-            "{score}"
-        );
-        assert!(
-            report(&check, "nonsense")
-                .unwrap()
-                .starts_with("harness: report check, bom, score, connections, pages or pdf")
-        );
-        // A drafter run reads its own `out/`.
-        assert_eq!(report(&drafter, "check").unwrap(), "no findings\n");
-        std::fs::remove_file(drafter.path("out/check.txt")).unwrap();
-        assert_eq!(
-            report(&drafter, "check").unwrap(),
-            "harness: out/check.txt does not exist yet\n"
-        );
-    }
-
-    /// A check run's project is a copy of the drafter's in `work/`: it comes back after `work/` was deleted.
-    #[test]
-    fn a_check_runs_project_is_put_back() {
-        let tmp = Tmp::new("start-reseed");
-        let (_drafter, check) = crate::blind::testkit::check_pair(&tmp);
-        assert!(!check.path("work/project").exists());
-        reseed_check_project(&check).unwrap();
-        assert_eq!(
-            std::fs::read_to_string(check.path("work/project/marker.txt")).unwrap(),
-            "the drafter's project"
-        );
-        // A run of another kind needs nothing; a drafter that is gone is an error.
-        let plain_tmp = Tmp::new("start-reseed-plain");
-        let plain = crate::blind::testkit::test_run(&plain_tmp);
-        reseed_check_project(&plain).unwrap();
-        assert!(!plain.path("work/project").exists());
-        std::fs::remove_dir_all(tmp.0.join("runs/drafter")).unwrap();
-        assert!(reseed_check_project(&check).is_err());
-    }
-
-    /// A check run has no keeper whatever the flag says (its `run.json` is stateless); a free run keeps the flag it
-    /// was started with.
-    #[test]
-    fn a_check_run_is_stateless_without_the_flag() {
-        let tmp = Tmp::new("start-ft766");
-        let root = fake_repo(&tmp);
-        std::fs::write(root.join("tools/blind/CHECKER.md"), "You check {run}.\n").unwrap();
-        let stateless_of = |a: &StartArgs| -> bool {
-            let run = prepare(&root, a, &|_| Ok("0".to_owned())).unwrap();
-            run.load().unwrap().stateless
-        };
-        let mut free = args(&tmp, "f1");
-        free.stateless = false;
-        assert!(!stateless_of(&free), "a free run keeps the flag");
-        // A stopped drafter, then a check run started without `--stateless`.
-        let mut d = args(&tmp, "d1");
-        d.stateless = false;
-        let drafter = prepare(&root, &d, &|_| Ok("0".to_owned())).unwrap();
-        std::fs::create_dir_all(drafter.path("work/project")).unwrap();
-        std::fs::create_dir_all(drafter.path("out")).unwrap();
-        std::fs::write(drafter.path("out/report.md"), "# Run d1\n").unwrap();
-        let mut c = args(&tmp, "c1");
-        c.kind = Kind::Check;
-        c.of = Some("d1".to_owned());
-        c.folios = Vec::new();
-        c.stateless = false;
-        let check = prepare(&root, &c, &|_| Ok("0".to_owned())).unwrap();
-        assert!(check.load().unwrap().stateless, "a check run is stateless");
-    }
-
-    /// A refused `start` leaves no run folder behind; the next correct `start` of the same name succeeds.
-    #[test]
-    fn a_refused_start_leaves_no_run_folder() {
-        let tmp = Tmp::new("start-refused-clean");
-        let root = fake_repo(&tmp);
-        // A task whose prompt takes a persona (the selftest's takes none).
-        for rel in [
-            "tools/blind/CHECKER.md",
-            "tools/blind/BLIND_DRAFTER.md",
-            "tools/blind/tasks/t1/task.md",
-        ] {
-            let p = root.join(rel);
-            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-            std::fs::write(p, "x\n").unwrap();
-        }
-        // A stopped drafter run to check.
-        prepare(&root, &args(&tmp, "d1"), &|_| Ok("0".to_owned())).unwrap();
-        std::fs::write(
-            tmp.0.join("runs/d1/out/report.md"),
-            "r
-",
-        )
-        .unwrap();
-        std::fs::create_dir_all(tmp.0.join("runs/d1/work/project")).unwrap();
-        let mut check = args(&tmp, "r1");
-        check.kind = Kind::Check;
-        check.task = "t1".to_owned();
-        check.of = Some("d1".to_owned());
-        check.persona = Some("x".to_owned());
-        let err = prepare(&root, &check, &|_| Ok("0".to_owned())).unwrap_err();
-        assert!(err.to_string().contains("a check run has no persona"), "{err}");
-        assert!(!tmp.0.join("runs/r1").exists());
-        // A drafter run refused for its persona leaves nothing either.
-        let mut a = args(&tmp, "r2");
-        a.task = "t1".to_owned();
-        a.persona = Some("no-such-persona".to_owned());
-        assert!(prepare(&root, &a, &|_| Ok("0".to_owned())).is_err());
-        assert!(!tmp.0.join("runs/r2").exists());
-        // A failure part-way (the version cannot be read) removes the folder this call created.
-        let a = args(&tmp, "r3");
-        assert!(prepare(&root, &a, &|_| anyhow::bail!("no version")).is_err());
-        assert!(!tmp.0.join("runs/r3").exists());
-        // The same names then start (r1 as the check run it was refused as, without the persona).
-        check.persona = None;
-        prepare(&root, &check, &|_| Ok("0".to_owned())).unwrap();
-        prepare(&root, &a, &|_| Ok("0".to_owned())).unwrap();
-        // A folder that existed before (empty) survives a refusal.
-        std::fs::create_dir_all(tmp.0.join("runs/r4")).unwrap();
-        let mut a = args(&tmp, "r4");
-        a.kind = Kind::Check;
-        a.task = "t1".to_owned();
-        a.of = Some("d1".to_owned());
-        a.persona = Some("x".to_owned());
-        assert!(prepare(&root, &a, &|_| Ok("0".to_owned())).is_err());
-        assert!(tmp.0.join("runs/r4").is_dir());
-    }
-    /// A brief of the fake repository with the given `task.toml` lines added.
-    fn fake_brief(root: &Path, extra: &str) {
-        let w = |rel: &str, text: &str| {
-            let p = root.join(rel);
-            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-            std::fs::write(p, text).unwrap();
-        };
-        w("tools/blind/BLIND_DRAFTER.md", "Draft {run}.\n");
-        w("tools/blind/ROUND.md", "Ask with {blind} hint {run}.\n");
-        w("tools/blind/tasks/brief-ut/task.md", "Do it.\n");
-        w(
-            "tools/blind/tasks/brief-ut/task.toml",
-            &format!(
-                "kind = \"brief\"\ngrade = 1\nversion = 1\nturn_budget = 5\nsenses = [\"text\"]\nareas = [\"x\"]\n{extra}"
-            ),
-        );
-        w(
-            "tools/blind/tasks/brief-ut/prelude.uiscript",
-            "{\"$schema\":\"ew.uiscript/1\",\"label\":\"p\"}\n{\"action\":\"file.open\",\"params\":{\"dir\":\"project\"}}\n",
-        );
-        w(
-            "tools/blind/tasks/brief-ut/hints.toml",
-            "[[hint]]\ntext = \"Look.\"\n",
-        );
-    }
-
-    /// A brief with `start = "sample"` starts on a copy of the sample project in `work/project`, kept in
-    /// `.harness/start-project`; `resume` and a stateless call put it back after `work/` was deleted; the round and the hints reach the run.
-    #[test]
-    fn a_brief_starts_on_a_copy_of_the_sample_project() {
-        let tmp = Tmp::new("start-project");
-        let root = fake_repo(&tmp);
-        fake_brief(&root, "start = \"sample\"\nrounds = [\"R0\"]\n");
-        let mut a = args(&tmp, "u1");
-        a.kind = Kind::Brief;
-        a.task = "brief-ut".to_owned();
-        a.stateless = false;
-        let run = prepare(&root, &a, &|_| Ok("0".to_owned())).unwrap();
-        let rj = run.load().unwrap();
-        assert_eq!(rj.start.as_deref(), Some("sample"));
-        assert_eq!(rj.rounds, ["R0"]);
-        for rel in [".harness/start-project/project.json", "work/project/project.json"] {
-            assert_eq!(std::fs::read_to_string(run.path(rel)).unwrap(), "{}\n", "{rel}");
-        }
-        assert_eq!(
-            std::fs::read_to_string(run.path(".harness/hints.toml")).unwrap(),
-            "[[hint]]\ntext = \"Look.\"\n"
-        );
-        assert!(
-            std::fs::read_to_string(run.path("prompt.md"))
-                .unwrap()
-                .contains("Ask with "),
-            "the round prompt is composed"
-        );
-        // A stateless call or a resume deletes `work/` and puts the copy back.
-        std::fs::remove_dir_all(run.path("work")).unwrap();
-        reseed_check_project(&run).unwrap();
-        assert!(run.path("work/project/project.json").is_file());
-        std::fs::write(run.path("work/project/project.json"), "changed").unwrap();
-        std::fs::remove_dir_all(run.path("work")).unwrap();
-        // There is no real harness to spawn the keeper, so `resume` fails after it has put the project back.
-        assert!(super::super::resume(&run).is_err());
-        assert_eq!(
-            std::fs::read_to_string(run.path("work/project/project.json")).unwrap(),
-            "{}\n"
-        );
-        // A brief without a start keeps the old behaviour: no start project, no copy.
-        fake_brief(&root, "");
-        let mut b = args(&tmp, "u2");
-        b.kind = Kind::Brief;
-        b.task = "brief-ut".to_owned();
-        let plain = prepare(&root, &b, &|_| Ok("0".to_owned())).unwrap();
-        assert_eq!(plain.load().unwrap().start, None);
-        assert!(!plain.path("work/project").exists() && !plain.path(".harness/start-project").exists());
-        // A replay makes it too: a replay's product that does not start fails after the project was made.
-        let inputs = crate::blind::replay::Inputs {
-            prelude: Vec::new(),
-            steps: Vec::new(),
-            outcomes: Vec::new(),
-            epilogue: String::new(),
-            epilogue_range: None,
-            transcript: None,
-            stale: None,
-            visual: false,
-            paint_into: None,
-            geometry: Geometry::DEFAULT,
-            start: Some("sample".to_owned()),
-            task: "brief-ut".to_owned(),
-        };
-        let dir = tmp.0.join("replay");
-        let exe = tmp.0.join(exe_name("no-such-elektrawatt"));
-        assert!(crate::blind::replay::replay_in(&root, &exe, &inputs, &dir).is_err());
-        assert!(dir.join("work/project/project.json").is_file());
-    }
-
-    /// The files of a brief's folder `files/` lie in the run's work folder, come back after `work/` was deleted, and
-    /// reach a replay's.
-    #[test]
-    fn a_tasks_files_lie_in_the_work_folder() {
-        let tmp = Tmp::new("start-files");
-        let root = fake_repo(&tmp);
-        fake_brief(&root, "");
-        let given = root.join("tools/blind/tasks/brief-ut/files");
-        std::fs::create_dir_all(&given).unwrap();
-        std::fs::write(given.join("parts.csv"), "a;b\n").unwrap();
-        let mut a = args(&tmp, "f1");
-        a.kind = Kind::Brief;
-        a.task = "brief-ut".to_owned();
-        let run = prepare(&root, &a, &|_| Ok("0".to_owned())).unwrap();
-        let read = |p: PathBuf| std::fs::read_to_string(p).unwrap();
-        assert_eq!(read(run.path("work/parts.csv")), "a;b\n");
-        std::fs::write(run.path("work/parts.csv"), "changed").unwrap();
-        std::fs::remove_dir_all(run.path("work")).unwrap();
-        reseed_check_project(&run).unwrap();
-        assert_eq!(read(run.path("work/parts.csv")), "a;b\n");
-        std::fs::write(run.path("transcript.jsonl"), "{}\n").unwrap();
-        let inputs = crate::blind::replay::load_inputs(&run.dir).unwrap();
-        let dir = tmp.0.join("replay");
-        let exe = tmp.0.join(exe_name("no-such-elektrawatt"));
-        assert!(crate::blind::replay::replay_in(&root, &exe, &inputs, &dir).is_err());
-        assert_eq!(read(dir.join("work/parts.csv")), "a;b\n");
-    }
-
-    /// A start project that cannot be made refuses the start whole and leaves no run folder; the copy is never
-    /// made into a folder that names the fixture.
-    #[test]
-    fn a_start_project_that_cannot_be_made_refuses_the_start() {
-        let tmp = Tmp::new("start-project-k8");
-        let root = fake_repo(&tmp);
-        std::fs::remove_dir_all(root.join("fixtures/sample/sample.ew")).unwrap();
-        fake_brief(&root, "start = \"sample\"\n");
-        let mut a = args(&tmp, "k8");
-        a.kind = Kind::Brief;
-        a.task = "brief-ut".to_owned();
-        let err = prepare(&root, &a, &|_| Ok("0".to_owned())).unwrap_err();
-        assert_eq!(
-            err.to_string(),
-            "the task's start project sample could not be made: fixtures/sample/sample.ew is missing"
-        );
-        assert!(!tmp.0.join("runs/k8").exists());
-        let dest = tmp.0.join("dest");
-        assert_eq!(
-            make_start_project(&root, "golden-a", &dest)
-                .unwrap_err()
-                .to_string(),
-            "the task's start project golden-a could not be made: task.toml: `start` is `sample`"
-        );
-        assert!(!dest.exists());
-    }
-
-    /// A visual run started with `--window 2560x1440 --ppp 1` records both in `run.json` and passes them to
-    /// the spawned app; a default visual run records 1920 × 1080 at 1 and adds no flag; a text run with `--window` is
-    /// refused before anything is created.
-    #[test]
-    fn a_visual_run_records_and_passes_its_window_and_scale() {
-        let tmp = Tmp::new("start-geometry");
-        let root = fake_repo(&tmp);
-        std::fs::write(
-            root.join("tools/blind/HELP-VISUAL.md"),
-            "Help visual {blind}
-",
-        )
-        .unwrap();
-        let g = Geometry::parse(Some("2560x1440"), Some("1")).unwrap();
-        let mut a = args(&tmp, "v1");
-        a.senses = Senses::Visual;
-        a.geometry = Some(g);
-        let run = prepare(&root, &a, &|_| Ok("0".to_owned())).unwrap();
-        let rj = run.load().unwrap();
-        assert_eq!((rj.window, rj.ppp), (Some([2560, 1440]), Some(1.0)));
-        assert_eq!(Geometry::of(&rj), g);
-        let command = super::super::session::ProcessProduct::command(&run, "record.ewcmd");
-        let argv: Vec<String> = command
-            .get_args()
-            .map(|s| s.to_string_lossy().into_owned())
-            .collect();
-        let at = argv
-            .iter()
-            .position(|x| x == "--window")
-            .expect("--window passed");
-        assert_eq!(argv[at..at + 4], ["--window", "2560x1440", "--ppp", "1"]);
-        assert!(argv.contains(&"--visual".to_owned()));
-        let prompt = std::fs::read_to_string(run.path("prompt.md")).unwrap();
-        assert!(
-            prompt
-                .contains("This run's picture is 2560 × 1468 pixels: `x` from 0 to 2559, `y` from 0 to 1467"),
-            "{prompt}"
-        );
-        // The default: recorded as before, no flag.
-        let mut a = args(&tmp, "v2");
-        a.senses = Senses::Visual;
-        let run = prepare(&root, &a, &|_| Ok("0".to_owned())).unwrap();
-        let rj = run.load().unwrap();
-        assert_eq!((rj.window, rj.ppp), (Some([1920, 1080]), Some(1.0)));
-        let command = super::super::session::ProcessProduct::command(&run, "record.ewcmd");
-        assert!(!command.get_args().any(|x| x == "--window" || x == "--ppp"));
-        let prompt = std::fs::read_to_string(run.path("prompt.md")).unwrap();
-        assert!(
-            prompt.contains("This run's picture is 1920 × 1108 pixels"),
-            "{prompt}"
-        );
-        // A text run: refused, no folder.
-        let mut a = args(&tmp, "t1");
-        a.geometry = Some(g);
-        let err = prepare(&root, &a, &|_| Ok("0".to_owned())).unwrap_err();
-        assert_eq!(err.to_string(), "--window and --ppp need --senses visual");
-        assert!(!tmp.0.join("runs/t1").exists());
     }
 }

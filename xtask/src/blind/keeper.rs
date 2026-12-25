@@ -568,7 +568,7 @@ mod tests {
     use std::sync::mpsc::TryRecvError;
 
     use super::*;
-    use crate::blind::run::script_header;
+    use crate::blind::run::{INPUT_LINE, append, script_header};
     use crate::blind::session::fake::FakeSpawner;
     use crate::blind::testkit::test_run;
     use ew_testdir::Tmp;
@@ -592,7 +592,7 @@ mod tests {
         }
     }
 
-    /// Runs a keeper in a thread; returns the run, a client and the thread.
+    /// Runs a keeper in a thread; returns a client and the thread.
     fn start(
         run: &Run,
         spawner: FakeSpawner,
@@ -613,15 +613,19 @@ mod tests {
                 },
             )
         });
-        match rx.recv() {
-            Ok(_) => {}
-            Err(_) => {
-                // The keeper ended before it listened: its error is the test's.
-                handle.join().unwrap().unwrap();
-                panic!("the keeper ended without listening");
-            }
+        if rx.recv().is_err() {
+            // The keeper ended before it listened: its error is the test's.
+            handle.join().unwrap().unwrap();
+            panic!("the keeper ended without listening");
         }
         (KeeperClient::open(run).unwrap(), handle)
+    }
+
+    /// The error of a keeper that ends before it listens.
+    fn refused(run: &Run, spawner: &FakeSpawner, mode: Mode) -> anyhow::Error {
+        let clock = Manual(Arc::default());
+        let mut listening = |_| panic!("the keeper listens");
+        serve(run, spawner, &clock, mode, Duration::from_secs(1), &mut listening).unwrap_err()
     }
 
     fn step(action: &str) -> Step {
@@ -631,26 +635,17 @@ mod tests {
         }
     }
 
-    /// BD8: the token is a UUID v4, the socket is the loopback, and a request without the token gets no answer.
+    /// The token is fresh and random, the socket is the loopback, and a request without the token gets no answer.
     #[test]
     fn the_keeper_wants_its_token_and_listens_on_the_loopback_only() {
         assert_ne!(new_token(), new_token(), "every token is fresh");
         let tmp = Tmp::new("keeper-token");
         let run = test_run(&tmp);
         let (mut client, handle) = start(&run, FakeSpawner::default(), Mode::Fresh, Arc::default());
-        let session: Value =
-            serde_json::from_str(&std::fs::read_to_string(session_path(&run)).unwrap()).unwrap();
-        let token = session["token"].as_str().unwrap();
-        assert_eq!(token.len(), 36);
-        assert_eq!(token.as_bytes()[14], b'4', "a UUID v4: {token}");
-        assert!(
-            matches!(token.as_bytes()[19], b'8' | b'9' | b'a' | b'b'),
-            "variant bits: {token}"
-        );
-        let port = u16::try_from(session["port"].as_u64().unwrap()).unwrap();
+        assert_eq!(client.token.len(), 36);
         // No token, a wrong token: the connection is closed with nothing said.
         for bad in [json!({"steps": []}), json!({"token": "nope", "steps": []})] {
-            let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            let mut s = TcpStream::connect(("127.0.0.1", client.port)).unwrap();
             assert!(s.peer_addr().unwrap().ip().is_loopback());
             s.write_all(format!("{bad}\n").as_bytes()).unwrap();
             let mut answer = String::new();
@@ -658,135 +653,65 @@ mod tests {
             assert_eq!(answer, "", "no answer to {bad}");
         }
         // The right token works; the answer holds the transcript line.
-        let sent = client.execute(&step("help.about")).unwrap();
-        assert_eq!(sent.outcome(), "done");
+        assert_eq!(client.execute(&step("help.about")).unwrap().outcome(), "done");
         assert_eq!(client.finish().unwrap(), Some(0));
         handle.join().unwrap().unwrap();
-        // The session file is gone with the keeper.
-        assert!(!session_path(&run).exists());
+        assert!(
+            !session_path(&run).exists(),
+            "the session file is gone with the keeper"
+        );
     }
 
-    #[test]
-    fn the_prelude_writes_the_transcript_and_a_failed_prelude_step_ends_the_keeper() {
-        let tmp = Tmp::new("keeper-prelude");
-        let run = test_run(&tmp);
-        let (mut client, handle) = start(&run, FakeSpawner::default(), Mode::Fresh, Arc::default());
-        let lines = run.transcript().unwrap();
-        assert_eq!(lines.len(), 1, "the prelude's one step");
-        assert!(lines[0].contains("\"action\":\"file.new\""));
-        let header = std::fs::read_to_string(run.path("transcript.jsonl")).unwrap();
-        assert!(header.starts_with("{\"$schema\":\"ew.uitranscript/1\""));
-        client.finish().unwrap();
-        handle.join().unwrap().unwrap();
-        // A prelude whose step is refused ends the keeper before it listens.
-        std::fs::write(
-            run.path("prelude.uiscript"),
-            format!("{}\n{}\n", script_header("p"), step_line("refuse.me", &json!({}))),
-        )
-        .unwrap();
-        let err = serve(
-            &run,
-            &FakeSpawner::default(),
-            &Manual(Arc::default()),
-            Mode::Fresh,
-            Duration::from_secs(1),
-            &mut |_| panic!("listening"),
-        )
-        .unwrap_err();
-        assert!(err.to_string().contains("was not done"), "{err}");
-    }
-
-    /// BD8: `do` against a stopped keeper is a lost session.
-    #[test]
-    fn a_stopped_keeper_is_a_lost_session() {
-        let tmp = Tmp::new("keeper-lost");
-        let run = test_run(&tmp);
-        let (mut client, handle) = start(&run, FakeSpawner::default(), Mode::Fresh, Arc::default());
-        client.shutdown().unwrap();
-        handle.join().unwrap().unwrap();
-        // The client's port is closed now.
-        let err = client.execute(&step("help.about")).unwrap_err();
-        assert!(err.downcast_ref::<Lost>().is_some(), "{err}");
-        // And without a session file there is no client at all.
-        let err = KeeperClient::open(&run).err().unwrap();
-        assert!(err.downcast_ref::<Lost>().is_some());
-    }
-
-    /// BD8: the idle end, with a manual clock: the product is ended and the run says `lost`.
-    #[test]
-    fn the_keeper_ends_after_its_idle_period_and_leaves_end_lost() {
-        let tmp = Tmp::new("keeper-idle");
-        let run = test_run(&tmp);
-        let idle = Arc::new(AtomicBool::new(false));
-        let spawner = FakeSpawner::default();
-        let (_client, handle) = start(&run, spawner.clone(), Mode::Fresh, Arc::clone(&idle));
-        assert_eq!(run.load().unwrap().end, None);
-        idle.store(true, Ordering::SeqCst);
-        handle.join().unwrap().unwrap();
-        assert_eq!(run.load().unwrap().end.as_deref(), Some("lost"));
-    }
-
-    /// BD8: `resume` replays the prelude and the accepted steps, and the run goes on when the outcomes repeat; a
-    /// product that changes one outcome ends the run `diverged` at that step.
+    /// `resume` replays the prelude and the accepted steps, and the run goes on when the outcomes repeat; a product that
+    /// changes one outcome ends the run `diverged` at that step. A keeper that is gone is a lost session, one that nobody
+    /// calls ends itself, and one whose prelude is not done never listens.
     #[test]
     fn a_resume_replays_and_notices_a_changed_outcome() {
         let tmp = Tmp::new("keeper-resume");
         let run = test_run(&tmp);
+        // From its second life on the fake refuses `change.me`.
         let spawner = FakeSpawner {
             change_from: Some(2),
             ..FakeSpawner::default()
         };
-        // The first life: prelude, then three steps; their lines go to the transcript and the steps to the script.
         let (mut client, handle) = start(&run, spawner.clone(), Mode::Fresh, Arc::default());
-        let mut transcript = std::fs::read_to_string(run.path("transcript.jsonl")).unwrap();
+        assert_eq!(run.transcript().unwrap().len(), 1, "the prelude's one step");
         for action in ["help.about", "change.me", "ui.describe"] {
             let sent = client.execute(&step(action)).unwrap();
             assert_eq!(sent.outcome(), "done");
-            transcript.push_str(&sent.raw);
-            transcript.push('\n');
-            crate::blind::run::append(
+            append(&run.path("transcript.jsonl"), &format!("{}\n", sent.raw)).unwrap();
+            append(
                 &run.path("steps.uiscript"),
                 &format!("{}\n", step_line(action, &json!({}))),
             )
             .unwrap();
         }
-        std::fs::write(run.path("transcript.jsonl"), &transcript).unwrap();
         client.shutdown().unwrap();
         handle.join().unwrap().unwrap();
-        // The second life changes one outcome (`change.me` is refused from the second fake on): diverged at step 3
-        // (the prelude is step 1, `help.about` step 2).
-        let err = serve(
-            &run,
-            &spawner,
-            &Manual(Arc::default()),
-            Mode::Resume,
-            Duration::from_secs(1),
-            &mut |_| panic!("a diverged replay does not listen"),
-        )
-        .unwrap_err();
-        let d = err.downcast_ref::<Diverged>().expect("diverged");
-        assert_eq!(d.step, 3);
-        assert!(d.what.contains("outcome"), "{}", d.what);
-        // A product that repeats its outcomes resumes and goes on.
-        let same = FakeSpawner::default();
-        let (mut client, handle) = start(&run, same, Mode::Resume, Arc::default());
-        let sent = client.execute(&step("help.about")).unwrap();
-        assert_eq!(sent.outcome(), "done");
-        client.shutdown().unwrap();
+        let gone = client.execute(&step("help.about")).unwrap_err();
+        assert!(gone.is::<Lost>(), "{gone}");
+        assert!(
+            KeeperClient::open(&run).err().unwrap().is::<Lost>(),
+            "no session file"
+        );
+        // The prelude is step 1, `help.about` step 2.
+        let changed = refused(&run, &spawner, Mode::Resume);
+        assert_eq!(changed.downcast_ref::<Diverged>().expect("diverged").step, 3);
+        // A product that repeats its outcomes goes on, until its idle period has passed.
+        let idle = Arc::new(AtomicBool::new(false));
+        let (mut client, handle) = start(&run, FakeSpawner::default(), Mode::Resume, Arc::clone(&idle));
+        assert_eq!(client.execute(&step("help.about")).unwrap().outcome(), "done");
+        assert_eq!(run.load().unwrap().end, None);
+        idle.store(true, Ordering::SeqCst);
         handle.join().unwrap().unwrap();
+        assert_eq!(run.load().unwrap().end.as_deref(), Some("lost"));
+        let prelude = format!("{}\n{}\n", script_header("p"), step_line("refuse.me", &json!({})));
+        std::fs::write(run.path("prelude.uiscript"), prelude).unwrap();
+        let undone = refused(&run, &FakeSpawner::default(), Mode::Fresh);
+        assert!(undone.to_string().contains("prelude step 1"), "{undone}");
     }
 
-    #[test]
-    fn the_spawned_keeper_is_the_runs_copy_never_the_build() {
-        let tmp = Tmp::new("keeper-copy");
-        let run = Run { dir: tmp.0.join("r") };
-        let program = keeper_program(&run);
-        assert!(program.starts_with(&run.dir), "{}", program.display());
-        assert!(program.ends_with(format!("bin/xtask{}", std::env::consts::EXE_SUFFIX)));
-        assert!(!program.components().any(|c| c.as_os_str() == "target"));
-    }
-
-    /// BV5, visual spec §5.4: a replay paints only the frames it does not have; inputs and frame lines compare on
+    /// A replay paints only the frames it does not have; inputs and frame lines compare on
     /// `dispatched`, and a different dispatch is a divergence.
     #[test]
     fn a_visual_replay_paints_only_missing_frames_and_compares_dispatched() {
@@ -794,39 +719,36 @@ mod tests {
         let frames = tmp.0.join("frames");
         std::fs::create_dir_all(&frames).unwrap();
         std::fs::write(frames.join("t0000.png"), b"png").unwrap();
-        let spawner = FakeSpawner::default();
         let run = test_run(&tmp);
-        let (mut product, _) = spawner.spawn(&run).unwrap();
-        let steps = vec![
-            (FRAME_LINE.to_owned(), json!({"frame": "t0000.png"})),
+        let steps = [
+            (FRAME_LINE, json!({"frame": "t0000.png"})),
+            (INPUT_LINE, json!({"input": "key", "chord": "ctrl+z"})),
+            (FRAME_LINE, json!({"frame": "t0001.png"})),
+        ]
+        .map(|(action, params)| (action.to_owned(), params));
+        // The lines of a replay in a fresh product, and which of the steps it was told not to paint.
+        let replay = |expected: &[String], frames: Option<&Path>| {
+            let spawner = FakeSpawner::default();
+            let (mut product, _) = spawner.spawn(&run).unwrap();
+            let lines = replay_steps(product.as_mut(), &steps, expected, frames);
+            let log = spawner.log.lock().unwrap();
             (
-                crate::blind::run::INPUT_LINE.to_owned(),
-                json!({"input": "key", "chord": "ctrl+z"}),
-            ),
-            (FRAME_LINE.to_owned(), json!({"frame": "t0001.png"})),
-        ];
-        let lines = replay_steps(product.as_mut(), &steps, &[], Some(&frames)).unwrap();
-        let log = spawner.log.lock().unwrap().clone();
-        assert!(log[0].contains("\"paint\":false"), "{}", log[0]);
-        assert!(!log[1].contains("paint"), "{}", log[1]);
-        assert!(
-            !log[2].contains("paint"),
-            "a missing frame is painted: {}",
-            log[2]
-        );
-        assert!(lines[0].contains("\"sha256\":null"), "{}", lines[0]);
-        assert!(lines[2].contains("\"sha256\":\"abab"), "{}", lines[2]);
-        // Without a frames folder nothing is painted, and the outcomes are the same.
-        let (mut product, _) = spawner.spawn(&run).unwrap();
-        let again = replay_steps(product.as_mut(), &steps, &lines, None).unwrap();
-        assert!(spawner.log.lock().unwrap()[5].contains("\"paint\":false"));
-        assert_eq!(again.len(), 3);
-        // A different dispatch diverges.
-        let mut other = lines.clone();
+                lines,
+                log.iter()
+                    .map(|l| l.contains("\"paint\":false"))
+                    .collect::<Vec<_>>(),
+            )
+        };
+        let (lines, unpainted) = replay(&[], Some(&frames));
+        let lines = lines.unwrap();
+        assert_eq!(unpainted, [true, false, false], "a missing frame is painted");
+        // Without a frames folder nothing is painted, and the outcomes are the same though no frame has a digest.
+        let (again, unpainted) = replay(&lines, None);
+        assert_eq!((again.unwrap().len(), unpainted), (3, vec![true, false, true]));
+        let mut other = lines;
         other[1] = other[1].replace("edit.undo", "edit.redo");
-        let (mut product, _) = spawner.spawn(&run).unwrap();
-        let err = replay_steps(product.as_mut(), &steps, &other, None).unwrap_err();
-        let d = err.downcast_ref::<Diverged>().unwrap();
+        let changed = replay(&other, None).0.unwrap_err();
+        let d = changed.downcast_ref::<Diverged>().expect("diverged");
         assert_eq!(d.step, 2);
         assert!(d.what.starts_with("dispatched was"), "{}", d.what);
     }

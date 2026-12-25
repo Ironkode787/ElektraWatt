@@ -743,54 +743,19 @@ pub fn report(run: &Run, which: &str) -> Result<String> {
 
 #[cfg(test)]
 pub mod tests {
+    use serde_json::json;
+
     use super::*;
     use crate::blind::filter::test_reference;
-    use crate::blind::run::turns_header;
+    use crate::blind::run::{Senses, script_header, turns_header};
     use crate::blind::session::{Product, Spawner};
     use crate::blind::testkit::new_run_json;
     use ew_testdir::Tmp;
-
-    /// G-PP triage row 10: a refusal prints its sentence beside its key; a pending card prints its summary on a line
-    /// of its own; a line without the new members prints as before.
-    #[test]
-    fn a_step_prints_the_refusal_sentence_and_the_pending_card() {
-        let refused = Sent::parse(
-            r#"{"step":2,"action":"bridge.place","outcome":"refused","reason":"reason-bridge-selection","reason_text":"Select two terminals of one strip.","message":null,"pending":null,"state":{}}"#.to_owned(),
-        )
-        .unwrap();
-        assert_eq!(
-            step_text(2, &refused),
-            "2 bridge.place refused reason-bridge-selection: Select two terminals of one strip."
-        );
-        let pending = Sent::parse(
-            r#"{"step":3,"action":"props.set","outcome":"done","reason":null,"reason_text":null,"message":null,"pending":"4 devices · 4 changes · 4 tags, 0 cross-reference texts","state":{}}"#.to_owned(),
-        )
-        .unwrap();
-        assert_eq!(
-            step_text(3, &pending),
-            "3 props.set done\n  preview: 4 devices · 4 changes · 4 tags, 0 cross-reference texts; Apply or Cancel"
-        );
-        let old = Sent::parse(
-            r#"{"step":1,"action":"edit.redo","outcome":"refused","reason":"reason-nothing-to-redo","message":null,"state":{}}"#.to_owned(),
-        )
-        .unwrap();
-        assert_eq!(step_text(1, &old), "1 edit.redo refused reason-nothing-to-redo");
-    }
 
     /// A backend straight on a fake product.
     pub struct Direct {
         product: Box<dyn Product>,
         pub sent: Vec<String>,
-    }
-
-    impl Direct {
-        pub fn new(spawner: &dyn Spawner, run: &Run) -> Direct {
-            let (product, _) = spawner.spawn(run).unwrap();
-            Direct {
-                product,
-                sent: Vec::new(),
-            }
-        }
     }
 
     impl Backend for Direct {
@@ -819,27 +784,41 @@ pub mod tests {
             dir: tmp.0.join("run"),
         };
         std::fs::create_dir_all(run.path(".harness")).unwrap();
-        std::fs::write(run.path("turns.jsonl"), format!("{}\n", turns_header())).unwrap();
-        std::fs::write(run.path("steps.uiscript"), "").unwrap();
-        std::fs::write(
-            run.path("prelude.uiscript"),
-            format!("{}\n", crate::blind::run::script_header("p")),
-        )
-        .unwrap();
-        std::fs::write(
-            run.path("transcript.jsonl"),
-            "{\"$schema\":\"ew.uitranscript/1\",\"version\":\"0\"}\n",
-        )
-        .unwrap();
+        for (file, text) in [
+            ("turns.jsonl", turns_header()),
+            ("steps.uiscript", String::new()),
+            ("prelude.uiscript", script_header("p")),
+            (
+                "transcript.jsonl",
+                "{\"$schema\":\"ew.uitranscript/1\",\"version\":\"0\"}".to_owned(),
+            ),
+        ] {
+            std::fs::write(run.path(file), format!("{text}\n")).unwrap();
+        }
         run.save(&new_run_json("r1", kind)).unwrap();
         let spawner = crate::blind::session::fake::FakeSpawner::default();
-        let backend = Direct::new(&spawner, &run);
+        let (product, _) = spawner.spawn(&run).unwrap();
         Fixture {
             tmp,
             run,
-            backend,
+            backend: Direct {
+                product,
+                sent: Vec::new(),
+            },
             reference: test_reference(),
         }
+    }
+
+    /// A free run that sees the window's frames.
+    pub fn visual_fixture() -> Fixture {
+        let f = fixture(Kind::Free);
+        f.run
+            .update(|j| {
+                j.senses = Some("visual".to_owned());
+                j.caps = Kind::Free.caps_for(Senses::Visual);
+            })
+            .unwrap();
+        f
     }
 
     pub fn s(action: &str, params: Value) -> StepIn {
@@ -856,552 +835,338 @@ pub mod tests {
         pub fn note(&self, text: &str) -> String {
             note(&self.run, text).unwrap()
         }
-    }
-
-    /// BV10: `report connections`, `pages` and `pdf` serve a check run (the copies of the drafter's exports, and the
-    /// path of the drafter's own PDF) and are refused to any other run.
-    #[test]
-    fn the_checkers_reports_serve_a_check_run_only() {
-        let f = fixture(Kind::Free);
-        for which in ["connections", "pages", "pdf"] {
-            assert_eq!(
-                report(&f.run, which).unwrap(),
-                "harness: report connections, pages and pdf are the checker's\n"
-            );
+        /// A whole turn: one step and its note.
+        fn turn(&mut self, step: StepIn, scores: &str) -> String {
+            self.run_do(&[step]);
+            self.note(scores)
         }
-        assert_eq!(
-            report(&f.run, "inputs").unwrap(),
-            "harness: report check, bom, score, connections, pages or pdf, not `inputs`\n"
-        );
-
-        let c = fixture(Kind::Check);
-        // The drafter's run beside the check run, with its PDF.
-        let drafter = Run {
-            dir: c.tmp.0.join("d1"),
-        };
-        std::fs::create_dir_all(drafter.path("out")).unwrap();
-        drafter.save(&new_run_json("d1", Kind::Free)).unwrap();
-        c.run.update(|j| j.of = Some("d1".to_owned())).unwrap();
-        assert_eq!(
-            report(&c.run, "pdf").unwrap(),
-            "harness: the drafter's out/project-t1.pdf does not exist\n"
-        );
-        std::fs::write(drafter.path("out/project-t1.pdf"), b"%PDF-1.7").unwrap();
-        assert_eq!(
-            report(&c.run, "pdf").unwrap(),
-            format!("{}\n", drafter.path("out/project-t1.pdf").display())
-        );
-        assert_eq!(
-            report(&c.run, "connections").unwrap(),
-            "harness: reports/connections.txt does not exist yet\n"
-        );
-        std::fs::create_dir_all(c.run.path("reports")).unwrap();
-        std::fs::write(c.run.path("reports/connections.txt"), "== wires ==\nseq\n").unwrap();
-        std::fs::write(c.run.path("reports/pages.txt"), "== page.describe 101 ==\n").unwrap();
-        assert_eq!(report(&c.run, "connections").unwrap(), "== wires ==\nseq\n");
-        assert_eq!(report(&c.run, "pages").unwrap(), "== page.describe 101 ==\n");
+        fn look(&mut self, opts: &LookOpts) -> String {
+            look(&self.run, &mut self.backend, opts).unwrap()
+        }
+        fn end(&self) -> Option<String> {
+            self.run.load().unwrap().end
+        }
     }
 
-    /// The agent's steps are numbered from 1 over its `do` calls; a look's step before them does not count.
-    #[test]
-    fn do_steps_are_numbered_from_one_after_a_look() {
-        let mut f = fixture(Kind::Free);
-        look(&f.run, &mut f.backend, &LookOpts::default()).unwrap();
-        assert_eq!(f.run.steps().unwrap().len(), 1, "the look sent a step");
-        let out = f.run_do(&[s("help.about", serde_json::json!({}))]);
-        assert!(out.starts_with("1 help.about done"), "{out}");
-        f.note("patience 6 flow 6 ok");
-        look(&f.run, &mut f.backend, &LookOpts::default()).unwrap();
-        let out = f.run_do(&[
-            s("help.about", serde_json::json!({})),
-            s("help.about", serde_json::json!({})),
-        ]);
-        assert!(out.starts_with("2 help.about done"), "{out}");
-        assert!(out.contains("\n3 help.about done"), "{out}");
+    /// A hand-back with `headings`.
+    pub fn handback_text(headings: &[&str]) -> String {
+        headings.iter().map(|h| format!("## {h}\nx\n")).collect()
     }
 
+    /// A step that does nothing worth a word.
+    fn about() -> StepIn {
+        s("help.about", json!({}))
+    }
+
+    /// A turn is a `do` and its note: no second `do` before the note, no note without a turn, and a note has its two
+    /// scores first. The agent's steps are numbered over its turns; a look's own step does not count.
     #[test]
     fn a_turn_needs_its_note_before_the_next_do() {
         let mut f = fixture(Kind::Free);
-        let out = f.run_do(&[s("help.about", serde_json::json!({}))]);
+        assert!(
+            f.note("patience 9 flow 8 x")
+                .starts_with("harness: no turn waits")
+        );
+        f.look(&LookOpts::default());
+        let out = f.run_do(&[about()]);
         assert!(out.starts_with("1 help.about done"), "{out}");
-        assert_eq!(
-            f.run_do(&[s("help.about", serde_json::json!({}))]),
-            "harness: note required for turn 1\n"
+        assert!(
+            f.run_do(&[about()])
+                .starts_with("harness: note required for turn 1")
         );
-        // Nothing was sent by the refused call.
-        assert_eq!(f.backend.sent, ["help.about"]);
-        assert_eq!(f.note("patience 9 flow 8 it opened the dialog"), "noted turn 1\n");
-        let out = f.run_do(&[s("ui.dismiss", serde_json::json!({}))]);
-        assert!(out.starts_with("2 ui.dismiss done"), "{out}");
-        let drafter = std::fs::read_to_string(f.run.path("drafter.md")).unwrap();
-        assert_eq!(drafter, "## Turn 1\npatience 9 flow 8\nit opened the dialog\n\n");
-        let rj = f.run.load().unwrap();
-        assert_eq!((rj.counts.turns, rj.counts.steps), (2, 2));
-        // The steps and their transcript lines are in the run folder.
-        assert_eq!(f.run.steps().unwrap().len(), 2);
-        assert_eq!(f.run.transcript().unwrap().len(), 2);
-    }
-
-    #[test]
-    fn a_note_has_a_fixed_form() {
-        let mut f = fixture(Kind::Free);
         assert_eq!(
-            f.note("patience 9 flow 8 x"),
-            "harness: no turn waits for a note\n"
+            f.backend.sent,
+            ["ui.describe", "help.about"],
+            "the refused call sent nothing"
         );
-        f.run_do(&[s("help.about", serde_json::json!({}))]);
         for bad in [
             "flow 3 patience 4 x",
             "patience 11 flow 3 x",
             "patience nine flow 3",
             "patience 5",
-            "hello",
             "patience -1 flow 3",
+            &format!("patience 5 flow 5 {}", "x".repeat(NOTE_MAX + 1)),
         ] {
-            assert!(f.note(bad).starts_with("harness: a note starts with"), "{bad}");
+            assert!(f.note(bad).starts_with("harness: a note "), "{bad}");
         }
-        let long = format!("patience 5 flow 5 {}", "x".repeat(NOTE_MAX + 1));
-        assert!(f.note(&long).contains("at most 1200 characters"));
-        let ok = format!("patience 0 flow 10 {}", "y".repeat(NOTE_MAX));
-        assert_eq!(f.note(&ok), "noted turn 1\n");
+        f.note("patience 9 flow 8 it opened the dialog");
+        let out = f.run_do(&[s("ui.dismiss", json!({}))]);
+        assert!(out.starts_with("2 ui.dismiss done"), "{out}");
         assert_eq!(
-            f.note("patience 5 flow 5 again"),
-            "harness: no turn waits for a note\n"
+            std::fs::read_to_string(f.run.path("drafter.md")).unwrap(),
+            "## Turn 1\npatience 9 flow 8\nit opened the dialog\n\n"
         );
+        let counts = f.run.load().unwrap().counts;
+        assert_eq!((counts.turns, counts.steps, counts.looks), (2, 2, 1));
+        assert_eq!(f.run.steps().unwrap().len(), 3);
+        assert_eq!(f.run.transcript().unwrap().len(), 3);
     }
 
-    /// BD7: the harness stops at the first step that is not done and reports the rest `skipped`.
+    /// A batch stops at the first step that the product or the harness refuses: a step the harness refuses is not sent,
+    /// and the steps after either are `skipped`. A step done prints what it changed, a refused one the product's
+    /// sentence, an open preview its card.
     #[test]
     fn a_batch_stops_at_the_first_step_that_is_not_done() {
+        #[rustfmt::skip]
+        let rows = [
+            ("edit.redo", "2 edit.redo refused reason-nothing-to-redo", 2, (2, 1, 0)),
+            ("command.run", "harness: command.run is not available", 1, (1, 0, 1)),
+        ];
+        for (second, said, sent, counted) in rows {
+            let mut f = fixture(Kind::Free);
+            let out = f.run_do(&[about(), s(second, json!({})), s("ui.dismiss", json!({})), about()]);
+            let lines: Vec<&str> = out.lines().filter(|l| !l.starts_with("  ")).collect();
+            assert_eq!(lines.len(), 4, "{out}");
+            assert!(
+                lines[0] == "1 help.about done" && lines[1].starts_with(said),
+                "{out}"
+            );
+            assert_eq!(lines[2..], ["3 ui.dismiss skipped", "4 help.about skipped"]);
+            assert_eq!(f.backend.sent.len(), sent, "{second}");
+            assert_eq!(f.run.steps().unwrap().len(), sent, "{second}");
+            let counts = f.run.load().unwrap().counts;
+            assert_eq!(
+                (counts.steps, counts.refused, counts.refusals),
+                counted,
+                "{second}"
+            );
+            let turn = f.run.turns().unwrap().remove(0);
+            assert_eq!(turn.first_not_done.is_some(), sent == 2, "{second}");
+            assert_eq!(turn.refusal.is_some(), sent == 1, "{second}");
+        }
         let mut f = fixture(Kind::Free);
-        let out = f.run_do(&[
-            s("help.about", serde_json::json!({})),
-            s("edit.redo", serde_json::json!({})),
-            s("ui.dismiss", serde_json::json!({})),
-            s("edit.undo", serde_json::json!({})),
-        ]);
-        let lines: Vec<&str> = out.lines().filter(|l| !l.starts_with("  ")).collect();
-        assert_eq!(
-            lines,
-            [
-                "1 help.about done",
-                "2 edit.redo refused reason-nothing-to-redo",
-                "3 ui.dismiss skipped",
-                "4 edit.undo skipped"
-            ],
-            "{out}"
-        );
-        assert_eq!(f.backend.sent, ["help.about", "edit.redo"]);
-        assert_eq!(f.run.steps().unwrap().len(), 2);
-        let rj = f.run.load().unwrap();
-        assert_eq!((rj.counts.steps, rj.counts.refused), (2, 1));
-        let t = f.run.turns().unwrap();
-        assert_eq!(t[0].steps, Some([1, 2]));
-        assert_eq!(t[0].first_not_done.as_ref().unwrap().action, "edit.redo");
+        let out = f.run_do(&[about(), s("edit.undo", json!({}))]);
+        let (_, changed) = out.split_once("2 edit.undo done\n").unwrap();
+        assert_eq!(changed, "  canvas.zoom: 102\n  dirty: true\n");
+        for (line, text) in [
+            (
+                r#"{"action":"bridge.place","outcome":"refused","reason":"reason-x","reason_text":"Select two."}"#,
+                "1 bridge.place refused reason-x: Select two.",
+            ),
+            (
+                r#"{"action":"props.set","outcome":"done","reason":null,"pending":"4 devices"}"#,
+                "1 props.set done\n  preview: 4 devices; Apply or Cancel",
+            ),
+        ] {
+            assert_eq!(step_text(1, &Sent::parse(line.to_owned()).unwrap()), text);
+        }
     }
 
-    /// BD6: a step the filter refuses is not sent; the turn ends there.
-    #[test]
-    fn a_harness_refusal_is_not_sent_and_counts() {
-        let mut f = fixture(Kind::Free);
-        let out = f.run_do(&[
-            s("help.about", serde_json::json!({})),
-            s("command.run", serde_json::json!({"cmd": "x"})),
-            s("ui.dismiss", serde_json::json!({})),
-        ]);
-        assert!(
-            out.contains("harness: command.run is not available to the drafter"),
-            "{out}"
-        );
-        assert!(out.contains("3 ui.dismiss skipped"), "{out}");
-        assert_eq!(f.backend.sent, ["help.about"]);
-        let rj = f.run.load().unwrap();
-        assert_eq!((rj.counts.refusals, rj.counts.turns, rj.counts.steps), (1, 1, 1));
-        assert_eq!(
-            f.run.turns().unwrap()[0].refusal.as_deref(),
-            Some("harness: command.run is not available to the drafter")
-        );
-    }
-
-    /// BD7: a step that fails twice in a row, the same way, is broken; the exact step is refused afterwards.
+    /// A step that fails the same way in two turns running, on the same selection, is broken and refused from then on.
+    /// Another turn between them, other parameters or another selection make it another step.
     #[test]
     fn the_same_failure_twice_in_a_row_marks_the_step_broken() {
+        let fail = |dir: &str| s("file.open", json!({ "dir": dir }));
+        let fine = "patience 6 flow 6 x";
+        for (case, between, broken) in [
+            ("nothing between", None, 1),
+            ("another turn between", Some(vec![about()]), 0),
+            ("another failure between", Some(vec![fail("other")]), 0),
+        ] {
+            let mut f = fixture(Kind::Free);
+            f.turn(fail("missing"), fine);
+            if let Some(steps) = between {
+                f.run_do(&steps);
+                f.note(fine);
+            }
+            f.turn(fail("missing"), fine);
+            assert_eq!(f.run.load().unwrap().counts.broken, broken, "{case}");
+            let log = std::fs::read_to_string(f.run.path("drafter.md")).unwrap();
+            assert_eq!(log.contains("broken: file.open"), broken == 1, "{case}: {log}");
+            let again = f.run_do(&[fail("missing")]);
+            assert_eq!(
+                again.starts_with("harness: marked broken"),
+                broken == 1,
+                "{case}: {again}"
+            );
+        }
         let mut f = fixture(Kind::Free);
-        let fail = || s("file.open", serde_json::json!({"dir": "missing"}));
-        let out = f.run_do(&[fail()]);
-        assert!(out.contains("1 file.open failed \"It failed.\""), "{out}");
-        f.note("patience 6 flow 6 hm");
-        // A different step in between does not count: the failure must repeat in consecutive turns.
-        f.run_do(&[fail()]);
-        let drafter = std::fs::read_to_string(f.run.path("drafter.md")).unwrap();
-        assert!(
-            drafter.ends_with("broken: file.open {\"dir\":\"missing\"} failed It failed.\n\n"),
-            "{drafter}"
-        );
-        assert_eq!(f.run.load().unwrap().counts.broken, 1);
-        f.note("patience 5 flow 5 again");
-        assert_eq!(f.run_do(&[fail()]), "harness: marked broken, move on\n");
-        f.note("patience 5 flow 5 ok");
-        // The same action with other parameters stays allowed; so does anything else.
-        let out = f.run_do(&[s("file.open", serde_json::json!({"dir": "other"}))]);
-        assert!(out.contains("file.open failed"), "{out}");
-        f.note("patience 5 flow 5 other");
-        // The same failing step on a changed selection is another step; on the same selection it repeats.
-        let mut h = fixture(Kind::Free);
-        h.run_do(&[fail()]);
-        h.note("patience 5 flow 5 a");
-        let select = s("select.set", serde_json::json!({"refs": ["-X1"]}));
-        let out = h.run_do(&[select, fail()]);
-        assert!(out.contains("file.open failed"), "{out}");
-        assert_eq!(h.run.load().unwrap().counts.broken, 0);
-        let turns = h.run.turns().unwrap();
-        let nd = turns.last().unwrap().first_not_done.clone().unwrap();
-        assert_eq!(nd.selection.as_ref().map(String::len), Some(12));
-        h.note("patience 5 flow 5 b");
-        h.run_do(&[fail()]);
-        assert_eq!(h.run.load().unwrap().counts.broken, 1);
-        let drafter = std::fs::read_to_string(h.run.path("drafter.md")).unwrap();
-        assert!(drafter.contains("broken: file.open"), "{drafter}");
-        // A failure that is not repeated in the next turn is not broken.
-        let mut g = fixture(Kind::Free);
-        g.run_do(&[fail()]);
-        g.note("patience 5 flow 5 a");
-        g.run_do(&[s("help.about", serde_json::json!({}))]);
-        g.note("patience 5 flow 5 b");
-        g.run_do(&[fail()]);
-        assert_eq!(g.run.load().unwrap().counts.broken, 0);
+        f.turn(fail("missing"), fine);
+        f.run_do(&[s("select.set", json!({"refs": ["-X1"]})), fail("missing")]);
+        f.note(fine);
+        assert_eq!(f.run.load().unwrap().counts.broken, 0, "the selection changed");
+        f.turn(fail("missing"), fine);
+        assert_eq!(f.run.load().unwrap().counts.broken, 1, "the selection stayed");
     }
 
-    /// BD7: three notes in a row with patience 2 or less, or five with flow 2 or less, end the run.
+    /// Three notes in a row with patience 2 or less, or five with flow 2 or less, end the run; the hand-back is still
+    /// taken and the first cause stays.
     #[test]
     fn the_quit_rules_end_the_run_at_the_third_and_the_fifth_low_note() {
-        let mut f = fixture(Kind::Free);
-        for turn in 1..=3 {
-            f.run_do(&[s("help.about", serde_json::json!({}))]);
-            let out = f.note("patience 2 flow 9 slow");
-            assert_eq!(out.contains("the run ends here"), turn == 3, "{turn}: {out}");
+        #[rustfmt::skip]
+        let rows = [
+            ("patience", &["patience 2 flow 9 x"; 3][..], true),
+            ("flow", &["patience 9 flow 1 x"; 5], true),
+            ("two low notes", &["patience 0 flow 9 x"; 2], false),
+            ("four low flows", &["patience 9 flow 0 x"; 4], false),
+            (
+                "a good note between",
+                &["patience 1 flow 9 x", "patience 2 flow 9 x", "patience 8 flow 9 x", "patience 1 flow 9 x"],
+                false,
+            ),
+        ];
+        for (case, notes, ends) in rows {
+            let mut f = fixture(Kind::Free);
+            for (i, text) in notes.iter().enumerate() {
+                let said = f.turn(about(), text);
+                let last = i + 1 == notes.len();
+                assert_eq!(said.contains("the run ends here"), ends && last, "{case}: {said}");
+            }
+            assert_eq!(f.end().as_deref(), ends.then_some("quit"), "{case}");
+            if ends {
+                assert!(
+                    f.run_do(&[about()]).starts_with("harness: the run has ended"),
+                    "{case}"
+                );
+                handback(&f.run, &handback_text(&HANDBACK_HEADINGS)).unwrap();
+                assert!(f.run.load().unwrap().handed_back, "{case}");
+                assert_eq!(f.end().as_deref(), Some("quit"), "{case}");
+            }
         }
-        assert_eq!(f.run.load().unwrap().end.as_deref(), Some("quit"));
-        assert_eq!(
-            f.run_do(&[s("help.about", serde_json::json!({}))]),
-            "harness: the run has ended (quit)\n"
-        );
-        // The hand-back is still accepted.
-        let hb = HANDBACK_HEADINGS
-            .iter()
-            .map(|h| format!("## {h}\nx"))
-            .collect::<Vec<_>>()
-            .join("\n");
-        assert_eq!(
-            handback(&f.run, &hb).unwrap(),
-            "hand-back filed; the run is over\n"
-        );
-        let rj = f.run.load().unwrap();
-        assert_eq!(rj.end.as_deref(), Some("quit"), "the first cause stays");
-        assert!(rj.handed_back);
-
-        // Two low notes, a good one, two more: no quit (the rule is about consecutive notes).
-        let mut g = fixture(Kind::Free);
-        for p in [1, 2, 8, 1, 2] {
-            g.run_do(&[s("help.about", serde_json::json!({}))]);
-            g.note(&format!("patience {p} flow 9 x"));
-        }
-        assert_eq!(g.run.load().unwrap().end, None);
-        // Five low flows end the run at the fifth.
-        let mut h = fixture(Kind::Free);
-        for turn in 1..=5 {
-            h.run_do(&[s("help.about", serde_json::json!({}))]);
-            let out = h.note("patience 9 flow 1 x");
-            assert_eq!(out.contains("the run ends here"), turn == 5, "{turn}");
-        }
-        assert_eq!(h.run.load().unwrap().end.as_deref(), Some("quit"));
     }
 
-    /// BD7: each cap ends the run, counted, never timed.
+    /// A counter that reaches its cap ends the run, and a batch is cut at the cap of the steps. A session that is gone
+    /// ends it `lost`, without a turn that would want a note.
     #[test]
     fn each_cap_ends_the_run() {
-        // Turns: the third turn ends the run; its note is still taken.
-        let mut f = fixture(Kind::Free);
-        f.run.update(|j| j.caps.turns = 3).unwrap();
-        for _ in 0..3 {
-            f.run_do(&[s("help.about", serde_json::json!({}))]);
-            f.note("patience 9 flow 9 x");
-        }
-        assert_eq!(f.run.load().unwrap().end.as_deref(), Some("cap"));
-        // Steps: a batch is cut at the cap and the run ends.
-        let mut g = fixture(Kind::Free);
-        g.run.update(|j| j.caps.steps = 2).unwrap();
-        let out = g.run_do(&[
-            s("help.about", serde_json::json!({})),
-            s("ui.dismiss", serde_json::json!({})),
-            s("help.about", serde_json::json!({})),
-        ]);
+        let fine = "patience 9 flow 9 x";
+        let mut turns = fixture(Kind::Free);
+        turns.run.update(|j| j.caps.turns = 2).unwrap();
+        turns.turn(about(), fine);
+        assert_eq!(turns.end(), None);
+        assert!(
+            turns.turn(about(), fine).starts_with("noted"),
+            "the last turn's note is taken"
+        );
+
+        let mut steps = fixture(Kind::Free);
+        steps.run.update(|j| j.caps.steps = 2).unwrap();
+        let out = steps.run_do(&[about(), about(), about()]);
         assert!(out.contains("3 help.about skipped"), "{out}");
-        assert_eq!(g.run.load().unwrap().end.as_deref(), Some("cap"));
-        assert_eq!(g.run.load().unwrap().counts.steps, 2);
-        // Harness refusals: the run ends when they reach the cap.
-        let mut h = fixture(Kind::Free);
-        h.run.update(|j| j.caps.refusals = 2).unwrap();
+        assert_eq!(steps.backend.sent.len(), 2);
+
+        let mut refusals = fixture(Kind::Free);
+        refusals.run.update(|j| j.caps.refusals = 2).unwrap();
         for _ in 0..2 {
-            h.run_do(&[s("no.such.action", serde_json::json!({}))]);
-            h.note("patience 9 flow 9 x");
+            assert_eq!(refusals.end(), None);
+            refusals.turn(s("no.such.action", json!({})), fine);
         }
-        assert_eq!(h.run.load().unwrap().end.as_deref(), Some("cap"));
-        // The caps of the kinds are the specification's.
-        assert_eq!(Kind::Free.caps().steps, 800);
-        assert_eq!(Kind::Check.caps().looks, 600);
-    }
 
-    /// BD7: at most three looks between two `do` calls; `look --page` is not the `page` section.
-    #[test]
-    fn looks_are_free_within_a_cap_and_page_is_a_flag() {
-        let mut f = fixture(Kind::Free);
-        for _ in 0..3 {
-            let out = look(&f.run, &mut f.backend, &LookOpts::default()).unwrap();
-            assert!(out.contains("title: Fake"), "{out}");
-            assert!(!out.contains("menu File"), "the menus are left out: {out}");
+        let mut looks = fixture(Kind::Free);
+        looks.run.update(|j| j.caps.looks = 2).unwrap();
+        for _ in 0..2 {
+            assert_eq!(looks.end(), None);
+            looks.look(&LookOpts::default());
         }
-        assert_eq!(
-            look(&f.run, &mut f.backend, &LookOpts::default()).unwrap(),
-            "harness: look cap per turn\n"
-        );
-        assert_eq!(f.run.load().unwrap().counts.looks, 3);
-        // A `do` opens a new turn and the looks count again; looks need no note.
-        f.run_do(&[s("help.about", serde_json::json!({}))]);
-        f.note("patience 9 flow 9 x");
-        let page = look(
-            &f.run,
-            &mut f.backend,
-            &LookOpts {
-                page: Some(Some("101".to_owned())),
-                ..LookOpts::default()
-            },
-        )
-        .unwrap();
-        assert!(page.starts_with("page \"101\" \"Title\" reps 1"), "{page}");
-        // The `page` section of the interface is a different thing.
-        let section = look(
-            &f.run,
-            &mut f.backend,
-            &LookOpts {
-                sections: vec!["page".to_owned()],
-                ..LookOpts::default()
-            },
-        )
-        .unwrap();
-        assert_eq!(section, "page \"101\"\n  label \"x\"\n");
-        // The harness's own steps are in the script and counted as looks, not as the agent's steps.
-        let rj = f.run.load().unwrap();
-        assert_eq!((rj.counts.looks, rj.counts.steps), (5, 1));
-        let menus = look(
-            &f.run,
-            &mut f.backend,
-            &LookOpts {
-                menus: true,
-                ..LookOpts::default()
-            },
-        )
-        .unwrap();
-        assert!(
-            menus.contains("menu File") && menus.contains("item \"New\""),
-            "{menus}"
-        );
-    }
-
-    #[test]
-    fn the_look_cap_of_the_run_ends_it() {
-        let mut f = fixture(Kind::Free);
-        f.run.update(|j| j.caps.looks = 2).unwrap();
-        look(&f.run, &mut f.backend, &LookOpts::default()).unwrap();
-        look(&f.run, &mut f.backend, &LookOpts::default()).unwrap();
-        assert_eq!(f.run.load().unwrap().end.as_deref(), Some("cap"));
-        assert_eq!(
-            look(&f.run, &mut f.backend, &LookOpts::default()).unwrap(),
-            "harness: the run has ended (cap)\n"
-        );
-    }
-
-    #[test]
-    fn look_diff_shows_only_what_changed_since_the_last_look() {
-        let a: Vec<String> = ["a", "b", "c", "d"].iter().map(|s| (*s).to_owned()).collect();
-        let b: Vec<String> = ["a", "c", "d", "e"].iter().map(|s| (*s).to_owned()).collect();
-        assert_eq!(line_diff(&a, &b), ["- b", "+ e"]);
-        assert!(line_diff(&a, &a).is_empty());
-        assert_eq!(line_diff(&[], &b).len(), 4);
-        let mut f = fixture(Kind::Free);
-        let diff = LookOpts {
-            diff: true,
-            sections: vec!["title:".to_owned(), "status".to_owned()],
-            ..LookOpts::default()
-        };
-        // The first look has nothing to compare with and shows the sections whole.
-        let first = look(&f.run, &mut f.backend, &diff).unwrap();
-        assert_eq!(first, "title: Fake\nstatus bar: ready\n");
-        // Nothing changed.
-        assert_eq!(
-            look(&f.run, &mut f.backend, &diff).unwrap(),
-            "(no change since the last look)\n"
-        );
-        // Sections are matched with or without their colon.
-        assert!(wanted("title:", "title") && wanted("title:", "title:") && !wanted("page", "title"));
-    }
-
-    #[test]
-    fn the_handback_has_seven_headings_in_order_and_is_accepted_once() {
-        let mut f = fixture(Kind::Free);
-        let all: Vec<String> = HANDBACK_HEADINGS
-            .iter()
-            .map(|h| format!("### {h}\ntext"))
-            .collect();
-        let missing = all[..6].join("\n");
-        assert!(
-            handback(&f.run, &missing)
-                .unwrap()
-                .contains("`7. Good` is missing")
-        );
-        let mut swapped = all.clone();
-        swapped.swap(2, 3);
-        assert!(
-            handback(&f.run, &swapped.join("\n"))
-                .unwrap()
-                .contains("out of order")
-        );
-        assert_eq!(f.run.load().unwrap().end, None);
-        assert_eq!(
-            handback(&f.run, &all.join("\n")).unwrap(),
-            "hand-back filed; the run is over\n"
-        );
-        assert_eq!(f.run.load().unwrap().end.as_deref(), Some("handback"));
-        assert!(
-            std::fs::read_to_string(f.run.path("handback.md"))
-                .unwrap()
-                .contains("### 7. Good")
-        );
-        assert_eq!(
-            handback(&f.run, &all.join("\n")).unwrap(),
-            "harness: the hand-back is filed\n"
-        );
-        assert_eq!(
-            f.run_do(&[s("help.about", serde_json::json!({}))]),
-            "harness: the run has ended (handback)\n"
-        );
-    }
-
-    /// In a round task the hand-back waits for the questionnaire (K7); a run of another task does not.
-    #[test]
-    fn a_round_tasks_handback_waits_for_the_questionnaire() {
-        let f = fixture(Kind::Brief);
-        f.run.update(|j| j.rounds = vec!["R0".to_owned()]).unwrap();
-        let all: Vec<String> = HANDBACK_HEADINGS.iter().map(|h| format!("## {h}\nx")).collect();
-        assert_eq!(
-            handback(&f.run, &all.join("\n")).unwrap(),
-            format!(
-                "harness: file the questionnaire before the hand-back ({} questionnaire r1 -)\n",
-                f.run.blind_command()
-            )
-        );
-        assert!(!f.run.load().unwrap().handed_back && !f.run.path("handback.md").exists());
-        std::fs::write(f.run.path("questionnaire.json"), "{}\n").unwrap();
-        assert_eq!(
-            handback(&f.run, &all.join("\n")).unwrap(),
-            "hand-back filed; the run is over\n"
-        );
-        // A brief without rounds files its hand-back at once.
-        let g = fixture(Kind::Brief);
-        assert_eq!(
-            handback(&g.run, &all.join("\n")).unwrap(),
-            "hand-back filed; the run is over\n"
-        );
-    }
-
-    #[test]
-    fn a_check_run_files_the_checkers_audit_with_its_five_headings() {
-        let f = fixture(Kind::Check);
-        let seven: Vec<String> = HANDBACK_HEADINGS
-            .iter()
-            .map(|h| {
-                format!(
-                    "## {h}
-x"
-                )
-            })
-            .collect();
-        assert!(
-            handback(
-                &f.run,
-                &seven.join(
-                    "
-"
-                )
-            )
-            .unwrap()
-            .contains("`1. Verdict per folio` is missing")
-        );
-        let five: Vec<String> = CHECKER_HEADINGS
-            .iter()
-            .map(|h| {
-                format!(
-                    "## {h}
-x"
-                )
-            })
-            .collect();
-        assert_eq!(
-            handback(
-                &f.run,
-                &five.join(
-                    "
-"
-                )
-            )
-            .unwrap(),
-            "hand-back filed; the run is over
-"
-        );
-        assert!(f.run.path("checker.md").is_file() && !f.run.path("handback.md").exists());
-    }
-
-    #[test]
-    fn a_lost_session_is_said_and_marked() {
-        struct Gone;
-        impl Backend for Gone {
-            fn execute(&mut self, _: &Step) -> Result<Sent> {
-                Err(Lost("nobody home".to_owned()).into())
-            }
-            fn end_call(&mut self) -> Result<Option<i32>> {
-                Ok(None)
-            }
-            fn finish(&mut self) -> Result<Option<i32>> {
-                Ok(None)
-            }
+        for (cap, f) in [
+            ("turns", turns),
+            ("steps", steps),
+            ("refusals", refusals),
+            ("looks", looks),
+        ] {
+            assert_eq!(f.end().as_deref(), Some("cap"), "{cap}");
         }
-        let f = fixture(Kind::Free);
-        let out = do_steps(
-            &f.run,
-            &f.reference,
-            &mut Gone,
-            &[s("help.about", serde_json::json!({}))],
-        )
-        .unwrap();
+
+        let mut gone = fixture(Kind::Free);
+        gone.turn(s("app.quit", json!({})), fine);
+        let out = gone.run_do(&[about()]);
         assert!(
-            out.contains("harness: session lost, run ") && out.contains(" resume r1"),
+            out.contains("harness: session lost") && out.contains(" resume r1"),
             "{out}"
         );
-        assert_eq!(f.run.load().unwrap().end.as_deref(), Some("lost"));
-        // Nothing reached the product, so there is no turn that wants a note.
-        assert!(f.run.turns().unwrap().is_empty());
+        assert_eq!(gone.end().as_deref(), Some("lost"));
+        assert_eq!(derive_state(&gone.run.turns().unwrap()).pending_note, None);
     }
 
+    /// A look shows what it is asked for: the interface without its menus, some sections, the page, or only what changed
+    /// since the same look before. Three are free between two turns.
     #[test]
-    fn the_state_diff_prints_the_changed_members() {
-        let before: Value =
-            serde_json::from_str(r#"{"title":"A","dirty":false,"canvas":{"zoom":100,"grid":1}}"#).unwrap();
-        let after: Value =
-            serde_json::from_str(r#"{"title":"A","dirty":true,"canvas":{"zoom":120,"grid":1}}"#).unwrap();
-        let mut d = state_diff(&before, &after);
-        d.sort();
-        assert_eq!(d, ["  canvas.zoom: 120", "  dirty: true"]);
-        assert!(state_diff(&after, &after).is_empty());
+    fn a_look_shows_what_it_is_asked_for_three_times_a_turn() {
+        let of = |sections: &[&str]| LookOpts {
+            sections: sections.iter().map(|s| (*s).to_owned()).collect(),
+            ..LookOpts::default()
+        };
+        let changed = LookOpts {
+            diff: true,
+            ..of(&["title", "status"])
+        };
+        let menus = LookOpts {
+            menus: true,
+            ..LookOpts::default()
+        };
+        let page = LookOpts {
+            page: Some(Some("102".to_owned())),
+            ..LookOpts::default()
+        };
+        let mut f = fixture(Kind::Free);
+        for (opts, shown) in [
+            (
+                &LookOpts::default(),
+                "title: Fake\npage \"101\"\n  label \"x\"\nstatus bar: ready\n",
+            ),
+            (
+                &menus,
+                "title: Fake\nmenu File\n  item \"New\" enabled\npage \"101\"\n  label \"x\"\nstatus bar: ready\n",
+            ),
+            (&of(&["page"]), "page \"101\"\n  label \"x\"\n"),
+            (
+                &page,
+                "page \"102\" \"Title\" reps 1 connections 0 junctions 0\n  rep \"S1\" cell \"101-B2\"\n",
+            ),
+            (&changed, "title: Fake\nstatus bar: ready\n"),
+            (&changed, "(no change since the last look)\n"),
+        ] {
+            if f.run.load().unwrap().counts.looks == LOOKS_PER_TURN {
+                let refused = f.look(opts);
+                assert!(refused.starts_with("harness: look cap per turn"), "{refused}");
+                f.turn(about(), "patience 9 flow 9 x");
+            }
+            assert_eq!(f.look(opts), shown, "{opts:?}");
+        }
+        assert_eq!(
+            f.run.load().unwrap().counts.steps,
+            1,
+            "a look is no step of the agent's"
+        );
+        let lines = |text: &str| text.chars().map(String::from).collect::<Vec<_>>();
+        assert_eq!(line_diff(&lines("abcd"), &lines("acde")), ["- b", "+ e"]);
+    }
+
+    /// A hand-back has the headings of its run's kind in order and is filed once; in a round task it waits for the
+    /// questionnaire. It ends the run.
+    #[test]
+    fn a_handback_has_its_headings_in_order_and_is_filed_once() {
+        for (kind, senses, headings, file) in [
+            (Kind::Free, None, &HANDBACK_HEADINGS[..], "handback.md"),
+            (Kind::Free, Some("visual"), &PLAYTEST_HEADINGS, "handback.md"),
+            (Kind::Check, None, &CHECKER_HEADINGS, "checker.md"),
+        ] {
+            let f = fixture(kind);
+            f.run.update(|j| j.senses = senses.map(str::to_owned)).unwrap();
+            let mut swapped = headings.to_vec();
+            swapped.swap(2, 3);
+            for bad in [&headings[..headings.len() - 1], &headings[1..], &swapped] {
+                let said = handback(&f.run, &handback_text(bad)).unwrap();
+                assert!(said.contains("missing or out of order"), "{file}: {said}");
+            }
+            assert_eq!(f.end(), None, "{file}");
+            handback(&f.run, &handback_text(headings)).unwrap();
+            assert_eq!(f.end().as_deref(), Some("handback"), "{file}");
+            assert_eq!(
+                std::fs::read_to_string(f.run.path(file)).unwrap(),
+                handback_text(headings)
+            );
+            let again = handback(&f.run, &handback_text(headings)).unwrap();
+            assert!(again.starts_with("harness: the hand-back is filed"), "{again}");
+        }
+        let round = fixture(Kind::Brief);
+        round.run.update(|j| j.rounds = vec!["R0".to_owned()]).unwrap();
+        let text = handback_text(&HANDBACK_HEADINGS);
+        let said = handback(&round.run, &text).unwrap();
+        assert!(said.starts_with("harness: file the questionnaire"), "{said}");
+        assert!(!round.run.load().unwrap().handed_back);
+        std::fs::write(round.run.path("questionnaire.json"), "{}\n").unwrap();
+        handback(&round.run, &text).unwrap();
+        assert!(round.run.load().unwrap().handed_back);
     }
 }

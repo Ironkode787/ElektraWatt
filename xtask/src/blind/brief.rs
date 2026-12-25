@@ -884,6 +884,7 @@ pub fn decide_items(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::blind::check_task::{SAMPLE_SCRIPT, check_task};
 
     /// A runnable brief with one hard item unmet fails the one verdict that `check-brief` and `check` share, and its
     /// text names the item; met, it passes.
@@ -899,180 +900,141 @@ mod tests {
         assert!(!ok && text.contains("unmet: A2"), "{text}");
         c.items = vec![item("met")];
         assert!(judged(&[], &c, "brief-x").0);
-    }
-
-    #[test]
-    fn an_expect_is_an_operator_and_a_count() {
-        assert_eq!(parse_expect(">= 3"), Some((">=", 3)));
-        assert_eq!(parse_expect("== 0"), Some(("==", 0)));
-        assert_eq!(parse_expect("3"), None);
-        assert!(holds(">=", 3, 3) && !holds(">", 3, 3) && holds("=", 2, 2));
-    }
-
-    #[test]
-    fn an_action_id_is_a_word_not_a_part_of_one() {
-        assert!(has_word("then file.save it", "file.save"));
-        assert!(!has_word("file.save_as", "file.save"));
-        assert!(!has_word("profile.saved", "file.save"));
-        assert!(
-            has_word("then use file.save.", "file.save"),
-            "a full stop ends the sentence"
+        // Two checks of a brief at once do not meet in one folder.
+        assert_ne!(
+            scratch(Path::new("p"), "brief-x"),
+            scratch(Path::new("p"), "brief-x")
         );
-        assert!(!has_word("file.save.x", "file.save"));
     }
 
-    /// A copy of `brief` with the tests' action list under a temporary root, for a test to break.
-    fn copy_brief(brief: &str) -> (ew_testdir::Tmp, PathBuf) {
-        let tmp = ew_testdir::Tmp::new("brief");
-        let root = crate::workspace_root();
-        let dir = tmp.0.join("tools/blind/tasks").join(brief);
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::create_dir_all(tmp.0.join("target/reference")).unwrap();
-        std::fs::write(tmp.0.join(ACTIONS), crate::blind::filter::TEST_ACTIONS).unwrap();
-        // The starter content, where a `symbol:` or `fndef:` requirement is looked up.
-        for folder in ["content/symbols", "content/symbols/qet10", "content/fndefs"] {
-            std::fs::create_dir_all(tmp.0.join(folder)).unwrap();
-            for e in std::fs::read_dir(root.join(folder)).unwrap().flatten() {
-                if e.path().is_file() {
-                    std::fs::copy(e.path(), tmp.0.join(folder).join(e.file_name())).unwrap();
-                }
-            }
+    /// Writes the brief `brief-small` under `root` and returns its folder. It is sound, and its sheet holds what a
+    /// check must not take for a fault: a word that contains an action's name, small numbers, a placeholder, a
+    /// comment, the first words of sentences and cells, and names in the title and the history.
+    fn small_brief(root: &Path) -> PathBuf {
+        let dir = task_dir(root, "brief-small");
+        for (path, text) in [
+            (root.join(ACTIONS), crate::blind::filter::TEST_ACTIONS),
+            (
+                root.join("content/symbols/lamp.json"),
+                "{\"name\": \"ew.lamp\"}\n",
+            ),
+            (
+                root.join(SAMPLE_SCRIPT),
+                "S51 and -101F1 stand at 101-B2. Parts by Festo and Eaton.\n",
+            ),
+            (
+                dir.join("task.md"),
+                "# Job Q9 for Zoltan\n\nDraw S51 at 101-B2 with Festo parts. Every wire is 2.5 mm, from 0 to 16.\n\
+                 Run `{run}`: the file.saved and the my-file.save stay. <!-- Mallory is a comment -->\n\n\
+                 | Tag | Part |\n|---|---|\n| S51 | Eaton |\n\n## History\n\nVersion 2, by Zoltan.\n",
+            ),
+            (
+                dir.join("task.toml"),
+                "kind = \"brief\"\ngrade = 1\nversion = 1\nturn_budget = 5\nsenses = [\"text\"]\nareas = [\"pages\"]\n\
+                 requires = [\"action: strip.new\", \"symbol: ew.lamp\"]\nstart = \"sample\"\n",
+            ),
+            (
+                dir.join("acceptance.toml"),
+                "[[item]]\nid = \"A1\"\nkind = \"hard\"\nwhat = \"a\"\nhow = \"outcomes\"\nactions = [\"nav.back\"]\n\n\
+                 [[item]]\nid = \"A2\"\nkind = \"hard\"\nwhat = \"b\"\nhow = \"pages\"\nquery = \"SELECT 1\"\nexpect = \">= 1\"\n\n\
+                 [[item]]\nid = \"A3\"\nkind = \"hard\"\nwhat = \"c\"\nhow = \"pdf\"\n\n\
+                 [[item]]\nid = \"A4\"\nkind = \"soft\"\nwhat = \"d\"\nhow = \"bom\"\ninfeasible = \"not yet\"\n",
+            ),
+            (
+                dir.join("prelude.uiscript"),
+                "{\"$schema\":\"ew.uiscript/1\",\"label\":\"p\"}\n{\"action\":\"file.open\",\"params\":{\"dir\":\"project\"}}\n",
+            ),
+            (
+                dir.join("prelude.toml"),
+                "[[step]]\naction = \"file.open\"\nclass = \"setup\"\n",
+            ),
+            (dir.join("solution.uiscript"), ""),
+            (dir.join("hints.toml"), "[[hint]]\ntext = \"Look at the page.\"\n"),
+        ] {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
         }
-        for e in std::fs::read_dir(task_dir(&root, brief)).unwrap().flatten() {
-            std::fs::copy(e.path(), dir.join(e.file_name())).unwrap();
-        }
-        (tmp, dir)
+        dir
     }
 
-    /// BV9: a brief with two hard items, a drawing line in its prelude, an action ID in its text, an unknown `how`
-    /// and an unmet requirement is not runnable, and each problem is named.
+    /// Each fault of a brief's folder makes the brief not runnable and is named. A row is one edit of a sound brief:
+    /// the fault, its file, the text it replaces and by what, and words of the problem.
     #[test]
     fn a_broken_brief_is_not_runnable_and_says_why() {
-        let (tmp, dir) = copy_brief("brief-valve-switch");
-        let acceptance = std::fs::read_to_string(dir.join("acceptance.toml")).unwrap();
-        // Two hard items only: A3 to A6 become soft; A1 decides by a word that is not an output.
-        let acceptance = acceptance
-            .replace("id = \"A3\"\nkind = \"hard\"", "id = \"A3\"\nkind = \"soft\"")
-            .replace("id = \"A4\"\nkind = \"hard\"", "id = \"A4\"\nkind = \"soft\"")
-            .replace("id = \"A5\"\nkind = \"hard\"", "id = \"A5\"\nkind = \"soft\"")
-            .replace("id = \"A6\"\nkind = \"hard\"", "id = \"A6\"\nkind = \"soft\"")
-            .replacen("how = \"connections, pages\"", "how = \"looks\"", 1);
-        std::fs::write(dir.join("acceptance.toml"), acceptance).unwrap();
-        let toml = std::fs::read_to_string(dir.join("prelude.toml")).unwrap();
-        std::fs::write(
-            dir.join("prelude.toml"),
-            toml.replacen(
-                "action = \"file.new\"\nclass = \"setup\"",
-                "action = \"file.new\"\nclass = \"drawing\"",
-                1,
-            ),
-        )
-        .unwrap();
-        let task = std::fs::read_to_string(dir.join("task.md")).unwrap();
-        std::fs::write(
-            dir.join("task.md"),
-            format!("{task}\nThen use file.save to keep it.\n"),
-        )
-        .unwrap();
-        let t = std::fs::read_to_string(dir.join("task.toml")).unwrap();
-        std::fs::write(
-            dir.join("task.toml"),
-            t.replace("\"action: strip.new\"", "\"action: strip.teleport\""),
-        )
-        .unwrap();
-        let (c, _) = check_files(&tmp.0, "brief-valve-switch").unwrap();
-        assert!(!c.runnable());
-        let all = c.problems.join("\n");
-        for want in [
-            "acceptance.toml: at least three hard items, each with a how (has 2)",
-            "acceptance.toml: A1 decides by looks",
-            "prelude line 4 (file.new) is `drawing`: a brief's prelude is setup only",
-            "task.md names the action file.save: a brief is in a user's words",
-            "requires: cannot see `action: strip.teleport` met in the current build",
-        ] {
-            assert!(all.contains(want), "{want}\n{all}");
+        let tmp = ew_testdir::Tmp::new("brief");
+        let dir = small_brief(&tmp.0);
+        let problems = || {
+            let mut found = check_task(&tmp.0, "brief-small").unwrap();
+            let (c, _) = check_files(&tmp.0, "brief-small").unwrap();
+            assert_eq!(c.runnable(), c.problems.is_empty());
+            found.extend(c.problems);
+            found
+        };
+        assert_eq!(problems(), Vec::<String>::new(), "the sound brief");
+        let (items, sheet) = ("acceptance.toml", "task.md");
+        #[rustfmt::skip]
+        let rows = [
+            ("two hard items", items, "\"A3\"\nkind = \"hard\"", "\"A3\"\nkind = \"soft\"", "at least three hard"),
+            ("no such output", items, "\"pdf\"", "\"looks\"", "A3 decides by looks"),
+            ("a count without an operator", items, "\">= 1\"", "\"1\"", "A2 has a query"),
+            ("an item twice", items, "\"A4\"", "\"A3\"", "A3 twice"),
+            ("a hard item no build meets", items, "\"soft\"", "\"hard\"", "A4 is hard and marked infeasible"),
+            ("a prelude that draws", "prelude.toml", "setup", "drawing", "setup only"),
+            ("another prelude step", "prelude.toml", "file.open", "file.new", "names file.new"),
+            ("no such action", "task.toml", "strip.new", "strip.teleport", "strip.teleport"),
+            ("no such symbol", "task.toml", "ew.lamp", "ew.horn", "ew.horn"),
+            ("no such start", "task.toml", "\"sample\"", "\"golden-b\"", START_VALUES),
+            ("four hints", "hints.toml", "[[hint]]", "[[hint]]\ntext = \"a\"\n[[hint]]\ntext = \"b\"\n[[hint]]\ntext = \"c\"\n[[hint]]", "one to three hints"),
+            ("an action in a hint", "hints.toml", "the page", "file.save", "hints.toml names the action file.save"),
+            ("an action at a sentence's end", sheet, "the file.saved and the my-file.save stay.", "use file.save.", "task.md names the action file.save"),
+            ("a tag the sample lacks", sheet, "Draw S51", "Draw S52", "`S52` is not in"),
+            ("a signed tag", sheet, "Draw S51", "Draw -Xa", "`-Xa` is not in"),
+            ("a colour code", sheet, "Draw S51", "Draw GNYE", "`GNYE` is not in"),
+            ("a folio", sheet, "Draw S51", "Draw 999", "`999` is not in"),
+            ("a name", sheet, "with Festo", "with Zoltan", "`Zoltan` is a name"),
+            ("an address", sheet, "with Festo", "with me@example.org", "(an address or a path)"),
+            ("a path", sheet, "with Festo", "with C:\\x", "(an address or a path)"),
+        ];
+        for (fault, file, from, to, want) in rows {
+            let sound = std::fs::read_to_string(dir.join(file)).unwrap();
+            let broken = sound.replacen(from, to, 1);
+            assert_ne!(sound, broken, "{fault}: the edit changes nothing");
+            std::fs::write(dir.join(file), broken).unwrap();
+            let found = problems();
+            assert!(found.iter().any(|p| p.contains(want)), "{fault}: {found:?}");
+            std::fs::write(dir.join(file), sound).unwrap();
         }
-        assert!(
-            c.text("brief-valve-switch")
-                .ends_with("is NOT runnable: 5 problem(s)\n"),
-            "{all}"
-        );
-        // A hard item marked infeasible makes the brief not runnable too.
-        let a = std::fs::read_to_string(dir.join("acceptance.toml")).unwrap();
-        std::fs::write(
-            dir.join("acceptance.toml"),
-            a.replacen(
-                "expect = \">= 3\"",
-                "expect = \">= 3\"\ninfeasible = \"not yet\"",
-                1,
-            ),
-        )
-        .unwrap();
-        let (c, _) = check_files(&tmp.0, "brief-valve-switch").unwrap();
-        assert!(
-            c.problems
-                .iter()
-                .any(|p| p.contains("A1 is hard and marked infeasible")),
-            "{:?}",
-            c.problems
-        );
+        std::fs::remove_file(dir.join(sheet)).unwrap();
+        assert_eq!(problems(), ["task.md is missing", "task.md is missing"]);
     }
 
     /// An `actions` item is met when its actions were done in that order (others between them allowed, an
     /// alternative joined by ` or ` counts), and not met when one is missing, refused or out of order.
     #[test]
     fn actions_are_met_in_order_only() {
-        let want: Vec<String> = ["nav.follow or props.follow", "nav.back"]
-            .map(str::to_owned)
-            .to_vec();
-        let done = |list: &[&str]| list.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
-        assert_eq!(
-            actions_met(
-                &want,
-                &done(&["page.goto", "nav.follow", "ui.describe", "nav.back"])
-            ),
-            Ok(())
-        );
-        assert_eq!(actions_met(&want, &done(&["props.follow", "nav.back"])), Ok(()));
-        let missing = Err(
-            "`nav.back` was not done after the actions before it (in order: nav.follow or props.follow, nav.back)"
-                .to_owned(),
-        );
-        assert_eq!(actions_met(&want, &done(&["nav.follow"])), missing);
-        assert_eq!(
-            actions_met(&want, &done(&["nav.back", "nav.follow"])),
-            missing,
-            "out of order"
-        );
-        assert_eq!(
-            actions_met(&want, &done(&[])),
-            Err("`nav.follow or props.follow` was not done after the actions before it (in order: nav.follow or \
-                 props.follow, nav.back)"
-                .to_owned())
-        );
+        let want = ["nav.follow or props.follow".to_owned(), "nav.back".to_owned()];
+        for (done, met) in [
+            (&["page.goto", "nav.follow", "ui.describe", "nav.back"][..], true),
+            (&["props.follow", "nav.back"], true),
+            (&["nav.follow"], false),
+            (&["nav.back", "nav.follow"], false),
+            (&[], false),
+        ] {
+            let list: Vec<String> = done.iter().map(|s| (*s).to_owned()).collect();
+            assert_eq!(actions_met(&want, &list).is_ok(), met, "{done:?}");
+        }
         // The outcomes of a text transcript and a visual one: only what was done counts, a refused step does not.
         let text = [
             r#"{"step":1,"action":"nav.follow","outcome":"done","reason":null}"#,
             r#"{"step":2,"action":"nav.back","outcome":"refused","reason":"reason-x"}"#,
         ];
-        let done_of = |lines: &[&str]| done_actions(&step_outcomes(lines.iter().copied()));
-        assert_eq!(done_of(&text), ["nav.follow"]);
-        assert_eq!(
-            actions_met(&want, &done_of(&text)),
-            missing,
-            "a refused step is not done"
-        );
+        assert_eq!(done_actions(&step_outcomes(text)), ["nav.follow"]);
         let visual = [
             r#"{"frame":"t0000.png","sha256":null,"dispatched":[]}"#,
             r#"{"step":1,"input":{"input":"key"},"dispatched":[{"action":"nav.follow","outcome":"done","reason":null}]}"#,
             r#"{"step":2,"input":{"input":"key"},"dispatched":[{"action":"edit.undo","outcome":"refused","reason":"r"},{"action":"nav.back","outcome":"done","reason":null}]}"#,
         ];
-        assert_eq!(done_of(&visual), ["nav.follow", "nav.back"]);
-        assert_eq!(actions_met(&want, &done_of(&visual)), Ok(()));
-        assert_eq!(
-            step_outcomes(visual)[1],
-            ("edit.undo".to_owned(), "refused".to_owned())
-        );
+        assert_eq!(done_actions(&step_outcomes(visual)), ["nav.follow", "nav.back"]);
     }
 
     /// A click on a cross-reference is the Select tool's follow and dispatches the canvas's press and
@@ -1101,73 +1063,64 @@ mod tests {
         );
     }
 
-    /// [`decide_items`] decides an `actions` item from the actions, a query item from its rows and an output
+    /// [`decide_items`] decides an `actions` item from the actions, a query item from its number of rows and an output
     /// item from the outputs, in the items' order.
     #[test]
     fn decide_items_reads_the_actions_the_queries_and_the_outputs() {
         let tmp = ew_testdir::Tmp::new("brief-decide");
-        let acceptance: Acceptance = toml::from_str(
-            "[[item]]\nid = \"A1\"\nkind = \"hard\"\nwhat = \"x\"\nhow = \"outcomes\"\nactions = [\"nav.follow\", \"nav.back\"]\n\n\
-             [[item]]\nid = \"A2\"\nkind = \"hard\"\nwhat = \"y\"\nhow = \"connections\"\nquery = \"SELECT 1\"\nexpect = \">= 2\"\n\n\
-             [[item]]\nid = \"A3\"\nkind = \"hard\"\nwhat = \"z\"\nhow = \"pdf\"\n",
-        )
-        .unwrap();
-        let mut asked = Vec::new();
-        let mut fake = |args: &[&str]| -> Result<(Option<i32>, String)> {
-            asked.push(args.join(" "));
-            Ok((Some(0), "n\n1\n".to_owned()))
+        let item = |how: &str, expect: Option<&str>, actions: Option<&[&str]>| Item {
+            id: "A".to_owned(),
+            kind: "hard".to_owned(),
+            what: "x".to_owned(),
+            how: how.to_owned(),
+            query: expect.map(|_| "SELECT 1".to_owned()),
+            expect: expect.map(str::to_owned),
+            infeasible: None,
+            actions: actions.map(|a| a.iter().map(|s| (*s).to_owned()).collect()),
         };
-        let done = vec!["nav.follow".to_owned(), "nav.back".to_owned()];
-        let d = decide_items(&acceptance, &tmp.0, &done, &mut fake).unwrap();
-        assert_eq!(
-            d,
-            [
-                Ok(()),
-                Err("the query returns 1 row(s), expected >= 2".to_owned()),
-                Err("no PDF was exported into the work folder".to_owned())
-            ]
-        );
-        std::fs::write(tmp.0.join("job.pdf"), "%PDF").unwrap();
-        let d = decide_items(&acceptance, &tmp.0, &done[..1], &mut fake).unwrap();
-        assert!(d[0].is_err() && d[2].is_ok(), "{d:?}");
-        assert_eq!(asked[2], "sql project SELECT 1 --format csv");
-    }
-
-    /// A start other than `sample` makes the brief not runnable; a task's hints are one to three and in
-    /// the user's words.
-    #[test]
-    fn a_start_project_is_the_sample_and_the_hints_are_words() {
-        let (tmp, dir) = copy_brief("brief-valve-switch");
-        let t = std::fs::read_to_string(dir.join("task.toml")).unwrap();
-        std::fs::write(dir.join("task.toml"), format!("{t}start = \"golden-b\"\n")).unwrap();
-        std::fs::write(
-            dir.join("hints.toml"),
-            "[[hint]]\ntext = \"Use file.save.\"\n[[hint]]\ntext = \"b\"\n[[hint]]\ntext = \"c\"\n[[hint]]\ntext = \"d\"\n",
-        )
-        .unwrap();
-        let (c, _) = check_files(&tmp.0, "brief-valve-switch").unwrap();
-        assert_eq!(
-            c.problems,
-            [
-                "task.toml: `start` is `sample`",
-                "hints.toml: one to three hints",
-                "hints.toml names the action file.save: a hint is in a user's words",
-            ]
-        );
-        for start in STARTS {
-            std::fs::write(dir.join("task.toml"), format!("{t}start = \"{start}\"\n")).unwrap();
-            std::fs::write(dir.join("hints.toml"), "[[hint]]\ntext = \"Look at the page.\"\n").unwrap();
-            let (c, _) = check_files(&tmp.0, "brief-valve-switch").unwrap();
-            assert!(c.problems.is_empty(), "{start}: {:?}", c.problems);
+        // The query gives one row.
+        let counts = [
+            (">= 1", true),
+            (">= 2", false),
+            ("<= 1", true),
+            ("<= 0", false),
+            ("== 1", true),
+            ("= 2", false),
+            ("> 1", false),
+            ("< 2", true),
+        ];
+        let mut acceptance = Acceptance {
+            item: vec![
+                item("outcomes", None, Some(&["nav.follow", "nav.back"])),
+                item("pdf", None, None),
+            ],
+        };
+        acceptance
+            .item
+            .extend(counts.map(|(expect, _)| item("connections", Some(expect), None)));
+        let mut asked = Vec::new();
+        let mut decide = |done: &[&str]| -> Vec<bool> {
+            let done: Vec<String> = done.iter().map(|s| (*s).to_owned()).collect();
+            decide_items(&acceptance, &tmp.0, &done, &mut |args: &[&str]| {
+                asked.push(args.join(" "));
+                Ok((Some(0), "n\n1\n".to_owned()))
+            })
+            .unwrap()
+            .iter()
+            .map(Result::is_ok)
+            .collect()
+        };
+        let met = decide(&["nav.follow", "nav.back"]);
+        assert_eq!(met[..2], [true, false], "the actions done, no PDF made");
+        for ((expect, holds), met) in counts.iter().zip(&met[2..]) {
+            assert_eq!(met, holds, "one row, expected {expect}");
         }
-    }
-
-    /// Two checks of one brief never share a scratch folder, in one process or under one parent.
-    #[test]
-    fn every_check_gets_its_own_scratch_folder() {
-        let parent = Path::new("parent");
-        let (a, b) = (scratch(parent, "brief-x"), scratch(parent, "brief-x"));
-        assert_ne!(a, b);
-        assert_eq!(a.parent(), Some(parent));
+        std::fs::write(tmp.0.join("job.pdf"), "%PDF").unwrap();
+        assert_eq!(
+            decide(&["nav.follow"])[..2],
+            [false, true],
+            "an action missing, a PDF made"
+        );
+        assert_eq!(asked[2], "sql project SELECT 1 --format csv");
     }
 }

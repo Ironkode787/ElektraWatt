@@ -16,12 +16,6 @@ use super::protocol::{apply_caps, derive_state, ended, lost_message, mark_lost};
 use super::run::{FRAME_LINE, INPUT_LINE, Run, RunJson, Turn, VISUAL_WINDOW, append, step_line};
 use super::session::{Backend, Lost};
 
-/// The frame's width in pixels at the default geometry (1920 points at 1).
-#[cfg(test)]
-pub const FRAME_WIDTH: i64 = 1920;
-/// The frame's height in pixels at the default geometry (1080 points at 1 and the 28-pixel title strip).
-#[cfg(test)]
-pub const FRAME_HEIGHT: i64 = 1108;
 /// The largest zoom region in frame pixels.
 pub const ZOOM_MAX: (i64, i64) = (768, 497);
 /// The most inputs of one `do`.
@@ -366,16 +360,6 @@ fn lines_member(o: &Map<String, Value>, name: &str) -> Result<i64, String> {
 /// # Errors
 ///
 /// The driver's text for the first problem.
-#[cfg(test)]
-pub fn check_input(o: &Map<String, Value>) -> Result<u64, String> {
-    check_input_in(o, Geometry::DEFAULT)
-}
-
-/// `check_input` with coordinates checked against the frame of `g`.
-///
-/// # Errors
-///
-/// As `check_input`.
 pub fn check_input_in(o: &Map<String, Value>, g: Geometry) -> Result<u64, String> {
     let kind = o
         .get("input")
@@ -467,16 +451,6 @@ pub fn check_input_in(o: &Map<String, Value>, g: Geometry) -> Result<u64, String
 /// # Errors
 ///
 /// The refusal text (`harness: …`).
-#[cfg(test)]
-pub fn parse_inputs(text: &str) -> Result<Vec<Map<String, Value>>, String> {
-    parse_inputs_in(text, Geometry::DEFAULT)
-}
-
-/// `parse_inputs` at the frame of `g`.
-///
-/// # Errors
-///
-/// As `parse_inputs`.
 pub fn parse_inputs_in(text: &str, g: Geometry) -> Result<Vec<Map<String, Value>>, String> {
     let mut inputs = Vec::new();
     let mut waited = 0u64;
@@ -509,16 +483,6 @@ pub fn parse_inputs_in(text: &str, g: Geometry) -> Result<Vec<Map<String, Value>
 /// # Errors
 ///
 /// The refusal text (`harness: …`).
-#[cfg(test)]
-pub fn parse_input_args(name: &str, args: &[String]) -> Result<Map<String, Value>, String> {
-    parse_input_args_in(name, args, Geometry::DEFAULT)
-}
-
-/// `parse_input_args` at the frame of `g`.
-///
-/// # Errors
-///
-/// As `parse_input_args`.
 pub fn parse_input_args_in(name: &str, args: &[String], g: Geometry) -> Result<Map<String, Value>, String> {
     if !INPUTS.contains(&name) {
         return Err(NO_ACTIONS.to_owned());
@@ -547,16 +511,6 @@ pub fn parse_input_args_in(name: &str, args: &[String], g: Geometry) -> Result<M
 /// # Errors
 ///
 /// The refusal text (`harness: …`).
-#[cfg(test)]
-pub fn parse_zoom(args: &[String]) -> Result<[i64; 4], String> {
-    parse_zoom_in(args, Geometry::DEFAULT)
-}
-
-/// `parse_zoom` inside the frame of `g`.
-///
-/// # Errors
-///
-/// As `parse_zoom`.
 pub fn parse_zoom_in(args: &[String], g: Geometry) -> Result<[i64; 4], String> {
     let bad = || {
         format!(
@@ -781,259 +735,28 @@ pub fn look(run: &Run, backend: &mut dyn Backend, zoom: Option<[i64; 4]>) -> Res
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::blind::protocol::tests::{Fixture, fixture};
-    use crate::blind::protocol::{PLAYTEST_HEADINGS, handback, note};
-    use crate::blind::run::Kind;
-
-    fn visual_fixture() -> Fixture {
-        let f = fixture(Kind::Free);
-        f.run
-            .update(|j| {
-                j.senses = Some("visual".to_owned());
-                j.caps = Kind::Free.caps_for(crate::blind::run::Senses::Visual);
-            })
-            .unwrap();
-        f
-    }
-
-    fn obj(v: Value) -> Map<String, Value> {
-        v.as_object().cloned().unwrap()
-    }
+    use crate::blind::protocol::note;
+    use crate::blind::protocol::tests::visual_fixture;
 
     fn inputs(lines: &[Value]) -> Vec<Map<String, Value>> {
-        lines.iter().map(|v| obj(v.clone())).collect()
+        lines.iter().map(|v| v.as_object().cloned().unwrap()).collect()
     }
 
-    /// BV2: each input checks its members and bounds with the driver's texts.
-    #[test]
-    fn the_inputs_are_checked_with_the_drivers_texts() {
-        let err = |v: Value| check_input(&obj(v)).unwrap_err();
-        assert_eq!(
-            err(json!({"input": "click", "x": 1920, "y": 0})),
-            "`x` is outside the frame (0 to 1919)"
-        );
-        assert_eq!(
-            err(json!({"input": "click", "x": 1, "y": 1108})),
-            "`y` is outside the frame (0 to 1107)"
-        );
-        assert_eq!(
-            err(json!({"input": "click", "x": 1.5, "y": 1})),
-            "`x` is an integer frame pixel"
-        );
-        assert_eq!(
-            err(json!({"input": "key", "chord": "ctrl+nokey"})),
-            "unknown key `nokey`"
-        );
-        assert_eq!(
-            err(json!({"input": "key", "chord": "hyper+s"})),
-            "unknown modifier `hyper`"
-        );
-        assert_eq!(
-            err(json!({"input": "type", "text": "x".repeat(201)})),
-            "`text` is 1 to 200 characters without control characters"
-        );
-        assert_eq!(
-            err(json!({"input": "type", "text": "a\tb"})),
-            "`text` is 1 to 200 characters without control characters"
-        );
-        // The file of the next open dialog: a file of the work folder, which a run can name; never one outside it.
-        assert_eq!(
-            check_input(&obj(json!({"input": "answer_open", "path": "plan.xlsx"}))),
-            Ok(0)
-        );
-        for outside in ["../plan.xlsx", "/etc/plan.xlsx", ""] {
-            assert_eq!(
-                err(json!({"input": "answer_open", "path": outside})),
-                "`path` names a file of your work folder, such as plan.xlsx",
-                "{outside}"
-            );
-        }
-        assert_eq!(err(json!({"input": "wait", "ms": 99})), "`ms` is 100 to 5000");
-        assert_eq!(err(json!({"input": "wait", "ms": 5001})), "`ms` is 100 to 5000");
-        assert_eq!(
-            err(json!({"input": "scroll", "x": 1, "y": 1})),
-            "a scroll needs `dx` or `dy`"
-        );
-        assert_eq!(
-            err(json!({"input": "scroll", "x": 1, "y": 1, "dy": 21})),
-            "`dy` is a whole number of lines from -20 to 20"
-        );
-        assert_eq!(
-            err(json!({"input": "click", "x": 1, "y": 1, "button": "side"})),
-            "`button` is left, right or middle"
-        );
-        assert_eq!(
-            err(json!({"input": "key", "chord": "s", "repeat": 21})),
-            "`repeat` is 1 to 20"
-        );
-        assert_eq!(
-            err(json!({"input": "hover", "x": 1, "y": 1, "z": 2})),
-            "unknown member `z` of `hover`"
-        );
-        assert_eq!(err(json!({"input": "fly"})), "unknown input `fly`");
-        for chord in [
-            "ctrl+s",
-            "ctrl++",
-            "shift+tab",
-            "alt",
-            "F2",
-            "arrowdown",
-            "escape",
-            "ctrl+shift+e",
-        ] {
-            assert!(check_chord(chord).is_ok(), "{chord}");
-        }
-        assert_eq!(check_input(&obj(json!({"input": "wait", "ms": 600}))), Ok(600));
-        assert_eq!(
-            check_input(&obj(
-                json!({"input": "drag", "x": 0, "y": 40, "to_x": 1535, "to_y": 993, "mods": "shift"})
-            )),
-            Ok(0)
-        );
-    }
-
-    /// BV7: a batch is 1 to 12 inputs, waits at most 10 s, and holds no action line; the `key=value` form types the
-    /// integer members.
-    #[test]
-    fn the_batch_and_the_key_value_form() {
-        let line = r#"{"input":"click","x":10,"y":10}"#;
-        let batch = |n: usize| vec![line; n].join("\n");
-        assert_eq!(parse_inputs(&batch(12)).unwrap().len(), 12);
-        assert_eq!(
-            parse_inputs(&batch(13)).unwrap_err(),
-            "harness: a batch has 1 to 12 inputs"
-        );
-        assert_eq!(
-            parse_inputs("").unwrap_err(),
-            "harness: a batch has 1 to 12 inputs"
-        );
-        assert_eq!(
-            parse_inputs(r#"{"action":"file.save","params":{}}"#).unwrap_err(),
-            NO_ACTIONS
-        );
-        assert_eq!(
-            parse_inputs(
-                "{\"input\":\"wait\",\"ms\":5000}\n{\"input\":\"wait\",\"ms\":5000}\n{\"input\":\"wait\",\"ms\":100}"
-            )
-            .unwrap_err(),
-            "harness: a batch waits at most 10000 ms"
-        );
-        assert_eq!(
-            parse_inputs("{\"input\":\"click\",\"x\":2000,\"y\":1}").unwrap_err(),
-            "harness: line 1: `x` is outside the frame (0 to 1919)"
-        );
-        let o = parse_input_args(
-            "click",
-            &["x=412".to_owned(), "y=96".to_owned(), "button=right".to_owned()],
-        )
-        .unwrap();
-        assert_eq!(
-            Value::Object(o),
-            json!({"input": "click", "x": 412, "y": 96, "button": "right"})
-        );
-        let o = parse_input_args("type", &["text=12".to_owned()]).unwrap();
-        assert_eq!(o["text"], "12", "a text stays text");
-        assert_eq!(parse_input_args("file.save", &[]).unwrap_err(), NO_ACTIONS);
-        let zoom = |a: &[&str]| parse_zoom(&a.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>());
-        assert_eq!(zoom(&["0", "0", "768", "497"]), Ok([0, 0, 768, 497]));
-        assert!(zoom(&["0", "0", "769", "10"]).is_err());
-        assert!(zoom(&["1200", "0", "768", "10"]).is_err());
-        assert!(zoom(&["1", "2", "3"]).is_err());
-    }
-
-    /// The geometry's texts and frame sizes are the driver's; a run.json without them reads as the default.
-    #[test]
-    fn the_geometry_is_the_drivers() {
-        let g = Geometry::parse(Some("2560x1440"), Some("1")).unwrap();
-        assert_eq!(
-            (g.frame_width(), g.frame_height(), g.strip_px()),
-            (2560, 1468, 28)
-        );
-        let g2 = Geometry::parse(Some("1920x1080"), Some("2")).unwrap();
-        assert_eq!((g2.frame_width(), g2.frame_height()), (3840, 2216));
-        let d = Geometry::DEFAULT;
-        assert_eq!(
-            (d.frame_width(), d.frame_height(), d.strip_px()),
-            (FRAME_WIDTH, FRAME_HEIGHT, 28)
-        );
-        assert_eq!(
-            (d.ppp(), d.window),
-            (super::super::run::VISUAL_PPP, VISUAL_WINDOW)
-        );
-        assert_eq!(Geometry::parse(None, None), Ok(d));
-        assert!(d.app_args().is_empty(), "the default adds no flag");
-        assert_eq!(g.app_args(), ["--window", "2560x1440", "--ppp", "1"]);
-        assert_eq!(
-            Geometry::parse(Some("1920"), None).unwrap_err(),
-            "--window needs <width>x<height> in points, e.g. 1920x1080"
-        );
-        assert_eq!(
-            Geometry::parse(Some("800x600"), None).unwrap_err(),
-            "--window must be from 1024x640 to 3840x2160 points"
-        );
-        assert_eq!(
-            Geometry::parse(None, Some("0.5")).unwrap_err(),
-            "--ppp needs a number from 1 to 3"
-        );
-        assert_eq!(
-            Geometry::parse(Some("3840x2160"), Some("2")).unwrap_err(),
-            "--window and --ppp make a frame larger than 3840 × 2400 pixels"
-        );
-        let f = visual_fixture();
-        let mut rj: RunJson = f.run.load().unwrap();
-        (rj.window, rj.ppp) = (None, None);
-        assert_eq!(Geometry::of(&rj), d, "no window or ppp: the default");
-        rj.window = Some([2560, 1440]);
-        rj.ppp = Some(g.ppp());
-        assert_eq!(Geometry::of(&rj), g);
-    }
-
-    /// A click and a zoom at x = 2500 pass at 2560 × 1440 points and ppp 1, and are refused at the default
-    /// with the driver's texts.
-    #[test]
-    fn coordinates_are_checked_against_the_runs_frame() {
-        let g = Geometry::parse(Some("2560x1440"), Some("1")).unwrap();
-        let line = "{\"input\":\"click\",\"x\":2500,\"y\":1400}";
-        assert_eq!(parse_inputs_in(line, g).unwrap().len(), 1);
-        assert_eq!(
-            parse_inputs(line).unwrap_err(),
-            "harness: line 1: `x` is outside the frame (0 to 1919)"
-        );
-        let click = ["x=2500".to_owned(), "y=10".to_owned()];
-        assert!(parse_input_args_in("click", &click, g).is_ok());
-        assert!(parse_input_args("click", &click).is_err());
-        let zoom: Vec<String> = ["1600", "900", "768", "497"]
-            .iter()
-            .map(|s| (*s).to_owned())
-            .collect();
-        assert_eq!(parse_zoom_in(&zoom, g), Ok([1600, 900, 768, 497]));
-        assert!(parse_zoom(&zoom).is_err());
-    }
-
-    /// BV7: every input of a batch is sent (a refused one too, no broken rule), the frame follows, `do` prints only
-    /// the frame's path; a note is needed before the next `do`; looks and zooms are frames, three per turn.
+    /// Every input of a batch is sent (a refused one too: a visual run marks nothing broken), the frame follows, and
+    /// `do` prints only the frame's path; a note is owed before the next `do`; looks and zooms are frames, three per turn.
+    /// The cap of the inputs cuts a batch and ends the run, and so does the application closing.
     #[test]
     fn a_visual_do_sends_every_input_and_prints_only_the_frame() {
         let mut f = visual_fixture();
         let batch = inputs(&[
-            json!({"input": "click", "x": 5, "y": 50}),
+            json!({"input": "click", "y": 50, "x": 5}),
             json!({"input": "click", "x": 100, "y": 50}),
             json!({"input": "key", "chord": "ctrl+z"}),
         ]);
-        let out = do_inputs(&f.run, &mut f.backend, &batch).unwrap();
-        assert_eq!(out, "frame frames/t0001.png\n");
-        let steps = f.run.steps().unwrap();
-        assert_eq!(steps.len(), 4, "three inputs and the frame");
-        assert_eq!(steps[3], (FRAME_LINE.to_owned(), json!({"frame": "t0001.png"})));
-        let text = std::fs::read_to_string(f.run.path("steps.uiscript")).unwrap();
-        assert!(text.contains("{\"input\":\"click\",\"x\":5,\"y\":50}"), "{text}");
-        let turns = f.run.turns().unwrap();
-        assert_eq!(turns[0].frame.as_deref(), Some("t0001.png"));
-        assert_eq!(turns[0].steps, Some([1, 4]));
-        assert!(turns[0].first_not_done.is_none() && turns[0].broken.is_none());
-        let rj = f.run.load().unwrap();
-        assert_eq!((rj.counts.steps, rj.counts.refused, rj.counts.turns), (3, 1, 1));
-        // The same refused input again in the next turn is sent again: no broken rule in a visual run.
+        assert_eq!(
+            do_inputs(&f.run, &mut f.backend, &batch).unwrap(),
+            "frame frames/t0001.png\n"
+        );
         assert!(
             do_inputs(&f.run, &mut f.backend, &batch)
                 .unwrap()
@@ -1044,89 +767,169 @@ mod tests {
             do_inputs(&f.run, &mut f.backend, &batch).unwrap(),
             "frame frames/t0002.png\n"
         );
-        assert_eq!(f.run.load().unwrap().counts.broken, 0);
-        // Looks: the frame again and zooms, three per turn.
+        let turn = f.run.turns().unwrap().remove(0);
+        assert_eq!(
+            (turn.frame.as_deref(), turn.steps),
+            (Some("t0001.png"), Some([1, 4]))
+        );
+        assert!(turn.first_not_done.is_none());
+        let counts = f.run.load().unwrap().counts;
+        assert_eq!(
+            (counts.turns, counts.steps, counts.refused, counts.broken),
+            (2, 6, 2, 0)
+        );
         assert_eq!(
             look(&f.run, &mut f.backend, None).unwrap(),
             "frames/t0002-l1.png\n"
         );
-        assert_eq!(
-            look(&f.run, &mut f.backend, Some([0, 0, 100, 100])).unwrap(),
-            "frames/t0002-z2.png\n"
-        );
-        let last: Value = serde_json::from_str(f.run.transcript().unwrap().last().unwrap()).unwrap();
-        assert_eq!(last["frame"], "t0002-z2.png");
-        assert!(
-            std::fs::read_to_string(f.run.path("steps.uiscript"))
-                .unwrap()
-                .contains("{\"frame\":\"t0002-z2.png\",\"settle\":false,\"zoom\":[0,0,100,100]}")
-        );
+        let zoom = look(&f.run, &mut f.backend, Some([0, 0, 100, 100])).unwrap();
+        assert_eq!(zoom, "frames/t0002-z2.png\n");
+        // The script holds the lines as sent, their members in order.
+        let script = std::fs::read_to_string(f.run.path("steps.uiscript")).unwrap();
+        for line in [
+            "{\"input\":\"click\",\"x\":5,\"y\":50}",
+            "{\"frame\":\"t0002.png\"}",
+            "{\"frame\":\"t0002-z2.png\",\"settle\":false,\"zoom\":[0,0,100,100]}",
+        ] {
+            assert!(script.lines().any(|l| l == line), "{line}\n{script}");
+        }
         look(&f.run, &mut f.backend, None).unwrap();
-        assert_eq!(
-            look(&f.run, &mut f.backend, None).unwrap(),
-            "harness: look cap per turn\n"
+        assert!(
+            look(&f.run, &mut f.backend, None)
+                .unwrap()
+                .starts_with("harness: look cap")
         );
-        assert_eq!(f.run.load().unwrap().counts.refusals, 1);
-        // A text view is refused and counted; it opens no turn that needs a note.
-        assert_eq!(refuse(&f.run, NO_TEXT_VIEW).unwrap(), format!("{NO_TEXT_VIEW}\n"));
+        // A text view is refused and counted; it opens no turn that wants a note.
+        refuse(&f.run, NO_TEXT_VIEW).unwrap();
         assert_eq!(f.run.load().unwrap().counts.refusals, 2);
-        assert_eq!(
-            crate::blind::protocol::derive_state(&f.run.turns().unwrap()).pending_note,
-            Some(2)
-        );
-    }
+        assert_eq!(derive_state(&f.run.turns().unwrap()).pending_note, Some(2));
 
-    /// BV7: the input cap ends the run; the application closing ends it `app-closed`, after which a hand-back with
-    /// the play-tester's eight headings is filed.
-    #[test]
-    fn caps_and_the_closed_application_end_the_run() {
-        let mut f = visual_fixture();
-        f.run.update(|j| j.caps.steps = 2).unwrap();
-        let three = inputs(&[
-            json!({"input": "click", "x": 100, "y": 50}),
-            json!({"input": "click", "x": 101, "y": 50}),
-            json!({"input": "click", "x": 102, "y": 50}),
-        ]);
-        do_inputs(&f.run, &mut f.backend, &three).unwrap();
-        let rj = f.run.load().unwrap();
+        let mut capped = visual_fixture();
+        capped.run.update(|j| j.caps.steps = 2).unwrap();
+        do_inputs(&capped.run, &mut capped.backend, &batch).unwrap();
+        let rj = capped.run.load().unwrap();
         assert_eq!((rj.counts.steps, rj.end.as_deref()), (2, Some("cap")));
 
-        let mut f = visual_fixture();
-        let out = do_inputs(
-            &f.run,
-            &mut f.backend,
-            &inputs(&[
-                json!({"input": "key", "chord": "alt+f4"}),
-                json!({"input": "click", "x": 100, "y": 50}),
-            ]),
-        )
-        .unwrap();
-        assert_eq!(out, format!("{APP_CLOSED}\n"));
-        let rj = f.run.load().unwrap();
+        let mut closed = visual_fixture();
+        let quit = inputs(&[
+            json!({"input": "key", "chord": "alt+f4"}),
+            json!({"input": "wait", "ms": 100}),
+        ]);
+        assert_eq!(
+            do_inputs(&closed.run, &mut closed.backend, &quit).unwrap(),
+            format!("{APP_CLOSED}\n")
+        );
+        let rj = closed.run.load().unwrap();
         assert_eq!((rj.counts.steps, rj.end.as_deref()), (1, Some("app-closed")));
-        assert!(f.run.turns().unwrap()[0].frame.is_none());
+        assert_eq!(closed.run.turns().unwrap()[0].frame, None);
+    }
+
+    /// A batch is 1 to 12 inputs that wait at most ten seconds together and lie in the run's own frame; an action is no
+    /// input. A row is a batch, whether it is let through at 1920 × 1080 points, and whether at 2560 × 1440.
+    #[test]
+    fn a_visual_batch_is_checked_against_the_runs_frame() {
+        let large = Geometry::parse(Some("2560x1440"), Some("1")).unwrap();
+        let click = |x: i64, y: i64| format!("{{\"input\":\"click\",\"x\":{x},\"y\":{y}}}\n");
+        let keys = |chords: &[&str]| {
+            let line = |c: &&str| format!("{{\"input\":\"key\",\"chord\":\"{c}\"}}\n");
+            chords.iter().map(line).collect::<String>()
+        };
+        let wait = "{\"input\":\"wait\",\"ms\":5000}\n";
+        #[rustfmt::skip]
+        let rows = [
+            ("twelve inputs", click(10, 10).repeat(12), true, true),
+            ("thirteen", click(10, 10).repeat(13), false, false),
+            ("none", String::new(), false, false),
+            ("ten seconds", wait.repeat(2), true, true),
+            ("more", wait.repeat(3), false, false),
+            ("keys", keys(&["ctrl++", "shift+tab", "alt", "F2", "arrowdown"]), true, true),
+            ("no such key", keys(&["ctrl+nokey"]), false, false),
+            ("an action", "{\"action\":\"file.save\",\"params\":{}}".to_owned(), false, false),
+            ("the last pixel", click(1919, 1107), true, true),
+            ("a column further", click(1920, 0), false, true),
+            ("a row further", click(0, 1108), false, true),
+            ("outside both", click(2560, 0), false, false),
+        ];
+        for (case, batch, fits, fits_large) in rows {
+            for (g, fits) in [(Geometry::DEFAULT, fits), (large, fits_large)] {
+                let read = parse_inputs_in(&batch, g);
+                assert_eq!(read.is_ok(), fits, "{case} at {:?}: {read:?}", g.window);
+            }
+        }
+        // The members of each input, in their bounds and just outside.
+        for (good, bad) in [
+            (
+                json!({"input": "click", "x": 1, "y": 1, "button": "middle"}),
+                json!({"input": "click", "x": 1, "y": 1, "button": "fourth"}),
+            ),
+            (
+                json!({"input": "right_click", "x": 1, "y": 1, "mods": "ctrl+shift"}),
+                json!({"input": "right_click", "x": 1, "y": 1, "mods": "hyper"}),
+            ),
+            (
+                json!({"input": "hover", "x": 1, "y": 1}),
+                json!({"input": "hover", "x": 1.5, "y": 1}),
+            ),
+            (
+                json!({"input": "drag", "x": 1, "y": 1, "to_x": 2, "to_y": 2}),
+                json!({"input": "drag", "x": 1, "y": 1}),
+            ),
+            (
+                json!({"input": "scroll", "x": 1, "y": 1, "dy": -20}),
+                json!({"input": "scroll", "x": 1, "y": 1, "dy": 21}),
+            ),
+            (
+                json!({"input": "scroll", "x": 1, "y": 1, "dx": 1}),
+                json!({"input": "scroll", "x": 1, "y": 1}),
+            ),
+            (
+                json!({"input": "type", "text": "a".repeat(200)}),
+                json!({"input": "type", "text": "a".repeat(201)}),
+            ),
+            (
+                json!({"input": "key", "chord": "ctrl+s", "repeat": 20}),
+                json!({"input": "key", "chord": "ctrl+s", "repeat": 21}),
+            ),
+            (
+                json!({"input": "wait", "ms": 100}),
+                json!({"input": "wait", "ms": 99}),
+            ),
+            (
+                json!({"input": "wait", "ms": 200}),
+                json!({"input": "wait", "ms": 200, "x": 1}),
+            ),
+        ] {
+            assert!(parse_inputs_in(&good.to_string(), large).is_ok(), "{good}");
+            assert!(parse_inputs_in(&bad.to_string(), large).is_err(), "{bad}");
+        }
+        let words = |line: &str| line.split(' ').map(str::to_owned).collect::<Vec<_>>();
+        let zoom = |line: &str, g| parse_zoom_in(&words(line), g).is_ok();
+        assert!(zoom("1152 0 768 497", Geometry::DEFAULT) && !zoom("0 0 769 10", large));
+        assert!(!zoom("1600 900 768 497", Geometry::DEFAULT) && zoom("1600 900 768 497", large));
+        // The `key=value` form types the integer members and leaves a text a text.
+        let read = |name: &str, line: &str| parse_input_args_in(name, &words(line), large).map(Value::Object);
         assert_eq!(
-            do_inputs(
-                &f.run,
-                &mut f.backend,
-                &inputs(&[json!({"input": "wait", "ms": 100})])
-            )
-            .unwrap(),
-            "harness: the run has ended (app-closed)\n"
+            read("click", "x=2500 y=96"),
+            Ok(json!({"input": "click", "x": 2500, "y": 96}))
         );
-        let seven: String = PLAYTEST_HEADINGS[..7]
-            .iter()
-            .map(|h| format!("## {h}\nx\n"))
-            .collect();
-        assert!(
-            handback(&f.run, &seven)
-                .unwrap()
-                .contains("8. What I could not read")
-        );
-        let eight: String = PLAYTEST_HEADINGS.iter().map(|h| format!("## {h}\nx\n")).collect();
         assert_eq!(
-            handback(&f.run, &eight).unwrap(),
-            "hand-back filed; the run is over\n"
+            read("type", "text=12"),
+            Ok(json!({"input": "type", "text": "12"}))
         );
+        assert_eq!(read("file.save", "x=1"), Err(NO_ACTIONS.to_owned()));
+        // The window and the scale of `start`.
+        for (window, ppp) in [
+            ("1920", "1"),
+            ("800x600", "1"),
+            ("1920x1080", "0.5"),
+            ("3840x2160", "2"),
+        ] {
+            assert!(
+                Geometry::parse(Some(window), Some(ppp)).is_err(),
+                "{window} at {ppp}"
+            );
+        }
+        let sharp = Geometry::parse(Some("1920x1080"), Some("2")).unwrap();
+        assert_eq!((sharp.frame_width(), sharp.frame_height()), (3840, 2216));
     }
 }

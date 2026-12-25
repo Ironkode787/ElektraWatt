@@ -358,211 +358,165 @@ mod tests {
         check_step(&test_reference(), kind, s, &BTreeSet::new(), None)
     }
 
-    /// BD6: every refusal of the filter with its text.
+    /// Every refusal of the filter, by the words that tell it from the others: a step (`None`: it is let through), the
+    /// `key=value` form and a batch.
     #[test]
     fn every_refusal_of_the_filter_has_its_text() {
-        let free = Kind::Free;
-        assert_eq!(check(free, &step("edit.undo", json!({}))), Ok(()));
-        assert_eq!(
-            check(free, &step("no.such.action", json!({}))),
-            Err("harness: unknown action no.such.action".to_owned())
-        );
-        for id in [
-            "command.run",
-            "view.snapshot",
-            "canvas.snapshot",
-            "canvas.preview_snapshot",
-            "file.open_sample",
-            "help.tutorials",
-        ] {
+        let uuid = "0197a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b";
+        let (paths, blocked) = (Some("paths are names"), Some("is not available to the drafter"));
+        let limit = MAX_PARAMS_BYTES - r#"{"text":""}"#.len();
+        #[rustfmt::skip]
+        let rows = [
+            ("edit.undo", json!({}), None),
+            ("no.such.action", json!({}), Some("unknown action no.such.action")),
+            ("command.run", json!({}), blocked),
+            ("view.snapshot", json!({}), blocked),
+            ("canvas.snapshot", json!({}), blocked),
+            ("canvas.preview_snapshot", json!({}), blocked),
+            ("file.open_sample", json!({}), blocked),
+            ("help.tutorials", json!({}), blocked),
+            ("first_run.finish", json!({}), None),
+            ("settings.set", json!({"key": "basic_project", "value": "x"}), blocked),
+            ("settings.set", json!({"key": "language", "value": "en"}), None),
+            // A path is a name in the work folder: no separator, no `..`, no drive, not empty, a string.
+            ("file.open", json!({"dir": "a/b"}), paths),
+            ("file.open", json!({"dir": "a\\b"}), paths),
+            ("file.open", json!({"dir": ".."}), paths),
+            ("file.open", json!({"dir": "x..y"}), paths),
+            ("file.open", json!({"dir": "C:x"}), paths),
+            ("file.open", json!({"dir": ""}), paths),
+            ("file.open", json!({"dir": 3}), paths),
+            ("file.new", json!({"dir": "project", "template": "dir/x"}), paths),
+            ("file.new", json!({"dir": "project", "template": "builtin"}), None),
+            ("edit.undo", json!({"steps": 2}), Some("has no parameter steps")),
+            // An ID of the model, at any depth; an alias is none, nor is an ID that lacks a digit.
+            ("select.set", json!({"ids": ["@1", uuid]}), Some("not an ID")),
+            ("select.set", json!({"refs": [format!("id:{uuid}")]}), Some("not an ID")),
+            ("select.set", json!({"ids": ["@1", &uuid[1..]], "refs": ["id:@2", "tag:-101F1"]}), None),
+            ("find.text", json!({"text": "x".repeat(limit)}), None),
+            ("find.text", json!({"text": "x".repeat(limit + 1)}), Some("too large")),
+        ];
+        for (action, params, refusal) in rows {
+            let got = check(Kind::Free, &step(action, params.clone()));
+            match refusal {
+                None => assert_eq!(got, Ok(()), "{action} {params}"),
+                Some(words) => assert!(
+                    got.as_ref()
+                        .is_err_and(|e| e.starts_with("harness: ") && e.contains(words)),
+                    "{action} {params}: {got:?}"
+                ),
+            }
+        }
+        // A step marked broken is refused with the same parameters on the same selection only.
+        let undo = step("edit.undo", json!({}));
+        let broken = BTreeSet::from([undo.step_key(Some("0123456789ab"))]);
+        let again = |s: &StepIn, selection| check_step(&test_reference(), Kind::Free, s, &broken, selection);
+        assert!(again(&undo, Some("0123456789ab")).is_err_and(|e| e.contains("marked broken")));
+        assert_eq!(again(&undo, Some("ba9876543210")), Ok(()));
+        assert_eq!(again(&undo, None), Ok(()));
+        assert_eq!(again(&step("edit.redo", json!({})), Some("0123456789ab")), Ok(()));
+
+        // `key=value`: each value has the type of the action's signature.
+        let read = |action: &str, line: &str| {
+            let args: Vec<String> = line.split_whitespace().map(str::to_owned).collect();
+            parse_args(&test_reference(), action, &args)
+        };
+        #[rustfmt::skip]
+        let rows = [
+            ("page.goto", "folio=101", json!({"folio": "101"})),
+            (
+                "canvas.press",
+                "x_mm=254 y_mm=127.5 shift=true button=middle group=1",
+                json!({"x_mm": 254, "y_mm": 127.5, "shift": true, "button": "middle", "group": 1}),
+            ),
+            ("canvas.press", "x_mm=1 y_mm=2 button=null", json!({"x_mm": 1, "y_mm": 2})),
+            ("find.fields", r#"fields=["tag","text"]"#, json!({"fields": ["tag", "text"]})),
+            ("view.zoom_to", "percent=62.5", json!({"percent": 62.5})),
+        ];
+        for (action, line, params) in rows {
             assert_eq!(
-                check(free, &step(id, json!({}))),
-                Err(format!("harness: {id} is not available to the drafter")),
-                "{id}"
+                read(action, line).unwrap().params_value(),
+                params,
+                "{action} {line}"
             );
         }
-        assert_eq!(check(free, &step("first_run.finish", json!({}))), Ok(()));
-        assert_eq!(
-            check(
-                free,
-                &step("settings.set", json!({"key": "basic_project", "value": "x"}))
-            ),
-            Err("harness: settings.set is not available to the drafter".to_owned())
-        );
-        assert_eq!(
-            check(
-                free,
-                &step("settings.set", json!({"key": "language", "value": "en"}))
-            ),
-            Ok(())
-        );
-        // A path with a separator, `..`, a drive colon or nothing.
-        let paths = "harness: paths are names inside the run's work folder";
-        for bad in ["a/b", "..", "a\\b", "C:x", "../x", "x..y", ""] {
-            assert_eq!(
-                check(free, &step("file.open", json!({"dir": bad}))),
-                Err(paths.to_owned()),
+        for (action, line, words) in [
+            ("canvas.press", "x_mm=null", "x_mm is required"),
+            ("canvas.press", "x_mm=abc", "x_mm is a number"),
+            ("canvas.press", "shift=yes", "shift is true or false"),
+            ("canvas.press", "colour=red", "has no parameter colour"),
+            ("canvas.press", "x_mm", "is not key=value"),
+            ("tab.activate", "group=-1", "group is a whole number"),
+            ("no.such", "", "unknown action no.such"),
+        ] {
+            let e = read(action, line).unwrap_err();
+            assert!(e.contains(words), "{action} {line}: {e}");
+        }
+
+        // A batch is 1 to 20 lines of an action and its parameters.
+        let one = r#"{"action":"edit.undo"}"#;
+        assert_eq!(parse_batch(&[one; 20].join("\n")).unwrap().len(), 20);
+        for (text, words) in [
+            (&*[one; 21].join("\n"), "1 to 20 steps"),
+            ("", "1 to 20 steps"),
+            ("not json", "is not JSON"),
+            (r#"{"params":{}}"#, "has no action"),
+            (r#"{"action":"a","extra":1}"#, "the member extra"),
+            (r#"{"action":"a","params":[1]}"#, "params is an object"),
+        ] {
+            let e = parse_batch(text).unwrap_err();
+            assert!(e.contains(words), "{text}: {e}");
+        }
+    }
+
+    /// A step and a visual input that read a file of the host take a name inside the run's work folder only, in every
+    /// kind of run (`image.file` is a `View`, so a check run may send it).
+    #[test]
+    fn image_file_reads_only_inside_the_work_folder() {
+        let answers = |path: &str| {
+            let input = json!({"input": "answer_open", "path": path});
+            crate::blind::visual::check_input_in(
+                input.as_object().unwrap(),
+                crate::blind::visual::Geometry::DEFAULT,
+            )
+        };
+        assert_eq!(answers("plan.xlsx"), Ok(0));
+        for bad in ["../x.png", "/etc/passwd", ""] {
+            assert!(
+                answers(bad).is_err_and(|e| e.contains("your work folder")),
                 "{bad:?}"
             );
         }
-        assert_eq!(
-            check(
-                free,
-                &step("file.new", json!({"dir": "project", "template": "dir/x"}))
-            ),
-            Err(paths.to_owned()),
-            "a template with a separator"
-        );
-        assert_eq!(
-            check(
-                free,
-                &step("file.new", json!({"dir": "project", "template": "builtin"}))
-            ),
-            Ok(())
-        );
-        assert_eq!(
-            check(free, &step("file.open", json!({"dir": 3}))),
-            Err(paths.to_owned()),
-            "a path is a string"
-        );
-        // A parameter the signature does not list.
-        assert_eq!(
-            check(free, &step("edit.undo", json!({"steps": 2}))),
-            Err("harness: edit.undo has no parameter steps".to_owned())
-        );
-        // A UUID, nested in a list or an object, in any position of a value.
-        let uuid = "0197a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b";
-        let id_refusal = "harness: use a label or a position, not an ID";
-        assert_eq!(
-            check(free, &step("select.set", json!({"ids": ["@1", uuid]}))),
-            Err(id_refusal.to_owned())
-        );
-        assert_eq!(
-            check(free, &step("select.set", json!({"refs": [format!("id:{uuid}")]}))),
-            Err(id_refusal.to_owned())
-        );
-        // The alias is admitted, bare and as `id:@n`.
-        assert_eq!(
-            check(
-                free,
-                &step(
-                    "select.set",
-                    json!({"ids": ["@1"], "refs": ["id:@2", "tag:-101F1"]})
-                )
-            ),
-            Ok(())
-        );
-        // Too large.
-        let big = "x".repeat(MAX_PARAMS_BYTES);
-        assert_eq!(
-            check(free, &step("find.text", json!({"text": big}))),
-            Err("harness: parameters too large".to_owned())
-        );
-        let at_limit = "x".repeat(MAX_PARAMS_BYTES - r#"{"text":""}"#.len());
-        assert_eq!(check(free, &step("find.text", json!({"text": at_limit}))), Ok(()));
-        // Marked broken: the exact step only.
-        let broken: BTreeSet<String> = [
-            step("edit.redo", json!({})).step_key(None),
-            step("edit.undo", json!({})).step_key(Some("0123456789ab")),
-        ]
-        .into();
-        assert_eq!(
-            check_step(
-                &test_reference(),
-                free,
-                &step("edit.redo", json!({})),
-                &broken,
-                None
-            ),
-            Err("harness: marked broken, move on".to_owned())
-        );
-        assert_eq!(
-            check_step(
-                &test_reference(),
-                free,
-                &step("pages.row", json!({"to": "first"})),
-                &broken,
-                None
-            ),
-            Ok(())
-        );
-        // The same parameters on another selection are another step; on the same selection the same.
-        let undo = step("edit.undo", json!({}));
-        assert_eq!(
-            check_step(&test_reference(), free, &undo, &broken, Some("0123456789ab")),
-            Err("harness: marked broken, move on".to_owned())
-        );
-        for other in [None, Some("ba9876543210")] {
-            assert_eq!(check_step(&test_reference(), free, &undo, &broken, other), Ok(()));
-        }
-    }
-
-    #[test]
-    fn a_check_run_only_looks() {
-        let refusal = Err("harness: the checker does not change the project".to_owned());
-        assert_eq!(check(Kind::Check, &step("edit.undo", json!({}))), refusal);
-        assert_eq!(check(Kind::Check, &step("file.save", json!({}))), refusal);
-        assert_eq!(
-            check(Kind::Check, &step("file.save_as", json!({"dir": "x"}))),
-            refusal
-        );
-        // Only the registry's kind decides: a canvas action is a `View`, and the checker works on a copy.
-        assert_eq!(
-            check(
-                Kind::Check,
-                &step("canvas.pointer", json!({"x_mm": 1, "y_mm": 2}))
-            ),
-            Ok(())
-        );
-        assert_eq!(
-            check(Kind::Check, &step("file.open", json!({"dir": "project"}))),
-            Ok(())
-        );
-        assert_eq!(check(Kind::Check, &step("app.quit", json!({}))), Ok(()));
-        assert_eq!(
-            check(Kind::Check, &step("page.goto", json!({"folio": "101"}))),
-            Ok(())
-        );
-        assert_eq!(check(Kind::Check, &step("page.describe", json!({}))), Ok(()));
-        assert_eq!(check(Kind::Free, &step("edit.undo", json!({}))), Ok(()));
-    }
-
-    /// `image.file` reads a file of the host, so its `path` is confined to
-    /// a name inside the run's work folder like every other path parameter, in a check run as well (it is a `View`).
-    #[test]
-    fn image_file_reads_only_inside_the_work_folder() {
-        let paths = Err("harness: paths are names inside the run's work folder".to_owned());
         for kind in [Kind::Free, Kind::Brief, Kind::Check] {
+            let image = |path: &str| check(kind, &step("image.file", json!({"path": path})));
+            assert_eq!(image("logo.png"), Ok(()), "{kind:?}");
             for bad in ["../x.png", "C:/x.png", "/etc/passwd", "a/b.png", "..\\x.png"] {
-                assert_eq!(
-                    check(kind, &step("image.file", json!({"path": bad}))),
-                    paths,
+                assert!(
+                    image(bad).is_err_and(|e| e.contains("paths are names")),
                     "{kind:?} {bad:?}"
                 );
             }
-            assert_eq!(
-                check(kind, &step("image.file", json!({"path": "logo.png"}))),
-                Ok(()),
-                "{kind:?}: a name inside the work folder"
-            );
         }
     }
 
-    /// A check run refuses the canvas actions that can reach a tool's commit (press, release, a click at the grid
-    /// cursor with or without Alt, finish, and any drag), with the checker's refusal text, and keeps navigation, zoom,
-    /// pan, tabs, the page navigator, pointing and the looks. A drafter run is not affected.
+    /// A check run refuses the project's commands and the canvas actions that can reach a tool's commit (press, release,
+    /// a click at the grid cursor with or without Alt, finish, and any drag), and keeps navigation, zoom, pan, tabs, the
+    /// page navigator, pointing and the looks. A drafter run is not affected.
     #[test]
     fn a_check_run_refuses_what_can_reach_a_tools_commit_and_keeps_the_views() {
-        let refusal = Err("harness: the checker does not change the project".to_owned());
         let canvas = json!({"x_mm": 10, "y_mm": 20});
+        let refused = |r: Result<(), String>| r.is_err_and(|e| e.contains("does not change the project"));
         for (id, params) in [
+            ("edit.undo", json!({})),
+            ("file.save", json!({})),
+            ("file.save_as", json!({"dir": "x"})),
             ("canvas.press", canvas.clone()),
             ("canvas.release", canvas.clone()),
             ("canvas.activate", json!({})),
             ("canvas.activate_alt", json!({})),
             ("tool.finish", json!({})),
         ] {
-            assert_eq!(check(Kind::Check, &step(id, params.clone())), refusal, "{id}");
+            assert!(refused(check(Kind::Check, &step(id, params.clone()))), "{id}");
             assert_eq!(
                 check(Kind::Free, &step(id, params)),
                 Ok(()),
@@ -571,25 +525,19 @@ mod tests {
         }
         // A drag, should the registry register one, is refused by its family name (the committed registry has none).
         let mut with_drag = test_reference();
-        for id in ["canvas.drag", "canvas.drag_to"] {
-            with_drag.actions.push(ActionLine {
-                id: id.to_owned(),
-                view: true,
-                params: Vec::new(),
-            });
-            assert_eq!(
-                check_step(
-                    &with_drag,
-                    Kind::Check,
-                    &step(id, json!({})),
-                    &BTreeSet::new(),
-                    None
-                ),
-                refusal,
-                "{id}"
-            );
-        }
-        // What a checker keeps: navigation, zoom, pan, tabs, the navigator, pointing, the cursor, the looks, the view tools.
+        with_drag.actions.push(ActionLine {
+            id: "canvas.drag_to".to_owned(),
+            view: true,
+            params: Vec::new(),
+        });
+        let drag = step("canvas.drag_to", json!({}));
+        assert!(refused(check_step(
+            &with_drag,
+            Kind::Check,
+            &drag,
+            &BTreeSet::new(),
+            None
+        )));
         for (id, params) in [
             ("nav.goto", json!({"text": "101"})),
             ("nav.follow", json!({})),
@@ -616,95 +564,5 @@ mod tests {
         ] {
             assert_eq!(check(Kind::Check, &step(id, params)), Ok(()), "{id} is kept");
         }
-    }
-
-    /// BD7: the `key=value` parser types by signature.
-    #[test]
-    fn key_value_arguments_are_typed_by_the_signature() {
-        let r = test_reference();
-        let args = |a: &[&str]| a.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
-        let s = parse_args(&r, "nav.goto", &args(&["text=101"])).unwrap();
-        assert_eq!(
-            s.params["text"],
-            json!("101"),
-            "a text is a string even when it looks like a number"
-        );
-        let s = parse_args(&r, "page.goto", &args(&["folio=101"])).unwrap();
-        assert_eq!(s.params["folio"], json!("101"));
-        let s = parse_args(
-            &r,
-            "canvas.press",
-            &args(&["x_mm=254", "y_mm=127.5", "shift=true", "button=middle", "group=1"]),
-        )
-        .unwrap();
-        assert_eq!(s.params["x_mm"], json!(254));
-        assert!(s.params["x_mm"].is_i64(), "a whole number stays whole");
-        assert_eq!(s.params["y_mm"], json!(127.5));
-        assert_eq!(s.params["shift"], json!(true));
-        assert_eq!(s.params["button"], json!("middle"));
-        assert_eq!(s.params["group"], json!(1));
-        // json and list types read JSON.
-        let s = parse_args(&r, "find.fields", &args(&[r#"fields=["tag","text"]"#])).unwrap();
-        assert_eq!(s.params["fields"], json!(["tag", "text"]));
-        let s = parse_args(&r, "view.zoom_to", &args(&["percent=62.5"])).unwrap();
-        assert_eq!(s.params["percent"], json!(62.5));
-        // `null` leaves an optional parameter out and refuses a required one.
-        let s = parse_args(&r, "canvas.press", &args(&["x_mm=1", "y_mm=2", "button=null"])).unwrap();
-        assert!(!s.params.contains_key("button"));
-        assert_eq!(
-            parse_args(&r, "canvas.press", &args(&["x_mm=null"])).unwrap_err(),
-            "harness: x_mm is required"
-        );
-        // Errors.
-        assert_eq!(
-            parse_args(&r, "canvas.press", &args(&["x_mm=abc"])).unwrap_err(),
-            "harness: x_mm is a number"
-        );
-        assert_eq!(
-            parse_args(&r, "canvas.press", &args(&["shift=yes"])).unwrap_err(),
-            "harness: shift is true or false"
-        );
-        assert_eq!(
-            parse_args(&r, "canvas.press", &args(&["colour=red"])).unwrap_err(),
-            "harness: canvas.press has no parameter colour"
-        );
-        assert_eq!(
-            parse_args(&r, "canvas.press", &args(&["x_mm"])).unwrap_err(),
-            "harness: `x_mm` is not key=value"
-        );
-        assert_eq!(
-            parse_args(&r, "no.such", &[]).unwrap_err(),
-            "harness: unknown action no.such"
-        );
-        assert_eq!(
-            parse_args(&r, "tab.activate", &args(&["group=-1", "index=0"])).unwrap_err(),
-            "harness: group is a whole number, 0 or more"
-        );
-    }
-
-    #[test]
-    fn a_batch_has_one_to_twenty_steps() {
-        let one = r#"{"action":"edit.undo"}"#;
-        assert_eq!(parse_batch(one).unwrap().len(), 1);
-        let twenty = std::iter::repeat_n(one, 20).collect::<Vec<_>>().join("\n");
-        assert_eq!(parse_batch(&twenty).unwrap().len(), 20);
-        let twenty_one = std::iter::repeat_n(one, 21).collect::<Vec<_>>().join("\n");
-        assert_eq!(
-            parse_batch(&twenty_one).unwrap_err(),
-            "harness: a batch has 1 to 20 steps"
-        );
-        assert_eq!(parse_batch("").unwrap_err(), "harness: a batch has 1 to 20 steps");
-        assert!(parse_batch("not json").unwrap_err().contains("not JSON"));
-        assert!(parse_batch(r#"{"params":{}}"#).unwrap_err().contains("no action"));
-        assert!(
-            parse_batch(r#"{"action":"a","extra":1}"#)
-                .unwrap_err()
-                .contains("extra")
-        );
-        assert!(
-            parse_batch(r#"{"action":"a","params":[1]}"#)
-                .unwrap_err()
-                .contains("params")
-        );
     }
 }

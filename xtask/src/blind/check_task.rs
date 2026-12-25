@@ -176,6 +176,3 @@ pub fn check_task(root: &Path, task: &str) -> Result<Vec<String>> {
     }
     Ok(problems)
 }
-
-#[cfg(test)]
-mod tests;

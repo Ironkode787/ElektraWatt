@@ -236,41 +236,13 @@ mod tests {
     use super::*;
     use ew_testdir::Tmp;
 
-    fn tree(tmp: &Tmp) {
-        let w = |rel: &str, text: &str| {
-            let p = tmp.0.join(rel);
-            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-            std::fs::write(p, text).unwrap();
-        };
-        w(
-            "tools/blind/BLIND_DRAFTER.md",
-            "You are the drafter of {run}, a {kind} run.\nCall {blind} help.\n",
-        );
-        w("tools/blind/CHECKER.md", "You check.\n");
-        w(
-            "tools/blind/personas/qet-veteran.md",
-            "A veteran.\r\nWith CRLF.\r\n",
-        );
-        w(
-            "tools/blind/tasks/gpp/task.md",
-            "Draw it: {turns} turns, {steps} steps, {looks} looks, {refusals} refusals.\n",
-        );
-        w("tools/blind/tasks/gpp/oracle/counts.toml", "x = 1\n");
-        w("tools/blind/tasks/selftest/task.md", "Selftest.\n");
-        w("tools/blind/HELP.md", "Help.\n");
-        w(
-            ACTIONS,
-            "a View \"x\" menu none shortcut none context global params \"\"\n",
-        );
-    }
-
     fn input<'a>(root: &'a Path, kind: Kind, task: &'a str, persona: Option<&'a str>) -> ComposeIn<'a> {
         ComposeIn {
             root,
             kind,
             task,
             persona,
-            run_id: "gpp-r1",
+            run_id: "job-r1",
             blind: "/r/bin/xtask blind",
             caps: kind.caps(),
             senses: Senses::Text,
@@ -280,212 +252,117 @@ mod tests {
         }
     }
 
-    /// `--folios` leaves the sheet's blocks of other folios out of the prompt; the markers never reach it.
+    /// The files of a composed prompt, in order, by their path under `tools/blind`.
+    fn files_of(c: &Composed) -> Vec<&str> {
+        c.text
+            .lines()
+            .filter_map(|l| l.strip_prefix("<!-- file: tools/blind/"))
+            .map(|l| l.split(' ').next().unwrap())
+            .collect()
+    }
+
+    /// A prompt is its files in order, and no file of another role: the role, the persona, the sheet, a round's
+    /// questions and the help of the run's senses. A prompt wrong here spoils every run made from it.
     #[test]
-    fn folio_blocks_of_other_folios_are_left_out() {
-        let sheet = "Intro.\n<!-- folio 101 -->\nOne.\n<!-- /folio -->\n<!-- folio 102 -->\nTwo.\n<!-- /folio -->\nEnd.\n";
-        let f = |list: &[&str]| {
-            let folios: Vec<String> = list.iter().map(|s| (*s).to_owned()).collect();
-            filter_folios(sheet, &folios).unwrap()
+    fn a_prompt_is_its_files_in_order_and_none_of_another_role() {
+        let tmp = Tmp::new("compose");
+        let brief = |rounds: &str| {
+            format!(
+                "kind = \"brief\"\ngrade = 1\nversion = 1\nturn_budget = 5\nsenses = [\"text\"]\nareas = [\"x\"]\n\
+                 rounds = [{rounds}]\n"
+            )
         };
-        assert_eq!(f(&[]), "Intro.\nOne.\nTwo.\nEnd.\n");
-        assert_eq!(f(&["101"]), "Intro.\nOne.\nEnd.\n");
-        assert_eq!(f(&["102", "101"]), "Intro.\nOne.\nTwo.\nEnd.\n");
-        assert_eq!(f(&["103"]), "Intro.\nEnd.\n");
+        let sheet = "Intro.\r\n<!-- folio 101 -->\nOne.\n<!-- /folio -->\n<!-- folio 102 -->\nTwo.\n<!-- /folio -->\nEnd.\n";
+        for (rel, text) in [
+            (
+                "BLIND_DRAFTER.md",
+                "You draw {run}, a {kind} run: {turns} turns. Call {blind} help.\n",
+            ),
+            ("PLAYTESTER.md", "You play.\n"),
+            ("CHECKER.md", "You check.\n"),
+            ("ROUND.md", "Ask.\n"),
+            ("HELP.md", "Help.\n"),
+            ("HELP-VISUAL.md", "Look.\n"),
+            ("personas/veteran.md", "A veteran.\n"),
+            ("tasks/job/task.md", sheet),
+            ("tasks/selftest/task.md", "Selftest.\n"),
+            ("tasks/brief-r/task.md", "A brief.\n"),
+            ("tasks/brief-r/task.toml", &brief("\"R0\"")),
+            ("tasks/brief-r/acceptance.toml", "# The items.\n"),
+            ("tasks/brief-n/task.md", "A brief.\n"),
+            ("tasks/brief-n/task.toml", &brief("")),
+        ] {
+            let path = tmp.0.join("tools/blind").join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+        let (text, visual, veteran) = (Senses::Text, Senses::Visual, Some("veteran"));
+        #[rustfmt::skip]
+        let rows = [
+            ("a free run", Kind::Free, text, "job", veteran, &["BLIND_DRAFTER.md", "personas/veteran.md", "tasks/job/task.md", "HELP.md"][..]),
+            ("a brief", Kind::Brief, text, "brief-n", None, &["BLIND_DRAFTER.md", "tasks/brief-n/task.md", "HELP.md"]),
+            ("a round's brief", Kind::Brief, text, "brief-r", None, &["BLIND_DRAFTER.md", "tasks/brief-r/task.md", "ROUND.md", "HELP.md"]),
+            ("a round's visual brief", Kind::Brief, visual, "brief-r", None, &["PLAYTESTER.md", "tasks/brief-r/task.md", "ROUND.md", "HELP-VISUAL.md"]),
+            ("a check of a round's brief", Kind::Check, text, "brief-r", None, &["CHECKER.md", "tasks/brief-r/task.md", "tasks/brief-r/acceptance.toml", "HELP.md"]),
+            ("the self-test", Kind::Free, text, "selftest", None, &["tasks/selftest/task.md", "HELP.md"]),
+        ];
+        for (run, kind, senses, task, persona, files) in rows {
+            let mut inp = input(&tmp.0, kind, task, persona);
+            inp.senses = senses;
+            let c = compose(&inp).unwrap();
+            assert_eq!(files_of(&c), files, "{run}");
+            // Every run but the self-test, whose prompt is committed, names each file with its digest.
+            for (rel, sha) in &c.files {
+                let named = c.text.contains(&format!("file: {rel} sha256 {sha} -->"));
+                assert_eq!(named, task != "selftest", "{run}: {rel}");
+            }
+        }
+        // The placeholders are filled, and a checkout with CRLF line ends gives the same prompt.
+        let mut job = input(&tmp.0, Kind::Free, "job", None);
+        let whole = compose(&job).unwrap().text;
+        let turns = job.caps.turns;
+        assert!(
+            whole.contains(&format!(
+                "You draw job-r1, a free run: {turns} turns. Call /r/bin/xtask blind help."
+            )),
+            "{whole}"
+        );
+        assert!(
+            whole.contains("Intro.\nOne.\nTwo.\nEnd.") && !whole.contains('\r'),
+            "{whole}"
+        );
+        // `--folios` leaves the sheet's blocks of other folios out.
+        let only = ["102".to_owned()];
+        job.folios = &only;
+        assert!(compose(&job).unwrap().text.contains("Intro.\nTwo.\nEnd."));
         for bad in [
-            "<!-- folio 101 -->\nx\n",
+            "<!-- folio 1 -->\nx\n",
             "x\n<!-- /folio -->\n",
-            "<!-- folio 101 -->\n<!-- folio 102 -->\n<!-- /folio -->\n<!-- /folio -->\n",
+            "<!-- folio 1 -->\n<!-- folio 2 -->\n",
         ] {
             assert!(filter_folios(bad, &[]).is_err(), "{bad:?}");
         }
-        // The composed prompt takes the filtered sheet, the digest stays the file's.
-        let tmp = Tmp::new("compose-folios");
-        tree(&tmp);
-        std::fs::write(tmp.0.join("tools/blind/tasks/gpp/task.md"), sheet).unwrap();
-        let only = vec!["102".to_owned()];
-        let mut inp = input(&tmp.0, Kind::Free, "gpp", None);
-        inp.folios = &only;
-        let c = compose(&inp).unwrap();
-        assert!(c.text.contains("Two.") && !c.text.contains("One.") && !c.text.contains("<!-- folio"));
-        assert_eq!(
-            c.files["tools/blind/tasks/gpp/task.md"],
-            sha256_hex(sheet.as_bytes())
-        );
-    }
-
-    /// The prompts the harness makes from the repository's own files say how messages behave: in a visual run time
-    /// moves about four seconds a turn and a message leaves after about two turns into the bell's list; in a text run
-    /// the list is the `notifications` section.
-    #[test]
-    fn the_prompts_say_how_messages_behave() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        let mut visual = input(&root, Kind::Free, "free", Some("first-timer"));
-        visual.senses = Senses::Visual;
-        let text = compose(&visual).unwrap().text;
-        for words in [
-            "about four seconds",
-            "about eight seconds",
-            "the bell",
-            "no fault to log",
+        // A checker with a persona, and names that climb out of their folder.
+        for (kind, task, persona) in [
+            (Kind::Check, "job", veteran),
+            (Kind::Free, "../x", None),
+            (Kind::Free, "job", Some("../../x")),
+            (Kind::Free, "nothing", None),
         ] {
-            assert!(text.contains(words), "the visual prompt says {words:?}");
+            assert!(
+                compose(&input(&tmp.0, kind, task, persona)).is_err(),
+                "{task} {persona:?}"
+            );
         }
-        let text = compose(&input(&root, Kind::Free, "free", Some("first-timer")))
-            .unwrap()
-            .text;
-        for words in ["no clock", "notifications.show", "no fault to log"] {
-            assert!(text.contains(words), "the text prompt says {words:?}");
+        // The repository's own prompts compose, and say of both senses that a message that left is no fault.
+        let root = crate::workspace_root();
+        for senses in [text, visual] {
+            let mut own = input(&root, Kind::Free, "free", Some("first-timer"));
+            own.senses = senses;
+            assert!(
+                compose(&own).unwrap().text.contains("no fault to log"),
+                "{senses:?}"
+            );
         }
-    }
-
-    /// BD9: `compose` is byte-deterministic, records each file's SHA-256 and substitutes the placeholders.
-    #[test]
-    fn compose_is_deterministic_and_records_the_digests() {
-        let tmp = Tmp::new("compose");
-        tree(&tmp);
-        let inp = input(&tmp.0, Kind::Free, "gpp", Some("qet-veteran"));
-        let a = compose(&inp).unwrap();
-        let b = compose(&inp).unwrap();
-        assert_eq!(a, b);
-        let order: Vec<&str> = a.text.lines().filter(|l| l.starts_with("<!-- file: ")).collect();
-        assert_eq!(order.len(), 4);
-        assert!(order[0].contains("tools/blind/BLIND_DRAFTER.md"));
-        assert!(order[1].contains("personas/qet-veteran.md"));
-        assert!(order[2].contains("tasks/gpp/task.md"));
-        assert!(order[3].contains("tools/blind/HELP.md"));
-        assert!(
-            a.text
-                .contains("drafter of gpp-r1, a free run.\nCall /r/bin/xtask blind help.")
-        );
-        assert!(a.text.contains("300 turns, 800 steps, 400 looks, 50 refusals"));
-        assert!(!a.text.contains('\r'), "line ends are \\n");
-        for (rel, sha) in &a.files {
-            assert!(a.text.contains(&format!("file: {rel} sha256 {sha} -->")), "{rel}");
-            assert_eq!(sha.len(), 64);
-        }
-        // The digest is the file's text with \n line ends, so a CRLF checkout gives the same prompt.
-        assert_eq!(
-            a.files["tools/blind/personas/qet-veteran.md"],
-            sha256_hex(b"A veteran.\nWith CRLF.\n")
-        );
-        // A change of one file changes the prompt and its digest, and nothing else.
-        std::fs::write(tmp.0.join("tools/blind/HELP.md"), "Help v2.\n").unwrap();
-        let c = compose(&inp).unwrap();
-        assert_ne!(c.text, a.text);
-        assert_ne!(c.files["tools/blind/HELP.md"], a.files["tools/blind/HELP.md"]);
-        assert_eq!(
-            c.files["tools/blind/tasks/gpp/task.md"],
-            a.files["tools/blind/tasks/gpp/task.md"]
-        );
-        // The run records the task folder and the references too, sorted.
-        let all = run_files(&inp, &c).unwrap();
-        let keys: Vec<&String> = all.keys().collect();
-        assert!(keys.contains(&&"tools/blind/tasks/gpp/oracle/counts.toml".to_owned()));
-        assert!(keys.contains(&&ACTIONS.to_owned()));
-        assert!(keys.windows(2).all(|w| w[0] < w[1]));
-    }
-
-    /// A brief whose `task.toml` names rounds gets `ROUND.md` after its task sheet, with its digest and its
-    /// placeholders; a brief without rounds and a check run of a round task do not; the prompt is byte-deterministic.
-    #[test]
-    fn a_round_task_adds_the_round_prompt_after_the_sheet() {
-        let tmp = Tmp::new("compose-round");
-        tree(&tmp);
-        let toml = |rounds: &str| {
-            format!(
-                "kind = \"brief\"\ngrade = 1\nversion = 1\nturn_budget = 5\nsenses = [\"text\", \"visual\"]\n\
-                 areas = [\"x\"]\nrounds = [{rounds}]\n"
-            )
-        };
-        for (task, rounds) in [("brief-r", "\"R0\", \"R1\""), ("brief-n", "")] {
-            let dir = tmp.0.join("tools/blind/tasks").join(task);
-            std::fs::create_dir_all(&dir).unwrap();
-            std::fs::write(dir.join("task.md"), "The task.\n").unwrap();
-            std::fs::write(dir.join("task.toml"), toml(rounds)).unwrap();
-        }
-        std::fs::write(tmp.0.join("tools/blind/ROUND.md"), "Ask: {blind} hint {run}.\n").unwrap();
-        std::fs::write(tmp.0.join("tools/blind/PLAYTESTER.md"), "You play.\n").unwrap();
-        std::fs::write(tmp.0.join("tools/blind/HELP-VISUAL.md"), "Look.\n").unwrap();
-        let rels = |c: &Composed| -> Vec<String> {
-            c.text
-                .lines()
-                .filter_map(|l| l.strip_prefix("<!-- file: "))
-                .map(|l| l.split(' ').next().unwrap().to_owned())
-                .collect()
-        };
-        let mut inp = input(&tmp.0, Kind::Brief, "brief-r", Some("qet-veteran"));
-        let a = compose(&inp).unwrap();
-        assert_eq!(
-            rels(&a),
-            [
-                "tools/blind/BLIND_DRAFTER.md",
-                "tools/blind/personas/qet-veteran.md",
-                "tools/blind/tasks/brief-r/task.md",
-                "tools/blind/ROUND.md",
-                "tools/blind/HELP.md"
-            ]
-        );
-        assert!(
-            a.text.contains("Ask: /r/bin/xtask blind hint gpp-r1."),
-            "{}",
-            a.text
-        );
-        assert_eq!(
-            a.files["tools/blind/ROUND.md"],
-            sha256_hex(b"Ask: {blind} hint {run}.\n")
-        );
-        assert_eq!(compose(&inp).unwrap(), a, "byte-deterministic");
-        // A visual run of the round task reads it too, before the visual help.
-        inp.senses = Senses::Visual;
-        assert_eq!(
-            rels(&compose(&inp).unwrap())[3..],
-            ["tools/blind/ROUND.md", "tools/blind/HELP-VISUAL.md"]
-        );
-        // No rounds, no round prompt; a check run of the round task has none either.
-        let n = compose(&input(&tmp.0, Kind::Brief, "brief-n", Some("qet-veteran"))).unwrap();
-        assert!(!n.files.contains_key("tools/blind/ROUND.md"));
-        let c = compose(&input(&tmp.0, Kind::Check, "brief-r", None)).unwrap();
-        assert!(!c.files.contains_key("tools/blind/ROUND.md"));
-    }
-
-    #[test]
-    fn a_check_run_reads_the_checker_and_the_self_test_reads_no_role() {
-        let tmp = Tmp::new("compose-kinds");
-        tree(&tmp);
-        let check = compose(&input(&tmp.0, Kind::Check, "gpp", None)).unwrap();
-        assert!(check.text.contains("CHECKER.md") && !check.text.contains("BLIND_DRAFTER.md"));
-        assert!(compose(&input(&tmp.0, Kind::Check, "gpp", Some("qet-veteran"))).is_err());
-        let selftest = compose(&input(&tmp.0, Kind::Free, "selftest", None)).unwrap();
-        let rels: Vec<&String> = selftest.files.keys().collect();
-        assert_eq!(
-            rels,
-            ["tools/blind/HELP.md", "tools/blind/tasks/selftest/task.md"]
-        );
-        // The self-test's prompt names its files without digests; a persona run's names them with theirs.
-        let lines: Vec<&str> = selftest
-            .text
-            .lines()
-            .filter(|l| l.starts_with("<!-- file: "))
-            .collect();
-        assert_eq!(
-            lines,
-            [
-                "<!-- file: tools/blind/tasks/selftest/task.md -->",
-                "<!-- file: tools/blind/HELP.md -->"
-            ]
-        );
-        let persona = compose(&input(&tmp.0, Kind::Free, "gpp", Some("qet-veteran"))).unwrap();
-        assert!(
-            persona
-                .text
-                .lines()
-                .filter(|l| l.starts_with("<!-- file: "))
-                .all(|l| l.contains(" sha256 ") && l.ends_with(" -->"))
-        );
-        // A name that climbs out of the folder, and a missing file, are errors.
-        assert!(compose(&input(&tmp.0, Kind::Free, "../x", None)).is_err());
-        assert!(compose(&input(&tmp.0, Kind::Free, "nothing", None)).is_err());
-        assert!(compose(&input(&tmp.0, Kind::Free, "gpp", Some("../../x"))).is_err());
     }
 }

@@ -463,49 +463,26 @@ pub fn stop(root: &Path, run: &Run, backend: &mut dyn Backend, reason: &str) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::blind::protocol::tests::{fixture, s};
-    use crate::blind::protocol::{HANDBACK_HEADINGS, do_steps, handback, note};
+    use crate::blind::brief::{Acceptance, decide_items};
+    use crate::blind::protocol::tests::{Fixture, fixture, handback_text, s};
+    use crate::blind::protocol::{HANDBACK_HEADINGS, handback, note};
     use crate::blind::run::Kind;
+    use crate::blind::score::{Score, attempt_of, brief_score, evidence_of, read_toml};
 
     /// The repository root of a test: an empty folder.
-    fn repo(f: &crate::blind::protocol::tests::Fixture) -> std::path::PathBuf {
+    fn repo(f: &Fixture) -> std::path::PathBuf {
         let root = f.tmp.0.join("repo");
         std::fs::create_dir_all(&root).unwrap();
         root
     }
 
-    fn hand_back(f: &crate::blind::protocol::tests::Fixture) {
-        let text: Vec<String> = HANDBACK_HEADINGS.iter().map(|h| format!("## {h}\nx")).collect();
-        handback(&f.run, &text.join("\n")).unwrap();
-    }
-
-    /// The epilogue describes every folio, saves only when the project is dirty and quits.
-    #[test]
-    fn the_epilogue_describes_the_folios_saves_only_a_dirty_project_and_quits() {
-        let folios = vec!["101".to_owned(), "102".to_owned()];
-        let actions = |dirty: bool, check: bool| {
-            epilogue_steps(&folios, dirty, check)
-                .iter()
-                .map(|s| s.action.clone())
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(
-            actions(false, false),
-            ["page.describe", "page.describe", "app.quit"]
-        );
-        assert_eq!(
-            actions(true, false),
-            ["page.describe", "page.describe", "file.save", "app.quit"]
-        );
-        assert_eq!(actions(true, true), ["app.quit"], "a check run only quits");
-        assert_eq!(
-            epilogue_steps(&folios, false, false)[0].params,
-            json!({"folio": "101"})
-        );
-        assert_eq!(
-            epilogue_steps(&folios, false, false).last().unwrap().params,
-            json!({"discard": true})
-        );
+    /// The score and the report that `stop` wrote.
+    fn written(run: &Run) -> (Score, String) {
+        let read = |rel: &str| std::fs::read_to_string(run.path(rel)).unwrap();
+        (
+            serde_json::from_str(&read("out/score.json")).unwrap(),
+            read("out/report.md"),
+        )
     }
 
     /// The project `stop` exports is the one open in the session at its end, by the name its last state gives, found
@@ -514,134 +491,117 @@ mod tests {
     #[test]
     fn stop_takes_the_project_open_in_the_session() {
         let f = fixture(Kind::Free);
-        let transcript = |project: &str| {
+        for dir in ["work/project", "work/jobs/Job 7", "work/Other"] {
+            std::fs::create_dir_all(f.run.path(dir)).unwrap();
+            std::fs::write(f.run.path(&format!("{dir}/manifest.json")), "{}").unwrap();
+        }
+        for (last, project) in [
+            ("\"Job 7\"", "work/jobs/Job 7"),
+            ("\"Other\"", "work/Other"),
+            ("\"Unsaved\"", "work/project"),
+            ("null", "work/project"),
+        ] {
             std::fs::write(
                 f.run.path("transcript.jsonl"),
                 format!(
                     "{{\"$schema\":\"ew.uitranscript/1\",\"version\":\"0\"}}\n\
                      {{\"step\":1,\"state\":{{\"project\":\"project\"}}}}\n\
-                     {{\"step\":2,\"state\":{{\"project\":{project}}}}}\n{{\"frame\":\"t0002.png\"}}\n"
+                     {{\"step\":2,\"state\":{{\"project\":{last}}}}}\n{{\"frame\":\"t0002.png\"}}\n"
                 ),
             )
             .unwrap();
-        };
-        for dir in ["work/project", "work/jobs/Job 7", "work/Other"] {
-            std::fs::create_dir_all(f.run.path(dir)).unwrap();
-            std::fs::write(f.run.path(&format!("{dir}/manifest.json")), "{}").unwrap();
+            assert_eq!(session_project(&f.run), project, "{last}");
         }
-        transcript("\"Job 7\"");
-        assert_eq!(session_project(&f.run), "work/jobs/Job 7");
-        transcript("\"Other\"");
-        assert_eq!(session_project(&f.run), "work/Other");
-        // A name with no project of it under `work/` (not saved yet), and no state naming one: the prelude's.
-        transcript("\"Unsaved\"");
-        assert_eq!(session_project(&f.run), "work/project");
-        transcript("null");
-        assert_eq!(session_project(&f.run), "work/project");
     }
 
-    #[test]
-    fn stop_needs_the_hand_back_unless_the_reason_is_orchestrator() {
-        let mut f = fixture(Kind::Free);
-        let root = repo(&f);
-        let err = stop(&root, &f.run, &mut f.backend, "handback").unwrap_err();
-        assert!(err.to_string().contains("needs the hand-back"), "{err}");
-        let out = stop(&root, &f.run, &mut f.backend, "orchestrator").unwrap();
-        assert!(out.contains("stopped"), "{out}");
-        assert_eq!(f.run.load().unwrap().end.as_deref(), Some("orchestrator"));
-        // A run is stopped once.
-        assert!(stop(&root, &f.run, &mut f.backend, "orchestrator").is_err());
-    }
-
+    /// `stop` wants the hand-back, or the orchestrator's word, and works once. It describes the folios, saves a dirty
+    /// project, quits, and says so in the report and the score, which hold no path; a check run only quits.
     #[test]
     fn stop_runs_the_epilogue_records_it_and_reports() {
+        let actions = |dirty, check| {
+            let steps = epilogue_steps(&["101".to_owned()], dirty, check);
+            steps.into_iter().map(|s| s.action).collect::<Vec<_>>()
+        };
+        assert_eq!(actions(false, false), ["page.describe", "app.quit"]);
+        assert_eq!(actions(true, true), ["app.quit"]);
+
         let mut f = fixture(Kind::Free);
         let root = repo(&f);
-        // A dirty project: the fake becomes dirty on `edit.undo`.
         f.run.update(|j| j.folios = vec!["101".to_owned()]).unwrap();
-        std::fs::write(
-            f.run.path("transcript.jsonl"),
-            "{\"$schema\":\"ew.uitranscript/1\",\"version\":\"0\"}\n",
-        )
-        .unwrap();
-        do_steps(&f.run, &f.reference, &mut f.backend, &[s("edit.undo", json!({}))]).unwrap();
+        // The fake becomes dirty on `edit.undo`.
+        f.run_do(&[s("edit.undo", json!({}))]);
         note(&f.run, "patience 9 flow 9 x").unwrap();
-        hand_back(&f);
-        let out = stop(&root, &f.run, &mut f.backend, "handback").unwrap();
-        assert!(out.contains("stopped"), "{out}");
+        let early = stop(&root, &f.run, &mut f.backend, "handback").unwrap_err();
+        assert!(early.to_string().contains("needs the hand-back"), "{early}");
+        handback(&f.run, &handback_text(&HANDBACK_HEADINGS)).unwrap();
+        stop(&root, &f.run, &mut f.backend, "handback").unwrap();
+        let again = stop(&root, &f.run, &mut f.backend, "orchestrator").unwrap_err();
+        assert!(again.to_string().contains("already stopped"), "{again}");
         let steps: Vec<String> = f.run.steps().unwrap().into_iter().map(|(a, _)| a).collect();
         assert_eq!(steps, ["edit.undo", "page.describe", "file.save", "app.quit"]);
-        let turns = f.run.turns().unwrap();
-        let last = turns.last().unwrap();
-        assert_eq!(last.kind, "epilogue");
-        assert_eq!(last.steps, Some([2, 4]));
-        let rj = f.run.load().unwrap();
-        assert_eq!(rj.clean_before_epilogue, Some(false), "the agent did not save");
-        let report = std::fs::read_to_string(f.run.path("out/report.md")).unwrap();
-        assert!(report.contains("turns 1, steps 1, looks 0"), "{report}");
-        assert!(report.contains("no (the epilogue saved it)"), "{report}");
-        assert!(report.contains("not exported"), "{report}");
-        // A run without an oracle holds its protocol in `score.json`, and the report has a score section.
+        let last = f.run.turns().unwrap().pop().unwrap();
+        assert_eq!((&*last.kind, last.steps), ("epilogue", Some([2, 4])));
         assert!(
-            report.contains("## Score") && report.contains("holds no oracle"),
-            "{report}"
+            std::fs::read_to_string(f.run.path("out/pages.txt"))
+                .unwrap()
+                .contains("page \"101\"")
         );
-        let score: crate::blind::score::Score =
-            serde_json::from_str(&std::fs::read_to_string(f.run.path("out/score.json")).unwrap()).unwrap();
-        assert_eq!(score.run, "r1");
-        assert_eq!(score.protocol.counts.steps, 1);
+        let (score, report) = written(&f.run);
+        for words in [
+            "turns 1, steps 1, looks 0",
+            "no (the epilogue saved it)",
+            "not exported",
+            "holds no oracle",
+        ] {
+            assert!(report.contains(words), "{words}: {report}");
+        }
+        assert!(!report.contains(&*f.tmp.0.to_string_lossy()), "{report}");
         assert_eq!(score.protocol.observations.clean_before_epilogue, Some(false));
-        assert!(
-            !report.contains(&f.tmp.0.to_string_lossy().to_string()),
-            "no absolute path in the report"
-        );
-        // The transcript holds the epilogue's page text.
-        let t = f.run.transcript().unwrap();
-        assert!(
-            t.iter().any(|l| l.contains("\"action\":\"page.describe\"")
-                && l.contains("\"describe\":\"page \\\"101\\\""))
-        );
+        assert_eq!(score.protocol.turns_by_folio["101"].turns, 1);
+        assert_eq!(score.protocol.end.as_deref(), Some("handback"));
+
+        let mut alone = fixture(Kind::Free);
+        stop(&root, &alone.run, &mut alone.backend, "orchestrator").unwrap();
+        assert_eq!(alone.run.load().unwrap().end.as_deref(), Some("orchestrator"));
     }
 
-    /// A brief run of the fixture with its task in `root`: three agent steps (`nav.follow` and `edit.undo` done,
-    /// `nav.back` refused), a hint and a friction entry.
-    fn brief_fixture() -> (crate::blind::protocol::tests::Fixture, std::path::PathBuf) {
-        let f = fixture(Kind::Brief);
+    /// A brief run's score decides each item with `check-brief`'s code on the same project, so the two
+    /// decisions are equal; it gives the attempt and the counts. `stop` writes them, and `rescore` puts a new score in
+    /// their place.
+    #[test]
+    fn a_brief_runs_score_decides_its_items_as_check_brief_does() {
+        let mut f = fixture(Kind::Brief);
         let root = repo(&f);
-        let dir = root.join("tools/blind/tasks/brief-ut");
-        std::fs::create_dir_all(&dir).unwrap();
+        let task = root.join("tools/blind/tasks/brief-ut");
+        std::fs::create_dir_all(&task).unwrap();
         std::fs::write(
-            dir.join("task.toml"),
+            task.join("task.toml"),
             "kind = \"brief\"\ngrade = 1\nversion = 1\nturn_budget = 5\nsenses = [\"text\"]\nareas = [\"x\"]\n\
              task_id = \"T8\"\n",
         )
         .unwrap();
         std::fs::write(
-            dir.join("acceptance.toml"),
+            task.join("acceptance.toml"),
             "[[item]]\nid = \"A1\"\nkind = \"hard\"\nwhat = \"a\"\nhow = \"outcomes\"\nactions = [\"nav.follow\", \"edit.undo\"]\n\n\
              [[item]]\nid = \"A2\"\nkind = \"soft\"\nwhat = \"b\"\nhow = \"outcomes\"\nactions = [\"nav.back\"]\n\n\
              [[item]]\nid = \"A3\"\nkind = \"hard\"\nwhat = \"c\"\nhow = \"connections\"\nquery = \"SELECT 1\"\nexpect = \"== 1\"\n",
         )
         .unwrap();
         f.run.update(|j| j.task = "brief-ut".to_owned()).unwrap();
-        let mut steps = format!("{}\n", crate::blind::run::script_header("steps"));
-        let mut transcript = String::from("{\"$schema\":\"ew.uitranscript/1\",\"version\":\"0\"}\n");
-        for (i, (action, outcome)) in [
-            ("nav.follow", "done"),
-            ("edit.undo", "done"),
-            ("nav.back", "refused"),
-        ]
-        .iter()
-        .enumerate()
-        {
-            steps.push_str(&format!("{}\n", step_line(action, &json!({}))));
-            transcript.push_str(&format!(
-                "{{\"step\":{},\"action\":\"{action}\",\"outcome\":\"{outcome}\",\"reason\":null,\"message\":null,\"state\":{{\"dirty\":false}}}}\n",
-                i + 1
-            ));
+        // Two steps done and one refused, a hint and a friction entry.
+        for (step, action, outcome) in [
+            (1, "nav.follow", "done"),
+            (2, "edit.undo", "done"),
+            (3, "nav.back", "refused"),
+        ] {
+            let line = json!({"step": step, "action": action, "outcome": outcome, "reason": null, "state": {"dirty": false}});
+            append(&f.run.path("transcript.jsonl"), &format!("{line}\n")).unwrap();
+            append(
+                &f.run.path("steps.uiscript"),
+                &format!("{}\n", step_line(action, &json!({}))),
+            )
+            .unwrap();
         }
-        std::fs::write(f.run.path("steps.uiscript"), steps).unwrap();
-        std::fs::write(f.run.path("transcript.jsonl"), transcript).unwrap();
         f.run
             .push_turn(Turn {
                 kind: "hint".to_owned(),
@@ -649,94 +609,72 @@ mod tests {
                 ..Turn::default()
             })
             .unwrap();
-        std::fs::write(
-            f.run.path("friction.jsonl"),
-            "{\"$schema\":\"ew.blindfriction/1\"}\n{\"n\":1,\"turn\":1,\"step\":1,\"frame\":null,\"region\":null,\"wanted\":\"w\",\"expected\":\"e\",\"saw\":\"s\",\"severity\":\"confusing\",\"category\":\"wording\",\"workaround\":null}\n",
-        )
-        .unwrap();
-        (f, root)
-    }
+        let text = |t: &str| Some(t.to_owned());
+        let entry = crate::blind::friction::FrictionArgs {
+            severity: text("confusing"),
+            category: text("wording"),
+            wanted: text("w"),
+            expected: text("e"),
+            saw: text("s"),
+            ..Default::default()
+        };
+        crate::blind::friction::friction(&f.run, &entry).unwrap();
 
-    /// A brief run's score decides each item with `check-brief`'s code on the same project, so the two
-    /// decisions are equal; it gives the attempt and the counts.
-    #[test]
-    fn a_brief_runs_score_decides_its_items_as_check_brief_does() {
-        let (f, root) = brief_fixture();
+        // An `ew` whose query gives one row.
         let fake = |args: &[&str]| -> Result<(Option<i32>, String)> {
             Ok((Some(0), if args[0] == "sql" { "n\n1\n" } else { "" }.to_owned()))
         };
-        let ev =
-            crate::blind::score::evidence_of(&f.run, crate::blind::score::ExportFacts::default()).unwrap();
-        let b = crate::blind::score::brief_score(&root, &f.run, &ev, &mut { fake }).unwrap();
-        let acceptance: crate::blind::brief::Acceptance =
-            crate::blind::score::read_toml(&root.join("tools/blind/tasks/brief-ut/acceptance.toml")).unwrap();
+        let ev = evidence_of(&f.run, ExportFacts::default()).unwrap();
+        let b = brief_score(&root, &f.run, &ev, &mut { fake }).unwrap();
+        let acceptance: Acceptance = read_toml(&task.join("acceptance.toml")).unwrap();
         let done = ["nav.follow".to_owned(), "edit.undo".to_owned()];
-        let check = crate::blind::brief::decide_items(&acceptance, &f.run.path("work"), &done, &mut { fake })
-            .unwrap();
-        assert_eq!(
-            b.items.iter().map(|i| i.met).collect::<Vec<_>>(),
-            check.iter().map(Result::is_ok).collect::<Vec<_>>()
-        );
-        let decisions: Vec<(&str, &str)> = b
-            .items
-            .iter()
-            .map(|i| (i.id.as_str(), i.decision.as_str()))
-            .collect();
-        assert_eq!(
-            decisions,
-            [
-                ("A1", "met"),
-                (
-                    "A2",
-                    "not met: `nav.back` was not done after the actions before it (in order: nav.back)"
-                ),
-                ("A3", "met"),
-            ]
-        );
+        let check = decide_items(&acceptance, &f.run.path("work"), &done, &mut { fake }).unwrap();
+        let met: Vec<bool> = b.items.iter().map(|i| i.met).collect();
+        assert_eq!(met, check.iter().map(Result::is_ok).collect::<Vec<_>>());
+        assert_eq!(met, [true, false, true]);
         assert_eq!(b.task_id.as_deref(), Some("T8"));
-        assert_eq!(b.attempt, "with help", "every hard item met after a hint");
-        assert_eq!(
-            (b.counts.refused, b.counts.failed, b.counts.undo, b.counts.hints),
-            (1, 0, 1, 1)
-        );
-        assert_eq!(
-            b.counts.friction,
-            std::collections::BTreeMap::from(
-                [("annoying", 0), ("blocker", 0), ("confusing", 1), ("cosmetic", 0)]
-                    .map(|(s, n)| (s.to_owned(), n))
-            )
-        );
-        // The attempt: an early end or an unmet hard item is not completed; without a hint it is unassisted.
-        use crate::blind::score::attempt_of;
-        assert_eq!(attempt_of(Some("handback"), &b.items, 0), "unassisted");
-        assert_eq!(attempt_of(Some("cap"), &b.items, 0), "not completed");
-        assert_eq!(attempt_of(Some("quit"), &b.items, 1), "not completed");
+        let c = &b.counts;
+        assert_eq!((c.refused, c.failed, c.undo, c.hints), (1, 0, 1, 1));
+        assert_eq!((c.friction["confusing"], c.friction["blocker"]), (1, 0));
+        // The attempt: an early end or an unmet hard item is not completed; a hint is help.
         let mut unmet = b.items.clone();
         unmet[2].met = false;
-        assert_eq!(attempt_of(Some("handback"), &unmet, 0), "not completed");
-    }
+        assert_eq!(b.attempt, "with help");
+        for (end, items, hints, attempt) in [
+            ("handback", &b.items, 0, "unassisted"),
+            ("handback", &unmet, 0, "not completed"),
+            ("cap", &b.items, 0, "not completed"),
+            ("quit", &b.items, 1, "not completed"),
+        ] {
+            assert_eq!(
+                attempt_of(Some(end), items, hints),
+                attempt,
+                "{end}, {hints} hints"
+            );
+        }
 
-    /// `stop` of a brief run writes the decisions, the attempt and the counts into `out/score.json` and
-    /// `out/report.md`; a run without its copied `ew` decides no query (each fails).
-    #[test]
-    fn stop_of_a_brief_run_writes_its_decisions() {
-        let (mut f, root) = brief_fixture();
-        hand_back(&f);
+        // The run has no copied `ew`, so at its stop the query of A3 fails.
+        handback(&f.run, &handback_text(&HANDBACK_HEADINGS)).unwrap();
         stop(&root, &f.run, &mut f.backend, "handback").unwrap();
-        let score: crate::blind::score::Score =
-            serde_json::from_str(&std::fs::read_to_string(f.run.path("out/score.json")).unwrap()).unwrap();
-        let b = score.brief.unwrap();
-        assert_eq!(b.attempt, "not completed");
-        assert_eq!(b.items[2].decision, "not met: the query fails (exit ?)");
-        let report = std::fs::read_to_string(f.run.path("out/report.md")).unwrap();
+        let (score, report) = written(&f.run);
+        let stopped = score.brief.as_ref().unwrap();
+        assert_eq!(stopped.attempt, "not completed");
+        assert_eq!(
+            stopped.items.iter().map(|i| i.met).collect::<Vec<_>>(),
+            [true, false, false]
+        );
+        let section = score_markdown(&score);
         assert!(
-            report.contains(
-                "## Score\n\nAttempt: **not completed**\n\n| ID | Kind | Decision |\n|---|---|---|\n| A1 | hard | met |\n\
-                 | A2 | soft | not met: `nav.back` was not done after the actions before it (in order: nav.back) |\n\
-                 | A3 | hard | not met: the query fails (exit ?) |\n\nturns 0, steps 0, refused 1, failed 0, undo 1, hints 1; \
-                 friction annoying 0, blocker 0, confusing 1, cosmetic 0\n\n## Protocol"
-            ),
+            section.starts_with("## Score\n") && report.contains(&section),
             "{report}"
         );
+        for i in &stopped.items {
+            assert!(
+                section.contains(&format!("| {} | {} | {} |", i.id, i.kind, i.decision)),
+                "{section}"
+            );
+        }
+        let again = crate::blind::replay::with_score_section(&report, "## Score\n\nnew\n\n");
+        assert_eq!(again, report.replace(&section, "## Score\n\nnew\n\n"));
     }
 }

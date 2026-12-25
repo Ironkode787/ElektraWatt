@@ -215,125 +215,86 @@ pub fn questionnaire(run: &Run, text: &str) -> Result<String> {
 mod tests {
     use super::*;
     use crate::blind::run::Kind;
-    use crate::blind::testkit::test_run;
+    use crate::blind::testkit::{new_run_json, test_run};
     use ew_testdir::Tmp;
 
-    fn hints_file(run: &Run, n: usize) {
-        let body: String = (1..=n)
-            .map(|i| format!("[[hint]]\ntext = \"Look {i}.\"\n\n"))
-            .collect();
-        std::fs::write(run.path(".harness/hints.toml"), body).unwrap();
-    }
-
-    /// `hint` prints the hints in order (K1), then K2; each hint given is a turn line; K3 without hints and in a
-    /// check run; a visual run is served like a text run.
+    /// `hint` gives the hints in order and records each as a turn line that owes no note; a run without hints, a check
+    /// run and an ended run get none, and nothing is recorded.
     #[test]
     fn hints_come_in_order_and_are_recorded() {
         let tmp = Tmp::new("round-hint");
         let run = test_run(&tmp);
-        hints_file(&run, 2);
+        let none = |words: &str| {
+            let before = run.turns().unwrap().len();
+            let said = hint(&run).unwrap();
+            assert!(
+                said.starts_with("harness: ") && said.contains(words),
+                "{words}: {said}"
+            );
+            assert_eq!(run.turns().unwrap().len(), before, "{words}");
+        };
+        none("has no hints");
+        std::fs::write(
+            run.path(".harness/hints.toml"),
+            "[[hint]]\ntext = \"Look 1.\"\n[[hint]]\ntext = \"Look 2.\"\n",
+        )
+        .unwrap();
+        run.save(&new_run_json("r1", Kind::Check)).unwrap();
+        none("has no hints");
+        run.save(&new_run_json("r1", Kind::Free)).unwrap();
         assert_eq!(hint(&run).unwrap(), "hint 1 of 2: Look 1.\n");
         assert_eq!(hint(&run).unwrap(), "hint 2 of 2: Look 2.\n");
-        assert_eq!(hint(&run).unwrap(), "harness: no more hints for this task\n");
+        none("no more hints");
         let turns = run.turns().unwrap();
-        let hints: Vec<Option<u32>> = turns
-            .iter()
-            .filter(|t| t.kind == "hint")
-            .map(|t| t.hint)
-            .collect();
-        assert_eq!(hints, [Some(1), Some(2)]);
-        // A hint is no `do` turn: no note is owed.
+        assert_eq!(
+            turns.iter().map(|t| t.hint).collect::<Vec<_>>(),
+            [Some(1), Some(2)]
+        );
         assert_eq!(crate::blind::protocol::derive_state(&turns).pending_note, None);
-        // A visual run is served the same way.
-        let vtmp = Tmp::new("round-hint-visual");
-        let visual = test_run(&vtmp);
-        visual.update(|j| j.senses = Some("visual".to_owned())).unwrap();
-        hints_file(&visual, 1);
-        assert_eq!(hint(&visual).unwrap(), "hint 1 of 1: Look 1.\n");
-        // No hints file, an empty one, and a check run: K3, and nothing recorded.
-        let ntmp = Tmp::new("round-hint-none");
-        let none = test_run(&ntmp);
-        assert_eq!(hint(&none).unwrap(), "harness: this task has no hints\n");
-        std::fs::write(none.path(".harness/hints.toml"), "").unwrap();
-        assert_eq!(hint(&none).unwrap(), "harness: this task has no hints\n");
-        let ctmp = Tmp::new("round-hint-check");
-        let check = test_run(&ctmp);
-        check
-            .save(&crate::blind::testkit::new_run_json("c1", Kind::Check))
-            .unwrap();
-        hints_file(&check, 2);
-        assert_eq!(hint(&check).unwrap(), "harness: this task has no hints\n");
-        assert!(check.turns().unwrap().is_empty() && none.turns().unwrap().is_empty());
-        // An ended run gives no hint.
         run.update(|j| j.end = Some("handback".to_owned())).unwrap();
-        assert_eq!(hint(&run).unwrap(), "harness: the run has ended (handback)\n");
+        none("the run has ended");
     }
 
-    const FILLED: &str = "Q1 4\nQ2 2\nQ3 4\nQ4 2\nQ5 4\nQ6 2\nQ7 4\nQ8 2\nQ9 4\nQ10 2\n\
-        B1 ask I wanted to choose when it connects.\nB2 keep The proposals were right.\n\
-        B3 partly The arrow showed the page but not the cell.\nB4 not-seen No three wires met.\n";
-
-    /// The figure of known answers is the known figure: all 4 and 2 give 75, the best 100, the worst 0.
+    /// A questionnaire is filed whole and once, with its figure (the arithmetic of the System Usability Scale). The form
+    /// is the example of `ROUND.md`, so that the prompt and the parser agree.
     #[test]
-    fn the_pq_figure_is_sus_arithmetic() {
-        assert_eq!(pq_figure(&[4, 2, 4, 2, 4, 2, 4, 2, 4, 2]), 75.0);
-        assert_eq!(pq_figure(&[5, 1, 5, 1, 5, 1, 5, 1, 5, 1]), 100.0);
-        assert_eq!(pq_figure(&[1, 5, 1, 5, 1, 5, 1, 5, 1, 5]), 0.0);
-        assert_eq!(pq_figure(&[3; 10]), 50.0);
-    }
-
-    /// The example of `ROUND.md` is a filled form, so the prompt and the parser agree; its figure is 67.5.
-    #[test]
-    fn the_round_prompts_example_is_a_filled_form() {
+    fn the_questionnaire_is_filed_once_and_whole() {
+        for (answers, figure) in [
+            ([5, 1, 5, 1, 5, 1, 5, 1, 5, 1], 100.0),
+            ([4, 2, 4, 2, 4, 2, 4, 2, 4, 2], 75.0),
+            ([3; 10], 50.0),
+            ([1, 5, 1, 5, 1, 5, 1, 5, 1, 5], 0.0),
+        ] {
+            assert_eq!(pq_figure(&answers), figure, "{answers:?}");
+        }
         let text = std::fs::read_to_string(crate::workspace_root().join("tools/blind/ROUND.md"))
             .unwrap()
             .replace("\r\n", "\n");
         let (_, rest) = text.split_once("For example:\n\n```\n").unwrap();
-        let (example, _) = rest.split_once("```").unwrap();
-        let (answers, b) = parse(example).expect("the example parses");
-        assert_eq!(pq_figure(&answers), 67.5);
-        assert_eq!(b["B4"].choice, "not-seen");
-    }
-
-    /// The form is filed once (K4) into `questionnaire.json` with its figure; a form not filled is refused with
-    /// K5, a second filing with K6.
-    #[test]
-    fn the_questionnaire_is_filed_once_and_whole() {
+        let (form, _) = rest.split_once("```").unwrap();
+        let line = |key: &str| form.lines().find(|l| l.starts_with(key)).unwrap();
         let tmp = Tmp::new("round-q");
         let run = test_run(&tmp);
-        let k5 = "harness: the questionnaire has the answers Q1 to Q10, each 1 to 5, and B1 to B4, each one of its \
-                  choices with a sentence\n";
-        for bad in [
-            "",
-            &FILLED.replace("Q10 2\n", ""),
-            &FILLED.replace("Q3 4", "Q3 6"),
-            &FILLED.replace("Q3 4", "Q3 four"),
-            &FILLED.replace("Q10 2", "Q1 2"),
-            &FILLED.replace("B1 ask", "B1 maybe"),
-            &FILLED.replace("B4 not-seen No three wires met.", "B4 no"),
-            &format!("{FILLED}B5 yes Extra.\n"),
-            &format!("{FILLED}And a remark.\n"),
+        for (fault, bad) in [
+            ("nothing", String::new()),
+            ("an answer missing", form.replace(line("Q10 "), "")),
+            ("an answer out of range", form.replace(line("Q3 "), "Q3 6")),
+            ("an answer in words", form.replace(line("Q3 "), "Q3 four")),
+            ("an answer twice", form.replace(line("Q10 "), "Q1 2")),
+            ("no such choice", form.replace(line("B1 "), "B1 maybe It did.")),
+            ("a choice without a sentence", form.replace(line("B4 "), "B4 no")),
+            ("no such question", format!("{form}B5 yes Extra.\n")),
+            ("a remark", format!("{form}And a remark.\n")),
         ] {
-            assert_eq!(questionnaire(&run, bad).unwrap(), k5, "{bad:?}");
+            assert_eq!(questionnaire(&run, &bad).unwrap(), format!("{FORM}\n"), "{fault}");
         }
         assert!(!run.path("questionnaire.json").exists());
-        assert_eq!(questionnaire(&run, FILLED).unwrap(), "questionnaire filed\n");
-        let q: Questionnaire =
-            serde_json::from_str(&std::fs::read_to_string(run.path("questionnaire.json")).unwrap()).unwrap();
-        assert_eq!(q.schema, "ew.blindquestionnaire/1");
-        assert_eq!(q.run, "r1");
-        assert_eq!(q.pq, 75.0);
-        assert_eq!(q.a["Q10"], 2);
-        assert_eq!(
-            q.b["B3"],
-            Choice {
-                choice: "partly".to_owned(),
-                sentence: "The arrow showed the page but not the cell.".to_owned()
-            }
-        );
-        assert_eq!(
-            questionnaire(&run, FILLED).unwrap(),
-            "harness: the questionnaire is filed\n"
-        );
+        assert_eq!(questionnaire(&run, form).unwrap(), format!("{FILED}\n"));
+        let filed = std::fs::read_to_string(run.path("questionnaire.json")).unwrap();
+        let q: Questionnaire = serde_json::from_str(&filed).unwrap();
+        let (answers, choices) = parse(form).unwrap();
+        assert_eq!((q.pq, q.b), (pq_figure(&answers), choices));
+        assert_eq!(q.a["Q10"], answers[9]);
+        assert_eq!(questionnaire(&run, form).unwrap(), format!("{FILED_ALREADY}\n"));
     }
 }

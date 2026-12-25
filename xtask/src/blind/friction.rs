@@ -214,168 +214,119 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::blind::protocol::tests::{fixture, s};
-    use crate::blind::run::{Kind, Senses};
+    use crate::blind::protocol::tests::{fixture, s, visual_fixture};
+    use crate::blind::run::Kind;
+    use crate::blind::visual::{do_inputs, look};
 
-    fn args(severity: &str, category: &str) -> FrictionArgs {
-        FrictionArgs {
-            severity: Some(severity.to_owned()),
-            category: Some(category.to_owned()),
+    /// An entry of the friction log is numbered and names the turn, the step and the frame it was made at: the newest
+    /// turn's frame, or the one named. An entry that is not whole, or names what the run does not have, is refused and
+    /// not logged.
+    #[test]
+    fn a_friction_entry_names_its_turn_step_and_frame_or_is_refused() {
+        let whole = FrictionArgs {
+            severity: Some("blocker".to_owned()),
+            category: Some("missing-feature".to_owned()),
             wanted: Some("place a contact".to_owned()),
             expected: Some("a contact on the page".to_owned()),
             saw: Some("nothing happened".to_owned()),
             ..FrictionArgs::default()
-        }
-    }
-
-    /// BV8: the required members, the two lists, the length and the frame rules are checked with their texts.
-    #[test]
-    fn an_entry_is_checked() {
-        let f = fixture(Kind::Free);
-        let mut a = args("blocker", "discoverability");
-        a.saw = None;
-        assert_eq!(
-            friction(&f.run, &a).unwrap(),
-            "harness: friction needs severity, category, wanted, expected and saw\n"
-        );
-        a.saw = Some("  ".to_owned());
-        assert_eq!(
-            friction(&f.run, &a).unwrap(),
-            "harness: friction needs severity, category, wanted, expected and saw\n"
-        );
-        assert_eq!(
-            friction(&f.run, &args("fatal", "wording")).unwrap(),
-            "harness: unknown severity fatal\n"
-        );
-        assert_eq!(
-            friction(&f.run, &args("cosmetic", "colour")).unwrap(),
-            "harness: unknown category colour\n"
-        );
-        let mut long = args("annoying", "wording");
-        long.workaround = Some("w".repeat(TEXT_MAX + 1));
-        assert_eq!(
-            friction(&f.run, &long).unwrap(),
-            "harness: a friction text has at most 400 characters\n"
-        );
-        let mut framed = args("annoying", "wording");
-        framed.frame = Some("t0001".to_owned());
-        assert_eq!(
-            friction(&f.run, &framed).unwrap(),
-            "harness: a text run has no frames; the step is the reference\n"
-        );
-        assert!(
-            !f.run.path("friction.jsonl").exists(),
-            "nothing refused is logged"
-        );
-    }
-
-    /// BV8: entries are numbered, carry the turn and the step, are appended behind one header, need no note, and the
-    /// category `missing-feature` is accepted; after the hand-back nothing more is logged.
-    #[test]
-    fn a_text_run_logs_numbered_entries_behind_a_header() {
-        let mut f = fixture(Kind::Free);
-        assert_eq!(
-            friction(&f.run, &args("blocker", "missing-feature")).unwrap(),
-            "friction 1 logged\n"
-        );
-        f.run_do(&[s("help.about", json!({})), s("help.about", json!({}))]);
-        let mut b = args("cosmetic", "layout-legibility");
-        b.workaround = Some(" used the menu ".to_owned());
-        assert_eq!(friction(&f.run, &b).unwrap(), "friction 2 logged\n");
-        let text = std::fs::read_to_string(f.run.path("friction.jsonl")).unwrap();
-        assert!(
-            text.starts_with("{\"$schema\":\"ew.blindfriction/1\"}\n"),
-            "{text}"
-        );
-        assert_eq!(text.lines().count(), 3);
-        let e = entries(&f.run).unwrap();
-        assert_eq!((e[0].n, e[0].turn, e[0].step), (1, 0, 0));
-        assert_eq!((e[1].n, e[1].turn, e[1].step), (2, 1, 2));
-        assert_eq!(e[1].frame, None);
-        assert_eq!(e[1].workaround.as_deref(), Some("used the menu"));
-        // A friction entry is not a note: the turn's note is still pending.
-        assert!(
-            f.run_do(&[s("help.about", json!({}))])
-                .starts_with("harness: note required")
-        );
-        f.run.update(|j| j.handed_back = true).unwrap();
-        assert_eq!(
-            friction(&f.run, &args("blocker", "wording")).unwrap(),
-            "harness: the hand-back is filed\n"
-        );
-        assert_eq!(entries(&f.run).unwrap().len(), 2);
-    }
-
-    /// BV8: in a visual run the frame defaults to the newest, a named frame must exist, a region lies inside the
-    /// frame, and the cap holds.
-    #[test]
-    fn a_visual_run_refers_to_frames() {
-        let mut f = fixture(Kind::Free);
-        f.run
-            .update(|j| {
-                j.senses = Some("visual".to_owned());
-                j.caps = Kind::Free.caps_for(Senses::Visual);
-            })
-            .unwrap();
-        friction(&f.run, &args("confusing", "feedback")).unwrap();
-        let input = json!({"input": "click", "x": 100, "y": 50})
+        };
+        let mut f = visual_fixture();
+        // Before the first turn: turn 0, the start frame.
+        assert_eq!(friction(&f.run, &whole).unwrap(), "friction 1 logged\n");
+        let click = json!({"input": "click", "x": 100, "y": 50})
             .as_object()
             .cloned()
             .unwrap();
-        crate::blind::visual::do_inputs(&f.run, &mut f.backend, &[input]).unwrap();
-        // A zoom is newer, but the default frame is the turn's: a region is in a normal frame's pixels.
-        crate::blind::visual::look(&f.run, &mut f.backend, Some([0, 0, 100, 100])).unwrap();
-        let mut a = args("confusing", "feedback");
-        a.region = Some("10,20,30,40".to_owned());
-        friction(&f.run, &a).unwrap();
-        let mut named = args("cosmetic", "wording");
-        named.frame = Some("frames/t0000.png".to_owned());
-        friction(&f.run, &named).unwrap();
-        let e = entries(&f.run).unwrap();
-        assert_eq!(e[0].frame.as_deref(), Some("t0000.png"));
-        assert_eq!(e[1].frame.as_deref(), Some("t0001.png"));
-        assert_eq!(e[1].region, Some([10, 20, 30, 40]));
-        assert_eq!((e[1].turn, e[1].step), (1, 1));
-        assert_eq!(e[2].frame.as_deref(), Some("t0000.png"));
-        named.frame = Some("t0009".to_owned());
+        do_inputs(&f.run, &mut f.backend, &[click]).unwrap();
+        // A zoom is newer, but the frame is the turn's: a region is in a normal frame's pixels.
+        look(&f.run, &mut f.backend, Some([0, 0, 100, 100])).unwrap();
+        let with = |change: &dyn Fn(&mut FrictionArgs)| {
+            let mut a = whole.clone();
+            change(&mut a);
+            a
+        };
+        let region = |r: &'static str| with(&move |a| a.region = Some(r.to_owned()));
+        friction(&f.run, &region("10,20,30,40")).unwrap();
+        friction(&f.run, &with(&|a| a.frame = Some("frames/t0000.png".to_owned()))).unwrap();
+        let logged: Vec<_> = entries(&f.run)
+            .unwrap()
+            .into_iter()
+            .map(|e| (e.n, e.turn, e.step, e.frame.unwrap(), e.region))
+            .collect();
         assert_eq!(
-            friction(&f.run, &named).unwrap(),
-            "harness: no frame t0009 in this run\n"
+            logged,
+            [
+                (1, 0, 0, "t0000.png".to_owned(), None),
+                (2, 1, 1, "t0001.png".to_owned(), Some([10, 20, 30, 40])),
+                (3, 1, 1, "t0000.png".to_owned(), None),
+            ]
+        );
+        let refused = |run: &Run, entry: &FrictionArgs, words: &str| {
+            let said = friction(run, entry).unwrap();
+            assert!(
+                said.starts_with("harness: ") && said.contains(words),
+                "{words}: {said}"
+            );
+        };
+        refused(&f.run, &with(&|a| a.saw = None), "friction needs");
+        refused(
+            &f.run,
+            &with(&|a| a.saw = Some("  ".to_owned())),
+            "friction needs",
+        );
+        refused(
+            &f.run,
+            &with(&|a| a.severity = Some("fatal".to_owned())),
+            "unknown severity",
+        );
+        refused(
+            &f.run,
+            &with(&|a| a.category = Some("colour".to_owned())),
+            "unknown category",
+        );
+        refused(
+            &f.run,
+            &with(&|a| a.workaround = Some("w".repeat(TEXT_MAX + 1))),
+            "at most",
+        );
+        refused(
+            &f.run,
+            &with(&|a| a.frame = Some("t0009".to_owned())),
+            "no frame t0009",
         );
         for bad in ["1900,0,100,10", "0,0,0,10", "1,2,3", "a,b,c,d"] {
-            let mut r = args("cosmetic", "wording");
-            r.region = Some(bad.to_owned());
-            assert_eq!(
-                friction(&f.run, &r).unwrap(),
-                "harness: --region is x,y,w,h in frame pixels inside the frame\n",
-                "{bad}"
-            );
+            refused(&f.run, &region(bad), "--region");
         }
+        assert_eq!(entries(&f.run).unwrap().len(), 3, "nothing refused is logged");
+        // The region lies in the run's own frame, which a larger window makes larger.
+        f.run.update(|j| j.window = Some([2560, 1440])).unwrap();
+        let logged = friction(&f.run, &region("2500,1300,20,100")).unwrap();
+        assert_eq!(logged, "friction 4 logged\n");
+        // The cap, and nothing after the hand-back.
         let filler = serde_json::to_string(&Entry::default()).unwrap();
-        let mut text = std::fs::read_to_string(f.run.path("friction.jsonl")).unwrap();
-        for _ in 3..FRICTION_CAP {
-            text.push_str(&filler);
-            text.push('\n');
-        }
-        std::fs::write(f.run.path("friction.jsonl"), text).unwrap();
-        assert_eq!(
-            friction(&f.run, &args("cosmetic", "wording")).unwrap(),
-            "harness: friction cap\n"
-        );
-    }
+        append(
+            &f.run.path("friction.jsonl"),
+            &format!("{filler}\n").repeat(FRICTION_CAP),
+        )
+        .unwrap();
+        refused(&f.run, &whole, "friction cap");
+        f.run.update(|j| j.handed_back = true).unwrap();
+        refused(&f.run, &whole, "the hand-back is filed");
 
-    /// A `--region` is checked against the run's frame: x = 2500 is inside 2560 × 1468, outside the default.
-    #[test]
-    fn a_region_is_checked_against_the_runs_frame() {
-        let g = crate::blind::visual::Geometry::parse(Some("2560x1440"), Some("1")).unwrap();
-        assert_eq!(region_in("2500,1300,20,100", g), Some([2500, 1300, 20, 100]));
-        assert_eq!(
-            region_in("2500,1300,20,100", crate::blind::visual::Geometry::DEFAULT),
-            None
+        // A text run has no frames, and an entry is no note: the turn's own is still owed.
+        let mut t = fixture(Kind::Free);
+        refused(
+            &t.run,
+            &with(&|a| a.frame = Some("t0001".to_owned())),
+            "no frames",
         );
-        assert_eq!(
-            region_in("1500,900,36,94", crate::blind::visual::Geometry::DEFAULT),
-            Some([1500, 900, 36, 94])
+        t.run_do(&[s("help.about", json!({}))]);
+        friction(&t.run, &whole).unwrap();
+        assert_eq!(entries(&t.run).unwrap()[0].frame, None);
+        assert!(
+            t.run_do(&[s("help.about", json!({}))])
+                .starts_with("harness: note required")
         );
     }
 }

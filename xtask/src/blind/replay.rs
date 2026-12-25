@@ -740,261 +740,180 @@ pub fn alias_uuids(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::blind::run::FRAME_LINE;
+    use crate::blind::testkit::test_run;
+    use crate::blind::visual::Geometry;
 
-    /// A self-test's recorded `run.json` drops the digests; a persona run's and a check
-    /// run's keep them. Both are blessed with the given `replay` and are not stale.
+    const A: &str = "0197a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b";
+    const B: &str = "0197a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c";
+
+    /// A recording is committed: the run folder's path, the program's version, the IDs of the command log and a
+    /// self-test's digests do not reach it, and a path left in any of its files refuses the bless. What is recorded
+    /// replays: the outcomes, the page texts and the window's size, whole or up to a step.
     #[test]
-    fn a_self_test_bless_drops_the_digests_and_a_persona_bless_keeps_them() {
-        let mut rj = super::super::testkit::new_run_json("r", super::super::run::Kind::Free);
-        rj.files = std::collections::BTreeMap::from([(
-            "tools/blind/reference/actions.txt".to_owned(),
-            "ab".to_owned(),
-        )]);
-        rj.stale = Some("old".to_owned());
-        for task in ["selftest", "selftest-visual"] {
-            rj.task = task.to_owned();
-            let recorded = recorded_run_json(&rj, "check");
-            assert_eq!((recorded.replay.as_str(), &recorded.stale), ("check", &None));
-            let json: Value = serde_json::to_value(&recorded).unwrap();
-            assert_eq!(json.get("files"), None, "{task}");
-            // The recording still loads: the key has a default.
-            let back: RunJson = serde_json::from_value(json).unwrap();
-            assert_eq!(back.files.len(), 0);
+    fn a_recording_holds_no_path_and_no_id_of_the_run() {
+        let tmp = ew_testdir::Tmp::new("bless");
+        let root = tmp.0.join("repo");
+        let run = test_run(&tmp);
+        let g = Geometry::parse(Some("2560x1440"), Some("1")).unwrap();
+        run.update(|j| {
+            j.senses = Some("visual".to_owned());
+            (j.window, j.ppp) = (Some(g.window), Some(g.ppp()));
+            j.files = [("tools/blind/HELP.md".to_owned(), "ab".to_owned())].into();
+            j.stale = Some("old".to_owned());
+        })
+        .unwrap();
+        run.push_turn(Turn {
+            kind: "epilogue".to_owned(),
+            steps: Some([3, 3]),
+            ..Turn::default()
+        })
+        .unwrap();
+        let dir = run.dir.to_string_lossy().into_owned();
+        let lines = |of: &[Value]| of.iter().map(|v| format!("{v}\n")).collect::<String>();
+        let script = [
+            step_line("edit.redo", &json!({})),
+            step_line(FRAME_LINE, &json!({"frame": "t0001.png"})),
+            step_line("page.describe", &json!({"folio": "101"})),
+        ];
+        std::fs::create_dir_all(run.path("out")).unwrap();
+        #[rustfmt::skip]
+        let rows = [
+            ("steps.uiscript", format!("{}\n{}\n", script_header("s"), script.join("\n"))),
+            (
+                "transcript.jsonl",
+                lines(&[
+                    json!({"$schema": "ew.uitranscript/1", "version": "0.0.0"}),
+                    json!({"step": 1, "action": "file.new", "outcome": "done", "reason": null}),
+                    json!({"step": 2, "action": "edit.redo", "outcome": "refused", "reason": "reason-x", "message": dir}),
+                    json!({"frame": "t0001.png", "sha256": "ab", "dispatched": []}),
+                    json!({"step": 3, "action": "page.describe", "outcome": "done", "reason": null, "describe": "page \"101\"\nsecond"}),
+                ]),
+            ),
+            ("out/report.md", format!("wrote {dir} and {}\n", dir.replace('\\', "/"))),
+            ("record.ewcmd", lines(&[json!({"id": A}), json!({"id": B, "ref": A})])),
+            // Nothing here is a path.
+            ("drafter.md", "-X1031:11/a at 101-B2, a:b, out/project.pdf, ew.iec.mcb@qet10\n".to_owned()),
+        ];
+        for (rel, text) in rows {
+            std::fs::write(run.path(rel), text).unwrap();
         }
-        rj.task = "gpp".to_owned();
-        rj.persona = Some("qet-veteran".to_owned());
-        let json: Value = serde_json::to_value(recorded_run_json(&rj, "none")).unwrap();
+        let dest = bless(&root, &run, "r", "check").unwrap();
+        let recorded = |rel: &str| std::fs::read_to_string(dest.join(rel)).unwrap();
+        assert_eq!(recorded("out/report.md"), "wrote «run» and «run»\n");
         assert_eq!(
-            json["files"],
-            serde_json::json!({"tools/blind/reference/actions.txt": "ab"})
-        );
-        assert_eq!(json["stale"], Value::Null);
-    }
-
-    #[test]
-    fn outcomes_keep_the_action_the_outcome_and_the_reason() {
-        let lines = vec![
-            "{\"step\":1,\"action\":\"file.new\",\"outcome\":\"done\",\"reason\":null,\"message\":null,\"state\":{}}".to_owned(),
-            "{\"step\":2,\"action\":\"edit.redo\",\"outcome\":\"refused\",\"reason\":\"reason-nothing-to-redo\",\"message\":null,\"state\":{}}".to_owned(),
-        ];
-        let text = outcomes_jsonl(&lines).unwrap();
-        assert_eq!(
-            text,
-            "{\"action\":\"file.new\",\"outcome\":\"done\",\"reason\":null,\"step\":1}\n\
-             {\"action\":\"edit.redo\",\"outcome\":\"refused\",\"reason\":\"reason-nothing-to-redo\",\"step\":2}\n"
-        );
-    }
-
-    #[test]
-    fn the_epilogue_text_collects_the_page_texts_of_its_range() {
-        let steps = vec![
-            ("help.about".to_owned(), json!({})),
-            ("page.describe".to_owned(), json!({"folio": "101"})),
-            ("page.describe".to_owned(), json!({"folio": "102"})),
-            ("app.quit".to_owned(), json!({"discard": true})),
-        ];
-        let lines: Vec<String> = [
-            json!({"step": 1, "action": "file.new", "outcome": "done"}),
-            json!({"step": 2, "action": "help.about", "outcome": "done"}),
-            json!({"step": 3, "action": "page.describe", "outcome": "done", "describe": "page \"101\" \"T\" reps 0\nsecond line"}),
-            json!({"step": 4, "action": "page.describe", "outcome": "done", "describe": "page \"102\" \"U\" reps 1"}),
-            json!({"step": 5, "action": "app.quit", "outcome": "done"}),
-        ]
-        .iter()
-        .map(Value::to_string)
-        .collect();
-        let text = epilogue_text(&steps, &lines, 1, [2, 4]);
-        assert_eq!(
-            text,
-            "== page.describe 101 ==\npage \"101\" \"T\" reps 0\nsecond line\n== page.describe 102 ==\npage \"102\" \"U\" reps 1\n"
-        );
-        // A range outside the steps adds nothing.
-        assert_eq!(epilogue_text(&steps, &lines, 1, [9, 9]), "");
-    }
-
-    #[test]
-    fn uuids_of_a_command_log_become_aliases_in_order_of_first_appearance() {
-        let a = "0197a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b";
-        let b = "0197a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c";
-        let text = format!("{{\"id\":\"{a}\"}}\n{{\"id\":\"{b}\",\"ref\":\"{a}\"}}\n");
-        assert_eq!(
-            alias_uuids(&text),
+            recorded("record.ewcmd.txt"),
             "{\"id\":\"@1\"}\n{\"id\":\"@2\",\"ref\":\"@1\"}\n"
         );
-        assert_eq!(alias_uuids("no ids here"), "no ids here");
-    }
-
-    #[test]
-    fn a_raw_uuid_is_refused_except_in_the_tasks_own_prelude() {
-        // The agent's steps carry none.
-        let text = "{\"id\":\"0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b\"}
-";
-        let msg = raw_uuid_refusal("steps.uiscript", text, None);
-        assert!(
-            msg.as_deref()
-                .is_some_and(|m| m.contains("the agent's steps carry none")),
-            "{msg:?}"
+        assert_eq!(
+            recorded("epilogue.txt"),
+            "== page.describe 101 ==\npage \"101\"\nsecond\n"
         );
-        // The task's own prelude may hold ids; a changed prelude with ids is refused.
-        let prelude = "library.embed \"0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b\"
-";
-        assert_eq!(raw_uuid_refusal("prelude.uiscript", prelude, Some(prelude)), None);
-        let other = "library.embed \"0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c\"
-";
-        for task in [Some(other), None] {
-            let msg = raw_uuid_refusal("prelude.uiscript", prelude, task);
+        let json: Value = serde_json::from_str(&recorded("run.json")).unwrap();
+        assert_eq!((json.get("files"), &json["stale"]), (None, &Value::Null));
+        let mut inputs = load_inputs(&dest).unwrap();
+        assert_eq!(
+            inputs.outcomes,
+            [
+                json!({"step": 1, "action": "file.new", "outcome": "done", "reason": null}),
+                json!({"step": 2, "action": "edit.redo", "outcome": "refused", "reason": "reason-x"}),
+                json!({"frame": "t0001.png", "dispatched": []}),
+                json!({"step": 3, "action": "page.describe", "outcome": "done", "reason": null}),
+            ]
+        );
+        let command = replay_command(Path::new("elektrawatt"), &inputs, Path::new("d"));
+        let args: Vec<_> = command.get_args().collect();
+        assert!(
+            args.ends_with(&["--no-frames", "--window", "2560x1440", "--ppp", "1"].map(AsRef::as_ref)),
+            "{args:?}"
+        );
+        // Up to its step 1: the prelude's outcome and that step's, and no page text of the whole run.
+        inputs.until(1);
+        assert_eq!((inputs.steps.len(), inputs.outcomes.len()), (1, 2));
+        assert!(inputs.epilogue.is_empty() && inputs.epilogue_range.is_none());
+
+        // The product's lines are compared without the version of their header, and only of the header.
+        let norm = Normaliser::new(&run.dir);
+        assert!(
+            norm.text("{\"$schema\":\"ew.uitranscript/1\",\"version\":\"0.0.0\"}")
+                .contains("«version»")
+        );
+        assert!(norm.text("{\"step\":1,\"version\":\"0.0.0\"}").contains("0.0.0"));
+
+        for path in [
+            "C:\\Users\\x\\r1",
+            "see c:/work/x",
+            "\\\\?\\D:\\a",
+            "/home/me/run",
+            "/tmp/ew-blind/r1/work",
+            "/Users/me/x",
+            "{\"p\":\"D:\\\\x\"}",
+        ] {
+            std::fs::write(run.path("handback.md"), path).unwrap();
+            let refusal = bless(&root, &run, "r", "check").unwrap_err().to_string();
             assert!(
-                msg.as_deref()
-                    .is_some_and(|m| m.contains("not the task's committed prelude")),
-                "{msg:?}"
+                refusal.contains("handback.md holds an absolute path"),
+                "{path}: {refusal}"
             );
         }
-        // Files without ids pass, and so does an id in a report.
-        let plain = "step \"open\"
-";
-        assert_eq!(raw_uuid_refusal("steps.uiscript", plain, None), None);
-        assert_eq!(raw_uuid_refusal("prelude.uiscript", plain, None), None);
-        let id = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
-        assert_eq!(
-            raw_uuid_refusal(
-                "out/report.md",
-                &format!(
-                    "id {id}
-"
-                ),
-                None
-            ),
-            None
-        );
     }
 
-    /// `rescore --write` replaces only the report's score section.
+    /// The agent's steps carry no ID; the prelude may, where it is the task's committed one; a report may.
     #[test]
-    fn the_score_section_of_a_report_is_replaced_in_place() {
-        let report = "# Run r\n\nkind gate\n\n## Score\n\nold\n\n## Protocol\n\nturns 1\n";
-        assert_eq!(
-            with_score_section(report, "## Score\n\nnew\n\n"),
-            "# Run r\n\nkind gate\n\n## Score\n\nnew\n\n## Protocol\n\nturns 1\n"
+    fn a_raw_uuid_is_refused_except_in_the_tasks_own_prelude() {
+        let (with_id, other) = (
+            format!("library.embed \"{A}\"\n"),
+            format!("library.embed \"{B}\"\n"),
         );
-        // The last section, and a report without one.
-        assert_eq!(
-            with_score_section("# Run r\n\n## Score\n\nold\n", "## Score\n\nnew\n"),
-            "# Run r\n\n## Score\n\nnew\n"
-        );
-        assert_eq!(
-            with_score_section("# Run r\n\n## Protocol\n", "## Score\n\nnew\n\n"),
-            "# Run r\n\n## Score\n\nnew\n\n## Protocol\n"
-        );
+        let no_id = with_id.replace("0197", "g197");
+        for (file, text, committed, refused) in [
+            ("steps.uiscript", &*with_id, None, true),
+            ("steps.uiscript", "step \"open\"\n", None, false),
+            // No ID: a letter that is no hexadecimal digit.
+            ("steps.uiscript", &no_id, None, false),
+            ("prelude.uiscript", &with_id, Some(&*with_id), false),
+            ("prelude.uiscript", &with_id, Some(&*other), true),
+            ("prelude.uiscript", &with_id, None, true),
+            ("prelude.uiscript", "step \"open\"\n", None, false),
+            ("out/report.md", &with_id, None, false),
+        ] {
+            let refusal = raw_uuid_refusal(file, text, committed);
+            assert_eq!(refusal.is_some(), refused, "{file} {text} {committed:?}");
+        }
     }
 
+    /// A replay fails for each thing that differs and names it; without one it holds.
     #[test]
     fn a_replay_report_names_every_failure() {
-        let r = Replayed {
-            r1: vec!["step 3 (x): outcome was \"done\" and is now \"refused\"".to_owned()],
-            uuid: Some((7, "0197a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b".to_owned())),
-            ..Replayed::default()
+        let report = |first: Replayed, second: Option<Replayed>, differs: Option<usize>| ReplayReport {
+            first,
+            second,
+            twice_differs_at: differs,
         };
-        assert!(!r.ok());
-        let report = ReplayReport {
-            first: r,
-            second: None,
-            twice_differs_at: Some(4),
+        let good = Replayed::default;
+        let bad = Replayed {
+            r1: vec!["step 3: outcome".to_owned()],
+            r2: vec!["the page texts".to_owned()],
+            uuid: Some((7, A.to_owned())),
+            ..good()
         };
-        let text = replay_text(&report);
-        assert!(text.contains("FAIL R1 step 3"), "{text}");
-        assert!(text.contains("transcript line 7: a product defect"), "{text}");
-        assert!(text.contains("differ at transcript line 4"), "{text}");
-        assert!(text.ends_with("replay FAILED\n"));
-        let good = ReplayReport {
-            first: Replayed::default(),
-            second: Some(Replayed::default()),
-            twice_differs_at: None,
-        };
-        assert!(replay_text(&good).ends_with("replay ok: R1 and R2 hold\n"));
-    }
-
-    /// BV5: a visual transcript keeps the input, its dispatch and the frame name in `outcomes.jsonl`.
-    /// hashes in `frames.sha256`; a frame that was not painted has no hash line.
-    #[test]
-    fn a_visual_transcript_keeps_inputs_dispatches_and_frame_names() {
-        let a = "ab".repeat(32);
-        let lines = vec![
-            format!(r#"{{"frame":"t0000.png","sha256":"{a}","dispatched":[]}}"#),
-            r#"{"step":1,"input":{"input":"key","chord":"ctrl+z"},"dispatched":[{"action":"edit.undo","outcome":"done","reason":null}],"state":{"dirty":true}}"#.to_owned(),
-            r#"{"frame":"t0001.png","sha256":null,"dispatched":[]}"#.to_owned(),
-            r#"{"step":2,"input":{"input":"key","chord":"alt+f4"},"dispatched":[],"closed":true}"#.to_owned(),
+        #[rustfmt::skip]
+        let rows = [
+            (report(good(), Some(good()), None), &[][..]),
+            (report(bad.clone(), None, None), &["R1 step 3", "R2 the page texts", "transcript line 7"]),
+            (report(good(), Some(bad), None), &["(second replay) R1 step 3"]),
+            (report(good(), Some(good()), Some(4)), &["differ at transcript line 4"]),
         ];
-        assert_eq!(
-            outcomes_jsonl(&lines).unwrap(),
-            "{\"dispatched\":[],\"frame\":\"t0000.png\"}\n\
-             {\"dispatched\":[{\"action\":\"edit.undo\",\"outcome\":\"done\",\"reason\":null}],\"input\":{\"chord\":\"ctrl+z\",\"input\":\"key\"},\"step\":1}\n\
-             {\"dispatched\":[],\"frame\":\"t0001.png\"}\n\
-             {\"closed\":true,\"dispatched\":[],\"input\":{\"chord\":\"alt+f4\",\"input\":\"key\"},\"step\":2}\n"
-        );
-    }
-    /// A visual recording replays at its run's window size and scale (a 2560 recording at 2560); at the
-    /// `replay --until` with a prelude of two steps: the outcomes are counted from the first prelude step, so step 1
-    /// after the prelude keeps three of them, and the whole run's epilogue is not expected of the cut run.
-    #[test]
-    fn a_run_cut_after_its_prelude_keeps_the_prelude_outcomes() {
-        let step = |n: u32| (format!("a{n}"), Value::Null);
-        let mut inputs = Inputs {
-            prelude: vec![step(1), step(2)],
-            steps: vec![step(3), step(4), step(5)],
-            outcomes: (1..=5)
-                .map(|n| serde_json::json!({"action": format!("a{n}")}))
-                .collect(),
-            epilogue: "== page.describe 101 ==\n".to_owned(),
-            epilogue_range: Some([5, 5]),
-            transcript: None,
-            stale: None,
-            visual: false,
-            paint_into: None,
-            geometry: crate::blind::visual::Geometry::DEFAULT,
-            start: None,
-            task: String::new(),
-        };
-        inputs.until(1);
-        assert_eq!(inputs.steps, vec![step(3)]);
-        let kept: Vec<&str> = inputs
-            .outcomes
-            .iter()
-            .map(|o| o["action"].as_str().unwrap())
-            .collect();
-        assert_eq!(kept, ["a1", "a2", "a3"]);
-        assert!(inputs.epilogue.is_empty() && inputs.epilogue_range.is_none());
-    }
-
-    /// default no flag is added.
-    #[test]
-    fn a_visual_replay_runs_at_the_recorded_geometry() {
-        let g = crate::blind::visual::Geometry::parse(Some("2560x1440"), Some("1")).unwrap();
-        let mut inputs = Inputs {
-            prelude: Vec::new(),
-            steps: Vec::new(),
-            outcomes: Vec::new(),
-            epilogue: String::new(),
-            epilogue_range: None,
-            transcript: None,
-            stale: None,
-            visual: true,
-            paint_into: None,
-            geometry: g,
-            start: None,
-            task: String::new(),
-        };
-        let argv = |i: &Inputs| -> Vec<String> {
-            replay_command(Path::new("elektrawatt"), i, Path::new("d"))
-                .get_args()
-                .map(|s| s.to_string_lossy().into_owned())
-                .collect()
-        };
-        let a = argv(&inputs);
-        assert!(
-            a.ends_with(&["--no-frames", "--window", "2560x1440", "--ppp", "1"].map(String::from)),
-            "{a:?}"
-        );
-        inputs.geometry = crate::blind::visual::Geometry::DEFAULT;
-        assert!(argv(&inputs).ends_with(&["--visual".to_owned(), "--no-frames".to_owned()]));
+        for (r, named) in rows {
+            let text = replay_text(&r);
+            assert_eq!(r.ok(), named.is_empty(), "{text}");
+            assert!(
+                text.ends_with(if r.ok() { "R1 and R2 hold\n" } else { "FAILED\n" }),
+                "{text}"
+            );
+            for words in named {
+                assert!(text.contains(words), "{words}: {text}");
+            }
+        }
     }
 }
