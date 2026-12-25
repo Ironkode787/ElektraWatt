@@ -155,7 +155,7 @@ and the row is where Follow reference from the device lands.
   They will be appended as top-level members of the block, not inside `source`, so adding them is additive; a file
   that carries them keeps them in `extra`. Typed filters (`Eq`, `Ne`, `Within`, `Present`, `Absent`) exist but none is
   persisted, and `parts_summary` reads `extra.params.mode`.
-- **Block titles are templates**. `title` may name `{n}`, `{count}` and `{group}` (§4.1) and `{strip}` and `{device}`, which `ew-reports` resolves at derivation, before pagination: `{device}` is the short tag of the first device of the block's manual selection, `{strip}` that of the first selected device that has a strip aspect, so renumbering a strip renames its folios and its TOC rows. A placeholder with no such device stays as written, and no title is exempt by its text prefix. `{n}` is the 1-based page number within the block, `{count}` the block's page count; for example "Terminal Diagram {strip}" and "PLC Overview {device} {n}".
+- **Block titles are templates**. `title` may name `{n}`, `{count}` and `{group}` (§4.1) and `{strip}` and `{device}`, which `ew-reports` resolves at derivation, before pagination: `{device}` is the tag of the first device of the block's manual selection as the list names it (§3.6), `{strip}` that of the first selected device that has a strip aspect, so renumbering a strip renames its folios and its TOC rows. A placeholder with no such device stays as written, and no title is exempt by its text prefix. `{n}` is the 1-based page number within the block, `{count}` the block's page count; for example "Terminal Diagram {strip}" and "PLC Overview {device} {n}".
 - **Group header and footer rows** are not a `GroupSpec` member: only a kind that makes them has them (the titles and
   captions of the profile tables), and a form's data area (§2.5), which a form of an earlier build may hold, is
   ignored, so `GroupSpec` is `{key, break}`.
@@ -451,9 +451,8 @@ whatever row the page starts with, so that its tab and the contents read it.
   area (§3.8); a data area that a form of an earlier build holds is ignored, and a form copy that is missing or a
   list area of no row paginates with the house layout of 23 rows × 6.52 mm, which moves from `ew-reports` into the
   derivation profile. A `NewFolio` group break restarts the form chain at the block's form; `NewPage` continues it.
-- **Group texts**. `{group}` and the group header texts print a device in its displayed tag
-  form in the structure context of the generated page, falling back to the short tag; groups follow the sort
-  direction of the group column, and a heading row bounds a group.
+- **Group texts**. `{group}` and the group header texts name a device as the rows of the page do (§3.6); groups
+  follow the sort direction of the group column, and a heading row bounds a group.
 
 ### 3.3 Filtering, sorting, grouping
 
@@ -545,13 +544,119 @@ ORDER BY potential COLLATE ew_natural, load COLLATE ew_natural, pin COLLATE ew_n
 | `Stale(v, rev)` | value plus "≈" marker; allowed only in draft exports, refused in release exports (FR-EXP-001) | "≈ 810 mm" |
 | `Qty` | icu number format of the output language, SI spacing; a column whose heading carries the unit (mm², Length mm, Length m, X mm) holds the number alone, which an Excel file writes as a number | "0.75 mm²", nl-NL "0,75 mm²" (FR-I18N-009); under mm² "0.75", nl-NL "0,75" |
 | `Date` | project date format | "Creation: 03-03-2025"; ISO 8601 option (FR-PRJ-023) |
-| `Tag` | full designation (`=P01+J-E-2416-102G1`) or displayed form, per column setting; the displayed form leaves out the structure the page prints (a list's page its section's, and where that names no location the location of the project's one cabinet, `list_display_structure`), so a device of another location carries its location on a list of +CAB ("+FLD-102H1"), where it sorts; a CSV, which is no page, prints it without structure. A device named within a text (an end of a wire, a cable, a tube or a bus line with its pin, a sensor's way, a plug's port) follows the same rule on a page: only the location the heading prints is left out, never one because both ends share it, so a cable inside the field reads `+FLD-X1041` to `+FLD-104B1`, and with two cabinets on one list nothing is left out. In a CSV such a text prints every location. One function names it (`ew_derive::list_tag`), and the cell keeps the device until it is printed (`Cell::Named`), as a row is made once for page and CSV; a table of the window leaves out what a list of the whole project would. A marker's text keeps its own rule ([13](13-markers-labels.md) §5.2), and the rework list, whose rows come from two states, names its ends as the window does | frozen S51 (`sign: Hidden`) prints "S51" in displayed form and `=P01+J-E-2416-S51` in full form ([03](03-domain-model.md) §8) |
+| `Tag` | full designation (`=P01+J-E-2416-102G1`) or displayed form, per column setting; the displayed form, in a cell of its own or within a text, leaves out what the heading prints (*Where a list prints a device's location*, below) | frozen S51 (`sign: Hidden`) prints "S51" in displayed form and `=P01+J-E-2416-S51` in full form ([03](03-domain-model.md) §8) |
 | `Range` | compressed tag list (below), each tag as `Tag` prints it; a run ends where the location changes | "-201U3-Q1 … -202U2-Q4" |
 
 **An empty cell of a title page.** A title-block cell whose field has no value prints nothing. On a page of the type
 Title page EW-CORE-028 names the fields a person fills in that print empty (one finding per page, an info while
 drawing, a warning at a release); its offer in the window opens Title block fields… on that page. On other pages an
 empty cell is no finding: every page prints the same frame, and the title page is the one a reader sees first.
+
+#### Where a list prints a device's location
+
+**The rule.** A page of a list leaves out of a name only the location its own heading prints; every other name on it
+carries its location (`+FLD-102F1`). A list's CSV and Excel file have no heading, so every name in them carries its
+location. What the other end of the row or a column beside it says never shortens a name, and no list is exempt: no two
+rows of a list name different devices by the same words. What holds for the location holds for the function (`=`).
+
+- **The heading of a list page** prints the location of its section (a legend's page that of the layout page it
+  follows); where there is none, that of the project's one cabinet (its one layout space). With no cabinet, or with two, such a heading prints none, and so every name
+  carries its own. The title block and the names read this from one function (`list_display_structure`), so that a
+  location left out always stands in the heading. The Location column of the contents says where a page's section
+  stands and does not change.
+- **A table of the window** made from a list's rows reads as a page of a list of the whole project does.
+- **The rework list** has no page and reads the same in its dialog, its Excel file and its CSV: it leaves out the
+  location of the project's one cabinet as the project stands now, in the rows of the release too. One heading for
+  both states: a breaker that was in +A and one that is in +B never both read `-102F1`. A device that is gone is looked
+  up in the release and printed against that same heading.
+- **What still reads alike**: two devices of one full designation, which EW-RDS-004 reports; and, on a page and in the
+  rework list, a device without a location beside one of the heading's location with the same typed tag, which only a
+  location for the first tells apart (the list's CSV tells them apart).
+
+**One function names a device**: `ew_derive::list_tag(q, device, level, heading)`, a CSV's heading being the empty
+structure. A list reaches it in two ways, and holds the device, never its printed tag, because a row is made once for
+page and CSV: a cell that is a device or devices is `Cell::Tag` or `Cell::Range`; a text that names one is written by
+`Names` and kept as `Cell::Named`. A text made in `ew-derive` takes the names as an argument (`Naming`). `short_tag`,
+`level_short_tag`, `cp_label` and `short_names` stay for sort keys, for comparing two states, for messages and dialogs;
+no list prints what they return.
+
+**The places.** *Asks* is whether the place asks `list_tag` before this change; the column goes when the change is in.
+Files without a crate are in `crates/ew-reports/src`, a list's in `kinds/`.
+
+| # | Place | Writes | Asks | Must do |
+|---|---|---|---|---|
+| 1 | `render.rs` `tag` | every `Cell::Tag` and `Cell::Range` | no: right on a page, bare in a CSV, an Excel file and a table of the window | `list_tag` against `heading`, as `Cell::Named` does; only the full form keeps its own arm |
+| 2 | `names.rs` `Names`, `Named` | every device within a text | yes | **stays**, the one writer of such texts |
+| 3 | `arrange.rs` `group_text` | group headings | no for a `Tag` or `Range` key (a closure of its own), yes for `Named` | `list_tag` against the group's heading; the closure goes |
+| 4 | `queries.rs` `resolve_title` | `{strip}` and `{device}` in a page title, so the contents and the outline | yes | stays |
+| 5 | `conn.rs` `end_cells`, `end_mltext` | wire and cable ends | yes | stays |
+| 6 | `fluid.rs` `end_cell`, for `tube_row` | From and To of the tube list | **no** | goes: one tube end cell, written by `Names`, for the tube list and the cut list; "tee" as now |
+| 7 | `fluid.rs` `named_end_cell`, for `cut_list.rs` `piece_ends` | From and To of the cut list | yes | becomes that one cell |
+| 8 | `TubeRow::name_arg` and `TubeEnd::arg` (`ew-derive`), for `cut_list.rs` `cut_row` and `labels.rs` `label_for` | a tube without a line tag, by its two ends | no | the list writes the two ends by `Names`; `CutFor::Tube` holds the tube, not its text |
+| 9 | `ActuatorRow::tubes` (`ew-derive`, `sensors.rs`) | the actuator list's Tubes, a tube without a line tag by its two ends | no | takes a `Naming` |
+| 10 | `MediumRow::sources` (`ew-derive`, `fluid_rows.rs`), for the medium overview and `air.rs` `supply_head`, `supply_rows` | Sources; "from …" in the heading and the Note | no | holds connection points; the lists write them by `Names` |
+| 11 | `cable_overview.rs`: headings, cable and core rows, `comes_with`, `cable_end_cells` | cables, their ends, what a cable comes with | yes | stays |
+| 12 | `device_list.rs` and `structure_overview.rs`, calling `comes_with` | "comes with …" in the part cell | no: `short_names` | `Names` |
+| 13 | `wire_list.rs` `wire_no`, also for `labels.rs` and `rework.rs` | a core's No. (`-103W1 BN`), a twin's partner, a wire joined on site | no | `Names` |
+| 14 | `wire_list.rs` `side_notes` | the strips in the notes at the head, which the package's Contents repeats | no | takes a `Naming`: the list's head row is a cell by `Names`, Contents keeps short tags |
+| 15 | `fluid.rs` `tube_notes` | the notes at the head of the tube list | yes | stays |
+| 16 | `cut_list.rs` `cut_row` | "length missing": the device without a location | no | `Names` (prints the same) |
+| 17 | `terminal_diagram.rs` `SideWires`, `target_text` | the targets of a terminal | yes | stays |
+| 18 | `terminal_overview.rs` `rows` | the strip, beside its Location column | no | `Cell::Tag` |
+| 19 | `plc_overview.rs` `rows` | what a channel is wired to | yes | stays |
+| 20 | `plc_bus_lists.rs`: bus cable ends, test pulse | ports of stations | yes | stays |
+| 21 | `numbering_report.rs` `rows` | the devices of a finding | yes | stays |
+| 22 | `parts.rs` `counted_phrase`, also for the order list | what a counted part belongs to | yes | stays |
+| 23 | `fluid.rs`, actuator list: input, through, intermediates | a sensor's way | yes | stays |
+| 24 | `assembly_list.rs` `strip_block`, `heading_words` | the strip, the strip it stands against, what closes it, "Bridges of …" | no | `Names` |
+| 25 | `assembly_list.rs` `rail_block`, `surface_block`, `plate_block`, `on_parent_blocks`, `unplaced_blocks` | devices, enclosures, a gland's cable, the notes about a device | no | `Cell::Tag`, in a text `Names` |
+| 26 | `text::on_device`, `text::device_place` (`ew-derive`), for the assembly list, the labels and the rework list | "on -201K1, position 2", "on the tube from -201K1:3" | no | take a `Naming` |
+| 27 | `hole_table.rs` `owner_words`, also for the rework list and the drilling sheets | what a hole is for | no | takes a `Naming`; a drilling sheet, which is no list, keeps short tags |
+| 28 | `labels.rs` `label_for`, `device_label_for` | the For column | no | `Names`; the Text columns keep the marker's rule ([13](13-markers-labels.md) §5.2) |
+| 29 | `rework.rs` `rework_rows`, wire rows | the ends of a wire | yes, against the row's own state | against the project as it stands now |
+| 30 | `rework.rs` `rework_rows` (device, label), `tube_cell`, `bus_cell` | "Replace device -102F1"; tube and bus ends, a bus cable | **no** | `Names`, closed in the row's state |
+| 31 | `rework.rs` `face` | a face by its cabinet | no: two cabinets with one typed tag read alike | goes: `text::surface_words` |
+| 32 | `ew-derive`, `rework.rs` and `rework/`: `end_label`, `seat_words`, `core_of`, `plug_at` and every reason and change that holds a tag | the columns Change and Because | no | names printed against the list's heading; a comparison of the two states stays on the short tag, so that a new location alone is no new clamp |
+| 33 | `text::enclosure_tag`, under `surface_words` and `surface_heading` (`ew-derive`) | "-UC1 door" in the assembly list, the hole table and the rework list | no | **stays**, the one exception: it prints the full designation where two enclosures share a short tag, so no two faces read alike, on papers that are no list too |
+
+Not in the table, because they print no device's displayed tag: the full designation of the device list and the
+structure overview; the open items, which repeat a finding as Check project words it; a potential's name; a marker's
+text; the package's Contents, which groups the devices by location ("the devices of +FLD (…)"); and the trees of the
+window, whose rows are no list's.
+
+**What a person sees.** The heading reads +CAB unless the row says otherwise.
+
+| Case | On the page | In the CSV and the Excel file |
+|---|---|---|
+| Tube list: a tube inside the cabinet | `-201X1:1` to `-201K1:P` | `+CAB-201X1:1` to `+CAB-201K1:P` |
+| Tube list: a tube between two devices in the field | `+FLD-201K5:2` to `+FLD-201M1:A`, Location change empty | the same |
+| Two cabinets, a section without a location | the heading prints none; `+CAB1-201K1:2` to `+CAB1-201X1:1`, and +CAB2's likewise | the same |
+| Two cabinets, a section of +CAB1 | +CAB1's devices bare, `+CAB2-201K1:2` | every name with its location |
+| Air consumption: the source of a supply, in the cabinet, in the field | "from -201X1:1", "from +FLD-201X1:1" | "from +CAB-201X1:1", "from +FLD-201X1:1" |
+| Medium overview: Sources and Consumers of the same | `-201X1:1`, `+FLD-201X1:1`; the consumers alike | `+CAB-201X1:1`, `+FLD-201X1:1` |
+| A core of a cable in the field, No. of the wire list | `+FLD-103W1 BN` | the same |
+| A tag column (parts list, I/O list, PLC overview) with one typed tag in two locations | `-102F1` and `+FLD-102F1` | `+CAB-102F1` and `+FLD-102F1` |
+| Assembly list: strips -X1 of two cabinets, a section without a location | headed `+CAB1-X1` and `+CAB2-X1` | the same |
+| Rework list: -102F1 replaced in +CAB and in +FLD, +CAB the one cabinet | the dialog: "Replace device" `-102F1` and `+FLD-102F1` | as the dialog |
+| Rework list: the same in two cabinets | the dialog: `+CAB1-102F1` and `+CAB2-102F1` | as the dialog |
+| Rework list: -102F1 of +A is gone, a new -102F1 stands in +B, now the one cabinet | the dialog: `+A-102F1` removed, `-102F1` mounted | as the dialog |
+| One location only | nothing new: every name bare under its heading | `+CAB` before every name, as wire ends have it already |
+| One cabinet, a section without a location | names bare; the heading prints +CAB, where it printed nothing | `+CAB` before every name |
+| No device has a location | nothing new | nothing new |
+
+**An older project** stores nothing of this and opens unchanged; its lists print the new names at once, and list pages
+that print other words, or another heading, count as changed since a release whose archive is not beside the project.
+The CSVs frozen in a release stay as they are. An I/O list exported before the change still comes back in by its row
+IDs: its Station cells, which no import reads, are reported as different and left. The line of the release notes, in
+place of the two that say this of single lists:
+
+> behaviour-change: Every list names a device with its location unless the heading of its page prints it (+FLD-102F1),
+> the tube list, the sources of the medium overview and the air consumption, the assembly list, the hole table, the
+> labels list and the rework list too; the CSV and Excel files print the location of every device, in the tag columns
+> as well (+CAB-102F1), the rework list's as its dialog does. A list page prints the location it leaves out in its
+> title block.
+
+#### Tag ranges and empty cells
 
 **Tag-range compression** (FR-REP-046):
 

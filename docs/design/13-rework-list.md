@@ -44,6 +44,10 @@ re-make ends (Change core, Move end, Move plug, Re-make end, Check length); 4. A
 Add, Add bus cable, Add tube, Plug in); 5. Mark and set (Re-mark, Re-label, Check setting). Within a step the rows follow the table below, then the numbering order of the state each row prints. The
 steps are `ReworkStep`, declared once with the actions they hold.
 
+**How a row names a device.** In every column, Change and Because too, and the same in the dialog, the Excel file and
+the CSV: without the location of the project's one cabinet as it stands now, else with its location, so that -102F1 of
++CAB and -102F1 of +FLD are `-102F1` and `+FLD-102F1` ([09](09-reports-forms.md) §3.6).
+
 **What a row says.** One row per thing the fitter does. The rows of the metal (Make holes, Mount, Move, Slide, Take out,
 Replace and Close hole of a rail or a duct), of a device or a terminal that stands elsewhere and of a setting are
 [the cabinet's](13-rework-cabinet.md) §3.5.3; the others:

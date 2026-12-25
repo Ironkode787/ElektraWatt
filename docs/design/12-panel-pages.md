@@ -158,7 +158,8 @@ At a small scale the tags of one rail would run into each other, so:
   0.5 mm) further out on either side, up to four levels; a place other than the first must stay on the surface. The
   leader runs from the label to the footprint's edge. A row without collisions prints as before.
 - **The short form.** A label leaves out the location its page shows: on the cabinet's own layout "+CAB-102Q1" prints
-  "-102Q1". This is one rule for every page, a schematic page too (`page_display_structure`, §5.6). Devices still take
+  "-102Q1". This is one rule for every page, a schematic page too (`page_display_structure`, §5.6); a list's page has its
+  own ([09](09-reports-forms.md) §3.6). Devices still take
   their structure from the page's own slots only.
 - **A label can be moved.** A drag of a label (or balloon) that stands off its footprint moves it alone; one inside
   its footprint moves alone once its placement is selected, else it goes with its device's drag. With one placement
