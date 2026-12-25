@@ -1,6 +1,6 @@
 ---
 name: lane
-description: Builder. Implements one brief in its own git worktree: code, tests or documents. Pass the model on every call. Not for review (reviewer), window checks (checker) or read-only lookups (scout).
+description: Builder. Implements one brief in its own git worktree: code, tests or documents. Pass the model on every call. Not for review (reviewer) or read-only lookups (scout).
 model: opus
 tools: Read, Edit, Write, Grep, Glob, Bash
 experimental:

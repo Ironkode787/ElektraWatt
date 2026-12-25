@@ -52,7 +52,6 @@ work that needs judgment across the code, it does itself.
 | `scout` | Finding things and gathering facts. Read-only |
 | `lane` | Building one brief in a worktree |
 | `reviewer` | One independent review, then the fixes of its own minor findings |
-| `checker` | Judging what users see, on offscreen renders |
 
 Pass the model and the effort on every call. Haiku and Sonnet for lookups, surveys and mechanical edits; Opus for
 design, persona runs and builds where a mistake is costly. A Sonnet builder runs at xhigh. A first review goes to a
