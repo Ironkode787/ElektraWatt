@@ -1217,6 +1217,42 @@ fn a_text_of_more_lines_than_its_place_holds_leaves_the_tag() {
     }
 }
 
+/// A valve between two others of its terminal, the terminal's edges over and under it: its long function text on its own
+/// pin's number stays there, where the check names it, and does not go onto a neighbour. Beside the last valve is room.
+#[test]
+fn a_text_stays_on_its_own_symbol_rather_than_go_onto_another() {
+    for (last, on_texts) in [(false, 1), (true, 0)] {
+        let mut b = Page::new(40, 30);
+        let body = (p(0, 0), p(8, 4));
+        b.part("Q2", p(6, 12), body, &[]);
+        let valve = b.part("Q3", p(14, 12), body, &[("4", p(4, 4), Side::Down)]);
+        if !last {
+            b.part("Q4", p(22, 12), body, &[]);
+        }
+        b.page.keep_out = vec![
+            Rect::new(p(0, 0), Pt::new(s(40), s(12) - 1)),
+            Rect::new(Pt::new(0, s(16) + 1), p(40, 30)),
+        ];
+        let home = Places::At(vec![Pt::new(s(1), s(3))]);
+        let owner = Owner::Part(valve);
+        b.label(
+            owner,
+            0,
+            LabelKind::PinNumber(b.page.parts[1].pins[0].id),
+            (6, 8),
+            home.clone(),
+        );
+        let text = b.label(owner, 1, LabelKind::PathFunction, (s(6), 12), home);
+        let at = find(&settle_labels(&b.page), text);
+        assert_eq!(at.rank == 0, !last, "{at:?}");
+        for other in b.page.parts.iter().filter(|x| x.id != valve) {
+            assert!(!other.bounds().overlaps(at.rect), "{at:?} on {:?}", other.id);
+        }
+        let found = ew_drafting::measure(&b.page).findings.texts_on_texts;
+        assert_eq!(found.len(), on_texts, "{found:?}");
+    }
+}
+
 /// Two texts a person set, one on the other, are his own affair until the program adds a line to one: then they are a
 /// finding, as is a label no place frees.
 #[test]

@@ -92,7 +92,9 @@ counted: a text never stands outside the area. Where every place of a label leav
 its own part's body too, are its places. There the first place of another text of the same symbol (its tag,
 cross-reference, data, contact list) not yet placed costs nothing, as that text moves on, and a neighbour's first place
 costs as a text: a symbol's texts stand by their own symbol before a neighbour's. A sensor mark's block with no clear
-place stays at its first place in the area instead, where the check names it. One repair round follows: for each such label, each label
+place stays at its first place in the area instead, where the check names it. So does a text that lies there on its own
+pins' numbers alone, as a valve's long function text in its terminal, where the place of least cost is on another
+symbol: it would read as that one's. One repair round follows: for each such label, each label
 it lies on, and then each on the place it would take by cost alone, whatever stands there (that place may come clear),
 is tried at each of its other clear places in turn, and the label without a clear place then at its first clear place; the first change that leaves fewer texts on texts, or as many at less cost, is kept, and while the label still lies on
 another, the next one it lay on is tried. The result does not depend on the order of the page's lists.

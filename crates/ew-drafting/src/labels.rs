@@ -265,6 +265,13 @@ impl<'a> Ground<'a> {
         })
     }
 
+    /// Whether `r` lies on the body of another part than `owner`'s.
+    fn on_another(&self, owner: Owner, r: Rect) -> bool {
+        let own = self.own_part(owner);
+        (self.body_grid.near(r).into_iter())
+            .any(|i| Some(self.bodies[i].0) != own && geom::texts_meet(self.bodies[i].1, r))
+    }
+
     /// What a label of `owner` in `boxes` (a block's lines, else its one box) costs against the ground:
     /// [`LABEL_CLASH`] for each body but its own and each fixed text it lies on and for leaving the drawing area;
     /// [`TEXT_CROSSED`] and [`TEXT_STEP`] per tick inside for each wire across it. In sixteenths of a step.
@@ -543,6 +550,12 @@ fn settle(page: &DraftPage) -> Vec<Settled> {
                     })
                     .collect();
                 let k = costs.iter().min().map_or(0, |c| c.1);
+                // At home on its own pins' numbers alone, it does not go onto another symbol instead.
+                let stays = pool.first() == Some(&0)
+                    && authors(&units[u], 0)
+                    && on_pin_numbers_alone(&ground, &units, &placed, &grid, u, list[0].0)
+                    && lines(&ground, &units[u], list[k].0).any(|r| ground.on_another(units[u].owner, r));
+                let k = if stays { 0 } else { k };
                 (k, costs.iter().min_by_key(|c| (c.0.1, c.1)).map(|c| c.1))
             }
         };
@@ -898,6 +911,28 @@ fn unit_clear(
             (ground.things(unit.owner, line, mode)).all(|t| matches!(t, Thing::ReadsAs(_)))
                 && labels_clear(ground, units, placed, grid, u, line)
         })
+}
+
+/// Whether unit `u` at `r` lies on no other symbol and on no text but its own symbol's pin numbers.
+fn on_pin_numbers_alone(
+    ground: &Ground<'_>,
+    units: &[Unit],
+    placed: &[Option<(Rect, u32, bool)>],
+    grid: &Buckets,
+    u: usize,
+    r: Rect,
+) -> bool {
+    let owner = units[u].owner;
+    let boxes: Vec<Rect> = lines(ground, &units[u], r).collect();
+    let on_text = |v: usize, r: Rect| {
+        let own = units[v].owner == owner;
+        !(own && matches!(units[v].kind, LabelKind::PinNumber(_)))
+            && placed[v]
+                .is_some_and(|(o, _, _)| lines(ground, &units[v], o).any(|o| geom::on_each_other(own, o, r)))
+    };
+    ground.fixed_met(owner, &boxes) == 0
+        && met(grid, &boxes, on_text) == 0
+        && !boxes.iter().any(|r| ground.on_another(owner, *r))
 }
 
 /// Whether the line `r` of unit `u` lies on no placed label of its own part ([`geom::on_each_other`]) and keeps

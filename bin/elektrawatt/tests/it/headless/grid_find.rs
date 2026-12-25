@@ -11,7 +11,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Output, Stdio};
 
-use ew_viewmodel::ew_api::{CmdLog, Session};
+use ew_viewmodel::ew_api::{CmdLog, Session, SessionOptions};
 use serde_json::{Value, json};
 
 use crate::support::Tmp;
@@ -207,7 +207,13 @@ pub(crate) fn fr3_to_fr6_find_and_replace_headless_twice_and_replayed_case(twice
     let names: Vec<&str> = log.commands().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["fields.set_many"; 3]);
     let fresh = spares(&tmp, "fresh.ew");
-    let (mut replayed, _) = Session::open_read_only(&fresh, "test").unwrap();
+    // As the window replays it, which writes the places of the texts it holds.
+    let (start, _) = Session::open_read_only(&fresh, "test").unwrap();
+    let options = SessionOptions {
+        hold_texts: true,
+        ..SessionOptions::default()
+    };
+    let mut replayed = Session::new(start.world().model, options);
     replayed.run_script(&log, "find.ewcmd").unwrap();
     let (saved, _) = Session::open_read_only(&a, "test").unwrap();
     let diff = replayed.diff_from(&saved.world()).unwrap();
