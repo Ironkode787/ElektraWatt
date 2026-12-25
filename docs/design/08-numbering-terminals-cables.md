@@ -520,7 +520,7 @@ p = prevent and r = release.
 | EW-POT-022 | Cross-section set by hand below the size the rating of the wire's protecting device needs by the current table (§4.2); fix "Take the proposed size" (0.3.5) | — | o r | warning |
 | EW-POT-023 | A wired protective device or source (power supply, transformer) that no supply reaches ([§14.5](08-supply-potentials.md#145-while-no-supply-reaches-the-wires)); one finding for the project | — | o r | warning |
 | EW-POT-024 | A cable whose cores are below the size the rating of their wires' protecting device needs by the same table (§4.2); one finding per cable; fix "Choose part…" (0.5.0) | — | o r | warning |
-| EW-POT-025 | The wires a supply reaches before any protective device while nothing states its protection ([§4.2.1](08-connectivity-wires.md#421-what-protects-a-wire)); one finding per supply (0.5.0) | — | o r | warning |
+| EW-POT-025 | The wires a supply reaches before any protective device while nothing states its protection ([§4.2.1](08-wire-protection.md#421-what-protects-a-wire)); one finding per supply (0.5.0) | — | o r | warning |
 | EW-POT-026 | A device's clamp that carries the protective earth on to another device ([§3.7](08-connectivity-wires.md#37-bonds-and-rail-bonding)); one finding per clamp (0.5.0) | — | o r | warning |
 | EW-TERM-001 | Terminal without designation | FR-TRM-002, FR-CHK-016 | p o r | error |
 | EW-TERM-002 | Duplicate designation within a strip | FR-TRM-002, FR-CHK-016 | p o r | error |

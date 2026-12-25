@@ -462,7 +462,7 @@ as a field under Technical data.
 |---|---|---|---|
 | `rated_current` (A) | Rated current | a protective device, a switch, a contactor | the cross-section proposed for the wires a protective device protects, by the project's current table ([08](08-connections-terminals-cables.md) §4.2); the symbol's technical text |
 | `characteristic` | Characteristic | a circuit breaker | the symbol's technical text, composed with the rated current ("C10") |
-| `output_current` (A) | Output current | an electrical part with a pin that gives a voltage, but not a PLC module | the protection a power supply, a battery or a transformer states of its own output ([08](08-connectivity-wires.md#421-what-protects-a-wire) §4.2.1); the symbol's technical text |
+| `output_current` (A) | Output current | an electrical part with a pin that gives a voltage, but not a PLC module | the protection a power supply, a battery or a transformer states of its own output ([08](08-wire-protection.md#421-what-protects-a-wire) §4.2.1); the symbol's technical text |
 | `i_load` (A), `power` (W), `voltage` (V) | Load current, Power, Supply voltage | a device fed by a PLC supply | the load count of a supply ([10](10-plc-and-bus.md)) |
 | `coil_voltage`, `rated_voltage`, `output_voltage`, `input_voltage`, `rated_power`, `channel_current`, `setpoint` | their words in the text files (`part-tech-<key>`: Rated voltage, Nominale spanning) | the kinds they belong to | the symbol's technical text |
 | `colour` | Colour | a terminal, a lamp; a variant | the assembly list; a variant's own colour |
