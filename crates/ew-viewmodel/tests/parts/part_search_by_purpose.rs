@@ -82,5 +82,5 @@ fn no_row_is_chosen_until_the_person_chooses_one() {
         "Choose waits for a row"
     );
     assert_eq!(refused(&mut s, "part.pick", json!({})), "reason-part-choose-none");
-    done(&mut s, "part.pick", json!({ "index": 1 }));
+    done(&mut s, "part.pick", json!({ "part": "EW-GEN-PB-1" }));
 }

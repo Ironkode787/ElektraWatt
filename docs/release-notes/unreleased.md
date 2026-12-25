@@ -119,6 +119,7 @@ change here.
 - behaviour-change: An imported cable that names another under Like keeps that cable's cores, or their cross-section where it has another number of cores; where no size is given the refusal names the column that would give it.
 - behaviour-change: Power and Voltage of a part are called Load power and Load voltage, beside Load current: what the part takes from the PLC output that drives it. A column headed Power or Voltage still goes there.
 - behaviour-change: A part whose Mounts on is Not mounted is not asked for its width, height and depth.
+- behaviour-change: In the part dialog, Enter or a double click on a part that cannot stand there is refused in its words, as Replace is; it gave the part to the devices.
 - behaviour-change: Make my own on the bar of Parts is called Make my own from it, as everywhere else, and its tooltip and that of Another like it say what each does.
 - The sheet of a part says that a greyed pin number is only the usual one, names the clamps of a terminal's level by the same letters in the head and in its rows, and What it is no longer lists every cylinder and valve for "pole".
 - Messages about a symbol and a part ask for What it is; they asked for a "function definition".

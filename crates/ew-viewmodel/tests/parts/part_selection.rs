@@ -342,8 +342,7 @@ fn favourites_and_recent_persist() {
     // Choosing EW-GEN-CON-1, then EW-GEN-MCB-2: recent = [MCB-2, CON-1]; a held copy records nothing.
     let con = item_text(&s, "EW-GEN-CON-1");
     done(&mut s, "part.search", json!({ "text": "EW-GEN-CON-1" }));
-    let i = index_of(&s, "EW-GEN-CON-1");
-    done(&mut s, "part.pick", json!({ "index": i }));
+    done(&mut s, "part.pick", json!({ "part": "EW-GEN-CON-1" }));
     done(&mut s, "part.choose", json!({}));
     let mcb = item_text(&s, "EW-GEN-MCB-2");
     done(&mut s, "part.pick", json!({ "part": "EW-GEN-MCB-2" }));
@@ -386,7 +385,7 @@ fn choosing_commits_one_command() {
         .expect("a library part")
         + 1;
     let picked = results(&s)[i - 1].clone();
-    done(&mut s, "part.pick", json!({ "index": i }));
+    done(&mut s, "part.pick", json!({ "part": picked }));
     assert!(s.dialog().is_none(), "Choose closes the dialog");
     assert_eq!(steps(&s), n + 1, "one step");
     let (cmd, params) = last(&s);
@@ -898,7 +897,21 @@ fn another_part_lists_what_can_stand_there_with_its_data() {
         "{dutch}"
     );
     assert!(drawing.contains("“Installatieautomaat, 3-polig”"), "{drawing}");
+    // Shown on request, its row is greyed: Enter and a double click there are refused as Replace is.
     let n = steps(&s);
+    done(&mut s, "part.search", json!({"fits": false}));
+    let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = s.dialog() else {
+        panic!("the part dialog")
+    };
+    let own = (c.offers.iter())
+        .position(|o| o.part_number == "OWN-1")
+        .expect("OWN-1");
+    let grey = c.greyed(own).expect("greyed");
+    match s.dispatch("part.pick", &json!({"index": own + 1})) {
+        Outcome::Refused { reason } => assert_eq!(reason.english(), grey),
+        other => panic!("a greyed row picked: {other:?}"),
+    }
+    assert_eq!(steps(&s), n, "nothing changed");
     done(&mut s, "part.pick", json!({"part": "OWN-1"}));
     assert_eq!(steps(&s), n + 1, "chosen by its number");
 }

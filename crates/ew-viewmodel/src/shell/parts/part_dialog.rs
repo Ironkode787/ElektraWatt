@@ -1426,10 +1426,18 @@ impl Area<State> {
     /// replacing its part ("Add it to -Q1 instead").
     pub(crate) fn act_part_pick(&mut self, p: &Map<String, Value>) -> Outcome {
         let offer = or_return!(self.part_offer_param(p));
-        // The part the devices have now changes nothing: refused in the words Replace is greyed with on its row.
+        // A row the list greys is refused in the words Replace is greyed with there. A script that names a part, not a
+        // row, is refused the one the devices have now, which changes nothing.
+        let greyed = |c: &PartChooser| {
+            let row = c.offers.iter().position(|o| *o == offer)?;
+            if p.contains_key("part") {
+                c.already_has(row)
+            } else {
+                c.greyed(row)
+            }
+        };
         if !flag(p, "add")
-            && let Some(said) = (self.part_chooser())
-                .and_then(|c| (c.offers.iter().position(|o| *o == offer)).and_then(|i| c.already_has(i)))
+            && let Some(said) = self.part_chooser().and_then(greyed)
         {
             return Outcome::Refused {
                 reason: ew_api::Text::bare(said.as_str()),

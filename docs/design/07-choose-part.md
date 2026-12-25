@@ -58,7 +58,7 @@ parts there are that cannot and shows them on request, greyed under "Cannot stan
 greyed, as the measure: on its row the lead says that it changes nothing ("-102F1 already has EW-GEN-MCB-1"), and
 Replace waits for another row; but for a cabinet that stands apart from its part (doc 12 §2.8) that row is Change its
 cabinet…'s way to the part's sizes, and stays, not greyed. No row is chosen for the person: a click or Down chooses one, and Replace and Enter wait
-for it.
+for it. On a greyed row Enter and a double click do what Replace does there, nothing, and say the row's reason.
 
 **A row shows what tells two candidates apart:** the part number, the maker, the description in the reader's
 language; **Data**, the values the device's symbol prints of the part ("C16", "24 V", "9 A, 24 V"), a cable's cores
