@@ -801,7 +801,8 @@ fn contacts_fx(part: &[&str], functions: &[&str]) -> Fx {
             .1;
         fx.push(
             json!({"$k": "function", "id": us(0x1101 + i as u128), "device": us(0x301), "def": us(def),
-            "role": if i == 0 { "main" } else { "aux" }}),
+            "role": if i == 0 { "main" } else { "aux" },
+            "cp_overrides": [{"idx": 0, "designation": format!("{}1", i + 1)}, {"idx": 1, "designation": format!("{}2", i + 1)}]}),
         );
     }
     fx

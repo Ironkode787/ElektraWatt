@@ -459,12 +459,50 @@ impl ContactCount {
     }
 }
 
+/// The contact functions of `device` (normally open, normally closed, change-over) that print the same pins, more than
+/// one each, by those pins in order. Two that share one pin alone (the halves of a change-over drawn as two contacts)
+/// are not.
+fn doubled_contacts(q: &Q, device: Id<Device>) -> Vec<(Vec<String>, Vec<Id<Function>>)> {
+    let mut by_pins: BTreeMap<Vec<String>, Vec<Id<Function>>> = BTreeMap::new();
+    for f in q.idx().functions_of_device(device) {
+        let contact = (q.functions().get(f))
+            .and_then(|f| q.fndefs().get(f.def))
+            .is_some_and(|d| {
+                matches!(
+                    d.item.contact_kind,
+                    ContactKind::No | ContactKind::Nc | ContactKind::Co
+                )
+            });
+        if !contact {
+            continue;
+        }
+        let mut pins: Vec<String> = (q.get::<ew_derive::FunctionCps>(f).iter())
+            .map(|c| c.designation.to_string())
+            .collect();
+        pins.sort();
+        if !pins.is_empty() {
+            by_pins.entry(pins).or_default().push(f);
+        }
+    }
+    (by_pins.into_iter())
+        .filter(|(_, f)| f.len() > 1)
+        .map(|(pins, mut f)| {
+            f.sort();
+            (pins, f)
+        })
+        .collect()
+}
+
 /// EW-CORE-045: the contact functions of a device (normally open, normally closed and change-over, by their function
 /// definitions' `contact_kind`) exceed, or differ in kind from, the contacts of the device's parts
 /// ([`ew_derive::part_contacts`]: its pieces; FR-CHK-036, STD XR-02). Every contact function of the device
 /// counts, the main one included, since each uses a contact of the part; a part's change-over contact serves a normally
 /// open or closed one. The contacts of every part use add up (an auxiliary contact block is a part use of the device); a device whose parts give no contact is not judged. One finding per device: target the device,
 /// discriminator `contacts`.
+///
+/// Where the numbers fit, or no part gives any, two contact functions that print the same pins are one contact drawn
+/// twice ([`doubled_contacts`]), so that a wire at the one is listed at the other: one finding per set of pins, targets
+/// the device and the functions, discriminator `pins:13,14`.
 #[derive(Clone, Copy, Debug)]
 pub struct ContactsExceedPart;
 
@@ -498,9 +536,6 @@ impl Rule for ContactsExceedPart {
                 have.add(kind, pieces);
             }
         }
-        if !has_data {
-            return Vec::new();
-        }
         let mut need = ContactCount::default();
         for f in q.idx().functions_of_device(device) {
             let Some(def) = q.functions().get(f).and_then(|f| q.fndefs().get(f.def)) else {
@@ -508,10 +543,26 @@ impl Rule for ContactsExceedPart {
             };
             need.add(&def.item.contact_kind, 1);
         }
-        if have.holds(need) {
-            return Vec::new();
-        }
         let tag = full_tag(q, device, ew_derive::text::record_name(ew_schema::Kind::Device));
+        if !has_data || have.holds(need) {
+            return (doubled_contacts(q, device).into_iter())
+                .map(|(pins, functions)| {
+                    let count = functions.len().to_string();
+                    let targets = std::iter::once(Target::new(Kind::Device, device))
+                        .chain(functions.into_iter().map(|f| Target::new(Kind::Function, f)));
+                    Finding::new(
+                        &CONTACTS_EXCEED_PART,
+                        targets,
+                        format!("pins:{}", pins.join(",")),
+                        tag.clone(),
+                    )
+                    .arg("form", "pins")
+                    .arg("device", tag.clone())
+                    .arg("count", count)
+                    .arg("pins", pins.join("-"))
+                })
+                .collect();
+        }
         vec![
             Finding::new(
                 &CONTACTS_EXCEED_PART,
@@ -519,6 +570,7 @@ impl Rule for ContactsExceedPart {
                 "contacts",
                 tag.clone(),
             )
+            .arg("form", "count")
             .arg("device", tag)
             .arg("need_no", need.no.to_string())
             .arg("need_nc", need.nc.to_string())

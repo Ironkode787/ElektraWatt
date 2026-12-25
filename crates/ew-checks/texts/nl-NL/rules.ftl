@@ -246,9 +246,12 @@ rule-ew-core-044 = { $form ->
     .title = Open TBD-waarde
     .hint = Vul vóór de vrijgave de waarde in die nog als TBD gemarkeerd is.
 
-rule-ew-core-045 = { $device } gebruikt { $need_no } maakcontacten, { $need_nc } verbreekcontacten en { $need_co } wisselcontacten; zijn artikelen hebben er { $have_no }, { $have_nc } en { $have_co }
+rule-ew-core-045 = { $form ->
+        [pins] { $device } heeft { $count } contacten met dezelfde pinnen { $pins }: een draad op het ene contact staat in de lijsten ook bij het andere. Geef elk contact eigen pinnen.
+       *[count] { $device } gebruikt { $need_no } maakcontacten, { $need_nc } verbreekcontacten en { $need_co } wisselcontacten; zijn artikelen hebben er { $have_no }, { $have_nc } en { $have_co }
+    }
     .title = Meer hulpcontacten dan het artikel heeft
-    .hint = Verwijder contacten uit de tekening, of kies een artikel met genoeg hoofd- en hulpcontacten.
+    .hint = Verwijder contacten uit de tekening, of kies een artikel met genoeg hoofd- en hulpcontacten. Twee contacten met dezelfde pinnen: kies een artikel, dat elk contact zijn eigen pinnen geeft, of typ andere pinnen bij Eigenschappen ▸ Aansluitpunten.
 
 rule-ew-core-047 = { $form ->
         [cable] { $device } verbindt niets: op zijn aders zit geen draad, en de lijsten tellen hem nog mee. Leg draden op zijn aders, of verwijder hem.

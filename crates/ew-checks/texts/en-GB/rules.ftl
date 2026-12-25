@@ -245,9 +245,12 @@ rule-ew-core-044 = { $form ->
     .title = Open Tbd value
     .hint = Enter the value that is still marked TBD before the release.
 
-rule-ew-core-045 = { $device } uses { $need_no } NO, { $need_nc } NC, { $need_co } changeover contacts; its parts have { $have_no } NO, { $have_nc } NC, { $have_co } changeover
+rule-ew-core-045 = { $form ->
+        [pins] { $device } has { $count } contacts with the same pins { $pins }: a wire at one of them is listed at the other too. Give each contact pins of its own.
+       *[count] { $device } uses { $need_no } NO, { $need_nc } NC, { $need_co } changeover contacts; its parts have { $have_no } NO, { $have_nc } NC, { $have_co } changeover
+    }
     .title = Auxiliary contacts exceed the part
-    .hint = Remove contacts from the drawing, or choose a part with enough main and auxiliary contacts.
+    .hint = Remove contacts from the drawing, or choose a part with enough main and auxiliary contacts. Two contacts with the same pins: choose a part, which gives each contact its own, or type other pins in Properties ▸ Connection points.
 
 rule-ew-core-047 = { $form ->
         [cable] { $device } connects nothing: no wire is on its cores, and the lists still count it. Put wires on its cores, or delete it.

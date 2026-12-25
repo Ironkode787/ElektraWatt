@@ -6,10 +6,15 @@ open or closed one; the contacts of every part of the device add up. A part's co
 its pieces, as its sheet in Parts shows them. A device whose parts give no contact is not judged. One finding per
 device.
 
+Where the number of contacts fits, or no part gives any, two contacts of one device that print the same pins, such as
+13 and 14 twice: one finding per pair of pins. Two contacts that share one pin alone are the halves of a change-over
+contact, and right.
+
 ## Why
 
 A contactor has a fixed set of contacts. A drawing that uses more contacts, or a normally closed one where the part
-has only normally open ones, cannot be built.
+has only normally open ones, cannot be built. Two contacts with the same pins are one contact drawn twice: the wire
+list then names one clamp for wires of two circuits.
 
 ## Standard
 

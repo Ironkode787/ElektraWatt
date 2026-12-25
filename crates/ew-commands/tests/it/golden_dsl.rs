@@ -540,7 +540,11 @@ fn expected_records(i: &Ids) -> Vec<Record> {
         func(i.f101f1, i.d101f1, FNDEF_MCB, FnRole::Main),
         func(i.f102g1, i.d102g1, FNDEF_PSU, FnRole::Main),
         func(i.f102f2, i.d102f2, FNDEF_MICO, FnRole::Main),
-        func(i.f102f2_aux, i.d102f2, FNDEF_CONTACT, FnRole::Aux),
+        // The breaker prints 13 and 14 already: the contact that joins it takes the next free tens.
+        with_pins(
+            func(i.f102f2_aux, i.d102f2, FNDEF_CONTACT, FnRole::Aux),
+            &["23", "24"],
+        ),
         func(i.fx1031, i.x1031, FNDEF_STRIP, FnRole::Main),
         func(i.ft[0], i.t[0], FNDEF_TERMINAL, FnRole::Main),
         func(i.ft[1], i.t[1], FNDEF_TERMINAL, FnRole::Main),
@@ -581,6 +585,15 @@ fn expected_records(i: &Ids) -> Vec<Record> {
             extra: Extra::new(),
         }),
     ]
+}
+
+/// The function record `r` with its connection points 0, 1 … renamed to `names`.
+fn with_pins(r: Record, names: &[&str]) -> Record {
+    let mut v = serde_json::to_value(r).expect("a record");
+    v["cp_overrides"] = (names.iter().enumerate())
+        .map(|(i, n)| serde_json::json!({"idx": i, "designation": n}))
+        .collect();
+    serde_json::from_value(v).expect("a record")
 }
 
 fn expected_model(i: &Ids) -> Model {
