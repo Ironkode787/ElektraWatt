@@ -35,7 +35,10 @@ impl Plate {
             done(&mut shell, "command.run", cmd);
             (ducts(&shell).into_iter().find(|d| *d != duct)).expect("the second duct")
         });
-        for choice in [json!({"index": 0, "offset": [5 * MM, 0]}), json!({"index": 1, "omit": true})] {
+        for choice in [
+            json!({"index": 0, "offset": [5 * MM, 0]}),
+            json!({"index": 1, "omit": true}),
+        ] {
             let mut params = choice;
             params["carrier"] = json!(duct.to_string());
             let cmd = json!({"cmd": "layout.hole_choice", "params": params});
@@ -125,9 +128,12 @@ const APART: [[i64; 2]; 2] = [[250, 20], [250, 120]];
 /// What a person does, the second duct there is before it, and how he does it.
 type Case = (&'static str, Option<[[i64; 2]; 2]>, fn(&mut Plate));
 
+/// A case's name, the toasts that say that choices are reset (each with whether it offers Undo) and the choices left.
+type Told = (&'static str, Vec<(String, bool)>, usize);
+
 /// Per case what the window says of the holes and how many choices are left, each on a plate of its own; a case that
 /// changed no duct fails, and so does one whose Undo leaves not both choices.
-fn outcomes(name: &str, cases: &[Case]) -> Vec<(&'static str, Vec<(String, bool)>, usize)> {
+fn outcomes(name: &str, cases: &[Case]) -> Vec<Told> {
     let mut out = Vec::new();
     for (i, (how, other, act)) in cases.iter().enumerate() {
         let tmp = Tmp::new(&format!("{name}-{i}"));
@@ -163,9 +169,13 @@ fn holes_moved_by_hand_are_reset_with_a_word_where_the_duct_is_cut_anew() {
         }),
         ("the other duct deleted", Some(ACROSS_THE_END), delete_the_other),
         ("a duct drawn across the end", None, |p| p.draw(ACROSS_THE_END)),
-        ("the duct itself moved under the other", Some(ACROSS_THE_END), |p| {
-            p.arrow(p.duct, "cursor.left");
-        }),
+        (
+            "the duct itself moved under the other",
+            Some(ACROSS_THE_END),
+            |p| {
+                p.arrow(p.duct, "cursor.left");
+            },
+        ),
         ("a length typed in Properties", None, |p| {
             p.select(p.duct);
             let length = json!({"row": "carrier/derived.length", "value": "400"});
@@ -197,10 +207,16 @@ fn holes_moved_by_hand_stay_while_the_duct_is_cut_to_the_same_pieces() {
         ("the duct itself moved along its length", None, |p| {
             p.arrow(p.duct, "cursor.left");
         }),
-        ("the duct itself dragged", None, |p| p.drag([300, 440], [300, 460])),
-        ("the duct itself moved across, its end cut as before", Some(ACROSS_THE_END), |p| {
-            p.arrow(p.duct, "cursor.up");
+        ("the duct itself dragged", None, |p| {
+            p.drag([300, 440], [300, 460])
         }),
+        (
+            "the duct itself moved across, its end cut as before",
+            Some(ACROSS_THE_END),
+            |p| {
+                p.arrow(p.duct, "cursor.up");
+            },
+        ),
     ];
     let mut wrong = outcomes("vm-duct-holes-kept", &cases);
     wrong.retain(|(_, said, left)| !(*left == 2 && said.is_empty()));

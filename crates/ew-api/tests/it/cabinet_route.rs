@@ -428,10 +428,8 @@ fn every_list_with_a_stale_length_says_so_at_its_head_until_route() {
     use ew_api::output::{RowExport, row_export};
     use ew_reports::render::{RenderOptions, render};
     use ew_schema::ReportKind;
-    const EN: &str =
-        "can be too short or too long: run Route on the cabinet's panel page before anything is cut or ordered.";
-    const NL: &str =
-        "kan te kort of te lang zijn: routeer op de paneelpagina van de kast voordat er iets wordt geknipt of besteld.";
+    const EN: &str = "can be too short or too long: run Route on the cabinet's panel page before anything is cut or ordered.";
+    const NL: &str = "kan te kort of te lang zijn: routeer op de paneelpagina van de kast voordat er iets wordt geknipt of besteld.";
     // Per list how often its head says it in English and in Dutch, and how often its CSV does.
     let said = |s: &Session| {
         let q = s.query();
@@ -464,7 +462,11 @@ fn every_list_with_a_stale_length_says_so_at_its_head_until_route() {
             assert_eq!(csv.contains(",≈ "), csv.contains(EN), "{name}: {csv}");
             out.push((
                 name,
-                [in_rows("en-GB", EN), in_rows("nl-NL", NL), csv.matches(EN).count()],
+                [
+                    in_rows("en-GB", EN),
+                    in_rows("nl-NL", NL),
+                    csv.matches(EN).count(),
+                ],
             ));
         }
         out
