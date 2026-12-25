@@ -12,8 +12,9 @@
 //! from each `$defs` entry by its name). Description texts are not compared.
 //!
 //! Against any of them, **breaking**, each with its own line, and each fails but a declared removal: a schema file or a
-//! kind removed; a property or a `$defs` definition removed; a property's type changed or newly required; an `enum`
-//! value, a `const` or a `oneOf`/`anyOf` branch removed; a
+//! kind removed; a property or a `$defs` definition removed; a property newly required, or its type changed, unless the
+//! new one allows any value or has the old one as a branch; an `enum` value, a `const` or a `oneOf`/`anyOf` branch
+//! removed; a
 //! constraint keyword of a node (`format`, `minimum`, `exclusiveMinimum`, `maximum`, `exclusiveMaximum`, `minLength`,
 //! `maxLength`, `minItems`, `maxItems`, `pattern`, `additionalProperties`, `uniqueItems`, `minProperties`,
 //! `maxProperties`, `propertyNames`) added, removed or changed, also on a `oneOf`/`anyOf` branch (the item
@@ -645,6 +646,57 @@ struct FormatNode {
     /// A `oneOf` or `anyOf` branch's own constraints, at `<path>|<branch>`: the branch itself is the
     /// node's value, so only its constraints are compared here.
     branch: bool,
+    /// Its schema as [`schema_form`] gives it; `None` for a branch's constraints.
+    form: Option<Value>,
+}
+
+impl FormatNode {
+    /// Whether any value is allowed here: a schema that says nothing.
+    fn allows_any(&self) -> bool {
+        (self.form.as_ref())
+            .is_some_and(|f| *f == Value::Bool(true) || f.as_object().is_some_and(|m| m.is_empty()))
+    }
+
+    /// Whether every value of `old` is one here: any value is, or one of the branches is `old`'s own schema.
+    fn accepts(&self, old: &FormatNode) -> bool {
+        self.allows_any()
+            || ["oneOf", "anyOf"]
+                .iter()
+                .filter_map(|key| self.form.as_ref()?.get(key)?.as_array())
+                .flatten()
+                .any(|branch| Some(branch) == old.form.as_ref())
+    }
+
+    /// Its type in words: the type itself, the branches of a union, or any value.
+    fn type_word(&self) -> String {
+        match &self.ty {
+            Some(ty) => ty.clone(),
+            None if self.allows_any() => "any value".to_owned(),
+            None if self.values.is_empty() => compact(self.form.as_ref()),
+            None => self.values.iter().cloned().collect::<Vec<_>>().join(" or "),
+        }
+    }
+}
+
+/// `schema` without what says nothing of the values it allows (the texts, `default` and `examples`), at every depth.
+fn schema_form(schema: &Value) -> Value {
+    match schema {
+        Value::Object(map) => (map.iter())
+            .filter(|(key, _)| !["title", "description", "default", "examples"].contains(&key.as_str()))
+            .map(|(key, v)| {
+                // The keys below `properties` are the members' names, whatever they are called.
+                let v = match v.as_object().filter(|_| key == "properties") {
+                    Some(members) => (members.iter())
+                        .map(|(name, member)| (name.clone(), schema_form(member)))
+                        .collect(),
+                    None => schema_form(v),
+                };
+                (key.clone(), v)
+            })
+            .collect(),
+        Value::Array(items) => items.iter().map(schema_form).collect(),
+        other => other.clone(),
+    }
 }
 
 /// The constraint keywords the format guard compares: any change to one breaks.
@@ -768,6 +820,7 @@ fn format_walk(node: &Value, path: &str, nodes: &mut BTreeMap<String, FormatNode
         return;
     }
     let entry = nodes.entry(path.to_owned()).or_default();
+    entry.form.get_or_insert_with(|| schema_form(node));
     if entry.ty.is_none() {
         entry.ty = match (node.get("type"), node.get("$ref").and_then(Value::as_str)) {
             (Some(t), _) => Some(type_text(Some(t))),
@@ -824,7 +877,10 @@ fn format_members(node: &Value, path: &str, nodes: &mut BTreeMap<String, FormatN
             }
         }
     }
-    if let Some(items) = node.get("items").filter(|i| i.is_object()) {
+    if let Some(items) = node
+        .get("items")
+        .filter(|i| i.is_object() || **i == Value::Bool(true))
+    {
         format_walk(items, &format!("{path}[]"), nodes, depth + 1);
     }
     if let Some(prefix) = node.get("prefixItems").and_then(Value::as_array) {
@@ -865,10 +921,16 @@ fn node_changes(
             }
             continue;
         };
-        if let (Some(ty), Some(new_ty)) = (&node.ty, &new.ty)
-            && ty != new_ty
-        {
-            out.push((true, item(path), format!("type changed from {ty} to {new_ty}")));
+        let retyped = match (&node.ty, &new.ty) {
+            (Some(ty), Some(new_ty)) => ty != new_ty,
+            // A first `enum` or `const` and a removed branch are reported below.
+            (Some(_), None) => new.enumerated.is_none() && !new.accepts(node),
+            (None, Some(_)) => node.values.is_empty(),
+            (None, None) => node.allows_any() && !new.allows_any() && new.enumerated.is_none(),
+        };
+        if retyped || (node.ty.is_some() && new.allows_any()) {
+            let what = format!("type changed from {} to {}", node.type_word(), new.type_word());
+            out.push((retyped, item(path), what));
         }
         match (node.required, new.required) {
             (false, true) => out.push((true, item(path), "newly required".to_owned())),
@@ -1342,7 +1404,7 @@ mod tests {
     fn what_a_later_release_added_is_guarded_too() {
         type Edit = fn(&Scratch, &mut Value);
         let gone = "- format-removed: device extra: read and left out";
-        let rows: [(&str, &str, &str, Edit, &[&str]); 8] = [
+        let rows: [(&str, &str, &str, Edit, &[&str]); 15] = [
             ("kept", "0.4.0", "", |_, _| {}, &[]),
             (
                 "member-removed",
@@ -1402,6 +1464,63 @@ mod tests {
                 &["cable: removed since v0.2.0"],
             ),
             (
+                "member-to-union",
+                "0.4.0",
+                "- format-variant: device extra integer\n- format-variant: device extra null",
+                |_, d| {
+                    d["properties"]["extra"] = json!({"anyOf": [{"type": "integer"}, {"type": "null"}]});
+                },
+                &["device extra: type changed from string to integer or null since v0.2.0"],
+            ),
+            (
+                "member-to-tighter-union",
+                "0.4.0",
+                "- format-variant: device extra string\n- format-variant: device extra null",
+                |_, d| {
+                    d["properties"]["extra"] =
+                        json!({"anyOf": [{"type": "string", "maxLength": 4}, {"type": "null"}]});
+                },
+                &["device extra: type changed from string to null or string since v0.2.0"],
+            ),
+            (
+                "member-widened",
+                "0.4.0",
+                "- format-variant: device extra string\n- format-variant: device extra null",
+                |_, d| {
+                    d["properties"]["extra"] =
+                        json!({"anyOf": [{"type": "string", "description": "A name."}, {"type": "null"}]});
+                },
+                &[],
+            ),
+            (
+                "member-untyped",
+                "0.4.0",
+                "",
+                |_, d| d["properties"]["extra"] = json!({"description": "Any value."}),
+                &[],
+            ),
+            (
+                "untyped-typed",
+                "0.4.0",
+                "",
+                |_, d| d["properties"]["any"] = json!({"type": "integer"}),
+                &["device any: type changed from any value to integer since v0.2.0"],
+            ),
+            (
+                "untyped-to-union",
+                "0.4.0",
+                "- format-variant: device any integer\n- format-variant: device any null",
+                |_, d| d["properties"]["any"] = json!({"anyOf": [{"type": "integer"}, {"type": "null"}]}),
+                &["device any: type changed from any value to integer or null since v0.2.0"],
+            ),
+            (
+                "untyped-items-typed",
+                "0.4.0",
+                "",
+                |_, d| d["properties"]["list"]["items"] = json!({"type": "integer"}),
+                &["device list[]: type changed from any value to integer since v0.2.0"],
+            ),
+            (
                 "older-tree",
                 "0.1.1",
                 "",
@@ -1412,6 +1531,7 @@ mod tests {
                 &[],
             ),
         ];
+        let mut wrong = Vec::new();
         for (name, version, line, edit, fails) in rows {
             let s = Scratch::new(&format!("format-later-{name}"));
             format_state(&s);
@@ -1419,6 +1539,8 @@ mod tests {
             s.git(&["tag", "v0.1.0"]);
             let mut schema = device_schema(|d| {
                 d["properties"]["extra"] = json!({"type": "string"});
+                d["properties"]["any"] = json!({"description": "Any value."});
+                d["properties"]["list"] = json!({"type": "array", "items": true});
                 d["$defs"]["Grade"] = json!({"type": "string", "enum": ["fine", "coarse"]});
             });
             s.write_json("schemas/0.1/device.schema.json", &schema);
@@ -1436,12 +1558,14 @@ mod tests {
             s.write_json("schemas/0.1/device.schema.json", &schema);
             s.write(RELEASE_NOTES, &format!("{NOTES_WITHOUT}\n{line}\n"));
             let failure = format_report(&s).failure;
-            assert_eq!(failure.len(), fails.len(), "{name}: {failure:?}");
-            for (found, item) in failure.iter().zip(fails) {
-                let start = format!("format 0.1: {item}; ");
-                assert!(found.starts_with(&start), "{name}: {found}");
+            let named = failure.len() == fails.len()
+                && (failure.iter().zip(fails))
+                    .all(|(found, item)| found.starts_with(&format!("format 0.1: {item}; ")));
+            if !named {
+                wrong.push(format!("{name}: {failure:?}"));
             }
         }
+        assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
     /// The line check reads the newest final tag not above the tree's version. A value added
