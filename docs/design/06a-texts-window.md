@@ -448,6 +448,7 @@ beside its short lines. Only whether a block reads as another symbol's (§5.3) i
 | The same on the 4 mm grid | 3.5 mm apart (were 3.0), one block, no EW-CORE-075: the boxes no longer overlap, and nobody compares offsets |
 | Draws a card with eight sensors on 2.65 mm | no line prints over another; a block with a text of two lines ends 2.7 mm lower than before and 1.3 mm above where its author's slots end it, so the page holds it |
 | 4 mm, twelve devices, a wire round the sensor's left, no room for the block elsewhere | the block stays whole on the wire and EW-CORE-070 names it; a drag clears it. *Not settled here* |
+| 4 mm, a card with eight sensors, a function text too long to be broken beside its sensor | it prints across the neighbour's body and EW-CORE-076 names it; a drag clears it. *Not settled here* |
 | Draws a symbol of his own with lines half a step apart, level or upward | they print line under line |
 | Drags a line onto another | it stays there (§5.5 rule 7) |
 
