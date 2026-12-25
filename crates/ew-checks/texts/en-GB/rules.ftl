@@ -140,9 +140,9 @@ rule-ew-core-026 = { $family ->
     .title = Report coverage gap
     .hint = Add a report block of that kind, or exclude the records from the report on purpose.
 
-rule-ew-core-027 = the list on folio { $list } prints { $pages } outside the folio range { $from }–{ $to } of section { $section }; widen the section's range or start the list on an earlier folio
+rule-ew-core-027 = the list on page { $list } prints { $pages } outside the page range { $from }–{ $to } of section { $section }; widen the section's range or start the list on an earlier page
     .title = List page outside its section
-    .hint = Widen the section's folio range in Edit section…, or give the list an earlier First page, so its pages fit.
+    .hint = Widen the section's page range in Edit section…, or give the list an earlier First page, so its pages fit.
 
 rule-ew-core-028 = title page { $page } prints empty cells: { $cells }. Fill them in with Title block fields…
     .title = Empty cells on the title page

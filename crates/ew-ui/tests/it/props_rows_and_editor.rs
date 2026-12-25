@@ -347,8 +347,8 @@ fn typing_over_a_pre_filled_field_replaces_it() {
     };
     assert_eq!(folio(), "106");
     h.get_all_by_role(egui::Role::TextInput)
-        .find(|n| n.accesskit_node().label().as_deref() == Some("Folio"))
-        .expect("the Folio field")
+        .find(|n| n.accesskit_node().label().as_deref() == Some("Page number"))
+        .expect("the Page number field")
         .type_text("999");
     settle(&mut h);
     let folio = match h.state().shell().dialog() {

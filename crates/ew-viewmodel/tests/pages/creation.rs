@@ -143,7 +143,7 @@ fn a_label_a_section_and_the_refusals_of_page_new() {
     let m = failed(&mut shell, "page.new", json!({"folio": "101"}));
     assert!(m.contains("has folio 101 already"), "{m}");
     let m = failed(&mut shell, "page.new", json!({"folio": "A1"}));
-    assert_eq!(m, "A folio starts with its number: “A1” does not.");
+    assert_eq!(m, "A page number starts with a digit: “A1” does not.");
     let m = failed(&mut shell, "page.new", json!({"folio": "105", "type": "report"}));
     assert!(
         m.starts_with("“report” is not a page type; use one of: title_page"),
@@ -249,7 +249,7 @@ fn page_new_from_a_rows_right_click_proposes_the_folio_after_it() {
     // A folio in use: the line and the refusal name its page.
     shell.set_form_field("folio", "102");
     let note = shell.form_note(&common::form(&shell), "folio").unwrap();
-    assert_eq!(note, "Page 102 Motors has this folio already; choose a free one");
+    assert_eq!(note, "Page 102 Motors has this number already; choose a free one");
     assert_ne!(shell.submit_form(), Outcome::Done);
     let error = common::form(&shell)
         .error
@@ -905,7 +905,7 @@ fn the_window_asks_for_the_fields_and_keeps_a_refusal_in_the_dialog() {
             .as_ref()
             .and_then(ew_viewmodel::strings::Kept::words)
             .as_deref(),
-        Some("Folio is empty: fill it in.")
+        Some("Page number is empty: fill it in.")
     );
     shell.set_form_field("folio", "101");
     shell.set_form_field("type", "single_line");
@@ -1020,7 +1020,7 @@ fn the_dialog_describes_itself() {
     assert_eq!(
         &lines[at + 1..],
         [
-            "  field \"Folio\": \"A1\"",
+            "  field \"Page number\": \"A1\"",
             "  field \"Type\": \"Multi-line\"",
             "  field \"Title\": \"\"",
             "  field \"Section number\": \"\"",
@@ -1028,7 +1028,7 @@ fn the_dialog_describes_itself() {
             "  field \"Connection grid\": \"qet_10px\"",
             "  field \"Function (=)\": \"(None)\"",
             "  field \"Location (+)\": \"(None)\"",
-            "  error: A folio starts with its number: “A1” does not.",
+            "  error: A page number starts with a digit: “A1” does not.",
             "  button \"Create\"",
             "  button \"Cancel\"",
         ]

@@ -20,7 +20,7 @@ folios, and give the list more rows than one page holds.
 
 ## How to fix
 
-Widen the section's folio range in Edit section…, or give the list an earlier First page in its properties. There is
+Widen the section's page range in Edit section…, or give the list an earlier First page in its properties. There is
 no quick fix.
 
 ## Waiving
