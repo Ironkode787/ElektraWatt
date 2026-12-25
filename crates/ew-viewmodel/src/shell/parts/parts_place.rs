@@ -600,6 +600,7 @@ impl Area<State> {
                 not_taken: None,
                 manufacturers,
                 piece_symbols,
+                outline_notes: Vec::new(),
                 error: None,
                 step_message: None,
                 refused: (0, None),
@@ -1395,6 +1396,7 @@ impl Area<State> {
     /// `parts.outline {path?}` (Import outline… of In the cabinet, doc 07 §5.4): the front outline of the DXF drawing at
     /// `path` into the open sheet, drawn instead of the front's shape; without `path` the file dialog asks. Refused in
     /// words where the part is not the person's to change, the file cannot be read or holds no line; Save writes it.
+    /// What the import left out stands in the section's Import report ([`OpenSheet::outline_report`]).
     pub(crate) fn act_parts_outline(&mut self, p: &Map<String, Value>) -> Outcome {
         let path = match string_param(p, "path") {
             Err(e) => return e,
@@ -1408,7 +1410,8 @@ impl Area<State> {
             return Outcome::refused(key!("reason-no-part-open"));
         };
         match session.draft_outline_import(&mut open.sheet, &path) {
-            Ok(_) => {
+            Ok(notes) => {
+                open.outline_notes = notes;
                 self.sheet_changed();
                 Outcome::Done
             }

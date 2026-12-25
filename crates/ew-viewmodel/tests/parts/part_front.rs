@@ -152,3 +152,42 @@ LWPOLYLINE
     }
     s.shutdown();
 }
+
+/// Import outline… says what it left out or took as chosen in the section's Import report, in the window's language;
+/// Remove takes the report away with the outline.
+#[test]
+fn import_outline_reports_what_it_took_as_chosen() {
+    let tmp = Tmp::new("outline-report");
+    let mut s = tmp.sample_in(Mode::Gui, true, "101");
+    let dxf = tmp.0.join("front.dxf");
+    std::fs::write(&dxf, SQUARE_DXF).unwrap();
+    done(&mut s, "parts.open", json!({}));
+    done(&mut s, "parts.new", json!({"start": "door"}));
+    let report = |s: &ShellModel| {
+        s.parts_place()
+            .and_then(|p| p.sheet.as_ref())
+            .map(|o| o.outline_report())
+    };
+    assert_eq!(report(&s), Some(Vec::new()));
+    done(&mut s, "parts.outline", json!({"path": dxf.to_string_lossy()}));
+    assert_eq!(
+        report(&s),
+        Some(vec![
+            "The drawing names no unit; it was read in millimetres as chosen.".to_owned()
+        ])
+    );
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    assert_eq!(
+        report(&s),
+        Some(vec![
+            "De tekening noemt geen eenheid; ze is gelezen in millimeter, zoals gekozen.".to_owned()
+        ])
+    );
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "mech.front_2d", "value": ""}),
+    );
+    assert_eq!(report(&s), Some(Vec::new()));
+    s.shutdown();
+}

@@ -642,7 +642,8 @@ EW-IMP-256 with the uniform scale that would put the CP spacing on the grid, in 
 rule: a draft is no project). The details also name what the import left out of the block, in the words of a page
 import's report, and a block that lost all it draws is a drawing too. **Part
 outline:** `ew import dxf --as outline --library <dir> --part <number>` writes the drawing's lines as the part's
-`mech.front_2d`, as its next patch version. The drilling half needs the `FeaturePattern` record
+`mech.front_2d`, as its next patch version, and prints what it left out or took as chosen, as `--as page` does; in the
+window (Import outline…) that is the Import report under the outline's line. The drilling half needs the `FeaturePattern` record
 ([12](12-panel-layout.md) §10), which is not built.
 
 ### 6.3 SHX and font substitution

@@ -303,6 +303,8 @@ fn import(
             };
             match ew_api::dxf::import_part_outline(library, part, &name, &bytes, a.units) {
                 Ok(o) => {
+                    print_findings(&o.entries, io);
+                    print_findings(&notes, io);
                     outln!(
                         io,
                         "The outline of {name} is the front outline of {part}, version {} ({} lines).",

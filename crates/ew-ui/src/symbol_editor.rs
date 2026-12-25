@@ -985,27 +985,18 @@ impl EditorView {
                     own_rows(ui, shell, editor, &editor.terms_rows(), events);
                 }
             }
-            if !outline.import_notes.is_empty() {
-                let id = ui.make_persistent_id("symbol-outline-import");
-                let title = label(key!("symbol-import-notes"));
-                if components::section_header(ui, id, title, Some(outline.import_notes.len()), false) {
-                    for note in &outline.import_notes {
-                        ui.add(
-                            egui::Label::new(egui::RichText::new(note).font(theme::font(&t.type_small)))
-                                .wrap(),
-                        );
-                    }
-                    let mut reviewed = outline.import_reviewed;
-                    if ui
-                        .checkbox(&mut reviewed, label(key!("symbol-reviewed")))
-                        .changed()
-                    {
-                        action(
-                            events,
-                            "parts.field",
-                            json!({ "field": "symbol.reviewed", "value": reviewed.to_string() }),
-                        );
-                    }
+            let id = ui.make_persistent_id("symbol-outline-import");
+            if components::import_report(ui, id, &outline.import_notes) {
+                let mut reviewed = outline.import_reviewed;
+                if ui
+                    .checkbox(&mut reviewed, label(key!("symbol-reviewed")))
+                    .changed()
+                {
+                    action(
+                        events,
+                        "parts.field",
+                        json!({ "field": "symbol.reviewed", "value": reviewed.to_string() }),
+                    );
                 }
             }
             // What keeps the symbol from being saved, each a click to the thing; none: ready to save.

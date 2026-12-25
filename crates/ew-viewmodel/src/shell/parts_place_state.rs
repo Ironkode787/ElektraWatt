@@ -93,6 +93,8 @@ pub struct OpenSheet {
     /// The symbols each piece can be drawn with, by its address and its name, the starter's first
     /// (`Session::piece_symbols`): the Symbol cell's choices.
     pub piece_symbols: Vec<Vec<(String, String)>>,
+    /// What the last Import outline… left out or took as chosen ([`OpenSheet::outline_report`]).
+    pub outline_notes: Vec<ew_api::import::ReportEntry>,
     /// The refusal of the last Save.
     pub error: Option<SheetRefusal>,
     /// What a refused Save or Keep put among the sheet's messages, which the next one takes off first.
@@ -129,6 +131,18 @@ pub struct OpenSheet {
 }
 
 impl OpenSheet {
+    /// The Import report of the sheet's outline in the window's language, a line per finding of its drawing; empty for
+    /// a sheet whose outline was not imported since it was opened, and once Remove took the outline out.
+    pub fn outline_report(&self) -> Vec<String> {
+        if self.sheet.outline.is_empty() {
+            return Vec::new();
+        }
+        let lang = strings::rule_language();
+        (self.outline_notes.iter())
+            .map(|e| ew_api::import::said(&e.say, lang))
+            .collect()
+    }
+
     /// The label of Save and use for: of a new part made from one the project uses, where what uses it can take it.
     pub fn use_label(&self) -> Option<String> {
         let (_, users) = self.instead.as_ref().filter(|_| self.not_taken.is_none())?;

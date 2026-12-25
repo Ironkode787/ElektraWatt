@@ -2240,6 +2240,8 @@ fn front_section(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Ev
         false
     }));
     let save = crate::parts_sheet::grid(ui, cells, events);
+    let id = ui.make_persistent_id("part-outline-import");
+    components::import_report(ui, id, &e.outline_report());
     ui.add_space(t.space_3);
     if let Some(table) = d.table("mech.holes") {
         if let Some(text) = table_hint(table.path) {

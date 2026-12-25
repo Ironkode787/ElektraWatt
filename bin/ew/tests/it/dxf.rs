@@ -265,6 +265,25 @@ fn a_drawing_becomes_a_parts_front_outline() {
     ]));
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
     assert!(stdout(&out).contains("version 1.0.1"), "{}", stdout(&out));
+    // What the import took as chosen, before the version, as `--as page` says it.
+    let bare = t.path("bare.dxf");
+    std::fs::write(&bare, drawing(None)).unwrap();
+    let out = t.ew_process(&args([
+        &"import",
+        &"dxf",
+        &bare,
+        &"--as",
+        &"outline",
+        &"--units",
+        &"mm",
+        &"--library",
+        &lib,
+        &"--part",
+        &"3209510",
+    ]));
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let said = "EW-IMP-251 warning: The drawing names no unit; it was read in millimetres as chosen.\nThe outline of bare.dxf is";
+    assert!(stdout(&out).contains(said), "{}", stdout(&out));
     let out = t.ew_process(&args([
         &"import",
         &"dxf",
