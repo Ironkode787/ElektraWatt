@@ -564,7 +564,8 @@ rows of a list name different devices by the same words. What holds for the loca
   carries its own. The title block and the names read this from one function (`list_display_structure`), so that a
   location left out always stands in the heading. The Location column of the contents says where a page's section
   stands and does not change.
-- **A table of the window** made from a list's rows reads as a page of a list of the whole project does.
+- **A table of the window**, and the file `ew export table` writes of it, reads as a page of a list of the whole project
+  does.
 - **The rework list** has no page and reads the same in its dialog, its Excel file and its CSV: it leaves out the
   location of the project's one cabinet as the project stands now, in the rows of the release too. One heading for
   both states: a breaker that was in +A and one that is in +B never both read `-102F1`. A device that is gone is looked
@@ -609,6 +610,7 @@ no list prints what they return.
 | `ew-derive`, `rework.rs` and `rework/` | the columns Change and Because | `Cabinet::names`, against that heading; a comparison of the two states is on the short tag, so that a new location alone is no new clamp |
 | `text::enclosure_tag`, under `surface_words` and `surface_heading` (`ew-derive`) | "-UC1 door" in the assembly list, the hole table and the rework list | the one exception: it prints the full designation where two enclosures share a short tag, so no two faces read alike, on papers that are no list too |
 | `ew-api` `output/rows.rs` `terminals` | the strip that heads its rows in the CSV of every strip, and names its sheet in the Excel file | `list_tag`; `--strip` takes this name, the short tag or the full designation |
+| `ew-api` `output/navigators/`: `strips.rs`, `bus.rs`, `plc.rs`, `libraries.rs` | the columns Strip, Device, Target, Module and Station, Used by of those tables | `list_tag` against `project_heading`; the tree keeps short tags |
 
 Not in the table, because they print no device's displayed tag: the full designation of the device list and the
 structure overview; the open items, which repeat a finding as Check project words it; a potential's name; a marker's

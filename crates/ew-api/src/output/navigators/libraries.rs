@@ -31,7 +31,6 @@ use crate::output::{
     Category, FieldType, PropRow, PropertySheet, Provenance, RowValue, SheetHeader, SheetSection,
 };
 use crate::{CopyState, Session};
-use ew_derive::short_tag;
 
 /// The Macros navigator's columns (key, the key of its heading); the first is the key column.
 pub(super) const MACRO_COLUMNS: [(&str, &str); 6] = [
@@ -1010,6 +1009,7 @@ impl Session {
             return;
         }
         let gnode = project_group(b);
+        let heading = ew_derive::project_heading(q);
         for s in status {
             let (code, words) = copy_state(&s.state);
             // A function definition by its kind in words, any other copy by its name.
@@ -1021,7 +1021,9 @@ impl Session {
                 })
                 .flatten()
                 .unwrap_or_else(|| plain(copy_label(q, s.kind, s.copy)));
-            let mut tags: Vec<String> = s.devices.iter().map(|d| short_tag(q, *d)).collect();
+            let mut tags: Vec<String> = (s.devices.iter())
+                .map(|d| ew_derive::list_tag(q, *d, None, &heading))
+                .collect();
             tags.retain(|t| !t.is_empty());
             let used_by = if tags.len() > USED_BY_SHOWN {
                 format!(

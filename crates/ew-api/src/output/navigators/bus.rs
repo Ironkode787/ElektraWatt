@@ -78,7 +78,9 @@ pub(super) fn bus_table(q: &Q, b: &mut Builder) {
     let lnets = q.table::<LogicalNet>();
     let pnets = q.table::<PhysicalNet>();
     let name_of = |n: &dyn std::fmt::Display| n.to_string();
-    // A port's row: `<device> <interface>` with the cells of `BUS_COLUMNS`.
+    // A port's row: `<device> <interface>` with the cells of `BUS_COLUMNS`, whose Device a list of the whole project
+    // names (doc 09 §3.6).
+    let heading = ew_derive::project_heading(q);
     let port_row = |b: &mut Builder,
                     parent: u32,
                     f: Id<Function>,
@@ -110,7 +112,9 @@ pub(super) fn bus_table(q: &Q, b: &mut Builder) {
         };
         // Where the row stands, in words of the window's language; the other cells as printed.
         let mut cells = plains(vec![
-            device.clone(),
+            func.device
+                .map(|d| ew_derive::list_tag(q, d, None, &heading))
+                .unwrap_or_default(),
             interface.clone(),
             address,
             termination.to_owned(),

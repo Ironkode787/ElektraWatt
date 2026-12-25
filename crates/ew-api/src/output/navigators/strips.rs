@@ -17,7 +17,7 @@ use super::{
 };
 use super::{plain, plains};
 use crate::Text;
-use ew_derive::short_tag;
+use ew_derive::{list_tag, short_tag};
 
 /// The strips of the project in natural tag order.
 fn strips(q: &Q) -> Vec<Id<Device>> {
@@ -35,7 +35,7 @@ fn strips(q: &Q) -> Vec<Id<Device>> {
 /// first terminal, then each terminal (from the strip's terminal diagram) followed by the accessories placed after it.
 /// The table has a leading `strip` column, `pos` (the terminal's `seq`, an accessory's `<after_seq>.<k>`) and
 /// `bridge_part` (the part number of the row's bridge: a level's own). Every node of a strip carries the facet `strip` (the
-/// case-folded strip tag).
+/// case-folded strip tag). The Strip column names the strip as a list of the whole project does (doc 09 §3.6).
 pub(super) fn strips_table(q: &Q, b: &mut Builder) {
     let folios = folios(q);
     // The bridge parts by the bridge's label (`BR1`, as the Bridge cell names it): the part number of the group's part,
@@ -43,6 +43,7 @@ pub(super) fn strips_table(q: &Q, b: &mut Builder) {
     let bridge_parts: BTreeMap<String, String> = (ew_derive::bridge_groups(q).into_iter())
         .filter_map(|(label, _, g)| Some((label, ew_derive::printed_number(q, g.part.as_ref()?))))
         .collect();
+    let heading = ew_derive::project_heading(q);
     for strip in strips(q) {
         let Some(set) =
             ew_reports::project_rows(q, &ew_schema::ReportKind::TerminalDiagram, Some(strip.as_uuid()))
@@ -50,6 +51,7 @@ pub(super) fn strips_table(q: &Q, b: &mut Builder) {
             continue;
         };
         let tag = short_tag(q, strip);
+        let listed = list_tag(q, strip, None, &heading);
         let strip_facet = ("strip".to_owned(), tag.to_lowercase());
         let mut terminals = Vec::new();
         for (i, r) in set.rows.iter().enumerate() {
@@ -103,7 +105,7 @@ pub(super) fn strips_table(q: &Q, b: &mut Builder) {
                 && a.after == after
             {
                 let mut cells = vec![
-                    plain(tag.clone()),
+                    plain(listed.clone()),
                     plain(a.pos.clone()),
                     plain(""),
                     plain(""),
@@ -142,7 +144,7 @@ pub(super) fn strips_table(q: &Q, b: &mut Builder) {
         let push_derived = |b: &mut Builder, after: Option<usize>| {
             for (n, d) in derived.iter().enumerate().filter(|(_, d)| d.after == after) {
                 let mut cells = vec![
-                    plain(tag.clone()),
+                    plain(listed.clone()),
                     plain(""),
                     plain(""),
                     plain(""),
@@ -244,7 +246,7 @@ pub(super) fn strips_table(q: &Q, b: &mut Builder) {
             } else {
                 seqs[k].to_string()
             };
-            let mut cells = vec![plain(tag.clone()), plain(pos)];
+            let mut cells = vec![plain(listed.clone()), plain(pos)];
             let bridge_part = plain(
                 (bridge_parts.get(cell_of(&set, &texts, "bridge")))
                     .cloned()
@@ -338,7 +340,7 @@ fn derived_rows(q: &Q, strip: Id<Device>, terminals: &[Uuid]) -> Vec<DerivedRow>
     // part use's bracket is counted on its own line and has none.
     let declared = ew_derive::declared_bracket(q, device);
     let bracket = ew_derive::strip_bracket(q, device);
-    let tag = short_tag(q, strip);
+    let tag = list_tag(q, strip, None, &ew_derive::project_heading(q));
     let bracket_word = word(
         &declared
             .as_ref()

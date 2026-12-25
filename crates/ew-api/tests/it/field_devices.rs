@@ -1291,3 +1291,43 @@ fn a_device_of_the_cabinets_door_belongs_to_its_layout() {
     assert_eq!(asked(&s, &[lamp]).len(), 1, "it waits for its place");
     assert_eq!(fitted_elsewhere(&s.query(), lamp), None);
 }
+
+/// Every table of the window, and so the file `ew export table` writes of it, names a device as a list of the whole
+/// project does (doc 09 §3.6): one of the field with its location, whatever else its row says. On the sample with a
+/// strip and the valve terminal in the field, where a channel, its card and its station stand in one location. A wire's
+/// marker is quoted as it is printed on it.
+#[test]
+fn every_table_names_a_field_device_with_its_location() {
+    let mut s = common::sample();
+    let moved = ["-X1041", "-201K1"].map(|t| device(&s, t));
+    move_to(&mut s, &moved, "+FLD");
+    let q = s.query();
+    let field: Vec<String> = (q.devices().ids())
+        .filter(|d| stands(&q, *d) == "+FLD")
+        .map(|d| ew_derive::short_tag(&q, d))
+        .collect();
+    drop(q);
+    let short = |text: &str, tag: &str| {
+        text.match_indices(tag).any(|(at, _)| {
+            let (before, after) = (&text[..at], &text[at + tag.len()..]);
+            !before.ends_with("+FLD")
+                && !before.ends_with(char::is_alphanumeric)
+                && !after.starts_with(char::is_alphanumeric)
+        })
+    };
+    let mut bare = std::collections::BTreeSet::new();
+    for kind in NavKind::ALL.into_iter().filter(|k| k.has_table()) {
+        let table = s
+            .table_export(&format!("nav:{}", kind.word()))
+            .expect("a table");
+        for row in &table.rows {
+            for (column, cell) in table.columns.iter().zip(&row.cells) {
+                let own_words = column.key.ends_with("_marker");
+                if !own_words && field.iter().any(|t| short(cell.text(), t)) {
+                    bare.insert(format!("{} {}: {}", kind.word(), column.key, cell.text()));
+                }
+            }
+        }
+    }
+    assert!(bare.is_empty(), "{bare:#?}");
+}

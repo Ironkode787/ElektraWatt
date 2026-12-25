@@ -160,6 +160,9 @@ pub(super) fn plc_table(q: &Q, b: &mut Builder) {
     let folios = folios(q);
     let cfg_table = q.table::<PlcConfigProject>();
     let channel_table = q.table::<Channel>();
+    // The grid's devices, as a list of the whole project names them (doc 09 §3.6).
+    let heading = ew_derive::project_heading(q);
+    let listed = |d: Id<Device>| ew_derive::list_tag(q, d, None, &heading);
     // The stations of each configuration project, with their natural tag keys.
     let mut by_cfg: BTreeMap<Id<PlcConfigProject>, Vec<(NaturalKey, Id<Device>)>> = BTreeMap::new();
     for station in ew_derive::stations(q) {
@@ -241,7 +244,6 @@ pub(super) fn plc_table(q: &Q, b: &mut Builder) {
             let drawables = device_drawables(q, &folios, station);
             let mut facets = base_facets(NavRole::Station, &drawables);
             facets.push(config.clone());
-            let station_tag = short_tag(q, station);
             let mut badges: Vec<String> = role.map(str::to_owned).into_iter().collect();
             if drawables.is_empty() {
                 badges.push(NOT_DRAWN.to_owned());
@@ -250,7 +252,7 @@ pub(super) fn plc_table(q: &Q, b: &mut Builder) {
                 Some(cnode),
                 NavRole::Station,
                 &format!("station:{}", station.as_uuid()),
-                plain(station_tag.clone()),
+                plain(short_tag(q, station)),
                 badges,
                 vec![station.as_uuid()],
                 drawables,
@@ -290,7 +292,6 @@ pub(super) fn plc_table(q: &Q, b: &mut Builder) {
             // Per card drawn in part, the pins its boxes draw ([`crate::output::rack::card_rest`]).
             let mut rests = BTreeMap::new();
             for r in rows.iter() {
-                let module_tag = short_tag(q, r.module);
                 let module_record = q.devices().get(r.module);
                 let module_safety = module_record
                     .and_then(|d| d.aspects.plc_module.as_ref())
@@ -337,7 +338,7 @@ pub(super) fn plc_table(q: &Q, b: &mut Builder) {
                             Some(parent),
                             NavRole::Module,
                             &format!("module:{}", r.module.as_uuid()),
-                            plain(module_tag.clone()),
+                            plain(short_tag(q, r.module)),
                             badges,
                             vec![r.module.as_uuid()],
                             drawables,
@@ -391,10 +392,7 @@ pub(super) fn plc_table(q: &Q, b: &mut Builder) {
                 // In the order of `PLC_COLUMNS`.
                 let cells: Vec<String> = vec![
                     address.clone(),
-                    // Against its card, as the lists print it: `+FLD-106B1` outside the card's location.
-                    r.target_device
-                        .map(|d| ew_derive::tag_against(q, d, r.module))
-                        .unwrap_or_default(),
+                    r.target_device.map(listed).unwrap_or_default(),
                     r.text.symbol.clone().unwrap_or_default(),
                     r.text
                         .function_text
@@ -402,7 +400,7 @@ pub(super) fn plc_table(q: &Q, b: &mut Builder) {
                         .map(|t| ew_derive::printed_text(q, t).to_owned())
                         .unwrap_or_default(),
                     r.text.designation.clone().unwrap_or_default(),
-                    module_tag.clone(),
+                    listed(r.module),
                     r.number.to_string(),
                     ew_derive::channel_kind_word(&r.kind),
                     r.data_type.clone().unwrap_or_default(),
@@ -411,7 +409,7 @@ pub(super) fn plc_table(q: &Q, b: &mut Builder) {
                     r.text.process_tag.clone().unwrap_or_default(),
                     r.state.name().to_owned(),
                     page.as_ref().map(Drawable::place).unwrap_or_default(),
-                    station_tag.clone(),
+                    listed(station),
                     rack,
                     ew_derive::slot_short(r.slot).unwrap_or_default(),
                     comment,
