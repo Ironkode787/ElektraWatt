@@ -1,8 +1,8 @@
 # A persona brief of the round before 0.5.0's second candidate, job 6: persona `qet-user`, picture-only, from an empty
 # project, with a table of parts in the work folder (`files/`). `check-brief brief-n6-parts-and-fixture` proves it
 # runnable by replaying `solution.uiscript` and deciding `acceptance.toml` on its exports. The solution makes the
-# cylinder before it reads the table and leaves the column "Works like" out: read in the sheet's order, the program
-# refuses both today, and the tester is meant to meet that.
+# cylinder before it reads the table: read in the sheet's order, the program refuses that today, and the tester is meant
+# to meet it. The column "Works like" goes to Like by itself, so the valve and the sensor need nothing typed.
 kind = "brief"
 grade = 3
 version = 1

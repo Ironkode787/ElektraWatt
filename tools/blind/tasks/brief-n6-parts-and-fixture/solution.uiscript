@@ -32,29 +32,6 @@
 {"action":"parts.field","params":{"field":"cable.colour.1","value":"BK"}}
 {"action":"parts.field","params":{"field":"cable.colour.2","value":"BU"}}
 {"action":"parts.save","params":{}}
-{"action":"parts.open","params":{"part":"EX-V52-24"}}
-{"action":"parts.row","params":{"table":"pieces"}}
-{"action":"parts.field","params":{"field":"pieces[0].what","value":"ew.fn.valve-5-2-sol-spring"}}
-{"action":"parts.field","params":{"field":"pieces[0].pins","value":"1, 2, 3, 4, 5"}}
-{"action":"parts.row","params":{"table":"pieces"}}
-{"action":"parts.field","params":{"field":"pieces[1].what","value":"ew.fn.valve-coil"}}
-{"action":"parts.field","params":{"field":"pieces[1].pins","value":"A1, A2"}}
-{"action":"parts.field","params":{"field":"sections.fluid.coil.voltage","value":"24"}}
-{"action":"parts.field","params":{"field":"sections.fluid.coil.env","value":"dc"}}
-{"action":"parts.field","params":{"field":"sections.fluid.ports[0].thread","value":"G1/8"}}
-{"action":"parts.field","params":{"field":"sections.fluid.ports[1].thread","value":"G1/8"}}
-{"action":"parts.field","params":{"field":"sections.fluid.ports[2].thread","value":"G1/8"}}
-{"action":"parts.field","params":{"field":"sections.fluid.ports[3].thread","value":"G1/8"}}
-{"action":"parts.field","params":{"field":"sections.fluid.ports[4].thread","value":"G1/8"}}
-{"action":"parts.save","params":{}}
-{"action":"parts.open","params":{"part":"EX-SNS-M8"}}
-{"action":"parts.row","params":{"table":"pieces"}}
-{"action":"parts.field","params":{"field":"pieces[0].what","value":"ew.fn.cylinder-sensor"}}
-{"action":"parts.row","params":{"table":"pieces"}}
-{"action":"parts.field","params":{"field":"pieces[1].what","value":"ew.fn.proximity-sensor-pnp"}}
-{"action":"parts.field","params":{"field":"pieces[1].pins","value":"BN, BK, BU"}}
-{"action":"parts.field","params":{"field":"tech:rated_voltage","value":"24 V"}}
-{"action":"parts.save","params":{}}
 {"action":"parts.back","params":{}}
 {"action":"structure.new","params":{"kind":"location","designation":"CAB","description":"Control cabinet"}}
 {"action":"structure.new","params":{"kind":"location","designation":"FIX","description":"Clamping fixture"}}
