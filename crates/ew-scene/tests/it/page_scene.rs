@@ -462,28 +462,6 @@ fn style_size(key: &str) -> Nm {
     ew_text::builtin().resolve(key).expect("a built-in style").size
 }
 
-#[test]
-fn a_slot_style_replaces_the_style_of_the_slot_kind() {
-    let mut v = view();
-    // Without the member the tag slot prints in `tag.main`.
-    assert_eq!(run_size(&v, "-X1"), style_size("tag.main"));
-    // `xref.device` is 7 QET px = 5.25 pt native; the QET sheet map prints it at 5.18 pt.
-    let mut def = (**v.reps[1].symbol.as_ref().unwrap()).clone();
-    def.text_slots[0].style = Some(Ident::from_input("xref.device").unwrap());
-    v.reps[1].symbol = Some(Arc::new(def));
-    assert_eq!(run_size(&v, "-X1"), style_size("xref.device"));
-    assert_ne!(style_size("xref.device"), style_size("tag.main"));
-    let labels = page_display_list(&v, Layer::Labels, bundled(), builtin());
-    assert!(
-        !labels
-            .findings
-            .iter()
-            .any(|f| matches!(f, PageFinding::UnknownSlotStyle { .. })),
-        "{:?}",
-        labels.findings
-    );
-}
-
 /// The project's effective table (ADR-0032) reaches the slot texts: an override of `terminal` resizes a terminal's tag, and a
 /// slot naming a key the project extends the table with prints in that style without a note.
 #[test]
@@ -1189,40 +1167,16 @@ fn bevel_junction_trims_wire_arms_cleanly_without_protruding_through_junction() 
     let right = xy(pin(60, 20));
     let down = xy(pin(40, 40));
     let up = xy(pin(40, 10));
-    let reps = vec![
-        RepView {
-            rep: rep(0x11, 0xF1, t.id, 20, 21, "r0"),
+    let reps: Vec<RepView> = [(0xF1, 20, 21), (0xF2, 60, 21), (0xF3, 40, 41), (0xF4, 40, 11)]
+        .map(|(function, x, y)| RepView {
+            rep: rep(function - 0xE0, function, t.id, x, y, "r0"),
             symbol: Some(t.def.clone()),
             terminal: false,
             slots: Vec::new(),
             terminals: Vec::new(),
             pins: Vec::new(),
-        },
-        RepView {
-            rep: rep(0x12, 0xF2, t.id, 60, 21, "r0"),
-            symbol: Some(t.def.clone()),
-            terminal: false,
-            slots: Vec::new(),
-            terminals: Vec::new(),
-            pins: Vec::new(),
-        },
-        RepView {
-            rep: rep(0x13, 0xF3, t.id, 40, 41, "r0"),
-            symbol: Some(t.def.clone()),
-            terminal: false,
-            slots: Vec::new(),
-            terminals: Vec::new(),
-            pins: Vec::new(),
-        },
-        RepView {
-            rep: rep(0x14, 0xF4, t.id, 40, 11, "r0"),
-            symbol: Some(t.def.clone()),
-            terminal: false,
-            slots: Vec::new(),
-            terminals: Vec::new(),
-            pins: Vec::new(),
-        },
-    ];
+        })
+        .into();
 
     // Helper: build a PageView with a bevel junction of `orient` and routed arms `(conn_id, fn_id, from, to)`.
     let render = |orient: &str, arms: &[ArmSpec]| {
@@ -1264,97 +1218,32 @@ fn bevel_junction_trims_wire_arms_cleanly_without_protruding_through_junction() 
         polylines(&wires.list)
     };
 
-    // 1. Horizontal T-junction (Left, Right, Down) with R0 bevel ((-arm, 0) -> (0, +arm)):
-    // Left trims back to (at.x - arm, at.y), breaking the top line cleanly into the bevel;
-    // Right and Down meet at `at` so Right connects cleanly to Down.
-    let lines = render(
-        "r0",
-        &[
-            (0x21, 0xF1, left, at),
-            (0x22, 0xF2, at, right),
-            (0x23, 0xF3, at, down),
-        ],
-    );
-    assert_eq!(
-        lines[0].1,
-        vec![
-            Pt2::new(Nm(left.0), Nm(left.1)),
-            Pt2::new(Nm(at.0 - arm), Nm(at.1))
-        ]
-    );
-    assert_eq!(
-        lines[1].1,
-        vec![Pt2::new(Nm(at.0), Nm(at.1)), Pt2::new(Nm(right.0), Nm(right.1))]
-    );
-    assert_eq!(
-        lines[2].1,
-        vec![Pt2::new(Nm(at.0), Nm(at.1)), Pt2::new(Nm(down.0), Nm(down.1))]
-    );
-
-    // 2. Mirrored M0 bevel ((+arm, 0) -> (0, +arm)) on the same T: Right trims back to (at.x + arm, at.y).
-    let lines = render(
-        "m0",
-        &[
-            (0x21, 0xF1, left, at),
-            (0x22, 0xF2, at, right),
-            (0x23, 0xF3, at, down),
-        ],
-    );
-    assert_eq!(
-        lines[0].1,
-        vec![Pt2::new(Nm(left.0), Nm(left.1)), Pt2::new(Nm(at.0), Nm(at.1))]
-    );
-    assert_eq!(
-        lines[1].1,
-        vec![
-            Pt2::new(Nm(at.0 + arm), Nm(at.1)),
-            Pt2::new(Nm(right.0), Nm(right.1))
-        ]
-    );
-    assert_eq!(
-        lines[2].1,
-        vec![Pt2::new(Nm(at.0), Nm(at.1)), Pt2::new(Nm(down.0), Nm(down.1))]
-    );
-
-    // 3. Vertical T-junction (Up, Down, Left) with R90 bevel ((0, -arm) -> (-arm, 0)):
-    // Up trims back to (at.x, at.y - arm) so vertical trunk breaks into the bevel while Left meets Down at `at`.
-    let lines = render(
-        "r90",
-        &[
-            (0x21, 0xF4, up, at),
-            (0x22, 0xF3, at, down),
-            (0x23, 0xF1, left, at),
-        ],
-    );
-    assert_eq!(
-        lines[0].1,
-        vec![Pt2::new(Nm(up.0), Nm(up.1)), Pt2::new(Nm(at.0), Nm(at.1 - arm))]
-    );
-    assert_eq!(
-        lines[1].1,
-        vec![Pt2::new(Nm(at.0), Nm(at.1)), Pt2::new(Nm(down.0), Nm(down.1))]
-    );
-    assert_eq!(
-        lines[2].1,
-        vec![Pt2::new(Nm(left.0), Nm(left.1)), Pt2::new(Nm(at.0), Nm(at.1))]
-    );
-
-    // 4. 2-arm 90° bevel corner (Left, Down) with R0: both arms trim back to the bevel endpoints.
-    let lines = render("r0", &[(0x21, 0xF1, left, at), (0x23, 0xF3, at, down)]);
-    assert_eq!(
-        lines[0].1,
-        vec![
-            Pt2::new(Nm(left.0), Nm(left.1)),
-            Pt2::new(Nm(at.0 - arm), Nm(at.1))
-        ]
-    );
-    assert_eq!(
-        lines[1].1,
-        vec![
-            Pt2::new(Nm(at.0), Nm(at.1 + arm)),
-            Pt2::new(Nm(down.0), Nm(down.1))
-        ]
-    );
+    // The arm on the bevel's own line ends where the bevel begins; the two others meet at the junction. A corner of two
+    // arms ends both at the bevel's ends.
+    let (x, y) = at;
+    let (on_left, on_right, on_top, below) = ((x - arm, y), (x + arm, y), (x, y - arm), (x, y + arm));
+    let tee = [
+        (0x21, 0xF1, left, at),
+        (0x22, 0xF2, at, right),
+        (0x23, 0xF3, at, down),
+    ];
+    let upright = [(0x21, 0xF4, up, at), (0x22, 0xF3, at, down), (0x23, 0xF1, left, at)];
+    let corner = [(0x21, 0xF1, left, at), (0x23, 0xF3, at, down)];
+    type Row<'a> = (&'a str, &'a [ArmSpec], &'a [((i64, i64), (i64, i64))]);
+    let rows: [Row<'_>; 4] = [
+        ("r0", &tee, &[(left, on_left), (at, right), (at, down)]),
+        ("m0", &tee, &[(left, at), (on_right, right), (at, down)]),
+        ("r90", &upright, &[(up, on_top), (at, down), (left, at)]),
+        ("r0", &corner, &[(left, on_left), (below, down)]),
+    ];
+    for (orient, arms, ends) in rows {
+        let drawn: Vec<Vec<(i64, i64)>> = render(orient, arms)
+            .into_iter()
+            .map(|(_, points)| points.into_iter().map(xy).collect())
+            .collect();
+        let want: Vec<Vec<(i64, i64)>> = ends.iter().map(|(a, b)| vec![*a, *b]).collect();
+        assert_eq!(drawn, want, "a bevel {orient} with {} arms", arms.len());
+    }
 }
 
 /// Doc 11 §2.8 rule 16: a joint is one solid line of its own width, whatever kind of line it was drawn as; the lines

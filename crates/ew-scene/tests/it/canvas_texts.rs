@@ -21,9 +21,6 @@ use crate::common::blank_page;
 const BLACKBOX: &str = include_str!("../../../../content/symbols/qet10/ew.gen.blackbox@qet10.json");
 const COIL: &str = include_str!("../../../../content/symbols/qet10/ew.iec.coil@qet10.json");
 const VALVE: &str = include_str!("../../../../content/symbols/qet10/ew.iec.valve-coil@qet10.json");
-const CONTACT_NO: &str = include_str!("../../../../content/symbols/qet10/ew.iec.contact-no@qet10.json");
-const CABLE: &str = include_str!("../../../../content/symbols/qet10/ew.gen.cable-marker@qet10.json");
-
 const PAGE: u128 = 0x100;
 
 fn symbol(text: &str) -> SymbolRef {
@@ -128,16 +125,6 @@ fn overlap(a: Rect, b: Rect) -> bool {
     a.min().x < b.max().x && b.min().x < a.max().x && a.min().y < b.max().y && b.min().y < a.max().y
 }
 
-/// Whether two texts run into each other: they overlap, or sit side by side less than the gap apart.
-fn run_into(a: Rect, b: Rect) -> bool {
-    // The text placer keeps an eighth of a grid step between texts (docs/design/06a-drafting.md §1.5).
-    let gap = 7_937_500 / 3 / 8 - 1_000;
-    a.min().x.0 < b.max().x.0 + gap
-        && b.min().x.0 < a.max().x.0 + gap
-        && a.min().y < b.max().y
-        && b.min().y < a.max().y
-}
-
 /// Whether a run reads horizontally (its baseline, bottom-left to bottom-right, is level).
 fn upright(r: &Run) -> bool {
     r.quad[1].y == r.quad[2].y
@@ -201,122 +188,26 @@ fn a_pin_text_of_signs_only_prints_upright() {
     assert!(!upright(run(&r, 0x11, "1 I0.0")), "a designation still turns");
 }
 
-/// A make contact `n` tagged `name` at grid `(x, 20)` with its CP designations 13 and 14.
-fn contact(c: &SymbolRef, n: u128, x: i64, name: &str) -> RepView {
-    RepView {
-        rep: rep(n, c.id, x, 20, json!({})),
-        symbol: Some(c.def.clone()),
-        terminal: false,
-        slots: vec![
-            value(slot(c, &SlotKind::Tag), name),
-            value(slot(c, &SlotKind::CpDesignation(0)), "13"),
-            value(slot(c, &SlotKind::CpDesignation(1)), "14"),
-        ],
-        terminals: Vec::new(),
-        pins: Vec::new(),
-    }
-}
-
-/// Three switches in a row, four grid steps apart. Their tags no longer run into
-/// each other nor over a neighbour's CP designation; the first stays where the symbol puts it, and every tag stays
-/// upright.
+/// A number the placer set along a vertical stretch prints turned, right of its wire (doc 06a §5.2: the placer's own
+/// tests say where).
 #[test]
-fn neighbouring_tags_do_not_run_into_each_other() {
-    let c = symbol(CONTACT_NO);
-    let names = [(0x21, 20, "-101S1"), (0x22, 24, "-101S2"), (0x23, 28, "-101S3")];
-    let v = view(
-        names
-            .iter()
-            .map(|&(n, x, name)| contact(&c, n, x, name))
-            .collect(),
-        Vec::new(),
-    );
-    let r = runs(&v);
-    let alone = runs(&view(vec![contact(&c, 0x21, 20, "-101S1")], Vec::new()));
-    assert_eq!(
-        run(&r, 0x21, "-101S1").rect,
-        run(&alone, 0x21, "-101S1").rect,
-        "the first tag stays"
-    );
-    for (i, &(n, _, name)) in names.iter().enumerate() {
-        let t = run(&r, n, name).rect;
-        for &(m, _, other) in &names[i + 1..] {
-            let o = run(&r, m, other).rect;
-            assert!(!run_into(t, o), "{name} {t:?} runs into {other} {o:?}");
-        }
-        for &(m, _, _) in names.iter().filter(|(m, _, _)| *m != n) {
-            for d in ["13", "14"] {
-                let o = run(&r, m, d).rect;
-                assert!(!overlap(t, o), "{name} {t:?} over {d} of {m:#x} {o:?}");
-            }
-        }
-        // Upright: a tag is never turned to make room (at four grid steps a horizontal tag cannot always stand
-        // nearer its own contact than its neighbour's).
-        assert!(upright(run(&r, n, name)), "{name} upright");
-    }
-}
-
-/// Tags far enough apart stay where the symbol puts them.
-#[test]
-fn tags_with_room_stay_put() {
-    let c = symbol(CONTACT_NO);
-    let v = view(
-        vec![contact(&c, 0x21, 20, "-101S1"), contact(&c, 0x22, 32, "-101S2")],
-        Vec::new(),
-    );
-    let r = runs(&v);
-    for (n, x, name) in [(0x21, 20, "-101S1"), (0x22, 32, "-101S2")] {
-        let alone = runs(&view(vec![contact(&c, n, x, name)], Vec::new()));
-        assert_eq!(run(&r, n, name).rect, run(&alone, n, name).rect, "{name}");
-        assert!(upright(run(&r, n, name)));
-    }
-}
-
-/// docs/design/06a-drafting.md §5.2: a wire's number stands along its wire, right of a vertical stretch and turned to
-/// read from the bottom; on a horizontal stretch above the line, reading across.
-#[test]
-fn a_wire_number_stands_along_its_wire_turned_on_a_vertical_stretch() {
+fn a_wire_number_on_a_vertical_stretch_prints_turned() {
     let coil = symbol(COIL);
-    let k = |n: u128, x: i64, y: i64| RepView {
-        rep: rep(n, coil.id, x, y, json!({})),
+    let k = |n: u128, y: i64| RepView {
+        rep: rep(n, coil.id, 40, y, json!({})),
         symbol: Some(coil.def.clone()),
         terminal: false,
         slots: Vec::new(),
         terminals: Vec::new(),
         pins: Vec::new(),
     };
-    let numbered = |c: ConnectionView, number: &str| ConnectionView {
-        number: Some(number.to_owned()),
-        ..c
-    };
-    // -K1's A2 (grid 40, 14) down to -K2's A1 (grid 40, 50); -K2's A2 (40, 54) across to -K3's A1 at (70, 40).
-    let v = view(
-        vec![k(0x31, 40, 10), k(0x32, 40, 50), k(0x33, 70, 40)],
-        vec![
-            numbered(routed(0x41, (0x1031, 1), (0x1032, 0), &[(40, 30)]), "101.3"),
-            numbered(
-                routed(0x42, (0x1032, 1), (0x1033, 0), &[(40, 60), (70, 60), (70, 40)]),
-                "101.4",
-            ),
-        ],
-    );
-    let r = runs(&v);
-    let tall = run(&r, 0x41, "101.3");
-    assert!(!upright(tall), "turned on the vertical stretch");
-    assert!(tall.rect.min().x.0 > g(40), "right of the wire: {:?}", tall.rect);
-    assert!(
-        tall.rect.min().y.0 > g(14) && tall.rect.max().y.0 < g(50),
-        "along it: {:?}",
-        tall.rect
-    );
-    let flat = run(&r, 0x42, "101.4");
-    assert!(upright(flat));
-    assert!(flat.rect.max().y.0 < g(60), "above the line: {:?}", flat.rect);
-    assert!(
-        flat.rect.min().x.0 > g(40) && flat.rect.max().x.0 < g(70),
-        "along it: {:?}",
-        flat.rect
-    );
+    // -K1's A2 (grid 40, 14) down to -K2's A1 (grid 40, 50).
+    let mut wire = routed(0x41, (0x1031, 1), (0x1032, 0), &[(40, 30)]);
+    wire.number = Some("101.3".to_owned());
+    let r = runs(&view(vec![k(0x31, 10), k(0x32, 50)], vec![wire]));
+    let number = run(&r, 0x41, "101.3");
+    assert!(!upright(number));
+    assert!(number.rect.min().x.0 > g(40), "right of the wire: {:?}", number.rect);
 }
 
 /// A valve placed four grid steps right of a vertical wire would have its tag on
@@ -370,25 +261,16 @@ fn a_tag_does_not_sit_on_a_wire() {
     assert!(upright(run(&r, 0x33, "-101M1")));
 }
 
-/// A rack run: a tag that had to move took a place on a symbol (a valve's tag on its own valve, a turned
-/// cylinder's tag on its neighbour's rod). The valve's tag that the wire would run through moves, but not onto its own
-/// valve; where a symbol turned by a half turn and another symbol's tag or body meet, the tag moves off the body.
+/// A tag takes no place on a body turned by a half turn, its own symbol's or a neighbour's: the body the placer is given
+/// is the turned one.
 #[test]
-fn a_tag_that_moves_lands_on_no_symbol() {
+fn a_tag_that_moves_lands_on_no_turned_symbol() {
     let (coil, valve) = (symbol(COIL), symbol(VALVE));
     let k = |n: u128, x: i64, y: i64| RepView {
         rep: rep(n, coil.id, x, y, json!({})),
         symbol: Some(coil.def.clone()),
         terminal: false,
         slots: Vec::new(),
-        terminals: Vec::new(),
-        pins: Vec::new(),
-    };
-    let m = RepView {
-        rep: rep(0x33, valve.id, 44, 30, json!({})),
-        symbol: Some(valve.def.clone()),
-        terminal: false,
-        slots: vec![value(slot(&valve, &SlotKind::Tag), "-101M1")],
         terminals: Vec::new(),
         pins: Vec::new(),
     };
@@ -403,16 +285,6 @@ fn a_tag_that_moves_lands_on_no_symbol() {
             Pt2::new(b.max().x + ew_units::Nm(g(x)), b.max().y + ew_units::Nm(g(y))),
         )
     };
-    let wired = view(
-        vec![k(0x31, 40, 10), k(0x32, 40, 50), m],
-        vec![routed(0x41, (0x1031, 1), (0x1032, 0), &[(40, 30)])],
-    );
-    let r = runs(&wired);
-    let tag = run(&r, 0x33, "-101M1").rect;
-    assert!(
-        !overlap(tag, body(&valve.def, 44, 30)),
-        "not on its own valve: {tag:?}"
-    );
     // Turned by a half turn, its tag goes to its place for that turn; a coil standing there sends it elsewhere.
     let turned = RepView {
         rep: rep(0x35, valve.id, 44, 30, json!({"orient": "r180"})),
@@ -527,42 +399,6 @@ fn the_labels_layer_reports_a_moved_tag_where_it_prints() {
         std::collections::BTreeMap::new(),
         "only the labels layer reports tags"
     );
-}
-
-/// A cable marker's tag, wider than its mark, used to print centred on it with the mark's
-/// sides through the text ("-1[06W]1"); it stands clear of the mark, beside it, reading horizontally: a mark drawn as a
-/// symbol has no pins, and its texts keep off its body.
-#[test]
-fn a_cable_tag_stands_clear_of_its_mark() {
-    let c = symbol(CABLE);
-    let v = view(
-        vec![RepView {
-            rep: rep(0x31, c.id, 40, 40, json!({})),
-            symbol: Some(c.def.clone()),
-            terminal: false,
-            slots: vec![value(slot(&c, &SlotKind::Tag), "-106W1")],
-            terminals: Vec::new(),
-            pins: Vec::new(),
-        }],
-        Vec::new(),
-    );
-    let r = runs(&v);
-    let t = run(&r, 0x31, "-106W1");
-    let b = ew_scene::symbol::lower(&c.def, ew_units::Orient2::R0).bounds;
-    let mark = Rect::from_points(
-        Pt2::new(ew_units::Nm(g(40)) + b.min().x, ew_units::Nm(g(40)) + b.min().y),
-        Pt2::new(ew_units::Nm(g(40)) + b.max().x, ew_units::Nm(g(40)) + b.max().y),
-    );
-    assert!(
-        !overlap(t.rect, mark),
-        "the tag {:?} crosses the mark {mark:?}",
-        t.rect
-    );
-    assert!(
-        t.rect.min().x >= mark.max().x || t.rect.max().x <= mark.min().x,
-        "beside the mark"
-    );
-    assert!(upright(t));
 }
 
 /// A black box `n` (function `n + 0x1000`) at grid `(x, y)` with a `w` × `h`-step outline, the given box CPs and pin

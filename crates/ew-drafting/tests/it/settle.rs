@@ -601,6 +601,20 @@ fn a_tag_without_a_clear_place_crosses_wires_rather_than_a_text() {
     }
 }
 
+/// A text flush against another, without a gap, stands on it: the label moves to its next place.
+#[test]
+fn a_text_flush_against_another_moves() {
+    let mut b = Page::new(60, 40);
+    let k1 = b.part("K1", p(10, 10), (p(-1, 0), p(1, 2)), &[]);
+    let places = Places::At(vec![Pt::new(-60, 0)]);
+    let label = b.label(Owner::Part(k1), 0, LabelKind::Data, (40, 12), places);
+    let first = find(&settle_labels(&b.page), label);
+    assert_eq!(first.rank, 0);
+    let Rect { x1, y0, y1, .. } = first.rect;
+    b.page.fixed_texts.push(fixed(id("flush"), Rect { x0: x1, y0, x1: x1 + 40, y1 }));
+    assert!(find(&settle_labels(&b.page), label).rank > 0);
+}
+
 /// A wire label whose preferred place crosses a pin-incident wire moves to a clear higher-rank slid place
 /// rather than sitting across the pin wire.
 #[test]

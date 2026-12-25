@@ -192,26 +192,6 @@ fn the_same_page_in_any_order_of_its_lists_gives_the_same_plan() {
 }
 
 #[test]
-fn a_plan_s_routes_run_between_the_ends_their_wires_have() {
-    for f in fixtures() {
-        let mut page = f.hand.clone();
-        for w in &mut page.wires {
-            w.route.clear();
-        }
-        let plan = route(&page, &jobs(&page, Scope::Page));
-        let mut moved = page.clone();
-        for (j, at) in &plan.junctions {
-            moved.junctions.iter_mut().find(|x| x.id == *j).unwrap().at = *at;
-        }
-        for (w, r) in &plan.routes {
-            let x = moved.wires.iter().find(|x| x.id == *w).unwrap();
-            assert_eq!(r.first(), Some(&point(&moved, x.ends[0])), "{}", f.name);
-            assert_eq!(r.last(), Some(&point(&moved, x.ends[1])), "{}", f.name);
-        }
-    }
-}
-
-#[test]
 fn every_fixture_as_wired_by_hand_gives_an_empty_plan() {
     for f in fixtures() {
         // The page a person drew has no fault to mend, and no text on a text, on a part or across a wire's.
@@ -252,9 +232,10 @@ fn every_fixture_with_its_parts_in_line_routes_straight_with_trunks_and_no_fault
         let q = measure(&done);
         assert_eq!(q.faults, 0, "{}: {:?}", f.name, q.findings);
         assert_eq!(q.unrouted, 0, "{}: {:?}", f.name, q.findings.unrouted);
-        // Every wire between two pins that face each other on one line is straight.
+        // Every wire runs between its ends; one between two pins that face each other on one line is straight.
         for w in &done.wires {
             let (a, b) = (point(&done, w.ends[0]), point(&done, w.ends[1]));
+            assert_eq!((w.route.first(), w.route.last()), (Some(&a), Some(&b)), "{}: {:?}", f.name, w.id);
             let side = |e: End| match e {
                 End::Pin(pin) => done
                     .parts
@@ -536,59 +517,31 @@ fn a_tap_may_stand_on_a_line_across_between_a_pin_and_the_pins_that_face_it() {
 }
 
 /// §3.8: a job that would be a fourth arm at a junction the other wires leave in three directions keeps its stored
-/// route, and the plan names that as what is in its way; the plan's other job is routed.
+/// route, and the plan names that as what is in its way; the plan's other job is routed. The kept route is laid back as
+/// the page holds it, a point twice in a row included (a person or an older version stored it): only what the search
+/// finds is asserted tidy.
 #[test]
 fn a_job_that_would_be_a_fourth_arm_keeps_its_route_and_is_named_so() {
-    let mut b = Page::new(30, 24);
-    let j = b.junction("J", p(10, 10));
-    b.device("above", p(10, 4));
-    b.device("below", p(10, 12));
-    b.mark_in("in", p(4, 10));
-    b.mark_out("out", p(16, 10));
-    b.run("up", b.pin("above", "2"), j, &[]);
-    b.run("down", j, b.pin("below", "1"), &[]);
-    b.run("left", b.pin("in", "1"), j, &[]);
-    // Drawn by the person as a fourth arm.
-    let fourth = b.run("fourth", j, b.pin("out", "1"), &[]);
-    // And a wire without a route that has a free way. A Route of the two: the other three wires at the junction stay.
-    b.device("K1", p(24, 2));
-    b.device("K2", p(24, 12));
-    let free = b.wire("free", b.pin("K1", "2"), b.pin("K2", "1"), &[]);
-    let selected = [fourth.0, free.0];
-    let plan = route(&b.page, &jobs(&b.page, Scope::Selection(&selected)));
-    assert!(!plan.is_empty());
-    assert_eq!(plan.routes.iter().map(|(w, _)| *w).collect::<Vec<_>>(), [free]);
-    assert_eq!(plan.unrouted, [(fourth, Reason::FourArms)]);
-}
-
-/// §3.8: a job without a way keeps its stored route as the page holds it, a point twice in a row included (a
-/// route the person or an older version stored): the router lays it back as it stands; only what the search finds is
-/// asserted tidy.
-#[test]
-fn a_kept_route_with_a_point_twice_in_a_row_is_laid_back_as_it_stands() {
-    let mut b = Page::new(30, 24);
-    let j = b.junction("J", p(10, 10));
-    b.device("above", p(10, 4));
-    b.device("below", p(10, 12));
-    b.mark_in("in", p(4, 10));
-    b.mark_out("out", p(16, 10));
-    b.run("up", b.pin("above", "2"), j, &[]);
-    b.run("down", j, b.pin("below", "1"), &[]);
-    b.run("left", b.pin("in", "1"), j, &[]);
-    let to = b.at(b.pin("out", "1"));
-    let fourth = b.wire(
-        "fourth",
-        j,
-        b.pin("out", "1"),
-        &[p(10, 10), p(13, 10), p(13, 10), to],
-    );
-    // And a wire with a free way, so that the plan has something to offer.
-    b.device("K1", p(24, 2));
-    b.device("K2", p(24, 12));
-    let free = b.wire("free", b.pin("K1", "2"), b.pin("K2", "1"), &[]);
-    let plan = route(&b.page, &jobs(&b.page, Scope::Selection(&[fourth.0, free.0])));
-    assert_eq!(plan.routes.iter().map(|(w, _)| *w).collect::<Vec<_>>(), [free]);
-    assert_eq!(plan.unrouted, [(fourth, Reason::FourArms)]);
+    for stored in [vec![p(10, 10), p(16, 10)], vec![p(10, 10), p(13, 10), p(13, 10), p(16, 10)]] {
+        let mut b = Page::new(30, 24);
+        let j = b.junction("J", p(10, 10));
+        b.device("above", p(10, 4));
+        b.device("below", p(10, 12));
+        b.mark_in("in", p(4, 10));
+        b.mark_out("out", p(16, 10));
+        b.run("up", b.pin("above", "2"), j, &[]);
+        b.run("down", j, b.pin("below", "1"), &[]);
+        b.run("left", b.pin("in", "1"), j, &[]);
+        let fourth = b.wire("fourth", j, b.pin("out", "1"), &stored);
+        // And a wire without a route that has a free way. A Route of the two: the other three at the junction stay.
+        b.device("K1", p(24, 2));
+        b.device("K2", p(24, 12));
+        let free = b.wire("free", b.pin("K1", "2"), b.pin("K2", "1"), &[]);
+        let plan = route(&b.page, &jobs(&b.page, Scope::Selection(&[fourth.0, free.0])));
+        let routed: Vec<_> = plan.routes.iter().map(|(w, _)| *w).collect();
+        assert_eq!(routed, [free], "stored {stored:?}");
+        assert_eq!(plan.unrouted, [(fourth, Reason::FourArms)], "stored {stored:?}");
+    }
 }
 
 /// §3.9: a net whose stored routes cost no more than the new ones keeps them. The program's wire between two junctions
