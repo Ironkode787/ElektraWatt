@@ -1186,11 +1186,8 @@ impl Session {
     /// [`Self::own_kind_text`] of a part not picked yet.
     fn own_kind_of(&self, target: &PartTarget, part: &Part) -> Option<crate::Text> {
         let (q, own) = (self.query(), self.own_devices(target));
-        let cable = match own.as_slice() {
-            [cable] => self.cable_part_misfit(*cable, part),
-            _ => None,
-        };
-        cable.or_else(|| (own.iter()).find_map(|d| ew_derive::kind_misfit(&q, Id::from_uuid(*d), part)))
+        (own.iter().find_map(|d| self.cable_part_misfit(*d, part)))
+            .or_else(|| (own.iter()).find_map(|d| ew_derive::kind_misfit(&q, Id::from_uuid(*d), part)))
     }
 
     /// Why the plug `pick` does not fit the port `target` names: it closes a port of another size, or its data name none.

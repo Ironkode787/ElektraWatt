@@ -158,6 +158,26 @@ fn an_offer_for_several_devices_is_judged_on_each() {
         hidden.iter().all(|o| o.part_number != "EW-GEN-CON-1"),
         "a contactor fits neither"
     );
+    // Cables have no function to fit: their wires say whether a cable part has cores for them, on each of several.
+    let cables = ["tag:-101W1", "tag:-103W1"].map(|c| s.resolve_reference(c).expect(c));
+    let query = PartOfferQuery {
+        devices: cables.to_vec(),
+        ..query("EW-GEN-CBL", false)
+    };
+    let offers = s.part_offers(&query);
+    let why = |devices: &[ew_ids::Uuid], number: &str| {
+        let target = ew_api::PartTarget::Devices {
+            devices: devices.to_vec(),
+            mode: ew_api::AssignMode::Own,
+        };
+        let offer = offers.iter().find(|o| o.part_number == number).expect(number);
+        s.own_kind_text(&target, &offer.pick).map(|t| t.english())
+    };
+    let few = "3 cores, too few for its 5 wires";
+    for devices in [&cables[..1], &cables[..]] {
+        assert_eq!(why(devices, "EW-GEN-CBL-15").as_deref(), Some(few), "{devices:?}");
+    }
+    assert_eq!(why(&cables[..1], "EW-GEN-CBL-17"), None, "its own part");
 }
 
 /// The part a device uses stands there: over every device of the sample, none of its wired pins or ports is said to be

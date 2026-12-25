@@ -589,7 +589,8 @@ impl Session {
     /// ([`ew_derive::cable_room`]).
     pub(crate) fn cable_part_misfit(&self, cable: Uuid, part: &ew_schema::Part) -> Option<crate::Text> {
         let cores: Vec<_> = part.sections.cable_cores.iter().filter(|c| !c.shield).collect();
-        if cores.is_empty() {
+        let is_cable = (self.query().devices().get(Id::from_uuid(cable))).is_some_and(|d| d.aspects.cable.is_some());
+        if cores.is_empty() || !is_cable {
             return None;
         }
         let used: Vec<(String, bool)> = {
