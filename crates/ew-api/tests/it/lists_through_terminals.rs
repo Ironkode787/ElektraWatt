@@ -483,7 +483,11 @@ fn a_list_leaves_out_no_location_but_the_one_in_its_heading() {
         .filter_map(|r| r.split('|').nth(2).map(str::to_owned))
         .collect();
     assert!(ends.iter().any(|e| e.starts_with("+FLD-X1041:")), "{ends:?}");
-    assert!(ends.iter().all(|e| !e.starts_with("-X1041") && !e.contains("+CAB")), "{ends:?}");
+    assert!(
+        ends.iter()
+            .all(|e| !e.starts_with("-X1041") && !e.contains("+CAB")),
+        "{ends:?}"
+    );
 }
 
 /// With a second cabinet on a page of their section, the lists' heading names no location, so they leave none out: a cable inside one of them names
@@ -502,7 +506,12 @@ fn a_list_of_two_cabinets_and_a_csv_print_every_location() {
     let field = location(&s, "FLD");
     run(&mut s, "layout.space.create", json!({"location": field}));
     // The second cabinet's layout page in the lists' section, which then stands in no one location.
-    let page = s.page_rows().into_iter().find(|p| p.folio == "904").expect("a layout page").id;
+    let page = s
+        .page_rows()
+        .into_iter()
+        .find(|p| p.folio == "904")
+        .expect("a layout page")
+        .id;
     run(
         &mut s,
         "fields.set",
@@ -510,7 +519,8 @@ fn a_list_of_two_cabinets_and_a_csv_print_every_location() {
     );
     let two = printed(&s, "cable_overview_diagrams", "-104A1");
     assert!(
-        two.iter().all(|r| r.contains("+CAB-104A1") && r.contains("+CAB-201K1")),
+        two.iter()
+            .all(|r| r.contains("+CAB-104A1") && r.contains("+CAB-201K1")),
         "{two:?}"
     );
     let wires = printed(&s, "wire_list", "-101F1");

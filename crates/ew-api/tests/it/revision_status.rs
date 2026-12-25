@@ -12,8 +12,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ew_api::output::{
-    PAGE_DIGEST_RECIPE, PageDigest, Parallelism, changed_now, changed_pages, last_changed_in, page_digest, page_digests,
-    page_layer, page_uuid,
+    PAGE_DIGEST_RECIPE, PageDigest, Parallelism, changed_now, changed_pages, last_changed_in, page_digest,
+    page_digests, page_layer, page_uuid,
 };
 use ew_api::{AnyCommand, Origin, Recovery, Session, SessionOptions, Submit};
 use ew_derive::Query as _;
@@ -144,10 +144,7 @@ type Digests = BTreeMap<Id<Page>, Digest128>;
 
 /// [`history`] with its title block's "Revision:" cell bound to `cell`, when given (a fixture title block), and V1.0
 /// released with these page digests of this recipe, when given (a digest-based release).
-fn history_variant(
-    cell: Option<&str>,
-    digests: Option<(Digests, Option<u32>)>,
-) -> Session {
+fn history_variant(cell: Option<&str>, digests: Option<(Digests, Option<u32>)>) -> Session {
     let pages: BTreeMap<String, String> = common::sample()
         .page_rows()
         .into_iter()
@@ -333,7 +330,10 @@ fn digests_of_the_first_recipe(q: &Q) -> BTreeMap<Id<Page>, Digest128> {
     use sha2::{Digest as _, Sha256};
     let digest = |e: &ew_derive::PageEntry| {
         let own = |b: &ew_schema::ReportBlock| {
-            matches!(b.source, ew_schema::ReportSource::Kind(ew_schema::ReportKind::RevisionOverview))
+            matches!(
+                b.source,
+                ew_schema::ReportSource::Kind(ew_schema::ReportKind::RevisionOverview)
+            )
         };
         let overview = matches!(e.page, PageRef::Generated { block, .. }
             if q.report_blocks().get(block).is_some_and(|b| own(b)));
@@ -436,7 +436,10 @@ fn a_page_that_prints_its_place_is_changed_when_that_is_another() {
     };
     let own = changed(None);
     assert!(!own.1.is_empty(), "a page after it that keeps its paper");
-    assert_eq!(changed(Some("Sheet {doc.page_index}")), (own.0.clone(), Vec::new()));
+    assert_eq!(
+        changed(Some("Sheet {doc.page_index}")),
+        (own.0.clone(), Vec::new())
+    );
     assert_eq!(changed(Some("Of {doc.page_count}")), own);
 }
 

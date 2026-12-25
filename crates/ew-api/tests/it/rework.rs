@@ -188,11 +188,16 @@ fn the_wires_that_stay_on_an_exchanged_device_come_off_and_go_back_on() {
     let renamed: Vec<&&str> = rows.iter().filter(|r| r.contains("IN")).collect();
     assert!(!renamed.is_empty(), "{rows:?}");
     for row in renamed {
-        assert!(row.contains("from -102F1:1 to -102F1:IN, the wire stays"), "{row}");
+        assert!(
+            row.contains("from -102F1:1 to -102F1:IN, the wire stays"),
+            "{row}"
+        );
     }
     // The tubes and bus cables have no such row, and the list says so.
     assert!(
-        list.contains("a tube or a bus cable that stays on a replaced device, which comes off and goes back on"),
+        list.contains(
+            "a tube or a bus cable that stays on a replaced device, which comes off and goes back on"
+        ),
         "{list}"
     );
     let q = now.query();
