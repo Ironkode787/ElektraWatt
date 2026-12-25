@@ -25,7 +25,7 @@
 //! the base holds: `- format-variant: <kind> <path> <value>` (the reviewer checks the type's `Unknown(Value)` arm,
 //! ADR-0011 amendment 1). A **removed** property or definition, with all below it: `- format-removed: <kind> <path>:
 //! <what brings an older project over>` (amendment 10); the line passes no other breaking change of that path, and none
-//! of a path that stays. This line check
+//! of a path that stays, and the removal prints as `declared`. This line check
 //! compares with the **newest** final tag whose tree holds the format, among those whose version is not above the
 //! working tree's `[workspace.package].version`, since a release's cut empties the notes: what that release lacked
 //! already, its own notes declared. The cut moves the lines to
@@ -51,6 +51,11 @@ const FIXTURES_DIR: &str = "fixtures/format";
 const FORMAT_SURFACE: &str = "format";
 /// What the guard says of a schema file, a property or a definition that is gone.
 const REMOVED: &str = "removed";
+/// The classes of a change, as its line and the summary print them.
+const BREAKING: &str = "breaking";
+/// A removal whose line the release notes hold: it passes.
+const DECLARED: &str = "declared";
+const ADDITIVE: &str = "additive";
 /// The nesting depth up to which property paths are followed (a bound on hostile input).
 const MAX_DEPTH: usize = 32;
 
@@ -60,7 +65,8 @@ type Files = BTreeMap<String, String>;
 /// One classified change.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Change {
-    breaking: bool,
+    /// [`BREAKING`], [`DECLARED`] or [`ADDITIVE`].
+    class: &'static str,
     surface: &'static str,
     item: String,
     what: String,
@@ -68,13 +74,7 @@ struct Change {
 
 impl Change {
     fn line(&self) -> String {
-        format!(
-            "{}: {} {}: {}",
-            if self.breaking { "breaking" } else { "additive" },
-            self.surface,
-            self.item,
-            self.what
-        )
+        format!("{}: {} {}: {}", self.class, self.surface, self.item, self.what)
     }
 }
 
@@ -126,10 +126,10 @@ fn guard(root: &Path) -> Result<Report> {
     }
     let format = format_guard(root, (&notes_after, &notes_file))?;
     let mut lines: Vec<String> = format.changes.iter().map(Change::line).collect();
-    let breaking = format.changes.iter().filter(|c| c.breaking).count();
+    let [breaking, declared, additive] = [BREAKING, DECLARED, ADDITIVE]
+        .map(|class| format.changes.iter().filter(|c| c.class == class).count());
     lines.push(format!(
-        "api-guard: {breaking} breaking, {} additive",
-        format.changes.len() - breaking
+        "api-guard: {breaking} breaking, {declared} declared, {additive} additive"
     ));
     let summary = lines.len() - 1;
     lines.splice(summary..summary, format.notes);
@@ -207,13 +207,13 @@ fn compact(v: Option<&Value>) -> String {
 
 fn push(
     out: &mut Vec<Change>,
-    breaking: bool,
+    class: &'static str,
     surface: &'static str,
     item: impl Into<String>,
     what: impl Into<String>,
 ) {
     out.push(Change {
-        breaking,
+        class,
         surface,
         item: item.into(),
         what: what.into(),
@@ -439,16 +439,28 @@ fn compare_format(
         };
         now.iter().filter(|item| !covered(item)).cloned().collect()
     };
-    let ending = "a released format changes only additively (ADR-0011 amendment 6)";
     for (breaking, item, what) in changes {
-        let declared = what == REMOVED && removals.contains(&item) && !undeclared.contains(&item);
-        if breaking && !declared {
+        let removal = what == REMOVED && removals.contains(&item);
+        let class = match (breaking, removal && !undeclared.contains(&item)) {
+            (false, _) => ADDITIVE,
+            (true, true) => DECLARED,
+            (true, false) => BREAKING,
+        };
+        if class == BREAKING {
+            let ending = if removal {
+                format!(
+                    "it, or what holds it, needs the line \"- format-removed: <kind> <path>: <what brings an older \
+                     project over>\" in {notes_file} (ADR-0011 amendment 10)"
+                )
+            } else {
+                "a released format changes only additively (ADR-0011 amendment 6)".to_owned()
+            };
             out.failure
                 .push(format!("format {f}: {item}: {what} since {tag}; {ending}"));
         }
         push(
             &mut out.changes,
-            breaking,
+            class,
             FORMAT_SURFACE,
             format!("{f} {item}"),
             what,
@@ -485,7 +497,7 @@ fn compare_format(
         if below.is_some_and(|b| !b.split('/').next().is_some_and(|p| p.ends_with(".expected"))) {
             push(
                 &mut out.changes,
-                true,
+                BREAKING,
                 FORMAT_SURFACE,
                 format!("{f} {path}"),
                 "changed",
@@ -973,7 +985,7 @@ mod tests {
             Report {
                 lines: vec![
                     "format 0.1: not released; nothing to compare".to_owned(),
-                    "api-guard: 0 breaking, 0 additive".to_owned(),
+                    "api-guard: 0 breaking, 0 declared, 0 additive".to_owned(),
                 ],
                 failure: vec![],
             }
@@ -1049,7 +1061,7 @@ mod tests {
             "breaking: format 0.1 pin: removed",
             "additive: format 0.1 medium: added",
             "breaking: format 0.1 fixtures/format/0.1/p.ew/manifest.json: changed",
-            "api-guard: 10 breaking, 7 additive",
+            "api-guard: 10 breaking, 0 declared, 7 additive",
         ];
         let s5 = |item: &str, what: &str| {
             format!(
@@ -1063,7 +1075,7 @@ mod tests {
                 failure: vec![
                     s5("device Side", "value right removed"),
                     s5("device mode", "value b removed"),
-                    s5("device note", "removed"),
+                    undeclared("note"),
                     s5("device tag", "type changed from string to integer"),
                     s5("device level", "added as required"),
                     s5("index.json", "format changed from \"0.1\" to \"0.2\""),
@@ -1111,7 +1123,7 @@ mod tests {
                 lines: [
                     "additive: format 0.1 device mode: value c added",
                     "additive: format 0.1 device extra: added",
-                    "api-guard: 0 breaking, 2 additive",
+                    "api-guard: 0 breaking, 0 declared, 2 additive",
                 ]
                 .map(str::to_owned)
                 .to_vec(),
@@ -1138,19 +1150,30 @@ mod tests {
         d["$defs"].as_object_mut().unwrap().remove("Side");
     }
 
+    /// The failure of the removed `item` of the kind `device` that no line declares.
+    fn undeclared(item: &str) -> String {
+        format!(
+            "format 0.1: device {item}: removed since v0.1.0; it, or what holds it, needs the line \"- \
+             format-removed: <kind> <path>: <what brings an older project over>\" in {RELEASE_NOTES} (ADR-0011 \
+             amendment 10)"
+        )
+    }
+
     const SIDE_GONE: &str = "- format-removed: device side: read and left out\n\
          - format-removed: device Side: gone with `side`";
 
     /// A property and a definition whose removal is declared pass, the definition's members with it, and the report
-    /// still names each. The release that carries the lines empties the notes: the removal passes after it too.
+    /// names each as declared, not as breaking. The release that carries the lines empties the notes: the removal passes after it too.
     #[test]
     fn a_declared_removal_passes() {
         let (s, report) = with_line("format-removed", without_side, SIDE_GONE);
         assert_eq!(report.failure, Vec::<String>::new());
         for item in ["side", "Side", "Side.at"] {
-            let line = format!("breaking: format 0.1 device {item}: removed");
+            let line = format!("declared: format 0.1 device {item}: removed");
             assert!(report.lines.contains(&line), "{item}: {:?}", report.lines);
         }
+        let summary = report.lines.last().map(String::as_str);
+        assert_eq!(summary, Some("api-guard: 0 breaking, 3 declared, 0 additive"));
         s.git(&["tag", "v0.2.0"]);
         s.write(RELEASE_NOTES, NOTES_WITHOUT);
         assert_eq!(format_report(&s).failure, Vec::<String>::new());
@@ -1179,14 +1202,7 @@ mod tests {
             ),
         ] {
             let (_s, report) = with_line(&format!("format-removed-{name}"), without_side, line);
-            let expected: Vec<String> = (fails.iter())
-                .map(|item| {
-                    format!(
-                        "format 0.1: device {item}: removed since v0.1.0; a released format changes only additively \
-                         (ADR-0011 amendment 6)"
-                    )
-                })
-                .collect();
+            let expected: Vec<String> = fails.iter().map(|item| undeclared(item)).collect();
             assert_eq!(report.failure, expected, "{name}");
         }
     }
@@ -1330,7 +1346,7 @@ mod tests {
             .iter()
             .map(|(item, what)| format!("breaking: format 0.1 {item}: {what}"))
             .collect();
-        lines.push("api-guard: 4 breaking, 0 additive".to_owned());
+        lines.push("api-guard: 4 breaking, 0 declared, 0 additive".to_owned());
         assert_eq!(
             report,
             Report {
@@ -1391,7 +1407,7 @@ mod tests {
             .iter()
             .map(|(item, what)| format!("breaking: format 0.1 {item}: {what}"))
             .collect();
-        lines.push("api-guard: 4 breaking, 0 additive".to_owned());
+        lines.push("api-guard: 4 breaking, 0 declared, 0 additive".to_owned());
         assert_eq!(
             report,
             Report {
