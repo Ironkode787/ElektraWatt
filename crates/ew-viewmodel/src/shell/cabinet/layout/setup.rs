@@ -753,24 +753,27 @@ impl Area<State> {
         self.dialog = Some(crate::shell::Dialog::Form(form));
     }
 
-    /// The Create enclosure dialog: the location (the given one, else the focused page's, else the first, else a new
+    /// The Create enclosure dialog: the location (the given one, else the proposed one,
+    /// `Session::proposed_cabinet_location`; where none is, an empty field, and in a project without a location a new
     /// one: the list's first choice "New location", with its code proposed in the field under it) and the enclosure
     /// part (the part of the location's enclosure, where it has one; else the given one, else the first: the project's
     /// copies, then the libraries' parts).
     fn enclosure_form(&self, location: Option<String>, part: Option<String>) -> crate::shell::FormDialog {
         let page = self.focused_page_id();
-        let (locations, page_location) = match &self.project {
+        let (locations, proposed) = match &self.project {
             Some(project) => (
                 project.session.layout_locations(),
-                page.and_then(|pg| project.session.page_structure(pg).0),
+                project.session.proposed_cabinet_location(page),
             ),
             None => (Vec::new(), None),
         };
         let location = location
-            .or_else(|| page_location.map(|l| l.to_string()))
             .filter(|l| locations.iter().any(|(id, _)| id.to_string() == *l))
-            .or_else(|| locations.first().map(|(id, _)| id.to_string()))
-            .unwrap_or_else(|| NEW_LOCATION.to_owned());
+            .or_else(|| proposed.map(|l| l.to_string()))
+            .unwrap_or_else(|| {
+                let none = locations.is_empty();
+                none.then(|| NEW_LOCATION.to_owned()).unwrap_or_default()
+            });
         let (parts, held) = self.enclosure_part_choices(&location);
         let part = held.or(part).or_else(|| first_part(&parts)).unwrap_or_default();
         let options = std::iter::once((

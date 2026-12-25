@@ -1872,6 +1872,14 @@ impl Session {
             .collect()
     }
 
+    /// The location Create enclosure proposes, opened on the page `page`: the page's own, else the one most devices on
+    /// the wiring pages carry, else the first; never one a supply comes from
+    /// (`ew_derive::layout::proposed_cabinet_location`).
+    pub fn proposed_cabinet_location(&self, page: Option<Uuid>) -> Option<Uuid> {
+        ew_derive::layout::proposed_cabinet_location(&self.query(), page.map(Id::from_uuid))
+            .map(|l| l.as_uuid())
+    }
+
     /// The project's layout spaces as `(space id, display name, location node id)`, ordered by name then ID.
     pub fn layout_spaces(&self) -> Vec<(Uuid, String, Option<Uuid>)> {
         let q = self.query();

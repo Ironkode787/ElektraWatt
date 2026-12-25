@@ -12,8 +12,10 @@ the parts list and the enclosure legend read it from there.
 ## Add the enclosure
 
 2. Choose **Enclosure** in the Draw tab's Layout group (also **Project ▸ Setup ▸ Enclosure…**). An enclosure
-   belongs to a location (`+CAB1`), the cabinet. The dialog proposes the page's location, else the project's first;
-   in a project without one it proposes **New location**, the first choice of the Location list, with a code such as
+   belongs to a location (`+CAB1`), the cabinet. The dialog proposes the page's location, else the one most devices on
+   the wiring pages have, else the first, but never one a supply comes from (`+Supply`): where that is the only one,
+   choose the location yourself.
+   In a project without a location it proposes **New location**, the first choice of the Location list, with a code such as
    `CAB1` that you can change. It proposes the first enclosure part of the project or of an installed library, such as
    "Wall enclosure 600 × 800 × 250 mm"; choose others from the lists if you like, then **Create**.
    The page now shows the enclosure and its mounting plate, centred on the whole sheet at the scale that fits it, and

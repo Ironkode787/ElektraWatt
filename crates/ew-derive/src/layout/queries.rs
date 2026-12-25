@@ -670,26 +670,64 @@ pub fn unlocated(q: &Q) -> Vec<Id<Device>> {
 /// terminal's field side (its strip's `field_side`), and every one does. What a layout page's Give location offers the
 /// cabinet's location in one step, the field devices unticked.
 pub fn unlocated_drawn(q: &Q) -> Vec<(Id<Device>, bool)> {
-    let (pages, reps) = (q.pages(), q.table::<ew_schema::Representation>());
-    let wiring = |f: Id<ew_schema::Function>| {
-        q.idx().reps_of_function(f).any(|r| {
-            reps.get(r).and_then(|r| pages.get(r.page)).is_some_and(|p| {
-                matches!(
-                    p.kind,
-                    ew_schema::PageType::MultiLine | ew_schema::PageType::SingleLine
-                )
-            })
-        })
-    };
     unlocated(q)
         .into_iter()
         .filter(|d| {
             std::iter::once(*d)
                 .chain(q.idx().terminals_of_strip(*d))
-                .any(|d| q.idx().functions_of_device(d).any(wiring))
+                .any(|d| on_wiring_page(q, d))
         })
         .map(|d| (d, behind_terminals(q, d)))
         .collect()
+}
+
+/// Whether a wiring page (multi-line or single-line) draws `device`.
+fn on_wiring_page(q: &Q, device: Id<Device>) -> bool {
+    let (pages, reps, idx) = (q.pages(), q.reps(), q.idx());
+    idx.functions_of_device(device)
+        .flat_map(|f| idx.reps_of_function(f))
+        .filter_map(|r| pages.get(reps.get(r)?.page))
+        .any(|p| {
+            matches!(
+                p.kind,
+                ew_schema::PageType::MultiLine | ew_schema::PageType::SingleLine
+            )
+        })
+}
+
+/// The location a new cabinet is proposed at: the location of `page` where it has one, else the one that most devices
+/// drawn on the wiring pages carry; of equals, and where no device carries one yet, the first in the structure's order.
+/// Never one a supply comes from (an external reference names it: "+Supply"): no cabinet of the project stands there.
+/// `None` where no other location is left.
+pub fn proposed_cabinet_location(
+    q: &Q,
+    page: Option<Id<ew_schema::Page>>,
+) -> Option<Id<ew_schema::StructureNode>> {
+    let supplies: BTreeSet<_> = q.external_refs().iter().filter_map(|(_, x)| x.location).collect();
+    let of_page = page
+        .and_then(|p| q.get::<crate::PageStructure>(p).node(Aspect::Location))
+        .filter(|l| !supplies.contains(l));
+    if of_page.is_some() {
+        return of_page;
+    }
+    let mut count: BTreeMap<Id<ew_schema::StructureNode>, usize> = BTreeMap::new();
+    for (d, _) in q.devices().iter().filter(|(d, _)| on_wiring_page(q, *d)) {
+        if let Some(l) = location_of(q, d) {
+            *count.entry(l).or_default() += 1;
+        }
+    }
+    let nodes = q.structure_nodes();
+    crate::structure_order(q)
+        .into_iter()
+        .map(|(l, _)| l)
+        .filter(|l| {
+            !supplies.contains(l)
+                && nodes
+                    .get(*l)
+                    .is_some_and(|n| n.aspect == ew_schema::Open::Known(Aspect::Location))
+        })
+        .rev()
+        .max_by_key(|l| count.get(l).copied().unwrap_or_default())
 }
 
 /// Whether every wire and core from `device` ends, past junctions and its own points, at a terminal's field side, and

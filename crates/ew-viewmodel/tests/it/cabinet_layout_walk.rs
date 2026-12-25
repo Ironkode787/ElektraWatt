@@ -61,6 +61,62 @@ fn buttons(s: &ShellModel) -> Vec<String> {
         .collect()
 }
 
+/// Create enclosure… proposes the location that most devices on the wiring pages carry, never the one a supply comes
+/// from: where that is the only one its location is empty and its button says to choose one. A project without a
+/// location still starts with a new one.
+#[test]
+fn create_enclosure_proposes_the_devices_location_and_never_a_supplys() {
+    let proposed = |s: &mut ShellModel| {
+        done(s, "layout.enclosure_new", json!({}));
+        let form = common::form(s);
+        let f = form.fields.iter().find(|f| f.name == "location").expect("its location");
+        let words = f.options.iter().find(|(v, _)| *v == f.value).map(|(_, w)| w.clone());
+        let offered: Vec<String> = f.options.iter().map(|(_, w)| w.clone()).collect();
+        let why = spec(s.dialog().unwrap(), s).primary.disabled;
+        done(s, "ui.dismiss", json!({}));
+        (words, why, offered)
+    };
+    let tmp = Tmp::new("cabinet-proposed");
+    let mut s = project(&tmp);
+    assert_eq!(proposed(&mut s).0.as_deref(), Some("New location"));
+    // The mains comes from +Supply, the project's only location.
+    done(&mut s, "tool.ip", json!({}));
+    done(&mut s, "ip.name", json!({"text": "L1"}));
+    let p = common::grid_point(&s, (60, 40));
+    common::click_at(&mut s, p);
+    done(&mut s, "tool.select", json!({}));
+    let point = (common::tables(&s).reps.iter())
+        .find(|r| r.ip.is_some())
+        .map(|r| r.id.to_string());
+    common::select_ids(&mut s, &[point.expect("the point")]);
+    done(&mut s, "ip.supply_in", json!({"location": "Supply", "device": "-X0"}));
+    let (words, why, offered) = proposed(&mut s);
+    assert_eq!((words, why.as_deref()), (None, Some("Choose a location")));
+    assert_eq!(offered, ["New location", "+Supply"], "it can still be chosen");
+    // One device in the area, which stands before the cabinet, and two in the cabinet: the cabinet's.
+    done(&mut s, "place.pick", json!({"part": "EW-GEN-SW-1", "template": 0}));
+    let sn = &s.canvas().unwrap().page().snapper;
+    let p = sn.page_to_sheet((sn.page_of_index(80), sn.page_of_index(20)));
+    common::click(&mut s, p, json!({"alt": true}));
+    done(&mut s, "tool.select", json!({}));
+    let devices: Vec<String> = (common::tables(&s).reps.iter())
+        .filter(|r| r.device.is_some())
+        .map(|r| r.id.to_string())
+        .collect();
+    assert_eq!(devices.len(), 3);
+    for (code, of) in [("AREA", &devices[..1]), ("CAB1", &devices[1..])] {
+        done(&mut s, "structure.new", json!({"kind": "location", "designation": code}));
+        common::select_ids(&mut s, of);
+        done(
+            &mut s,
+            "props.set",
+            json!({"row": "device/derived.structure.location", "value": format!("+{code}")}),
+        );
+    }
+    assert_eq!(proposed(&mut s).0.as_deref(), Some("+CAB1"));
+    s.shutdown();
+}
+
 #[test]
 fn an_enclosure_made_elsewhere_is_drawn_on_the_layout_page_and_the_cabinet_is_filled() {
     let tmp = Tmp::new("cabinet-walk");

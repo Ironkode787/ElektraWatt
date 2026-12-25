@@ -60,3 +60,4 @@ change here.
 - api-add: `valve.set_occupancy` takes `part_variant` beside a valve's `part`, as `valve.set_positions` does.
 - behaviour-change: The variant chosen in the device browser is the one placed and ordered, whatever is placed: a terminal through the strip chooser, a card, a CPU or a valve terminal drawn as a box, a bus symbol, a new station, a valve on a terminal's position; the pointer names it ("new device CPU-OWN · 24 V"). The part's own numbers were ordered. With a variant chosen, a free function is filled only on a device of that variant, else a new device is made.
 - behaviour-change: Insert device and the label at the pointer name a part's variant in the project's language ("Blauw"), as Properties and the lists do.
+- behaviour-change: Create enclosure proposes the location most devices on the wiring pages have (it was the first of the project), and never one a supply comes from; where only that one exists its Location is empty until you choose.
