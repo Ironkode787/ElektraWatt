@@ -163,7 +163,7 @@ unbinds another channel on the same CP (FR-PLC-005); an explicit binding wins ov
   else the first part use whose part has a PLC section), creates the missing channels, and gives an existing channel
   0 … count − 1 the part's channel kind with a notice, keeping its binding; a kind of a newer format is kept with a
   notice. Surplus channels stay and are named in a notice; the derivation reads only the channels below the count.
-- **N2** (`solenoid_binding`): for the valve at position q (p = q − 1; of two children at one position the lower ID)
+- **N2** (`solenoid_binding`): for the valve at position q (p = q − 1; the one `valve_slots` names, of two the lower ID)
   and each map entry, the channel `solenoid_channel(entry, p)` below the channel count and the coil `coil_cp_idx`
   over the valve's functions in ID order, the same evaluation as `solenoid_positions`. A pair is considered when its
   valve is new in the transaction, moved (parent or position), re-parted or gained a function, or when its channel is

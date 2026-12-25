@@ -818,9 +818,10 @@ pub fn in_module_row(child: &Device) -> bool {
 
 /// `valve_slots(module)` (doc 11 §5.6): the occupancy of each position 1 … n of a module, n its
 /// [`valve_positions`]: a [`ValveSlot::Valve`] (of two valve or plate children at a position, the lower ID holds it), a
-/// [`ValveSlot::Blank`] or [`ValveSlot::Empty`]; a child that is neither a valve nor a plate leaves its position empty.
-/// The second children at a position and the children outside 1 … n are listed apart (EW-FL-013); a child module
-/// ([`in_module_row`]) is in neither. Empty for a device that is no module. Policy Memo.
+/// [`ValveSlot::Blank`] or [`ValveSlot::Empty`]. The second valves and plates at a position and those outside 1 … n are
+/// listed apart (EW-FL-013). A child that is neither a valve nor a plate (a supply plate with a number) holds no
+/// position and is listed nowhere, nor is a child module ([`in_module_row`]). Empty for a device that is no module.
+/// Policy Memo.
 #[derive(Debug)]
 pub struct ValveSlots;
 
@@ -859,13 +860,6 @@ impl Query for ValveSlots {
             let Some(p) = d.position.filter(|_| !in_module_row(d)) else {
                 continue;
             };
-            let Some(i) = usize::try_from(p)
-                .ok()
-                .filter(|i| (1..=usize::from(count)).contains(i))
-            else {
-                out.outside.push((p, c));
-                continue;
-            };
             let slot = if d.kind == Some(DeviceKind::BlankingPlate) {
                 ValveSlot::Blank { device: c }
             } else if is_valve(c) {
@@ -874,6 +868,13 @@ impl Query for ValveSlots {
                     state: d.state.clone(),
                 }
             } else {
+                continue;
+            };
+            let Some(i) = usize::try_from(p)
+                .ok()
+                .filter(|i| (1..=usize::from(count)).contains(i))
+            else {
+                out.outside.push((p, c));
                 continue;
             };
             if held[i - 1] {

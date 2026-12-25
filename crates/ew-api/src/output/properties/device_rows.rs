@@ -39,6 +39,12 @@ pub(crate) fn cable_gland(q: &Q, d: Id<Device>) -> Option<ew_derive::layout::Cab
     })
 }
 
+/// Whether a device is one that holds a position of a valve terminal (`ew_derive::ValveSlots`): a valve or a blanking
+/// plate.
+pub(crate) fn holds_valve_position(q: &Q, d: &Device) -> bool {
+    d.kind == Some(ew_schema::DeviceKind::BlankingPlate) || !ew_derive::valve_functions(q, d.id).is_empty()
+}
+
 /// What the Gland row of a cable offers: the project's gland parts by their number, or none (the proposal again).
 fn gland_choice(q: &Q) -> FieldType {
     let mut options: Vec<String> = (q.parts().iter())
@@ -612,8 +618,9 @@ impl Session {
             }));
         }
         // A valve's position on its valve terminal (`assembly.attach` owns the member, so the
-        // schema's own row under Structure is read-only): one Key row for valves and the children of a module with valve positions, typed into to move
-        // one valve to another position (`assembly.attach` through `Session::layout_edit`).
+        // schema's own row under Structure is read-only): one Key row for valves and blanking plates, typed into to move
+        // one to another position (`assembly.attach` through `Session::layout_edit`). Another child of a module with
+        // valve positions (a supply plate) holds none: it has the row only while it has a number, to take it off.
         // Per device: its module with valve positions (if any) and its position there; `None` for no valve.
         type Seat = (Option<Id<Device>>, Option<u32>);
         let seats: Vec<Option<Seat>> = devices
@@ -622,7 +629,8 @@ impl Session {
                 // A PLC module stands in the row of modules, its slot its PLC group's (doc 10 §3.7).
                 let dev = q.devices().get(*d).filter(|dev| !ew_derive::in_module_row(dev))?;
                 let module = dev.parent.filter(|p| ew_derive::valve_positions(q, *p).is_some());
-                (module.is_some() || ew_derive::device_fits_terminal(q, *d))
+                let seated = module.is_some() && (dev.position.is_some() || holds_valve_position(q, dev));
+                (seated || ew_derive::device_fits_terminal(q, *d))
                     .then_some((module, module.and(dev.position)))
             })
             .collect();

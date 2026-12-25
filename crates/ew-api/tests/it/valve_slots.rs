@@ -1473,3 +1473,83 @@ fn a_valve_given_fewer_ports_says_which_tubes_went() {
     kept.sort();
     assert_eq!(kept, ["1", "2", "3"], "the 3/2 valve's ports");
 }
+
+/// Doc 11 §5.6: a supply plate holds no position of its terminal, whatever its number (an older project holds one: its
+/// Position row took it). The position reads empty, but the blanking plate EW-FL-013 offers, a valve filled or pasted
+/// there and a count below it are no way to lose the plate and its tube: what needs the number is refused by the
+/// plate's tag. Properties offers the row only to take the number off.
+#[test]
+fn a_supply_plate_with_a_number_is_lost_to_no_position_command() {
+    let mut s = project(2130);
+    let at = |x: i64, y: i64| (x * 1_000_000, y * 1_000_000);
+    let t = place_drawn_terminal(&mut s, at(40, 40));
+    let supply = "ew.iso.valve-supply-plate";
+    let plate = place(&mut s, "EW-GEN-VTS-1", supply, at(200, 160), Some(t)).expect("the supply plate");
+    assert_eq!(device(&s, plate).parent.map(|p| p.as_uuid()), Some(t));
+    let air = place(&mut s, "EW-GEN-AIR-1", "ew.iso.air-supply", at(40, 200), None).expect("the air supply");
+    tube(&mut s, (air, "1"), (plate, "1")).expect("a tube");
+    let position = |s: &Session, d: Uuid| {
+        (s.property_sheet(&[d]).sections.iter().flat_map(|c| &c.rows))
+            .any(|r| r.key == "device/derived.position")
+    };
+    let typed = |s: &Session, d: Uuid, text: &str| {
+        s.layout_edit(&ew_api::output::LayoutEdit {
+            kind: "device".to_owned(),
+            target: d,
+            others: Vec::new(),
+            row: "derived.position".to_owned(),
+            text: text.to_owned(),
+        })
+    };
+    assert!(!position(&s, plate), "a supply plate has no position to type");
+
+    let number =
+        |p: u32| json!({"parent": t.to_string(), "children": [{"device": plate.to_string(), "position": p}]});
+    run(&mut s, "assembly.attach", number(3)).expect("numbered, as an older project has it");
+    let findings_of = |s: &Session| findings(s, "EW-FL-013", t);
+    let fix = (findings_of(&s).into_iter().filter_map(|f| f.fix))
+        .find(|x| x.params["position"] == json!(3))
+        .expect("position 3 is empty");
+    let valve = library_part(&s, "EW-GEN-VLV-3");
+    let copies = s.module_part_copies(valve);
+    let holds = json!({"valve": {"state": "used", "part": valve.to_string()}});
+    let refused = [
+        (fix.command.as_str(), fix.params),
+        (
+            "valve.set_occupancy",
+            json!({"module": t.to_string(), "position": 3, "occupancy": holds, "copies": copies}),
+        ),
+        (
+            "valve.set_positions",
+            json!({"terminal": t.to_string(), "rows": [{"position": 3, "holds": holds}], "copies": copies}),
+        ),
+    ];
+    let tags = |d| ew_derive::short_tag(&s.query(), Id::from_uuid(d));
+    let said = format!("position 3 of {} already holds {}", tags(t), tags(plate));
+    for (name, params) in refused {
+        let cmd = AnyCommand {
+            name: name.into(),
+            params,
+        };
+        let e = s.preview(&cmd).expect_err("the plate has the number").to_string();
+        assert!(e.contains(&said), "{name}: {e}");
+    }
+    let empty = json!({"module": t.to_string(), "position": 3, "occupancy": "empty"});
+    run(&mut s, "valve.set_occupancy", empty).expect("nothing to empty");
+    assert_eq!(device(&s, plate).position, Some(3));
+    assert_eq!(tube_ends(&s).len(), 2, "its tube stays");
+
+    // Above the count it is no finding; its emptied row takes the number off, and the row goes with it.
+    run(&mut s, "assembly.attach", number(9)).expect("numbered above the count");
+    assert_eq!(findings_of(&s).len(), 4, "the four empty positions alone");
+    assert!(position(&s, plate));
+    let off = typed(&s, plate, "").expect("the number taken off");
+    s.execute(&off).expect("taken off");
+    assert_eq!(device(&s, plate).position, None);
+    assert_eq!(device(&s, plate).parent.map(|p| p.as_uuid()), Some(t));
+    assert!(!position(&s, plate));
+    // A valve keeps its row and its number.
+    let v = fill(&mut s, t, 3, true);
+    assert!(position(&s, v));
+    assert!(typed(&s, v, "").is_err(), "a valve has a position");
+}

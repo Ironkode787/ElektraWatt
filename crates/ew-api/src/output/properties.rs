@@ -58,7 +58,8 @@ use connection_rows::{ip_ends, potential_records, prop_via};
 pub(crate) use context::{SheetCx, aspect_label, cable_length_text};
 pub(crate) use device_rows::{
     base_cp_designation, cable_gland, cp_designation_command, device_cp_entries, duplicate_cp_host,
-    gland_part, no_gland_why, strip_accessory_rows, tech_data_with, variant_parts, variant_use,
+    gland_part, holds_valve_position, no_gland_why, strip_accessory_rows, tech_data_with, variant_parts,
+    variant_use,
 };
 pub use fluid_rows::DeviceMedia;
 pub(crate) use fluid_rows::{medium_points, mounted_words, source_port};

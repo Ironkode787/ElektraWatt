@@ -1759,7 +1759,7 @@ pub struct SolenoidSlot {
     /// The channel number the map assigns; `None` when the entry does not resolve at this position or the
     /// number is not below the part's channel count.
     pub channel: Option<u16>,
-    /// The device at that position among the module's children (the lowest ID when several hold it).
+    /// The valve or blanking plate that holds the position ([`crate::ValveSlots`]).
     pub valve: Option<Id<Device>>,
     /// The valve's coil CP for the solenoid ([`solenoid_coil`]); `None` when the valve does not declare the
     /// solenoid or no valve sits at the position.
@@ -1788,21 +1788,15 @@ impl Query for SolenoidPositions {
             return Arc::new(Vec::new());
         };
         let channel_count = plc.channel_count();
-        let devices = q.devices();
-        // the child at each position, the lowest ID first
-        let mut at: BTreeMap<u32, Id<Device>> = BTreeMap::new();
-        let mut children: Vec<Id<Device>> = q.idx().device_children(*key).collect();
-        children.sort();
-        // A child module stands in the row of modules, not on a valve position (doc 10 §3.7).
-        for c in children {
-            let on_position = devices.get(c).filter(|d| !crate::in_module_row(d));
-            if let Some(p) = on_position.and_then(|d| d.position) {
-                at.entry(p).or_insert(c);
-            }
-        }
+        let held = q.get::<crate::ValveSlots>(*key);
         let mut out = Vec::new();
         for position in 1..=u32::from(map.count) {
-            let valve = at.get(&position).copied();
+            let valve = match held.slots.get(position as usize - 1) {
+                Some(crate::ValveSlot::Valve { device, .. } | crate::ValveSlot::Blank { device }) => {
+                    Some(*device)
+                }
+                _ => None,
+            };
             for entry in &map.map {
                 let channel = solenoid_channel(entry, position - 1).filter(|c| *c < channel_count);
                 let coil = valve.and_then(|v| solenoid_coil(q, v, &entry.solenoid));

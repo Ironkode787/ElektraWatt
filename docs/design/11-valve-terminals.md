@@ -37,7 +37,9 @@ flowchart TB
     corrected or updated from a library or a file, its parent made a terminal. A valve a project already holds so
     stays, and the project can be edited;
   - `Blank`: a `BlankingPlate` child;
-  - `Empty`: no child, reported by EW-FL-013.
+  - `Empty`: no valve and no blanking plate, reported by EW-FL-013. Another child with the number (a supply plate
+    of an older project) holds no position: no command deletes it or gives it the position's part, and a command that
+    needs the number is refused by its tag.
 
   The BOM and the slot table distinguish all of them (FR-FLU-004). Channel states follow the bound coil's device
   state ([10](10-plc-and-bus.md) §3.2, FR-PLC-019).

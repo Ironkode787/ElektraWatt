@@ -362,7 +362,7 @@ pub(crate) fn refuse_held_above(
         .into_iter()
         .filter_map(|c| tx.get::<Device>(c))
         .filter(|d| d.position.is_some_and(|p| p > u32::from(count)))
-        .filter(|d| is_plate(d) || crate::commands::assembly::fits_terminal(tx, d.id))
+        .filter(|d| crate::commands::fluid::holds_position(tx, d))
         .collect();
     children.sort_by_key(|d| (d.position, d.id));
     let held: Vec<TextArg> = children

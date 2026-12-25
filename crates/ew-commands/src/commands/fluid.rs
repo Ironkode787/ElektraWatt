@@ -131,13 +131,19 @@ pub(crate) fn count_in(tx: &TxBuilder<'_>, module: &Device) -> Option<ew_derive:
     })
 }
 
-/// The child of `module` at valve position `position`: of two, the lower ID. A module of the terminal stands in the row
-/// of modules ([`ew_derive::in_module_row`]) and is never read, so no command that sets a position replaces one.
+/// Whether a child of a module holds the valve position of its number, as `ew_derive::ValveSlots` counts it: a valve or
+/// a blanking plate. No other device does (a supply plate with a number, a module in the row of modules), so no command
+/// that sets a position replaces one.
+pub(crate) fn holds_position(tx: &TxBuilder<'_>, d: &Device) -> bool {
+    !ew_derive::in_module_row(d) && (is_plate(d) || crate::commands::assembly::is_valve_device(tx, d.id))
+}
+
+/// The child of `module` that holds valve position `position` ([`holds_position`]): of two, the lower ID.
 pub(crate) fn child_at(tx: &TxBuilder<'_>, module: Id<Device>, position: u32) -> Option<Arc<Device>> {
     tx.children_of(module)
         .into_iter()
         .filter_map(|c| tx.get::<Device>(c))
-        .filter(|d| d.position == Some(position) && !ew_derive::in_module_row(d))
+        .filter(|d| d.position == Some(position) && holds_position(tx, d))
         .min_by_key(|d| d.id)
 }
 
@@ -194,7 +200,7 @@ pub(crate) fn remove_child(
     Ok(())
 }
 
-/// Whether a child of a module is a blanking plate; every other child at a position is taken as its valve.
+/// Whether a child that holds a position ([`holds_position`]) is a blanking plate, not a valve.
 pub(crate) fn is_plate(d: &Device) -> bool {
     d.kind == Some(DeviceKind::BlankingPlate)
 }
@@ -212,7 +218,8 @@ fn part_use(part: Id<Part>) -> PartUse {
     }
 }
 
-/// A child of a module at a position, in the tag scheme of `valve.add`.
+/// A child of a module at a position, in the tag scheme of `valve.add`. Refused where a device that is neither a valve
+/// nor a blanking plate has the number: the program deletes or changes none for a position.
 fn new_child(
     tx: &mut TxBuilder<'_>,
     module: Id<Device>,
@@ -221,6 +228,17 @@ fn new_child(
     parts: Vec<PartUse>,
     state: DeviceState,
 ) -> Result<Id<Device>, CmdError> {
+    let other = (tx.children_of(module).into_iter())
+        .filter_map(|c| tx.get::<Device>(c))
+        .find(|d| d.position == Some(position) && !ew_derive::in_module_row(d) && !holds_position(tx, d));
+    if let Some(other) = other {
+        return tx.reject(text!(
+            "refusal-valve-position-held",
+            position.to_string(),
+            crate::words::device(tx, module),
+            crate::words::device(tx, other.id)
+        ));
+    }
     let id: Id<Device> = tx.mint();
     tx.insert(Device {
         id,

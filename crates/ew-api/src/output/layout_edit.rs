@@ -947,19 +947,24 @@ impl Session {
                 })
             }
             // A valve's position on its module or valve terminal: `assembly.attach` there at the typed position, which
-            // refuses a position another child holds in words.
+            // refuses a position another child holds in words. An emptied field takes the number off a device that is
+            // neither a valve nor a blanking plate; those have one.
             ("device", "position") => {
-                let Some(position) = text.parse::<u32>().ok().filter(|p| *p > 0) else {
+                let device = q.devices().get(Id::from_uuid(edit.target));
+                let position = text.parse::<u32>().ok().filter(|p| *p > 0);
+                let off = text.is_empty()
+                    && device.is_some_and(|d| !super::properties::holds_valve_position(&q, d));
+                if position.is_none() && !off {
                     return Err(LayoutEditError::Refused(text!("props-position-number")));
-                };
-                let Some(parent) = q.devices().get(Id::from_uuid(edit.target)).and_then(|d| d.parent) else {
+                }
+                let Some(parent) = device.and_then(|d| d.parent) else {
                     return Err(LayoutEditError::Refused(text!("props-position-no-terminal")));
                 };
                 typed(&AttachChildren {
                     parent,
                     children: vec![ChildSpec {
                         device: Id::from_uuid(edit.target),
-                        position: Some(position),
+                        position,
                     }],
                     swap: false,
                 })

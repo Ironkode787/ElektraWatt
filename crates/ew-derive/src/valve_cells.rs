@@ -929,12 +929,13 @@ pub fn first_slotted_box<'a>(
 }
 
 /// The supply of a valve terminal drawn in its box's supply end: the lowest-ID function of the terminal, else of a
-/// child without a position, that taps a gallery ([`crate::gallery_tap`]: the terminal's own supply ports, a supply
-/// plate's). `None` when the terminal has neither.
+/// child that is no valve (one without a number first), that taps a gallery ([`crate::gallery_tap`]: the terminal's own
+/// supply ports, a supply plate's). `None` when the terminal has neither.
 pub fn terminal_supply(q: &Q, terminal: Id<Device>) -> Option<Id<ew_schema::Function>> {
     let devices = q.devices();
-    let children = crate::fluid::ordered_children(q, terminal).into_iter();
-    let plates = children.filter(|c| devices.get(*c).is_some_and(|d| d.position.is_none()));
+    let mut plates = crate::fluid::ordered_children(q, terminal);
+    plates.retain(|c| crate::fluid::valve_functions(q, *c).is_empty());
+    plates.sort_by_key(|c| devices.get(*c).is_some_and(|d| d.position.is_some()));
     std::iter::once(terminal).chain(plates).find_map(|d| {
         let taps = crate::fluid::GALLERIES.iter();
         taps.filter_map(|g| crate::gallery_tap(q, d, g))

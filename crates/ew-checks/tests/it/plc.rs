@@ -21,6 +21,9 @@ const VALVE: u128 = 0x1201;
 const COIL: u128 = 0x1301;
 const VALVE_DEF: u128 = 0x520;
 const VALVE_SYM: u128 = 0x521;
+const BODY_DEF: u128 = 0x522;
+const BODY_SYM: u128 = 0x523;
+const BODY: u128 = 0x524;
 const PART: u128 = 0x600;
 /// The valve's part: it declares solenoids 14 and 12.
 const VALVE_PART: u128 = 0x601;
@@ -45,6 +48,14 @@ fn fixture_with(meta: &Value) -> Fx {
         &json!([]),
         // the valve's internal coils
         &json!({"contact_kind": "coil"}),
+    );
+    // the valve itself
+    fx.fndef_with(
+        BODY_DEF,
+        BODY_SYM,
+        &[(0, "1", json!({}))],
+        &json!([]),
+        &json!({"contact_kind": "valve"}),
     );
     fx.part(
         VALVE_PART,
@@ -86,7 +97,10 @@ fn fixture_with(meta: &Value) -> Fx {
         .with("parent", json!(us(M1)))
         .with("position", json!(1));
     fx.with_parts(VALVE, &[VALVE_PART]);
-    fx.push(json!({"$k": "function", "id": us(COIL), "device": us(VALVE), "def": us(VALVE_DEF)}));
+    fx.push(
+        json!({"$k": "function", "id": us(COIL), "device": us(VALVE), "def": us(VALVE_DEF), "role": "aux"}),
+    );
+    fx.push(json!({"$k": "function", "id": us(BODY), "device": us(VALVE), "def": us(BODY_DEF)}));
     fx.push(json!({
         "$k": "representation", "id": us(COIL + 0x10_000), "functions": [us(COIL)], "page": us(P1),
         "symbol": us(VALVE_SYM), "pos": [0, 40_000_000],
