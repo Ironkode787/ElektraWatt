@@ -517,18 +517,17 @@ snap_on_rail(rail, device, cursor, mode):
 - **Bulk placement.** Auto-fill rail… (`layout.auto_fill_rail`) offers the cabinet's unplaced devices, then the
   devices without a location, each a row with a tick; Fill places the ticked ones, and a ticked device without a
   location takes the cabinet's location in the same undo step (a refused fill takes it back). The devices marked in
-  Unplaced devices start ticked, without marks all of them. Only a device whose primary part mounts on a rail profile,
-  or a strip with terminals, can be ticked; any other stands greyed with the reason (`NotOnRail`): no part, a part that
-  does not say what it mounts on (Mounts on, in Parts), or one that mounts otherwise. A script names the devices
-  (`devices`: IDs or tags; one that cannot be ticked is refused with its reason) or, leaving them out, takes the
-  ticked ones. **Give location…** leaves a device unticked that stands outside the cabinet (`stands_outside`): a sensor,
-  a cylinder, a motor or a valve terminal by its FnDef category, or one whose every wire and core ends at a terminal's
-  field side or, as a cable's core, at a device in the cabinet. Schematic order is (page order, row, column) of each
-  device's main representation. **`Auto-fill rail` keeps `30 mm` (`30_000_000 nm`) clear at both ends of the rail**,
-  placing items (including any leading or trailing strip end brackets) inside `[30 mm, L − 30 mm]` so auto-filled
-  devices stand clear of the default `25 mm` M5 fixing screw at each rail end ([12](12-surface-features.md) §10.3).
-  Manual placement and moves (`layout.place`, `layout.move`, `layout.place_assembly`) remain unrestricted across the
-  full rail `[0, L]`.
+  Unplaced devices start ticked, without marks all but those outside the cabinet. Only a device whose primary part
+  mounts on a rail profile, or a strip with terminals, can be ticked; any other stands greyed with the reason
+  (`NotOnRail`): no part, a part that does not say what it mounts on (Mounts on, in Parts), or one that mounts
+  otherwise. A script names the devices (`devices`: IDs or tags; one that cannot be ticked is refused with its reason)
+  or, leaving them out, takes the ticked ones. Who has no location, and the ticks Give location… and this form start
+  with: [12](12-panel-pages.md) §5.6. Schematic order is (page order, row, column) of each device's main
+  representation. **`Auto-fill rail` keeps `30 mm` (`30_000_000 nm`) clear at both ends of the rail**, placing items
+  (including any leading or trailing strip end brackets) inside `[30 mm, L − 30 mm]` so auto-filled devices stand
+  clear of the default `25 mm` M5 fixing screw at each rail end ([12](12-surface-features.md) §10.3). Manual placement
+  and moves (`layout.place`, `layout.move`, `layout.place_assembly`) remain unrestricted across the full
+  rail `[0, L]`.
 
 ### 3.4 Strips, assemblies and group accessories
 
@@ -731,7 +730,7 @@ no function and no schematic symbol.
   - *Wrong surface kind* (plate or door): `"A gland goes through a wall of the cabinet: place it on the bottom, the top or a side."`
   - *Missing cable diameter (`NoGland::NoDiameter`)*: names the cable and part (`"-103W1's part EW-GEN-CBL-17 gives no outer diameter: set Outer diameter in Parts or choose a gland in Properties."`).
   - *No stock gland seals the cable (`NoGland::NoneSeals { od }`)*: names the cable and outer diameter (`"No gland in workshop stock seals -103W1 (23 mm): add a matching gland to stock or choose one in Properties."`).
-  - *Location mismatch*: when the project has cables but none crosses the cabinet's location boundary (`"No cable leaves this cabinet: …"`), with Give location… as its button.
+  - *Location mismatch*: when the project has cables but none crosses the cabinet's location boundary (`"No cable leaves this cabinet: …"`), with Give location… while a device has none ([12](12-panel-pages.md) §5.6).
   - *Pre-assembled cables only*: `"The cables that leave +CAB are pre-assembled, so no gland is asked for them: choose
     one in a cable's Properties (Gland) where it takes its own."`
   - *Already placed*: when every crossing cable already has a placed gland (`"Every cable gland for +CAB is already placed."`).

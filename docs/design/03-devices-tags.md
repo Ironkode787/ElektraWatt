@@ -408,8 +408,9 @@ derived:
    `Child`-scheme device → parent, unplaced device → parent, mounted sensor → its actuator for the structure alone) is
    acyclic, a structural invariant of `ew-model` (ADR-0009 amendments 4 and 11).
 6. **Full tag** = rendered structure + "-" + product designation. **Displayed tag on page p** omits each aspect
-   whose node equals page p's node (FR-NUM-002). Reports, labels and exports use the full tag unless the report
-   form configures the displayed form.
+   whose node equals the one page p shows (FR-NUM-002; a page without a location of its own shows its cabinet's,
+   [12](12-panel-pages.md) §5.6). Reports, labels and exports use the full tag unless the report form configures the
+   displayed form.
 
 Because the page number is a token, not a stored value, a page renumber changes every page-based tag on that page
 in the same transaction without touching a device record.

@@ -157,15 +157,9 @@ At a small scale the tags of one rail would run into each other, so:
   first side (above, or below when above leaves the surface), the other side, then one stack level (its height plus
   0.5 mm) further out on either side, up to four levels; a place other than the first must stay on the surface. The
   leader runs from the label to the footprint's edge. A row without collisions prints as before.
-- **The short form.** A page without a location of its own suppresses the location of the layout space its view
-  shows: on the cabinet's own layout "+CAB-102Q1" prints "-102Q1". This is one rule for every page
-  (`page_display_structure`, which the displayed tag, the layout labels, the legend's tag and the title block's
-  `{page.location}` read): a page without a location of its own takes the cabinet its view shows, else the one location
-  every device drawn on it has (a page whose devices have two locations, or none, takes none), so a schematic page of
-  one cabinet prints "-102A1" and says "+CAB" once in its title block. Devices still take their structure from the
-  page's own slots only. Give location… sets that slot, unless its tick is off, on a page on which every device then has
-  a location, one of them alone in a cabinet: the page takes the cabinet's, and only the field's devices on it print
-  theirs (`pages_to_locate`). A page with a device that has none takes none, since the device would stand in the cabinet.
+- **The short form.** A label leaves out the location its page shows: on the cabinet's own layout "+CAB-102Q1" prints
+  "-102Q1". This is one rule for every page, a schematic page too (`page_display_structure`, §5.6). Devices still take
+  their structure from the page's own slots only.
 - **A label can be moved.** A drag of a label (or balloon) that stands off its footprint moves it alone; one inside
   its footprint moves alone once its placement is selected, else it goes with its device's drag. With one placement
   selected its label shows a dashed box 2 points off the text with a handle outside its top right corner, so that the
@@ -274,3 +268,89 @@ deletes its legend list.
 Neither is built. Dimensions on a panel page and views of the cabinet from another side than a surface's come with the
 3D view: a surface's page states its scale and its datum, and the hole table states every hole's place from that
 datum ([13](13-drilling.md) §9.2), which is what the workshop measures from.
+
+### 5.6 Where devices stand: the location a page shows and a tag prints
+
+**A page without a location of its own shows the location of the one cabinet whose devices it draws; the others print
+theirs. Nothing is written on the page, so it holds whichever way a device got its location, and after an undo.**
+
+It is one derivation, `PageDisplayStructure` (`page_display_structure(page)`, `ew-derive/src/structure.rs`), which the
+displayed tag, the layout labels, a layout legend's rows and the title block's `{page.location}` read. First match wins:
+
+1. the location typed for the page or its section;
+2. on a layout page the cabinet its view shows;
+3. of the locations of the devices drawn on it: the only one; else the only one that a cabinet holds (`cabinet_of`);
+   else, where one cabinet holds all of those (+CAB1 and its door +CAB1+DOOR), that cabinet's own;
+4. none: devices of two cabinets, or of two locations before either has an enclosure. Every tag then prints its own.
+
+- **A device without a location does not count, and does not hold the rule back.** Its tag prints none and stays short.
+  To ask first that every device has one would make all the cabinet's tags grow after the first of two field devices
+  is given its place, and again with each symbol drawn later. EW-CORE-086 and Give location… name such a device.
+- **It is what the page shows, not where its devices stand.** `page_structure` keeps the typed location alone: a device
+  without a location takes that one (`structure_of`), so a reckoned one there would put the motor in the cabinet and
+  would be reckoned from itself. The page tree, the contents list, the pairing of interruption points and the page's
+  full name read `page_structure` too. Which cables leave a cabinet reads the devices (`device_place`), never a page.
+- A strip's tag is printed by the same rule, its terminals with it. The cabinet's side has no mark of its own.
+
+**Who has no location yet is one question:** `unlocated_drawn(q: &Q) -> Vec<(Id<Device>, bool)>`
+(`ew-derive/src/layout/queries.rs`), every device drawn on a wiring page (multi-line or single-line) without a location,
+whatever its part says of mounting, placed or not. A terminal, a child and a sensor on an actuator stand where their
+`structure_parent` does, so that one is listed for them. A cable, which runs between places, and an earth connection are
+not listed. The `bool` is `stands_outside`, the guess the ticks start from; first match wins:
+
+1. it stands on the machine (`OnMachine`): outside;
+2. its every wire and core ends at a terminal's field side or, as a cable's core, at a device in the cabinet: outside;
+3. a part of it declares how it mounts (rail, screws, cut-out, busbar): inside; its parts all declare that they are not
+   mounted: outside; a part mounted on its parent, or one that says nothing, leaves it to the next rule;
+4. its category is field equipment (a sensor, a motor): outside; anything else: inside.
+
+What the drawing shows goes before what the part declares, and that before the category: a fan or a door sensor whose
+part goes in a cut-out starts inside, a rail device in a field box at the far end of a cable outside, a valve terminal
+for a rail inside.
+
+| Place | Becomes |
+|---|---|
+| `PageDisplayStructure` | Rule 3 above in place of "the one location its devices have" |
+| `pages_to_locate` with its helpers and its `Session` method, the form's `pages` field and parameter, `form-locate-pages`, `toast-locate-pages` | Removed: no command writes a page's location for its tags. `give_location` takes devices alone |
+| `would_print_location`, its `Session` method, `locate-row-prefixed` | Removed: a row names its device; the table's heading says once "A tag prints its location where its page shows another." |
+| `unlocated_drawn`, `stands_outside` | As above |
+| `unlocated` | Stays for Auto-fill rail…: the devices to mount that have no location and no place, drawn or not |
+| `fill_candidates`, `fill_offer` | A device without a location that `stands_outside` starts unticked, as in Give location…; marked devices start ticked whatever the guess |
+| `proposed_cabinet_location` | The page's own, else the one most devices on the wiring pages have; none where no device has one. Never a supply's |
+| Create enclosure's form (`enclosure_form`) | With nothing proposed: New location where the project has no location but a supply's; else an empty list with the line "Choose a location" under it |
+| Give location… (`act_layout_locate_devices`) | **New location** last in its list, its code typed under it (`new_location_field`, empty at first); parameter `new_location?`. It opens at the cabinet's location while a listed device starts inside, else at the location outside every cabinet that most devices have (never a supply's), else at New location. Choosing a location sets the ticks: the devices inside for a location of this cabinet, those outside for any other. A script that names neither location nor devices gives the cabinet's to those inside |
+| Its words | Title "Give devices their location"; tick column "Takes it"; refusal "Tick the devices that take the location". The toast names Unplaced devices for a location of the cabinet alone, else it is that of Devices ▸ Location… |
+| Devices ▸ Location…, Move to location… (`act_devices_set_location`) | New location likewise, also in a project without a location, where the form was refused |
+| Create enclosure's making of a location (`act_layout_enclosure_new`) | One function that the three forms call, moved out of it: `location_given_or_new(&mut self, action, params) -> Result<(Uuid, String, bool), Outcome>`, the `bool` whether it was made. A code that a location at the top has is that location. The two location forms fold the making into their one undo step; a refusal takes it back |
+| Properties (`act_props_set`, `commit_text`, `commit_value`) | The code stays: the page's rule follows. The refusal `typed-node-missing` names the place: "Location “+FIELD” is not in the project. Make it in Project structure first; one below another is written after it, such as +A1+B2." It is the refusal of every typed function and location, so the forms and the tables say it too |
+| Auto-fill rail… (`act_layout_auto_fill_rail`) | Gives the cabinet's location with the fill; the page's rule follows |
+| `gland_note`, `gland_why` | One reading of `unlocated_drawn` gives the sentence and the button. Some wait: "No cable leaves this cabinet: each has its ends in one location, or an end not wired or on a device without a location. Give the devices outside the cabinet their location." with Give location… as its button. None waits: "No cable leaves this cabinet: each has its ends in one location, or an end not wired. Give the devices outside the cabinet another location: Location in Properties." without a button. Place cable glands is refused in the same words |
+| The plate's hint "Next: give the cabinet's devices the location …" (`command_bar.rs`) | Stands while a listed device starts inside: a motor left over does not hold up the next step |
+| The user guide (Panel layout), the release lines of Give location… and Create enclosure | Say the above; the line on the page's tick goes |
+
+The walk: page 101 has no location and draws -101F1, -101K1 and strip -X1 for the cabinet, motor -101M1 on a cable, and
+-101B1, a field device whose part is not mounted.
+
+| What a person does | The window says | Tags on page 101 |
+|---|---|---|
+| Nothing yet; the project has no location | Create enclosure proposes New location, CAB1 | All short; the title block names none |
+| Creates +CAB1, then **Give location…** | Five rows at +CAB1; -101F1, -101K1 and -X1 ticked | -101F1, -101K1, -X1, -101M1, -101B1; title block +CAB1 |
+| Then presses **Give location…** on the bottom's page | -101M1 and -101B1, both ticked, at New location; the person types FIELD | -101F1, -101K1, -X1, +FIELD-101M1, +FIELD-101B1; the glands of the cables wait |
+| Or types +FIELD in **Properties** of -101M1 | Refused: make it in Project structure first. Made there and typed again, it is taken | +FIELD-101M1, the four others short; -101B1 likewise after it |
+| Or marks both rows, **Devices ▸ Location…** | New location, FIELD; one step | As after the bottom's button |
+| Or begins with **Auto-fill rail…** | -101F1, -101K1 and -X1 ticked; they take +CAB1 with the fill | As after the first Give location… |
+| Undoes any of these | The step undone | As before it, the title block too |
+| Draws -101K2 later | EW-CORE-086 and Give location… name it | -101K2; no other tag changes |
+| Gives -101K1 +CAB2, which has an enclosure too | No message | Each tag prints its location; the title block names none. While +CAB2 has no enclosure only +CAB2-101K1 does |
+| Types +FIELD for the page itself | The page's Location row shows it | +CAB1-101F1, -101M1: the person's word goes first, and a device without a location takes it |
+| Gives +CAB1 and +FIELD before there is an enclosure | No message | Both print, until Create enclosure says which is the cabinet |
+
+**An older project** changes in what it prints, not in what it stores: a page without a location that draws devices of
+two or more locations, those of one cabinet among them, prints that cabinet's tags without it and names it in its title
+block. Full tags, lists, labels and cross-references stay. The release line: "behaviour-change: A page without a
+location of its own shows the location of the one cabinet whose devices it draws, also beside devices of other
+locations: the cabinet's tags print short and the title block names it. In an older project such pages print so when it
+is opened."
+
+**Left out:** a change of the format, a check rule, a command, a setting; a location guessed for a field device; making a
+location from the Properties row; the reckoned location in the page tree and the contents list, which hold what is typed.
