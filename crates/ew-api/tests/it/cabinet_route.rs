@@ -128,6 +128,32 @@ fn a_wire_within_the_door_is_a_length_and_no_line_on_the_plate() {
     );
 }
 
+/// Route's card marks a page with what runs on the surface that page shows: the door's 904 with the wires between two
+/// devices of the door, the bottom's 905 with none, and the plate's 902 alone with the ducts' fill. The card holds every
+/// wire of the cabinet on each.
+#[test]
+fn routes_card_marks_a_page_with_the_ways_of_its_surface_alone() {
+    let mut s = common::sample_without_ways();
+    let within = wire(
+        &s,
+        &common::wire_between(&s, "-102S2 (door),12", "-102S1 (door),13"),
+    );
+    let mut marks = |folio: &str| {
+        let (card, _) = s.cabinet_route(folio, false).unwrap().unwrap();
+        let ways: Vec<_> = card.ways.iter().map(|w| w.wire).collect();
+        let chips = card.ducts.iter().filter(|d| d.chip.is_some()).count();
+        (ways, chips, card.lengths.len())
+    };
+    let (plate, chips, lengths) = marks("902");
+    assert!(!plate.is_empty() && !plate.contains(&within) && chips > 0);
+    let (door, chips, on_door) = marks("904");
+    assert!(door.contains(&within), "{door:?}");
+    assert!(!door.iter().any(|w| plate.contains(w)), "{door:?}");
+    assert_eq!((chips, on_door), (0, lengths));
+    let (bottom, chips, on_bottom) = marks("905");
+    assert_eq!((bottom.len(), chips, on_bottom), (0, 0, lengths));
+}
+
 /// A wire to a device that mounts on no surface of its own (the stud -103W2 given a copy of its part mounted `none`, as
 /// a part of one's own may come, and taken off the plate) gets no way: the card keeps its typed length and says why in
 /// words.

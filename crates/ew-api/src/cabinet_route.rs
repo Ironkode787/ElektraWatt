@@ -34,8 +34,8 @@ pub struct CardDuct {
     pub limit: u8,
     /// Whether the fullest piece is over the limit.
     pub over: bool,
-    /// Where its chip stands on the page: the middle of its fullest piece (page nm).
-    pub chip: (i64, i64),
+    /// Where its chip stands on the page: the middle of its fullest piece (page nm); `None` on a page of another surface.
+    pub chip: Option<(i64, i64)>,
     /// How many wires run along it.
     pub wires: usize,
     /// How many of them run along its fullest piece.
@@ -119,7 +119,7 @@ impl CardWire {
     }
 }
 
-/// One way the canvas draws while the card is open, a way on the plate the page shows: its points in the plate's frame.
+/// One way the canvas draws while the card is open, on the surface the page shows: its points in that surface's frame.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct CardWay {
     /// The wire.
@@ -160,7 +160,7 @@ pub struct CabinetRoute {
     pub site: Vec<CardWire>,
     /// The wires without a way, each with why.
     pub without: Vec<CardWire>,
-    /// The ways the plan lays on the plate.
+    /// The ways the plan lays on the surface the page shows.
     pub ways: Vec<CardWay>,
     /// The stored ways of wires the cabinet no longer lays (doc 12-3d §8.5), which the plan removes whatever else it
     /// does.
@@ -377,10 +377,8 @@ impl Session {
             Some(PageRef::Drawn(p)) => Some(p),
             _ => None,
         };
-        let projection = page
-            .and_then(|p| now.get::<crate::output::PageSurfaceView>(p).as_ref().clone())
-            .map(|v| v.projection);
-        let card = card(&now, &after, space, command, all, projection.as_ref());
+        let view = page.and_then(|p| now.get::<crate::output::PageSurfaceView>(p).as_ref().clone());
+        let card = card(&now, &after, space, command, all, view.as_ref());
         Some(Ok((card, preview)))
     }
 }
@@ -512,16 +510,17 @@ fn planned_by(now: &Q, after: &Q, space: Id<LayoutSpace>, all: bool) -> Vec<Plan
     out
 }
 
-/// The card of the plan of `space` on the snapshot `now`, its stored state `after`; its marks on the page of
-/// `projection`.
+/// The card of the plan of `space` on the snapshot `now`, its stored state `after`; its marks on the page of `view`, of
+/// the surface that page shows alone.
 fn card(
     now: &Q,
     after: &Q,
     space: Id<LayoutSpace>,
     command: AnyCommand,
     all: bool,
-    projection: Option<&ew_scene::panel::Projection>,
+    view: Option<&crate::output::panel::SurfaceViewOf>,
 ) -> CabinetRoute {
+    let (shown, projection) = (view.map(|v| v.surface), view.map(|v| &v.projection));
     let plan = planned_by(now, after, space, all);
     let surface = ew_derive::layout::plate_of_space(now, space);
     let records = after.get::<WireRecordSet>(());
@@ -600,8 +599,8 @@ fn card(
         };
         match &w.planned {
             Planned::Way(way) => {
-                // A way between two devices of one door runs on the door, not on the plate the page shows.
-                if ew_derive::layout::way_surface(now, &way.ends, &way.steps) == surface {
+                // A way is drawn on the page of its ducts' plate (of its door, between two devices of one door).
+                if ew_derive::layout::way_surface(now, &way.ends, &way.steps) == shown {
                     let page = page_points(now, projection, way, |c| lane_of(r.wire.id, c));
                     // The end in the door is drawn at the plate's edge on the hinge side.
                     let door_at = match (way.steps.first(), way.steps.last()) {
@@ -680,12 +679,12 @@ fn card(
             };
             let inner = fill.inner.0;
             let chip = ew_derive::layout::DuctLine::of(after, c)
+                .filter(|_| shown == Some(plate))
                 .and_then(|l| {
                     let piece = fill.fullest.and_then(|i| fill.pieces.get(i))?;
                     l.at((piece.from + piece.to) / 2)
                         .map(|(_, p)| on_page(projection, p))
-                })
-                .unwrap_or_default();
+                });
             out.ducts.push(CardDuct {
                 carrier: c.as_uuid(),
                 label: ew_derive::text::carrier_label(label),

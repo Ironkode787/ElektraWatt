@@ -444,7 +444,7 @@ impl Area<State> {
                 .route
                 .ducts
                 .iter()
-                .map(|d| (d.chip, chip_words(d.percent, d.limit, d.over)))
+                .filter_map(|d| Some((d.chip?, chip_words(d.percent, d.limit, d.over))))
                 .collect(),
             notes: door_note(&c.route.ways).into_iter().collect(),
         }

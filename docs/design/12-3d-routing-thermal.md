@@ -623,8 +623,9 @@ schematic page the same button routes the drawing) shows the preview. The canvas
 card is open (and the page as it was when it closes): every planned way as a line from its pins into the ducts and
 along them, in `canvas.ghost`, the ways in a duct side by side across its width; the wires to a door as one arrow
 to the hinge side with their count; and on each duct a chip with its fill where it is fullest ("8 %"; over the limit
-the chip takes the warning icon, "72 % · over 60 %"). A row of the card hovered or selected shows its way alone, in
-the accent. In the Preview tab the card:
+the chip takes the warning icon, "72 % · over 60 %"). The page of a door or a wall shows what runs on that surface
+alone: the ways between two devices of the door, and no duct's chip. A row of the card hovered or selected shows its way
+alone, in the accent. In the Preview tab the card:
 
 - the lead: "Route: cabinet +CAB. 41 wires get a way through the ducts; 3 are made on site. Nothing has changed
   yet.";
