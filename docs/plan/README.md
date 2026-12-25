@@ -16,8 +16,7 @@ M2.5, maintenance, closed on 2026-11-11 ([m2.5.md](https://github.com/Ironkode78
 |---|---|
 | [m5.5.md](m5.5.md) | The milestone that is running, hygiene: what it is for, its rows, the order |
 | [backlog.md](backlog.md) | Open work, one row each, by milestone. A finished row is deleted |
-| [backlog-later.md](backlog-later.md) | Unscheduled rows: a seed for planning, not a commitment |
-| [work-packages.csv](work-packages.csv) | The work breakdown: one row per work package, built and unbuilt, with its milestone |
+| [backlog-later.md](backlog-later.md) | Unscheduled rows: a seed for planning, not a commitment; at its end the unbuilt work packages of 1.0 and later |
 | [../../ROADMAP.md](../../ROADMAP.md) | The milestones by name and content |
 
 **How the plan is kept.**

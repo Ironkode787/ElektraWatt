@@ -396,3 +396,45 @@ counsel, a standard or a real export before it is built.
 - FT-2171 `docs, content`: Open points of the vision (doc 00): whether the pilot ever delivers native EPLAN projects (AS-1; EPLAN XML export stays Later); two reference-size projects timed in QET as the baseline of SC-3; German in the window by 1.0, through Weblate; whether the pilot has UL 508A or NFPA 79 work (North American standards stay Later).
 - FT-2172 `ew-commands, ew-reports, ew-panel`: Open points of the brainstorm (doc 01): I/O-list generation at 1.0 from flat value sets (one macro per row, placeholders), conditional rules at 1.x once real typicals are collected; thermal at 1.0 for a single compartment with user-supplied coefficients, multi-compartment and vendor curves at 1.x; the labour estimate (IDEA-062) first as a user SQL report, built in only if pilot users adopt it; the GUI live bridge for agents (IDEA-086, FR-EXT-018) decided after measuring use of the headless server.
 - FT-2173 `ew-format, ew-store, ew-checks`: The integrity findings of the format's reader and the store (about 45 message forms) are shown in the Messages pane in English as written, also in a Dutch window. To word them per language each finding must carry the typed fields its message is built from, with a pattern per rule: about 300 lines for messages a person meets only on a damaged or foreign file. Left English (release manager, 2026-11-24).
+
+## The work packages of 1.0 and later
+
+What the work breakdown of the plan held and is not built, one row per package: the milestone it was planned for, the
+requirements it meets, the unbuilt packages it comes after, and the effort (optimistic / likely / pessimistic).
+
+- WP-S0.05 (M7): Steward, signing identities and trademark: LG-3, LG-4 close. NFR-COMP-01, NFR-COMP-02, NFR-COMP-08, NFR-DOC-08. Accepted by NFR-COMP-08. 1 / 1.5 / 2.5 person-weeks.
+- WP-S0.07 (M7): Funding applications and reporting.
+- WP-S0.09 (M7): Pilot programme, community and governance to 1.0. NFR-UX-05, NFR-LIC-14, NFR-LIC-13. Accepted by NFR-UX-05. 6 / 9 / 13.5 person-weeks.
+- WP-S1.23 (M6): Headless read-only MCP server. FR-EXT-016, FR-EXT-026, FR-EXT-033, FR-EXT-034, NFR-SEC-08, NFR-PRIV-08. Accepted by NFR-SEC-08. 1 / 2 / 3.5 person-weeks.
+- WP-S1.26 (M6): Model 1.0 completion: connections, terminals, cables, numbering, project. FR-CON-016, FR-CON-028 to FR-CON-030, FR-CON-032, FR-CON-033, FR-NUM-020, FR-NUM-024 to FR-NUM-026, FR-TRM-008, FR-TRM-016, FR-TRM-023, FR-TRM-024, FR-CBL-017 to FR-CBL-019, FR-XRF-023, FR-PRJ-014, FR-PRJ-022, FR-PRJ-025, FR-PRJ-026. Accepted by AC-22. 4 / 5.5 / 8 person-weeks.
+- WP-S1.27 (M6, may move to 1.x): Project languages and translation exchange. FR-I18N-004 to FR-I18N-008, FR-I18N-012, FR-I18N-013, NFR-I18N-05. Accepted by AC-42. 2 / 3 / 4.5 person-weeks.
+- WP-S1.29 (M6, may move to 1.x): Macros 1.0: placeholders, variants, updates, table instantiation. FR-MAC-008 to FR-MAC-010, FR-MAC-012 to FR-MAC-015, FR-MAC-017. 2 / 3 / 5 person-weeks.
+- WP-S1.30 (M6): 1.0 rule packs, SQL rules and SARIF. FR-CHK-005, FR-CHK-007, FR-CHK-021, FR-CHK-029, FR-CHK-040, FR-CHK-041, FR-CHK-046, FR-CHK-049, FR-CHK-050, FR-CHK-052, FR-CHK-054, FR-CHK-061, FR-EXT-025. Accepted by AC-22. 3 / 4.5 / 7 person-weeks.
+- WP-S1.31 (M6, may move to 1.x): Revision compare, change lists and review. FR-REV-013 to FR-REV-018, FR-REV-023 to FR-REV-025, FR-COL-016, FR-COL-018, FR-COL-022. 3 / 4.5 / 7 person-weeks.
+- WP-S1.32 (M6, may move to 1.x): Automation 1.0: scripts, jobsets, macro recorder, MCP writes. FR-EXT-010, FR-EXT-012, FR-EXT-013, FR-EXT-017, FR-EXT-028. After WP-S1.23. 2 / 3 / 5 person-weeks.
+- WP-S1.33 (1.x): Plugins: WASM component host and SDK (1.x). FR-EXT-019 to FR-EXT-021, FR-EXT-035 to FR-EXT-037, NFR-SEC-07. Accepted by NFR-SEC-07. After WP-S1.32. 6 / 9 / 14 person-weeks.
+- WP-S1.34 (1.x): Core, collaboration and automation backlog (1.x). FR-PRJ-027, FR-PAG-004, FR-PAG-022, FR-SYM-027, FR-DEV-035, FR-DEV-036, FR-NUM-027, FR-MAC-016, FR-CHK-059, FR-REV-019, FR-COL-019, FR-COL-020, FR-COL-023, FR-EXT-018, FR-EXT-022, FR-I18N-014 to FR-I18N-016, FR-PLC-010, FR-BUS-020, FR-BUS-021, FR-FLU-022, FR-FLU-025, FR-FLU-034. After WP-S1.31. 8 / 11.5 / 16 person-weeks.
+- WP-S1.38 (M6): Parts 1.0, second part: classification, quality level, commercial data and the order list, library lint, render and pack. FR-PRT-018, FR-PRT-019, FR-PRT-021, FR-PRT-025, FR-PRT-032. 2.5 / 3.5 / 5 person-weeks.
+- WP-S2.14 (M6, may move to 1.x): Editor 1.0 completion. FR-UI-004, FR-UI-011, FR-UI-014, FR-UI-046, FR-UI-051, FR-SYM-026. 3 / 4.5 / 6.5 person-weeks.
+- WP-S2.15 (M6, may move to 1.x): Revision, review and merge UI. FR-COL-015, FR-COL-017, FR-REV-016 to FR-REV-018. After WP-S1.31. 2 / 3 / 4.5 person-weeks.
+- WP-S2.16 (M7): Usability round R2 and fixes. NFR-UX-01, NFR-UX-02. Accepted by NFR-UX-01, NFR-UX-02. After WP-S4.04. 1 / 1.3 / 2.2 person-weeks.
+- WP-S3.12 (M6): QET migration assistants: cables, fluid map, layout binding, reconstruction. FR-IMP-014, FR-IMP-018, FR-IMP-019, FR-IMP-039. 1.5 / 2.5 / 4 person-weeks.
+- WP-S3.14 (M6, may move to 1.x): Forms editor, ISO 5457 frames and PDF 1.0 options. FR-REP-040, FR-REP-050, FR-PAG-016, FR-PAG-026 to FR-PAG-028, FR-OUT-003, FR-OUT-012, FR-OUT-021, NFR-A11Y-05. 4.5 / 6.5 / 10 person-weeks.
+- WP-S3.15 (M6): 1.0 report kinds and user SQL reports. FR-REP-011, FR-REP-015, FR-REP-020, FR-REP-023 to FR-REP-026, FR-REP-029, FR-REP-031, FR-REP-045, FR-REP-049. Accepted by AC-22. 3 / 4.5 / 7 person-weeks.
+- WP-S3.17 (1.x): Device descriptions: GSD, GSDML and IODD import. FR-PLC-025, FR-PLC-026, FR-BUS-013. 2 / 3 / 5 person-weeks.
+- WP-S3.20 (1.x): Interop 1.x backlog. FR-IMP-024, FR-IMP-037, FR-PRT-020, FR-PRT-029, FR-PRT-030, FR-PRT-033, FR-EXP-010, FR-PLC-027, FR-PLC-034, FR-PLC-039, FR-REP-043, FR-REP-044. 5 / 8 / 12 person-weeks.
+- WP-S4.03 (M6, may move to 1.x): STEP worker (ew-step-worker). FR-LAY-020 to FR-LAY-022, NFR-PERF-18, NFR-REL-12. Accepted by NFR-PERF-18. 4 / 6 / 10 person-weeks.
+- WP-S4.04 (M6, may move to 1.x): 3D renderer and the Panel 3D workspace. FR-LAY-019, FR-LAY-064, FR-UI-029, FR-UI-003, FR-UI-006. Accepted by AC-34. 5.5 / 8 / 12 person-weeks.
+- WP-S4.09 (M6, may move to 1.x): Model views, dimensions, busbars, bonding and 3D export. FR-PAG-003, FR-LAY-035, FR-LAY-039, FR-LAY-041, FR-LAY-058, FR-CON-015, FR-EXP-007, FR-EXP-008. After WP-S4.04. 4 / 6.5 / 10 person-weeks.
+- WP-S4.10 (1.x): Thermal calculation and climate sizing. FR-THM-001 to FR-THM-009, FR-THM-012, NFR-PERF-23. Accepted by AC-36. 3 / 4 / 6 person-weeks.
+- WP-S4.11 (1.x): Physical 1.x backlog. FR-LAY-025, FR-LAY-031, FR-LAY-037, FR-LAY-038, FR-LAY-040, FR-LAY-044, FR-LAY-065, FR-LAY-066, FR-THM-010, FR-FLU-024, NFR-SEC-21. After WP-S4.09. 5 / 8 / 12 person-weeks.
+- WP-S5.08 (M6, may move to 1.x): Verification checklists and as-built package. FR-MFG-036 to FR-MFG-041. 2 / 3 / 4.5 person-weeks.
+- WP-S5.09 (M6, may move to 1.x): Read-only wiring viewer. FR-MFG-033. 2 / 3 / 5 person-weeks.
+- WP-S5.10 (1.x): Manufacturing 1.x backlog. FR-MFG-009, FR-MFG-014, FR-MFG-017, FR-MFG-023, FR-MFG-026, FR-MFG-034, FR-MFG-045, FR-TRM-025. After WP-S5.09. 4 / 6 / 9 person-weeks.
+- WP-S6.09 (M6): Monthly 0.x releases and support from MVP to 1.0. NFR-DOC-07. 2.5 / 4 / 6 person-weeks.
+- WP-S6.10 (M7): 1.0 quality layers and release hardening. FR-COL-011, FR-EXT-023, NFR-SEC-20, NFR-REL-05, NFR-REL-12, NFR-REL-14, NFR-PLAT-06, NFR-PLAT-08, NFR-SEC-12, NFR-SEC-15, NFR-SEC-19, NFR-PRIV-03, NFR-PRIV-04, NFR-REL-13, NFR-COMP-01. Accepted by NFR-REL-05, NFR-REL-14. 13.6 / 18.9 / 27.4 person-weeks.
+- WP-S6.11 (M7): External acceptance: TIA Portal, CODESYS and a machine shop (SC-7, SC-8). FR-PLC-036, FR-PLC-037, FR-MFG-020, FR-MFG-021. Accepted by AC-30, AC-35. 2 / 3.5 / 6 person-weeks.
+- WP-S6.12 (M7): 1.0 beta-to-release stabilisation. NFR-COMP-06, NFR-REL-14. Accepted by AC-22, AC-35, AC-42. After WP-S1.26, WP-S1.27, WP-S1.29, WP-S1.30, WP-S1.32, WP-S2.14, WP-S2.15, WP-S2.16, WP-S3.14, WP-S3.15, WP-S3.17, WP-S4.09, WP-S4.10, WP-S5.08, WP-S5.09, WP-S6.10, WP-S7.04. 4 / 6 / 9 person-weeks.
+- WP-S7.04 (M6, may move to 1.x): Full IEC 60617 and ISO 1219 libraries with symbol lint. FR-SYM-008, FR-SYM-020. 4 / 6 / 9 person-weeks.
+- WP-S7.07 (M7): Documentation and tutorials 1.0, German translation. NFR-DOC-03, NFR-A11Y-06, NFR-COMP-06, NFR-I18N-01. Accepted by NFR-DOC-03. 3.5 / 5 / 7.5 person-weeks.
+- WP-S7.08 (M7): First manufacturer data pack and content repositories. NFR-LIC-06. After WP-S1.38. 1.5 / 2.5 / 4 person-weeks.

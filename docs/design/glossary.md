@@ -544,8 +544,8 @@ The IEC 81346 prefixes that appear in tags:
 | U | `U-nn` | Entry of the unknowns register: a value not determinable from the reference set, marked with a triangle in the golden tables | §2, Golden project |
 | ADR | `ADR-nnnn` | Architecture decision record 0001 … 0030, with status Accepted or Proposed | [adr/](../adr/) |
 | EW rule | `EW-<FAMILY>-<nnn>` | Check rule ID (EW-POT-013, EW-CORE-031); each rule also has a six-digit code (005013) | [15](15-checks-revisions-collaboration.md) §2.2 |
-| WP | `WP-S<s>.<nn>` | Work package nn of stream s (S0 … S7) | [work-packages.csv](../plan/work-packages.csv) |
-| S | `S0` … `S7` | Work stream: foundation and governance, core model, interaction and UI, documents and migration, physical, manufacturing, quality and release, content | [work-packages.csv](../plan/work-packages.csv) |
+| WP | `WP-S<s>.<nn>` | Work package nn of stream s (S0 … S7) | [backlog-later.md](../plan/backlog-later.md) |
+| S | `S0` … `S7` | Work stream: foundation and governance, core model, interaction and UI, documents and migration, physical, manufacturing, quality and release, content | [backlog-later.md](../plan/backlog-later.md) |
 | M | `M0` … `M7`, `M-PP` | Milestone (M0 kick-off, M1 spine exit, M-PP pilot preview 0.0.x, M2 MVP, M3 automation and migration, M4 manufacturing and panel, M5 fluid power, M6 1.0 feature complete, M7 1.0 release) | [ROADMAP](../../ROADMAP.md) |
 | R | `R0`, `R1`, `R2` | Usability rounds (R1 passed at the MVP, R2 before 1.0); not to be confused with release labels | [16](16-ux-ui.md) §19 |
 | G | `G1` … `G13` | Gap topics of the research corrections (G1 storage, G2 versioning, G3 undo, G4 coordinates, G5 connections, G6 performance baseline, G7 text, G10 inspection, G11 supply chain); also `G6 baseline machine` | [gaps-and-corrections](../research/gaps-and-corrections.md) |
@@ -715,9 +715,9 @@ what changes in behaviour, not only in name, by EW term and grouped by area. The
 | TOC | Table of contents (a generated page) | [09 §2.4](09-reports-forms-output.md) |
 | UUID | Universally unique identifier | [ADR-0004](../adr/0004-identity-uuidv7-uuidv5.md) |
 | WASM | WebAssembly | [ADR-0020](../adr/0020-extensibility-tiers-and-security-model.md) |
-| WBS | Work breakdown structure | [work-packages.csv](../plan/work-packages.csv) |
+| WBS | Work breakdown structure | [backlog-later.md](../plan/backlog-later.md) |
 | WIT | WebAssembly Interface Types | [04 §10.4](04-architecture.md) |
-| WP | Work package | [work-packages.csv](../plan/work-packages.csv) |
+| WP | Work package | [backlog-later.md](../plan/backlog-later.md) |
 | XL | The largest project size class | [ADR-0022](../adr/0022-platform-matrix-and-performance-budgets.md) |
 | XLIFF | Translation exchange format (2.1) | [14 §8.5](14-interop.md) |
 | XLSX | Spreadsheet format used for tables and the TIA tag table | [14 §8](14-interop.md) |
