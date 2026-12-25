@@ -653,7 +653,10 @@ fn air_consumption_prints_the_typed_load_by_default() {
         .iter()
         .find(|c| c.key == "load")
         .expect("Load column present");
-    assert!(!load.offered, "Load prints by default on Air consumption and force");
+    assert!(
+        !load.offered,
+        "Load prints by default on Air consumption and force"
+    );
 
     // On the sample's page 932, the Load N heading and the sample's typed loads (250, 300) print by default.
     let sample = crate::common::sample();
@@ -669,7 +672,10 @@ fn air_consumption_prints_the_typed_load_by_default() {
         .into_iter()
         .map(|(_, t)| t)
         .collect();
-    assert!(printed.iter().any(|t| t == "Load N"), "heading on 932: {printed:?}");
+    assert!(
+        printed.iter().any(|t| t == "Load N"),
+        "heading on 932: {printed:?}"
+    );
     assert!(printed.iter().any(|t| t == "250"), "250 N on 932: {printed:?}");
     assert!(printed.iter().any(|t| t == "300"), "300 N on 932: {printed:?}");
 }

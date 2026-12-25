@@ -223,7 +223,8 @@ fn a_copied_or_reopened_cylinder_follows_its_new_type_and_says_reads_the_same() 
     // Make and save an own cylinder CY-32-100-X.
     let mut own = s.start_sheet(start).expect("cylinder sheet");
     s.set_draft_field(&mut own, "manufacturer", "Example").unwrap();
-    s.set_draft_field(&mut own, "part_number", "EX-CYL-32-100").unwrap();
+    s.set_draft_field(&mut own, "part_number", "EX-CYL-32-100")
+        .unwrap();
     s.set_draft_field(&mut own, "type_designation", "CY-32-100-X")
         .unwrap();
     assert_eq!(sizes(&own), ("32".to_owned(), "100".to_owned()));
@@ -243,9 +244,7 @@ fn a_copied_or_reopened_cylinder_follows_its_new_type_and_says_reads_the_same() 
 
     // Another like it: changing Type to CY-50-80-X updates both sizes.
     let saved_sheet = s.part_draft(saved_id).expect("reopen saved cylinder");
-    let mut copied = s
-        .new_part_draft_copying(&saved_sheet)
-        .expect("copy cylinder");
+    let mut copied = s.new_part_draft_copying(&saved_sheet).expect("copy cylinder");
     assert_eq!(sizes(&copied), ("32".to_owned(), "100".to_owned()));
     s.set_draft_field(&mut copied, "type_designation", "CY-50-80-X")
         .unwrap();

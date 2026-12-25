@@ -338,8 +338,16 @@ fn cable_type_list_shows_shielded_omitted_reasons_new_in_sight_and_typed_number(
         options[1].1, "New cable type…",
         "New cable type… at the top in sight"
     );
-    assert!(cbl23.1.contains("shielded"), "shielded cable says shielded: {}", cbl23.1);
-    assert!(!cbl8.1.contains("shielded"), "unshielded cable does not: {}", cbl8.1);
+    assert!(
+        cbl23.1.contains("shielded"),
+        "shielded cable says shielded: {}",
+        cbl23.1
+    );
+    assert!(
+        !cbl8.1.contains("shielded"),
+        "unshielded cable does not: {}",
+        cbl8.1
+    );
     assert!(
         !cbl29_disabled,
         "missing cross-section is not a refusal: {:?}",
@@ -417,8 +425,7 @@ fn sensor_lead_offers_sensor_cable_reopens_on_second_sensor_and_refuses_too_few_
             Outcome::Done
         );
         assert_eq!(
-            d.shell_mut()
-                .dispatch("messages.fix", &serde_json::json!({})),
+            d.shell_mut().dispatch("messages.fix", &serde_json::json!({})),
             Outcome::Done
         );
         shown(d);
