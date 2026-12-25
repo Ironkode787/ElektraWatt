@@ -299,6 +299,21 @@ pub fn mm_exact(nm: i128) -> String {
     }
 }
 
+/// What a rail or a duct is cut to ([`crate::carrier_cuts`]) in a sentence, without the unit, each length as `mm` writes
+/// it: "470", "160 and 170", "2 × 215 and 100"; `None` where it has no length.
+pub fn cut_lengths(cuts: &[(i128, u32)], mm: impl Fn(i128) -> TextArg) -> Option<TextArg> {
+    let mut items = (cuts.iter()).map(|(length, n)| match n {
+        1 => mm(*length),
+        n => text!("cut-lengths-times", n.to_string(), mm(*length)).into(),
+    });
+    let first = items.next()?;
+    let Some(last) = items.next_back() else {
+        return Some(first);
+    };
+    let all_but_last = items.fold(first, |a, b| text!("cut-lengths-comma", a, b).into());
+    Some(text!("cut-lengths-and", all_but_last, last).into())
+}
+
 /// Millimetres as the shortest decimal, with a decimal comma where `comma` (`7.5`, `7,5`): the one text of a length in
 /// millimetres, Properties' and the window's (with its unit, [`mm_with_unit`]).
 pub fn mm_words(nm: i128, comma: bool) -> String {

@@ -231,7 +231,7 @@ fn a_duct_cut_by_another_says_its_cut_length_and_resets_the_holes_that_moved() {
         "{notices:?}"
     );
     s.commit(preview).expect("applied");
-    assert_eq!(note(&s).as_deref(), Some("Cut to 450 mm: it meets other ducts"));
+    assert_eq!(note(&s).as_deref(), Some("Cut to 450 mm where ducts meet"));
     assert_eq!(
         first(&s),
         55 * MM,

@@ -348,6 +348,15 @@ fn rails_and_ducts_go_in_come_out_and_are_exchanged() {
     );
     let wider = work(|fx| fx.record(DUCT)["params"]["duct"]["width"] = json!(60 * MM));
     assert_eq!(of(&wider, A::ReplaceCarrier), ["duct 40 × 60 → 60 × 60 mm"]);
+    // A new duct right across it cuts it in two; the pieces are named, not their sum.
+    let crossed = work(|fx| {
+        fx.push(
+            json!({"$k": "carrier", "id": uid(0xb11), "surface": uid(PLATE), "kind": "duct", "part": {"copy": uid(P_DUCT)},
+                "path": [[200 * MM, 280 * MM], [200 * MM, 420 * MM]],
+                "params": {"duct": {"width": 40 * MM, "height": 60 * MM}}}),
+        );
+    });
+    assert_eq!(of(&crossed, A::ReplaceCarrier), ["cut to 500 → 130 and 330 mm"]);
     let out = work(|fx| gone(fx, DUCT));
     // An open hole in a plate is no work.
     assert_eq!(
@@ -759,7 +768,7 @@ fn a_place_that_is_missing_is_said() {
     assert_eq!(of(&placed, A::MakeHoles).len(), 1, "{placed:?}");
 }
 
-/// A bent duct has no centre line in words: its row names the page that draws it.
+/// A bent duct has no centre line in words: its row names the page that draws it and the pieces it is cut to.
 #[test]
 fn a_bent_duct_names_its_page() {
     let rows = work(|fx| {
@@ -772,7 +781,7 @@ fn a_bent_duct_names_its_page() {
     let mounted = of(&rows, A::Mount);
     assert_eq!(mounted.len(), 1, "{rows:?}");
     assert!(mounted[0].contains("see its line on the layout"), "{mounted:?}");
-    assert!(mounted[0].contains("cut to 310 mm"), "{mounted:?}");
+    assert!(mounted[0].contains("cut to 230 and 80 mm"), "{mounted:?}");
 }
 
 /// The words in Dutch write a size with a comma, a size of a text's own and one with a tag's point beside it alike.

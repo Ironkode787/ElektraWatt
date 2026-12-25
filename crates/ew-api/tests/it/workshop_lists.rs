@@ -1578,3 +1578,101 @@ fn main_switch_and_its_door_handle_line_up_across_the_cabinet() {
         "main switch and door handle must line up in enclosure coordinates: {enc:?}"
     );
 }
+
+/// A duct is cut into the pieces it lies in (FR-MFG-030): crossed right through by one duct two, by two ducts three, met
+/// at its end one shorter piece; two pieces of one length are one row with the count 2. Its cover is cut to the same
+/// pieces, its Length and the assembly list say them, and its metres are the pieces' sum. A rail that a duct crosses
+/// stays whole.
+#[test]
+fn a_crossed_duct_and_its_cover_are_listed_by_the_pieces_they_are_cut_to() {
+    const MM: i64 = 1_000_000;
+    let mut s = common::sample();
+    let (duct_1, plate, part, rail) = {
+        let q = s.query();
+        let carriers = q.table::<ew_schema::Carrier>();
+        let (id, c) = (carriers.iter())
+            .find(|(_, c)| c.kind == ew_schema::CarrierKind::Duct)
+            .expect("Duct 1");
+        let rail = (carriers.iter())
+            .find(|(_, r)| r.kind == ew_schema::CarrierKind::Rail && r.path[0].y.0 == 270 * MM)
+            .expect("the rail at 270 mm");
+        (id, c.surface, c.part.as_ref().map(|p| p.copy), rail.0)
+    };
+    let draw = |s: &mut Session, path: [[i64; 2]; 2]| {
+        let path = path.map(|p| p.map(|x| x * MM));
+        let add = AnyCommand {
+            name: "layout.carrier.add".into(),
+            params: json!({"surface": plate, "kind": "duct", "part": part, "path": path,
+                           "params": {"duct": {"width": 40 * MM, "height": 60 * MM}}}),
+        };
+        let receipt = s.execute(&add).expect("the duct");
+        receipt.outcome.primary.expect("the new duct").1.as_uuid()
+    };
+    // The rows of a carrier: pieces, length and metres, each part's by itself.
+    let rows = |s: &Session, c: ew_ids::Uuid| -> Vec<[String; 4]> {
+        let q = s.query();
+        let set = ew_reports::project_rows(&q, &ew_schema::ReportKind::CutList, None).expect("the cut list");
+        let ids: std::collections::BTreeSet<_> = set.rows.iter().map(|r| r.id.to_string()).collect();
+        assert_eq!(ids.len(), set.rows.len(), "each row has an ID of its own");
+        let cell = |r: &ew_reports::Row, key: &str| {
+            let at = set.column(key).expect("a column");
+            ew_reports::render::render(&q, &r.cells[at], &Default::default())
+        };
+        (set.rows.iter())
+            .filter(|r| r.sources.iter().any(|x| x.as_uuid() == c))
+            .map(|r| ["part_number", "pieces", "piece_length", "total"].map(|k| cell(r, k)))
+            .collect()
+    };
+    let with_cover = |cuts: &[(&str, &str, &str)]| -> Vec<[String; 4]> {
+        (cuts.iter())
+            .flat_map(|(n, mm, m)| {
+                ["EW-GEN-DUCT-1", "EW-GEN-COV-40"].map(|p| [p, n, mm, m].map(str::to_owned))
+            })
+            .collect()
+    };
+    let note = |s: &Session, c: ew_ids::Uuid| {
+        let sheet = s.property_sheet(&[c]);
+        (sheet.sections.iter().flat_map(|x| &x.rows))
+            .find(|r| r.key == "carrier/derived.length")
+            .and_then(|r| r.note.as_ref().map(ew_api::Text::english))
+    };
+    let duct = draw(&mut s, [[10, 100], [480, 100]]);
+    let cases: [(&[i64], &[(&str, &str, &str)], Option<&str>); 5] = [
+        (&[], &[("1", "470", "0.47")], None),
+        (
+            &[180],
+            &[("1", "150", "0.15"), ("1", "280", "0.28")],
+            Some("150 and 280"),
+        ),
+        (&[245], &[("2", "215", "0.43")], Some("2 × 215")),
+        (
+            &[130, 320],
+            &[("1", "100", "0.1"), ("1", "150", "0.15"), ("1", "140", "0.14")],
+            Some("100, 150 and 140"),
+        ),
+        (&[480], &[("1", "450", "0.45")], Some("450")),
+    ];
+    for (across, cuts, said) in cases {
+        for x in across {
+            draw(&mut s, [[*x, 40], [*x, 160]]);
+        }
+        assert_eq!(rows(&s, duct), with_cover(cuts), "crossed at {across:?}");
+        let words = said.map(|mm| format!("Cut to {mm} mm where ducts meet"));
+        assert_eq!(note(&s, duct), words, "crossed at {across:?}");
+        let heading = said.map_or("cut to 470 mm".to_owned(), |mm| format!("cut to {mm} mm"));
+        assert!(
+            lines(&s, "assembly_list")
+                .iter()
+                .any(|l| l.contains("at Y 100 mm, from X 10 to 480 mm") && l.contains(&heading)),
+            "{heading}: {:#?}",
+            lines(&s, "assembly_list")
+        );
+        for _ in across {
+            s.undo(&ew_api::Origin::Gui).expect("undo");
+        }
+    }
+    assert_eq!(rows(&s, duct_1.as_uuid()), with_cover(&[("1", "470", "0.47")]));
+    draw(&mut s, [[245, 200], [245, 340]]);
+    let whole = ["EW-GEN-RAIL-1", "1", "470", "0.47"].map(str::to_owned);
+    assert_eq!(rows(&s, rail.as_uuid()), [whole], "a rail is never cut by a duct");
+}

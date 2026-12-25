@@ -641,7 +641,8 @@ fn duct_block(q: &Q, set: &mut RowSet, d: &DuctAssembly, folio: &str) {
         .with("folio", folio.to_owned())
         .with(
             "cut",
-            d.cut.map_or_else(|| "none".to_owned(), ew_derive::mm_exact),
+            ew_derive::text::cut_lengths(&d.cuts, |l| ew_derive::mm_exact(l).into())
+                .unwrap_or_else(|| "none".into()),
         )
         .with("axis", if d.runs_across { "Y" } else { "X" })
         .with("across", mm_tenth_short(d.across))

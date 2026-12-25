@@ -207,8 +207,22 @@ pub fn carrier_label(q: &Q, carrier: Id<Carrier>) -> Option<CarrierLabel> {
         .map(|(_, l)| l)
 }
 
-/// A carrier's path length in nanometres (`carrier_geometry`); `None` for an invalid path or a kind of a newer
-/// format (EW-LAY-010 reports it).
+/// The lengths in nanometres of the pieces a carrier is cut into ([`crate::layout::CarrierGeom::pieces`]), in the order
+/// they lie in along it: a duct's as others cross or meet it, a rail's one. `None` where [`carrier_length`] is.
+pub fn carrier_pieces(q: &Q, carrier: Id<Carrier>) -> Option<Vec<i128>> {
+    let geom = q.get::<CarrierGeometry>(carrier);
+    let geom = geom.as_ref().as_ref()?;
+    let whole = geom.length?;
+    let of = |a: ew_units::Nm, b: ew_units::Nm| (i128::from(b.0) - i128::from(a.0)).abs();
+    let pieces: Vec<i128> = (geom.pieces.iter())
+        .map(|[a, b]| of(a.x, b.x) + of(a.y, b.y))
+        .collect();
+    // A duct that others cover whole has no piece left: it is told by its length, 0.
+    Some(if pieces.is_empty() { vec![whole] } else { pieces })
+}
+
+/// The length in nanometres of all a carrier's pieces together (`carrier_geometry`), what its metres count; `None` for an
+/// invalid path or a kind of a newer format (EW-LAY-010 reports it).
 pub fn carrier_length(q: &Q, carrier: Id<Carrier>) -> Option<i128> {
     q.get::<CarrierGeometry>(carrier).as_ref().as_ref()?.length
 }

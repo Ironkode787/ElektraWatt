@@ -3,11 +3,12 @@
 
 //! `cut_rows()`: everything the fitter cuts to length (doc 13 §9.3, FR-MFG-030), in five groups, one row per piece,
 //! named whole: the pieces of one part (else size and colour, or material, size and colour) and one length stand
-//! together, so that the fitter cuts them in one go, and no cell names more than one piece.
+//! together, so that the fitter cuts them in one go, and no cell names more than one thing.
 //!
 //! - **Rails** and **Ducts**: the carriers of every mounting surface in the legend's order, by part and piece length in
-//!   the order of their first carrier; a duct's `unit` accessories (its cover, `carrier_accessories`, the enclosure
-//!   device's choices applied) each a row beside it, one piece of the duct's length.
+//!   the order of their first carrier; a duct that others cross or meet by the pieces it is cut into ([`carrier_cuts`]),
+//!   those of one length one row with their count; a duct's `unit` accessories (its cover, `carrier_accessories`, the
+//!   enclosure device's choices applied) each a row beside it, cut to the same pieces.
 //! - **Cables**: in natural order of the tag, the length as entered; a pre-assembled cable ([`crate::pre_assembled`]) is
 //!   not cut and is left out.
 //! - **Wires**: the wire records (`wire_record_set`) cut in the shop, by wire part (else size and colour) and length,
@@ -29,7 +30,7 @@ use ew_units::Dec3;
 
 use crate::Q;
 use crate::fluid_rows::TubeRows;
-use crate::layout::{carrier_length, carriers_in_order};
+use crate::layout::carriers_in_order;
 use crate::part_text::printed_number;
 use crate::tag::short_tag;
 use crate::wire_record::{WireLength, WireRecordSet};
@@ -52,6 +53,20 @@ pub fn cut_to(q: &Q, nm: i128) -> i128 {
         return nm;
     }
     nm.saturating_add(step - 1) / step * step
+}
+
+/// What a rail or a duct is cut to: the lengths of its pieces, each rounded up ([`cut_to`]) and once, in the order they
+/// lie in along it, with how many there are of it. Empty for a carrier whose line gives no length.
+pub fn carrier_cuts(q: &Q, carrier: Id<Carrier>) -> Vec<(i128, u32)> {
+    let mut out: Vec<(i128, u32)> = Vec::new();
+    for piece in crate::layout::carrier_pieces(q, carrier).unwrap_or_default() {
+        let length = cut_to(q, piece);
+        match out.iter_mut().find(|(l, _)| *l == length) {
+            Some((_, n)) => *n += 1,
+            None => out.push((length, 1)),
+        }
+    }
+    out
 }
 
 /// The five groups of the cut list, in its order.
@@ -129,7 +144,7 @@ pub struct OrderLength {
     pub order: i128,
 }
 
-/// One row of the cut list: one piece.
+/// One row of the cut list: one piece, or the pieces of one length a duct is cut into.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct CutRow {
     /// What it is cut from.
@@ -139,6 +154,10 @@ pub struct CutRow {
     /// The piece length in nanometres, rounded up to the cut increment (a wire's as the wire list prints it); `None`
     /// for a piece without a length.
     pub length: Option<i128>,
+    /// How many pieces of that length: 1 but for a duct cut into several.
+    pub pieces: u32,
+    /// Which of its source's lengths it is, from 0: a duct cut into pieces of several lengths has a row for each.
+    pub nth: u32,
     /// What the piece is cut for, by record: its carrier, its cable, its wire (its connection), its tube. A list's row
     /// names it, so that a click reaches it and a choice of rows keeps it.
     pub source: AnyId,
@@ -162,8 +181,14 @@ pub fn cut_rows(q: &Q) -> Vec<(CutGroup, Vec<CutRow>)> {
     ]
 }
 
-/// Carriers of one kind, part and piece length, in the order of their first carrier.
-type CarrierGroup = (CarrierKind, Option<PartRef>, Option<i128>, Vec<Id<Carrier>>);
+/// Carriers of one kind, part and piece length, in the order of their first carrier, each with how many such pieces it is
+/// cut into and which of its lengths that is ([`CutRow::nth`]).
+type CarrierGroup = (
+    CarrierKind,
+    Option<PartRef>,
+    Option<i128>,
+    Vec<(Id<Carrier>, u32, u32)>,
+);
 
 /// The rails' and the ducts' rows (with each duct's covers beside it).
 fn carrier_rows(q: &Q) -> (Vec<CutRow>, Vec<CutRow>) {
@@ -178,23 +203,33 @@ fn carrier_rows(q: &Q) -> (Vec<CutRow>, Vec<CutRow>) {
         if !matches!(rec.kind, CarrierKind::Rail | CarrierKind::Duct) {
             continue;
         }
-        let length = carrier_length(q, c).map(|l| cut_to(q, l));
-        match groups
-            .iter_mut()
-            .find(|g| g.0 == rec.kind && g.1 == rec.part && g.2 == length)
-        {
-            Some(g) => g.3.push(c),
-            None => groups.push((rec.kind.clone(), rec.part.clone(), length, vec![c])),
+        let mut cuts: Vec<(Option<i128>, u32)> = (carrier_cuts(q, c).into_iter())
+            .map(|(l, n)| (Some(l), n))
+            .collect();
+        if cuts.is_empty() {
+            cuts.push((None, 1));
+        }
+        for (nth, (length, pieces)) in (0..).zip(cuts) {
+            match groups
+                .iter_mut()
+                .find(|g| g.0 == rec.kind && g.1 == rec.part && g.2 == length)
+            {
+                Some(g) => g.3.push((c, pieces, nth)),
+                None => groups.push((rec.kind.clone(), rec.part.clone(), length, vec![(c, pieces, nth)])),
+            }
         }
     }
     let (mut rails, mut ducts) = (Vec::new(), Vec::new());
     for (kind, part, length, carriers) in groups {
-        let accessories = duct_accessories(q, &carriers);
-        for c in carriers {
+        let ids: Vec<_> = carriers.iter().map(|(c, ..)| *c).collect();
+        let accessories = duct_accessories(q, &ids);
+        for (c, pieces, nth) in carriers {
             let row = |what: CutWhat| CutRow {
                 what,
                 what_for: CutFor::Carrier(c),
                 length,
+                pieces,
+                nth,
                 source: c.cast(),
                 stale: false,
                 no_location: None,
@@ -263,6 +298,8 @@ fn cable_rows(q: &Q) -> Vec<CutRow> {
             what: part.map_or(CutWhat::Unknown, CutWhat::Part),
             what_for: CutFor::Cable(id),
             length,
+            pieces: 1,
+            nth: 0,
             source: id.cast(),
             stale: false,
             no_location: None,
@@ -299,6 +336,8 @@ fn wire_rows(q: &Q) -> Vec<CutRow> {
                 },
                 what_for: CutFor::Wire(r.number.clone().unwrap_or_default()),
                 length: r.length.value().map(|n| i128::from(n.0)),
+                pieces: 1,
+                nth: 0,
                 source: r.wire.id.cast(),
                 stale: !r.length.exact(),
                 no_location: r
@@ -407,6 +446,8 @@ fn order_row(q: &Q, pieces: &[(bool, CutRow)]) -> CutRow {
             order: round_up(total, step),
         }),
         length: None,
+        pieces: 1,
+        nth: 0,
         source: first.source,
         stale: counted().any(|r| r.stale),
         no_location: None,
@@ -453,6 +494,8 @@ fn tube_pieces(q: &Q) -> Vec<(bool, CutRow)> {
                     what,
                     what_for: CutFor::Tube(t.name_arg()),
                     length,
+                    pieces: 1,
+                    nth: 0,
                     source: t.id.cast(),
                     stale: !t.length.exact(),
                     no_location: None,

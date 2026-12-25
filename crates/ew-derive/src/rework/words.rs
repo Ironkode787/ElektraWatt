@@ -14,8 +14,7 @@ use super::LeftOut;
 use crate::Q;
 use crate::layout::{
     CarrierLabel, CarrierLabelKind, DevicePlace, Feature, GroupAccessories, Made, Mounted, StripItemKind,
-    StripLayout, carrier_length, duct_assembly, face_of, from_datum, rail_assembly, strip_terminals,
-    surface_datum,
+    StripLayout, duct_assembly, face_of, from_datum, rail_assembly, strip_terminals, surface_datum,
 };
 use crate::text::{
     carrier_label, corner_in_sentence, made, mm, mm_tenth_short, rail_start, surface_folio, surface_on_page,
@@ -219,7 +218,7 @@ pub(super) fn carrier(q: &Q, c: Id<Carrier>, full: bool) -> Option<Text> {
         },
     }];
     if full {
-        let cut = carrier_length(q, c).map(|l| text!("rework-cut-to", mm(crate::cut_to(q, l))));
+        let cut = crate::text::cut_lengths(&crate::carrier_cuts(q, c), mm).map(|l| text!("rework-cut-to", l));
         out.extend(cut);
         let with = crate::cut_list::carrier_brings(q, &[c]);
         let number =
@@ -337,9 +336,9 @@ pub(super) fn strip(q: &Q, strip: Id<Device>) -> Vec<Text> {
     out
 }
 
-/// The cut length of a rail or a duct before and after; "—" where its line gives none.
-pub(super) fn cut(b: Option<i128>, a: Option<i128>) -> Text {
-    let side = |l: Option<i128>| l.map_or_else(|| "\u{2014}".into(), mm);
+/// What a rail or a duct is cut to before and after ([`crate::carrier_cuts`]); "—" where its line gives no length.
+pub(super) fn cut(b: &[(i128, u32)], a: &[(i128, u32)]) -> Text {
+    let side = |cuts| crate::text::cut_lengths(cuts, mm).unwrap_or_else(|| "\u{2014}".into());
     text!("rework-cut-from-to", side(b), side(a))
 }
 

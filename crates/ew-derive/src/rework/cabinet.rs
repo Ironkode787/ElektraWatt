@@ -36,9 +36,9 @@ use crate::Q;
 use crate::layout::{
     CarrierGeometry, DevicePlace, DuctGraph, DuctLine, Feature, MEET, Made, Mounted, Owner,
     PlacementGeometry, StripItemKind, StripLayout, SurfaceFeatures, Unplaced, UnplacedUse, carrier_label,
-    carrier_labels, carrier_length, carriers_in_order, choice_for, device_placement, device_places,
-    door_crossing, face_of, fitted_elsewhere, meets, mounted_from, part_holes, place_of, placement_holes,
-    placement_of_function, rail_assembly, strip_terminals, surface_page,
+    carrier_labels, carrier_length, carrier_pieces, carriers_in_order, choice_for, device_placement,
+    device_places, door_crossing, face_of, fitted_elsewhere, meets, mounted_from, part_holes, place_of,
+    placement_holes, placement_of_function, rail_assembly, strip_terminals, surface_page,
 };
 
 /// The metal of a face of now, as the release knows it.
@@ -1198,6 +1198,24 @@ impl<'a> Cabinet<'a> {
         }
     }
 
+    /// Whether the kept rail or duct `b` → `a` is cut into the same pieces, whichever end its line starts at; two lengths
+    /// the shop cuts alike are one piece.
+    fn cut_alike(&self, b: Id<Carrier>, a: Id<Carrier>) -> bool {
+        let pieces = |q: &Q, c| {
+            let mut pieces = carrier_pieces(q, c);
+            pieces.iter_mut().for_each(|p| p.sort_unstable());
+            pieces
+        };
+        let cut = |l: i128| crate::cut_to(self.now, l);
+        match (pieces(self.base, b), pieces(self.now, a)) {
+            (Some(b), Some(a)) => {
+                b.len() == a.len()
+                    && (b.iter().zip(&a)).all(|(b, a)| same_length(Some(*b), Some(*a)) || cut(*b) == cut(*a))
+            }
+            (b, a) => b == a,
+        }
+    }
+
     /// What the kept rail or duct `b` → `a` asks of the fitter: another one in its place (its length, its part or its
     /// size differ), or to another place; `None` where it lies as it did.
     fn carrier_changes(&self, b: Id<Carrier>, a: Id<Carrier>) -> Option<(ReworkAction, Vec<Text>)> {
@@ -1211,20 +1229,18 @@ impl<'a> Cabinet<'a> {
             _ => None,
         };
         let (length_b, length_a) = (carrier_length(self.base, b), carrier_length(self.now, a));
-        // Two lengths the shop cuts alike are one piece.
-        let cut = |l: Option<i128>| l.map(|l| crate::cut_to(self.now, l));
-        let longer = !same_length(length_b, length_a) && cut(length_b) != cut(length_a);
+        let recut = !self.cut_alike(b, a);
         let elsewhere = cb.surface != ca.surface
             || (!same_path(&cb.path, &ca.path)
-                && (longer || !same_cut_place(&cb.path, &ca.path, length_b, length_a)));
+                && (recut || !same_cut_place(&cb.path, &ca.path, length_b, length_a)));
         let (part_b, part_a) = (part(self.base, &cb), part(self.now, &ca));
         let mut texts = Vec::new();
         let other_part = part_b != part_a && part_b.is_some() && part_a.is_some();
         let other_size = size(&cb) != size(&ca);
-        if longer {
+        if recut {
             texts.push(words::cut(
-                length_b.map(|l| crate::cut_to(self.base, l)),
-                cut(length_a),
+                &crate::carrier_cuts(self.base, b),
+                &crate::carrier_cuts(self.now, a),
             ));
         }
         if other_part {
@@ -1234,7 +1250,7 @@ impl<'a> Cabinet<'a> {
         if other_size && let (Some(x), Some(y)) = (size(&cb), size(&ca)) {
             texts.push(words::duct_size(x, y));
         }
-        let anew = longer || other_part || other_size;
+        let anew = recut || other_part || other_size;
         let holds = ca.kind == CarrierKind::Rail && self.now.idx().placements_by_carrier(a).next().is_some();
         if anew {
             if elsewhere {

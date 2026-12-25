@@ -1128,11 +1128,13 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
         }
         _ => {}
     }
-    // A duct that meets another is cut longer or shorter than it is typed (doc 12 §5.2).
-    if let Some(cut) = ew_derive::layout::carrier_length(q, id).filter(|cut| *cut != length)
+    // A duct that others cross or meet is cut into other pieces than its typed length (doc 12 §5.2).
+    let cuts = ew_derive::carrier_cuts(q, id);
+    if cuts != [(ew_derive::cut_to(q, length), 1)]
+        && let Some(cut) = ew_derive::text::cut_lengths(&cuts, |l| mm_sheet(l, comma(q)).into())
         && let Some(row) = rows.iter_mut().find(|r| r.key == "carrier/derived.length")
     {
-        row.note = Some(text!("duct-cut-length", mm_sheet_with_unit(cut, comma(q))));
+        row.note = Some(text!("duct-cut-length", cut));
     }
     rows.push(bool_row(
         k,

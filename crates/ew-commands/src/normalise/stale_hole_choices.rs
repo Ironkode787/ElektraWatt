@@ -17,6 +17,7 @@
 //!
 //! Idempotent: an owner without such choices is left alone.
 
+use ew_derive::layout::carrier_pieces;
 use ew_ids::Id;
 use ew_schema::{Carrier, Device, HoleChoice, Kind, LibCopy, Part, PartHole, Placement};
 
@@ -106,7 +107,7 @@ fn fixings_moved(tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
         if !q.table::<Carrier>().contains(c.id) {
             continue;
         }
-        let same_pieces = pieces(&q, c.id) == pieces(&q_now, c.id);
+        let same_pieces = carrier_pieces(&q, c.id) == carrier_pieces(&q_now, c.id);
         if same_pieces && !fixing {
             continue;
         }
@@ -177,17 +178,4 @@ fn pattern(tx: &TxBuilder<'_>, p: &Placement, base: bool) -> Vec<PartHole> {
     };
     let holes = |copy: Id<Part>| copy_of(copy).and_then(|c| c.item.mech.clone()).map(|m| m.holes);
     realised.and_then(|r| holes(r.copy)).unwrap_or_default()
-}
-
-/// The lengths of a carrier's pieces as they are cut, along the axes.
-fn pieces(q: &ew_derive::Q, c: Id<Carrier>) -> Vec<i128> {
-    let geom = q.get::<ew_derive::layout::CarrierGeometry>(c);
-    (geom.as_ref().iter())
-        .flat_map(|g| &g.pieces)
-        .map(|[a, b]| {
-            let dx = (i128::from(b.x.0) - i128::from(a.x.0)).abs();
-            let dy = (i128::from(b.y.0) - i128::from(a.y.0)).abs();
-            dx.max(dy)
-        })
-        .collect()
 }

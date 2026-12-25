@@ -201,7 +201,7 @@ fn group_id(group: CutGroup) -> RowId {
     RowId(vec![RowKey::Name("cut".to_owned()), RowKey::Index(group as u32)])
 }
 
-/// One row of the cut list: one piece.
+/// One row of the cut list.
 fn cut_row(q: &Q, columns: &[ColumnDef], group: CutGroup, r: &CutRow) -> Row {
     let mut cells = vec![Cell::Empty; columns.len()];
     let mut set = |key: &str, cell: Cell| put(columns, &mut cells, key, cell);
@@ -240,7 +240,7 @@ fn cut_row(q: &Q, columns: &[ColumnDef], group: CutGroup, r: &CutRow) -> Row {
         CutFor::Order(order) => return order_row(columns, cells, r, order),
     };
     set("for", what_for);
-    set("pieces", Cell::Number(1));
+    set("pieces", Cell::Number(i64::from(r.pieces)));
     match r.length {
         Some(nm) => {
             set(
@@ -253,7 +253,10 @@ fn cut_row(q: &Q, columns: &[ColumnDef], group: CutGroup, r: &CutRow) -> Row {
             set(
                 "total",
                 Cell::stale_if(
-                    Cell::Qty(ew_derive::layout::metres_of_nm(nm), QtyUnit::None),
+                    Cell::Qty(
+                        ew_derive::layout::metres_of_nm(nm.saturating_mul(i128::from(r.pieces))),
+                        QtyUnit::None,
+                    ),
                     r.stale,
                 ),
             );
@@ -266,13 +269,17 @@ fn cut_row(q: &Q, columns: &[ColumnDef], group: CutGroup, r: &CutRow) -> Row {
             }),
         ),
     }
-    // The row is its record's (a duct's row and its cover's, of one duct, by their parts).
-    let id = match &r.what {
+    // The row is its record's (a duct's row and its cover's, of one duct, by their parts; of a duct cut into pieces of
+    // several lengths, the rows after the first by which length they are).
+    let mut id = match &r.what {
         CutWhat::Part(p) if group == CutGroup::Ducts => {
             RowId::entity(r.source).with(RowKey::Entity(p.copy.as_uuid()))
         }
         _ => RowId::entity(r.source),
     };
+    if r.nth > 0 {
+        id = id.with(RowKey::Index(r.nth));
+    }
     let mut row = Row::data(id, cells);
     row.sources = vec![r.source];
     row
