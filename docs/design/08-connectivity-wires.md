@@ -776,7 +776,9 @@ rows = [ { class = "control", csa = "0.75" }, { class = "mains", csa = "1.5" } ]
   (1X1:PE → -XPE) is therefore Mains (1X1 carries L and N) and gets 1.5 mm². W33 (-X1032:3/b → -201U1:FE) is Control
   and gets 0.75 mm².
 - **Bond rule.** A bond wire takes the PE colour and the class of its non-PE potential. W27 is 0.75 mm² GNYE.
-- **Cores and bridges** take colour and csa from level 6. The profile never recolours a vendor core.
+- **Cores and bridges** take colour and csa from level 6. The profile never recolours a vendor core, and a core
+  never takes a cross-section from a potential definition, a size row or the built-ins: it holds the size its
+  conductor states or a person's own override, else none.
 - **Cover tables.** Folio 1's WIRE COLOURS and WIRE SIZES tables (the window's words, as the Output tab's Wire
   colours and sizes names them; the reference drawing's own heading was CABLE COLOUR DEFINITIONS) are embedded report
   blocks over these rows (FR-REP-028, REF-005). A size table names a colour its code gives and the colour table's rows

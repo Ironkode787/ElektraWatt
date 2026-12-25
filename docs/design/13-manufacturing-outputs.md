@@ -379,9 +379,11 @@ To marker are editable there (§12).
 - **A door end** (a device placed in the door, [12](12-panel-layout.md)) prints `(door)` after its tag, so that the
   fitter takes the wire through the hinge loop.
 - **A core** is a row of the wire list: the fitter treats, lands and (where the shop does) marks its ends. It is cut
-  with its cable, which the cable list and the cut list carry; its Length cell says `cable`. **A cable's shield**
-  prints the colour and the cross-section its cable's part states for it, as the cable overview does, and nothing
-  where the part states none: no rule, default or built-in gives it one; its ends take no ferrule (§4.2, row 5).
+  with its cable, which the cable list and the cut list carry; its Length cell says `cable`. A core prints the
+  cross-section its cable's part states for it (or one set by hand) and nothing where none is stated: no potential
+  definition, size row or built-in gives a core a size, no ferrule is proposed or counted without one, and the cable
+  overview's Cable type cell notes "no cross-section". **A cable's shield** prints the colour its part states for it
+  the same way and its ends take no ferrule (§4.2, row 5).
 
 ### 3.3 Lengths
 

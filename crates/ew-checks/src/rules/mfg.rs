@@ -236,14 +236,16 @@ impl Rule for EndCannotBeMade {
                 let EndTreatment::Unknown { reason } = end.treatment else {
                     continue;
                 };
+                let reason = match reason {
+                    Undecided::FineIntoIdc => "fine_into_idc",
+                    // Missing core cross-section is a part-data gap, not an IDC mismatch (FT-2786).
+                    Undecided::NoCrossSection => continue,
+                };
                 let Some((connection, _)) = ew_derive::end_connection(q, &r.wire, i) else {
                     continue;
                 };
                 let wire = wire_text(q, &r.wire);
                 let at = cp_label(q, r.wire.ends[i].cp);
-                let reason = match reason {
-                    Undecided::FineIntoIdc => "fine_into_idc",
-                };
                 out.push(
                     Finding::new(
                         &END_CANNOT_BE_MADE,

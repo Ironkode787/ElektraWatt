@@ -57,6 +57,9 @@ pub enum EndTreatment {
 pub enum Undecided {
     /// A fine-stranded wire into an insulation-displacement clamp (row 3).
     FineIntoIdc,
+    /// A fine-stranded wire with no known cross-section (e.g. a cable core whose part states none): no ferrule is
+    /// proposed or counted without a size.
+    NoCrossSection,
 }
 
 /// Who decided an end's treatment.
@@ -326,7 +329,12 @@ pub(crate) fn treat(q: &Q, records: &mut [WireRecord]) {
                     RuleGives::RingLug => EndTreatment::RingLug,
                     RuleGives::Unknown(reason) => EndTreatment::Unknown { reason },
                     RuleGives::Bare => EndTreatment::Bare,
-                    RuleGives::Ferrule => EndTreatment::Ferrule { csa },
+                    RuleGives::Ferrule => match csa {
+                        Some(_) => EndTreatment::Ferrule { csa },
+                        None => EndTreatment::Unknown {
+                            reason: Undecided::NoCrossSection,
+                        },
+                    },
                 };
                 (
                     treatment,

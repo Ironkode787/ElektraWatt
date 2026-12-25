@@ -240,6 +240,8 @@ title-sizes-mains = DRAADDOORSNEDEN: HOOFDSTROOMCIRCUITS
 cell-sizes-note = Staat in het schema geen doorsnede of markering, dan geldt de standaarddoorsnede of -markering.
 # A plugged sensor without a connecting cable in its part (doc 11 §8.4 rule 17).
 cell-plugged-no-cable = ingestoken, zijn artikel noemt geen kabel
+cell-cable-no-csa = geen doorsnede
+cell-cable-type-no-csa = { $p0 } · geen doorsnede
 cell-cable-overview = Kabeloverzicht
 cell-bridges = Bruggen
 read-head = Zo leest u deze papieren

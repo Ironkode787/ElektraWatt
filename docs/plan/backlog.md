@@ -53,6 +53,7 @@ added here.
 - FT-2600 `ew-api`: The overlap line and the snap refusals of the Save question still name an added part by its device's tag ("-102F1 overlaps…") where the rail notices now say "-102F1's OWN-ADDED".
 - FT-2601 `ew-derive`: A wire between two interruption points that reaches no device pin is in no wire list, table or count: the lists are made per potential, and such a wire has none. Older than 0.4.5; met in the review of the bond wire's mend, where a bond's wire got a potential of its own for the same reason. Needs a decision first: such a wire is a potential of its own, or a check reports it.
 - FT-2602 `ew-derive, ew-checks`: A bond saved by an older version whose wire does not run between the bond's two ends (`bond.create` refuses one today; the fuzz's fixture holds one) is in no wire list, and its far pin shows as a potential of one pin with no pages. Needs a decision first: the wire is listed by the potentials at its own ends (`bond_closure`), which changes that fixture's lists, or a check reports the bond.
+- FT-2786 `ew-checks, ew-derive`: A cable whose part states no core cross-section (a bus cable or an imported cable part) prints an empty size and proposes no ferrule, but no check rule reports that the cable part lacks core cross-sections needed by the wire list and consumables (Parts' `Lacks something` and checks do not flag it yet). Decide whether a check reports wired cores lacking a cross-section and whether `part_fields::lacks` surfaces it.
 
 #### The page's drawing
 

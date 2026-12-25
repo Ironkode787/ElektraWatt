@@ -348,14 +348,20 @@ fn lands_on(q: &Q, w: &WireRecord) -> Option<(NaturalKey, u32)> {
     })
 }
 
-/// The cores of a cable as its overview row counts them, without the shield, and the cross-section they all have.
-fn cores_of(q: &Q, cable: Id<Device>, by_core: &BTreeMap<Id<Conductor>, Vec<&WireRecord>>) -> (Cell, Cell) {
+/// The cores of a cable as its overview row counts them, without the shield, the cross-section they all have, and
+/// whether any non-shield core lacks a cross-section.
+fn cores_of(
+    q: &Q,
+    cable: Id<Device>,
+    by_core: &BTreeMap<Id<Conductor>, Vec<&WireRecord>>,
+) -> (Cell, Cell, bool) {
     let sizes: Vec<Cell> = (q.idx().conductors_of_cable(cable))
         .filter_map(|id| q.conductors().get(id).filter(|c| !c.shield))
         .map(|c| csa_cell(core_csa(c, by_core.get(&c.id).and_then(|w| w.first().copied())).as_ref()))
         .collect();
+    let missing_csa = sizes.contains(&Cell::Empty);
     match sizes.first() {
-        None => (Cell::Empty, Cell::Empty),
+        None => (Cell::Empty, Cell::Empty, false),
         Some(size) => (
             Cell::Ident(format!("{} ×", sizes.len())),
             if sizes.iter().all(|s| s == size) {
@@ -363,6 +369,7 @@ fn cores_of(q: &Q, cable: Id<Device>, by_core: &BTreeMap<Id<Conductor>, Vec<&Wir
             } else {
                 Cell::Empty
             },
+            missing_csa,
         ),
     }
 }
@@ -380,18 +387,30 @@ fn cable_row(
     by_core: &BTreeMap<Id<Conductor>, Vec<&WireRecord>>,
 ) -> Row {
     let [from, to] = ends.cells(q);
-    let (cores, csa) = cores_of(q, cable, by_core);
+    let (cores, csa, missing_csa) = cores_of(q, cable, by_core);
     let part = part_number(q, cable);
     let names = Names::new(q);
     let comes_with = comes_with(q, cable, &|d, level| names.name(d, level));
+    let cable_type = match (comes_with, missing_csa) {
+        (Some(words), false) => names.cell(words),
+        (Some(words), true) => {
+            let no_csa = crate::words::in_languages(&text!("cell-cable-no-csa"));
+            names.cell(MlText::from_langs(words.languages().map(|l| {
+                (
+                    l.clone(),
+                    format!("{} \u{b7} {}", words.text_in(Some(l)), no_csa.text_in(Some(l))),
+                )
+            })))
+        }
+        (None, false) => Cell::ident(&part),
+        (None, true) if part.is_empty() => words_cell(&text!("cell-cable-no-csa")),
+        (None, true) => words_cell(&text!("cell-cable-type-no-csa", part)),
+    };
     let mut r = Row::data(
         RowId::entity(cable),
         vec![
             Cell::Tag(cable),
-            match comes_with {
-                Some(words) => names.cell(words),
-                None => Cell::ident(&part),
-            },
+            cable_type,
             cores,
             Cell::Empty,
             csa,

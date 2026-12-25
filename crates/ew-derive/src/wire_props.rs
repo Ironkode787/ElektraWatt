@@ -795,16 +795,19 @@ impl Ctx<'_> {
         });
         let below = raised.or(below);
 
-        // A cable's shield has the size and the colour its conductor states (a person's own override aside), none
-        // that a rule, a default or the built-ins would give a core (doc 08 §7.4).
+        // A cable's core has the cross-section its conductor states or a person's own override, never one that a
+        // potential, a size row or the built-ins would give a single wire (doc 08 §4.2, doc 13 §3.2); a shield keeps
+        // its own colour the same way (doc 08 §7.4).
         let shield = conductor.is_some_and(|(_, r)| r.shield);
-        let (csa, colour) = if shield {
-            (pick([l6_csa, l7.csa]), pick([l6_colour, l7.colour]))
+        let csa = if conductor.is_some() {
+            pick([l6_csa, l7.csa])
         } else {
-            (
-                pick([l6_csa, l7.csa, l3.csa, below]),
-                pick([l6_colour, l7.colour, l3.colour, colour2, colour0]),
-            )
+            pick([l6_csa, l7.csa, l3.csa, below])
+        };
+        let colour = if shield {
+            pick([l6_colour, l7.colour])
+        } else {
+            pick([l6_colour, l7.colour, l3.colour, colour2, colour0])
         };
         EffectiveProps {
             csa,

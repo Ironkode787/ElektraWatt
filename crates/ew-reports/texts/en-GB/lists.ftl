@@ -240,6 +240,8 @@ title-sizes-mains = WIRE SIZES: MAINS CIRCUITS
 cell-sizes-note = If size or sign is not indicated in diagram, standard size or sign is to be used.
 # A plugged sensor without a connecting cable in its part (doc 11 §8.4 rule 17).
 cell-plugged-no-cable = plugged in, its part names no cable
+cell-cable-no-csa = no cross-section
+cell-cable-type-no-csa = { $p0 } · no cross-section
 cell-cable-overview = Cable overview
 cell-bridges = Bridges
 read-head = How to read these papers

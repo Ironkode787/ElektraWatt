@@ -180,4 +180,5 @@ change here.
 - api-add: `ew_api::window`: `CableSkip`, `CableTypeOffer`, `Session::cable_type_offers` and `Session::cable_part_skip`.
 - behaviour-change: The empty Cables panel and the Cable command's tooltip now explain how a cable is made ("Select the wires on a page, then choose Cable.").
 - behaviour-change: The starter IO-Link sensor cable EW-GEN-CBL-29 now states the cross-section of its three cores (3 × 0.25 mm²), so the cable list, wire list and consumables print 0.25 mm² and the 0.25 mm² ferrule.
+- behaviour-change: A cable core no longer falls back to the wire size rule, potential definition or built-in default when its cable part states no cross-section: an older project with such a cable now prints an empty size on those cores (unless set by hand), proposes and counts no ferrule for them, and notes "no cross-section" ("geen doorsnede") in the cable overview's Cable type cell.
 - behaviour-change: A wire's (and potential definition's) Wire part chooser in Properties now offers only wire parts (including starter and library wire parts) and refuses non-wire parts instead of listing enclosures, CPUs and every other part.
