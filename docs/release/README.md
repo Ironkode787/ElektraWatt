@@ -46,12 +46,12 @@ These are the owner's. Check each before the first tag:
 4. The default workflow token is read-only.
 5. No status check is required: there is no CI until 1.0.
 
-**On file.** The owner settled these for 0.1.0, and they stand for every later release until he changes one:
+**On file.** The owner settled these for 0.1.0. The dossier of each later release says whether they stand for it:
 
 | Item | On file |
 |---|---|
 | The settings above | Set by the owner and read back through the API on 2026-11-04 |
-| The audits performed by an AI and the recorded exemptions | They cover the releases as they covered the builds before them |
+| The audits performed by an AI and the recorded exemptions | They cover 0.1.0 as they covered the builds before it |
 | LG-1, the employer copyright statement (RC-10) | No employer is involved, so no employer's staff contributed (2026-11-05) |
 | Who cuts the candidates, signs the checklist as release manager and dispatches the promote | The orchestrator, or an agent it dispatches; the gate review and the go stay the owner's (2026-11-05) |
 | Private vulnerability reporting, so that the channel of `SECURITY.md` works | Switched on by the owner and read back on 2026-11-04 |
