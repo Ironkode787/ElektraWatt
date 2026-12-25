@@ -685,16 +685,18 @@ fn a_supply_wired_at_its_plus_takes_one_that_prints_plus_one() {
     assert_eq!(wires(&s), ends(&[("+1", "X1"), ("-1", "X2")]));
 }
 
-/// A box drawn here has the pins he gave it, and a part's go by their names: the wire at Y stays at Y of a part that
-/// lists its pins in another order, on the page too.
+/// A box drawn here has the pins he gave it, and a part's go by their names, both for its first part and when
+/// another part replaces it (doc 07 §3.3.1 rule 4, §5.11): same names in another order, an unwired name gone and a
+/// new name drawn, a wired name gone or fewer pins than wires refused in en and nl, repeated names paired in order,
+/// a mixed selection refused and shown by `replace_refusal`, `fields.set` of `parts`, Remove part and Type not known
+/// yet keeping pin names for the next part, a symbol-drawn contact keeping its point with a notice (D3), and undo.
 #[test]
 fn a_drawn_box_takes_the_pins_of_its_part_by_name() {
     let grid = ew_units::Grid::QET_10PX;
-    // `n` steps from column or row 50, where the box stands.
-    let at = |n: i64| grid.at(50 + n).expect("on the page").0;
-    let step = |n: i64| at(n) - at(0);
-    let (mut s, _) = drawn();
-    let known = devices(&s);
+    // `n` steps from column or row `origin`, where a box stands.
+    let at = |origin: i64, n: i64| grid.at(origin + n).expect("on the page").0;
+    let step = |origin: i64, n: i64| at(origin, n) - at(origin, 0);
+    let (mut s, k) = drawn();
     let embed = s.starter_embed("ew.gen.blackbox@qet10").expect("the starter box");
     common::run_cmd(&mut s, "library.embed", json!(embed));
     let symbol = s
@@ -712,34 +714,309 @@ fn a_drawn_box_takes_the_pins_of_its_part_by_name() {
         let found = q.fndefs().iter().find(|(_, c)| is(c)).map(|(id, _)| id);
         found.expect("its function")
     };
-    // Nothing is on Q, which no pin of the part is.
-    let pins: Vec<_> = (["X", "Y", "Z", "Q"].iter().enumerate())
-        .map(|(i, name)| json!({"idx": i, "pos": [step(i as i64 + 1), 0], "dir": "up", "name": name}))
-        .collect();
-    let outline = [[0, 0], [step(5), 0], [step(5), step(4)], [0, step(4)]];
     let page = common::first_page(&s).to_string();
-    let draw = json!({
-        "page": page, "symbol": symbol.to_string(), "pos": [at(0), at(0)],
-        "box": {"outline": outline, "cps": pins},
-        "target": {"new_device": {"letter": "A", "fndef": def.to_string()}},
-    });
-    common::run_cmd(&mut s, "box.black", draw);
-    let a = newest(&s, &known);
-    let thing = functions(&s, a)[0].0;
-    let lamp = lamp(&mut s, 70);
-    connect(&mut s, (thing, 1), (lamp, 0));
+    let place_box = |s: &mut Session, col: i64, names: &[&str]| -> (Id<Device>, Id<Function>) {
+        let known = devices(s);
+        let pins: Vec<_> = (names.iter().enumerate())
+            .map(
+                |(i, name)| json!({"idx": i, "pos": [step(col, i as i64 + 1), 0], "dir": "up", "name": name}),
+            )
+            .collect();
+        let width = names.len() as i64 + 1;
+        let outline = [
+            [0, 0],
+            [step(col, width), 0],
+            [step(col, width), step(50, 4)],
+            [0, step(50, 4)],
+        ];
+        let draw = json!({
+            "page": page, "symbol": symbol.to_string(), "pos": [at(col, 0), at(50, 0)],
+            "box": {"outline": outline, "cps": pins},
+            "target": {"new_device": {"letter": "A", "fndef": def.to_string()}},
+        });
+        common::run_cmd(s, "box.black", draw);
+        let dev = newest(s, &known);
+        let func = functions(s, dev)[0].0;
+        (dev, func)
+    };
+    let on_page = |s: &Session, f: Id<Function>| -> Vec<String> {
+        let q = s.query();
+        let cps = q.get::<ew_derive::FunctionCps>(f);
+        (q.reps().iter())
+            .filter(|(_, r)| r.functions.contains(&f))
+            .flat_map(|(_, r)| r.box_.iter().flat_map(|b| b.cps.iter()))
+            .filter_map(|c| cps.iter().find(|p| p.idx == c.idx).map(|p| p.designation.clone()))
+            .collect()
+    };
+    let box_wire_ends = |s: &Session, f: Id<Function>| -> Vec<String> {
+        let q = s.query();
+        let cps = q.get::<ew_derive::FunctionCps>(f);
+        let mut out: Vec<String> = q
+            .connections()
+            .iter()
+            .flat_map(|(_, c)| [&c.a, &c.b])
+            .filter_map(|e| match e {
+                ew_schema::Endpoint::Cp(g, idx) if *g == f => {
+                    cps.iter().find(|p| p.idx == *idx).map(|p| p.designation.clone())
+                }
+                _ => None,
+            })
+            .collect();
+        out.sort();
+        out
+    };
+    let part_copy = |s: &Session, number: &str| -> ew_ids::Uuid {
+        s.query()
+            .parts()
+            .iter()
+            .find(|(_, c)| c.item.part_number.as_str() == number)
+            .map(|(id, _)| id.as_uuid())
+            .unwrap_or_else(|| panic!("{number} is held"))
+    };
+    let check_refusal = |err: ew_api::CmdError, part: &str, pin: &str| {
+        let ew_api::CmdError::Rejected { text, .. } = err else {
+            panic!("expected Rejected, got {err:?}");
+        };
+        assert_eq!(text.key(), "refusal-assign-pin-wired");
+        let en = ew_api::catalogue().text_or_english(&text, "en-GB");
+        let nl = ew_api::catalogue().text_or_english(&text, "nl-NL");
+        assert!(
+            en.contains(&format!("{part} has no pin {pin}"))
+                && en.contains("Choose a part that has this pin, or remove the connection first"),
+            "en: {en}"
+        );
+        assert!(
+            nl.contains(&format!("{part} heeft geen pin {pin}"))
+                && nl.contains("Kies een artikel met deze pin, of verwijder eerst de verbinding"),
+            "nl: {nl}"
+        );
+    };
+
+    // 1. First part (BOX-ZYX): nothing is on Q, which leaves; wire stays on Y.
+    let (a, thing) = place_box(&mut s, 50, &["X", "Y", "Z", "Q"]);
+    let lamp1 = lamp(&mut s, 70);
+    connect(&mut s, (thing, 1), (lamp1, 0));
     own_box(&mut s, "BOX-ZYX", &["Z", "X", "Y"]);
     assert_eq!(stands(&s, a, "BOX-ZYX"), Ok(()));
     choose(&mut s, a, "BOX-ZYX");
-    assert_eq!(wires(&s), ends(&[("Y", "X1")]));
-    let q = s.query();
-    let cps = q.get::<ew_derive::FunctionCps>(thing);
-    let on_page: Vec<String> = (q.reps().iter())
-        .filter(|(_, r)| r.functions.contains(&thing))
-        .flat_map(|(_, r)| r.box_.iter().flat_map(|b| b.cps.iter()))
-        .filter_map(|c| cps.iter().find(|p| p.idx == c.idx).map(|p| p.designation.clone()))
+    assert_eq!(box_wire_ends(&s, thing), ["Y"]);
+    assert_eq!(on_page(&s, thing), ["X", "Y", "Z"]);
+
+    // 2. Same names in another order, unwired Z gone, new W drawn (reproducing case E).
+    own_box(&mut s, "BOX-YWX", &["Y", "W", "X"]);
+    assert_eq!(stands(&s, a, "BOX-YWX"), Ok(()));
+    choose(&mut s, a, "BOX-YWX");
+    assert_eq!(box_wire_ends(&s, thing), ["Y"], "wire stays on Y");
+    let mut drawn_after = on_page(&s, thing);
+    drawn_after.sort();
+    assert_eq!(drawn_after, ["W", "X", "Y"], "Z left and W is drawn");
+
+    // Undo restores BOX-ZYX and its drawn pins; redo brings BOX-YWX back.
+    s.undo(&ew_api::Origin::Gui).expect("undo");
+    assert_eq!(box_wire_ends(&s, thing), ["Y"]);
+    assert_eq!(on_page(&s, thing), ["X", "Y", "Z"]);
+    s.redo(&ew_api::Origin::Gui).expect("redo");
+    assert_eq!(box_wire_ends(&s, thing), ["Y"]);
+
+    // 3. Wired pin gone (BOX-WX lacks Y): refused in en and nl, nothing changed.
+    own_box(&mut s, "BOX-WX", &["W", "X"]);
+    assert!(stands(&s, a, "BOX-WX").is_err(), "dialog greys BOX-WX");
+    let rev = s.world().rev;
+    let target_a = PartTarget::Devices {
+        devices: vec![a.as_uuid()],
+        mode: AssignMode::Own,
+    };
+    let cmd = s
+        .part_pick_command(&target_a, &ew_api::PartPick::Held(part_copy(&s, "BOX-WX")))
+        .expect("part.assign");
+    check_refusal(s.execute(&cmd).unwrap_err(), "BOX-WX", "Y");
+    assert_eq!(s.world().rev, rev, "nothing changed");
+
+    // 4. Fewer pins than wires: wire W as well, then try BOX-Y (only Y) -> refused naming W.
+    let w_idx = {
+        let q = s.query();
+        q.get::<ew_derive::FunctionCps>(thing)
+            .iter()
+            .find(|c| c.designation == "W")
+            .expect("pin W")
+            .idx
+    };
+    own_box(&mut s, "BOX-Y", &["Y"]);
+    let lamp2 = lamp(&mut s, 75);
+    connect(&mut s, (thing, w_idx), (lamp2, 0));
+    assert_eq!(box_wire_ends(&s, thing), ["W", "Y"]);
+    let rev = s.world().rev;
+    let cmd = s
+        .part_pick_command(&target_a, &ew_api::PartPick::Held(part_copy(&s, "BOX-Y")))
+        .expect("part.assign");
+    check_refusal(s.execute(&cmd).unwrap_err(), "BOX-Y", "W");
+    assert_eq!(s.world().rev, rev, "nothing changed");
+    s.undo(&ew_api::Origin::Gui).expect("remove wire on W");
+    assert_eq!(box_wire_ends(&s, thing), ["Y"]);
+
+    // 5. Via `fields.set` of `parts` (station view's Replace / script path): BOX-WXY keeps wire on Y.
+    own_box(&mut s, "BOX-WXY", &["W", "X", "Y"]);
+    let wxy = part_copy(&s, "BOX-WXY").to_string();
+    run(
+        &mut s,
+        &AnyCommand {
+            name: "fields.set".into(),
+            params: json!({
+                "kind": "device",
+                "targets": [a.to_string()],
+                "path": "parts",
+                "value": [{"part": {"copy": wxy}, "qty": "1"}],
+            }),
+        },
+    );
+    assert_eq!(box_wire_ends(&s, thing), ["Y"]);
+
+    // 6. Remove part (`fields.set parts = []`) keeps pin names on the box; next part in another order keeps wire on Y.
+    run(
+        &mut s,
+        &AnyCommand {
+            name: "fields.set".into(),
+            params: json!({"kind": "device", "targets": [a.to_string()], "path": "parts", "value": []}),
+        },
+    );
+    assert_eq!(box_wire_ends(&s, thing), ["Y"], "Remove part keeps pin names");
+    own_box(&mut s, "BOX-XWY", &["X", "W", "Y"]);
+    choose(&mut s, a, "BOX-XWY");
+    assert_eq!(box_wire_ends(&s, thing), ["Y"], "part after Remove part keeps Y");
+
+    // 7. Type not known yet (`part.placeholder`) keeps pin names on the box; next part in another order keeps wire on Y.
+    let xwy = part_copy(&s, "BOX-XWY").to_string();
+    run(
+        &mut s,
+        &AnyCommand {
+            name: "part.placeholder".into(),
+            params: json!({
+                "devices": [a.to_string()],
+                "description": "Stand-in box",
+                "mode": "replace",
+                "from": xwy,
+            }),
+        },
+    );
+    assert_eq!(box_wire_ends(&s, thing), ["Y"], "placeholder keeps pin names");
+    choose(&mut s, a, "BOX-YWX");
+    assert_eq!(box_wire_ends(&s, thing), ["Y"], "part after placeholder keeps Y");
+
+    // 8. Two devices (mixed selection): second box wired on X, first wired on Y; BOX-WX fits second, lacks Y on first.
+    let (b, thing_b) = place_box(&mut s, 20, &["X", "W"]);
+    let lamp3 = lamp(&mut s, 80);
+    connect(&mut s, (thing_b, 0), (lamp3, 0));
+    choose(&mut s, b, "BOX-WX");
+    let mixed = PartTarget::Devices {
+        devices: vec![b.as_uuid(), a.as_uuid()],
+        mode: AssignMode::Own,
+    };
+    let pick_wx = ew_api::PartPick::Held(part_copy(&s, "BOX-WX"));
+    assert!(
+        s.replace_plan(&mixed, &pick_wx, false, &Default::default())
+            .is_none()
+    );
+    let refusal = s
+        .replace_refusal(&mixed, &pick_wx, false, &Default::default())
+        .expect("dialog shows refusal for mixed selection");
+    assert_eq!(refusal.key(), "refusal-assign-pin-wired");
+    let rev = s.world().rev;
+    let cmd = s.part_pick_command(&mixed, &pick_wx).expect("part.assign");
+    check_refusal(s.execute(&cmd).unwrap_err(), "BOX-WX", "Y");
+    assert_eq!(s.world().rev, rev, "neither device changed");
+
+    // 9. Repeated pin names (PE, PE): first pairs with first, second with second; a wired third is refused.
+    let (c, thing_c) = place_box(&mut s, 35, &["PE", "PE", "PE"]);
+    let lamp4 = lamp(&mut s, 85);
+    connect(&mut s, (thing_c, 0), (lamp4, 0));
+    connect(&mut s, (thing_c, 1), (lamp4, 1));
+    own_box(&mut s, "BOX-PE2", &["L", "PE1", "PE2"]);
+    let pe2_copy = part_copy(&s, "BOX-PE2");
+    let mut pe2_item = serde_json::to_value(
+        &s.query()
+            .parts()
+            .get(Id::from_uuid(pe2_copy))
+            .expect("BOX-PE2")
+            .item,
+    )
+    .expect("part json");
+    pe2_item["cp_pattern"][1]["designation"] = json!("PE");
+    pe2_item["cp_pattern"][2]["designation"] = json!("PE");
+    common::run_cmd(
+        &mut s,
+        "part.edit_copy",
+        json!({"copy": pe2_copy.to_string(), "part": pe2_item}),
+    );
+    assert_eq!(stands(&s, c, "BOX-PE2"), Ok(()));
+    choose(&mut s, c, "BOX-PE2");
+    let pe_indices: Vec<u16> = {
+        let q = s.query();
+        let mut idxs: Vec<u16> = q
+            .connections()
+            .iter()
+            .flat_map(|(_, conn)| [&conn.a, &conn.b])
+            .filter_map(|e| match e {
+                ew_schema::Endpoint::Cp(g, idx) if *g == thing_c => Some(*idx),
+                _ => None,
+            })
+            .collect();
+        idxs.sort_unstable();
+        idxs
+    };
+    assert_eq!(pe_indices, [1, 2], "two PEs land on distinct indices");
+    // A third PE wired on a part that has only two is refused.
+    let (d, thing_d) = place_box(&mut s, 5, &["PE", "PE", "PE"]);
+    let lamp5 = lamp(&mut s, 90);
+    connect(&mut s, (thing_d, 0), (lamp5, 0));
+    connect(&mut s, (thing_d, 1), (lamp5, 1));
+    connect(&mut s, (thing_d, 2), (lamp5, 0));
+    assert!(stands(&s, d, "BOX-PE2").is_err(), "fit greys third PE");
+    let target_d = PartTarget::Devices {
+        devices: vec![d.as_uuid()],
+        mode: AssignMode::Own,
+    };
+    let cmd = s
+        .part_pick_command(&target_d, &ew_api::PartPick::Held(part_copy(&s, "BOX-PE2")))
+        .expect("part.assign");
+    check_refusal(s.execute(&cmd).unwrap_err(), "BOX-PE2", "PE");
+
+    // 10. Symbol-drawn device beside the box (D3): contact keeps its point when replaced by another relay of the same
+    // definition whose contact prints swapped numbers, and the step says so.
+    join(&mut s, k, 30);
+    let contact = functions(&s, k)[1].0;
+    let lamp6 = lamp(&mut s, 95);
+    connect(&mut s, (contact, 1), (lamp6, 0));
+    own_relay(&mut s, "K-1314", &[(NO, ["13", "14"])]);
+    own_relay(&mut s, "K-1413", &[(NO, ["14", "13"])]);
+    choose(&mut s, k, "K-1314");
+    let target_k = PartTarget::Devices {
+        devices: vec![k.as_uuid()],
+        mode: AssignMode::Own,
+    };
+    let cmd = s
+        .part_pick_command(&target_k, &ew_api::PartPick::Held(part_copy(&s, "K-1413")))
+        .expect("part.assign");
+    let receipt = s.execute(&cmd).expect("symbol keeps its point");
+    let noticed: Vec<String> = receipt
+        .outcome
+        .notices
+        .iter()
+        .map(ew_api::Text::english)
         .collect();
-    assert_eq!(on_page, ["X", "Y", "Z"]);
+    assert!(
+        noticed.iter().any(|n| n.contains("14 is now 13")),
+        "D3 notice: {noticed:?}"
+    );
+    let contact_pin = {
+        let q = s.query();
+        q.get::<ew_derive::FunctionCps>(contact)
+            .iter()
+            .find(|p| p.idx == 1)
+            .expect("point 1")
+            .designation
+            .clone()
+    };
+    assert_eq!(contact_pin, "13", "point 1 kept the wire and now prints 13");
 }
 
 /// An element that keeps the drawing it came with can show numbers the lists do not print: Check project says so as long

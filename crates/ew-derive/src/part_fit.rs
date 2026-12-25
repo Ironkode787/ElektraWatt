@@ -102,7 +102,11 @@ fn pieces_of(
         })
         .collect();
     let old = device.own_part().map(|u| u.part.copy);
+    // A bare box (a definition without points of its own) always pairs its pins by name through `part_pins`.
     let had = piece_owners(rows.iter().filter_map(|(id, f)| {
+        if q.fndefs().get(f.def).is_some_and(|d| d.item.cps.is_empty()) {
+            return None;
+        }
         let (_, n) = follows.get(id).filter(|(copy, _)| Some(*copy) == old)?;
         Some((*id, *n, *f))
     }));
@@ -111,13 +115,16 @@ fn pieces_of(
             .get(old)
             .is_some_and(|old| part_lay::is_version_of(old, part))
     };
-    if !had.is_empty() && old.is_some_and(version) {
+    if !had.is_empty() && had.len() == rows.len() && old.is_some_and(version) {
         return BTreeMap::new();
     }
     // One that follows another part of the device stays with it.
     let elsewhere = |id: &Id<Function>| follows.get(id).is_some_and(|(copy, _)| Some(*copy) != old);
     let template = &part.function_template;
     let takes = piece_owners(rows.iter().filter_map(|(id, f)| {
+        if q.fndefs().get(f.def).is_some_and(|d| d.item.cps.is_empty()) {
+            return None;
+        }
         let own = f.template_entry.map(usize::from);
         let named = own.filter(|n| template.get(*n).is_some_and(|t| names(f, t)));
         let n = match had.get(id) {

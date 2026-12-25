@@ -170,7 +170,7 @@
               "type": "null"
             }
           ],
-          "description": "The pin's name on a box whose device has no part (a drawn box takes pins of its own): the box's function\nhas a CP of this index with this designation. Absent on a box of a part, whose pins are the part's. An optional\nmember without cascade semantics (ADR-0011 amendment 6): an older build keeps it and draws the pin unnamed."
+          "description": "The pin's name on a box whose device has no part, or whose part names no pins (a placeholder): the box's\nfunction has a CP of this index with this designation, and when a part leaves or names no pins each box pin\ntakes the name it printed so a later part still pairs it by name. Absent on a box of a part with pins, whose\npins are the part's. An optional member without cascade semantics (ADR-0011 amendment 6): an older build keeps\nit and draws the pin unnamed."
         },
         "pos": {
           "$ref": "#/$defs/Pt2",

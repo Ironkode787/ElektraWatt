@@ -590,7 +590,11 @@ impl Area<State> {
             return Some((None, Some(nothing(Some(lead), stands))));
         }
         let Some(plan) = session.replace_plan(&c.target, &offer.pick, c.unplace, &c.take_off) else {
-            let said = c.cannot_stand(i)?;
+            let said = c.cannot_stand(i).or_else(|| {
+                session
+                    .replace_refusal(&c.target, &offer.pick, c.unplace, &c.take_off)
+                    .map(|t| strings::sentence(&strings::render(&t)))
+            })?;
             return Some((
                 None,
                 Some(ReplaceWords {

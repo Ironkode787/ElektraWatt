@@ -321,8 +321,11 @@ pub type PartPin = (u16, Option<u16>);
 3. **What is printed.** That pin's place in the piece (`TemplateFn::function_cps`) is the part's pin: its name, its clamp
    and what it gives. A piece that names no pins prints its function's names.
 4. **A box without points of its own** (`ew.fn.blackbox`) has no pins but the part's, so its points go by the part's
-   names, and by name alone. A supply is no such box, though its contact kind is `black_box`: its definition has points,
-   and rules 2 and 3 hold.
+   names, and by name alone, both when a drawn box gets its first part and when another part replaces its part (with
+   repeated names paired in order, first to first; unwired pins the new part lacks leave the box and new pins are drawn
+   after its last pin, as Save does; removing the part or choosing a placeholder without pins keeps the pin names on the
+   box). A supply is no such box, though its contact kind is `black_box`: its definition has points, and rules 2 and 3
+   hold.
 5. **No pin for a point.** Wired, the part cannot stand there, with that pin as the reason. Not wired, the function stays
    as it is and its piece is left free. A function for which no piece is left stays too: its wired points are looked up
    by name as before, and EW-CORE-045 counts a contact too many.

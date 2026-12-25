@@ -99,10 +99,11 @@ lists last:
    part draws it, whether another part took the place of its part (here) or the part it keeps changed (Save of a part
    the project uses, §5.4; Update library, [07-algorithms](07-algorithms.md) §4.5), by the same normaliser in the same undo step. Only a wired pin the
    new drawing lacks differs: Replace by a part of another definition keeps the device as it was, with the line that
-   says why; Replace by a part of the same definition, whose pins follow the part by themselves, is refused in words
-   with the pin and the wire, as it would leave the wire on no pin; at Save and Update, one step over every device that
-   uses the part, the piece that would lose the pin stays in the project as it is, and a line of What changes names the
-   device, what is attached and the pin ([14](14-eplan-dxf-step.md) §5.2.3 rule 8). A function that
+   says why; Replace by a part of the same definition — and for a device drawn as a box without points of its own —
+   is refused in words with the pin and the wire, as it would leave the wire on no pin or on another pin (a symbol of
+   the same definition keeps its points and says where a wired point prints another number); at Save and Update, one
+   step over every device that uses the part, the piece that would lose the pin stays in the project as it is, and a
+   line of What changes names the device, what is attached and the pin ([14](14-eplan-dxf-step.md) §5.2.3 rule 8). A function that
    follows another part of its device (two parts that share a definition) does not follow this one: a replacement of
    the device's own part follows its own functions only, one of an added part only that part's functions, entry by
    entry whatever an entry's main flag. **A renamed pin** belongs to the pin, never to the name it replaced: Replace,

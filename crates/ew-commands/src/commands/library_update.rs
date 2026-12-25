@@ -816,6 +816,17 @@ pub(crate) fn pin_moves(
 
 /// What is attached at a function CP: connections, potential and medium definitions, bonds and channel bindings, in words.
 pub(crate) fn attached(tx: &TxBuilder<'_>, f: Id<Function>, ep: u16) -> Vec<Text> {
+    attached_except_module(tx, None, f, ep)
+}
+
+/// [`attached`], leaving out the channels of `skip_module` (a PLC module's own channels are carried by
+/// `module_pin_binding` before `part_functions` runs).
+pub(crate) fn attached_except_module(
+    tx: &TxBuilder<'_>,
+    skip_module: Option<Id<Device>>,
+    f: Id<Function>,
+    ep: u16,
+) -> Vec<Text> {
     let at = EndpointKey::Cp(f, ep);
     let mut out = Vec::new();
     out.extend(
@@ -846,6 +857,9 @@ pub(crate) fn attached(tx: &TxBuilder<'_>, f: Id<Function>, ep: u16) -> Vec<Text
     out.extend(
         tx.channels_at_cp(f, ep)
             .into_iter()
+            .filter(|c| {
+                skip_module.is_none_or(|m| tx.get::<ew_schema::Channel>(*c).is_none_or(|ch| ch.module != m))
+            })
             .map(|c| crate::words::channel(tx, c)),
     );
     out

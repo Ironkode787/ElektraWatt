@@ -404,17 +404,18 @@ impl Session {
             .map(|c| c.as_uuid())
     }
 
-    /// What choosing `pick` for `target` (devices whose part is replaced) would change, with `unplace` taking the
-    /// devices off their rails rather than pushing (`part.assign`'s `on_rail`), and the added parts of the devices taken
-    /// off or left as `chosen` says, by their copy (`true` taken off), else as their box starts ([`AddedRow`]); `None`
-    /// where it cannot be planned (another target, a choice the command refuses).
-    pub fn replace_plan(
+    /// Builds the command and added-part rows for [`Session::replace_plan`] and [`Session::replace_refusal`].
+    fn replace_command(
         &self,
         target: &PartTarget,
         pick: &PartPick,
         unplace: bool,
         chosen: &BTreeMap<AddedKey, bool>,
-    ) -> Option<ReplacePlan> {
+    ) -> Option<(
+        Option<crate::output::EnclosurePartPlan>,
+        AnyCommand,
+        Vec<AddedRow>,
+    )> {
         let PartTarget::Devices { devices, mode } = target else {
             return None;
         };
@@ -448,7 +449,26 @@ impl Session {
             })
             .ok()?;
         }
-        let preview = self.preview_aside(&command)?;
+        Some((cabinet, command, added))
+    }
+
+    /// What choosing `pick` for `target` (devices whose part is replaced) would change, with `unplace` taking the
+    /// devices off their rails rather than pushing (`part.assign`'s `on_rail`), and the added parts of the devices taken
+    /// off or left as `chosen` says, by their copy (`true` taken off), else as their box starts ([`AddedRow`]); `None`
+    /// where it cannot be planned (another target, a choice the command refuses).
+    pub fn replace_plan(
+        &self,
+        target: &PartTarget,
+        pick: &PartPick,
+        unplace: bool,
+        chosen: &BTreeMap<AddedKey, bool>,
+    ) -> Option<ReplacePlan> {
+        let PartTarget::Devices { devices, mode } = target else {
+            return None;
+        };
+        let (cabinet, command, added) = self.replace_command(target, pick, unplace, chosen)?;
+        let q = self.query();
+        let preview = self.preview_aside(&command).ok()?;
         let after = self.query_over(preview.candidate());
         let first: Id<Device> = Id::from_uuid(*devices.first()?);
         let value = |q: &ew_derive::Q, path: &str| -> String {
@@ -533,12 +553,29 @@ impl Session {
         Some(plan)
     }
 
+    /// Why choosing `pick` for `target` is refused by the command (`part.assign` or a normaliser such as a missing
+    /// wired pin on a box in a mixed selection), in words; `None` when the command previews cleanly or cannot be built.
+    pub fn replace_refusal(
+        &self,
+        target: &PartTarget,
+        pick: &PartPick,
+        unplace: bool,
+        chosen: &BTreeMap<AddedKey, bool>,
+    ) -> Option<crate::Text> {
+        let (_, command, _) = self.replace_command(target, pick, unplace, chosen)?;
+        match self.preview_aside(&command) {
+            Err(ew_commands::CmdError::Rejected { text, .. }) => Some(*text),
+            Err(ew_commands::CmdError::InvalidParams { text, .. }) => Some(*text),
+            _ => None,
+        }
+    }
+
     /// What `command` would do on the layout around `devices` (a strip's ID for a strip edit), planned on a throwaway
     /// engine as [`Session::replace_plan`] is and read by the same function ([`layout_changes`] with its
     /// [`layout_faults`]); `None` where the command is refused.
     pub fn layout_plan(&self, command: &AnyCommand, devices: &[ew_ids::Uuid]) -> Option<LayoutPlan> {
         let q = self.query();
-        let preview = self.preview_aside(command)?;
+        let preview = self.preview_aside(command).ok()?;
         let after = self.query_over(preview.candidate());
         let (moves, leaving, layout, rail) = layout_changes(&q, &after, devices, &preview.outcome().notices);
         let stale = stale_ways(&after).difference(&stale_ways(&q)).copied().collect();
@@ -554,7 +591,7 @@ impl Session {
 
     /// The preview of `command` on a throwaway engine over the project as it stands, with the shipped prevent rules: what
     /// the plans read, nothing committed.
-    fn preview_aside(&self, command: &AnyCommand) -> Option<ew_commands::Preview> {
+    fn preview_aside(&self, command: &AnyCommand) -> Result<ew_commands::Preview, ew_commands::CmdError> {
         let mut engine = ew_commands::Engine::new(
             self.world().model.clone(),
             ew_commands::EngineOptions {
@@ -562,7 +599,7 @@ impl Session {
                 ..ew_commands::EngineOptions::default()
             },
         );
-        engine.preview(command).ok()
+        engine.preview(command)
     }
 
     /// What each of `devices` is drawn as before (`q`) and after the change `preview` makes (`after`), where it differs

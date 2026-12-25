@@ -21,7 +21,7 @@ pub(crate) mod added_part;
 pub(crate) mod assembly;
 mod assets;
 mod assign;
-mod box_follow;
+pub(crate) mod box_follow;
 mod box_reshape;
 mod bus;
 mod cable_apply;

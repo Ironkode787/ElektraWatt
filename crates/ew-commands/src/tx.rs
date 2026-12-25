@@ -299,6 +299,9 @@ pub struct TxBuilder<'a> {
     moved_wires: BTreeMap<Id<Connection>, Option<ew_units::Pt2>>,
     /// Where what stood at a connection point went ([`TxBuilder::move_cps`]).
     moved_cps: MovedCps,
+    /// Box functions whose pins were already mapped onto their new part in this transaction
+    /// (`normalise::part_functions`), so a later normaliser pass does not map them again.
+    settled_boxes: BTreeSet<Id<Function>>,
 }
 
 impl std::fmt::Debug for TxBuilder<'_> {
@@ -331,6 +334,7 @@ impl<'a> TxBuilder<'a> {
             points: Vec::new(),
             moved_wires: BTreeMap::new(),
             moved_cps: MovedCps::default(),
+            settled_boxes: BTreeSet::new(),
         }
     }
 
@@ -393,6 +397,16 @@ impl<'a> TxBuilder<'a> {
     /// The representations whose texts are placed anew.
     pub(crate) fn texts_anew(&self) -> &BTreeSet<Id<Representation>> {
         &self.texts_anew
+    }
+
+    /// Marks box function `f` as having had its pins mapped onto its new part in this transaction.
+    pub(crate) fn settle_box(&mut self, f: Id<Function>) {
+        self.settled_boxes.insert(f);
+    }
+
+    /// Whether box function `f` already had its pins mapped onto its new part in this transaction.
+    pub(crate) fn box_settled(&self, f: Id<Function>) -> bool {
+        self.settled_boxes.contains(&f)
     }
 
     /// Records a notice for the command's outcome (`Outcome::notices`) whose words name nothing the transaction makes

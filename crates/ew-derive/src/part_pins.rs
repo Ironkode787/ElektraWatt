@@ -151,8 +151,22 @@ fn stand(f: &OwnFunction, part: &Part, n: usize, def: &FnDef) -> TakenPiece {
     // A box without points of its own.
     let bare = def.cps.is_empty();
     let at: Vec<Option<&End>> = if bare {
+        let mut taken: BTreeSet<usize> = BTreeSet::new();
         (f.points.iter())
-            .map(|(_, own, _)| ends.iter().find(|e| natural_key(&e.name) == natural_key(own)))
+            .map(|(_, own, _)| {
+                let want = natural_key(own);
+                let found = ends
+                    .iter()
+                    .enumerate()
+                    .find(|(k, e)| !taken.contains(k) && natural_key(&e.name) == want)
+                    .map(|(k, _)| k);
+                if let Some(k) = found {
+                    taken.insert(k);
+                    Some(&ends[k])
+                } else {
+                    None
+                }
+            })
             .collect()
     } else {
         let own: Vec<&str> = f.points.iter().map(|(_, own, _)| own.as_str()).collect();
