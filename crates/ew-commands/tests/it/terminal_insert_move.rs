@@ -434,7 +434,11 @@ fn move_to_the_end() {
 fn move_rejections_name_their_pointer() {
     let mut e = twenty_terminal_strip();
     let (t1, t2, t3) = (terminal(&e, "1"), terminal(&e, "2"), terminal(&e, "3"));
-    let mv = |terminals: Vec<Id<Device>>, before: Option<Id<Device>>| MoveTerminals { terminals, before, ..Default::default() };
+    let mv = |terminals: Vec<Id<Device>>, before: Option<Id<Device>>| MoveTerminals {
+        terminals,
+        before,
+        ..Default::default()
+    };
     // An empty list.
     assert_eq!(invalid(e.execute(&mv(vec![], None))).0, "/terminals");
     // A terminal listed twice.
@@ -572,13 +576,31 @@ fn on_strip(e: &Engine, strip: Id<Device>, designation: &str) -> Id<Device> {
 #[test]
 fn terminals_that_come_to_another_strip_have_a_number_and_a_place_there() {
     // (on the strip already, moved from -X1031, before, typed numbers, the strip's terminals after it)
-    type Case = (&'static [&'static str], &'static [&'static str], Option<&'static str>, &'static [&'static str], &'static [&'static str]);
+    type Case = (
+        &'static [&'static str],
+        &'static [&'static str],
+        Option<&'static str>,
+        &'static [&'static str],
+        &'static [&'static str],
+    );
     let cases: &[Case] = &[
         // Free numbers stay, whatever stands there.
         (&[], &["5", "6"], None, &[], &["5", "6"]),
-        (&["1", "2", "3"], &["5", "6"], None, &[], &["1", "2", "3", "5", "6"]),
+        (
+            &["1", "2", "3"],
+            &["5", "6"],
+            None,
+            &[],
+            &["1", "2", "3", "5", "6"],
+        ),
         // One taken: all count on from the strip's highest.
-        (&["1", "2", "3", "5"], &["5", "6", "7"], None, &[], &["1", "2", "3", "5", "6", "7", "8"]),
+        (
+            &["1", "2", "3", "5"],
+            &["5", "6", "7"],
+            None,
+            &[],
+            &["1", "2", "3", "5", "6", "7", "8"],
+        ),
         (&["6", "9"], &["6", "5"], None, &[], &["6", "9", "10", "11"]),
         // A place named.
         (&["1", "2"], &["5", "6"], Some("2"), &[], &["1", "5", "6", "2"]),
@@ -586,7 +608,13 @@ fn terminals_that_come_to_another_strip_have_a_number_and_a_place_there() {
         (&["1", "PE"], &["5"], Some("PE"), &[], &["1", "5", "PE"]),
         // Typed numbers.
         (&["1", "2"], &["5"], None, &["4"], &["1", "2", "4"]),
-        (&["1", "2"], &["5", "6"], Some("1"), &["7", "PE"], &["7", "PE", "1", "2"]),
+        (
+            &["1", "2"],
+            &["5", "6"],
+            Some("1"),
+            &["7", "PE"],
+            &["7", "PE", "1", "2"],
+        ),
     ];
     for (there, moved, before, typed, after) in cases {
         let (mut e, other) = two_strips(there);
@@ -598,8 +626,13 @@ fn terminals_that_come_to_another_strip_have_a_number_and_a_place_there() {
             designations: typed.iter().map(|d| ident(d)).collect(),
             ..Default::default()
         };
-        e.execute(&command).unwrap_or_else(|x| panic!("{moved:?} to {there:?}: {x:?}"));
-        assert_eq!(order_of(&e, other), *after, "{moved:?} to {there:?} before {before:?}");
+        e.execute(&command)
+            .unwrap_or_else(|x| panic!("{moved:?} to {there:?}: {x:?}"));
+        assert_eq!(
+            order_of(&e, other),
+            *after,
+            "{moved:?} to {there:?} before {before:?}"
+        );
         e.undo(&Origin::Gui).unwrap();
         assert_eq!(lines(e.model()), was, "one step back");
     }
@@ -677,7 +710,12 @@ fn a_strip_left_with_nothing_goes_and_a_step_says_so() {
         })
         .expect("a new strip");
     assert!(r.outcome.notices.is_empty());
-    let strip = row(&e, all[0]).aspects.terminal.clone().expect("a terminal").strip;
+    let strip = row(&e, all[0])
+        .aspects
+        .terminal
+        .clone()
+        .expect("a terminal")
+        .strip;
     assert_ne!(strip, DEV_X1031);
     assert_eq!(row(&e, strip).tag.letter, ident("X"));
 }

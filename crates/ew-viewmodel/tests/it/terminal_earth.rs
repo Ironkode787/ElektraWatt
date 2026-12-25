@@ -24,7 +24,9 @@ fn terminals(s: &ShellModel) -> Vec<(String, String, String)> {
         .filter_map(|r| {
             let d = records.get(&r.device?.to_string())?;
             let name = d["terminal"]["designation"].as_str()?.to_owned();
-            let symbol = records.get(&r.symbol.to_string())?["meta"]["key"].as_str()?.to_owned();
+            let symbol = records.get(&r.symbol.to_string())?["meta"]["key"]
+                .as_str()?
+                .to_owned();
             let part = records.get(d["parts"][0]["part"]["copy"].as_str()?)?;
             Some((name, symbol, part["part_number"].as_str()?.to_owned()))
         })
@@ -91,7 +93,14 @@ fn the_form_proposes_the_pe_kind_and_says_the_tag_typed() {
     }
     // A kind the person chose stays.
     s.set_form_field("from", "PE");
-    let first = common::form(&s).fields.iter().find(|f| f.name == "kind").expect("Kind").options[0].0.clone();
+    let first = common::form(&s)
+        .fields
+        .iter()
+        .find(|f| f.name == "kind")
+        .expect("Kind")
+        .options[0]
+        .0
+        .clone();
     s.set_form_field("kind", &first);
     assert_eq!(field(&s, "kind"), kind);
     // New strip says the tag typed under it.

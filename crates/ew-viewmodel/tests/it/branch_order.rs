@@ -93,7 +93,11 @@ fn a_branch_is_wired_where_it_is_drawn_and_its_junction_opens_the_order() {
     done(&mut s, action, params);
     assert!(s.junction_editor().is_some(), "the dialog");
     // A finding's fix names the junction, from another page too.
-    done(&mut s, "page.new", json!({"folio": "102", "type": "multi_line", "title": "Next"}));
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "102", "type": "multi_line", "title": "Next"}),
+    );
     done(&mut s, "page.goto", json!({"folio": "102"}));
     assert!(s.junction_editor().is_none());
     done(&mut s, "junction.open", json!({"junction": j.id.to_string()}));

@@ -449,18 +449,18 @@ impl Session {
                 .filter_map(|r| Some(q.reps().get(r)?.page.as_uuid()))
                 .collect()
         };
-        let mut copied: BTreeMap<Id<Device>, Vec<(u32, Id<Device>, Terminal)>> = BTreeMap::new();
+        let mut copied: BTreeMap<Id<Device>, Vec<(Id<Device>, Terminal)>> = BTreeMap::new();
         for r in of_kind("device") {
             let id = r["id"].as_str().and_then(|i| i.parse::<Id<Device>>().ok());
             let terminal = serde_json::from_value::<Terminal>(r["terminal"].clone()).ok();
             if let (Some(id), Some(t)) = (id, terminal) {
-                copied.entry(t.strip).or_default().push((t.seq, id, t));
+                copied.entry(t.strip).or_default().push((id, t));
             }
         }
         copied.retain(|strip, terminals| {
             q.devices().get(*strip).is_some_and(|d| d.aspects.strip.is_some())
                 && !of_kind("function").any(|f| f["device"] == strip.to_string())
-                && terminals.iter().any(|(_, t, _)| !drawn_on(*t).is_empty())
+                && terminals.iter().any(|(t, _)| !drawn_on(*t).is_empty())
         });
         let is_here =
             |strip: Id<Device>| (q.idx().terminals_of_strip(strip)).any(|t| drawn_on(t).contains(&page));
@@ -481,8 +481,8 @@ impl Session {
                         .collect::<Vec<_>>()
                 })
                 .collect();
-            terminals.sort_by_key(|(seq, id, _)| (*seq, *id));
-            let mut coming: Vec<Terminal> = terminals.into_iter().map(|(.., t)| t).collect();
+            terminals.sort_by_key(|(id, t)| (t.seq, *id));
+            let mut coming: Vec<Terminal> = terminals.into_iter().map(|(_, t)| t).collect();
             numbers_there(&used, &mut coming, true);
             let tag = short_tag(&q, strip);
             let numbers: Vec<&str> = coming.iter().map(|t| t.designation.as_str()).collect();

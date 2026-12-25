@@ -101,7 +101,11 @@ fn a_solenoid_not_drawn_yet_is_a_link_that_draws_it() {
     let mut h = support::on_sample(&tmp, "201");
     let reps = |h: &Harness<'_, App>| h.state().shell().canvas().unwrap().page().tables.reps.clone();
     let before = reps(&h);
-    dispatch(&mut h, "place.pick", json!({"part": "EW-GEN-VLV-1", "template": 0}));
+    dispatch(
+        &mut h,
+        "place.pick",
+        json!({"part": "EW-GEN-VLV-1", "template": 0}),
+    );
     let (x, y) = {
         let sn = &h.state().shell().canvas().unwrap().page().snapper;
         sn.page_to_sheet((sn.page_of_index(60), sn.page_of_index(50)))
@@ -110,7 +114,10 @@ fn a_solenoid_not_drawn_yet_is_a_link_that_draws_it() {
     dispatch(&mut h, "canvas.press", at.clone());
     dispatch(&mut h, "canvas.release", at);
     dispatch(&mut h, "tool.select", json!({}));
-    let valve = reps(&h).into_iter().find(|r| before.iter().all(|b| b.id != r.id)).expect("the valve");
+    let valve = reps(&h)
+        .into_iter()
+        .find(|r| before.iter().all(|b| b.id != r.id))
+        .expect("the valve");
     dispatch(&mut h, "select.set", json!({"ids": [valve.id.to_string()]}));
     dispatch(&mut h, "props.focus", json!({}));
     dispatch(&mut h, "props.row", json!({"to": "device/derived.solenoid[0]"}));
@@ -121,13 +128,19 @@ fn a_solenoid_not_drawn_yet_is_a_link_that_draws_it() {
     dispatch(&mut h, "ui.dismiss", json!({}));
     settle(&mut h);
     let link = |h: &Harness<'_, App>| {
-        h.get_by_role_and_label(egui::Role::Link, "not drawn: draw it\u{2026}").rect().center()
+        h.get_by_role_and_label(egui::Role::Link, "not drawn: draw it\u{2026}")
+            .rect()
+            .center()
     };
     let over = link(&h);
     h.hover_at(over);
     h.run_steps(40);
-    assert!(h.query_by_label("Click or F: draw it").is_some(), "the link's tooltip");
-    h.get_by_role_and_label(egui::Role::Link, "not drawn: draw it\u{2026}").click();
+    assert!(
+        h.query_by_label("Click or F: draw it").is_some(),
+        "the link's tooltip"
+    );
+    h.get_by_role_and_label(egui::Role::Link, "not drawn: draw it\u{2026}")
+        .click();
     settle(&mut h);
     assert!(asks(&h), "a click asks for the page");
 }

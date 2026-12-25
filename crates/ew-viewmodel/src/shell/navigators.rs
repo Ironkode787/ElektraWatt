@@ -2024,7 +2024,7 @@ impl Whole {
         // Enter on an unplaced terminal row arms the Place tool with its terminal's main function on the
         // page of the focused tab (the drop of the row onto a canvas does the same).
         if kind == NavKind::Strips
-            && let Some(terminal) = crate::navigators::undrawn_function(&node)
+            && let Some(terminal) = crate::navigators::undrawn_function(node)
         {
             if self.current_folio().is_none() {
                 return Outcome::refused(key!("reason-no-page"));
@@ -2051,7 +2051,7 @@ impl Whole {
                 if kind == NavKind::Structure {
                     return Outcome::Done;
                 }
-                return Outcome::refused(if self.placed_by_row(kind, &node).is_some() {
+                return Outcome::refused(if self.placed_by_row(kind, node).is_some() {
                     key!("reason-nav-place-it")
                 } else {
                     key!("reason-nav-not-placed")

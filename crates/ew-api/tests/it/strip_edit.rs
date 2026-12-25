@@ -7,7 +7,9 @@
 
 use crate::common;
 
-use ew_api::output::{NavKind, NavNode, NavRole, NavTable, RowValue, StripEdit, StripEditError, StripTarget, Uuid};
+use ew_api::output::{
+    NavKind, NavNode, NavRole, NavTable, RowValue, StripEdit, StripEditError, StripTarget, Uuid,
+};
 use ew_api::{AnyCommand, Origin, Session};
 use ew_ids::Id;
 use ew_schema::Device;

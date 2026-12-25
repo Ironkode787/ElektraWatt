@@ -124,7 +124,10 @@ fn move_to_strip_asks_which() {
     let form = common::form(&s);
     let tags: Vec<&str> = (form.fields[0].options.iter()).map(|(_, t)| t.as_str()).collect();
     assert_eq!(tags[..3], ["-X1011", "-X1021", "-X1031"], "without its own");
-    assert_eq!(form.fields[0].options.last().map(|(v, _)| v.as_str()), Some("new"));
+    assert_eq!(
+        form.fields[0].options.last().map(|(v, _)| v.as_str()),
+        Some("new")
+    );
     assert!(matches!(s.dialog(), Some(Dialog::Form(_))));
 }
 
@@ -193,13 +196,20 @@ fn an_undrawn_terminal_is_removed_from_terminal_strips() {
         assert!(toast(&s).contains("no longer drawn"), "{}", toast(&s));
         done(&mut s, "strip.edit", json!({"strip": "-X1021"}));
         let row = common::strip_row(&s, "Terminal", "6");
-        done(&mut s, "navigator.select", json!({"kind": "strips", "keys": [row]}));
+        done(
+            &mut s,
+            "navigator.select",
+            json!({"kind": "strips", "keys": [row]}),
+        );
         if by_menu {
             let node = (s.nav(NavKind::Strips).and_then(|n| n.table()))
                 .and_then(|t| t.nodes.iter().find(|n| n.key == row).cloned())
                 .expect("its row");
             let menu = navigator_row_menu(&s, NavKind::Strips, &node);
-            let delete = menu.iter().find(|i| i.label == "Delete").expect("Delete in the menu");
+            let delete = menu
+                .iter()
+                .find(|i| i.label == "Delete")
+                .expect("Delete in the menu");
             done(&mut s, delete.id, delete.params.clone());
         } else {
             let (action, params) = s.shortcut_action("table.clear");
@@ -230,7 +240,11 @@ fn a_terminal_that_came_to_a_strip_is_moved_to_its_place_there() {
     let mut order = common::strip_texts(&s, "Terminal");
     let came = order.last().cloned().expect("the terminal that came");
     let row = common::strip_row(&s, "Terminal", &came);
-    done(&mut s, "navigator.select", json!({"kind": "strips", "keys": [row]}));
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": [row]}),
+    );
     for _ in 0..2 {
         done(&mut s, "strip.move", json!({"step": -1}));
         let at = order.iter().position(|t| *t == came).expect("its row");

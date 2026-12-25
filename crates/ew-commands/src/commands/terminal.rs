@@ -879,9 +879,11 @@ pub fn numbers_there(used: &[String], coming: &mut [Terminal], all: bool) {
     for t in coming {
         // Two names alike within one terminal stay alike.
         let mut now: BTreeMap<String, Ident> = BTreeMap::new();
-        let mut name = |d: &Ident| -> Ident {
+        let levels = t.levels.iter_mut().filter_map(|l| l.designation.as_mut());
+        for d in std::iter::once(&mut t.designation).chain(levels) {
             if let Some(n) = now.get(d.as_str()) {
-                return n.clone();
+                d.clone_from(n);
+                continue;
             }
             let mut n = d.clone();
             if (on && whole(d.as_str())) || held.contains(d.as_str()) {
@@ -892,11 +894,7 @@ pub fn numbers_there(used: &[String], coming: &mut [Terminal], all: bool) {
             }
             held.insert(n.as_str().to_owned());
             now.insert(d.as_str().to_owned(), n.clone());
-            n
-        };
-        t.designation = name(&t.designation);
-        for l in &mut t.levels {
-            l.designation = l.designation.as_ref().map(&mut name);
+            *d = n;
         }
     }
 }

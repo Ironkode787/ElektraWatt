@@ -953,7 +953,11 @@ fn the_tool_goes_on_on_another_page_and_one_that_ends_says_so() {
         common::cursor(&mut s, free);
         done(&mut s, "canvas.activate_alt", json!({}));
         let t = tables(&s);
-        let point = t.reps.iter().filter_map(|r| r.ip.as_ref()).find(|ip| ip.name == "PAIR");
+        let point = t
+            .reps
+            .iter()
+            .filter_map(|r| r.ip.as_ref())
+            .find(|ip| ip.name == "PAIR");
         let word = format!("{:?}", point.expect("the point").direction).to_lowercase();
         assert_eq!(word, direction, "{folio}");
     }
@@ -963,7 +967,11 @@ fn the_tool_goes_on_on_another_page_and_one_that_ends_says_so() {
     common::cursor(&mut s, free);
     done(&mut s, "canvas.activate_alt", json!({}));
     let t = tables(&s);
-    let air = t.reps.iter().find(|r| r.ip.as_ref().is_some_and(|ip| ip.name == "AIR")).expect("the fluid point");
+    let air = t
+        .reps
+        .iter()
+        .find(|r| r.ip.as_ref().is_some_and(|ip| ip.name == "AIR"))
+        .expect("the fluid point");
     assert!(air.symbol_key.starts_with("ew.iso."), "{}", air.symbol_key);
 
     done(&mut s, "page.goto", json!({"folio": "102"}));

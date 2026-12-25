@@ -758,9 +758,14 @@ fn an_undrawn_contact_is_placed_from_its_row() {
     let mut s = open(&tmp, true);
     done(&mut s, "page.goto", json!({"folio": "102"}));
     let def = {
-        let sample = ew_api::Session::open_read_only(Path::new(common::SAMPLE), "test").expect("the sample").0;
+        let sample = ew_api::Session::open_read_only(Path::new(common::SAMPLE), "test")
+            .expect("the sample")
+            .0;
         let q = sample.query();
-        let contact = q.functions().iter().find(|(id, _)| q.idx().reps_of_function(*id).next().is_some());
+        let contact = q
+            .functions()
+            .iter()
+            .find(|(id, _)| q.idx().reps_of_function(*id).next().is_some());
         contact.expect("a drawn function").1.def.to_string()
     };
     done(
@@ -769,10 +774,21 @@ fn an_undrawn_contact_is_placed_from_its_row() {
         json!({"cmd": "device.create", "params": {"letter": "Q", "counter": 990, "main_fndef": def}}),
     );
     done(&mut s, "navigator.show", json!({"kind": "devices"}));
-    done(&mut s, "navigator.filter", json!({"kind": "devices", "text": "Q990"}));
+    done(
+        &mut s,
+        "navigator.filter",
+        json!({"kind": "devices", "text": "Q990"}),
+    );
     let row = |s: &ShellModel, ours: bool| {
-        let t = s.nav(NavKind::Devices).and_then(|n| n.table()).expect("Devices").clone();
-        let of = |n: &ew_api::output::NavNode| n.parent.is_some_and(|p| t.nodes[p as usize].label.contains("Q990"));
+        let t = s
+            .nav(NavKind::Devices)
+            .and_then(|n| n.table())
+            .expect("Devices")
+            .clone();
+        let of = |n: &ew_api::output::NavNode| {
+            n.parent
+                .is_some_and(|p| t.nodes[p as usize].label.contains("Q990"))
+        };
         (t.nodes.iter())
             .find(|n| n.role == NavRole::Function && of(n) == ours && n.drawables.is_empty() == ours)
             .expect("a function's row")
@@ -786,13 +802,28 @@ fn an_undrawn_contact_is_placed_from_its_row() {
     assert!(entry(&s, &drawn).is_none(), "a drawn one is not placed again");
     let node = row(&s, true);
     let place = entry(&s, &node).expect("Place on canvas");
-    assert_eq!((place.label.as_str(), place.shortcut.as_str()), ("Place on canvas\u{2026}", "Insert"));
+    assert_eq!(
+        (place.label.as_str(), place.shortcut.as_str()),
+        ("Place on canvas\u{2026}", "Insert")
+    );
     assert!(place.enabled, "{:?}", place.reason);
 
-    done(&mut s, "navigator.select", json!({"kind": "devices", "keys": [node.key]}));
-    done(&mut s, "ui.focus", json!({"area": "navigator", "kind": "devices"}));
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "devices", "keys": [node.key]}),
+    );
+    done(
+        &mut s,
+        "ui.focus",
+        json!({"area": "navigator", "kind": "devices"}),
+    );
     assert_eq!(
-        common::refused(&mut s, "navigator.open", json!({"kind": "devices", "key": node.key})),
+        common::refused(
+            &mut s,
+            "navigator.open",
+            json!({"kind": "devices", "key": node.key})
+        ),
         "reason-nav-place-it"
     );
     let (action, params) = s.shortcut_action("strip.insert");
@@ -802,7 +833,17 @@ fn an_undrawn_contact_is_placed_from_its_row() {
     let at = common::grid_point(&s, (60, 40));
     common::click_at(&mut s, at);
     done(&mut s, "tool.select", json!({}));
-    let t = s.nav(NavKind::Devices).and_then(|n| n.table()).expect("Devices").clone();
-    let placed = t.nodes.iter().find(|n| n.role == NavRole::Function && n.records == node.records);
-    assert!(!placed.expect("its row").drawables.is_empty(), "the contact is drawn");
+    let t = s
+        .nav(NavKind::Devices)
+        .and_then(|n| n.table())
+        .expect("Devices")
+        .clone();
+    let placed = t
+        .nodes
+        .iter()
+        .find(|n| n.role == NavRole::Function && n.records == node.records);
+    assert!(
+        !placed.expect("its row").drawables.is_empty(),
+        "the contact is drawn"
+    );
 }

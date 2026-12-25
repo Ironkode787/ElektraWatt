@@ -149,7 +149,10 @@ fn placing_a_coil_says_the_tag_its_relay_takes() {
     let tmp = Tmp::new("coil-retag");
     let mut s = tmp.new_project_in(
         Mode::Headless,
-        &[("101", "multi_line", "multi_line"), ("102", "multi_line", "multi_line")],
+        &[
+            ("101", "multi_line", "multi_line"),
+            ("102", "multi_line", "multi_line"),
+        ],
     );
     let place = |s: &mut ShellModel, folio: &str, params: serde_json::Value| {
         done(s, "page.goto", json!({ "folio": folio }));
@@ -160,14 +163,31 @@ fn placing_a_coil_says_the_tag_its_relay_takes() {
         done(s, "tool.select", json!({}));
     };
     place(&mut s, "101", json!({"part": "EW-GEN-RLY-1", "template": 1}));
-    assert!(!common::toast(&s).contains("is now"), "a new device's tag did not change");
+    assert!(
+        !common::toast(&s).contains("is now"),
+        "a new device's tag did not change"
+    );
     done(&mut s, "navigator.show", json!({"kind": "devices"}));
-    let t = s.nav(NavKind::Devices).and_then(|n| n.table()).expect("Devices").clone();
-    let coil = t.nodes.iter().find_map(ew_viewmodel::navigators::undrawn_function);
+    let t = s
+        .nav(NavKind::Devices)
+        .and_then(|n| n.table())
+        .expect("Devices")
+        .clone();
+    let coil = t
+        .nodes
+        .iter()
+        .find_map(ew_viewmodel::navigators::undrawn_function);
     let relay = common::tables(&s).reps[0].device.expect("the relay").to_string();
     let message = common::failed(&mut s, "bus.put_station", json!({ "station": relay }));
-    assert!(message.starts_with("The row of -101K1 is the whole device"), "{message}");
-    place(&mut s, "102", json!({ "function": coil.expect("the coil").to_string() }));
+    assert!(
+        message.starts_with("The row of -101K1 is the whole device"),
+        "{message}"
+    );
+    place(
+        &mut s,
+        "102",
+        json!({ "function": coil.expect("the coil").to_string() }),
+    );
     let said = common::toast(&s);
     assert!(
         said.contains("-101K1 is now -102K1: a tag follows the page its device is drawn on."),

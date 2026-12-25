@@ -662,7 +662,11 @@ fn every_rejection_at_its_pointer() {
         "/page"
     );
     // A strip to go on with: a device that is no strip, one the project does not hold, a strip the copy does not hold.
-    let strip = device(&s, terminal_l1(&s).device.unwrap()).aspects.terminal.unwrap().strip;
+    let strip = device(&s, terminal_l1(&s).device.unwrap())
+        .aspects
+        .terminal
+        .unwrap()
+        .strip;
     let device_102f1 = frag["records"][0]["id"].clone();
     for (row, at_pointer) in [
         (json!({"strip": strip, "to": device_102f1}), "/strips/0/to"),

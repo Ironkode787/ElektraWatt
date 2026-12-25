@@ -374,7 +374,10 @@ fn an_unplaced_function_is_dragged_onto_the_canvas() {
         .rect()
         .center();
     // The filter the row was found with holds the keyboard; the drop takes it (R turns, and types no "r").
-    let filter = h.get_all_by_role(egui::Role::TextInput).next().expect("the filter");
+    let filter = h
+        .get_all_by_role(egui::Role::TextInput)
+        .next()
+        .expect("the filter");
     filter.click();
     settle(&mut h);
     assert!(h.ctx.text_edit_focused(), "the filter holds the keyboard");

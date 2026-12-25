@@ -1077,6 +1077,22 @@ pub(in crate::shell) fn accessory_part_note(
     })
 }
 
+/// Whether a terminal of this name is the protective earth's.
+pub(super) fn earth_name(name: &str) -> bool {
+    ew_api::output::conductor_of_name(name).is_some_and(|(t, _)| t == ew_api::PotentialType::Pe)
+}
+
+/// Whether the names typed into Terminal…'s `form` hold a PE beside others and its kind is not the PE's already.
+fn asks_for_earth(form: &FormDialog) -> bool {
+    let field = |name: &str| form.fields.iter().find(|f| f.name == name);
+    let names = field("from").map(|f| typed_names(&f.value)).unwrap_or_default();
+    let own = field("earth").and_then(|f| Some(f.options.first()?.0.clone()));
+    names.iter().any(|n| earth_name(n))
+        && !names.iter().all(|n| earth_name(n))
+        && field("levels").is_some_and(|f| f.value == "1")
+        && own.is_some_and(|k| field("kind").is_some_and(|f| f.value != k))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1133,20 +1149,4 @@ mod tests {
             form.fields
         );
     }
-}
-
-/// Whether a terminal of this name is the protective earth's.
-pub(super) fn earth_name(name: &str) -> bool {
-    ew_api::output::conductor_of_name(name).is_some_and(|(t, _)| t == ew_api::PotentialType::Pe)
-}
-
-/// Whether the names typed into Terminal…'s `form` hold a PE beside others and its kind is not the PE's already.
-fn asks_for_earth(form: &FormDialog) -> bool {
-    let field = |name: &str| form.fields.iter().find(|f| f.name == name);
-    let names = field("from").map(|f| typed_names(&f.value)).unwrap_or_default();
-    let own = field("earth").and_then(|f| Some(f.options.first()?.0.clone()));
-    names.iter().any(|n| earth_name(n))
-        && !names.iter().all(|n| earth_name(n))
-        && field("levels").is_some_and(|f| f.value == "1")
-        && own.is_some_and(|k| field("kind").is_some_and(|f| f.value != k))
 }

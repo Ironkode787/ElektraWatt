@@ -225,7 +225,11 @@ fn a_pin_dropped_on_a_free_pin_steps_back_and_is_joined_or_says_it_is_not() {
     let now = tables(&s);
     assert_eq!(now.connections.len(), 1, "one line");
     let second = now.reps.iter().find(|r| r.id != rep.id).expect("placed");
-    assert!((second.pos.1 - below - step).abs() <= 1, "one step off: {:?}", second.pos);
+    assert!(
+        (second.pos.1 - below - step).abs() <= 1,
+        "one step off: {:?}",
+        second.pos
+    );
     assert_eq!(
         s.dispatch("canvas.activate", &json!({})),
         Outcome::refused(key!("reason-place-stacked"))
@@ -242,7 +246,10 @@ fn a_pin_dropped_on_a_free_pin_steps_back_and_is_joined_or_says_it_is_not() {
         common::cursor(&mut s, (first.0, y));
         done(&mut s, "canvas.activate", json!({ "alt": alt }));
         let now = tables(&s);
-        assert!(now.reps.iter().any(|r| r.pos == (first.0, y)), "it stays where it was put");
+        assert!(
+            now.reps.iter().any(|r| r.pos == (first.0, y)),
+            "it stays where it was put"
+        );
         assert_eq!(now.connections.len(), lines, "no line");
     }
     assert!(

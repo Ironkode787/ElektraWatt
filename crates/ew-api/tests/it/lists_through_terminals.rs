@@ -763,15 +763,19 @@ fn a_terminal_reads_by_its_strip_and_number_in_every_list() {
             && d.aspects.terminal.is_some()
         {
             typed += 1;
-            d.tag.frozen = Some(
-                serde_json::from_value(json!({"text": format!("T{typed}T")})).expect("a typed tag"),
-            );
+            d.tag.frozen =
+                Some(serde_json::from_value(json!({"text": format!("T{typed}T")})).expect("a typed tag"));
         }
     }
     assert!(typed > 1);
     let mut s = crate::common::session_of(project, records, lib);
     let named = |s: &Session, what: &str| {
-        for kind in ["terminal_diagram", "wire_list", "cable_overview_diagrams", "device_list"] {
+        for kind in [
+            "terminal_diagram",
+            "wire_list",
+            "cable_overview_diagrams",
+            "device_list",
+        ] {
             let list = match kind {
                 "terminal_diagram" => RowExport::Terminals { strip: None },
                 kind => RowExport::Kind(kind.into()),

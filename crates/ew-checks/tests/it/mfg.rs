@@ -58,7 +58,8 @@ fn met_at_a_junction() -> Model {
         "BOX-1",
         &json!({"cp_pattern": [{"idx": 0, "designation": "1", "clamp_type": "screw", "max_conductors": 1}]}),
     );
-    fx.device(BOX_DEVICE, "A", Some(1)).with_parts(BOX_DEVICE, &[PART]);
+    fx.device(BOX_DEVICE, "A", Some(1))
+        .with_parts(BOX_DEVICE, &[PART]);
     fx.drawn_function(BOX, BOX_DEVICE, P1, [0, 0]);
     fx.rec_mut(&us(BOX))["kind"] = json!("black_box");
     fx.func(0x1100, P1);
