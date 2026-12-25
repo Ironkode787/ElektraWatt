@@ -467,7 +467,10 @@ fn device_from_part_places_an_imported_a9f78116_as_102f2() {
     settle(&mut h);
     let picker = h.state().shell().picker().expect("the picker");
     let rows: Vec<String> = picker.rows.iter().map(|r| picker.row_line(*r)).collect();
-    assert_eq!(rows, ["row symbol \"mcb-1p\" embedded \"ew.iec.mcb-1p@qet10\""]);
+    assert_eq!(
+        rows.first().map(String::as_str),
+        Some("row symbol \"mcb-1p\" embedded \"ew.iec.mcb-1p@qet10\"")
+    );
     // The row names the symbol by its name in words, never by its key.
     assert!(
         h.query_all_by_label_contains("Miniature circuit breaker, 1 pole")

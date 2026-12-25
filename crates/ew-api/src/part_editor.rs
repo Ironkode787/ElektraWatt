@@ -1689,9 +1689,11 @@ impl Session {
         p.unit = serde_json::from_value(Value::String(text("unit"))).expect("checked");
         let mut docs = check.manufacturer.1;
         docs.extend(self.apply_rows(draft, &mut p)?);
-        // The sheet shows no description of a variant, so a part of his own has none: it would be the words of the part
-        // it was made like. A list says the part's words with the variant's name (`Part::with_variant`).
-        if p.variants.iter().any(|v| !v.description.is_empty()) {
+        // The sheet shows no description of a variant: a new part has none (it would be the words of the part it was made
+        // like), and none is left beside a description of the part that changed. A list then says the part's words with
+        // the variant's name (`Part::with_variant`).
+        let words_changed = draft.new || p.description != draft.original.description;
+        if words_changed && p.variants.iter().any(|v| !v.description.is_empty()) {
             let mut variants = std::mem::take(&mut p.variants).into_vec();
             for v in &mut variants {
                 v.description = MlText::new();
