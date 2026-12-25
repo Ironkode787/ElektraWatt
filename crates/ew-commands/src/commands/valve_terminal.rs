@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use ew_ids::Id;
 use ew_l10n::{Text, TextArg};
-use ew_mltext::MlText;
+use ew_mltext::{Ident, MlText};
 use ew_schema::{AddrSpec, Channel, Device, DeviceState, Extra, FnDef, Kind, LibCopy, Part, ValveTerminal};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -462,15 +462,16 @@ pub struct PositionRow {
 /// `valve.set_positions` (`SetPositions`, doc 10 §3.7): several positions of a valve terminal in one step, each row
 /// as `valve.set_occupancy` sets its position, with two differences: a valve with a part, on a position whose valve
 /// has another part, takes that part in place as `part.assign` gives it (its tag, tubes and bindings stay, a coil the
-/// new part lacks unbinds its channel, listed); and a valve without a part sets the state of the valve there and leaves
-/// an empty or blanked position as it is, listed. The positions table's range commands (Fill…, Blanking plate, Empty,
-/// State, Fill down) and its paste of part numbers make it.
+/// new part lacks unbinds its channel, listed), with the variant the row names, else the part's own numbers; and a
+/// valve without a part sets the state of the valve there and leaves an empty or blanked position as it is, listed.
+/// The positions table's range commands (Fill…, Blanking plate, Empty, State, Fill down) and its paste of part numbers
+/// make it.
 ///
 /// One notice per position that changes, what it held → what it holds ("position 3: empty → -202K1-Q3 · EW-GEN-VLV-3 ·
-/// 14 Q2.4": tag, part number and outputs; a module's position names its module). Refused whole: a device that is no
-/// valve terminal; no rows; a module that is not the terminal's; a position named twice or outside its module's
-/// count ("-202K1 has 8 positions: there is no position 9"); a valve part that is no valve for a terminal
-/// ("EW-GEN-K-1 is no valve for a valve terminal: such a valve names its solenoids and has no PLC data"), as
+/// 14 Q2.4": tag, the part number its variant is ordered by and outputs; a module's position names its module). Refused
+/// whole: a device that is no valve terminal; no rows; a module that is not the terminal's; a position named twice or
+/// outside its module's count ("-202K1 has 8 positions: there is no position 9"); a valve part that is no valve for a
+/// terminal ("EW-GEN-K-1 is no valve for a valve terminal: such a valve names its solenoids and has no PLC data"), as
 /// [`refuse_row`] refuses it for `valve.set_occupancy` too. On a terminal drawn as its positions, a valve for whose
 /// valve function neither the project nor `copies` holds a symbol to draw it in its cell is put undrawn, which a notice
 /// says; a wider valve is seated, its neighbours moved, whether its part has room or not ([`seat_with_room`]). Bulk:
@@ -548,7 +549,8 @@ fn position_words(tx: &TxBuilder<'_>, module: Id<Device>, p: u32, outputs: &[(St
     if is_plate(&held) {
         return text!("words-valve-blank");
     }
-    let part = held.own_part().and_then(|u| tx.get::<LibCopy<Part>>(u.part.copy));
+    let own = held.own_part().map(|u| u.part.clone());
+    let part = own.as_ref().and_then(|p| tx.get::<LibCopy<Part>>(p.copy));
     let solenoids: Vec<String> = part
         .as_ref()
         .and_then(|c| c.item.sections.fluid.as_ref())
@@ -560,7 +562,10 @@ fn position_words(tx: &TxBuilder<'_>, module: Id<Device>, p: u32, outputs: &[(St
         .cloned()
         .collect();
     let more: Vec<TextArg> = part
-        .map(|c| TextArg::from(c.item.part_number.as_str()))
+        .map(|c| {
+            let variant = own.as_ref().and_then(|p| p.variant.as_ref()).map(Ident::as_str);
+            TextArg::from(c.item.with_variant(variant).part_number.as_str())
+        })
         .into_iter()
         .chain(
             Some(ew_derive::outputs_text(&mine))

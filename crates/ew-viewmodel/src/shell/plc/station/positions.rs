@@ -93,6 +93,7 @@ fn match_line(line: &str, parts: &[CataloguePart], plates: &[Uuid]) -> Line {
         [p] if p.terminal_valve => Line::Holds(OccupancyParam::Valve {
             state: ValveStateParam::Used,
             part: Some(Id::from_uuid(p.copy)),
+            part_variant: None,
         }),
         [p] => Line::Out(strings::format(key!("rack-paste-not-valve"), &[&p.part_number])),
         _ => Line::Out(strings::format(key!("rack-paste-two"), &[line])),
@@ -205,6 +206,7 @@ impl Area<State> {
                         let holds = OccupancyParam::Valve {
                             state,
                             part: Some(Id::from_uuid(part)),
+                            part_variant: None,
                         };
                         (*m, *n, holds)
                     })
@@ -227,7 +229,17 @@ impl Area<State> {
                 range
                     .iter()
                     .filter(|(m, n)| cell(*m, *n).is_some_and(|c| c.at.state.is_some()))
-                    .map(|(m, n)| (*m, *n, OccupancyParam::Valve { state, part: None }))
+                    .map(|(m, n)| {
+                        (
+                            *m,
+                            *n,
+                            OccupancyParam::Valve {
+                                state,
+                                part: None,
+                                part_variant: None,
+                            },
+                        )
+                    })
                     .collect()
             }
             "fill_down" => {
@@ -238,7 +250,11 @@ impl Area<State> {
                 let by_state = string_param(p, "column").ok().flatten() == Some("state");
                 let holds = match first {
                     Some(at) if by_state && at.state.is_some() => {
-                        at.state.map(|state| OccupancyParam::Valve { state, part: None })
+                        at.state.map(|state| OccupancyParam::Valve {
+                            state,
+                            part: None,
+                            part_variant: None,
+                        })
                     }
                     // A plate's part goes down with it.
                     Some(at) if !by_state && at.blank => Some(OccupancyParam::Blank {
@@ -247,6 +263,7 @@ impl Area<State> {
                     Some(at) if !by_state => self.holder_part(at.holder).map(|part| OccupancyParam::Valve {
                         state: ValveStateParam::Used,
                         part: Some(Id::from_uuid(part)),
+                        part_variant: None,
                     }),
                     _ => None,
                 };
@@ -264,6 +281,7 @@ impl Area<State> {
                                     .and_then(|c| c.at.state)
                                     .unwrap_or(ValveStateParam::Used),
                                 part: Some(*part),
+                                part_variant: None,
                             },
                             other => other.clone(),
                         };
@@ -297,7 +315,7 @@ impl Area<State> {
     fn holds_already(&self, at: &ew_api::output::RackPosition, holds: &OccupancyParam) -> bool {
         let same_part = |part: Option<Uuid>| part.is_none_or(|p| self.holder_part(at.holder) == Some(p));
         match holds {
-            OccupancyParam::Valve { state, part } => {
+            OccupancyParam::Valve { state, part, .. } => {
                 at.state == Some(*state) && same_part(part.map(|p| p.as_uuid()))
             }
             OccupancyParam::Blank { part } => at.blank && same_part(part.map(|p| p.as_uuid())),
@@ -384,6 +402,7 @@ impl Area<State> {
                                 .and_then(|c| c.at.state)
                                 .unwrap_or(ValveStateParam::Used),
                             part,
+                            part_variant: None,
                         },
                         other => other,
                     };
@@ -469,7 +488,11 @@ impl Area<State> {
             if at.as_ref().and_then(|a| a.state).is_none() {
                 return self.rack_refuse(cursor, strings::text(key!("rack-state-no-valve")).to_owned());
             }
-            OccupancyParam::Valve { state, part: None }
+            OccupancyParam::Valve {
+                state,
+                part: None,
+                part_variant: None,
+            }
         } else {
             let text = match string_param(p, "text") {
                 Ok(Some(t)) => t.to_owned(),
@@ -512,6 +535,7 @@ impl Area<State> {
                 Line::Holds(OccupancyParam::Valve { part, .. }) => OccupancyParam::Valve {
                     state: at.and_then(|a| a.state).unwrap_or(ValveStateParam::Used),
                     part,
+                    part_variant: None,
                 },
                 Line::Holds(other) => other,
             }

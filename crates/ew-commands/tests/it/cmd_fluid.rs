@@ -302,7 +302,11 @@ fn occupy(position: u32, occupancy: OccupancyParam) -> SetValveOccupancy {
 }
 
 fn valve(state: ValveStateParam, part: Option<Id<Part>>) -> OccupancyParam {
-    OccupancyParam::Valve { state, part }
+    OccupancyParam::Valve {
+        state,
+        part,
+        part_variant: None,
+    }
 }
 
 /// The child of the module at `position`.

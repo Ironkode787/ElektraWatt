@@ -54,3 +54,6 @@ change here.
 - behaviour-change: Make my own from a part looked up in Parts has Save as its main button and Save and use for beside it; opened from Edit part… or a finding it stays the other way round.
 - behaviour-change: A length typed in Properties for several selected wires is set on each of them; it was set on the first only while the message counted all.
 - behaviour-change: Lengths of wires that left a device over its front become longer: a wire goes through the ducts wherever they reach its pins straight out. In an older project such ways read stale, with "≈" before the length and EW-LAY-011, until Route lays them again; a typed length stays. A wire the ducts give no other way still runs over a front, and its Length says so.
+- api-add: `bus.place_ports` takes `part_variant` in its target `from_part`: the variant of the part the new device has.
+- api-add: `valve.set_positions` takes `part_variant` beside a valve's `part`: the variant the valve has; without it a valve made there or one that takes another part has the part's own numbers, and one that has the part keeps its variant.
+- api-add: `valve.set_occupancy` takes `part_variant` beside a valve's `part`, as `valve.set_positions` does.

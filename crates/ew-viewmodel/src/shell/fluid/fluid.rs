@@ -231,6 +231,7 @@ impl Area<State> {
                 holds: OccupancyParam::Valve {
                     state: ValveStateParam::Used,
                     part: Some(Id::from_uuid(part)),
+                    part_variant: None,
                 },
             }],
             copies,

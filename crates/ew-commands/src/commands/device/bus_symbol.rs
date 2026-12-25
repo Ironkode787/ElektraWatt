@@ -16,7 +16,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{PartEntry, check_rep_type, insert_from_part, insert_function_of_kind, insert_part_device};
+use super::{
+    PartEntry, check_rep_type, give_device_variant, insert_from_part, insert_function_of_kind,
+    insert_part_device,
+};
 use crate::command::{Command, Outcome};
 use crate::commands::assign::embed_closure;
 use crate::error::CmdError;
@@ -97,6 +100,10 @@ pub enum PortsTarget {
         /// The letter code of the new device.
         #[schemars(with = "IdentS")]
         letter: Ident,
+        /// The variant of the part the device takes (its key; doc 07 §2.5); absent: the part's own.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "Option<IdentS>")]
+        part_variant: Option<Ident>,
     },
 }
 
@@ -224,9 +231,13 @@ fn place(
                 tx.require::<Device>(*device)?;
                 *device
             }
-            PortsTarget::FromPart { part, letter } => {
+            PortsTarget::FromPart {
+                part,
+                letter,
+                part_variant,
+            } => {
                 let copy = tx.require::<LibCopy<Part>>(*part)?;
-                match copy.item.function_template.iter().position(|e| e.main) {
+                let device = match copy.item.function_template.iter().position(|e| e.main) {
                     None if copy.item.function_template.is_empty() => insert_part_device(tx, *part, letter)?,
                     main => {
                         let entry = u16::try_from(main.unwrap_or(0)).unwrap_or(u16::MAX);
@@ -235,7 +246,9 @@ fn place(
                             .device
                             .ok_or_else(|| CmdError::internal("a template function without its device"))?
                     }
-                }
+                };
+                give_device_variant(tx, device, *part, part_variant.as_ref())?;
+                device
             }
         };
         let dev = tx.require::<Device>(device)?;

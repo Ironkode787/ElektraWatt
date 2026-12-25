@@ -240,6 +240,7 @@ impl DriveValve {
                     occupancy: OccupancyParam::Valve {
                         state: ValveStateParam::Used,
                         part: Some(part),
+                        part_variant: None,
                     },
                     copies: Vec::new(),
                 }

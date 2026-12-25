@@ -208,11 +208,24 @@ pub enum PlaceTarget {
     },
 }
 
-/// Gives the part use of `part` on the device of `function` the variant `variant` (the place tool's Variant
-/// option); refused in words for a variant the part does not have.
+/// [`give_device_variant`] on the device of `function`.
 fn give_part_variant(
     tx: &mut TxBuilder<'_>,
     function: Id<Function>,
+    part: Id<Part>,
+    variant: Option<&Ident>,
+) -> Result<(), CmdError> {
+    let Some(device) = tx.get::<Function>(function).and_then(|f| f.device) else {
+        return Ok(());
+    };
+    give_device_variant(tx, device, part, variant)
+}
+
+/// Gives the part use of `part` on `device` the variant `variant` a placement names (doc 07 §5.11.1); without one it
+/// stays as it is; refused in words for a variant the part does not have.
+pub(crate) fn give_device_variant(
+    tx: &mut TxBuilder<'_>,
+    device: Id<Device>,
     part: Id<Part>,
     variant: Option<&Ident>,
 ) -> Result<(), CmdError> {
@@ -227,9 +240,6 @@ fn give_part_variant(
             v.as_str()
         ));
     }
-    let Some(device) = tx.get::<Function>(function).and_then(|f| f.device) else {
-        return Ok(());
-    };
     tx.update::<Device>(device, |d| {
         for u in d.parts.iter_mut().filter(|u| u.part.copy == part) {
             u.part.variant = Some(v.clone());

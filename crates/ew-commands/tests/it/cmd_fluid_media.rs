@@ -667,6 +667,7 @@ fn valve_set_occupancy_refuses_a_plc_module_part() {
         occupancy: ew_commands::commands::OccupancyParam::Valve {
             state: ew_commands::commands::ValveStateParam::Used,
             part: Some(id(0x7a50)),
+            part_variant: None,
         },
         copies: Vec::new(),
     });

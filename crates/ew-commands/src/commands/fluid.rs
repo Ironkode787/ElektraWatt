@@ -67,6 +67,11 @@ pub enum OccupancyParam {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[schemars(with = "Option<UuidS>")]
         part: Option<Id<Part>>,
+        /// The variant of the valve's part it takes (its key; doc 07 §2.5). Absent: a valve made here or one that takes
+        /// another part has the part's own numbers, a valve that has the part already keeps its variant.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(with = "Option<IdentS>")]
+        part_variant: Option<Ident>,
     },
     /// A blanking plate, with its part when given.
     Blank {
@@ -87,7 +92,7 @@ pub enum OccupancyParam {
 /// - *valve:* a valve at the position takes the state (a `part` other than its own is refused); a blanking plate there
 ///   is removed, and on a position without a valve a valve is made as `valve.add` makes it (`part` required): the
 ///   child `{tag: child scheme, letter Q, counter = position, parts: [part]}` in the state, whose functions come from
-///   the part (N-FL-1).
+///   the part (N-FL-1). With `part_variant` the valve has that variant of its part.
 /// - *blank:* a valve at the position is removed with its delete plan (functions, representations, the connections
 ///   at its CPs, its `drives` links; channels bound to its coils are unbound), with notices; a plate there takes the
 ///   given part, the old part's template functions replaced by the new part's; otherwise a child `{kind: blanking_plate, tag: child scheme, letter Q, counter = position, parts:
@@ -334,7 +339,11 @@ pub(crate) fn set_position(
         OccupancyParam::Valve { part: None, .. } if in_place && held.as_ref().is_none_or(|h| is_plate(h)) => {
             held.map(|h| h.id)
         }
-        OccupancyParam::Valve { state, part } => {
+        OccupancyParam::Valve {
+            state,
+            part,
+            part_variant,
+        } => {
             let valve = match held {
                 Some(h) if !is_plate(&h) => Some(h),
                 Some(plate) => {
@@ -365,7 +374,7 @@ pub(crate) fn set_position(
                             from: None,
                             added: None,
                             qty: None,
-                            variant: None,
+                            variant: part_variant.clone(),
                             on_rail: crate::commands::assign::OnRail::default(),
                             take_off: Vec::new(),
                         };
@@ -373,6 +382,16 @@ pub(crate) fn set_position(
                         for n in out.notices {
                             tx.notice(n);
                         }
+                        // The part chosen is the one ordered: the old part's variant does not stay on it.
+                        if part_variant.is_none() {
+                            tx.update::<Device>(v.id, |d| {
+                                if let Some(own) = d.parts.iter_mut().find(|u| u.added.is_none()) {
+                                    own.part.variant = None;
+                                }
+                            })?;
+                        }
+                    } else if let Some(own) = own {
+                        crate::commands::device::give_device_variant(tx, v.id, own, part_variant.as_ref())?;
                     }
                     let state = state.state();
                     tx.update::<Device>(v.id, |d| d.state = state)?;
@@ -384,14 +403,9 @@ pub(crate) fn set_position(
                     };
                     let copy = tx.require::<LibCopy<Part>>(*part)?;
                     crate::commands::assembly::refuse_on_position(tx, &copy)?;
-                    Some(new_child(
-                        tx,
-                        module,
-                        p,
-                        None,
-                        vec![part_use(*part)],
-                        state.state(),
-                    )?)
+                    let made = new_child(tx, module, p, None, vec![part_use(*part)], state.state())?;
+                    crate::commands::device::give_device_variant(tx, made, *part, part_variant.as_ref())?;
+                    Some(made)
                 }
             }
         }
