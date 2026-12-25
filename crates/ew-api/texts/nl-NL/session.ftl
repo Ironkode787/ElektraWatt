@@ -1218,7 +1218,7 @@ part-start-fitting-line = Zijn schroefdraad, de slang die hij neemt, zijn vorm.
 part-start-fluid = Ander pneumatisch apparaat
 part-start-other-line = Een geluiddemper, een ejector, een zuignap: getekend met een symbool.
 # A cylinder's piston and stroke read from its type (doc 07 §5.14.3): the marks of the sizes.
-part-type-read = Gelezen uit zijn type { $p0 }.
+part-type-read = Zijn type { $p0 } leest hetzelfde.
 part-type-reads = Zijn type { $p0 } leest { $p1 }.
 part-type-reads-nothing = Zijn type geeft geen zuiger en slag: die worden gelezen uit een type geschreven als serie-zuiger-slag, zoals CY-32-100. Typ ze hier.
 # The label file's export profile in a line (doc 13-package §7.3): its form, then its headings.

@@ -1245,7 +1245,7 @@ part-start-fitting-line = Its thread, the tube it takes, its form.
 part-start-fluid = Other pneumatic device
 part-start-other-line = A silencer, an ejector, a suction cup: drawn with a symbol.
 # A cylinder's piston and stroke read from its type (doc 07 §5.14.3): the marks of the sizes.
-part-type-read = Read from its type { $p0 }.
+part-type-read = Its type { $p0 } reads the same.
 part-type-reads = Its type { $p0 } reads { $p1 }.
 part-type-reads-nothing = Its type gives no piston and stroke: they are read from a type written series-piston-stroke, such as CY-32-100. Type them here.
 # The label file's export profile in a line (doc 13-package §7.3): its form, then its headings.

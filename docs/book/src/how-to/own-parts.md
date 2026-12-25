@@ -220,7 +220,7 @@ cylinder, whichever card it began from.
   a bistable valve gets a second coil, with pins B1 and B2 waiting greyed, and **Solenoids** under Pneumatics reads
   14, 12.
 - **A cylinder's piston and stroke are read from its type.** A type written series-piston-stroke, such as
-  CY-32-100-PPV-A, fills Piston diameter 32 and Stroke 100, each marked "Read from its type". A value you type
+  CY-32-100-PPV-A, fills Piston diameter 32 and Stroke 100, each marked "Its type … reads the same.". A value you type
   instead stays. **Mode of operation** shows greyed what the cylinder piece draws until you choose one.
 - **A valve terminal** has its **Kind** (Bus node or Multipin), its **Positions**, **Fewest positions** and **Most
   positions**, and **Solenoids per position**, which writes the outputs or the plug pins of every position.

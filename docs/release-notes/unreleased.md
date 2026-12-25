@@ -174,7 +174,7 @@ change here.
 - behaviour-change: A fluid medium can be deleted from the Medium table (its menu or Delete on its Medium column) and from the Fluid navigator (its menu or Delete), previewed and undoable; a medium that nothing uses no longer appears on the Air consumption and force tab or page.
 - behaviour-change: Air consumption and force offers Load N under List columns… and under Columns on its tab, and carries it in its CSV export.
 - behaviour-change: In the device browser, a valve terminal names its positions, inputs and module capacity and no longer offers Arrange….
-- behaviour-change: In Parts, a cylinder's "Read from its type" tip now shows only when the piston diameter or stroke was actually filled from the type, not for copied or hand-typed values.
+- text-change: In Parts, a cylinder's matching piston/stroke tip now reads "Its type … reads the same." ("Zijn type … leest hetzelfde.") instead of "Read from its type …", true whether filled from the type, copied or opened.
 - behaviour-change: Selecting a blanking plate in a valve terminal's positions view names its position ("Channels of Position 4") instead of printing a blank name.
 - behaviour-change: In the Cable form, "New cable type…" stands at the top of the Cable type list, shielded cables are marked "shielded", cables that cannot be chosen here are listed below with why (with a count at the head of the list), and typing an existing cable part number selects it instead of showing "No part".
 - api-add: `ew_api::window`: `CableSkip`, `CableTypeOffer` and `Session::cable_type_offers`.

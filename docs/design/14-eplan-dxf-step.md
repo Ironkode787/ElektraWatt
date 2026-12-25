@@ -198,7 +198,7 @@ says, row by row, where the pieces came from and what each lacks: "Row 3, EXA.10
 EXA.100200, comes in without what a list or a check needs of it: Without a piston rod diameter, air consumption and
 force pass this cylinder by. …". Save 7 to My parts writes them. Opened, the cylinder is a Cylinder drawn as
 "Cylinder, double-acting" with ports 1 and 2, each with Port thread G1/8; Piston diameter 32 and Stroke 100 carry
-"Read from its type CY-32-100-XA.";
+"Its type CY-32-100-XA reads the same.";
 Piston rod diameter is empty and Lacks something marks it. The solenoid valve is a Valve, "5/2 valve, solenoid and
 spring", ports 1 to 5, its coil x1, x2, Solenoids 14, and Coil voltage asked. The piloted valve is "5/2 valve, pilot
 and spring" with its pilot port 14 and no coil. The flow control is a Flow or check valve drawn as the one-way flow

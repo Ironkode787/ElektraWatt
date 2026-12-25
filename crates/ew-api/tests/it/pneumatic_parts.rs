@@ -186,7 +186,7 @@ fn a_cylinder_reads_its_piston_and_stroke_from_its_type() {
     assert_eq!(sizes(&c), ("40".to_owned(), "250".to_owned()));
     assert_eq!(
         says(&c, PISTON).as_deref(),
-        Some("Read from its type CY-40-250-X.")
+        Some("Its type CY-40-250-X reads the same.")
     );
     s.set_draft_field(&mut c, "type_designation", "CY-50-80-X")
         .unwrap();
@@ -210,42 +210,104 @@ fn a_cylinder_reads_its_piston_and_stroke_from_its_type() {
     assert!(gripper.text(PISTON).is_empty() && gripper.type_reading().is_none());
 }
 
-/// R2-24: "Read from its type …" is shown only when the field's value actually came from reading the type, never
-/// when the field kept a value copied from another part or typed by hand.
+/// R2-24 and doc 07 §5.14.3 rules 5-6: a copied or reopened cylinder follows a new type while its sizes hold what
+/// the previous type read, keeps a value typed by hand, and marks matching sizes with "Its type … reads the same."
+/// (true whether the value was filled from the type or copied/opened).
 #[test]
-fn read_from_its_type_shows_only_for_values_read_from_the_type() {
-    let s = crate::common::sample();
-    let cyl_id = s
+fn a_copied_or_reopened_cylinder_follows_its_new_type_and_says_reads_the_same() {
+    let mut s = crate::common::new_project(11);
+    let start = ew_api::parts::start_named("cylinder").expect("cylinder");
+    let sizes = |d: &ew_api::PartSheet| (d.text(PISTON).to_owned(), d.text(STROKE).to_owned());
+    let says = |d: &ew_api::PartSheet, path| d.type_says(path).map(|t| t.english());
+
+    // Make and save an own cylinder CY-32-100-X.
+    let mut own = s.start_sheet(start).expect("cylinder sheet");
+    s.set_draft_field(&mut own, "manufacturer", "Example").unwrap();
+    s.set_draft_field(&mut own, "part_number", "EX-CYL-32-100").unwrap();
+    s.set_draft_field(&mut own, "type_designation", "CY-32-100-X")
+        .unwrap();
+    assert_eq!(sizes(&own), ("32".to_owned(), "100".to_owned()));
+    assert_eq!(
+        says(&own, PISTON).as_deref(),
+        Some("Its type CY-32-100-X reads the same.")
+    );
+    let made = s.new_part_command(&own).expect("save own cylinder");
+    run(&mut s, &made.command);
+    let saved_id = s
+        .query()
+        .parts()
+        .iter()
+        .find(|(_, p)| p.item.part_number.as_str() == "EX-CYL-32-100")
+        .map(|(id, _)| id.as_uuid())
+        .expect("saved own cylinder");
+
+    // Another like it: changing Type to CY-50-80-X updates both sizes.
+    let saved_sheet = s.part_draft(saved_id).expect("reopen saved cylinder");
+    let mut copied = s
+        .new_part_draft_copying(&saved_sheet)
+        .expect("copy cylinder");
+    assert_eq!(sizes(&copied), ("32".to_owned(), "100".to_owned()));
+    s.set_draft_field(&mut copied, "type_designation", "CY-50-80-X")
+        .unwrap();
+    assert_eq!(sizes(&copied), ("50".to_owned(), "80".to_owned()));
+    assert_eq!(
+        says(&copied, PISTON).as_deref(),
+        Some("Its type CY-50-80-X reads the same.")
+    );
+    assert_eq!(
+        says(&copied, STROKE).as_deref(),
+        Some("Its type CY-50-80-X reads the same.")
+    );
+
+    // Reopening the part's own sheet and giving it CY-63-250-X follows the new type too.
+    let mut reopened = s.part_draft(saved_id).expect("reopen own cylinder");
+    assert_eq!(
+        says(&reopened, PISTON).as_deref(),
+        Some("Its type CY-32-100-X reads the same.")
+    );
+    s.set_draft_field(&mut reopened, "type_designation", "CY-63-250-X")
+        .unwrap();
+    assert_eq!(sizes(&reopened), ("63".to_owned(), "250".to_owned()));
+
+    // A value typed by hand is kept when Type changes again, while the untouched size follows.
+    s.set_draft_field(&mut reopened, PISTON, "45").unwrap();
+    s.set_draft_field(&mut reopened, "type_designation", "CY-80-120-X")
+        .unwrap();
+    assert_eq!(sizes(&reopened), ("45".to_owned(), "120".to_owned()));
+    assert_eq!(
+        says(&reopened, PISTON).as_deref(),
+        Some("Its type CY-80-120-X reads 80 mm.")
+    );
+    assert_eq!(
+        says(&reopened, STROKE).as_deref(),
+        Some("Its type CY-80-120-X reads the same.")
+    );
+
+    // Cloned from EW-GEN-CYL-3 (sizes 32 and 100, type reads nothing): typing EX-CLAMP-32-100 marks the matching
+    // sizes truthfully ("reads the same") and a subsequent EX-CLAMP-50-80 follows to 50 and 80.
+    let sample = crate::common::sample();
+    let cyl_id = sample
         .query()
         .parts()
         .iter()
         .find(|(_, p)| p.item.part_number.as_str() == "EW-GEN-CYL-3")
         .map(|(id, _)| id.as_uuid())
         .expect("EW-GEN-CYL-3");
-    let says = |d: &ew_api::PartSheet, path| d.type_says(path).map(|t| t.english());
-
-    // Cloned from EW-GEN-CYL-3 (32 mm piston, 100 mm stroke): typing a number that reads 32-100 must not claim the
-    // copied values were read from the type.
-    let origin = s.part_draft(cyl_id).expect("EW-GEN-CYL-3 draft");
-    let mut cloned = s.new_part_draft_copying(&origin).expect("clone cylinder");
-    assert_eq!((cloned.text(PISTON), cloned.text(STROKE)), ("32", "100"));
-    s.set_draft_field(&mut cloned, "part_number", "EX-CLAMP-32-100")
-        .unwrap();
-    assert_eq!(says(&cloned, PISTON), None);
-    assert_eq!(says(&cloned, STROKE), None);
-
-    // Typing a number that reads 50-80 keeps 32 and 100 and notes what the type reads; once the user types 50 and 80
-    // by hand, neither field says "Read from its type".
-    s.set_draft_field(&mut cloned, "part_number", "EX-CLAMP-50-80")
+    let origin = sample.part_draft(cyl_id).expect("EW-GEN-CYL-3 draft");
+    let mut cloned = sample
+        .new_part_draft_copying(&origin)
+        .expect("clone starter cylinder");
+    sample
+        .set_draft_field(&mut cloned, "part_number", "EX-CLAMP-32-100")
         .unwrap();
     assert_eq!(
         says(&cloned, PISTON).as_deref(),
-        Some("Its type EX-CLAMP-50-80 reads 50 mm.")
+        Some("Its type EX-CLAMP-32-100 reads the same.")
     );
-    s.set_draft_field(&mut cloned, PISTON, "50").unwrap();
-    s.set_draft_field(&mut cloned, STROKE, "80").unwrap();
-    assert_eq!(says(&cloned, PISTON), None);
-    assert_eq!(says(&cloned, STROKE), None);
+    sample
+        .set_draft_field(&mut cloned, "part_number", "EX-CLAMP-50-80")
+        .unwrap();
+    assert_eq!(sizes(&cloned), ("50".to_owned(), "80".to_owned()));
 }
 
 /// Rule 4: a stand-alone valve's coil pieces follow its function: a 5/2 valve with two solenoids has two coils and
