@@ -362,7 +362,7 @@ start, properties, cabinet, plc, outputs, fluid) with its `State` (§9.1). The *
 (`command_bar.rs`), the context menu's assembler (`shell/context_menu.rs`) and the dialogs' and the help's matches
 (`dialogs.rs`, `help.rs`). The **frame** is what every area uses: the crate's other files.
 [ADR-0035](../adr/0035-homes-order-texts-shell.md) amendment 5 holds the decisions; the rule `shell-areas` of
-`cargo xtask rules` holds the code to them, and `[shell_areas]` of `ci/dep-rules.toml` lists the whole's files.
+`cargo xtask rules` finds a crossing that is written by name, and `[shell_areas]` of `ci/dep-rules.toml` lists the whole's files.
 
 - **The three levels as types.** `ShellModel` is `{ frame: Frame, areas: Areas }`: `Frame` (`shell/frame.rs`)
   holds every field but the areas' states, `Areas` one `State` per area. `Whole` and `Area<S>` (`shell/whole.rs`)
