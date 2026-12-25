@@ -421,7 +421,10 @@ fn a_device_in_another_location_prints_it_in_the_terminal_diagram_and_the_cable_
         .collect();
     let at_motor: Vec<&&str> = sides.iter().filter(|t| t.contains("-103M1:")).collect();
     assert!(!at_motor.is_empty(), "{sides:?}");
-    assert!(at_motor.iter().all(|t| t.starts_with("+FLD-103M1:")), "{at_motor:?}");
+    assert!(
+        at_motor.iter().all(|t| t.starts_with("+FLD-103M1:")),
+        "{at_motor:?}"
+    );
     assert!(sides.iter().all(|t| !t.contains("+CAB")), "{sides:?}");
     for row in list(&s, "cable_overview_diagrams") {
         if get(&row, "Cable") == "-103W1" && !get(&row, "To").is_empty() {
@@ -443,7 +446,10 @@ fn the_cut_list_says_from_where_to_where_a_piece_runs() {
         for piece in cut.iter().filter(|r| !no.is_empty() && get(r, "For") == no) {
             for end in ["From", "To"] {
                 let (device, pin) = get(piece, end).rsplit_once(':').expect("a device's pin");
-                assert!(get(&wire, end).contains(device), "{no}: {end} {device}:{pin}, {wire:?}");
+                assert!(
+                    get(&wire, end).contains(device),
+                    "{no}: {end} {device}:{pin}, {wire:?}"
+                );
             }
             named += 1;
         }
@@ -457,7 +463,10 @@ fn the_cut_list_says_from_where_to_where_a_piece_runs() {
             }
         }
     }
-    let rail = cut.iter().find(|r| get(r, "For").starts_with("Rail ")).expect("a rail");
+    let rail = cut
+        .iter()
+        .find(|r| get(r, "For").starts_with("Rail "))
+        .expect("a rail");
     assert_eq!((get(rail, "From"), get(rail, "To")), ("", ""));
 }
 

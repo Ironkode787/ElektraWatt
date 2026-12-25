@@ -1128,18 +1128,10 @@ fn the_shops_lists_tell_one_story_of_two_locations() {
         let door = nested(&mut s, Some("+CAB"), "DOOR", false);
         let lit = device(&s, lamp);
         move_to(&mut s, &[lit], &door);
-        assert_eq!(
-            told(&s),
-            before,
-            "{drawn}"
-        );
+        assert_eq!(told(&s), before, "{drawn}");
         let deeper = nested(&mut s, Some(&door), "LID", false);
         move_to(&mut s, &[lit], &deeper);
-        assert_eq!(
-            told(&s),
-            before,
-            "{drawn}"
-        );
+        assert_eq!(told(&s), before, "{drawn}");
 
         // A box below another location, neither with a layout: one place too.
         let mut s = fresh();

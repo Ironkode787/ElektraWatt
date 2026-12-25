@@ -1064,7 +1064,12 @@ fn the_cut_list_prints_each_piece_on_one_line_in_both_languages() {
         }
         for page in pages_of(&s, 913) {
             let table = table(&s, page);
-            assert!(table.columns.iter().any(|c| c.header == if dutch { "Van" } else { "From" }));
+            assert!(
+                table
+                    .columns
+                    .iter()
+                    .any(|c| c.header == if dutch { "Van" } else { "From" })
+            );
             let broken: Vec<_> = table.rows.iter().filter(|r| r.kind.is_continuation()).collect();
             assert!(broken.is_empty(), "{broken:?}");
         }

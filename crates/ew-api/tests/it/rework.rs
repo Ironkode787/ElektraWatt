@@ -163,7 +163,8 @@ fn the_wires_that_stay_on_an_exchanged_device_come_off_and_go_back_on() {
     thick["item_id"] = json!(item.to_string());
     thick["part_number"] = json!("OWN-CBL");
     let parsed = ew_schema::LibDocument::from_value(thick.clone()).expect("a part document");
-    thick["sha256"] = json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).expect("a hash")).to_string());
+    thick["sha256"] =
+        json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).expect("a hash")).to_string());
     lib.push(ew_schema::LibDocument::from_value(thick).expect("a part document"));
     for r in &mut records {
         match r {
@@ -190,10 +191,19 @@ fn the_wires_that_stay_on_an_exchanged_device_come_off_and_go_back_on() {
         let says = format!("at {end}, the wire stays");
         assert!(rows.iter().any(|r| r.contains(&says)), "{says}: {rows:?}");
     }
-    assert!(!list.lines().any(|l| l.starts_with("data,Add,") || l.starts_with("data,Pull,")), "{list}");
-    let replaced = (list.lines().find(|l| l.starts_with("data,Replace cable,-104W1,"))).expect("the cable's row");
+    assert!(
+        !list
+            .lines()
+            .any(|l| l.starts_with("data,Add,") || l.starts_with("data,Pull,")),
+        "{list}"
+    );
+    let replaced =
+        (list.lines().find(|l| l.starts_with("data,Replace cable,-104W1,"))).expect("the cable's row");
     assert!(replaced.contains("open its gland "), "{replaced}");
-    assert!(replaced.contains(" and close it again on the new cable"), "{replaced}");
+    assert!(
+        replaced.contains(" and close it again on the new cable"),
+        "{replaced}"
+    );
 }
 
 /// A breaker that keeps its tag and gets a part a person made himself is on the list, and so is a tube that a new page

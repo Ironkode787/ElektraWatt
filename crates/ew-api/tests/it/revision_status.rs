@@ -294,14 +294,15 @@ fn a_page_added_changes_no_page_but_those_that_name_it() {
     ))
     .expect("no page noted");
     let before = changed_folios(&s.query());
-    s.execute(&cmd(
-        "page.create",
-        json!({"number": 203, "title": "Added"}),
-    ))
-    .expect("a page added");
+    s.execute(&cmd("page.create", json!({"number": 203, "title": "Added"})))
+        .expect("a page added");
     let q = s.query();
     let order = q.get::<PageOrder>(());
-    let added = order.entries.iter().position(|e| e.folio == "203").expect("the page");
+    let added = order
+        .entries
+        .iter()
+        .position(|e| e.folio == "203")
+        .expect("the page");
     let mut expected: Vec<String> = [added - 1, added, added + 1]
         .map(|i| order.entries[i].folio.clone())
         .to_vec();

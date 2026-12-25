@@ -148,24 +148,20 @@ pub(super) fn cable_end_cells(q: &Q, wires: &[WireRecord]) -> Vec<(Id<Device>, [
 /// The rows of the sensors plugged into an input, in natural order of their tags: each stands for the cable it is plugged
 /// in with, which has no device of its own.
 fn plugged_rows(q: &Q) -> Vec<Row> {
-    let mut sensors: Vec<(NaturalKey, Id<Device>, Option<Id<Device>>, String)> = (q.devices().ids())
+    let mut sensors: Vec<(NaturalKey, Id<Device>, Id<Channel>)> = (q.devices().ids())
         .filter(|d| ew_derive::mark_function(q, *d).is_some())
         .filter_map(|d| {
             let input = ew_derive::sensor_input(q, d)?;
-            (input.way == ew_derive::SensorWay::Plugged).then(|| {
-                (
-                    natural_key(&short_tag(q, d)),
-                    d,
-                    q.table::<Channel>().get(input.channel).map(|c| c.module),
-                    ew_derive::socket_text(q, input.channel, Some(d)),
-                )
-            })
+            (input.way == ew_derive::SensorWay::Plugged)
+                .then(|| (natural_key(&short_tag(q, d)), d, input.channel))
         })
         .collect();
     sensors.sort();
     sensors
         .into_iter()
-        .map(|(_, sensor, module, socket)| {
+        .map(|(_, sensor, channel)| {
+            let module = q.table::<Channel>().get(channel).map(|c| c.module);
+            let socket = ew_derive::socket_text(q, channel, Some(sensor));
             let cables = ew_derive::connecting_cables(q, sensor);
             let mut r = Row::data(
                 RowId::entity(sensor),

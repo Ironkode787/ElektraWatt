@@ -140,10 +140,7 @@ impl Station {
         let config_project = cfg
             .as_ref()
             .map_or(Cell::Empty, |c| Cell::Ident(c.name.as_str().to_owned()));
-        let cpu = cfg
-            .as_ref()
-            .and_then(|c| c.cpu)
-            .map_or(Cell::Empty, |d| Cell::Tag(d));
+        let cpu = cfg.as_ref().and_then(|c| c.cpu).map_or(Cell::Empty, Cell::Tag);
         Station {
             config_project,
             cpu,
