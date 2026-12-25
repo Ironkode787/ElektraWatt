@@ -72,7 +72,7 @@ See [A first schematic page](../../tutorials/first-page.md).
 
 Places a device from a part of the library, so that the device has its part from the start. A device is a part of
 the catalogue with its functions. The browser lists one row per part; a part with several functions opens to them
-with its arrow (or Right). **Open in Parts** opens the symbol of the chosen row, as in the symbol browser; a part drawn
+with its arrow (or Right). **Open in Parts** opens the part of the chosen row; a part drawn
 as a box offers **Arrange…** instead, which opens its box in Parts (a part you cannot change opens as it is, with
 **Make my own from it**). Open it with Draw ▸ Place ▸ Device from part…. See [Choose parts](../../how-to/choose-parts.md).
 

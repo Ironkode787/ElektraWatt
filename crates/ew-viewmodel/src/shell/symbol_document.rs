@@ -357,7 +357,7 @@ impl SymbolEditor {
         }
         if self.dirty() {
             key!("symbol-dirty")
-        } else if self.stored {
+        } else if self.stored || self.locked.is_some() {
             key!("symbol-saved")
         } else {
             key!("symbol-not-saved")

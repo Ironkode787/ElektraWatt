@@ -281,6 +281,24 @@ fn the_symbol_and_the_device_browser_say_what_they_list_and_share_no_row() {
     d.shell_mut().shutdown();
 }
 
+/// Open in Parts on a part's row of Insert device opens the part's sheet, not the drawing of its symbol.
+#[test]
+fn insert_device_opens_a_part_in_parts() {
+    let tmp = Tmp::new();
+    let mut d = new_project(&tmp);
+    press(&mut d, "Device");
+    d.input(&Input::Type {
+        text: "EW-GEN-SEL-1".to_owned(),
+    });
+    d.settle();
+    press(&mut d, "Open in Parts");
+    let shell = d.shell_mut();
+    assert!(shell.symbol_editor().is_none(), "no drawing");
+    let sheet = shell.parts_place().and_then(|p| p.sheet.as_ref()).expect("a sheet");
+    assert_eq!(sheet.sheet.text("part_number"), "EW-GEN-SEL-1");
+    d.shell_mut().shutdown();
+}
+
 /// A starter symbol opens in Parts from the symbol browser (Open in Parts) as it is, with a line that says why it
 /// cannot be changed and Make my own from it; his own copy saves into My parts, and opened again from the browser
 /// it is changed where it lives, under its own key.
@@ -300,6 +318,11 @@ fn the_browser_opens_a_starter_symbol_in_parts_and_his_copy_is_changed_where_it_
             .symbol_editor()
             .expect("the starter symbol in Parts");
         assert!(editor.locked.is_some(), "a starter symbol is not changed");
+        assert!(
+            editor.outline().todo.is_empty(),
+            "nothing to do on a symbol he only views: {:?}",
+            editor.outline().todo
+        );
     }
     assert!(
         d.texts().iter().any(|t| t.starts_with("A starter symbol.")),

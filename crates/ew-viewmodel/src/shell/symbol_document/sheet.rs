@@ -532,10 +532,12 @@ impl SymbolEditor {
                 empty: strings::text(key!("symbol-outline-empty-marks")).to_owned(),
             });
         }
-        let mut todo: Vec<Todo> = self
-            .draft
-            .validate()
-            .iter()
+        // A symbol he only views is nobody's to mend: it lists nothing to do.
+        let issues = match self.locked {
+            Some(_) => Vec::new(),
+            None => self.draft.validate(),
+        };
+        let mut todo: Vec<Todo> = (issues.iter())
             .map(|i| Todo {
                 text: super::issue_why(i),
                 item: Item::of_pointer(&i.path).or_else(|| {

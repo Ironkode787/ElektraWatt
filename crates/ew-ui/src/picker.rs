@@ -918,36 +918,39 @@ fn detail(ui: &mut Ui, t: &Tokens, picker: &Picker, events: &mut Vec<Event>) {
 }
 
 /// Under the detail of a row that places a symbol (not in the strip chooser or a part's symbol choice): Open in Parts,
-/// where his own symbol is changed and another read and made his own; for a part drawn as a box, Arrange…, which
-/// arranges its box there.
+/// which opens a part's row on the part's sheet and a symbol's on its drawing, where his own is changed and another read
+/// and made his own; for a part drawn as a box, Arrange…, which arranges its box there.
 fn edit_buttons(ui: &mut Ui, t: &Tokens, picker: &Picker, row: PickerRow, events: &mut Vec<Event>) {
     if picker.part.is_some() || picker.mode == PickerMode::Strip || picker.row_symbol(row).is_none() {
         return;
     }
-    // A part drawn as a box: its pins and where they stand are the part's, arranged in Parts (for a part he cannot
-    // change, once he made his own from it), not in the frame symbol every box shares.
+    let mut button = |words, action, params| {
+        ui.add_space(t.space_2);
+        if components::button(ui, Kind::Secondary, strings::text(words), None, 0.0).clicked() {
+            events.push(Event::Action(action, params));
+        }
+    };
     if let PickerRow::Part(p) | PickerRow::PartFn(p, _) = row
         && let Some(part) = picker.catalogue.parts.get(p)
-        && picker.part_main(p).is_some_and(|k| part.functions[k].black_box)
     {
         let target = match part.library {
             Some((library, item)) => format!("lib:{library}/{item}"),
             None => format!("id:{}", part.copy),
         };
-        ui.add_space(t.space_2);
-        if components::button(
-            ui,
-            Kind::Secondary,
-            strings::text(key!("parts-arrange")),
-            None,
-            0.0,
-        )
-        .clicked()
-        {
-            events.push(Event::Action(
+        // A part drawn as a box: its pins and where they stand are the part's, arranged in Parts (for a part he cannot
+        // change, once he made his own from it), not in the frame symbol every box shares.
+        if picker.part_main(p).is_some_and(|k| part.functions[k].black_box) {
+            button(
+                key!("parts-arrange"),
                 "parts.draw",
                 json!({ "what": "box", "part": target }),
-            ));
+            );
+        } else {
+            button(
+                key!("picker-open-in-parts"),
+                "parts.open",
+                json!({ "part": target }),
+            );
         }
         return;
     }
@@ -958,18 +961,11 @@ fn edit_buttons(ui: &mut Ui, t: &Tokens, picker: &Picker, row: PickerRow, events
     let address = symbol
         .copy
         .map_or_else(|| symbol.key.clone(), |c| format!("id:{c}"));
-    ui.add_space(t.space_2);
-    if components::button(
-        ui,
-        Kind::Secondary,
-        strings::text(key!("picker-open-in-parts")),
-        None,
-        0.0,
-    )
-    .clicked()
-    {
-        events.push(Event::Action("parts.open", json!({ "symbol": address })));
-    }
+    button(
+        key!("picker-open-in-parts"),
+        "parts.open",
+        json!({ "symbol": address }),
+    );
 }
 
 /// The designations of the connection points the row's function gets (a part's from its template), else those its

@@ -1012,7 +1012,9 @@ impl EditorView {
             let id = ui.make_persistent_id("symbol-outline-todo");
             ui.add_space(t.space_2);
             if outline.todo.is_empty() {
-                panels::ready_line(ui, label(key!("symbol-valid")));
+                if editor.locked.is_none() {
+                    panels::ready_line(ui, label(key!("symbol-valid")));
+                }
             } else if components::section_header(
                 ui,
                 id,

@@ -111,3 +111,4 @@ change here.
 - behaviour-change: A box whose pins stand 8 mm apart is placed on a 2.65 mm page with its pins under the poles of the starter symbols; they came a grid step wider. Boxes placed already stay as they are.
 - The holes of a part say where X and Y are measured from.
 - behaviour-change: Every search of parts (Parts, Choose part, Insert device, a station's parts) finds a part by one rule: each word typed at the start of a word, then inside one ("button" finds Pushbutton), a number also in the part's data ("motor 400").
+- behaviour-change: Open in Parts on a part in Insert device opens the part's sheet; it opened the drawing of its symbol. A starter symbol that is only viewed lists nothing to do and is not "Not saved yet".
