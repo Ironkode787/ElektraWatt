@@ -348,25 +348,8 @@ pub fn trade_of(key: &str) -> Option<Trade> {
     Trade::ALL.into_iter().find(|t| t.word() == word)
 }
 
-/// The typed tokens of a filter text, case-folded: the browser's filter and the station view's catalogue filter.
-pub(crate) fn filter_tokens(filter: &str) -> Vec<String> {
-    filter
-        .to_lowercase()
-        .split_whitespace()
-        .map(str::to_owned)
-        .collect()
-}
-
-/// Whether every token is a case-folded substring of one of `texts` ("relay" found the generic relay only by its key).
-pub(crate) fn tokens_hit(tokens: &[String], texts: &[&str]) -> bool {
-    let texts: Vec<String> = texts.iter().map(|t| t.to_lowercase()).collect();
-    tokens
-        .iter()
-        .all(|tok| texts.iter().any(|t| t.contains(tok.as_str())))
-}
-
-/// The texts a part is found by: its part number, its manufacturer and its words (its description in every language
-/// and its category).
+/// The texts a part is found by: its part number, its manufacturer and its words (its description in every language,
+/// its category, its order number and its data).
 pub(crate) fn part_texts(part: &ew_api::output::CataloguePart) -> Vec<&str> {
     let mut texts = vec![part.part_number.as_str(), part.manufacturer.as_str()];
     texts.extend(part.words.iter().map(String::as_str));
@@ -600,11 +583,9 @@ impl Picker {
     /// Recomputes the tree and the rows after a change of the filter, the node or an opened part; the current row
     /// goes back to the first (the first valve below a position's Blanking plate).
     pub fn refilter(&mut self) {
-        // Every typed token is a case-folded substring of one of the row's texts ("relay" found the generic
-        // relay only by its key).
+        // Every word typed is found in one of the row's texts, as the parts' searches find them.
         let f = self.filter.to_lowercase();
-        let tokens = filter_tokens(&self.filter);
-        let hits = |texts: &[&str]| tokens_hit(&tokens, texts);
+        let hits = |texts: &[&str]| ew_api::found(&self.filter, texts.iter().copied()).is_some();
         let mut rows = Vec::new();
         self.nodes.clear();
         if self.mode == PickerMode::Strip {
@@ -666,13 +647,14 @@ impl Picker {
             // One order, (manufacturer, part number), the catalogue's order within a tie, whether the project holds
             // the part or not: a part placed once keeps its row, so the next click hits the row it aims at. Under a
             // filter, the parts whose description starts with it come first ("valve terminal" found the valve for a
-            // valve terminal before the terminal).
+            // valve terminal before the terminal), then those where every word typed starts a word.
             let phrase = f.trim();
             let mut parts: Vec<usize> = (0..self.catalogue.parts.len()).collect();
             parts.sort_by_cached_key(|i| {
                 let p = &self.catalogue.parts[*i];
                 let named = !phrase.is_empty() && p.description.to_lowercase().starts_with(phrase);
-                (!named, p.manufacturer.clone(), p.part_number.clone())
+                let stands = ew_api::found(&self.filter, part_texts(p)).unwrap_or(ew_api::Found::Inside);
+                (!named, stands, p.manufacturer.clone(), p.part_number.clone())
             });
             for p in parts {
                 let part = &self.catalogue.parts[p];

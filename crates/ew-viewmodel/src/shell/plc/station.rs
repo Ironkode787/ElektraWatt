@@ -407,7 +407,6 @@ impl Area<State> {
         let no_slots = view.rows.is_empty();
         // A multipin terminal takes valves alone: no module is listed for it.
         let multipin = view.multipin;
-        let tokens = crate::tools::filter_tokens(&tab.filter);
         // A library PLC part that nothing draws is listed too, greyed with what to do (not left out silently).
         let mut out: Vec<(bool, StationPart)> = cat
             .parts
@@ -430,7 +429,7 @@ impl Area<State> {
                 };
                 let mut texts = crate::tools::part_texts(p);
                 texts.push(gives);
-                if !crate::tools::tokens_hit(&tokens, &texts) {
+                if ew_api::found(&tab.filter, texts).is_none() {
                     return None;
                 }
                 let valve = group == ew_api::output::PlcGroup::Valve;

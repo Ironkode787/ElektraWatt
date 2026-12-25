@@ -63,6 +63,7 @@
 
 mod confusable;
 mod error;
+mod found;
 mod ident;
 mod langtag;
 mod mltext;
@@ -71,6 +72,7 @@ mod nfc;
 
 pub use confusable::{IdentFinding, ident_findings};
 pub use error::TextError;
+pub use found::{Found, found};
 pub use ident::{CaseSensitivity, IDENT_EXPECTED, Ident, is_ascii_literal};
 pub use langtag::{LANGTAG_EXPECTED, LangTag};
 pub use mltext::{MLTEXT_EXPECTED, MlText, MlTextView};

@@ -412,6 +412,23 @@ fn an_edge_chosen_and_a_pin_added_leave_the_other_pins_where_they_stand() {
     assert!(!said.is_empty());
 }
 
+/// Insert device finds a part by a number of its data and by a word inside a word, as the lists of parts do.
+#[test]
+fn insert_device_finds_a_part_by_its_data_and_inside_a_word() {
+    let tmp = Tmp::new("insert-device-finds");
+    let mut s = new_project(&tmp);
+    done(&mut s, "tool.place_part", json!({}));
+    for (typed, number) in [("motor 400", "EW-GEN-MOT-1"), ("button", "EW-GEN-PB-1")] {
+        done(&mut s, "picker.filter", json!({"text": typed}));
+        let picker = s.picker().expect("Insert device");
+        let found = picker.rows.iter().any(|r| match r {
+            ew_viewmodel::tools::PickerRow::Part(p) => picker.catalogue.parts[*p].part_number == number,
+            _ => false,
+        });
+        assert!(found, "{typed}: {number}");
+    }
+}
+
 /// A part that is not his is never arranged: Arrange… on a starter part is refused in words, and Make my own from it
 /// is the way.
 #[test]

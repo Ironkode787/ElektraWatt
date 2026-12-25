@@ -90,9 +90,9 @@ fn the_picker_popup_is_driven_by_its_keys_and_floats_a_starter_symbol() {
     h.get_all_by_role(egui::Role::TextInput)
         .next()
         .expect("the filter field")
-        .type_text("contact-no@");
+        .type_text("contact-no@qet10");
     settle(&mut h);
-    assert_eq!(h.state().shell().picker().unwrap().filter, "contact-no@");
+    assert_eq!(h.state().shell().picker().unwrap().filter, "contact-no@qet10");
     assert_eq!(h.state().shell().picker().unwrap().rows.len(), 1);
     // Enter chooses the starter row: the symbol floats without a commit (the placement embeds it, one undo
     // step); the letter comes from its category (K for a contact of the identifier set).

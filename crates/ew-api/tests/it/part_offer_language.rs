@@ -45,3 +45,34 @@ fn a_part_reads_in_the_readers_language_and_is_found_in_every_one() {
         Some(english)
     );
 }
+
+/// Every word typed finds a part, held or in a library, by one rule: at the start of a word before inside one, and a
+/// number in the part's data.
+#[test]
+fn a_held_part_and_a_library_part_are_found_by_one_rule() {
+    let (_dir, t, _) = fixture("ew-api-offer-words");
+    let s = sample(Some(t));
+    let offers = |text: &str| -> Vec<(String, bool)> {
+        let q = PartOfferQuery {
+            text: text.to_owned(),
+            ..PartOfferQuery::default()
+        };
+        (s.part_offers(&q).into_iter())
+            .map(|o| (o.part_number, o.held))
+            .collect()
+    };
+    let motors = offers("motor 400");
+    assert!(motors.iter().any(|(n, _)| n == "EW-GEN-MOT-1"), "{motors:?}");
+    // A word inside a word finds what the whole word finds, whether the project holds the part or not.
+    let (whole, inside) = (offers("breaker"), offers("reaker"));
+    for held in [true, false] {
+        let of = |list: &[(String, bool)]| -> std::collections::BTreeSet<String> {
+            list.iter().filter(|o| o.1 == held).map(|o| o.0.clone()).collect()
+        };
+        assert!(!of(&whole).is_empty(), "held {held}");
+        assert_eq!(of(&whole), of(&inside), "held {held}");
+    }
+    let buttons = offers("button");
+    let at = |start: &str| buttons.iter().position(|(n, _)| n.starts_with(start));
+    assert!(at("EW-GEN-VLV") < at("EW-GEN-PB"), "a word's start first: {buttons:?}");
+}

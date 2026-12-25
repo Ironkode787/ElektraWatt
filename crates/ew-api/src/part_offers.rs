@@ -292,9 +292,9 @@ fn inactive(s: &ItemStatus) -> bool {
 }
 
 /// The rank of a held copy for the text: 0 without text, 1 the normalised part number equals it, 2 starts
-/// with it, 3 contains it (three characters or more), 4 every word is in the part number, type, GTIN, manufacturer or
-/// description (in every language), or the part is for what the text names (`purpose`); `None` when it does not
-/// match.
+/// with it, 3 contains it (three characters or more), 4 every word starts a word of the part number, type, manufacturer,
+/// description (in every language) or keywords, or the part is for what the text names (`purpose`), 5 a word stands
+/// inside one ([`ew_mltext::found`]); `None` when it does not match.
 fn held_rank(text: &str, part: &Part, manufacturer: &str, purpose: bool) -> Option<u8> {
     if text.is_empty() {
         return Some(0);
@@ -318,18 +318,18 @@ fn held_rank(text: &str, part: &Part, manufacturer: &str, purpose: bool) -> Opti
         .filter_map(|l| part.description.get(l).map(str::to_owned))
         .chain(part.description.as_neutral().map(str::to_owned))
         .collect();
-    // The order number, the GTIN and a property of its own find a held part as the libraries' index finds a library
-    // part by them (one list: `Part::search_keywords`).
-    let hay = format!(
-        "{} {} {} {} {}",
-        part.part_number.as_str(),
-        part.type_designation.as_ref().map_or("", |t| t.as_str()),
-        part.search_keywords().join(" "),
-        manufacturer,
-        descriptions.join(" ")
-    )
-    .to_lowercase();
-    (purpose || text.split_whitespace().all(|w| hay.contains(&w.to_lowercase()))).then_some(4)
+    // The keywords find a held part as the libraries' index finds a library part by them ([`Part::search_keywords`]).
+    let keywords = part.search_keywords();
+    let texts = [part.part_number.as_str(), manufacturer]
+        .into_iter()
+        .chain(part.type_designation.as_ref().map(|t| t.as_str()))
+        .chain(keywords.iter().chain(&descriptions).map(String::as_str));
+    match ew_mltext::found(text, texts) {
+        _ if purpose => Some(4),
+        Some(ew_mltext::Found::Start) => Some(4),
+        Some(ew_mltext::Found::Inside) => Some(5),
+        None => None,
+    }
 }
 
 fn category_matches(category: Option<&ew_schema::CategoryKey>, prefix: &[String]) -> bool {

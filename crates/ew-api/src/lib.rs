@@ -288,7 +288,7 @@ pub use ew_library as library;
 pub use ew_memo::Mismatch;
 /// NFC normalisation (the form every `Ident` and text key takes): the shell names it through `ew-api` (no workspace
 /// edge of its own).
-pub use ew_mltext::to_nfc;
+pub use ew_mltext::{Found, found, to_nfc};
 /// A structure aspect (`function`, `location` …): the window lists the nodes of one by `Session::structure_nodes`.
 pub use ew_rds::Aspect;
 /// The format this version writes, and the migration chain a project of an older format runs through at open:

@@ -296,6 +296,19 @@ fn a_part_is_found_by_number_substring_and_description() {
     assert_eq!(hits.len(), 1);
 }
 
+/// A word typed inside a word finds a part after those whose words start with it, and a number is found in its data.
+#[test]
+fn a_part_is_found_inside_a_word_and_by_its_data() {
+    let f = Fixture::new("ew-library-inside");
+    let mut reg = f.open();
+    company(&f, &mut reg);
+    let hits = search(&reg, "breaker");
+    let whole: Vec<String> = numbers(&hits).iter().map(ToString::to_string).collect();
+    let hits = search(&reg, "reaker");
+    assert_eq!(numbers(&hits), whole, "the same parts");
+    assert!(!hits.is_empty() && hits.iter().all(|h| h.rank_tier == 5));
+}
+
 /// IX-2: canonical JSONL, one changed line per changed part between two generations, the manifest last, and a writer
 /// killed between shard and manifest leaves the old generation readable.
 #[test]

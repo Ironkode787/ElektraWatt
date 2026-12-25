@@ -151,8 +151,9 @@ pub const PLACEHOLDER_PART_NUMBER: &str = "TBD";
 
 impl Part {
     /// The words a search finds the part by besides its number, type, maker and description: its key, its order
-    /// number, its GTIN and the value of each property of its own, in every language it has (doc 07 §5.3). The
-    /// libraries' index and the search of the parts a project holds both read them.
+    /// number, its GTIN, the value of each property of its own, in every language it has (doc 07 §5.3), and its data: its
+    /// technical values ("400 V"), its cores' and its clamps' cross-sections. The libraries' index, the search of the
+    /// parts a project holds and Insert device all read them.
     pub fn search_keywords(&self) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
         out.extend(self.meta.key.as_ref().map(|k| k.as_str().to_owned()));
@@ -167,6 +168,21 @@ impl Part {
                 .collect();
             out.push(words.join(" / "));
         }
+        for value in self.tech_data.iter().map(|t| &t.value) {
+            match value {
+                crate::TechVal::Quantity(q) => out.push(format!("{} {}", q.value, q.unit.symbol())),
+                crate::TechVal::Ident(word) => out.push(word.as_str().to_owned()),
+                crate::TechVal::Unknown(_) => {}
+            }
+        }
+        let cores = self.sections.cable_cores.iter().filter_map(|c| match &c.csa {
+            Some(crate::Csa::Mm2(size)) => Some(*size),
+            _ => None,
+        });
+        let sizes: std::collections::BTreeSet<Dec3> = cores
+            .chain(self.cp_pattern.iter().filter_map(|c| c.csa_max))
+            .collect();
+        out.extend(sizes.into_iter().map(|size| format!("{size} mm\u{b2}")));
         out
     }
 

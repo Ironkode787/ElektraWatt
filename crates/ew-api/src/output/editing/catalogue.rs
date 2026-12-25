@@ -767,6 +767,7 @@ fn catalogue_part(
         })
         .collect();
     let mut words = ml_texts(&part.description);
+    words.extend(part.search_keywords());
     // A part is found by the words of where it is listed, and lettered there.
     if let Some((a, b, c)) = &listed {
         words.extend([a, b, c].map(|w| w.as_str().to_owned()));

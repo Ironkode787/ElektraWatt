@@ -35,9 +35,9 @@ pub const INDEX_FILE: &str = "library-index-v1.sqlite";
 /// apart, the full-text table every language; 3: a part's `category` is where it is listed (`ew_schema::listed_under`:
 /// its own, else its main function's), `own_category` what was typed, an FnDef's `cat2` its third level; 4: a
 /// part's function holds no pin count, which nothing read; 5: a part's `sha256` is that of the part without a list of
-/// contacts (`ew_format::drop_part_contacts`). An index of an earlier version is deleted and built anew at its first
+/// contacts (`ew_format::drop_part_contacts`); 6: a part's keywords hold its data ([`Part::search_keywords`]). An index of an earlier version is deleted and built anew at its first
 /// open, so no earlier answer stays.
-const SCHEMA_VERSION: i64 = 5;
+const SCHEMA_VERSION: i64 = 6;
 
 const SCHEMA: &str = "
 CREATE TABLE library(lib TEXT PRIMARY KEY, generation INTEGER NOT NULL, path TEXT NOT NULL);
@@ -490,6 +490,22 @@ impl Index {
                     &mut found,
                 )?;
             }
+            // The words inside words, after those at the start of one ([`ew_mltext::found`]).
+            let inside = self.found_inside(&q.text, &found)?;
+            if !inside.is_empty() {
+                self.part_tier(
+                    TierQuery {
+                        tier: 5,
+                        from: "part p",
+                        cond: "p.id IN (SELECT value FROM json_each(?6))",
+                        extra: vec![Sql::Text(serde_json::to_string(&inside).unwrap_or_default())],
+                        score: "0.0",
+                        purpose: false,
+                    },
+                    compat,
+                    &mut found,
+                )?;
+            }
             // What the text names the part as being for: its own category's first level, or its main
             // function's FnDef's first category level or contact kind. Such a part is found in tier 4 (or keeps
             // its better tier) and leads its tier.
@@ -586,6 +602,31 @@ impl Index {
             hits.truncate(usize::try_from(q.limit).unwrap_or(usize::MAX));
         }
         Ok(hits)
+    }
+
+    /// The parts not in `known` whose words `text` finds by the rule of every search of parts ([`ew_mltext::found`]).
+    fn found_inside(&self, text: &str, known: &BTreeMap<i64, RawPart>) -> Result<Vec<i64>, LibraryError> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT rowid, pn, type, manufacturer, aliases, descr, keywords FROM part_text")?;
+        let mut rows = stmt.query([])?;
+        let mut out = Vec::new();
+        while let Some(row) = rows.next()? {
+            let id = row.get(0)?;
+            if known.contains_key(&id) {
+                continue;
+            }
+            let texts = (1..=6)
+                .map(|column| {
+                    row.get::<_, Option<String>>(column)
+                        .map(Option::unwrap_or_default)
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            if ew_mltext::found(text, texts.iter().map(String::as_str)).is_some() {
+                out.push(id);
+            }
+        }
+        Ok(out)
     }
 
     /// Runs the part search's tier `query` with the compatibility `compat` and adds its hits to `found`.
@@ -868,11 +909,12 @@ struct RawItemRow {
     status: String,
 }
 
-/// The FTS5 query of a typed text: every word as a quoted prefix term, all required; `None` without words.
+/// The FTS5 query of a typed text: every word as a quoted prefix phrase, all required ([`ew_mltext::found`] at the start
+/// of a word); `None` without words.
 fn fts_query(text: &str) -> Option<String> {
     let words: Vec<String> = text
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty())
+        .split_whitespace()
+        .filter(|w| w.contains(char::is_alphanumeric))
         .map(|w| format!("\"{}\"*", w.replace('"', "\"\"")))
         .collect();
     (!words.is_empty()).then(|| words.join(" "))

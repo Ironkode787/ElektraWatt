@@ -106,7 +106,9 @@ rows of `part_fn`. Symbols, FnDefs and the other library items are rows of `item
 2. `pn_norm` prefix;
 3. trigram match (queries of three or more characters; the trigram tokenizer cannot match shorter ones);
 4. FTS5 `bm25` over `part_text`, with column weights in column order pn 10, type 6, manufacturer 3, aliases 3,
-   descr 1, keywords 2, class_names 1.
+   descr 1, keywords 2, class_names 1: every word typed starts a word of the part;
+5. a word typed stands inside a word ("button" in "Pushbutton"). Tiers 4 and 5 are one rule, `ew_mltext::found`, which
+   the index, the search of the parts a project holds and Insert device ask.
 
 Inside a tier, favourites and parts "used in this project" come first. Ties break by natural sort (`ew_natural`).
 
@@ -115,7 +117,8 @@ Inside a tier, favourites and parts "used in this project" come first. Ties brea
 contactor first (its description names an auxiliary contact). The dialog searches what a part already carries; no
 part gets new data and no list of synonyms is kept.
 - *Its words:* the part number (tiers 1 to 3), and the type, the manufacturer, the description in every language and
-  the keywords (tier 4; a held copy's description in every language too). A row shows the description in one
+  the keywords (tiers 4 and 5; a held copy's description in every language too). The keywords hold the part's data, so
+  "motor 400" finds the motor for 400 V. A row shows the description in one
   language, the window's, else English, else the first (`ew_derive::text_in`), never every language joined;
   the device browser and Properties' list of library parts show it in the project's language by the same order.
 - *What it is for:* the window reads from the text the function categories and contact kinds it names. A category is

@@ -110,3 +110,4 @@ change here.
 - behaviour-change: In the pin table of a part's box a click in a row selects its pin, Enter goes to the next pin, Add a pin puts it after the selected one with its name ready to be typed over, and an edge chosen for one pin leaves the others where they stand.
 - behaviour-change: A box whose pins stand 8 mm apart is placed on a 2.65 mm page with its pins under the poles of the starter symbols; they came a grid step wider. Boxes placed already stay as they are.
 - The holes of a part say where X and Y are measured from.
+- behaviour-change: Every search of parts (Parts, Choose part, Insert device, a station's parts) finds a part by one rule: each word typed at the start of a word, then inside one ("button" finds Pushbutton), a number also in the part's data ("motor 400").
