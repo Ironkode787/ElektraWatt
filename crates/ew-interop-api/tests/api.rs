@@ -102,6 +102,42 @@ fn a_refusal_is_a_kind_with_its_arguments() {
     assert_eq!(e.say().to_string(), "refused-caex-version: version=9");
 }
 
+/// The limits against hostile files (doc 14 §11) are these figures: a higher one lets a larger file harm the program, a
+/// lower one refuses files that were read. A single element definition and the CSV bootstrap have presets of their own.
+#[test]
+fn the_limits_against_hostile_files() {
+    let project = Limits {
+        max_input_bytes: 512 * 1024 * 1024,
+        max_xml_depth: 256,
+        max_xml_nodes: 1_000_000,
+        max_attribute_bytes: 16 * 1024 * 1024,
+        max_xml_attributes_per_element: 8_192,
+        max_xml_attributes: 1_048_576,
+        max_xml_attribute_work: 67_108_864,
+        max_text_bytes: 1_048_576,
+        max_archive_entries: 100_000,
+        max_expanded_bytes: 2 * 1024 * 1024 * 1024,
+        max_entry_bytes: 512 * 1024 * 1024,
+        max_entry_ratio: 200,
+        max_input_files: 64,
+        max_table_rows: 1_000_000,
+        max_table_columns: 1_024,
+    };
+    let element = Limits {
+        max_input_bytes: 16 * 1024 * 1024,
+        max_xml_attributes: 131_072,
+        max_xml_nodes: 262_144,
+        ..project
+    };
+    let tables = Limits {
+        max_input_bytes: 64 * 1024 * 1024,
+        ..project
+    };
+    assert_eq!(Limits::default(), project, "a project file");
+    assert_eq!(Limits::element_definition(), element, "an element definition");
+    assert_eq!(Limits::bootstrap_tables(), tables, "the CSV bootstrap");
+}
+
 /// `stricter` takes the smaller of every member, whichever side it comes from.
 #[test]
 fn stricter_covers_every_member() {

@@ -8,8 +8,8 @@ use crate::common;
 
 use ew_ids::Id;
 use ew_import_tables::csv::{self, TableLimits};
-use ew_import_tables::{TablesImporter, ids};
-use ew_interop_api::ImportError;
+use ew_import_tables::{TablesImporter, bootstrap_context, ids};
+use ew_interop_api::{ImportError, ImportMode, Limits};
 
 /// A table of 1,024 columns: header `key,c1,…,c1023`, then `rows` rows of a short key and only commas, so every
 /// cell is one input byte.
@@ -41,6 +41,24 @@ fn a_comma_heavy_table_stays_within_the_memory_bound() {
         accounted <= 9 * len + 64 * 1024,
         "{accounted} bytes accounted for {len} input bytes"
     );
+}
+
+/// The shipped bootstrap runs under the preset for table files, strict, for no project yet; a single table has bounds of
+/// its own.
+#[test]
+fn the_bootstrap_runs_strict_under_its_own_limits() {
+    let ctx = bootstrap_context();
+    assert_eq!(ctx.limits, Limits::bootstrap_tables());
+    assert_eq!(ctx.mode, ImportMode::Strict);
+    assert_eq!(ctx.project, Id::from_uuid(ew_ids::Uuid::nil()));
+    let table = TableLimits {
+        max_file_bytes: 16 * 1024 * 1024,
+        max_rows: 1_000_000,
+        max_columns: 1_024,
+        max_cell_bytes: 32 * 1024,
+        max_cells: 4_000_000,
+    };
+    assert_eq!(TableLimits::default(), table);
 }
 
 /// The importer reads its tables under its own limits and turns each of them into `LimitExceeded` with the limit's
