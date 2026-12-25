@@ -462,6 +462,23 @@ fn a_library_cable_part_is_embedded_with_its_cable_in_one_undo_step() {
     s.shutdown();
 }
 
+/// New cable… in a Dutch window on an English project marks a shielded cable once: its description says so in English.
+#[test]
+fn a_shielded_cable_is_marked_once_in_a_dutch_window() {
+    let tmp = Tmp::new("shield-once");
+    let mut s = tmp.sample_in(Mode::Gui, true, "102");
+    done(&mut s, "view.language", json!({ "value": "nl" }));
+    done(&mut s, "cable.new", json!({}));
+    let marks = |w: &str| w.matches("shielded").count() + w.matches("afgeschermd").count();
+    let options: Vec<String> = form(&s).fields[0].options.iter().map(|(_, w)| w.clone()).collect();
+    let twice: Vec<&String> = options.iter().filter(|w| marks(w) > 1).collect();
+    assert!(twice.is_empty(), "{twice:?}");
+    let of = |number: &str| options.iter().find(|w| w.starts_with(number)).expect("offered");
+    assert_eq!(marks(of("EW-GEN-CBL-22")), 1);
+    assert_eq!(marks(of("EW-GEN-CBL-17")), 0);
+    s.shutdown();
+}
+
 /// Two cables that print one tag (two new cables each take the project's counter, so
 /// they are given one frozen tag here); Connect cores… names each in its list by its part and its position, and
 /// refuses the bare tag in words, in both languages, instead of taking the first.

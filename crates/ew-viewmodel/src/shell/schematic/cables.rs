@@ -735,9 +735,13 @@ impl Area<State> {
 }
 
 /// New cable…'s list: New cable type… first (in sight), then the cable parts by their number and description,
-/// naming shielded cables when their description does not say so.
+/// naming shielded cables when their description, in whichever language it is written, does not say so.
 fn new_cable_options(session: &ew_api::Session) -> Vec<(String, String)> {
     let shielded_word = strings::text(key!("form-cable-shielded"));
+    let says_shielded = |words: &str| {
+        let words = words.to_lowercase();
+        (strings::shipped_texts("form-cable-shielded").iter()).any(|(_, w)| words.contains(&w.to_lowercase()))
+    };
     std::iter::once(new_type_entry())
         .chain(session.layout_part_offers("cable").iter().map(|o| {
             let mut words = if o.description.is_empty() {
@@ -748,7 +752,7 @@ fn new_cable_options(session: &ew_api::Session) -> Vec<(String, String)> {
             let has_shield = session
                 .create_cable(o.part)
                 .is_some_and(|cmd| cmd.conductors.iter().any(|c| c.shield));
-            if has_shield && !words.to_lowercase().contains(&shielded_word.to_lowercase()) {
+            if has_shield && !says_shielded(&words) {
                 words.push_str(" \u{b7} ");
                 words.push_str(shielded_word);
             }
