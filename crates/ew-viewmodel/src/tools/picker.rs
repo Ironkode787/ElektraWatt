@@ -572,56 +572,42 @@ impl Picker {
     /// Short row words for a valve terminal part: its valve positions and own inputs (`4–24 positions · 0 inputs`),
     /// fitting the picker's last column without widening the ratings column; `None` for any other part.
     pub fn terminal_summary(&self, p: usize) -> Option<String> {
-        let t = self.catalogue.parts.get(p)?.terminal.as_ref()?;
-        let mut parts = Vec::new();
-        if let Some((min, max)) = t.positions {
-            let pos = if min != max {
-                crate::strings::format(
-                    key!("picker-terminal-positions-range"),
-                    &[&min.to_string(), &max.to_string()],
-                )
-            } else {
-                crate::strings::format_count(crate::count_key!("picker-terminal-positions"), usize::from(min))
-            };
-            parts.push(pos);
-        }
-        parts.push(crate::strings::format_count(
-            crate::count_key!("picker-terminal-inputs"),
-            usize::from(t.inputs),
-        ));
-        (!parts.is_empty()).then(|| parts.join(" \u{b7} "))
+        self.terminal_text(p, false)
     }
 
     /// What a valve terminal part offers in the picker: its valve positions, its own inputs and how many modules it
     /// takes (`4–24 positions · 0 inputs (up to 2 modules)`), read from `CataloguePart::terminal`; `None` for any
     /// other part.
     pub fn terminal_words(&self, p: usize) -> Option<String> {
+        self.terminal_text(p, true)
+    }
+
+    fn terminal_text(&self, p: usize, with_modules: bool) -> Option<String> {
         let t = self.catalogue.parts.get(p)?.terminal.as_ref()?;
-        let mut parts = Vec::new();
-        if let Some((min, max)) = t.positions {
-            let pos = if min != max {
+        let positions = t.positions.map(|(min, max)| {
+            if min == max {
+                crate::strings::format_count(crate::count_key!("picker-terminal-positions"), usize::from(min))
+            } else {
                 crate::strings::format(
                     key!("picker-terminal-positions-range"),
                     &[&min.to_string(), &max.to_string()],
                 )
-            } else {
-                crate::strings::format_count(crate::count_key!("picker-terminal-positions"), usize::from(min))
-            };
-            parts.push(pos);
-        }
-        let inputs =
-            crate::strings::format_count(crate::count_key!("picker-terminal-inputs"), usize::from(t.inputs));
-        match t.max_modules.filter(|m| *m > 0) {
-            Some(m) => {
-                let mods = crate::strings::format_count(
-                    crate::count_key!("picker-terminal-modules"),
-                    usize::from(m),
-                );
-                parts.push(format!("{inputs} ({mods})"));
             }
-            None => parts.push(inputs),
+        });
+        let mut inputs =
+            crate::strings::format_count(crate::count_key!("picker-terminal-inputs"), usize::from(t.inputs));
+        if let Some(m) = t.max_modules.filter(|m| with_modules && *m > 0) {
+            let modules =
+                crate::strings::format_count(crate::count_key!("picker-terminal-modules"), usize::from(m));
+            inputs = format!("{inputs} ({modules})");
         }
-        (!parts.is_empty()).then(|| parts.join(" \u{b7} "))
+        Some(
+            positions
+                .into_iter()
+                .chain([inputs])
+                .collect::<Vec<_>>()
+                .join(" \u{b7} "),
+        )
     }
 
     /// Whether the detail pane offers `Arrange…` for `row`: a part drawn as a device box whose pins are arranged in

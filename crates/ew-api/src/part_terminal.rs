@@ -275,12 +275,9 @@ pub(crate) fn facts(p: &Part) -> Option<TerminalFacts> {
     if rows.kind.is_empty() {
         return None;
     }
-    let fluid = p.sections.fluid.as_ref();
     let plc = p.sections.plc.as_ref();
-    let positions = fluid
-        .and_then(|f| f.position_range.as_ref().map(|r| (r.min, r.max)))
-        .or_else(|| fluid.and_then(|f| f.positions.map(|n| (n, n))))
-        .or_else(|| plc.and_then(|s| s.positions.as_ref()).map(|m| (m.count, m.count)));
+    let said = ew_derive::PartPositions::of(p);
+    let positions = (said.range.as_ref().map(|r| (r.min, r.max))).or_else(|| said.count().map(|n| (n, n)));
     let inputs = plc
         .map(|s| {
             s.channel_specs()
