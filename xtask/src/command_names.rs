@@ -9,9 +9,6 @@
 //!
 //! In the non-test source below `scope` (the three programs: `ew-api`, `ew`, the view model) these are findings:
 //!
-//! - an `AnyCommand::named::<C>(…)` call in a file the policy does not list as the bridge's (`[[command_names.bridge]]`):
-//!   `named` is the one way a person's text reaches a command as members the engine reads and refuses, so the files
-//!   that do it are few and listed, each with its reason; a listed file with no such call fails;
 //! - an `AnyCommand { … }` struct expression, whatever its name (a literal, a constant, a variable, a `format!`): the
 //!   name is read from the struct's `NAME` by `AnyCommand::of` and `AnyCommand::named`, never written by hand;
 //! - a command's name as a string literal among the arguments of a call or the elements of a tuple beside a JSON
@@ -65,23 +62,10 @@ pub struct Policy {
     /// The functions where a command is made from text on purpose.
     #[serde(default)]
     pub edge: Vec<Edge>,
-    /// The files that call `AnyCommand::named::<C>(members)`: the bridge for a person's text.
-    #[serde(default)]
-    pub bridge: Vec<Bridge>,
     /// The functions whose first argument is the ID of a window action (`act`, `dispatch`, `menu_item`, …): an action's
     /// ID is often a command's name, and is no command made from text.
     #[serde(default)]
     pub action_calls: Vec<String>,
-}
-
-/// One file of the bridge for a person's text.
-#[derive(Debug, Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Bridge {
-    /// The file, relative to the workspace root, with forward slashes.
-    pub path: String,
-    /// What person's text the file hands to a command, in one line.
-    pub reason: String,
 }
 
 /// One function of the outer edge.
@@ -177,13 +161,8 @@ pub(crate) fn command_names(files: &[(String, String)], trees: &[String]) -> BTr
     names
 }
 
-/// The findings of one file, and the lines of its `AnyCommand::named::<C>` calls.
-fn scan(
-    path: &str,
-    text: &str,
-    names: &BTreeSet<String>,
-    action_calls: &BTreeSet<&str>,
-) -> (Vec<Finding>, Vec<usize>) {
+/// The findings of one file.
+fn scan(path: &str, text: &str, names: &BTreeSet<String>, action_calls: &BTreeSet<&str>) -> Vec<Finding> {
     let p = Parsed::new(text);
     let exempt = exempt_mask(&p);
     let n = p.toks.len();
@@ -414,9 +393,9 @@ fn scan(
             }
         }
     }
-    let mut named_calls: Vec<usize> = Vec::new();
     for i in 0..n {
-        // 4. `AnyCommand::named::<C>(…)`: its file must be one of the bridge's.
+        // 4. `AnyCommand::named::<C>(…)` whose `C` is a generic parameter of the function around, which hides which
+        //    command it is.
         if !exempt[i]
             && i >= 3
             && p.is_ident(i, "named")
@@ -426,21 +405,17 @@ fn scan(
             && p.is_p(i - 1, ':')
             && p.is_p(i - 2, ':')
             && (p.is_ident(i - 3, "AnyCommand") || p.is_p(i - 3, '>'))
+            && let Some(ty) = p.ident(i + 4)
+            && innermost(i).is_some_and(|(_, _, _, g)| g.iter().any(|name| name == ty))
         {
-            named_calls.push(p.line(i));
-            // A command's type that is a generic parameter of the function around hides which command it is.
-            if let Some(ty) = p.ident(i + 4)
-                && innermost(i).is_some_and(|(_, _, _, g)| g.iter().any(|name| name == ty))
-            {
-                found(
-                    i,
-                    None,
-                    format!(
-                        "`AnyCommand::named::<{ty}>` names its command through a generic parameter: write the command's \
-                         type at the call, so that a search for the command finds it"
-                    ),
-                );
-            }
+            found(
+                i,
+                None,
+                format!(
+                    "`AnyCommand::named::<{ty}>` names its command through a generic parameter: write the command's \
+                     type at the call, so that a search for the command finds it"
+                ),
+            );
         }
         if exempt[i] || reported.contains(&i) || !is_name(i) {
             continue;
@@ -523,7 +498,7 @@ fn scan(
             }
         }
     }
-    (out, named_calls)
+    out
 }
 
 /// The violations of the rule: `files` are every file of the repository (path and bytes), `policy` the
@@ -537,29 +512,8 @@ pub(crate) fn check(files: &[(String, Vec<u8>)], policy: &Policy) -> Vec<String>
     let names = command_names(&rs, &policy.names_in);
     let action_calls: BTreeSet<&str> = policy.action_calls.iter().map(String::as_str).collect();
     let mut findings: Vec<Finding> = Vec::new();
-    let mut bridge_used: BTreeSet<&str> = BTreeSet::new();
     for (path, text) in source_files(&rs, &policy.scope) {
-        let (found, named_calls) = scan(path, text, &names, &action_calls);
-        findings.extend(found);
-        match policy.bridge.iter().find(|b| b.path == *path) {
-            Some(b) if !named_calls.is_empty() => {
-                bridge_used.insert(b.path.as_str());
-            }
-            Some(_) => {}
-            None => {
-                for line in named_calls {
-                    findings.push(Finding {
-                        path: path.clone(),
-                        line,
-                        function: "<named>".to_owned(),
-                        message: "`AnyCommand::named::<C>` is the bridge for a person's text and this file is not one of \
-                                  its files: write the command's struct (the values are the program's), or list the file \
-                                  under `[[command_names.bridge]]` with its reason"
-                            .to_owned(),
-                    });
-                }
-            }
-        }
+        findings.extend(scan(path, text, &names, &action_calls));
     }
     // The outer edge: a finding in a listed function is no finding; a listed function that has none is stale.
     let mut used: BTreeMap<usize, usize> = BTreeMap::new();
@@ -583,20 +537,6 @@ pub(crate) fn check(files: &[(String, Vec<u8>)], policy: &Policy) -> Vec<String>
             .iter()
             .map(|f| format!("{}:{}: in `{}`: {}", f.path, f.line, f.function, f.message)),
     );
-    for b in &policy.bridge {
-        if b.reason.trim().is_empty() {
-            out.push(format!(
-                "{POLICY_FILE}:1: the bridge entry for `{}` has no reason",
-                b.path
-            ));
-        }
-        if !bridge_used.contains(b.path.as_str()) {
-            out.push(format!(
-                "{POLICY_FILE}:1: stale bridge entry: `{}` calls no `AnyCommand::named::<C>`; remove it",
-                b.path
-            ));
-        }
-    }
     for (k, e) in policy.edge.iter().enumerate() {
         if e.reason.trim().is_empty() {
             out.push(format!(
@@ -663,7 +603,7 @@ mod tests {
              fn d() -> AnyCommand { AnyCommand::of(&SetPageGrid {}).unwrap() }\n\
              impl From<X> for AnyCommand { fn from(x: X) -> AnyCommand { AnyCommand::named::<Other>(v) } }\n\
              fn e(x: AnyCommand) { match x { AnyCommand { name, .. } if name == y => {} _ => {} } }\n",
-            "[[bridge]]\npath = \"crates/app/src/lib.rs\"\nreason = \"the fixture's named call\"\n",
+            "",
         );
         let lines: Vec<&str> = v.iter().map(|s| s.split(": ").next().unwrap()).collect();
         assert_eq!(
@@ -702,34 +642,6 @@ mod tests {
         );
     }
 
-    /// `AnyCommand::named::<C>` is found in a file the bridge does not list; a listed file is not a finding, a listed
-    /// file without such a call is stale, an entry without a reason fails, and test code is outside.
-    #[test]
-    fn named_is_the_bridges_and_its_files_are_listed() {
-        let app = "fn a() { let c = AnyCommand::named::<SetPageGrid>(json!({})); }\n\
-                   fn b() { let d = ew_api::AnyCommand::named :: < Other >(m); let e = Foo::named::<X>(1); }\n\
-                   #[cfg(test)] mod tests { fn t() { let c = AnyCommand::named::<SetPageGrid>(json!({})); } }\n";
-        let v = run(app, "");
-        let lines: Vec<&str> = v.iter().map(|s| s.split(": ").next().unwrap()).collect();
-        assert_eq!(
-            lines,
-            ["crates/app/src/lib.rs:1", "crates/app/src/lib.rs:2"],
-            "{v:?}"
-        );
-        assert!(v[0].contains("not one of its files"), "{}", v[0]);
-        let listed = "[[bridge]]\npath = \"crates/app/src/lib.rs\"\nreason = \"a form's text\"\n";
-        assert!(run(app, listed).is_empty(), "{:?}", run(app, listed));
-        let stale = "[[bridge]]\npath = \"crates/app/src/lib.rs\"\nreason = \"x\"\n\
-                     [[bridge]]\npath = \"crates/app/src/gone.rs\"\nreason = \"\"\n";
-        let v = run(app, stale);
-        assert!(
-            v.iter()
-                .any(|m| m.contains("stale bridge entry: `crates/app/src/gone.rs`")),
-            "{v:?}"
-        );
-        assert!(v.iter().any(|m| m.contains("has no reason")), "{v:?}");
-    }
-
     /// An argument of a call the policy names as taking an action's ID, also in a step of the list an offer takes, is no
     /// command made from text; one of another call, or inside the body of a closure of the action, is.
     #[test]
@@ -754,8 +666,8 @@ mod tests {
     }
 
     /// The ways round the rule are findings: `AnyCommand` under another name, one read from JSON, a name as the
-    /// `"cmd"` of a JSON object, `named` called through a generic parameter; a qualified `<AnyCommand>::named` is a
-    /// `named` call like the others, and one outside the bridge's files is a finding.
+    /// `"cmd"` of a JSON object, `named` called through a generic parameter; `named` called with a command's type is
+    /// none.
     #[test]
     fn the_ways_round_the_rule_are_found() {
         let app = "use ew_api::AnyCommand as Cmd;\n\
@@ -764,8 +676,7 @@ mod tests {
                    fn c() { let c = <AnyCommand>::named::<SetPageGrid>(v); }\n\
                    fn d<C: Command>(v: Value) -> AnyCommand { AnyCommand::named::<C>(v) }\n\
                    fn e<T: Into<Other>>(v: Value) { AnyCommand::named::<Other>(v); }\n";
-        let listed = "[[bridge]]\npath = \"crates/app/src/lib.rs\"\nreason = \"the fixture's named calls\"\n";
-        let v = run(app, listed);
+        let v = run(app, "");
         let lines: Vec<&str> = v.iter().map(|s| s.split(": ").next().unwrap()).collect();
         assert_eq!(
             lines,
@@ -778,9 +689,6 @@ mod tests {
             "{v:?}"
         );
         assert!(v[3].contains("through a generic parameter"), "{}", v[3]);
-        let v = run("fn c() { let c = <AnyCommand>::named::<SetPageGrid>(v); }\n", "");
-        assert_eq!(v.len(), 1, "{v:?}");
-        assert!(v[0].contains("not one of its files"), "{}", v[0]);
     }
 
     /// An `AnyCommand` read from JSON with its type by annotation, and a command's `name` set after `named` or `of`
@@ -794,8 +702,7 @@ mod tests {
                    fn d() { let mut c = AnyCommand::named::<SetPageGrid>(v); c.name = n.into(); }\n\
                    fn e() { let mut c = ew_api::AnyCommand::of(&SetPageGrid {})?; c.name = n; }\n\
                    fn f() { let mut row = Row::default(); row.name = n; if c.name == n {} }\n";
-        let listed = "[[bridge]]\npath = \"crates/app/src/lib.rs\"\nreason = \"the fixture's named call\"\n";
-        let v = run(app, listed);
+        let v = run(app, "");
         let lines: Vec<&str> = v.iter().map(|s| s.split(": ").next().unwrap()).collect();
         assert_eq!(
             lines,
