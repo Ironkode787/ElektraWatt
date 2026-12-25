@@ -1083,7 +1083,6 @@ refusal-part-edit-not-part = geen artikelitem: { $p0 }
 refusal-part-edit-copy-missing = het project bevat geen artikelkopie { $p0 }
 refusal-part-edit-accessory-missing = het toebehoren in rij { $p0 } is geen artikel dat het project bevat
 refusal-part-edit-accessory-kind = { $p0 } is een draad, adereindhuls of merker: de verbruiksmaterialen tellen het, het is geen toebehoren
-refusal-part-edit-variant-number = de variant { $p0 } heeft geen eigen artikelnummer, bestelnummer of omschrijving
 refusal-stock-kind = { $p0 } is geen draad, adereindhuls, merker of kabelwartel
 refusal-stock-twice = { $p0 } staat twee keer in de voorraad
 refusal-label-profile-empty = Een labelbestand heeft minstens één kolom nodig

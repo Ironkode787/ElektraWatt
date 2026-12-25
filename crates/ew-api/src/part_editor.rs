@@ -1689,6 +1689,15 @@ impl Session {
         p.unit = serde_json::from_value(Value::String(text("unit"))).expect("checked");
         let mut docs = check.manufacturer.1;
         docs.extend(self.apply_rows(draft, &mut p)?);
+        // The sheet shows no description of a variant, so a part of his own has none: it would be the words of the part
+        // it was made like. A list says the part's words with the variant's name (`Part::with_variant`).
+        if p.variants.iter().any(|v| !v.description.is_empty()) {
+            let mut variants = std::mem::take(&mut p.variants).into_vec();
+            for v in &mut variants {
+                v.description = MlText::new();
+            }
+            p.variants = ew_schema::KeyedList::from_vec(variants).expect("the keys it had");
+        }
         // His own bus symbol as the sheet names it now: the one it had, another of a library (which comes into the
         // project with the part's Save where the project holds the part), or none.
         let named = draft.bus_symbol.trim();

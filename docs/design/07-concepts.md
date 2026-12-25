@@ -653,9 +653,12 @@ own number: one record, the data shared, the numbers its own. It has a key (the 
 stores, `BU`), a name in the reader's language ("Blue") and what it changes: its part number, order number, type
 designation, GTIN, description and technical values (the colour among them, the native key `colour`), each absent
 where it is the part's. It changes nothing of the pins, the template, the size, the sections or the accessories, so
-a device keeps its connection points when its variant changes. A variant gives at least one of its own part number,
-order number or description, else the parts list could not tell it from the part, and its row refuses it in words.
-Every list prints a variant's numbers and description where it gives them, else the part's, and its technical
+a device keeps its connection points when its variant changes. A list tells it from the part by its name: a variant
+without a description of its own prints the part's with its name after it ("Feed-through terminal, Blue"), in the
+document's language. Only a library's own file gives a variant a description. A part of a person's own has none, for
+its sheet shows none: a Save takes out the one a part made from another came with, so a document prints for his part
+only words that he can see and correct.
+Every list prints a variant's numbers where it gives them, else the part's, and its technical
 values where the device has none of its own (a device's own value wins over its variant's, which wins over its
 part's). One function hands out what a part use prints, `ew_derive::printed_part` (number, order number, type,
 description and technical values, the variant's over the part's): the lists, the slot texts, the strip editor and the

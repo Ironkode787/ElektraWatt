@@ -416,15 +416,6 @@ impl Command for EditPartCopy {
                 ));
             }
         }
-        // A variant gives its own part number, order number or description, so that a list can tell it apart.
-        for (i, v) in part.variants.iter().enumerate() {
-            if !v.has_own_number() {
-                return Err(bad(
-                    format!("/part/variants/{i}"),
-                    text!("refusal-part-edit-variant-number", v.key.as_str()),
-                ));
-            }
-        }
         let mfr = &part.manufacturer;
         let mfr_changed =
             mfr.library != held.item.manufacturer.library || mfr.item != held.item.manufacturer.item;

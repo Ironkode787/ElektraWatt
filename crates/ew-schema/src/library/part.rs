@@ -182,7 +182,8 @@ impl Part {
 
     /// The part as its variant `key` is listed (doc 07 §2.5 "Variants"): the part number, order number, type
     /// designation, GTIN and description the variant gives, else the part's, and its technical values winning by key
-    /// over the part's. The part itself without a key or for a key it does not hold (EW-CORE-085 reports that).
+    /// over the part's. A variant without a description of its own is described by the part's words with its name after
+    /// them ("Feed-through terminal, Blue"), in each language of either. The part itself without a key or for a key it does not hold (EW-CORE-085 reports that).
     pub fn with_variant(&self, key: Option<&str>) -> Cow<'_, Part> {
         let Some(v) = key.and_then(|k| self.variant(k)) else {
             return Cow::Borrowed(self);
@@ -200,9 +201,11 @@ impl Part {
         if v.gtin.is_some() {
             p.gtin = v.gtin.clone();
         }
-        if !v.description.is_empty() {
-            p.description = v.description.clone();
-        }
+        p.description = if v.description.is_empty() {
+            described_with(&self.description, &v.name)
+        } else {
+            v.description.clone()
+        };
         if !v.tech_data.is_empty() {
             let mut values: Vec<TechValue> = p
                 .tech_data
@@ -217,6 +220,19 @@ impl Part {
         }
         Cow::Owned(p)
     }
+}
+
+/// The text `words` with `name` after it, in each language of either; the one of them that is not empty.
+fn described_with(words: &MlText, name: &MlText) -> MlText {
+    if words.is_empty() || name.is_empty() {
+        return if words.is_empty() { name } else { words }.clone();
+    }
+    let both = |lang| format!("{}, {}", words.text_in(lang), name.text_in(lang));
+    if words.is_neutral() && name.is_neutral() {
+        return MlText::neutral(&both(None));
+    }
+    let languages = words.languages().chain(name.languages());
+    MlText::from_langs(languages.map(|l| (l.clone(), both(Some(l)))))
 }
 
 /// One accessory of a part (doc 07 §2.5 "Accessories"): the accessory part, how many in its order unit, and per what.
@@ -283,7 +299,7 @@ pub struct PartVariant {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<IdentS>")]
     pub gtin: Option<Ident>,
-    /// Its own description.
+    /// Its own description, as a library gives it; a part of a person's own has none ([`Part::with_variant`]).
     #[serde(default, skip_serializing_if = "MlText::is_empty")]
     #[schemars(with = "MlTextS")]
     pub description: MlText,
@@ -293,14 +309,6 @@ pub struct PartVariant {
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,
-}
-
-impl PartVariant {
-    /// Whether the variant gives at least one of its own part number, order number or description, so that a parts
-    /// list can tell it from its part (Parts and `part.edit_copy` refuse a variant without).
-    pub fn has_own_number(&self) -> bool {
-        self.part_number.is_some() || self.order_number.is_some() || !self.description.is_empty()
-    }
 }
 
 /// The device box of a part ([`Part::box_`]): the rectangle a device of the part is drawn as and the pins on its

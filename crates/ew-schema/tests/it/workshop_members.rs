@@ -8,7 +8,10 @@
 use crate::common;
 
 use common::fill;
-use ew_schema::{AccessoryKind, AccessoryPer, Device, LibDocument, MarkTarget, Part, ProjectSettings};
+use ew_mltext::MlText;
+use ew_schema::{
+    AccessoryKind, AccessoryPer, Device, KeyedList, LibDocument, MarkTarget, Part, ProjectSettings,
+};
 use ew_units::Nm;
 
 /// A terminal part with an end plate per strip and an end bracket per rail group, a blue variant, written in member
@@ -60,18 +63,23 @@ fn a_part_reads_its_accessories_and_variants_typed() {
     assert!(p.variant("RD").is_none());
 }
 
-/// A variant gives at least its own part number, order number or description.
+/// A variant is described in its own words, else in the part's with its name after them, in every language of either.
 #[test]
-fn a_variant_has_its_own_number_by_its_number_order_number_or_description() {
-    let (_, p) = part(&fill(TERMINAL));
+fn a_variant_without_a_description_prints_the_parts_words_and_its_name() {
+    let (_, mut p) = part(&fill(TERMINAL));
     let mut v = p.variant("BU").unwrap().clone();
-    assert!(v.has_own_number());
-    v.part_number = None;
-    assert!(v.has_own_number(), "the description tells it apart");
+    let own = v.description.clone();
+    assert!(!own.is_empty());
+    assert_eq!(p.with_variant(Some("BU")).description, own);
     v.description = Default::default();
-    assert!(!v.has_own_number());
-    v.order_number = Some("1234".parse().unwrap());
-    assert!(v.has_own_number());
+    v.name = serde_json::from_value(serde_json::json!({"en": "Blue", "nl": "Blauw"})).unwrap();
+    p.variants = KeyedList::from_vec(vec![v]).unwrap();
+    p.description = MlText::neutral("Terminal 10 mm²");
+    let said = serde_json::to_value(&p.with_variant(Some("BU")).description).unwrap();
+    let both = serde_json::json!({"en": "Terminal 10 mm², Blue", "nl": "Terminal 10 mm², Blauw"});
+    assert_eq!(said, both);
+    p.description = MlText::new();
+    assert_eq!(p.with_variant(Some("BU")).description, p.variants.as_slice()[0].name);
 }
 
 /// The sections of the parts a wire consumes are typed after `fluid`, each in its member order.

@@ -1086,7 +1086,6 @@ refusal-part-edit-not-part = not a part item: { $p0 }
 refusal-part-edit-copy-missing = the project holds no part copy { $p0 }
 refusal-part-edit-accessory-missing = the accessory in row { $p0 } is no part the project holds
 refusal-part-edit-accessory-kind = { $p0 } is a wire, ferrule or marker: the consumables count it, it is no accessory
-refusal-part-edit-variant-number = the variant { $p0 } has no part number, order number or description of its own
 refusal-stock-kind = { $p0 } is no wire, ferrule, marker or cable gland
 refusal-stock-twice = { $p0 } is in the stock twice
 refusal-label-profile-empty = A label file needs at least one column

@@ -166,7 +166,7 @@ fn laid_pins(s: &ShellModel, before: &[String]) -> (Vec<String>, Vec<String>) {
     (reps, pins)
 }
 
-fn reps(s: &ShellModel) -> Vec<String> {
+pub(crate) fn reps(s: &ShellModel) -> Vec<String> {
     s.canvas()
         .map(|c| c.page().tables.reps.iter().map(|r| r.id.to_string()).collect())
         .unwrap_or_default()
