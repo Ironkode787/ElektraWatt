@@ -15,7 +15,8 @@ use crate::shell::{Outcome, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
 use crate::tools::{
-    BlackBoxTool, BoxTarget, ExchangeTool, PendingTerminal, Picker, PickerMode, PlaceTarget, PlaceTool,
+    BlackBoxTool, BoxTarget, ExchangeTool, PartChoice, PendingTerminal, Picker, PickerMode, PlaceTarget,
+    PlaceTool, PortsOf,
 };
 use ew_api::output::{CatalogueSymbol, PlaceCatalogue, SymbolShape, Uuid};
 use ew_api::symbols::Ident;
@@ -97,17 +98,14 @@ impl Area<State> {
     }
 
     /// Arms the black box tool with a device on a bus-topology page drawn with its bus symbol `shape`, one click
-    /// (`bus.place_ports`, doc 10 §2.7): `target` the command's target, `label` what the tool's label names,
-    /// `interfaces` its part's interfaces (whose port functions' definitions travel in the placement), `part` the part
-    /// copy of a new device (whose closure travels in it).
+    /// (`bus.place_ports`, doc 10 §2.7): `of` the device, or the part of a new one (whose closure travels in the
+    /// placement), `interfaces` its part's interfaces (whose port functions' definitions travel in it).
     pub(in crate::shell) fn arm_ports(
         &mut self,
         cat: &PlaceCatalogue,
-        target: Value,
-        label: String,
+        of: PortsOf,
         interfaces: &[ew_api::output::CatalogueInterface],
         shape: ew_api::output::BusSymbolShape,
-        part: Option<ew_api::output::Uuid>,
     ) -> Outcome {
         let project = or_return!(crate::shell::gated(&self.project));
         let Some(row) = cat.bus_symbol() else {
@@ -115,6 +113,10 @@ impl Area<State> {
         };
         let Some(copy) = row.copy.or_else(|| project.session.starter_symbol_copy(&row.key)) else {
             return Outcome::refused(key!("reason-unknown-symbol"));
+        };
+        let part = match &of {
+            PortsOf::Part { choice, .. } => Some(choice.copy()),
+            PortsOf::Device { .. } => None,
         };
         let mut copies = match embedding(&project.session, &row.key, part) {
             Ok(copies) => copies,
@@ -128,21 +130,22 @@ impl Area<State> {
         }
         self.tools.picker = None;
         self.activate_tool(Box::new(
-            BlackBoxTool::new(copy.to_string(), BoxTarget::Ports { target, label, shape })
-                .with_copies(copies),
+            BlackBoxTool::new(copy.to_string(), BoxTarget::Ports { of, shape }).with_copies(copies),
         ));
         Outcome::Done
     }
 
-    /// Arms the black box tool with the bus symbol of part `pi` of `cat`, for a new device of it with the letter
-    /// `letter` (else the part's, else the black-box symbol's).
+    /// Arms the black box tool with the bus symbol of the part `choice` of `cat`, for a new device of it with the
+    /// letter `letter` (else the part's, else the black-box symbol's).
     pub(in crate::shell) fn arm_part_ports(
         &mut self,
         cat: &PlaceCatalogue,
-        pi: usize,
+        choice: PartChoice,
         letter: Option<String>,
     ) -> Outcome {
-        let part = &cat.parts[pi];
+        let Some(part) = cat.parts.iter().find(|r| r.copy == choice.copy()) else {
+            return Outcome::refused(key!("reason-unknown-symbol"));
+        };
         let Some(letter) = letter.or_else(|| words(part.letter.as_ref())).or_else(|| {
             cat.symbols
                 .iter()
@@ -151,14 +154,29 @@ impl Area<State> {
         }) else {
             return Outcome::refused(key!("reason-letter-needed"));
         };
-        let target = json!({"from_part": {"part": part.copy.to_string(), "letter": letter}});
-        let label = strings::format(key!("place-target-part"), &[&part.part_number]);
-        let interfaces = part.interfaces.clone();
-        let copy = part.copy;
         let Some(shape) = part.bus_symbol.clone() else {
             return Outcome::refused(key!("reason-unknown-symbol"));
         };
-        self.arm_ports(cat, target, label, &interfaces, shape, Some(copy))
+        self.arm_ports(cat, PortsOf::Part { choice, letter }, &part.interfaces, shape)
+    }
+
+    /// Arms the tool that places entry `template` of the part `choice` as a new device with the letter `letter`, else
+    /// the symbol's: "A new station" of Put a station on this page, which asked already.
+    pub(in crate::shell) fn arm_part(
+        &mut self,
+        choice: PartChoice,
+        template: u16,
+        letter: Option<String>,
+    ) -> Outcome {
+        let Some(cat) = self.catalogue() else {
+            return Outcome::refused(key!("reason-no-catalogue"));
+        };
+        let Some(pick) = Pick::entry(&cat, choice, template) else {
+            return Outcome::refused(key!("reason-unknown-symbol"));
+        };
+        let params = letter.map(|l| ("letter".to_owned(), Value::String(l)));
+        self.tools.picker = None;
+        self.arm(cat, pick, &params.into_iter().collect())
     }
 
     pub(in crate::shell::schematic) fn arm(
@@ -171,17 +189,21 @@ impl Area<State> {
             Ok(v) => v.map(str::to_owned),
             Err(e) => return e,
         };
-        // The variant the browser chose for the part (the Variant option), and the part's variants.
-        let chosen_variant = self.tools.picker.as_ref().and_then(|p| p.variant.clone());
-        let part_variants = match &pick {
-            Pick::PartFn(pi, _) | Pick::PartSymbol(pi, _) => cat.parts[*pi].variants.clone(),
-            _ => Vec::new(),
+        // The part chosen, and its row in the catalogue.
+        let chosen = match &pick {
+            Pick::PartFn(choice, _) | Pick::PartSymbol(choice, _) => {
+                let Some(pi) = cat.parts.iter().position(|r| r.copy == choice.copy()) else {
+                    return Outcome::refused(key!("reason-unknown-symbol"));
+                };
+                Some((pi, choice.clone()))
+            }
+            _ => None,
         };
         // A station or module of this part that the project has and that no page of this page's kind draws yet comes
         // first (Device ▸ Place must not make a second, empty CPU beside the one drawn with its cards, nor a second
         // remote I/O head beside the one on the bus page): Put -1A1 here, or a new one. On an electrical page the
-        // device browser asks; its "A new station" places the part by `place.pick`, which does not ask again.
-        if let Pick::PartFn(pi, _) | Pick::PartSymbol(pi, _) = &pick
+        // device browser asks; its "A new station" places the part by `arm_part`, which does not ask again.
+        if let Some((pi, choice)) = &chosen
             && self.mode == crate::shell::Mode::Gui
         {
             let part = &cat.parts[*pi];
@@ -193,31 +215,31 @@ impl Area<State> {
             if asks && !self.stations_off_page(Some(part.copy)).is_empty() {
                 let template = template.unwrap_or_default();
                 self.tools.picker = None;
-                return self.ask_put_station(Some((part.copy, letter_param, template)));
+                return self.ask_put_station(Some((choice.clone(), letter_param, template)));
             }
         }
         // On a bus-topology page a part with bus interfaces is placed with its bus symbol, every interface with its
         // sockets (doc 10 §2.7): a station as a switch or a drive, its supply pins left to its place on a schematic
         // page.
-        if let Pick::PartFn(pi, _) | Pick::PartSymbol(pi, _) = &pick
+        if let Some((pi, choice)) = &chosen
             && !cat.parts[*pi].interfaces.is_empty()
         {
-            return self.arm_part_ports(&cat, *pi, letter_param);
+            return self.arm_part_ports(&cat, choice.clone(), letter_param);
         }
         let mut box_cps: Option<Vec<(u16, String)>> = None;
-        let mut part_copy = None;
+        let part_row = chosen.as_ref().map(|(pi, _)| &cat.parts[*pi]);
+        let part_copy = part_row.map(|r| r.copy);
         // The letter of the part's own function category, which a black box placed from it takes.
-        let mut part_letter = None;
+        let part_letter = part_row.and_then(|r| words(r.letter.as_ref()));
         let mut part_cps: Vec<(u16, String)> = Vec::new();
         let mut part_outputs: Vec<u16> = Vec::new();
         let mut part_layout = None;
-        let (row_index, part) = match &pick {
-            Pick::Symbol(i) | Pick::Function(_, i) | Pick::Join(_, i) => (*i, None),
-            Pick::PartFn(pi, fi) => {
-                let part = &cat.parts[*pi];
-                let f = &part.functions[*fi];
-                part_copy = Some(part.copy);
-                part_letter = words(part.letter.as_ref());
+        // The template entry the symbol draws; `None`: the symbol was chosen for the part.
+        let mut entry = None;
+        let row_index = match (&pick, &chosen) {
+            (Pick::PartFn(_, fi), Some((pi, _))) => {
+                let f = &cat.parts[*pi].functions[*fi];
+                entry = Some(f.index);
                 // The CPs come from the part's `cp_pattern`, which the catalogue lists whether or not the FnDef is
                 // embedded yet; `f.black_box` is false until it is (the first black box of a project arms through
                 // the starter symbol row instead), so the CPs are kept apart from that test (row 4).
@@ -234,19 +256,19 @@ impl Area<State> {
                 if cat.drawn_as_box(*pi, *fi) {
                     box_cps = Some(f.cps.clone());
                 }
-                (
-                    i,
-                    Some((part.copy.to_string(), f.index, part.part_number.clone())),
-                )
+                i
             }
-            // The device carries the part; its one function is the symbol's (`from_part` entry 0).
-            Pick::PartSymbol(pi, i) => {
-                let part = &cat.parts[*pi];
-                part_copy = Some(part.copy);
-                part_letter = words(part.letter.as_ref());
-                (*i, Some((part.copy.to_string(), 0, part.part_number.clone())))
-            }
+            // With PartSymbol the device carries the part; its one function is the symbol's (`from_part` entry 0).
+            (
+                Pick::Symbol(i)
+                | Pick::Function(_, i)
+                | Pick::Join(_, i)
+                | Pick::PartFn(_, i)
+                | Pick::PartSymbol(_, i),
+                _,
+            ) => *i,
         };
+        let part = chosen.map(|(_, choice)| (choice, entry));
         let row = cat.symbols[row_index].clone();
         if !row.allowed {
             return Outcome::refused(key!("reason-rep-type-not-allowed"));
@@ -352,15 +374,14 @@ impl Area<State> {
                 tag: j.tag,
                 slots: j.slots,
             },
-            (_, Some((part, template, number))) if !terminal => {
+            (_, Some((choice, entry))) if !terminal => {
                 let Some(letter) = letter_param.or_else(|| words(row.letter.as_ref())) else {
                     return Outcome::refused(key!("reason-letter-needed"));
                 };
                 PlaceTarget::Part {
-                    part,
-                    template,
+                    choice,
+                    template: entry.unwrap_or(0),
                     letter,
-                    number,
                 }
             }
             (_, part) if terminal => match self.terminal_target(cat, &row, part, p) {
@@ -374,7 +395,7 @@ impl Area<State> {
                 PlaceTarget::NewDevice { letter }
             }
         };
-        self.arm_place_tool(shape, target, p, copies, (part_variants, chosen_variant), levels)
+        self.arm_place_tool(shape, target, p, copies, levels)
     }
 
     /// Arms the Place tool with `shape` for `target`: its autoconnect hints, the Join chooser where the symbol's FnDef
@@ -386,7 +407,6 @@ impl Area<State> {
         target: PlaceTarget,
         p: &Map<String, Value>,
         copies: Vec<Value>,
-        (part_variants, chosen_variant): (Vec<(String, String, String)>, Option<String>),
         part_levels: u8,
     ) -> Outcome {
         self.tools.picker = None;
@@ -398,7 +418,7 @@ impl Area<State> {
             .is_some_and(|p| p.session.auxiliary_fndef(shape.fndef));
         // A part's function that a device of the part has unplaced fills that device.
         let slot = match &target {
-            PlaceTarget::Part { part, template, .. } => part.parse::<Uuid>().ok().map(|p| (p, *template)),
+            PlaceTarget::Part { choice, template, .. } => Some((choice.clone(), *template)),
             _ => None,
         };
         // A terminal row of Terminal… (`count` blocks of `levels`): one click lays them all; a terminal part of several
@@ -435,7 +455,6 @@ impl Area<State> {
             .clamp(1, TERMINAL_SPACING_MAX);
         self.activate_tool(Box::new(
             PlaceTool::new(shape, target)
-                .with_part_variants(part_variants, chosen_variant)
                 .with_autoconnect(autoconnect)
                 .with_joinable(joinable)
                 .with_copies(copies)
@@ -443,8 +462,8 @@ impl Area<State> {
                 .with_names(names)
                 .with_spacing(spacing),
         ));
-        if let Some((part, template)) = slot {
-            self.join_template_slot(part, template);
+        if let Some((choice, template)) = slot {
+            self.join_template_slot(&choice, template);
         }
         Outcome::Done
     }
@@ -533,7 +552,7 @@ impl Area<State> {
     fn arm_black_box(
         &mut self,
         row: &CatalogueSymbol,
-        part: Option<(String, u16, String)>,
+        part: Option<(PartChoice, Option<u16>)>,
         letter_param: Option<String>,
         part_letter: Option<String>,
         part_copy: Option<Uuid>,
@@ -554,9 +573,9 @@ impl Area<State> {
                 .picker
                 .as_ref()
                 .is_none_or(|picker| picker.mode != PickerMode::BlackBox);
-        let named = part.as_ref().map(|(_, _, number)| number.clone());
+        let named = part.as_ref().map(|(choice, _)| choice.number().to_owned());
         let target = match part {
-            Some((part, template, number)) => {
+            Some((choice, entry)) => {
                 let Some(letter) = letter_param
                     .or(part_letter)
                     .or_else(|| words(row.letter.as_ref()))
@@ -568,10 +587,9 @@ impl Area<State> {
                     .zip(self.project_session())
                     .map(|(copy, s)| s.part_card_pins(copy, &part_cps));
                 BoxTarget::Part {
-                    part,
-                    template,
+                    choice,
+                    template: entry.unwrap_or(0),
                     letter,
-                    number,
                     cps: part_cps,
                     outputs: part_outputs,
                     layout: part_layout,
@@ -632,7 +650,7 @@ impl Area<State> {
         &mut self,
         cat: Arc<PlaceCatalogue>,
         row: &CatalogueSymbol,
-        part: Option<(String, u16, String)>,
+        part: Option<(PartChoice, Option<u16>)>,
         p: &Map<String, Value>,
     ) -> Result<PlaceTarget, Outcome> {
         let mut strip = string_param(p, "strip")?.map(str::to_owned);
@@ -668,7 +686,7 @@ impl Area<State> {
             let pending = PendingTerminal {
                 symbol: row.key.clone(),
                 params: p.clone(),
-                part: part.map(|(copy, template, _)| (copy, template)),
+                part,
             };
             self.palette = None;
             self.tools.picker = Some(Picker::strips(&folio, Arc::clone(&cat), pending));
@@ -690,7 +708,7 @@ impl Area<State> {
             strip: st.id.to_string(),
             strip_tag: st.tag.clone(),
             designation,
-            part: part.map(|(copy, _, _)| copy),
+            part: part.map(|(choice, _)| choice),
         })
     }
 

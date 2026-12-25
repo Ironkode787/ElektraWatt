@@ -29,6 +29,7 @@ use crate::shell::whole::run_handler;
 use crate::shell::{Mode, Outcome, failed, string_param};
 use crate::strings;
 use crate::strings::Key;
+use crate::tools::PortsOf;
 use crate::tools::black_box::SharePage;
 use ew_api::commands::FaceCard;
 
@@ -1426,16 +1427,13 @@ impl Area<State> {
         let _ = self.form_done(PUT_STATION.action, Outcome::Done);
         let pending = self.tools.put_station_part.take();
         if station == "new" {
-            let Some((part, letter, _)) = pending else {
+            let Some((choice, letter, _)) = pending else {
                 return self.act_open_picker(crate::tools::PickerMode::BlackBox);
             };
             let Some(cat) = self.catalogue() else {
                 return Outcome::refused(key!("reason-no-catalogue"));
             };
-            let Some(pi) = cat.parts.iter().position(|r| r.copy == part) else {
-                return Outcome::refused(key!("reason-unknown-symbol"));
-            };
-            return self.arm_part_ports(&cat, pi, letter);
+            return self.arm_part_ports(&cat, choice, letter);
         }
         let device = match self.join_device_ref(&station) {
             Ok(id) => id,
@@ -1497,24 +1495,23 @@ impl Area<State> {
         let Some(cat) = self.catalogue() else {
             return Outcome::refused(key!("reason-no-catalogue"));
         };
-        let target = json!({"device": {"device": device.to_string()}});
-        self.arm_ports(&cat, target, tag, &interfaces, shape, None)
+        let of = PortsOf::Device {
+            device: device.to_string(),
+            tag,
+        };
+        self.arm_ports(&cat, of, &interfaces, shape)
     }
 
     /// The device browser's question answered on an electrical page: the station or module `station` (its tag or ID)
     /// placed as its Place here places it, its box on the pointer; `new` the part the browser was placing, as a new
-    /// device (`place.pick`, which does not ask again).
+    /// device, with the variant chosen there.
     fn put_on_electrical_page(&mut self, station: &str) -> Outcome {
         let _ = self.form_done(PUT_STATION.action, Outcome::Done);
-        let Some((part, letter, template)) = self.tools.put_station_part.take() else {
+        let Some((choice, letter, template)) = self.tools.put_station_part.take() else {
             return Outcome::refused(key!("reason-no-station-off-page"));
         };
         if station == "new" {
-            let mut params = json!({ "part": part.to_string(), "template": template });
-            if let Some(letter) = letter {
-                params["letter"] = Value::String(letter);
-            }
-            return self.dispatch("place.pick", &params);
+            return self.arm_part(choice, template, letter);
         }
         let device = match self.join_device_ref(station) {
             Ok(id) => id,

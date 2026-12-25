@@ -57,3 +57,4 @@ change here.
 - api-add: `bus.place_ports` takes `part_variant` in its target `from_part`: the variant of the part the new device has.
 - api-add: `valve.set_positions` takes `part_variant` beside a valve's `part`: the variant the valve has; without it a valve made there or one that takes another part has the part's own numbers, and one that has the part keeps its variant.
 - api-add: `valve.set_occupancy` takes `part_variant` beside a valve's `part`, as `valve.set_positions` does.
+- behaviour-change: The variant chosen in the device browser is the one placed and ordered, whatever is placed: a terminal through the strip chooser, a card, a CPU or a valve terminal drawn as a box, a bus symbol, a new station, a valve on a terminal's position; the pointer names it ("new device CPU-OWN · 24 V"). The part's own numbers were ordered. With a variant chosen, a free function is filled only on a device of that variant, else a new device is made.

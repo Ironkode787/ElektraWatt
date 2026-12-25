@@ -7,7 +7,6 @@
 use std::sync::Arc;
 
 use ew_api::output::{PlaceCatalogue, Uuid};
-use serde_json::Value;
 
 use super::Whole;
 use crate::actions::ActionItem;
@@ -18,7 +17,7 @@ use crate::shell::tools::IpPoint;
 use crate::shell::{FormDialog, Outcome};
 use crate::strings::Key;
 use crate::tools::black_box::BoxCpAt;
-use crate::tools::{CanvasEvent, Chooser, Ghost, Picker, PickerMode, Tool, ToolCx};
+use crate::tools::{CanvasEvent, Chooser, Ghost, PartChoice, Picker, PickerMode, PortsOf, Tool, ToolCx};
 
 impl Whole {
     /// schematic's `accessory_form_follow`.
@@ -41,24 +40,32 @@ impl Whole {
     pub(in crate::shell) fn arm_part_ports(
         &mut self,
         cat: &PlaceCatalogue,
-        pi: usize,
+        choice: PartChoice,
         letter: Option<String>,
     ) -> Outcome {
         self.lens_mut::<schematic::State>()
-            .arm_part_ports(cat, pi, letter)
+            .arm_part_ports(cat, choice, letter)
+    }
+    /// schematic's `arm_part`.
+    pub(in crate::shell) fn arm_part(
+        &mut self,
+        choice: PartChoice,
+        template: u16,
+        letter: Option<String>,
+    ) -> Outcome {
+        self.lens_mut::<schematic::State>()
+            .arm_part(choice, template, letter)
     }
     /// schematic's `arm_ports`.
     pub(in crate::shell) fn arm_ports(
         &mut self,
         cat: &PlaceCatalogue,
-        target: Value,
-        label: String,
+        of: PortsOf,
         interfaces: &[ew_api::output::CatalogueInterface],
         shape: ew_api::output::BusSymbolShape,
-        part: Option<ew_api::output::Uuid>,
     ) -> Outcome {
         self.lens_mut::<schematic::State>()
-            .arm_ports(cat, target, label, interfaces, shape, part)
+            .arm_ports(cat, of, interfaces, shape)
     }
     /// schematic's `arm_terminal_box`.
     pub(in crate::shell) fn arm_terminal_box(&mut self, terminal: Uuid) -> Outcome {

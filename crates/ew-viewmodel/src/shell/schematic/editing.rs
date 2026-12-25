@@ -31,7 +31,9 @@ use crate::shell::whole::{Area, run_handler};
 use crate::shell::{Outcome, failed};
 use crate::strings;
 use crate::strings::Key;
-use crate::tools::{BlackBoxTool, BoxTarget, Ghost, Picker, PickerRow, PlaceTool, ResultNote, Tool, ToolCx};
+use crate::tools::{
+    BlackBoxTool, BoxTarget, Ghost, PartChoice, Picker, PickerRow, PlaceTool, ResultNote, Tool, ToolCx,
+};
 
 mod arming;
 
@@ -41,15 +43,24 @@ mod actions;
 pub(in crate::shell::schematic) enum Pick {
     /// A symbol row: its index in the catalogue.
     Symbol(usize),
-    /// A template function: the part's and the function's indices.
-    PartFn(usize, usize),
+    /// A template function: the part chosen and the function's index in it.
+    PartFn(PartChoice, usize),
     /// A part without a function template with a symbol row, or a terminal's part drawn by the kind Terminal… chose:
-    /// the part's and the symbol's indices.
-    PartSymbol(usize, usize),
+    /// the part chosen and the symbol's index.
+    PartSymbol(PartChoice, usize),
     /// Another representation of a function, with a symbol row.
     Function(String, usize),
     /// An existing device (`place.pick device=<tag>`), with a symbol row.
     Join(super::join::JoinPick, usize),
+}
+
+impl Pick {
+    /// Entry `entry` of the function template of the part `choice`; `None` where `cat` lists no such part or entry.
+    fn entry(cat: &PlaceCatalogue, choice: PartChoice, entry: u16) -> Option<Pick> {
+        let part = cat.parts.iter().find(|r| r.copy == choice.copy())?;
+        let fi = part.functions.iter().position(|f| f.index == entry)?;
+        Some(Pick::PartFn(choice, fi))
+    }
 }
 
 /// The browser's picture of a part's function drawn as a box: the box on the 4 mm grid as the part lays it out, else a

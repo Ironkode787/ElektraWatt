@@ -4,13 +4,11 @@
 //! The fluid area's face: what it offers the frame and the other areas, one forward each through fluid's lens (ADR-0035
 //! amendment 5, decision 6, test 6).
 
-use ew_api::output::Uuid;
-
 use super::Whole;
 use crate::actions::ActionItem;
 use crate::shell::fluid;
 use crate::shell::{FormDialog, Outcome};
-use crate::tools::CellFill;
+use crate::tools::{CellFill, PartChoice};
 
 impl Whole {
     /// fluid's `fluid_page_here`.
@@ -42,8 +40,8 @@ impl Whole {
         self.lens::<fluid::State>().fitting_cell_offers()
     }
     /// fluid's `fill_cell`.
-    pub(in crate::shell) fn fill_cell(&mut self, fill: CellFill, part: Uuid) -> Outcome {
-        self.lens_mut::<fluid::State>().fill_cell(fill, part)
+    pub(in crate::shell) fn fill_cell(&mut self, fill: CellFill, choice: &PartChoice) -> Outcome {
+        self.lens_mut::<fluid::State>().fill_cell(fill, choice)
     }
     /// fluid's `refresh_sensor_adds`.
     pub(crate) fn refresh_sensor_adds(&mut self) {

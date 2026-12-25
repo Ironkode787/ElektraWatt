@@ -25,6 +25,7 @@ use crate::shell::whole::{Area, run_handler};
 use crate::shell::{Dialog, Mode, Outcome, failed};
 use crate::strings;
 use crate::strings::Key;
+use crate::tools::PartChoice;
 use ew_api::AnyCommand;
 use ew_api::commands::DefineMedium;
 use ew_api::commands::FixAll;
@@ -201,7 +202,14 @@ impl Area<State> {
         };
         if p.contains_key("part") {
             let part = or_return!(self.record_param(p, "part"));
-            return self.fill_cell(fill, part);
+            let choice = self.catalogue().and_then(|cat| {
+                let row = cat.parts.iter().find(|r| r.copy == part)?;
+                Some(PartChoice::of(row))
+            });
+            let Some(choice) = choice else {
+                return failed(key!("error-bad-param"), &["part"]);
+            };
+            return self.fill_cell(fill, &choice);
         }
         let out = run_handler!(self, "tool.place_part", &Map::new());
         if out == Outcome::Done
@@ -213,16 +221,45 @@ impl Area<State> {
         out
     }
 
-    /// Puts valve part `part` on the position `fill` names, as the terminal's positions table fills one: one
-    /// `valve.set_positions` row, one undo step. A valve made there is named and seated in its cell as every valve of a
-    /// terminal is (N-FL-2: `-2K1-Q3`); a blanking plate there goes; a valve of another part takes the part in place
-    /// (its tag and tubes stay). Its notice says what the position held and holds.
-    pub(in crate::shell) fn fill_cell(&mut self, fill: crate::tools::CellFill, part: Uuid) -> Outcome {
+    /// Puts a valve of the part and variant `choice` on the position `fill` names, as the terminal's positions table
+    /// fills one: one `valve.set_positions` row, one undo step. A valve made there is named and seated in its cell as
+    /// every valve of a terminal is (N-FL-2: `-2K1-Q3`); a blanking plate there goes; a valve of another part takes the
+    /// part in place (its tag and tubes stay), one of that part with another variant has its variant changed alone, by
+    /// the edit the Variant row of Properties makes. Its notice says what the position held and holds.
+    pub(in crate::shell) fn fill_cell(
+        &mut self,
+        fill: crate::tools::CellFill,
+        choice: &PartChoice,
+    ) -> Outcome {
         self.tools.picker = None;
         let Some(session) = self.project_session() else {
             return Outcome::refused(key!("reason-no-project"));
         };
-        let copies = valve_copies(session, fill.module, part);
+        let held = session.valve_at(fill.module, u64::from(fill.position));
+        let of_the_part = held.filter(|v| {
+            let q = session.query();
+            let own = q.devices().get(Id::from_uuid(*v)).and_then(|d| d.own_part());
+            own.is_some_and(|u| {
+                u.part.copy.as_uuid() == choice.copy()
+                    && u.part.variant.as_ref().map(ew_api::symbols::Ident::as_str) != choice.variant()
+            })
+        });
+        if let Some(valve) = of_the_part {
+            let edit = session.layout_edit(&ew_api::output::LayoutEdit {
+                kind: "device".to_owned(),
+                target: valve,
+                others: Vec::new(),
+                row: "derived.variant".to_owned(),
+                text: choice.variant().unwrap_or_default().to_owned(),
+            });
+            return match edit {
+                Ok(cmd) => self.run_logged(&cmd),
+                Err(e) => Outcome::Failed {
+                    message: crate::shell::tools::layout_edit_words(&e),
+                },
+            };
+        }
+        let copies = valve_copies(session, fill.module, choice.copy());
         self.run_logged(&SetPositions {
             terminal: Id::from_uuid(fill.terminal),
             rows: vec![PositionRow {
@@ -230,8 +267,8 @@ impl Area<State> {
                 position: fill.position,
                 holds: OccupancyParam::Valve {
                     state: ValveStateParam::Used,
-                    part: Some(Id::from_uuid(part)),
-                    part_variant: None,
+                    part: Some(Id::from_uuid(choice.copy())),
+                    part_variant: choice.variant().and_then(|v| v.parse().ok()),
                 },
             }],
             copies,

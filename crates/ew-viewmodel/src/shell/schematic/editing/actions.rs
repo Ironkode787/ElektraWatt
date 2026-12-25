@@ -12,8 +12,9 @@ use crate::shell::whole::Area;
 use crate::shell::{Outcome, failed, string_param};
 use crate::strings;
 use crate::tools::{
-    CanvasEvent, EntityKind, Ghost, Picker, PickerMode, PickerRow, PlaceTool, SelectTool, SelectionChange,
-    ToolKey, ToolOutput, entity_kind, pt2, selection_kinds, tool_named, transform,
+    BlackBoxTool, CanvasEvent, EntityKind, Ghost, PartChoice, Picker, PickerMode, PickerRow, PlaceTool,
+    PortsOf, SelectTool, SelectionChange, ToolKey, ToolOutput, entity_kind, pt2, selection_kinds, tool_named,
+    transform,
 };
 use ew_api::commands::{BusSymbolAt, PlaceBusSymbols};
 use ew_api::commands::{Command as _, SetValveOccupancy, SwapTerminalSides};
@@ -111,15 +112,8 @@ impl Area<State> {
         };
         self.palette = None;
         self.tools.junction_editor = None;
-        let slots = self.template_slots();
         let mut picker = Picker::new(mode, &folio, cat);
-        for (p, part) in picker.catalogue.parts.iter().enumerate() {
-            for (k, f) in part.functions.iter().enumerate() {
-                if let Some((_, tag, _)) = slots.get(&(part.copy, f.index)) {
-                    picker.joins.insert((p, k), tag.clone());
-                }
-            }
-        }
+        picker.free = self.template_slots();
         self.tools.picker = Some(picker);
         Outcome::Done
     }
@@ -288,9 +282,15 @@ impl Area<State> {
             };
         }
         let (mode, cat, pending) = (picker.mode, Arc::clone(&picker.catalogue), picker.pending.clone());
+        // The part the choice places, with the variant its Variant row chose: read here, once.
+        let part = picker.part.or(picker.current_part());
+        let choice = part.and_then(|p| picker.choice(p));
         // A valve terminal's position being filled: the valve chosen goes in that cell.
-        if let (Some(fill), PickerRow::Part(pi) | PickerRow::PartFn(pi, _)) = (picker.cell, row) {
-            return self.fill_cell(fill, cat.parts[pi].copy);
+        if let (Some(fill), PickerRow::Part(_) | PickerRow::PartFn(..), Some(choice)) =
+            (picker.cell, row, &choice)
+        {
+            let choice = choice.clone();
+            return self.fill_cell(fill, &choice);
         }
         // Its Blanking plate: the position blanked, as the cell's menu does.
         if let (Some(fill), PickerRow::Blank) = (picker.cell, row) {
@@ -300,8 +300,8 @@ impl Area<State> {
             return self.dispatch("command.run", &params);
         }
         // A part without a function template asks for its symbol, then places with it.
-        if let (PickerRow::Symbol(i), Some(pi)) = (row, picker.part) {
-            return self.arm(cat, Pick::PartSymbol(pi, i), p);
+        if let (PickerRow::Symbol(i), Some(choice)) = (row, &choice) {
+            return self.arm(cat, Pick::PartSymbol(choice.clone(), i), p);
         }
         match (mode, row) {
             (PickerMode::Exchange, PickerRow::Symbol(i)) => self.arm_exchange(cat, i),
@@ -322,8 +322,8 @@ impl Area<State> {
                 }
             }
             // A part with a function template places its main function, as its first function row did.
-            (_, PickerRow::Part(pi)) => match self.tools.picker.as_ref().and_then(|p| p.part_main(pi)) {
-                Some(k) => self.arm(cat, Pick::PartFn(pi, k), p),
+            (_, PickerRow::Part(pi)) => match picker.part_main(pi).zip(choice) {
+                Some((k, choice)) => self.arm(cat, Pick::PartFn(choice, k), p),
                 None => {
                     if let Some(picker) = &mut self.tools.picker {
                         picker.choose_part(pi);
@@ -332,7 +332,10 @@ impl Area<State> {
                 }
             },
             (_, PickerRow::Symbol(i)) => self.arm(cat, Pick::Symbol(i), p),
-            (_, PickerRow::PartFn(a, b)) => self.arm(cat, Pick::PartFn(a, b), p),
+            (_, PickerRow::PartFn(_, k)) => match choice {
+                Some(choice) => self.arm(cat, Pick::PartFn(choice, k), p),
+                None => Outcome::refused(key!("reason-no-picker-row")),
+            },
             // The strip chooser: the pending terminal placement with the chosen strip.
             (_, PickerRow::Strip(i)) => {
                 let Some(pending) = pending else {
@@ -355,19 +358,15 @@ impl Area<State> {
                     params.insert("strip".into(), Value::from(cat.strips[i].id.to_string()));
                 }
                 // A part-first terminal picks its part again (G-PP finding 2).
-                let pick = pending
-                    .part
-                    .as_ref()
-                    .and_then(|(copy, template)| {
-                        let pi = cat.parts.iter().position(|r| r.copy.to_string() == *copy)?;
-                        let fi = cat.parts[pi]
-                            .functions
-                            .iter()
-                            .position(|f| f.index == *template)?;
-                        Some(Pick::PartFn(pi, fi))
-                    })
-                    .unwrap_or(Pick::Symbol(symbol));
-                self.arm(cat, pick, &params)
+                let pick = match pending.part {
+                    Some((choice, Some(entry))) => Pick::entry(&cat, choice, entry),
+                    Some((choice, None)) => Some(Pick::PartSymbol(choice, symbol)),
+                    None => Some(Pick::Symbol(symbol)),
+                };
+                match pick {
+                    Some(pick) => self.arm(cat, pick, &params),
+                    None => Outcome::refused(key!("reason-unknown-symbol")),
+                }
             }
             // Only a position being filled lists it (above).
             (_, PickerRow::Blank) => Outcome::refused(key!("reason-no-picker-row")),
@@ -435,9 +434,11 @@ impl Area<State> {
             let Some(shape) = shape.filter(|_| interfaces.iter().any(|i| i.label == *port)) else {
                 return Outcome::refused(key!("reason-port-drawn"));
             };
-            let tag = project.session.device_tag(id).unwrap_or_default();
-            let target = json!({"device": {"device": id.to_string()}});
-            return self.arm_ports(&cat, target, tag, &interfaces, shape, None);
+            let of = PortsOf::Device {
+                device: id.to_string(),
+                tag: project.session.device_tag(id).unwrap_or_default(),
+            };
+            return self.arm_ports(&cat, of, &interfaces, shape);
         }
         // A device by its printed tag (or its ID) joins it.
         if let Some(device) = device {
@@ -471,29 +472,27 @@ impl Area<State> {
             }
             (Ok(Some(part)), _) => {
                 let template = p.get("template").and_then(Value::as_u64).unwrap_or(0);
-                let Some(pi) = cat
+                let Some(row) = cat
                     .parts
                     .iter()
-                    .position(|r| r.part_number == part || r.copy.to_string() == part)
+                    .find(|r| r.part_number == part || r.copy.to_string() == part)
                 else {
                     return unknown;
                 };
+                let choice = PartChoice::of(row);
                 // A part without a function template is placed with the symbol named beside it.
-                if cat.parts[pi].functions.is_empty() {
+                if row.functions.is_empty() {
                     let i = match named(symbol.as_deref()) {
                         Ok(i) => i,
                         Err(e) => return e,
                     };
-                    Pick::PartSymbol(pi, i)
+                    Pick::PartSymbol(choice, i)
                 } else {
-                    let Some(fi) = cat.parts[pi]
-                        .functions
-                        .iter()
-                        .position(|f| u64::from(f.index) == template)
-                    else {
+                    let entry = u16::try_from(template).ok();
+                    let Some(pick) = entry.and_then(|entry| Pick::entry(&cat, choice, entry)) else {
                         return unknown;
                     };
-                    Pick::PartFn(pi, fi)
+                    pick
                 }
             }
             (_, Ok(Some(function))) => {
@@ -601,51 +600,49 @@ impl Area<State> {
 
     /// Shift+V with Place: the next catalogue symbol (key order, wrapping) that draws the same function
     /// definition and the page allows; an embedded one only (a starter symbol is chosen through the picker).
-    /// `place.variant {variant}` (the Variant option of a part placement, doc 07 §5): the variant, by its key, name or
-    /// number (empty: the part's own), that the armed Place tool's next placements take, or that the browser's current
-    /// row arms it with. Refused in words for a part without variants and a text that names none of its variants.
+    /// `place.variant {variant}` (doc 07 §5.11.1): the variant, by its key, name or number (empty: the part's own
+    /// numbers), of the browser's current row's part while the browser is open, else of the part the armed tool places
+    /// (a symbol, a box or a bus symbol). Refused in words for a part without variants and a text that names none of
+    /// its variants.
     pub(crate) fn act_place_variant(&mut self, p: &Map<String, Value>) -> Outcome {
         let text = match string_param(p, "variant") {
             Ok(v) => v.unwrap_or_default().trim().to_owned(),
             Err(e) => return e,
         };
-        if let Some(picker) = &mut self.tools.picker {
-            let part = picker.current_part();
-            let Some(part) = part.and_then(|i| picker.catalogue.parts.get(i)) else {
-                return Outcome::refused(key!("reason-place-no-variants"));
-            };
-            if part.variants.is_empty() {
-                return Outcome::refused(key!("reason-place-no-variants"));
-            }
-            if text.is_empty() {
-                picker.variant = None;
-                return Outcome::Done;
-            }
-            return match part
-                .variants
-                .iter()
-                .find(|v| v.0 == text || v.1 == text || v.2 == text)
-            {
-                Some(v) => {
-                    picker.variant = Some(v.0.clone());
-                    Outcome::Done
-                }
-                None => failed(key!("error-place-variant"), &[&text]),
-            };
-        }
-        let set = self
-            .with_tool(|t, _| {
-                t.as_any_mut()
-                    .and_then(|a| a.downcast_mut::<PlaceTool>())
-                    .map(|p| p.set_part_variant(&text))
-            })
-            .flatten();
+        let in_browser = self.tools.picker.is_some();
+        let set = match &mut self.tools.picker {
+            Some(picker) => picker.choose_variant(&text),
+            None => self.tools.tool.as_any_mut().and_then(|tool| {
+                let choice = if tool.is::<PlaceTool>() {
+                    tool.downcast_mut::<PlaceTool>()?.choice_mut()?
+                } else {
+                    tool.downcast_mut::<BlackBoxTool>()?.choice_mut()?
+                };
+                choice.has_variants().then(|| choice.choose(&text))
+            }),
+        };
         match set {
-            Some(true) => Outcome::Done,
-            Some(false) if text.is_empty() => Outcome::refused(key!("reason-place-no-variants")),
-            Some(false) => failed(key!("error-place-variant"), &[&text]),
-            None => Outcome::refused(key!("reason-place-no-variants")),
+            Some(Ok(())) => {}
+            Some(Err(message)) => return Outcome::Failed { message },
+            None => return Outcome::refused(key!("reason-place-no-variants")),
         }
+        if !in_browser {
+            self.rejoin_template_slot();
+            // The label names the variant now, not at the pointer's next move.
+            let relabelled = self.with_tool(|t, cx| {
+                let tool = t.as_any_mut()?;
+                if tool.is::<PlaceTool>() {
+                    tool.downcast_mut::<PlaceTool>()?.relabel(cx)
+                } else {
+                    tool.downcast_mut::<BlackBoxTool>()?.relabel(cx)
+                }
+            });
+            if let Some(Some(ToolOutput::Transient(o))) = relabelled {
+                self.tools.overlay = o;
+            }
+            self.tools.preview = None;
+        }
+        Outcome::Done
     }
 
     fn next_rep_type(&mut self) -> Outcome {

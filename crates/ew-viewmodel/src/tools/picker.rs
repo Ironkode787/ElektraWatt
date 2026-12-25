@@ -41,7 +41,8 @@ use crate::strings::Key;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use ew_api::output::{CatalogueSymbol, PlaceCatalogue, PlacedBy, SymbolShape};
+use ew_api::output::{CataloguePart, CatalogueSymbol, PlaceCatalogue, PlacedBy, SymbolShape, Uuid};
+use serde_json::{Map, Value};
 
 /// A symbol's plain name, as the picker shows it: the key's last segment without its grid
 /// variant (`ew.iec.mcb-1p@qet10` → `mcb-1p`).
@@ -49,6 +50,122 @@ pub fn symbol_name(key: &str) -> &str {
     let base = key.split('@').next().unwrap_or(key);
     base.rsplit('.').next().unwrap_or(base)
 }
+
+/// What a person chose to place: a part and its variant, else the part's own numbers (doc 07 §5.11.1). Made where the
+/// choice is made and carried unchanged into the command.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct PartChoice {
+    copy: Uuid,
+    number: String,
+    /// The part's variants: (key, name, number).
+    variants: Vec<(String, String, String)>,
+    /// The one chosen, an index into the variants.
+    chosen: Option<usize>,
+}
+
+impl PartChoice {
+    /// The part with its own numbers.
+    pub fn of(part: &CataloguePart) -> PartChoice {
+        PartChoice {
+            copy: part.copy,
+            number: part.part_number.clone(),
+            variants: part.variants.clone(),
+            chosen: None,
+        }
+    }
+
+    /// Chooses the variant `variant` names by its key, name or number; an empty text is the part's own numbers.
+    ///
+    /// # Errors
+    ///
+    /// The sentence for a text that names none of its variants.
+    pub fn choose(&mut self, variant: &str) -> Result<(), String> {
+        self.chosen = if variant.is_empty() {
+            None
+        } else {
+            let named = |v: &(String, String, String)| v.0 == variant || v.1 == variant || v.2 == variant;
+            let Some(at) = self.variants.iter().position(named) else {
+                return Err(crate::strings::format(key!("error-place-variant"), &[variant]));
+            };
+            Some(at)
+        };
+        Ok(())
+    }
+
+    /// Whether the part has variants to choose from.
+    pub fn has_variants(&self) -> bool {
+        !self.variants.is_empty()
+    }
+
+    fn chosen(&self) -> Option<&(String, String, String)> {
+        self.variants.get(self.chosen?)
+    }
+
+    /// The part copy.
+    pub fn copy(&self) -> Uuid {
+        self.copy
+    }
+
+    /// The part's own number.
+    pub fn number(&self) -> &str {
+        &self.number
+    }
+
+    /// The key of the variant chosen.
+    pub fn variant(&self) -> Option<&str> {
+        self.chosen().map(|v| v.0.as_str())
+    }
+
+    /// The object `members` of a command's target with the `part`, and its `part_variant` where one is chosen.
+    pub fn target(&self, members: Value) -> Value {
+        let mut out = Map::new();
+        out.insert("part".to_owned(), Value::String(self.copy.to_string()));
+        if let Value::Object(members) = members {
+            out.extend(members);
+        }
+        if let Some(key) = self.variant() {
+            out.insert("part_variant".to_owned(), Value::String(key.to_owned()));
+        }
+        Value::Object(out)
+    }
+
+    /// The label `what` of a tool with the variant's name behind it ("… · Blue") where one is chosen.
+    pub fn label(&self, what: String) -> String {
+        match self.chosen() {
+            Some((_, name, _)) => crate::strings::format(key!("place-target-variant"), &[&what, name]),
+            None => what,
+        }
+    }
+
+    /// The label of a new device of the part ("new device CPU-OWN · 24 V").
+    pub fn new_device(&self) -> String {
+        self.label(crate::strings::format(key!("place-target-part"), &[&self.number]))
+    }
+
+    /// The first of the free functions `free` that a placement of this choice fills: with a variant chosen one of a
+    /// device of that variant, with the part's own numbers any.
+    pub fn fills<'a>(&self, free: &'a [FreeFunction]) -> Option<&'a FreeFunction> {
+        free.iter()
+            .find(|f| self.variant().is_none_or(|v| f.variant.as_deref() == Some(v)))
+    }
+}
+
+/// An unplaced template function of a device, which a placement of that function of the device's part fills.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct FreeFunction {
+    /// The device's ID text.
+    pub device: String,
+    /// Its tag as printed.
+    pub tag: String,
+    /// The function's ID text.
+    pub function: String,
+    /// The variant (key) of the part the device has.
+    pub variant: Option<String>,
+}
+
+/// The unplaced template functions of the project's devices by (part copy, template entry), in natural order of the
+/// device's tag.
+pub type FreeFunctions = BTreeMap<(Uuid, u16), Vec<FreeFunction>>;
 
 /// What the picker was opened for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -285,17 +402,17 @@ pub struct PendingTerminal {
     pub symbol: String,
     /// The parameters of the choice (an explicit `designation` wins over the strip's next one).
     pub params: serde_json::Map<String, serde_json::Value>,
-    /// The part copy and template entry of a part-first terminal (G-PP finding 2): the chosen strip's terminal
-    /// carries the part.
-    pub part: Option<(String, u16)>,
+    /// The part of a part-first terminal, which the chosen strip's terminal carries, and the template entry it draws;
+    /// without an entry the terminal symbol was chosen for the part.
+    pub part: Option<(PartChoice, Option<u16>)>,
 }
 
 /// The picker's state.
 #[derive(Clone, Debug)]
 pub struct Picker {
-    /// The variant (key) the detail's Variant choice picked for the current row's part, which the Place tool it arms
-    /// takes (`place.variant`); `None`: the part's own.
-    pub variant: Option<String>,
+    /// The part the detail's Variant row was last used on (`place.variant`), with the variant chosen there; read by
+    /// [`Picker::choice`].
+    choice: Option<PartChoice>,
     /// Why it was opened.
     pub mode: PickerMode,
     /// The filter text.
@@ -327,9 +444,9 @@ pub struct Picker {
     pub preview: Option<Arc<SymbolShape>>,
     /// The card of the current row's part (F22); the host sets it after each change, `None` for a symbol row.
     pub card: Option<Arc<crate::part_card::PartCardView>>,
-    /// The tag of the device each function of a part fills, by (part, function) indices into the catalogue: a device
-    /// of the part that has the function unplaced (the host's `template_slots`, set when the browser opens).
-    pub joins: BTreeMap<(usize, usize), String>,
+    /// The free functions of the project's devices (the host's `template_slots`, set when the browser opens), which
+    /// [`Picker::joins`] reads.
+    pub free: FreeFunctions,
     /// The position of a valve terminal this device browser fills (Fill position n…, Replace…): the parts are
     /// narrowed to valves for a terminal, and the one chosen is placed in that cell.
     pub cell: Option<CellFill>,
@@ -350,7 +467,7 @@ impl Picker {
     /// A picker over `catalogue` in `mode`, the filter empty, the first row current.
     pub fn new(mode: PickerMode, folio: &str, catalogue: Arc<PlaceCatalogue>) -> Picker {
         let mut p = Picker {
-            variant: None,
+            choice: None,
             mode,
             filter: String::new(),
             row: 0,
@@ -365,7 +482,7 @@ impl Picker {
             open: BTreeSet::new(),
             preview: None,
             card: None,
-            joins: BTreeMap::new(),
+            free: BTreeMap::new(),
             cell: None,
         };
         p.refilter();
@@ -377,6 +494,34 @@ impl Picker {
         let mut p = Picker::new(PickerMode::Strip, folio, catalogue);
         p.pending = Some(pending);
         p
+    }
+
+    /// The choice of part `p`: with the variant its Variant row chose, else with its own numbers.
+    pub fn choice(&self, p: usize) -> Option<PartChoice> {
+        let part = self.catalogue.parts.get(p)?;
+        let held = self.choice.as_ref().filter(|c| c.copy == part.copy);
+        Some(held.cloned().unwrap_or_else(|| PartChoice::of(part)))
+    }
+
+    /// Chooses the variant `variant` of the current row's part ([`PartChoice::choose`]); `None` on a row of no part
+    /// and for a part without variants.
+    pub fn choose_variant(&mut self, variant: &str) -> Option<Result<(), String>> {
+        let mut choice = self
+            .choice(self.current_part()?)
+            .filter(PartChoice::has_variants)?;
+        let chosen = choice.choose(variant);
+        if chosen.is_ok() {
+            self.choice = Some(choice);
+        }
+        Some(chosen)
+    }
+
+    /// The tag of the device that function `k` of part `p` fills: one that has the function unplaced, of the variant
+    /// chosen.
+    pub fn joins(&self, p: usize, k: usize) -> Option<&str> {
+        let part = self.catalogue.parts.get(p)?;
+        let free = self.free.get(&(part.copy, part.functions.get(k)?.index))?;
+        self.choice(p)?.fills(free).map(|f| f.tag.as_str())
     }
 
     /// The functions of part `p` the mode lists, as indices into its template: every one, or in
@@ -916,7 +1061,7 @@ impl Picker {
                     f.fndef_key,
                     if f.main { " main" } else { "" }
                 );
-                if let Some(tag) = self.joins.get(&(p, k)) {
+                if let Some(tag) = self.joins(p, k) {
                     line.push_str(&format!(" joins \"{tag}\""));
                 }
                 line

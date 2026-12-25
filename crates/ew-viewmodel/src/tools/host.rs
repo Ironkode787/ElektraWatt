@@ -13,7 +13,7 @@ use ew_api::{CmdError, DerivedDiff, Preview};
 use ew_dl::EntityRef;
 use serde_json::Value;
 
-use super::{Chooser, IpMemory, JunctionEditor, Overlay, Picker, SelectTool, Selection, Tool};
+use super::{Chooser, IpMemory, JunctionEditor, Overlay, PartChoice, Picker, SelectTool, Selection, Tool};
 use crate::canvas::CanvasModel;
 
 /// The pane of the link hover preview, in logical points.
@@ -228,10 +228,10 @@ pub(crate) struct ToolHost {
     pub ip_memory: IpMemory,
     /// `tool.black_box` is choosing: a row that is no black box is refused. The picker's, before the tool exists.
     pub black_box_pick: bool,
-    /// The station part the device browser was placing when Put a station on this page asked first: its copy, the
+    /// The station part the device browser was placing when Put a station on this page asked first: the choice, the
     /// letter given and the part's template entry it placed; "A new station" places it. The open form Put a station on
     /// this page holds it, no tool.
-    pub put_station_part: Option<(ew_api::output::Uuid, Option<String>, u16)>,
+    pub put_station_part: Option<(PartChoice, Option<String>, u16)>,
     /// The last commit drew the bus interfaces of a device the project had already (a station put on a bus page): its
     /// rack does not open as for a station placed new (it opened unasked).
     pub drew_existing: bool,

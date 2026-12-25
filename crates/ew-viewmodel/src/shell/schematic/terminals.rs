@@ -21,7 +21,7 @@ use crate::key;
 use crate::shell::whole::Area;
 use crate::shell::{Outcome, failed, flag, string_param};
 use crate::strings;
-use crate::tools::{CanvasEvent, Picker, PickerMode, PickerRow, PlaceTarget, PlaceTool};
+use crate::tools::{CanvasEvent, PartChoice, Picker, PickerMode, PickerRow, PlaceTarget, PlaceTool};
 use ew_api::AnyCommand;
 
 /// The names of a terminal's designation in `place.pick` and `picker.choose`: `terminal_designation`, and
@@ -582,8 +582,8 @@ impl Area<State> {
         }
         self.tools.picker = None;
         // Every terminal of the row carries the part, in the step that places it.
-        let pick = match part.and_then(|copy| cat.parts.iter().position(|r| r.copy == copy)) {
-            Some(pi) => Pick::PartSymbol(pi, symbol),
+        let pick = match part.and_then(|copy| cat.parts.iter().find(|r| r.copy == copy)) {
+            Some(part) => Pick::PartSymbol(PartChoice::of(part), symbol),
             None => Pick::Symbol(symbol),
         };
         let out = self.arm(cat, pick, &params);

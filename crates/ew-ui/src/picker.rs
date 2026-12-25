@@ -482,8 +482,7 @@ fn row_texts(picker: &Picker, row: PickerRow) -> RowTexts {
             number: String::new(),
             rating: String::new(),
             library: picker
-                .joins
-                .get(&(p, k))
+                .joins(p, k)
                 .map(|tag| strings::format(key!("place-target-join"), &[tag]))
                 .unwrap_or_default(),
         },
@@ -851,10 +850,9 @@ fn detail(ui: &mut Ui, t: &Tokens, picker: &Picker, events: &mut Vec<Event>) {
     if let Some(part) = picker.current_part().and_then(|p| picker.catalogue.parts.get(p)) {
         if !part.variants.is_empty() {
             let own = part.part_number.clone();
-            let chosen = picker
-                .variant
-                .as_ref()
-                .and_then(|k| part.variants.iter().find(|v| &v.0 == k));
+            let choice = picker.current_part().and_then(|p| picker.choice(p));
+            let chosen = (choice.as_ref().and_then(|c| c.variant()))
+                .and_then(|k| part.variants.iter().find(|v| v.0 == k));
             let words = |v: Option<&(String, String, String)>| match v {
                 Some((_, name, number)) => format!("{name} \u{b7} {number}"),
                 None => own.clone(),

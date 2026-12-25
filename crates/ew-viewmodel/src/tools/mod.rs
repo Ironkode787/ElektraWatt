@@ -86,7 +86,7 @@ pub mod text;
 pub mod transform;
 pub mod wire;
 
-pub use black_box::{BlackBoxTool, BoxTarget, PositionsCard};
+pub use black_box::{BlackBoxTool, BoxTarget, PortsOf, PositionsCard};
 pub use chooser::{Chooser, ChooserRow, ChooserValue};
 pub use duct_draw::DuctDrawTool;
 pub use exchange::ExchangeTool;
@@ -102,8 +102,8 @@ pub use paste::PasteTool;
 pub(crate) use paste::counts_words;
 pub(crate) use picker::grid_words;
 pub use picker::{
-    CellFill, Node, PendingTerminal, Picker, PickerMode, PickerRow, Trade, category_words,
-    function_categories, symbol_name, trade_of,
+    CellFill, FreeFunction, FreeFunctions, Node, PartChoice, PendingTerminal, Picker, PickerMode, PickerRow,
+    Trade, category_words, function_categories, symbol_name, trade_of,
 };
 pub(crate) use picker::{filter_tokens, part_texts, tokens_hit};
 pub use place::{PlaceTarget, PlaceTool, inside_polygon, next_designation};

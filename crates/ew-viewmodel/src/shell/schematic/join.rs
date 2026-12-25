@@ -17,15 +17,14 @@
 //! **After placing (D3).** J (and Join device… in the page's right-click menu) with the Select tool and one placed
 //! symbol selected opens the chooser of the devices it can join, its own left out; Enter is `rep.join_device`.
 //! **From a part.** A part's function that a device of the part has unplaced arms the join of that device
-//! (`template_slots`); "New device" is the part's new device, which also comes back once the device has
-//! no more of that function.
+//! (`template_slots`; with a variant chosen, a device of that variant); "New device" is the part's new device, which
+//! also comes back once the device has no more of that function.
 //!
 //! **The text interface.** `place.pick device=<tag>` arms the join; `function=<tag>:<slot>` or
 //! `function=<tag>` arms `existing_function` (a tag with one unplaced function of the armed FnDef resolves to it,
 //! several are refused with their slots listed). A tag is read by the reference grammar (`Session::resolve_reference`: a
 //! bare tag, `tag:`, `id:`); a UUID still works.
 
-use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ew_api::commands::JoinDevice;
@@ -39,7 +38,10 @@ use crate::key;
 use crate::shell::whole::Area;
 use crate::shell::{Outcome, failed};
 use crate::strings;
-use crate::tools::{Chooser, ChooserRow, ChooserValue, PlaceTarget, PlaceTool, ToolOutput};
+use crate::tools::{
+    Chooser, ChooserRow, ChooserValue, FreeFunction, FreeFunctions, PartChoice, PlaceTarget, PlaceTool,
+    ToolOutput,
+};
 
 /// What `place.pick` arms for a join.
 pub(in crate::shell::schematic) struct JoinPick {
@@ -543,19 +545,17 @@ impl Area<State> {
         Outcome::Done
     }
 
-    /// The unplaced template functions of the project's devices, by (part copy, template entry): the device a
-    /// placement of that entry of that part fills, as its ID text, its tag and that function's ID text; of several
-    /// devices the first in natural tag order. A contact of -102K1's part picked in the device browser fills -102K1's
-    /// free contact instead of making a second relay.
-    pub(super) fn template_slots(&self) -> BTreeMap<(Uuid, u16), (String, String, String)> {
-        let mut out = BTreeMap::new();
+    /// The unplaced template functions of the project's devices, by (part copy, template entry), in natural tag order:
+    /// a placement of that entry of that part fills the first its choice takes ([`PartChoice::fills`]). A contact of
+    /// -102K1's part picked in the device browser fills -102K1's free contact instead of making a second relay.
+    pub(super) fn template_slots(&self) -> FreeFunctions {
+        let mut out = FreeFunctions::new();
         let Some(project) = &self.project else {
             return out;
         };
         let session = &project.session;
         let q = session.query();
         let idx = q.idx();
-        let mut found: Vec<((Uuid, u16), String, String, String)> = Vec::new();
         for (id, f) in q.functions().iter() {
             let (Some(device), Some(entry)) = (f.device, f.template_entry) else {
                 continue;
@@ -580,17 +580,19 @@ impl Area<State> {
             {
                 continue;
             }
-            let tag = session.device_tag(device).unwrap_or_default();
-            found.push((
-                (part.part.copy.as_uuid(), entry),
-                tag,
-                device.to_string(),
-                function.to_string(),
-            ));
+            out.entry((part.part.copy.as_uuid(), entry))
+                .or_default()
+                .push(FreeFunction {
+                    device: device.to_string(),
+                    tag: session.device_tag(device).unwrap_or_default(),
+                    function: function.to_string(),
+                    variant: part.part.variant.as_ref().map(ToString::to_string),
+                });
         }
-        found.sort_by(|a, b| crate::shell::natural::natural_cmp(&a.1, &b.1).then_with(|| a.2.cmp(&b.2)));
-        for (key, tag, device, function) in found {
-            out.entry(key).or_insert((device, tag, function));
+        for free in out.values_mut() {
+            free.sort_by(|a, b| {
+                crate::shell::natural::natural_cmp(&a.tag, &b.tag).then_with(|| a.device.cmp(&b.device))
+            });
         }
         out
     }
@@ -638,11 +640,46 @@ impl Area<State> {
         }
     }
 
-    /// Arms the active Place tool, just armed for a part's template entry `template` of part copy `part`, with the
+    /// After the armed Place tool got another variant (`place.variant`): a part's entry fills a free function of a
+    /// device of the variant now chosen, else makes a new device, as if it was armed with that variant. A device the
+    /// person chose to add the part to (J) stays.
+    pub(super) fn rejoin_template_slot(&mut self) {
+        let Some(place) = self.place_tool() else { return };
+        let filling = matches!(place.target(), PlaceTarget::Join { slots, .. } if !slots.is_empty());
+        let target = if filling {
+            place.base()
+        } else {
+            Some(place.target())
+        };
+        let Some(PlaceTarget::Part { choice, template, .. }) = target else {
+            return;
+        };
+        let (choice, template) = (choice.clone(), *template);
+        if filling {
+            let _ = self.with_tool(|t, cx| {
+                t.as_any_mut()
+                    .and_then(|a| a.downcast_mut::<PlaceTool>())
+                    .map(|p| p.unjoin(cx))
+            });
+        }
+        self.join_template_slot(&choice, template);
+    }
+
+    /// Arms the active Place tool, just armed for the template entry `template` of the part `choice`, with the
     /// join of the device that has that entry unplaced ([`Self::template_slots`]); the part's placement stays its
     /// "New device" (J). Nothing changes when no device has it.
-    pub(super) fn join_template_slot(&mut self, part: Uuid, template: u16) {
-        let Some((device, tag, function)) = self.template_slots().remove(&(part, template)) else {
+    pub(super) fn join_template_slot(&mut self, choice: &PartChoice, template: u16) {
+        let free = self
+            .template_slots()
+            .remove(&(choice.copy(), template))
+            .unwrap_or_default();
+        let Some(FreeFunction {
+            device,
+            tag,
+            function,
+            ..
+        }) = choice.fills(&free).cloned()
+        else {
             return;
         };
         let fndef = self.place_tool().map(|p| p.shape().fndef);

@@ -48,8 +48,8 @@ use super::autoconnect::{
     GhostCp, Proposal, ProposalTarget, Proposals, is_strip_terminal, on_off_sheet_segment, proposals,
 };
 use super::{
-    Anchor, Button, CanvasEvent, Ghost, MarkerKind, Overlay, OverlayItem, PreviewInfo, Style, Token, Tool,
-    ToolCx, ToolKey, ToolOutput, orient2,
+    Anchor, Button, CanvasEvent, Ghost, MarkerKind, Overlay, OverlayItem, PartChoice, PreviewInfo, Style,
+    Token, Tool, ToolCx, ToolKey, ToolOutput, orient2,
 };
 use crate::key;
 use crate::strings;
@@ -81,14 +81,12 @@ pub enum PlaceTarget {
     },
     /// A device made from a part (part-first placement).
     Part {
-        /// The part copy.
-        part: String,
+        /// The part and its variant.
+        choice: PartChoice,
         /// The template entry the representation draws.
         template: u16,
         /// The new device's letter.
         letter: String,
-        /// The part number (the label's).
-        number: String,
     },
     /// One new terminal of a strip.
     Terminal {
@@ -98,8 +96,8 @@ pub enum PlaceTarget {
         strip_tag: String,
         /// The terminal's designation.
         designation: String,
-        /// The part copy of a part-first terminal (G-PP finding 2): the terminal carries the part.
-        part: Option<String>,
+        /// The part and its variant of a part-first terminal, which the terminal carries.
+        part: Option<PartChoice>,
     },
 }
 
@@ -157,10 +155,6 @@ pub struct PlaceTool {
     spacing: u32,
     /// Whether a commit was made and the host has not taken the rest of its row ([`Self::take_row_rest`]).
     row_due: bool,
-    /// The Variant option (key, name) of a part placement; `None`: the part's own.
-    part_variant: Option<(String, String)>,
-    /// The variants of the placed part, (key, name, number); empty for a part without them.
-    part_variants: Vec<(String, String, String)>,
 }
 
 /// Whether `p` lies inside the polygon (even-odd rule, the boundary inside), exactly in `i128`.
@@ -254,53 +248,20 @@ impl PlaceTool {
             spacing: 2,
             row_due: false,
             names: Vec::new(),
-            part_variant: None,
-            part_variants: Vec::new(),
         }
     }
 
-    /// The variants of the part the placement takes ((key, name, number), the place catalogue's) and the one chosen
-    /// in the browser: the Variant option, kept across placements until it is changed (doc 07 §5).
-    pub fn with_part_variants(
-        mut self,
-        variants: Vec<(String, String, String)>,
-        chosen: Option<String>,
-    ) -> PlaceTool {
-        self.part_variant = chosen.and_then(|k| {
-            variants
-                .iter()
-                .find(|v| v.0 == k)
-                .map(|v| (v.0.clone(), v.1.clone()))
-        });
-        self.part_variants = variants;
-        self
-    }
-
-    /// The Variant option: the key and the name of the part's variant the next placement takes.
-    pub fn part_variant(&self) -> Option<&(String, String)> {
-        self.part_variant.as_ref()
-    }
-
-    /// Sets the Variant option (`place.variant`) by a variant's key, name or number; an empty text is the part's own.
-    /// `false` for a placement of a part without variants or a text that names none of them.
-    pub fn set_part_variant(&mut self, text: &str) -> bool {
-        if self.part_variants.is_empty() {
-            return false;
-        }
-        if text.is_empty() {
-            self.part_variant = None;
-            return true;
-        }
-        match self
-            .part_variants
-            .iter()
-            .find(|v| v.0 == text || v.1 == text || v.2 == text)
-        {
-            Some(v) => {
-                self.part_variant = Some((v.0.clone(), v.1.clone()));
-                true
-            }
-            None => false,
+    /// The part and its variant that the next placements take, behind a join too; `None` for a placement without a
+    /// part.
+    pub fn choice_mut(&mut self) -> Option<&mut PartChoice> {
+        let target = match self.target {
+            PlaceTarget::Join { .. } => self.base.as_mut()?,
+            _ => &mut self.target,
+        };
+        match target {
+            PlaceTarget::Part { choice, .. } => Some(choice),
+            PlaceTarget::Terminal { part, .. } => part.as_mut(),
+            _ => None,
         }
     }
 
@@ -501,22 +462,6 @@ impl PlaceTool {
     /// The target the command sends at the insertion point `pos` (page nm): a `new_device` target inside a black
     /// box joins the box's device.
     fn effective_target(&self, cx: &ToolCx<'_>, pos: (i64, i64)) -> (Value, &'static str, String) {
-        let (mut target, word, mut label) = self.target_of(cx, pos);
-        if let Some((key, words)) = &self.part_variant {
-            for inner in ["from_part", "new_terminal"] {
-                if let Some(o) = target.get_mut(inner).and_then(Value::as_object_mut)
-                    && o.contains_key("part")
-                {
-                    o.insert("part_variant".to_owned(), Value::String(key.clone()));
-                    label = strings::format(key!("place-target-variant"), &[&label, words]);
-                }
-            }
-        }
-        (target, word, label)
-    }
-
-    /// [`Self::effective_target`] without the Variant option.
-    fn target_of(&self, cx: &ToolCx<'_>, pos: (i64, i64)) -> (Value, &'static str, String) {
         match &self.target {
             PlaceTarget::NewDevice { letter } => {
                 let mut best: Option<(i128, EntityRef, &ew_api::output::TableRep)> = None;
@@ -568,62 +513,69 @@ impl PlaceTool {
             ),
             // A slot is filled before a new auxiliary function is made; a part's entry adds its part to the device
             // (doc 06 §3.3), never a bare function.
-            PlaceTarget::Join { device, tag, slots } => (
-                match (slots.first(), &self.base) {
-                    (Some(function), _) => json!({"existing_function": {"function": function}}),
+            PlaceTarget::Join { device, tag, slots } => {
+                let label = strings::format(key!("place-target-join"), &[tag]);
+                let (target, label) = match (slots.first(), &self.base) {
+                    (Some(function), _) => (json!({"existing_function": {"function": function}}), label),
                     (
                         None,
                         Some(PlaceTarget::Part {
-                            part,
+                            choice,
                             template,
                             letter,
-                            ..
                         }),
                     ) => {
-                        json!({"from_part": {"part": part, "template": template, "letter": letter, "device": device}})
+                        let members = json!({"template": template, "letter": letter, "device": device});
+                        (json!({"from_part": choice.target(members)}), choice.label(label))
                     }
-                    (None, _) => json!({"join_device": {"device": device, "role": "aux"}}),
-                },
-                "join",
-                strings::format(key!("place-target-join"), &[tag]),
-            ),
+                    (None, _) => (json!({"join_device": {"device": device, "role": "aux"}}), label),
+                };
+                (target, "join", label)
+            }
             PlaceTarget::Part {
-                part,
+                choice,
                 template,
                 letter,
-                number,
             } => (
-                json!({"from_part": {"part": part, "template": template, "letter": letter}}),
+                json!({"from_part": choice.target(json!({"template": template, "letter": letter}))}),
                 "part",
-                strings::format(key!("place-target-part"), &[number]),
+                choice.new_device(),
             ),
             PlaceTarget::Terminal {
                 strip,
                 strip_tag,
                 designation,
                 part,
-            } => (
-                match part {
-                    Some(part) => {
-                        json!({"new_terminal": {"strip": strip, "designation": designation, "part": part}})
-                    }
-                    None => json!({"new_terminal": {"strip": strip, "designation": designation}}),
-                },
-                "terminal",
-                strings::format(
-                    key!("place-target-terminal"),
-                    // A strip without a tag yet in words; the terminal
-                    // first, then the strip it goes on.
-                    &[
-                        &if strip_tag.contains('?') {
-                            strings::text(key!("place-target-new-strip")).to_owned()
-                        } else {
-                            strip_tag.clone()
-                        },
-                        &self.designation_label(designation),
-                    ],
-                ),
-            ),
+            } => {
+                let members = json!({"strip": strip, "designation": designation});
+                // A strip without a tag yet in words.
+                let on = if strip_tag.contains('?') {
+                    strings::text(key!("place-target-new-strip"))
+                } else {
+                    strip_tag
+                };
+                (
+                    json!({"new_terminal": match part {
+                        Some(part) => part.target(members),
+                        None => members,
+                    }}),
+                    "terminal",
+                    self.terminal_label(on, designation, part.as_ref()),
+                )
+            }
+        }
+    }
+
+    /// The label of a terminal `designation` on the strip `on` ("terminal 3 on -X1031 · Blue"): the terminal first,
+    /// then the strip it goes on, then the variant of its part.
+    fn terminal_label(&self, on: &str, designation: &str, part: Option<&PartChoice>) -> String {
+        let label = strings::format(
+            key!("place-target-terminal"),
+            &[on, &self.designation_label(designation)],
+        );
+        match part {
+            Some(part) => part.label(label),
+            None => label,
         }
     }
 
@@ -733,8 +685,8 @@ impl PlaceTool {
         matches!(self.target, PlaceTarget::Terminal { .. })
     }
 
-    /// The overlay at the current point again, in the language now set (View ▸ Language), the predicted tag
-    /// kept; `None` before the first point.
+    /// The overlay at the current point again, in the language now set (View ▸ Language) or with the variant now
+    /// chosen, the predicted tag kept; `None` before the first point.
     pub(crate) fn relabel(&mut self, cx: &ToolCx<'_>) -> Option<ToolOutput> {
         self.at?;
         Some(self.transient(cx))
@@ -756,6 +708,7 @@ impl PlaceTool {
         let PlaceTarget::Terminal {
             strip_tag,
             designation,
+            part,
             ..
         } = &self.target
         else {
@@ -765,12 +718,10 @@ impl PlaceTool {
             return None;
         }
         let strip = tag.rsplit_once(':').map_or(tag, |(s, _)| s);
-        Some(self.with_turn(&strings::format(
-            key!("place-target-terminal"),
-            &[
-                &strings::format(key!("place-target-strip-new"), &[strip]),
-                &self.designation_label(designation),
-            ],
+        Some(self.with_turn(&self.terminal_label(
+            &strings::format(key!("place-target-strip-new"), &[strip]),
+            designation,
+            part.as_ref(),
         )))
     }
 

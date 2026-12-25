@@ -237,6 +237,7 @@ pub struct PartChoice { /* private: the part copy, its number, its variants, the
 impl PartChoice {
     pub fn of(part: &CataloguePart) -> PartChoice;                  // the part's own numbers
     pub fn choose(&mut self, variant: &str) -> Result<(), String>;  // its key, name or number; empty: the own numbers
+    pub fn has_variants(&self) -> bool;
     pub fn copy(&self) -> Uuid;
     pub fn variant(&self) -> Option<&str>;                          // the key
     pub fn target(&self, members: Value) -> Value;                  // with `part`, and `part_variant` where one is chosen
@@ -248,23 +249,22 @@ The browser holds the `PartChoice` of the part its Variant row was last used on,
 only; any other part's is `PartChoice::of`. Place, Enter and a double click are one action (`picker.choose`), which
 takes it from there. `place.pick` and Terminal…, which ask no variant, make it with `of`. `Pick::PartFn` and
 `Pick::PartSymbol` hold the choice in place of the part's index, so nothing is armed for a part without one, and
-`target` alone writes a placement's `part`. `Picker::variant`, the Place tool's `part_variant` and `part_variants` and
-the loose part IDs in the places below go.
+`target` alone writes a placement's `part`.
 
-| Place | Today | Becomes |
-|---|---|---|
-| The browser's Variant row (`place.variant`) | keeps a key without its part: another part with the same key takes it | sets the `PartChoice` of the current row's part |
-| Arming (`arm`) | reads the key from the browser open at that moment | reads the `Pick` |
-| The strip chooser (`PendingTerminal`) | loses the variant; loses the whole part where the part has no function template | holds the choice, with the template entry or the symbol chosen |
-| The Place tool: a new device, a terminal, a part added to a device by J | keeps the variant, in two fields beside the part | the target holds the choice |
-| A free function of a device of the part (`template_slots`, "join -K1") | fills it whatever its device's variant | with a variant chosen, only a device of that variant is filled, else a new one is made; the row's "join -K1" follows the Variant row. With the own numbers, any device of the part, as its row says |
-| A box (`arm_black_box`, `BoxTarget::Part`), from Device or Black box: a card, a CPU, a valve terminal | loses it | the target holds the choice; `box.black` takes `part_variant` already |
-| The bus symbol (`arm_part_ports`, `BoxTarget::Ports`) | loses it, and `bus.place_ports` has no member for it | the target holds the choice; the command's `from_part` takes an optional `part_variant` |
-| Put a station on this page, "A new station" (`put_station_part`), on a bus page and on an electrical one | loses it; the electrical one starts again from `place.pick` | holds the choice and arms with it on both |
-| A valve terminal's position (Fill…, Replace…: `fill_cell`) | loses it, and the command has no member for it | `valve.set_positions` and `valve.set_occupancy` take an optional `part_variant` beside `part`: a valve made there, or one that takes another part, has it, absent the own numbers. A valve that has the part already changes its variant alone, as the Variant row of Properties does |
-| `place.variant` while a tool is armed | the Place tool only; a box says that its part has no variants | sets the armed tool's choice, a box's and a bus symbol's too |
+| Place | What it does with the choice |
+|---|---|
+| The browser's Variant row (`place.variant`) | sets the `PartChoice` of the current row's part |
+| Arming (`arm`) | reads the `Pick` |
+| The strip chooser (`PendingTerminal`) | holds the choice, with the template entry or the symbol chosen |
+| The Place tool: a new device, a terminal, a part added to a device by J | the target holds the choice |
+| A free function of a device of the part (`template_slots`, "join -K1") | with a variant chosen, only a device of that variant is filled, else a new one is made; the row's "join -K1" follows the Variant row, and an armed tool follows `place.variant`. With the own numbers, any device of the part, as its row says |
+| A box (`arm_black_box`, `BoxTarget::Part`), from Device or Black box: a card, a CPU, a valve terminal | the target holds the choice; `box.black` takes `part_variant` |
+| The bus symbol (`arm_part_ports`, `BoxTarget::Ports`) | the target holds the choice; `from_part` of `bus.place_ports` takes an optional `part_variant` |
+| Put a station on this page, "A new station" (`put_station_part`), on a bus page and on an electrical one | holds the choice and arms with it on both |
+| A valve terminal's position (Fill…, Replace…: `fill_cell`) | `valve.set_positions` and `valve.set_occupancy` take an optional `part_variant` beside `part`: a valve made there, or one that takes another part, has it, absent the own numbers. A valve that has the part already changes its variant alone, by the edit of the Variant row of Properties; without the member the commands leave its variant as it is |
+| `place.variant` while a tool is armed | sets the armed tool's choice, a box's and a bus symbol's too |
 
-Three ways ask no variant and place the own numbers, as they do now: Terminal…, Use it now on a new part's toast, and
+Three ways ask no variant and place the own numbers: Terminal…, Use it now on a new part's toast, and
 `place.pick` in a script (`place.variant` after it chooses). No part is dragged from the browser onto a page; what is
 dragged from a navigator is a function or a device the project has, with the variant it has.
 
@@ -276,7 +276,7 @@ dragged from a navigator is a function or a device the project has, with the var
 | The same on a bus page | its bus symbol at the pointer with the same words and the same line in the parts list |
 | The project has a station of that part this page does not draw | Put a station on this page asks. "A new station" goes on with "new device CPU-OWN · 24 V"; "Put -1A1 here" draws -1A1 with the variant it has |
 | A second click with the tool still armed | the same part and variant. After a box placed by one click the tool gives way to Select; the browser opened again starts at the own numbers |
-| A part without variants | no Variant row and no "·" in the label, as now |
+| A part without variants | no Variant row and no "·" in the label |
 
 **An older project** opens and prints as it did: nothing stored changes. A device placed without its variant keeps the
 part's own numbers, since nothing tells it from one meant so; its Variant row in Properties gives it the variant. The
