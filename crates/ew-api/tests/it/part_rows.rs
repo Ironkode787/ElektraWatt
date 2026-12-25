@@ -1199,11 +1199,25 @@ fn a_table_is_saved_whatever_order_its_rows_are_typed_in() {
             rows
         };
         let typed = shown(&d);
+        // A row added and left empty is none; the pins' rows are the pins.
+        assert_eq!(d.add_table_row(path), path != "cp_pattern", "{path}");
         let made = s
             .new_part_command(&d)
             .unwrap_or_else(|e| panic!("{path} is saved: {e:?}"));
         run(&mut s, &made.command).expect("the part is made");
         let again = s.part_draft(copy_of(&s, &number)).expect("opened again");
         assert_eq!(shown(&again), typed, "{path}");
+        // One cell typed makes it a row, refused by its number for what it lacks (a door and a port lack nothing).
+        if !matches!(
+            path,
+            "cp_pattern" | "sections.enclosure.doors" | "sections.fluid.ports"
+        ) {
+            let (member, value) = rows[0][0];
+            d.add_table_row(path);
+            s.set_draft_field(&mut d, &format!("{path}[3].{member}"), value)
+                .expect("its first cell");
+            let why = format!("{:?}", s.new_part_command(&d).expect_err("half filled in"));
+            assert!(why.contains(&format!("{path}[3].")), "{path}: {why}");
+        }
     }
 }

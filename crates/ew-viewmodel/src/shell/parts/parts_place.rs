@@ -1333,6 +1333,7 @@ impl Area<State> {
         if !open.editable() {
             return Outcome::refused(key!("reason-part-not-yours"));
         }
+        let changed = open.changed;
         let done = if table == "bus" {
             match remove {
                 None => {
@@ -1369,6 +1370,12 @@ impl Area<State> {
             );
         }
         self.sheet_changed();
+        // A row nothing is typed in yet, added or taken away again, leaves nothing to save.
+        if let (Some(session), Some(place)) = self.parts_session_mut()
+            && let Some(open) = place.sheet.as_mut()
+        {
+            open.changed = changed || !session.sheet_unchanged(&open.sheet);
+        }
         Outcome::Done
     }
 

@@ -1314,6 +1314,11 @@ impl Session {
             let mut items = Vec::with_capacity(d.rows.len());
             let mut rows = Vec::with_capacity(d.rows.len());
             for (i, texts) in d.rows.iter().enumerate() {
+                let origin = d.origin.get(i).copied().flatten();
+                // An added row nothing is typed in is no row; a pin's stands for its pin.
+                if d.key.is_none() && origin.is_none() && texts.iter().all(|x| x.trim().is_empty()) {
+                    continue;
+                }
                 // A port's row that names its port alone is not written (doc 07 §5.14.1 rule 1).
                 let named_alone = |c: usize| {
                     texts
@@ -1329,7 +1334,6 @@ impl Session {
                 {
                     continue;
                 }
-                let origin = d.origin.get(i).copied().flatten();
                 let mut item = origin
                     .and_then(|o| held.get(o).cloned())
                     .unwrap_or_else(|| Value::Object(Map::new()));

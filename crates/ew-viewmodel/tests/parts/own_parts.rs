@@ -161,6 +161,22 @@ fn a_variant_row_is_refused_by_its_place_and_saved_in_any_order() {
     let rows = &open.sheet.table("variants").expect("its variants").rows;
     let names: Vec<&str> = rows.iter().map(|r| r[1].as_str()).collect();
     assert_eq!(names, ["Light blue", "Beige", "Blue"]);
+    // A row added and taken away again, or left empty, is nothing to save: Back asks nothing.
+    let changed = |s: &ShellModel| {
+        s.parts_place()
+            .and_then(|p| p.sheet.as_ref())
+            .expect("the part")
+            .changed
+    };
+    done(&mut s, "parts.row", json!({"table": "variants"}));
+    done(&mut s, "parts.row", json!({"table": "variants", "remove": 4}));
+    assert!(!changed(&s), "added and taken away");
+    done(&mut s, "parts.row", json!({"table": "variants"}));
+    done(&mut s, "parts.row", json!({"table": "variants", "remove": 1}));
+    assert!(changed(&s), "a variant taken away");
+    done(&mut s, "parts.discard", json!({}));
+    done(&mut s, "parts.row", json!({"table": "variants"}));
+    done(&mut s, "parts.back", json!({}));
     s.shutdown();
 }
 

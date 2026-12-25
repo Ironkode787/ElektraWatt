@@ -192,7 +192,8 @@ right (doc 16a §6.10).
 row is added by the link under the table and removed by its row's button; a cell is a field, an empty one that a
 feature needs has the dashed frame, and the table's one message line stands under it. The rows are typed in any order:
 Save stores those that have a key (a variant, a pin) in the order of their keys, and a key given twice is refused at the
-later row.
+later row. An added row nothing is typed in is no row: Save leaves it out and Back does not ask for it. A row half filled
+in is refused by its number.
 
 **On the schematic** asks how the part is drawn, in a person's words, and holds what the function template is in the
 record. **A pin is named here, once,** where the part is drawn; Connection points lists the same pins after it.
