@@ -16,6 +16,9 @@
 //! 2. a file of an area names another area's module or item by a path from `crate`, `super` or `self`;
 //! 3. a file that is neither the area's nor the whole's names it so, or a file but the area's and `shell/whole.rs`
 //!    reads its field of `areas` (`.areas.<area>`, or `<area>` in an `Areas { … }`);
+//! 4. a function of an area's face carries `#[cfg(debug_assertions)]` and the area's function of its name does not, or
+//!    the other way round: without the mark the forward of a test hook calls itself in a release build, which no check
+//!    compiles;
 //! 7. one method name is defined on two of `Frame`, `Whole`, `ShellModel` and `Area<…>`, by an inherent `impl` at any
 //!    depth or by an `impl` of a trait of the crate, whose every method counts, but where one is a forward of the
 //!    other in `shell/whole.rs` or a face: through `Deref` the nearer would hide the other with no error;
@@ -219,6 +222,15 @@ fn functions_in(f: &Source, open: usize, close: usize) -> Vec<(usize, String)> {
     out
 }
 
+/// Whether the function whose `fn` is token `fk` carries `#[cfg(debug_assertions)]`: a debug build's alone.
+fn debug_only(p: &Parsed, fk: usize) -> bool {
+    let start = (0..fk)
+        .rev()
+        .find(|&m| p.is_p(m, '{') || p.is_p(m, '}') || p.is_p(m, ';'))
+        .map_or(0, |m| m + 1);
+    (start..fk).any(|m| p.is_ident(m, "cfg") && p.is_p(m + 1, '(') && p.is_ident(m + 2, "debug_assertions"))
+}
+
 /// Whether the body of the function `name` whose `fn` is token `fk` is one call of the same name on `ShellModel` or
 /// through a lens: a forward.
 fn is_forward(p: &Parsed, fk: usize, name: &str) -> bool {
@@ -407,9 +419,16 @@ pub(crate) fn check(files: &[(String, Vec<u8>)], policy: &Policy) -> Vec<String>
     let krate = Crate::new(files, policy);
     let mut out = Vec::new();
     let mut kinds: BTreeMap<String, Vec<(&Source, usize, &'static str, bool)>> = BTreeMap::new();
+    // Each function of an area's lens and of a face, by area and name, and whether it is a debug build's alone.
+    let mut lens: BTreeMap<(String, String), bool> = BTreeMap::new();
+    let mut faces: Vec<(&Source, usize, (String, String), bool)> = Vec::new();
     for f in &krate.files {
         let p = &f.p;
         let owner = krate.owner(&f.rel);
+        let face = f
+            .rel
+            .strip_prefix("shell/whole/")
+            .and_then(|r| r.strip_suffix(".rs"));
         // Item 1: an area's file names no shell.
         if let Some(area) = owner {
             for k in (0..p.toks.len()).filter(|&k| !f.test[k] && p.is_ident(k, "ShellModel")) {
@@ -497,6 +516,12 @@ pub(crate) fn check(files: &[(String, Vec<u8>)], policy: &Policy) -> Vec<String>
             let forwards_here =
                 level == "Whole" && (f.rel == "shell/whole.rs" || f.rel.starts_with("shell/whole/"));
             for (fk, name) in functions_in(f, imp.open, imp.close) {
+                if let Some(area) = owner {
+                    let marked = lens.entry((area.to_owned(), name.clone())).or_insert(true);
+                    *marked &= debug_only(p, fk);
+                } else if let Some(area) = face {
+                    faces.push((f, fk, (area.to_owned(), name.clone()), debug_only(p, fk)));
+                }
                 let forward = forwards_here && is_forward(p, fk, &name);
                 kinds.entry(name).or_default().push((f, fk, level, forward));
             }
@@ -535,6 +560,26 @@ pub(crate) fn check(files: &[(String, Vec<u8>)], policy: &Policy) -> Vec<String>
                      checks the id against the table",
                 ));
             }
+        }
+    }
+    // Item 4: a face's forward is a debug build's exactly when its function is.
+    for (f, fk, key, marked) in faces {
+        if lens.get(&key).is_some_and(|own| *own != marked) {
+            let (area, name) = key;
+            let (with, without) = if marked {
+                ("face", "lens")
+            } else {
+                ("lens", "face")
+            };
+            out.push(finding(
+                f,
+                fk,
+                4,
+                &format!(
+                    "`{name}` carries `#[cfg(debug_assertions)]` on {area}'s {with} and not on its {without}: a forward \
+                     carries the mark exactly when its function does, or it calls itself in a release build"
+                ),
+            ));
         }
     }
     for (name, defs) in &kinds {
@@ -647,6 +692,33 @@ mod tests {
     #[test]
     fn the_small_crate_as_built_passes() {
         assert_eq!(run_with(&[]), Vec::<String>::new());
+    }
+
+    /// A forward of a debug build's function carries the same mark, and passes with it. Without the mark a release
+    /// build has no `drop_gone` in the area and the forward calls itself; with a mark its function does not have, a
+    /// release build loses a function the area offers.
+    #[test]
+    fn a_forward_of_a_debug_builds_function_carries_its_mark() {
+        let station = "use super::State; use crate::shell::whole::Area;
+             impl Area<State> {
+                 pub fn station_tab(&self, at: u8) -> u8 { at }
+                 #[cfg(debug_assertions)] pub(in crate::shell) fn drop_gone(&mut self) {}
+             }";
+        let face = "use super::Whole; use crate::shell::plc;
+             impl Whole {
+                 pub fn station_tab(&self, at: u8) -> u8 { self.lens::<plc::State>().station_tab(at) }
+                 #[cfg(debug_assertions)]
+                 pub(in crate::shell) fn drop_gone(&mut self) { self.lens_mut::<plc::State>().drop_gone() }
+             }";
+        let (station, face) = (("shell/plc/station.rs", station), ("shell/whole/plc.rs", face));
+        assert_eq!(run_with(&[station, face]), Vec::<String>::new());
+        for (what, change) in [("a mark its function lacks", face), ("no mark", station)] {
+            let found = run_with(&[change]);
+            assert!(
+                found.len() == 1 && found[0].contains("`drop_gone`") && found[0].ends_with("item 4)"),
+                "{what}: {found:#?}"
+            );
+        }
     }
 
     /// What a plain break of each item looks like, and the item it fails.

@@ -413,9 +413,12 @@ on. A later package that writes into this ADR takes the next amendment's number.
    2. a file of an area names another area's module or item by a path from `crate`, `super` or `self`, in a `use`
       tree or outside one;
    3. a file that is neither the area's nor the whole's names the area's module or item so, or a file but the area's
-      and `shell/whole.rs` reads its field of `areas` (`self.areas.plc`, or `plc` in an `Areas { … }`).
+      and `shell/whole.rs` reads its field of `areas` (`self.areas.plc`, or `plc` in an `Areas { … }`);
+   4. a function of an area's face carries `#[cfg(debug_assertions)]` and the area's function of its name does not, or
+      the other way round: the forward of a test hook without the mark calls itself in a release build, which no
+      check compiles (it broke the release build of 0.4.5's second candidate).
 
-   Items 4 to 6 are gone (below). For the whole crate it also fails when:
+   Items 5 and 6 are gone (below). For the whole crate it also fails when:
 
    7. one method name is defined on two of `impl Frame`, `impl Whole`, `impl ShellModel` and an area's
       `impl Area<State>`, each named alone or by a path into the shell (`impl super::ShellModel`), with
@@ -431,9 +434,10 @@ on. A later package that writes into this ADR takes the next amendment's number.
 
    Each finding names its remedy. A reviewer covers the ways round it: a name that a `use … as …`, a `type`, a glob
    or a re-export gives an item, a blanket `impl`, `#[path]`, and what a macro builds. Until 2026-12-25 (M5.5) the
-   rule followed names through every binding of the crate, held a face to forwards alone (item 4) and refused
-   re-exports and aliases (items 5 and 6). That was two thirds of its code, against ways round that nobody took; a
-   face's forward of a function its area lacks calls itself, which the compiler reports.
+   rule followed names through every binding of the crate, held a face to forwards alone and an area's file to
+   `impl`s of its own types, and refused re-exports and aliases (items 5 and 6): two thirds of its code, for the
+   place a line stands in. A face's forward of a function its area has in no build calls itself, which the compiler
+   reports in the check's own build.
 10. **The pilot.** Before plc is converted, the frame's package builds:
     - `Frame` in `shell/frame.rs` (`pub`, as the target of a public `Deref`) with the shared fields, and the
       methods of `shell.rs` that use only them (`need_path`, `record_param` among them), so that
