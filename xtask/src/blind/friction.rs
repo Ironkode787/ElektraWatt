@@ -248,7 +248,15 @@ mod tests {
         };
         let region = |r: &'static str| with(&move |a| a.region = Some(r.to_owned()));
         friction(&f.run, &region("10,20,30,40")).unwrap();
-        friction(&f.run, &with(&|a| a.frame = Some("frames/t0000.png".to_owned()))).unwrap();
+        let named = |a: &mut FrictionArgs| {
+            a.frame = Some("frames/t0000.png".to_owned());
+            a.workaround = Some(" used the menu ".to_owned());
+        };
+        friction(&f.run, &with(&named)).unwrap();
+        let last = entries(&f.run).unwrap().pop().unwrap();
+        assert_eq!(last.workaround.as_deref(), Some("used the menu"));
+        let log = std::fs::read_to_string(f.run.path("friction.jsonl")).unwrap();
+        assert!(log.starts_with("{\"$schema\":\"ew.blindfriction/1\"}\n"), "{log}");
         let logged: Vec<_> = entries(&f.run)
             .unwrap()
             .into_iter()

@@ -276,10 +276,11 @@ mod tests {
         for (rel, text) in [
             (
                 "BLIND_DRAFTER.md",
-                "You draw {run}, a {kind} run: {turns} turns. Call {blind} help.\n",
+                "You draw {run}, a {kind} run: {turns} turns, {steps} steps, {looks} looks, {refusals} refusals. Call \
+                 {blind} help.\n",
             ),
             ("PLAYTESTER.md", "You play.\n"),
-            ("CHECKER.md", "You check.\n"),
+            ("CHECKER.md", "You check: {steps} steps, {looks} looks.\n"),
             ("ROUND.md", "Ask.\n"),
             ("HELP.md", "Help.\n"),
             ("HELP-VISUAL.md", "Look.\n"),
@@ -311,6 +312,8 @@ mod tests {
             inp.senses = senses;
             let c = compose(&inp).unwrap();
             assert_eq!(files_of(&c), files, "{run}");
+            assert_eq!(c.files.len(), files.len(), "{run}");
+            assert!(!c.text.contains("<!-- folio"), "{run}: {}", c.text);
             // Every run but the self-test, whose prompt is committed, names each file with its digest.
             for (rel, sha) in &c.files {
                 let named = c.text.contains(&format!("file: {rel} sha256 {sha} -->"));
@@ -318,23 +321,34 @@ mod tests {
             }
         }
         // The placeholders are filled, and a checkout with CRLF line ends gives the same prompt.
-        let mut job = input(&tmp.0, Kind::Free, "job", None);
-        let whole = compose(&job).unwrap().text;
-        let turns = job.caps.turns;
+        let whole = compose(&input(&tmp.0, Kind::Free, "job", None)).unwrap().text;
         assert!(
-            whole.contains(&format!(
-                "You draw job-r1, a free run: {turns} turns. Call /r/bin/xtask blind help."
-            )),
+            whole.contains(
+                "You draw job-r1, a free run: 300 turns, 800 steps, 400 looks, 50 refusals. Call /r/bin/xtask blind \
+                 help."
+            ),
             "{whole}"
         );
+        let check = compose(&input(&tmp.0, Kind::Check, "job", None)).unwrap().text;
+        assert!(check.contains("You check: 600 steps, 600 looks."), "{check}");
         assert!(
             whole.contains("Intro.\nOne.\nTwo.\nEnd.") && !whole.contains('\r'),
             "{whole}"
         );
         // `--folios` leaves the sheet's blocks of other folios out.
-        let only = ["102".to_owned()];
-        job.folios = &only;
-        assert!(compose(&job).unwrap().text.contains("Intro.\nTwo.\nEnd."));
+        for (folios, left) in [
+            (&["102"][..], "Intro.\nTwo.\nEnd."),
+            (&["102", "101"], "Intro.\nOne.\nTwo.\nEnd."),
+            (&["103"], "Intro.\nEnd."),
+        ] {
+            let folios: Vec<String> = folios.iter().map(|f| (*f).to_owned()).collect();
+            let job = ComposeIn {
+                folios: &folios,
+                ..input(&tmp.0, Kind::Free, "job", None)
+            };
+            let text = compose(&job).unwrap().text;
+            assert!(text.contains(left), "{folios:?}: {text}");
+        }
         for bad in [
             "<!-- folio 1 -->\nx\n",
             "x\n<!-- /folio -->\n",
@@ -354,15 +368,41 @@ mod tests {
                 "{task} {persona:?}"
             );
         }
-        // The repository's own prompts compose, and say of both senses that a message that left is no fault.
+        // The repository's own prompts compose, and say how long a message stays and that one that left is no fault.
         let root = crate::workspace_root();
-        for senses in [text, visual] {
+        for (senses, stays) in [(text, "no clock"), (visual, "about eight seconds")] {
             let mut own = input(&root, Kind::Free, "free", Some("first-timer"));
             own.senses = senses;
-            assert!(
-                compose(&own).unwrap().text.contains("no fault to log"),
-                "{senses:?}"
-            );
+            let prompt = compose(&own).unwrap().text;
+            for words in [stays, "no fault to log"] {
+                assert!(prompt.contains(words), "{senses:?}: {words}");
+            }
         }
+    }
+
+    /// A run records the digest of every file it was made from, so that a recording made from older ones is known: the
+    /// prompt's files, the task's folder whole, and the reference. The digest is of the text with `\n` line ends.
+    #[test]
+    fn a_run_records_the_digest_of_every_file_it_depends_on() {
+        let tmp = Tmp::new("compose-digests");
+        let files = [
+            ("tools/blind/BLIND_DRAFTER.md", "You draw.\r\n"),
+            ("tools/blind/HELP.md", "Help.\n"),
+            ("tools/blind/tasks/job/files/parts.csv", "a;b\n"),
+            ("tools/blind/tasks/job/task.md", "The job.\n"),
+            (ACTIONS, "a View\n"),
+        ];
+        for (rel, text) in files {
+            let path = tmp.0.join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        }
+        let inp = input(&tmp.0, Kind::Free, "job", None);
+        let digest =
+            |(rel, text): (&str, &str)| (rel.to_owned(), sha256_hex(text.replace("\r\n", "\n").as_bytes()));
+        assert_eq!(
+            run_files(&inp, &compose(&inp).unwrap()).unwrap(),
+            BTreeMap::from(files.map(digest))
+        );
     }
 }

@@ -916,6 +916,25 @@ mod tests {
         }
     }
 
+    /// A page of the help ends at a line's end, is at most as long as asked where a line is not longer, and says which
+    /// page is next.
+    #[test]
+    fn help_is_paged_at_line_ends() {
+        for (text, max, pages) in [
+            ("aaaa\nbbbb\ncccc\n", 10, &["aaaa\nbbbb\n", "cccc\n"][..]),
+            ("x\nyyyyyyyyyyyy\nz\n", 4, &["x\n", "yyyyyyyyyyyy\n", "z\n"]),
+            ("", 4, &[""]),
+        ] {
+            assert_eq!(help_pages(text, max), pages, "{text:?}");
+        }
+        let pages = ["a\n".to_owned(), "b".to_owned()];
+        assert_eq!(
+            help_page(&pages, 1),
+            "a\n\n== help page 1 of 2; the next: help 2 ==\n"
+        );
+        assert_eq!(help_page(&pages, 2), "b\n\n== help page 2 of 2, the last ==\n");
+    }
+
     /// From a copy, the help and the reference come from the run folder and never from a repository. The pages of the
     /// help, each at most as long as asked, joined are its text.
     #[test]
@@ -953,7 +972,6 @@ mod tests {
                 "{pages:?}"
             );
             assert_eq!(pages.concat(), text);
-            assert!(help_page(&pages, 1).contains("the next: help 2"));
         }
     }
 }

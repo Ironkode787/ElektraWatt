@@ -518,12 +518,15 @@ mod tests {
     /// project, quits, and says so in the report and the score, which hold no path; a check run only quits.
     #[test]
     fn stop_runs_the_epilogue_records_it_and_reports() {
-        let actions = |dirty, check| {
-            let steps = epilogue_steps(&["101".to_owned()], dirty, check);
-            steps.into_iter().map(|s| s.action).collect::<Vec<_>>()
+        let epilogue = |dirty, check| {
+            let steps = epilogue_steps(&["101".to_owned(), "102".to_owned()], dirty, check);
+            steps.iter().map(Step::line).collect::<Vec<_>>()
         };
-        assert_eq!(actions(false, false), ["page.describe", "app.quit"]);
-        assert_eq!(actions(true, true), ["app.quit"]);
+        let page = |folio: &str| step_line("page.describe", &json!({ "folio": folio }));
+        // What the save did not take is thrown away: the product must not ask.
+        let quit = step_line("app.quit", &json!({"discard": true}));
+        assert_eq!(epilogue(false, false), [page("101"), page("102"), quit.clone()]);
+        assert_eq!(epilogue(true, true), [quit]);
 
         let mut f = fixture(Kind::Free);
         let root = repo(&f);
@@ -534,7 +537,8 @@ mod tests {
         let early = stop(&root, &f.run, &mut f.backend, "handback").unwrap_err();
         assert!(early.to_string().contains("needs the hand-back"), "{early}");
         handback(&f.run, &handback_text(&HANDBACK_HEADINGS)).unwrap();
-        stop(&root, &f.run, &mut f.backend, "handback").unwrap();
+        let said = stop(&root, &f.run, &mut f.backend, "handback").unwrap();
+        assert!(said.starts_with("run `r1` stopped; the report is "), "{said}");
         let again = stop(&root, &f.run, &mut f.backend, "orchestrator").unwrap_err();
         assert!(again.to_string().contains("already stopped"), "{again}");
         let steps: Vec<String> = f.run.steps().unwrap().into_iter().map(|(a, _)| a).collect();
@@ -565,9 +569,51 @@ mod tests {
         assert_eq!(alone.run.load().unwrap().end.as_deref(), Some("orchestrator"));
     }
 
+    /// A score holds the facts of its run and of its export: how the program ended, whether the PDFs were identical, what
+    /// `ew check` said, the counts, and the `do` turns of each folio (a look is no turn).
+    #[test]
+    fn a_score_holds_the_facts_of_its_run_and_its_export() {
+        let f = fixture(Kind::Free);
+        f.run
+            .update(|j| {
+                (j.child_exit, j.counts.steps) = (Some(3), 7);
+                (j.end, j.handed_back) = (Some("handback".to_owned()), true);
+                j.folios = vec!["101".to_owned()];
+            })
+            .unwrap();
+        for (kind, folio) in [("do", "101"), ("look", "101"), ("do", "101"), ("do", "102")] {
+            f.run
+                .push_turn(Turn {
+                    kind: kind.to_owned(),
+                    folio: Some(folio.to_owned()),
+                    ..Turn::default()
+                })
+                .unwrap();
+        }
+        let facts = ExportFacts {
+            pdfs_identical: Some(true),
+            ew_check_exit: Some(1),
+        };
+        let score = score_run(&repo(&f), &f.run, facts).unwrap();
+        let written = std::fs::read_to_string(f.run.path("out/score.json")).unwrap();
+        assert_eq!(serde_json::from_str::<Score>(&written).unwrap(), score);
+        assert!(written.contains("\"$schema\": \"ew.blindscore/1\""), "{written}");
+        assert_eq!(score.run, "r1");
+        let p = &score.protocol;
+        let o = &p.observations;
+        assert_eq!(o.product_exit, Some(3));
+        assert_eq!(o.pdfs_identical, Some(true));
+        assert_eq!(o.ew_check_exit, Some(1));
+        assert_eq!(p.counts.steps, 7);
+        assert_eq!(p.folios, ["101"]);
+        assert_eq!((p.end.as_deref(), p.handed_back), (Some("handback"), true));
+        let turns: Vec<_> = p.turns_by_folio.iter().map(|(f, t)| (&**f, t.turns)).collect();
+        assert_eq!(turns, [("101", 2), ("102", 1)]);
+        assert!(score_markdown(&score).contains("holds no oracle"));
+    }
+
     /// A brief run's score decides each item with `check-brief`'s code on the same project, so the two
-    /// decisions are equal; it gives the attempt and the counts. `stop` writes them, and `rescore` puts a new score in
-    /// their place.
+    /// decisions are equal; it gives the attempt and the counts. `stop` writes them into the report.
     #[test]
     fn a_brief_runs_score_decides_its_items_as_check_brief_does() {
         let mut f = fixture(Kind::Brief);
@@ -635,7 +681,7 @@ mod tests {
         assert_eq!(b.task_id.as_deref(), Some("T8"));
         let c = &b.counts;
         assert_eq!((c.refused, c.failed, c.undo, c.hints), (1, 0, 1, 1));
-        assert_eq!((c.friction["confusing"], c.friction["blocker"]), (1, 0));
+
         // The attempt: an early end or an unmet hard item is not completed; a hint is help.
         let mut unmet = b.items.clone();
         unmet[2].met = false;
@@ -663,18 +709,12 @@ mod tests {
             stopped.items.iter().map(|i| i.met).collect::<Vec<_>>(),
             [true, false, false]
         );
-        let section = score_markdown(&score);
-        assert!(
-            section.starts_with("## Score\n") && report.contains(&section),
-            "{report}"
-        );
-        for i in &stopped.items {
-            assert!(
-                section.contains(&format!("| {} | {} | {} |", i.id, i.kind, i.decision)),
-                "{section}"
-            );
-        }
-        let again = crate::blind::replay::with_score_section(&report, "## Score\n\nnew\n\n");
-        assert_eq!(again, report.replace(&section, "## Score\n\nnew\n\n"));
+        let section = "\n\n## Score\n\nAttempt: **not completed**\n\n| ID | Kind | Decision |\n|---|---|---|\n\
+             | A1 | hard | met |\n\
+             | A2 | soft | not met: `nav.back` was not done after the actions before it (in order: nav.back) |\n\
+             | A3 | hard | not met: the query fails (exit ?) |\n\n\
+             turns 0, steps 0, refused 1, failed 0, undo 1, hints 1; friction annoying 0, blocker 0, confusing 1, \
+             cosmetic 0\n\n## Protocol";
+        assert!(report.contains(section), "{report}");
     }
 }

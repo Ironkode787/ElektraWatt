@@ -901,15 +901,13 @@ mod tests {
         c.items = vec![item("met")];
         assert!(judged(&[], &c, "brief-x").0);
         // Two checks of a brief at once do not meet in one folder.
-        assert_ne!(
-            scratch(Path::new("p"), "brief-x"),
-            scratch(Path::new("p"), "brief-x")
-        );
+        let [a, b] = [(); 2].map(|()| scratch(Path::new("p"), "brief-x"));
+        assert!(a != b && a.parent() == Some(Path::new("p")), "{}", a.display());
     }
 
     /// Writes the brief `brief-small` under `root` and returns its folder. It is sound, and its sheet holds what a
     /// check must not take for a fault: a word that contains an action's name, small numbers, a placeholder, a
-    /// comment, the first words of sentences and cells, and names in the title and the history.
+    /// comment, the first words of sentences, cells and list items, and names in the title and the history.
     fn small_brief(root: &Path) -> PathBuf {
         let dir = task_dir(root, "brief-small");
         for (path, text) in [
@@ -925,13 +923,14 @@ mod tests {
             (
                 dir.join("task.md"),
                 "# Job Q9 for Zoltan\n\nDraw S51 at 101-B2 with Festo parts. Every wire is 2.5 mm, from 0 to 16.\n\
-                 Run `{run}`: the file.saved and the my-file.save stay. <!-- Mallory is a comment -->\n\n\
-                 | Tag | Part |\n|---|---|\n| S51 | Eaton |\n\n## History\n\nVersion 2, by Zoltan.\n",
+                 Run `{run}`: the profile.save, file.saved, file.save_x, file.save.x and my-file.save stay. <!-- Mallory is a comment -->\n\n\
+                 | Tag | Part |\n|---|---|\n| S51 | Eaton |\n\n## Remarks\n\n- Every lamp burns.\n\n\
+                 ## History\n\nVersion 2, by Zoltan.\n",
             ),
             (
                 dir.join("task.toml"),
-                "kind = \"brief\"\ngrade = 1\nversion = 1\nturn_budget = 5\nsenses = [\"text\"]\nareas = [\"pages\"]\n\
-                 requires = [\"action: strip.new\", \"symbol: ew.lamp\"]\nstart = \"sample\"\n",
+                "kind = \"brief\"\ngrade = 1\nversion = 1\nturn_budget = 5\nsenses = [\"text\", \"visual\"]\n\
+                 areas = [\"pages\"]\nrequires = [\"action: strip.new\", \"symbol: ew.lamp\"]\nstart = \"sample\"\n",
             ),
             (
                 dir.join("acceptance.toml"),
@@ -967,6 +966,12 @@ mod tests {
             let mut found = check_task(&tmp.0, "brief-small").unwrap();
             let (c, _) = check_files(&tmp.0, "brief-small").unwrap();
             assert_eq!(c.runnable(), c.problems.is_empty());
+            let verdict = if c.runnable() {
+                "is runnable"
+            } else {
+                "is NOT runnable"
+            };
+            assert!(c.text("brief-small").contains(verdict), "{found:?}");
             found.extend(c.problems);
             found
         };
@@ -979,21 +984,28 @@ mod tests {
             ("a count without an operator", items, "\">= 1\"", "\"1\"", "A2 has a query"),
             ("an item twice", items, "\"A4\"", "\"A3\"", "A3 twice"),
             ("a hard item no build meets", items, "\"soft\"", "\"hard\"", "A4 is hard and marked infeasible"),
-            ("a prelude that draws", "prelude.toml", "setup", "drawing", "setup only"),
+            ("a prelude that draws", "prelude.toml", "setup", "drawing", "prelude line 1 (file.open) is `drawing`: a brief's prelude is setup only"),
             ("another prelude step", "prelude.toml", "file.open", "file.new", "names file.new"),
             ("no such action", "task.toml", "strip.new", "strip.teleport", "strip.teleport"),
             ("no such symbol", "task.toml", "ew.lamp", "ew.horn", "ew.horn"),
             ("no such start", "task.toml", "\"sample\"", "\"golden-b\"", START_VALUES),
             ("four hints", "hints.toml", "[[hint]]", "[[hint]]\ntext = \"a\"\n[[hint]]\ntext = \"b\"\n[[hint]]\ntext = \"c\"\n[[hint]]", "one to three hints"),
-            ("an action in a hint", "hints.toml", "the page", "file.save", "hints.toml names the action file.save"),
-            ("an action at a sentence's end", sheet, "the file.saved and the my-file.save stay.", "use file.save.", "task.md names the action file.save"),
-            ("a tag the sample lacks", sheet, "Draw S51", "Draw S52", "`S52` is not in"),
+            ("an action in a hint", "hints.toml", "the page", "file.save there", "hints.toml names the action file.save"),
+            ("an action at a sentence's end", sheet, "my-file.save stay.", "file.save.", "task.md names the action file.save"),
+            ("a tag the sample lacks", sheet, "Draw S51", "Draw S52", "`S52` is not in the sample's script"),
             ("a signed tag", sheet, "Draw S51", "Draw -Xa", "`-Xa` is not in"),
             ("a colour code", sheet, "Draw S51", "Draw GNYE", "`GNYE` is not in"),
+            ("a colour of two letters", sheet, "Draw S51", "Draw BK", "`BK` is not in"),
             ("a folio", sheet, "Draw S51", "Draw 999", "`999` is not in"),
             ("a name", sheet, "with Festo", "with Zoltan", "`Zoltan` is a name"),
-            ("an address", sheet, "with Festo", "with me@example.org", "(an address or a path)"),
-            ("a path", sheet, "with Festo", "with C:\\x", "(an address or a path)"),
+            ("a name against a comment", sheet, "with Festo", "with <!-- x -->Zoltan", "`Zoltan` is a name"),
+            ("a name after the comments", sheet, "| Eaton |", "| By Zoltan |", "`Zoltan` is a name"),
+            // Of any brief, and of one that starts on the sample.
+            ("an address", sheet, "with Festo", "with me@example.org", "task.md holds `@` (an address or a path)"),
+            ("the same", sheet, "with Festo", "with me@example.org", "the sheet holds `@` (an address or a path)"),
+            ("a link", sheet, "with Festo", "with ftp://x", "task.md holds `://`"),
+            ("a path", sheet, "with Festo", "with C:\\x", "task.md holds `\\`"),
+            ("a path with slashes", sheet, "with Festo", "with C:/x", "the sheet holds `C:`"),
         ];
         for (fault, file, from, to, want) in rows {
             let sound = std::fs::read_to_string(dir.join(file)).unwrap();
@@ -1023,6 +1035,12 @@ mod tests {
             let list: Vec<String> = done.iter().map(|s| (*s).to_owned()).collect();
             assert_eq!(actions_met(&want, &list).is_ok(), met, "{done:?}");
         }
+        assert_eq!(
+            actions_met(&want, &["nav.back".to_owned()]),
+            Err("`nav.follow or props.follow` was not done after the actions before it (in order: nav.follow or \
+                 props.follow, nav.back)"
+                .to_owned())
+        );
         // The outcomes of a text transcript and a visual one: only what was done counts, a refused step does not.
         let text = [
             r#"{"step":1,"action":"nav.follow","outcome":"done","reason":null}"#,
@@ -1035,6 +1053,8 @@ mod tests {
             r#"{"step":2,"input":{"input":"key"},"dispatched":[{"action":"edit.undo","outcome":"refused","reason":"r"},{"action":"nav.back","outcome":"done","reason":null}]}"#,
         ];
         assert_eq!(done_actions(&step_outcomes(visual)), ["nav.follow", "nav.back"]);
+        let refused = ("edit.undo".to_owned(), "refused".to_owned());
+        assert_eq!(step_outcomes(visual)[1], refused);
     }
 
     /// A click on a cross-reference is the Select tool's follow and dispatches the canvas's press and
@@ -1085,6 +1105,7 @@ mod tests {
             ("<= 1", true),
             ("<= 0", false),
             ("== 1", true),
+            ("= 1", true),
             ("= 2", false),
             ("> 1", false),
             ("< 2", true),
@@ -1099,28 +1120,26 @@ mod tests {
             .item
             .extend(counts.map(|(expect, _)| item("connections", Some(expect), None)));
         let mut asked = Vec::new();
-        let mut decide = |done: &[&str]| -> Vec<bool> {
+        let mut decide = |done: &[&str]| {
             let done: Vec<String> = done.iter().map(|s| (*s).to_owned()).collect();
             decide_items(&acceptance, &tmp.0, &done, &mut |args: &[&str]| {
                 asked.push(args.join(" "));
                 Ok((Some(0), "n\n1\n".to_owned()))
             })
             .unwrap()
-            .iter()
-            .map(Result::is_ok)
-            .collect()
         };
-        let met = decide(&["nav.follow", "nav.back"]);
-        assert_eq!(met[..2], [true, false], "the actions done, no PDF made");
-        for ((expect, holds), met) in counts.iter().zip(&met[2..]) {
-            assert_eq!(met, holds, "one row, expected {expect}");
+        let decided = decide(&["nav.follow", "nav.back"]);
+        assert_eq!(decided[0], Ok(()));
+        let no_pdf = "no PDF was exported into the work folder";
+        assert_eq!(decided[1], Err(no_pdf.to_owned()));
+        for ((expect, holds), decided) in counts.iter().zip(&decided[2..]) {
+            let too_few = Err(format!("the query returns 1 row(s), expected {expect}"));
+            assert_eq!(*decided, if *holds { Ok(()) } else { too_few });
         }
         std::fs::write(tmp.0.join("job.pdf"), "%PDF").unwrap();
-        assert_eq!(
-            decide(&["nav.follow"])[..2],
-            [false, true],
-            "an action missing, a PDF made"
-        );
+        let decided = decide(&["nav.follow"]);
+        assert!(decided[0].is_err(), "an action is missing");
+        assert_eq!(decided[1], Ok(()), "a PDF is made");
         assert_eq!(asked[2], "sql project SELECT 1 --format csv");
     }
 }

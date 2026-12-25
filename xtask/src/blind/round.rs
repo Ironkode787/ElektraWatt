@@ -243,12 +243,13 @@ mod tests {
         none("has no hints");
         run.save(&new_run_json("r1", Kind::Free)).unwrap();
         assert_eq!(hint(&run).unwrap(), "hint 1 of 2: Look 1.\n");
+        run.update(|j| j.senses = Some("visual".to_owned())).unwrap();
         assert_eq!(hint(&run).unwrap(), "hint 2 of 2: Look 2.\n");
         none("no more hints");
         let turns = run.turns().unwrap();
         assert_eq!(
-            turns.iter().map(|t| t.hint).collect::<Vec<_>>(),
-            [Some(1), Some(2)]
+            turns.iter().map(|t| (t.n, t.hint)).collect::<Vec<_>>(),
+            [(1, Some(1)), (2, Some(2))]
         );
         assert_eq!(crate::blind::protocol::derive_state(&turns).pending_note, None);
         run.update(|j| j.end = Some("handback".to_owned())).unwrap();
@@ -292,9 +293,15 @@ mod tests {
         assert_eq!(questionnaire(&run, form).unwrap(), format!("{FILED}\n"));
         let filed = std::fs::read_to_string(run.path("questionnaire.json")).unwrap();
         let q: Questionnaire = serde_json::from_str(&filed).unwrap();
-        let (answers, choices) = parse(form).unwrap();
-        assert_eq!((q.pq, q.b), (pq_figure(&answers), choices));
-        assert_eq!(q.a["Q10"], answers[9]);
+        assert_eq!((&*q.schema, &*q.run), ("ew.blindquestionnaire/1", "r1"));
+        for (key, answer) in &q.a {
+            assert_eq!(line(&format!("{key} ")), format!("{key} {answer}"));
+        }
+        for (key, Choice { choice, sentence }) in &q.b {
+            assert_eq!(line(key), format!("{key} {choice} {sentence}"));
+        }
+        assert_eq!((q.a.len(), q.b.len()), (10, 4));
+        assert_eq!(q.pq, pq_figure(&parse(form).unwrap().0));
         assert_eq!(questionnaire(&run, form).unwrap(), format!("{FILED_ALREADY}\n"));
     }
 }

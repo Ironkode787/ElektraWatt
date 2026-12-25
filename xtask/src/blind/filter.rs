@@ -525,19 +525,16 @@ mod tests {
         }
         // A drag, should the registry register one, is refused by its family name (the committed registry has none).
         let mut with_drag = test_reference();
-        with_drag.actions.push(ActionLine {
-            id: "canvas.drag_to".to_owned(),
-            view: true,
-            params: Vec::new(),
-        });
-        let drag = step("canvas.drag_to", json!({}));
-        assert!(refused(check_step(
-            &with_drag,
-            Kind::Check,
-            &drag,
-            &BTreeSet::new(),
-            None
-        )));
+        for id in ["canvas.drag", "canvas.drag_to"] {
+            with_drag.actions.push(ActionLine {
+                id: id.to_owned(),
+                view: true,
+                params: Vec::new(),
+            });
+            let drag = step(id, json!({}));
+            let said = check_step(&with_drag, Kind::Check, &drag, &BTreeSet::new(), None);
+            assert!(refused(said), "{id}");
+        }
         for (id, params) in [
             ("nav.goto", json!({"text": "101"})),
             ("nav.follow", json!({})),

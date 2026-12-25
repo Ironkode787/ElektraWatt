@@ -642,7 +642,9 @@ mod tests {
         let tmp = Tmp::new("keeper-token");
         let run = test_run(&tmp);
         let (mut client, handle) = start(&run, FakeSpawner::default(), Mode::Fresh, Arc::default());
-        assert_eq!(client.token.len(), 36);
+        let token = client.token.as_bytes();
+        assert_eq!((token.len(), token[14]), (36, b'4'), "a UUID of version 4");
+        assert!(b"89ab".contains(&token[19]), "its variant: {}", client.token);
         // No token, a wrong token: the connection is closed with nothing said.
         for bad in [json!({"steps": []}), json!({"token": "nope", "steps": []})] {
             let mut s = TcpStream::connect(("127.0.0.1", client.port)).unwrap();
@@ -696,7 +698,9 @@ mod tests {
         );
         // The prelude is step 1, `help.about` step 2.
         let changed = refused(&run, &spawner, Mode::Resume);
-        assert_eq!(changed.downcast_ref::<Diverged>().expect("diverged").step, 3);
+        let d = changed.downcast_ref::<Diverged>().expect("diverged");
+        assert_eq!(d.step, 3);
+        assert!(d.what.starts_with("outcome was"), "{}", d.what);
         // A product that repeats its outcomes goes on, until its idle period has passed.
         let idle = Arc::new(AtomicBool::new(false));
         let (mut client, handle) = start(&run, FakeSpawner::default(), Mode::Resume, Arc::clone(&idle));
@@ -708,7 +712,11 @@ mod tests {
         let prelude = format!("{}\n{}\n", script_header("p"), step_line("refuse.me", &json!({})));
         std::fs::write(run.path("prelude.uiscript"), prelude).unwrap();
         let undone = refused(&run, &FakeSpawner::default(), Mode::Fresh);
-        assert!(undone.to_string().contains("prelude step 1"), "{undone}");
+        let undone = undone.to_string();
+        assert!(
+            undone.contains("prelude step 1 (refuse.me) was not done"),
+            "{undone}"
+        );
     }
 
     /// A replay paints only the frames it does not have; inputs and frame lines compare on

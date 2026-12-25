@@ -784,6 +784,14 @@ mod tests {
         );
         let zoom = look(&f.run, &mut f.backend, Some([0, 0, 100, 100])).unwrap();
         assert_eq!(zoom, "frames/t0002-z2.png\n");
+        let transcript = f.run.transcript().unwrap();
+        let painted: Vec<Value> = transcript
+            .iter()
+            .map(|line| serde_json::from_str::<Value>(line).unwrap()["frame"].clone())
+            .filter(|frame| !frame.is_null())
+            .collect();
+        let named = ["t0001.png", "t0002.png", "t0002-l1.png", "t0002-z2.png"];
+        assert_eq!(painted, named, "the transcript holds every frame's answer");
         // The script holds the lines as sent, their members in order.
         let script = std::fs::read_to_string(f.run.path("steps.uiscript")).unwrap();
         for line in [
@@ -800,7 +808,7 @@ mod tests {
                 .starts_with("harness: look cap")
         );
         // A text view is refused and counted; it opens no turn that wants a note.
-        refuse(&f.run, NO_TEXT_VIEW).unwrap();
+        assert_eq!(refuse(&f.run, NO_TEXT_VIEW).unwrap(), format!("{NO_TEXT_VIEW}\n"));
         assert_eq!(f.run.load().unwrap().counts.refusals, 2);
         assert_eq!(derive_state(&f.run.turns().unwrap()).pending_note, Some(2));
 
@@ -822,10 +830,15 @@ mod tests {
         let rj = closed.run.load().unwrap();
         assert_eq!((rj.counts.steps, rj.end.as_deref()), (1, Some("app-closed")));
         assert_eq!(closed.run.turns().unwrap()[0].frame, None);
+        assert_eq!(
+            do_inputs(&closed.run, &mut closed.backend, &quit).unwrap(),
+            "harness: the run has ended (app-closed)\n"
+        );
     }
 
     /// A batch is 1 to 12 inputs that wait at most ten seconds together and lie in the run's own frame; an action is no
-    /// input. A row is a batch, whether it is let through at 1920 × 1080 points, and whether at 2560 × 1440.
+    /// input. A row is a batch, whether it is let through at 1920 × 1080 points, whether at 2560 × 1440, and what the
+    /// refusal says.
     #[test]
     fn a_visual_batch_is_checked_against_the_runs_frame() {
         let large = Geometry::parse(Some("2560x1440"), Some("1")).unwrap();
@@ -837,75 +850,58 @@ mod tests {
         let wait = "{\"input\":\"wait\",\"ms\":5000}\n";
         #[rustfmt::skip]
         let rows = [
-            ("twelve inputs", click(10, 10).repeat(12), true, true),
-            ("thirteen", click(10, 10).repeat(13), false, false),
-            ("none", String::new(), false, false),
-            ("ten seconds", wait.repeat(2), true, true),
-            ("more", wait.repeat(3), false, false),
-            ("keys", keys(&["ctrl++", "shift+tab", "alt", "F2", "arrowdown"]), true, true),
-            ("no such key", keys(&["ctrl+nokey"]), false, false),
-            ("an action", "{\"action\":\"file.save\",\"params\":{}}".to_owned(), false, false),
-            ("the last pixel", click(1919, 1107), true, true),
-            ("a column further", click(1920, 0), false, true),
-            ("a row further", click(0, 1108), false, true),
-            ("outside both", click(2560, 0), false, false),
+            ("twelve inputs", click(10, 10).repeat(12), true, true, ""),
+            ("thirteen", click(10, 10).repeat(13), false, false, "a batch has 1 to 12 inputs"),
+            ("none", String::new(), false, false, "a batch has 1 to 12 inputs"),
+            ("ten seconds", wait.repeat(2), true, true, ""),
+            ("more", wait.repeat(3), false, false, "a batch waits at most 10000 ms"),
+            ("keys", keys(&["ctrl++", "shift+tab", "alt", "F2", "arrowdown", "ctrl+shift+e"]), true, true, ""),
+            ("no such key", keys(&["ctrl+nokey"]), false, false, "line 1: unknown key `nokey`"),
+            ("no such modifier", keys(&["ctrl+s", "hyper+s"]), false, false, "line 2: unknown modifier `hyper`"),
+            ("no such input", "{\"input\":\"fly\"}".to_owned(), false, false, "unknown input `fly`"),
+            ("an action", "{\"action\":\"file.save\",\"params\":{}}".to_owned(), false, false, NO_ACTIONS),
+            ("the last pixel", click(1919, 1107), true, true, ""),
+            ("a column further", click(1920, 0), false, true, "`x` is outside the frame (0 to 1919)"),
+            ("a row further", click(0, 1108), false, true, "`y` is outside the frame (0 to 1107)"),
+            ("outside both", click(2560, 0), false, false, "`x` is outside the frame"),
         ];
-        for (case, batch, fits, fits_large) in rows {
+        for (case, batch, fits, fits_large, refusal) in rows {
             for (g, fits) in [(Geometry::DEFAULT, fits), (large, fits_large)] {
                 let read = parse_inputs_in(&batch, g);
                 assert_eq!(read.is_ok(), fits, "{case} at {:?}: {read:?}", g.window);
+                if let Err(said) = read {
+                    assert!(said.contains(refusal), "{case} at {:?}: {said}", g.window);
+                }
             }
         }
-        // The members of each input, in their bounds and just outside.
-        for (good, bad) in [
-            (
-                json!({"input": "click", "x": 1, "y": 1, "button": "middle"}),
-                json!({"input": "click", "x": 1, "y": 1, "button": "fourth"}),
-            ),
-            (
-                json!({"input": "right_click", "x": 1, "y": 1, "mods": "ctrl+shift"}),
-                json!({"input": "right_click", "x": 1, "y": 1, "mods": "hyper"}),
-            ),
-            (
-                json!({"input": "hover", "x": 1, "y": 1}),
-                json!({"input": "hover", "x": 1.5, "y": 1}),
-            ),
-            (
-                json!({"input": "drag", "x": 1, "y": 1, "to_x": 2, "to_y": 2}),
-                json!({"input": "drag", "x": 1, "y": 1}),
-            ),
-            (
-                json!({"input": "scroll", "x": 1, "y": 1, "dy": -20}),
-                json!({"input": "scroll", "x": 1, "y": 1, "dy": 21}),
-            ),
-            (
-                json!({"input": "scroll", "x": 1, "y": 1, "dx": 1}),
-                json!({"input": "scroll", "x": 1, "y": 1}),
-            ),
-            (
-                json!({"input": "type", "text": "a".repeat(200)}),
-                json!({"input": "type", "text": "a".repeat(201)}),
-            ),
-            (
-                json!({"input": "key", "chord": "ctrl+s", "repeat": 20}),
-                json!({"input": "key", "chord": "ctrl+s", "repeat": 21}),
-            ),
-            (
-                json!({"input": "wait", "ms": 100}),
-                json!({"input": "wait", "ms": 99}),
-            ),
-            (
-                json!({"input": "wait", "ms": 200}),
-                json!({"input": "wait", "ms": 200, "x": 1}),
-            ),
-        ] {
+        // The members of each input: in their bounds, just outside, and what the refusal says.
+        #[rustfmt::skip]
+        let rows = [
+            (json!({"input": "click", "x": 1, "y": 1, "button": "middle"}), json!({"input": "click", "x": 1, "y": 1, "button": "fourth"}), "`button` is left, right or middle"),
+            (json!({"input": "right_click", "x": 1, "y": 1, "mods": "ctrl+shift"}), json!({"input": "right_click", "x": 1, "y": 1, "mods": "hyper"}), "unknown modifier `hyper`"),
+            (json!({"input": "hover", "x": 1, "y": 1}), json!({"input": "hover", "x": 1.5, "y": 1}), "`x` is an integer frame pixel"),
+            (json!({"input": "drag", "x": 1, "y": 1, "to_x": 2, "to_y": 2}), json!({"input": "drag", "x": 1, "y": 1}), "`to_x`"),
+            (json!({"input": "scroll", "x": 1, "y": 1, "dy": -20}), json!({"input": "scroll", "x": 1, "y": 1, "dy": 21}), "`dy` is a whole number of lines from -20 to 20"),
+            (json!({"input": "scroll", "x": 1, "y": 1, "dx": 1}), json!({"input": "scroll", "x": 1, "y": 1}), "a scroll needs `dx` or `dy`"),
+            (json!({"input": "type", "text": "a".repeat(200)}), json!({"input": "type", "text": "a".repeat(201)}), "`text` is 1 to 200 characters"),
+            (json!({"input": "type", "text": "é"}), json!({"input": "type", "text": "a\tb"}), "without control characters"),
+            (json!({"input": "key", "chord": "ctrl+s", "repeat": 20}), json!({"input": "key", "chord": "ctrl+s", "repeat": 21}), "`repeat` is 1 to 20"),
+            (json!({"input": "wait", "ms": 100}), json!({"input": "wait", "ms": 99}), "`ms` is 100 to 5000"),
+            (json!({"input": "wait", "ms": 5000}), json!({"input": "wait", "ms": 5001}), "`ms` is 100 to 5000"),
+            (json!({"input": "wait", "ms": 200}), json!({"input": "wait", "ms": 200, "x": 1}), "unknown member `x` of `wait`"),
+
+        ];
+        for (good, bad, refusal) in rows {
             assert!(parse_inputs_in(&good.to_string(), large).is_ok(), "{good}");
-            assert!(parse_inputs_in(&bad.to_string(), large).is_err(), "{bad}");
+            let said = parse_inputs_in(&bad.to_string(), large).unwrap_err();
+            assert!(said.contains(refusal), "{bad}: {said}");
         }
         let words = |line: &str| line.split(' ').map(str::to_owned).collect::<Vec<_>>();
         let zoom = |line: &str, g| parse_zoom_in(&words(line), g).is_ok();
         assert!(zoom("1152 0 768 497", Geometry::DEFAULT) && !zoom("0 0 769 10", large));
+        assert!(zoom("0 0 768 497", Geometry::DEFAULT) && !zoom("1153 0 768 497", Geometry::DEFAULT));
         assert!(!zoom("1600 900 768 497", Geometry::DEFAULT) && zoom("1600 900 768 497", large));
+        assert!(!zoom("1 2 3", large), "a zoom has four numbers");
         // The `key=value` form types the integer members and leaves a text a text.
         let read = |name: &str, line: &str| parse_input_args_in(name, &words(line), large).map(Value::Object);
         assert_eq!(
@@ -916,20 +912,22 @@ mod tests {
             read("type", "text=12"),
             Ok(json!({"input": "type", "text": "12"}))
         );
+        assert!(read("click", "x=2560 y=0").is_err_and(|e| e.contains("outside the frame")));
         assert_eq!(read("file.save", "x=1"), Err(NO_ACTIONS.to_owned()));
         // The window and the scale of `start`.
-        for (window, ppp) in [
-            ("1920", "1"),
-            ("800x600", "1"),
-            ("1920x1080", "0.5"),
-            ("3840x2160", "2"),
+        for (window, ppp, refusal) in [
+            (Some("1920"), None, "--window needs <width>x<height>"),
+            (Some("800x600"), None, "--window must be from 1024x640"),
+            (None, Some("0.5"), "--ppp needs a number from 1 to 3"),
+            (Some("3840x2160"), Some("2"), "a frame larger than 3840 × 2400"),
         ] {
-            assert!(
-                Geometry::parse(Some(window), Some(ppp)).is_err(),
-                "{window} at {ppp}"
-            );
+            let said = Geometry::parse(window, ppp).unwrap_err();
+            assert!(said.contains(refusal), "{window:?} at {ppp:?}: {said}");
         }
-        let sharp = Geometry::parse(Some("1920x1080"), Some("2")).unwrap();
-        assert_eq!((sharp.frame_width(), sharp.frame_height()), (3840, 2216));
+        assert_eq!(Geometry::parse(None, None), Ok(Geometry::DEFAULT));
+        for (ppp, frame) in [("1.5", (2880, 1662)), ("2", (3840, 2216))] {
+            let sharp = Geometry::parse(None, Some(ppp)).unwrap();
+            assert_eq!((sharp.frame_width(), sharp.frame_height()), frame, "{ppp}");
+        }
     }
 }

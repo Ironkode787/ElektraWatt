@@ -694,8 +694,7 @@ mod tests {
         }
     }
 
-    /// A run lives outside the repository in a folder of its own, under a plain name; the subcommand wants the built
-    /// guide unless told not to.
+    /// A run lives outside the repository in a folder of its own, under a plain name.
     #[test]
     fn a_folder_inside_the_repository_or_an_existing_run_is_refused() {
         let tmp = Tmp::new("start-refuse");
@@ -712,8 +711,25 @@ mod tests {
             let e = made(&root, &args(&tmp, bad)).unwrap_err().to_string();
             assert!(e.contains("is not a run ID"), "{bad:?}: {e}");
         }
-        assert_eq!(book_refusal(&root, false), Some(NO_BOOK));
-        assert_eq!(book_refusal(&root, true), None);
+        made(&root, &args(&tmp, "Job-2.a_b")).unwrap();
+    }
+
+    /// The command `blind start` refuses a run while the guide is not built, before it makes a folder, unless it is told
+    /// to go without; a run made without the guide has an empty one.
+    #[test]
+    fn the_start_command_wants_the_built_guide() {
+        let tmp = Tmp::new("start-book");
+        let root = fake_repo(&tmp);
+        let out = tmp.0.join("runs");
+        let out_arg = out.to_str().unwrap();
+        #[rustfmt::skip]
+        let line = ["start", "--kind", "free", "--task", "job", "--run", "b1", "--out", out_arg, "--stateless"];
+        let refusal = super::super::run(&line.map(str::to_owned), &root).unwrap_err();
+        assert_eq!(refusal.to_string(), NO_BOOK);
+        assert!(!out.join("b1").exists());
+        assert_eq!(book_refusal(&root, true), None, "--no-book");
+        let run = made(&root, &args(&tmp, "b2")).unwrap();
+        assert_eq!(std::fs::read_dir(run.path("book")).unwrap().count(), 0);
         write(&root, &[("target/book/index.html", "<html></html>\n")]);
         assert_eq!(book_refusal(&root, false), None);
     }
@@ -753,8 +769,14 @@ mod tests {
                 assert!(said.contains(reads), "{which}: {said}");
             }
         }
+        assert!(!check.path("reports/project-t1.pdf").exists());
         std::fs::remove_file(drafter.path("out/check.txt")).unwrap();
         assert!(report(&drafter, "check").unwrap().contains("does not exist yet"));
+        std::fs::remove_file(drafter.path("out/project-t1.pdf")).unwrap();
+        assert_eq!(
+            report(&check, "pdf").unwrap(),
+            "harness: the drafter's out/project-t1.pdf does not exist\n"
+        );
         // No file of the check run's folder holds a word of the drafter's notes.
         let mut folders = vec![check.dir.clone()];
         while let Some(folder) = folders.pop() {
@@ -835,11 +857,32 @@ mod tests {
             ..args(&tmp, "r6")
         };
         let e = made(&root, &brief).unwrap_err().to_string();
-        assert!(e.contains("start project sample could not be made"), "{e}");
+        assert_eq!(
+            e,
+            "the task's start project sample could not be made: fixtures/sample/sample.ew is missing"
+        );
         assert!(!tmp.0.join("runs/r6").exists());
         std::fs::create_dir_all(tmp.0.join("runs/r6")).unwrap();
         assert!(made(&root, &brief).is_err());
         assert!(tmp.0.join("runs/r6").is_dir(), "it was there before");
+    }
+
+    /// A task starts on a project that the harness knows; for another one nothing is made.
+    #[test]
+    fn a_start_project_that_the_harness_does_not_know_is_refused() {
+        let tmp = Tmp::new("start-project");
+        let root = fake_repo(&tmp);
+        let dest = tmp.0.join("dest");
+        let e = make_start_project(&root, "golden-a", &dest)
+            .unwrap_err()
+            .to_string();
+        assert_eq!(
+            e,
+            "the task's start project golden-a could not be made: task.toml: `start` is `sample`"
+        );
+        assert!(!dest.exists());
+        make_start_project(&root, "sample", &dest).unwrap();
+        assert!(dest.join("project.json").is_file());
     }
 
     /// A started run holds its copies of the harness, the product and the texts, no time and no name; a brief's run holds
@@ -862,10 +905,23 @@ mod tests {
             ("work/parts.csv", "a;b\n"),
             (".harness/hints.toml", "[[hint]]\ntext = \"Look.\"\n"),
             (".harness/content/symbols/x.json", "{}\n"),
+            (".harness/HELP.md", "Help {blind}\n"),
+            (
+                ".harness/reference/actions.txt",
+                "a View \"x\" menu none shortcut none context global params \"\"\n",
+            ),
             ("book/index.html", "<html></html>\n"),
+            ("drafter.md", ""),
         ] {
             assert_eq!(read(run.path(rel)), text, "{rel}");
         }
+        for folder in ["config", "out"] {
+            assert!(run.path(folder).is_dir(), "{folder}");
+        }
+        assert!(!run.path("frames").exists(), "a text run has no frames");
+        let prompt = read(run.path("prompt.md"));
+        let asks = format!("Ask with {} hint u1.", run.blind_command());
+        assert!(prompt.contains(&asks), "{asks}: {prompt}");
         for exe in [
             run.harness_exe(),
             run.product_exe("elektrawatt"),
@@ -882,12 +938,19 @@ mod tests {
         let rj = run.load().unwrap();
         assert_eq!((rj.start.as_deref(), &*rj.app_version), (Some("sample"), "0.0.0"));
         assert_eq!(rj.rounds, ["R0"]);
+        assert_eq!(
+            rj.files.get("tools/blind/HELP.md"),
+            Some(&crate::blind::run::sha256_hex(b"Help {blind}\n")),
+            "a run records the digests of its files"
+        );
         let base = Kind::Brief.caps();
         assert_eq!(
             (rj.caps.turns, rj.caps.steps, rj.caps.looks),
             (base.turns * 2, base.steps * 2, base.looks * 2)
         );
         assert_eq!(rj.caps.refusals, base.refusals);
+        a.turns = Some(0);
+        assert_eq!(a.caps(), base, "no turns asked for");
         for rel in ["run.json", "turns.jsonl", "steps.uiscript", "prelude.uiscript"] {
             let text = read(run.path(rel));
             for word in ["host", "user", "timestamp", "\"date\"", "\"pid\""] {
@@ -914,20 +977,29 @@ mod tests {
         assert_eq!(read(replayed.join("work/project/project.json")), "{}\n");
         assert_eq!(read(replayed.join("work/parts.csv")), "a;b\n");
 
-        for (id, geometry, window, flags) in [
-            ("v1", None, [1920, 1080], &[][..]),
+        for (id, geometry, window, flags, picture) in [
+            (
+                "v1",
+                None,
+                [1920, 1080],
+                &[][..],
+                "This run's picture is 1920 × 1108 pixels: `x` from 0 to 1919, `y` from 0 to 1107;",
+            ),
             (
                 "v2",
                 Geometry::parse(Some("2560x1440"), Some("1")).ok(),
                 [2560, 1440],
                 &["--window", "2560x1440", "--ppp", "1"],
+                "This run's picture is 2560 × 1468 pixels: `x` from 0 to 2559, `y` from 0 to 1467;",
             ),
         ] {
             let mut a = args(&tmp, id);
-            (a.senses, a.geometry) = (Senses::Visual, geometry);
+            (a.senses, a.geometry, a.folios) = (Senses::Visual, geometry, Vec::new());
             let run = made(&root, &a).unwrap();
             let rj = run.load().unwrap();
             assert_eq!((rj.window, rj.ppp), (Some(window), Some(1.0)), "{id}");
+            assert_eq!((rj.folios.len(), rj.start), (0, None), "{id} was given neither");
+            assert!(!run.path("work/project").exists(), "{id}");
             let command = super::super::session::ProcessProduct::command(&run, "record.ewcmd");
             let argv: Vec<_> = command.get_args().map(|s| s.to_string_lossy()).collect();
             assert!(argv.iter().any(|x| x == "--visual"), "{argv:?}");
@@ -940,10 +1012,10 @@ mod tests {
                 flags.is_empty() || argv.windows(4).any(|w| w == flags),
                 "{argv:?}"
             );
-            assert!(
-                read(run.path("prompt.md")).contains(&Geometry::of(&rj).prompt_line()),
-                "{id}"
-            );
+            let prompt = read(run.path("prompt.md"));
+            assert!(prompt.contains(picture), "{id}: {prompt}");
+            assert!(run.path("frames").is_dir() && run.path("work").is_dir(), "{id}");
+            assert_eq!(read(run.path(".harness/HELP-VISUAL.md")), "Help visual {blind}\n");
         }
     }
 }

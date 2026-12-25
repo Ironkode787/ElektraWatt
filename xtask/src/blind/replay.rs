@@ -824,7 +824,9 @@ mod tests {
         let command = replay_command(Path::new("elektrawatt"), &inputs, Path::new("d"));
         let args: Vec<_> = command.get_args().collect();
         assert!(
-            args.ends_with(&["--no-frames", "--window", "2560x1440", "--ppp", "1"].map(AsRef::as_ref)),
+            args.ends_with(
+                &["--visual", "--no-frames", "--window", "2560x1440", "--ppp", "1"].map(AsRef::as_ref)
+            ),
             "{args:?}"
         );
         // Up to its step 1: the prelude's outcome and that step's, and no page text of the whole run.
@@ -832,6 +834,22 @@ mod tests {
         assert_eq!((inputs.steps.len(), inputs.outcomes.len()), (1, 2));
         assert!(inputs.epilogue.is_empty() && inputs.epilogue_range.is_none());
 
+        // A folder with a drive letter, on every system: each spelling of it, and the letter in either case.
+        let drive = Normaliser::new(Path::new("C:\\Temp\\ew-blind\\r1"));
+        for path in [
+            "C:\\Temp\\ew-blind\\r1",
+            "C:/Temp/ew-blind/r1",
+            "C:\\\\Temp\\\\ew-blind\\\\r1",
+            "\\\\?\\C:\\Temp\\ew-blind\\r1",
+        ] {
+            for path in [path.to_owned(), path.replace("C:", "c:")] {
+                let text = drive.text(&format!("{{\"message\":\"wrote {path}\"}}"));
+                assert!(
+                    text.contains("«run»") && !text.contains("ew-blind"),
+                    "{path}: {text}"
+                );
+            }
+        }
         // The product's lines are compared without the version of their header, and only of the header.
         let norm = Normaliser::new(&run.dir);
         assert!(
@@ -858,6 +876,79 @@ mod tests {
         }
     }
 
+    /// What a replay compares of a visual run: each input with what it dispatched, each frame's name without its digest,
+    /// and that the application closed.
+    #[test]
+    fn the_outcomes_of_a_visual_run_hold_its_inputs_and_its_end() {
+        let key = |chord: &str| json!({"input": "key", "chord": chord});
+        let undo = json!([{"action": "edit.undo", "outcome": "done", "reason": null}]);
+        let transcript = [
+            json!({"frame": "t0000.png", "sha256": "ab", "dispatched": []}),
+            json!({"step": 1, "input": key("ctrl+z"), "dispatched": undo, "state": {"dirty": true}}),
+            json!({"step": 2, "input": key("alt+f4"), "dispatched": [], "closed": true}),
+        ];
+        let kept = [
+            json!({"frame": "t0000.png", "dispatched": []}),
+            json!({"step": 1, "input": key("ctrl+z"), "dispatched": undo}),
+            json!({"step": 2, "input": key("alt+f4"), "dispatched": [], "closed": true}),
+        ];
+        let text = outcomes_jsonl(&transcript.map(|line| line.to_string())).unwrap();
+        let outcomes: Vec<Value> = text.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+        assert_eq!(outcomes, kept);
+    }
+
+    /// A recording keeps the digests of the files its run was made from, so that a stale one is noticed, and how it is
+    /// replayed; only a self-test's keeps no digests.
+    #[test]
+    fn a_recording_keeps_its_digests_unless_it_is_a_self_test() {
+        let mut rj = crate::blind::testkit::new_run_json("r", crate::blind::run::Kind::Free);
+        rj.files = [("tools/blind/HELP.md".to_owned(), "ab".to_owned())].into();
+        let digests = rj.files.clone();
+        for (task, kept) in [
+            ("job", digests),
+            ("selftest", Default::default()),
+            ("selftest-visual", Default::default()),
+        ] {
+            rj.task = task.to_owned();
+            let recorded = recorded_run_json(&rj, "check");
+            assert_eq!(recorded.files, kept, "{task}");
+            assert_eq!(recorded.replay, "check");
+            let text = serde_json::to_string(&recorded).unwrap();
+            assert!(text.contains("\"$schema\":\"ew.blindrun/1\""), "{text}");
+            assert_eq!(
+                serde_json::from_str::<RunJson>(&text).unwrap(),
+                recorded,
+                "{task}"
+            );
+        }
+    }
+
+    /// `rescore --write` puts the new score in the place of the report's old one and touches nothing else; a report
+    /// without one gets it after its first paragraph.
+    #[test]
+    fn the_score_section_of_a_report_is_replaced_in_place() {
+        for (case, report, rescored) in [
+            (
+                "between two sections",
+                "# Run r\n\nkind free\n\n## Score\n\nold\n\n## Protocol\n\nturns 1\n",
+                "# Run r\n\nkind free\n\n## Score\n\nnew\n\n## Protocol\n\nturns 1\n",
+            ),
+            (
+                "the last section",
+                "# Run r\n\n## Score\n\nold\n",
+                "# Run r\n\n## Score\n\nnew\n\n",
+            ),
+            (
+                "none yet",
+                "# Run r\n\n## Protocol\n",
+                "# Run r\n\n## Score\n\nnew\n\n## Protocol\n",
+            ),
+        ] {
+            let text = with_score_section(report, "## Score\n\nnew\n\n");
+            assert_eq!(text, rescored, "{case}");
+        }
+    }
+
     /// The agent's steps carry no ID; the prelude may, where it is the task's committed one; a report may.
     #[test]
     fn a_raw_uuid_is_refused_except_in_the_tasks_own_prelude() {
@@ -866,20 +957,33 @@ mod tests {
             format!("library.embed \"{B}\"\n"),
         );
         let no_id = with_id.replace("0197", "g197");
+        let short = with_id.replace("2b\"", "2\"");
+        let (agents, not_the_tasks) = ("the agent's steps carry none", "not the task's committed prelude");
         for (file, text, committed, refused) in [
-            ("steps.uiscript", &*with_id, None, true),
-            ("steps.uiscript", "step \"open\"\n", None, false),
-            // No ID: a letter that is no hexadecimal digit.
-            ("steps.uiscript", &no_id, None, false),
-            ("prelude.uiscript", &with_id, Some(&*with_id), false),
-            ("prelude.uiscript", &with_id, Some(&*other), true),
-            ("prelude.uiscript", &with_id, None, true),
-            ("prelude.uiscript", "step \"open\"\n", None, false),
-            ("out/report.md", &with_id, None, false),
+            ("steps.uiscript", &*with_id, None, Some(agents)),
+            ("steps.uiscript", "step \"open\"\n", None, None),
+            // No ID: a letter that is no hexadecimal digit, a digit too few, an alias.
+            ("steps.uiscript", &no_id, None, None),
+            ("steps.uiscript", &short, None, None),
+            ("steps.uiscript", "id:@3 ew.iec.mcb-1pn@qet10\n", None, None),
+            ("prelude.uiscript", &with_id, Some(&*with_id), None),
+            ("prelude.uiscript", &with_id, Some(&*other), Some(not_the_tasks)),
+            ("prelude.uiscript", &with_id, None, Some(not_the_tasks)),
+            ("prelude.uiscript", "step \"open\"\n", None, None),
+            ("out/report.md", &with_id, None, None),
         ] {
             let refusal = raw_uuid_refusal(file, text, committed);
-            assert_eq!(refusal.is_some(), refused, "{file} {text} {committed:?}");
+            assert_eq!(
+                refusal.is_some(),
+                refused.is_some(),
+                "{file} {text} {committed:?}"
+            );
+            assert!(refusal.unwrap_or_default().contains(refused.unwrap_or_default()));
         }
+        // The transcript has none at all: the first line that holds one is named.
+        let line = |lines: &[&str]| crate::blind::normalise::find_uuid_line(lines.iter().copied());
+        assert_eq!(line(&["a", "b", &format!("x{A}y")]), Some((3, A.to_owned())));
+        assert_eq!(line(&["a", "@1"]), None);
     }
 
     /// A replay fails for each thing that differs and names it; without one it holds.

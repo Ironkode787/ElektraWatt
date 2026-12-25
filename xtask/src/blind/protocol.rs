@@ -896,6 +896,8 @@ pub mod tests {
             std::fs::read_to_string(f.run.path("drafter.md")).unwrap(),
             "## Turn 1\npatience 9 flow 8\nit opened the dialog\n\n"
         );
+        let longest = format!("patience 0 flow 10 {}", "x".repeat(NOTE_MAX));
+        assert_eq!(f.note(&longest), "noted turn 2\n", "each bound is inside");
         let counts = f.run.load().unwrap().counts;
         assert_eq!((counts.turns, counts.steps, counts.looks), (2, 2, 1));
         assert_eq!(f.run.steps().unwrap().len(), 3);
@@ -922,7 +924,7 @@ pub mod tests {
                 "{out}"
             );
             assert_eq!(lines[2..], ["3 ui.dismiss skipped", "4 help.about skipped"]);
-            assert_eq!(f.backend.sent.len(), sent, "{second}");
+            assert_eq!(f.backend.sent, ["help.about", second][..sent]);
             assert_eq!(f.run.steps().unwrap().len(), sent, "{second}");
             let counts = f.run.load().unwrap().counts;
             assert_eq!(
@@ -931,8 +933,11 @@ pub mod tests {
                 "{second}"
             );
             let turn = f.run.turns().unwrap().remove(0);
-            assert_eq!(turn.first_not_done.is_some(), sent == 2, "{second}");
-            assert_eq!(turn.refusal.is_some(), sent == 1, "{second}");
+            assert_eq!(turn.steps, Some([1, counted.0]), "{second}");
+            let not_done = turn.first_not_done.map(|step| step.action);
+            assert_eq!(not_done.as_deref(), (sent == 2).then_some(second));
+            let refusal = turn.refusal.unwrap_or_default();
+            assert_eq!(refusal.starts_with(said), sent == 1, "{second}: {refusal}");
         }
         let mut f = fixture(Kind::Free);
         let out = f.run_do(&[about(), s("edit.undo", json!({}))]);
@@ -946,6 +951,10 @@ pub mod tests {
             (
                 r#"{"action":"props.set","outcome":"done","reason":null,"pending":"4 devices"}"#,
                 "1 props.set done\n  preview: 4 devices; Apply or Cancel",
+            ),
+            (
+                r#"{"action":"file.open","outcome":"failed","reason":null,"message":"It failed."}"#,
+                "1 file.open failed \"It failed.\"",
             ),
         ] {
             assert_eq!(step_text(1, &Sent::parse(line.to_owned()).unwrap()), text);
@@ -972,7 +981,8 @@ pub mod tests {
             f.turn(fail("missing"), fine);
             assert_eq!(f.run.load().unwrap().counts.broken, broken, "{case}");
             let log = std::fs::read_to_string(f.run.path("drafter.md")).unwrap();
-            assert_eq!(log.contains("broken: file.open"), broken == 1, "{case}: {log}");
+            let said = "broken: file.open {\"dir\":\"missing\"} failed It failed.\n";
+            assert_eq!(log.contains(said), broken == 1, "{case}: {log}");
             let again = f.run_do(&[fail("missing")]);
             assert_eq!(
                 again.starts_with("harness: marked broken"),
@@ -987,6 +997,14 @@ pub mod tests {
         assert_eq!(f.run.load().unwrap().counts.broken, 0, "the selection changed");
         f.turn(fail("missing"), fine);
         assert_eq!(f.run.load().unwrap().counts.broken, 1, "the selection stayed");
+        let selected: Vec<bool> = f
+            .run
+            .turns()
+            .unwrap()
+            .into_iter()
+            .filter_map(|t| t.first_not_done.map(|step| step.selection.is_some()))
+            .collect();
+        assert_eq!(selected, [false, true, true], "a turn records its selection");
     }
 
     /// Three notes in a row with patience 2 or less, or five with flow 2 or less, end the run; the hand-back is still
@@ -1001,7 +1019,7 @@ pub mod tests {
             ("four low flows", &["patience 9 flow 0 x"; 4], false),
             (
                 "a good note between",
-                &["patience 1 flow 9 x", "patience 2 flow 9 x", "patience 8 flow 9 x", "patience 1 flow 9 x"],
+                &["patience 1 flow 9 x", "patience 2 flow 9 x", "patience 8 flow 9 x", "patience 1 flow 9 x", "patience 2 flow 9 x"],
                 false,
             ),
         ];
@@ -1058,13 +1076,15 @@ pub mod tests {
             assert_eq!(looks.end(), None);
             looks.look(&LookOpts::default());
         }
-        for (cap, f) in [
+        for (cap, mut f) in [
             ("turns", turns),
             ("steps", steps),
             ("refusals", refusals),
             ("looks", looks),
         ] {
             assert_eq!(f.end().as_deref(), Some("cap"), "{cap}");
+            let said = f.look(&LookOpts::default());
+            assert_eq!(said, "harness: the run has ended (cap)\n", "{cap}");
         }
 
         let mut gone = fixture(Kind::Free);
@@ -1088,7 +1108,7 @@ pub mod tests {
         };
         let changed = LookOpts {
             diff: true,
-            ..of(&["title", "status"])
+            ..of(&["title:", "status"])
         };
         let menus = LookOpts {
             menus: true,
@@ -1108,7 +1128,10 @@ pub mod tests {
                 &menus,
                 "title: Fake\nmenu File\n  item \"New\" enabled\npage \"101\"\n  label \"x\"\nstatus bar: ready\n",
             ),
-            (&of(&["page"]), "page \"101\"\n  label \"x\"\n"),
+            (
+                &of(&["title", "page"]),
+                "title: Fake\npage \"101\"\n  label \"x\"\n",
+            ),
             (
                 &page,
                 "page \"102\" \"Title\" reps 1 connections 0 junctions 0\n  rep \"S1\" cell \"101-B2\"\n",
@@ -1130,6 +1153,7 @@ pub mod tests {
         );
         let lines = |text: &str| text.chars().map(String::from).collect::<Vec<_>>();
         assert_eq!(line_diff(&lines("abcd"), &lines("acde")), ["- b", "+ e"]);
+        assert_eq!(line_diff(&[], &lines("ab")), ["+ a", "+ b"]);
     }
 
     /// A hand-back has the headings of its run's kind in order and is filed once; in a round task it waits for the
@@ -1150,7 +1174,8 @@ pub mod tests {
                 assert!(said.contains("missing or out of order"), "{file}: {said}");
             }
             assert_eq!(f.end(), None, "{file}");
-            handback(&f.run, &handback_text(headings)).unwrap();
+            let said = handback(&f.run, &handback_text(headings)).unwrap();
+            assert_eq!(said, "hand-back filed; the run is over\n", "{file}");
             assert_eq!(f.end().as_deref(), Some("handback"), "{file}");
             assert_eq!(
                 std::fs::read_to_string(f.run.path(file)).unwrap(),
@@ -1164,9 +1189,27 @@ pub mod tests {
         let text = handback_text(&HANDBACK_HEADINGS);
         let said = handback(&round.run, &text).unwrap();
         assert!(said.starts_with("harness: file the questionnaire"), "{said}");
-        assert!(!round.run.load().unwrap().handed_back);
+        assert!(!round.run.load().unwrap().handed_back && !round.run.path("handback.md").exists());
         std::fs::write(round.run.path("questionnaire.json"), "{}\n").unwrap();
         handback(&round.run, &text).unwrap();
         assert!(round.run.load().unwrap().handed_back);
+    }
+
+    /// The hand-back is still taken after a cap or the closed application ended the run, which keeps that end; a run
+    /// whose session is gone takes none.
+    #[test]
+    fn an_ended_run_takes_its_handback_unless_its_session_is_gone() {
+        for (end, taken) in [
+            ("cap", true),
+            ("app-closed", true),
+            ("lost", false),
+            ("diverged", false),
+        ] {
+            let f = fixture(Kind::Free);
+            f.run.update(|j| j.end = Some(end.to_owned())).unwrap();
+            handback(&f.run, &handback_text(&HANDBACK_HEADINGS)).unwrap();
+            assert_eq!(f.run.load().unwrap().handed_back, taken, "{end}");
+            assert_eq!(f.end().as_deref(), Some(end));
+        }
     }
 }
