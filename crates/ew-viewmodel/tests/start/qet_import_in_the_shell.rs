@@ -456,6 +456,7 @@ fn a_qelectrotech_file_is_re_imported_into_the_open_project() {
         "file.reimport_qet",
         json!({ "file": path(&qet), "accept": true }),
     );
+    done(&mut shell, "messages.migration", json!({"on": false}));
     done(&mut shell, "file.reimport_qet_apply", json!({}));
     assert_eq!(
         shell.toast().map(|t| t.text.as_str()),
