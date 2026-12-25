@@ -245,10 +245,8 @@ command, with origin `Cli{subcommand}`:
 2. If the command can proceed, EW prints the change summary on the controlling terminal and asks the person to type
    the revision label, the rule ID of the waiver, or `trust` / `install`. There is no `--yes` flag.
 3. Without a controlling terminal (CI runner, pipe, `nohup`), the subcommand exits 2 with "HumanOnly: needs an
-   interactive terminal". Test builds of `ew-testkit` confirm through a test-build confirmation hook that release
-   builds do not contain (asserted absent in release binaries like the egui inspection feature; the tests are in
-   [18](18-quality-security-release.md)), so the fault-injection test of
-   `ew revision release` ([05](05-project-format-and-persistence.md) §14) still runs in CI.
+   interactive terminal". The tests of these subcommands answer through an injected terminal
+   ([18](18-tests-ci.md) §2.2).
 
 Like four-eyes sign-off, this is a process control, not an authentication: a person who scripts a pseudo-terminal
 can defeat it, but no agent, plugin, replay or pipeline step can reach the gate by accident.

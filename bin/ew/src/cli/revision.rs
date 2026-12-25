@@ -82,8 +82,8 @@ pub(super) fn typed_word(
 }
 
 /// [`run_revision`] with the terminal test, the reader, the writer, the store options, the date and the git port
-/// injected: the confirmation hook of the tests (doc 18 section 3.15's `test-confirm`, realised as the injected
-/// terminal; the production binary reads the real terminal and exits 2 without one, and runs the `git` executable).
+/// injected, for the tests; the production binary reads the real terminal and exits 2 without one, and runs the `git`
+/// executable.
 pub(super) fn run_revision_with(
     a: &RevisionArgs,
     terminal: bool,

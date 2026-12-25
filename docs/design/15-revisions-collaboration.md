@@ -561,8 +561,7 @@ EW-IMP-104; a revision value that every folio shares becomes the label of the pr
 - **Approval.** The approval is the CLI subcommand `ew revision approve --as <checker>` with `<checker>` ≠
   `<engineer>`. It cannot be a line of a command log, because a replay may not run `HumanOnly` commands (§5.4), and
   a sign-off digest cannot be stored ahead, since it is bound to the content digest of the saved project. In tests
-  the terminal confirmation comes from the test-build confirmation hook of
-  [18](18-quality-security-release.md) §3.15.
+  the terminal confirmation comes from an injected terminal ([18](18-tests-ci.md) §2.2).
 - **Release.** The archive verifies; in a git project the tag `ew/rev/<label>` exists; `changed_pages` holds the
   pages that changed; the revision overview shows the revision Released. Warnings do not block. The next content
   edit opens the next revision, and from 1.0 draft exports carry "DRAFT <label>" (FR-OUT-021).

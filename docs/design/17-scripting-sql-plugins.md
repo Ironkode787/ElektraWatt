@@ -30,8 +30,8 @@ host registers it, and enforces operation and depth limits ([rust-ecosystem](../
   rounding) and lengths as integer nanometres, so scripts add no float noise ([15](15-checks-revisions-collaboration.md) §3.7).
 - **Ordering.** Collections handed to scripts are sorted by ID; rhai object maps are ordered, so iteration order is
   deterministic.
-- **Build guard.** CI fails if rhai's `unchecked` feature is enabled anywhere in the dependency graph, because it
-  removes every limit below ([18](18-quality-security-release.md)).
+- **Build guard.** With the crate comes a ban on its `unchecked` feature in `ci/dep-rules.toml`, because it removes every
+  limit below.
 
 | Limit | Formula | Rule | Automation |
 |---|---|---|---|

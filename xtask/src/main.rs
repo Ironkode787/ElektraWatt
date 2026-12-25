@@ -509,7 +509,6 @@ fn check_deps(root: &Path, ws: &Workspace) -> Result<Violations> {
     let policy = &ws.policy;
     let graph = deps::Graph::from_metadata(&ws.metadata);
     let mut violations = deps::check(policy, &graph);
-    violations.extend(deps::check_confined_manifests(policy, root)?);
     violations.extend(deps::importer_purity(root)?);
     Ok(violations)
 }

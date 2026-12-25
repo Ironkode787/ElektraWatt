@@ -151,21 +151,9 @@ feature = "dlopen"
 reason = "without it the build script probes pkg-config and the binary links libwayland (a system package on the CI image)"
 
 [[banned_features]]
-crate = "rhai"
-feature = "unchecked"
-allowed_kinds = []
-
-[[banned_features]]
 crate = "egui"
 feature = "inspection"
 allowed_kinds = []
-
-# `ew` declares no `test-confirm` feature: doc 18 §3.15's test-build confirmation hook is an injected terminal. The
-# ban stays as the guard doc 18 names for it, and CI-R-09's release assertions check it.
-[[banned_features]]
-crate = "ew"
-feature = "test-confirm"
-allowed_kinds = ["dev"]
 
 # Doc 05 §3.1, §10.3: canonical JSON needs serde_json's sorted `Map`; `preserve_order` switches every
 # `Map` in the build to insertion order through feature unification and would change the bytes of unknown
@@ -213,9 +201,9 @@ allowed_packages = ["ew-derive", "ew-commands", "ew-store"]
 [importers]
 pattern = "ew-import-*"
 
-# ADR-0024 decision 4 and NFR-LIC-05: QET-derived code is confined. Only ew-api depends on ew-import-qet;
-# ew-plugin-host and the permissive crates never reach it, directly or transitively ("@permissive" stands
-# for every crate of the permissive layer).
+# ADR-0024 decision 4 and NFR-LIC-05: QET-derived code is confined. Only ew-api depends on ew-import-qet; the
+# permissive crates never reach it, directly or transitively ("@permissive" stands for every crate of the
+# permissive layer).
 [[confined]]
 crate = "ew-import-qet"
 only_direct_dependents = ["ew-api"]

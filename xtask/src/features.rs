@@ -4,7 +4,7 @@
 //! The feature rule of `cargo xtask rules`: the feature bans of 18 §5.2 CI-PR-09, driven by `[[banned_features]]` and
 //! `banned_crates` in `ci/dep-rules.toml`.
 //!
-//! Test-only and unsafe features (`ew/test-confirm`, egui `inspection`, rhai `unchecked`) and the `egui_mcp` and
+//! Test-only features (egui `inspection`) and the `egui_mcp` and
 //! `ew-testids` crates must never be enabled on a non-test dependency edge. The check reads the
 //! declared dependencies of every workspace package (`cargo metadata`: the features requested on each edge
 //! and its kind) and fails when
