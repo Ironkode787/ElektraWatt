@@ -284,7 +284,8 @@ fn a_spare_valve_says_so_until_it_is_used() {
 }
 
 /// The printed tube list has the room for its texts at one size: the roles, the line kind and the length's source are
-/// columns a person ticks in List columns…, and its file keeps them.
+/// columns a person ticks in List columns…, and its file keeps them: `ew export report`'s, and Export list…'s and the
+/// package's too.
 #[test]
 fn the_tube_list_prints_its_rows_at_one_size() {
     let s = sample();
@@ -305,9 +306,16 @@ fn the_tube_list_prints_its_rows_at_one_size() {
         });
     assert_eq!(sizes.len(), 1, "{sizes:#?}");
     let list = csv(&s, "tube_list");
-    let header = list.lines().next().unwrap_or_default();
-    for word in ["Role at From", "Role at To", "Line", "Source"] {
-        assert!(header.split(',').any(|h| h == word), "{word} in {header}");
+    let format = ew_api::output::ListFormat::Csv(Default::default());
+    let file = ew_api::output::list_output(&q, &RowExport::Kind("tube_list".to_owned()), None, &format);
+    let ew_api::output::RowsOutput::Csv(for_people) = file.expect("Export list…").output else {
+        panic!("a CSV");
+    };
+    for file in [list, for_people] {
+        let header = file.lines().next().unwrap_or_default();
+        for word in ["Role at From", "Role at To", "Line", "Source"] {
+            assert!(header.split(',').any(|h| h == word), "{word} in {header}");
+        }
     }
 }
 

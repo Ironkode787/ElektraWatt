@@ -110,6 +110,11 @@ impl ReportKindDef for TubeList {
         ]
     }
 
+    /// The offered columns: a page has no room for them, the file has them (doc 11 §8.2).
+    fn filed(&self) -> &'static [&'static str] {
+        &["from_role", "to_role", "line_kind", "length_source"]
+    }
+
     fn rows(&self, q: &Q, _block: &ReportBlock) -> RowSet {
         let mut set = RowSet::new(self.columns());
         for r in q.get::<TubeRows>(()).iter() {
