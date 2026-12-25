@@ -20,7 +20,7 @@ use crate::tools::{
 };
 use ew_api::output::{CatalogueSymbol, PlaceCatalogue, SymbolShape, Uuid};
 use ew_api::symbols::Ident;
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 use std::sync::Arc;
 
 impl Area<State> {
