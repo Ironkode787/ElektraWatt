@@ -2,11 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-<<<<<<< HEAD
-"POT-Creation-Date: 2026-12-25T07:52:55+01:00\n"
-=======
-"POT-Creation-Date: 2026-12-25T08:42:51+01:00\n"
->>>>>>> 03240c9298 (docs(book): the guide's message files follow its pages)
+"POT-Creation-Date: 2026-12-25T13:41:39+01:00\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -582,7 +578,7 @@ msgid ""
 msgstr ""
 
 #: src/tutorials/first-page.md:47 src/tutorials/terminal-strip-and-cable.md:58
-#: src/tutorials/reports-and-pdf.md:43 src/tutorials/import-qet.md:59
+#: src/tutorials/reports-and-pdf.md:43 src/tutorials/import-qet.md:68
 #: src/tutorials/symbol-editor.md:43 src/tutorials/plc-station.md:78
 #: src/tutorials/bus-network.md:79 src/tutorials/pneumatic-circuit.md:125
 msgid "What you learnt"
@@ -716,7 +712,7 @@ msgid ""
 msgstr ""
 
 #: src/tutorials/terminal-strip-and-cable.md:55
-#: src/tutorials/reports-and-pdf.md:40 src/tutorials/import-qet.md:56
+#: src/tutorials/reports-and-pdf.md:40 src/tutorials/import-qet.md:65
 #: src/tutorials/symbol-editor.md:40 src/tutorials/plc-station.md:75
 #: src/tutorials/bus-network.md:76 src/tutorials/pneumatic-circuit.md:116
 msgid ""
@@ -892,7 +888,8 @@ msgid ""
 "24 V supply that feeds a lamp through a switch. You import it, read the "
 "migration report that says what the import changed, guessed or left out, and "
 "fix the findings that are yours to fix, until the report shows only the "
-"record of the import itself. At the end you have a saved EW project."
+"record of the import and what the drawing leaves out. At the end you have a "
+"saved EW project."
 msgstr ""
 
 #: src/tutorials/import-qet.md:11
@@ -926,7 +923,7 @@ msgid ""
 "looks as it did in QElectroTech: the frame and the title block, the labels "
 "S1 and G1, and the three conductors where QElectroTech drew them. The "
 "Messages pane shows the **Migration report**, chosen in its header beside "
-"the project's own scheme: no errors, 8 warnings and 8 infos."
+"the project's own scheme: no errors, 8 warnings and 7 infos."
 msgstr ""
 
 #: src/tutorials/import-qet.md:28
@@ -937,31 +934,32 @@ msgstr ""
 
 #: src/tutorials/import-qet.md:29
 msgid ""
-"EW-IMP-119: the supply's element has no meaning EW knows, so G1 came in as a "
-"generic black box."
+"EW-IMP-119: QElectroTech does not say what the supply's element is, so G1 "
+"came in as a box with its pins; you say what it is in step 7. EW knew the "
+"switch and the lamp, and took the earth for a box too (step 8)."
 msgstr ""
 
-#: src/tutorials/import-qet.md:30
+#: src/tutorials/import-qet.md:31
 msgid ""
-"EW-IMP-103 and EW-NUM-001: the labels S1 and G1 are kept as frozen tags, "
-"because they do not follow the project's numbering."
+"EW-IMP-103 and EW-NUM-001: the labels S1 and G1 are kept as tags of their "
+"own, because they do not follow the project's numbering."
 msgstr ""
 
-#: src/tutorials/import-qet.md:32
+#: src/tutorials/import-qet.md:33
 msgid ""
-"EW-IMP-122: the lamp and the earth had no label. EW gave them the tags -1A1 "
+"EW-IMP-122: the lamp and the earth had no label. EW gave them the tags -1E1 "
 "and -1X1, and the page prints no tag for them, as QElectroTech printed none."
 msgstr ""
 
-#: src/tutorials/import-qet.md:34
+#: src/tutorials/import-qet.md:35
 msgid "EW-IMP-117: the file uses QElectroTech's default cross-reference formula."
 msgstr ""
 
-#: src/tutorials/import-qet.md:35
+#: src/tutorials/import-qet.md:36
 msgid "EW-IMP-006: the file's font, Sans Serif, is printed in Noto Sans."
 msgstr ""
 
-#: src/tutorials/import-qet.md:37
+#: src/tutorials/import-qet.md:38
 msgid ""
 "The others are live checks of the project, and yours to fix: EW-POT-009 says "
 "that the lamp's pin X2 and the supply's pin - are not connected; EW-CORE-041 "
@@ -969,7 +967,7 @@ msgid ""
 "workshop stock has no wire for the project's wires."
 msgstr ""
 
-#: src/tutorials/import-qet.md:40
+#: src/tutorials/import-qet.md:41
 msgid ""
 "Choose **Draw ▸ Wire** (`W`). Click the lamp's pin X2, at its bottom, then "
 "the supply's pin -, at the bottom of G1: the return wire is drawn. Choose "
@@ -977,115 +975,128 @@ msgid ""
 "Messages pane shows the project's own scheme, drafting."
 msgstr ""
 
-#: src/tutorials/import-qet.md:43
+#: src/tutorials/import-qet.md:44
 msgid ""
 "Click the lamp and choose **Edit ▸ Choose part…**. Type `lamp`, choose "
 "**EW-GEN-LMP-1**, and confirm with **Choose**. The lamp has its part."
 msgstr ""
 
-#: src/tutorials/import-qet.md:46
+#: src/tutorials/import-qet.md:47
 msgid ""
 "Click the switch S1, choose **Edit ▸ Choose part…**, type `on/off` and "
 "choose **EW-GEN-SW-1**."
 msgstr ""
 
-#: src/tutorials/import-qet.md:47
-msgid ""
-"Click the supply G1, choose **Edit ▸ Choose part…**, type `power supply` and "
-"choose **EW-GEN-PSU-1**."
-msgstr ""
-
 #: src/tutorials/import-qet.md:48
 msgid ""
-"Click the earth, choose **Edit ▸ Choose part…**, type `earth` and choose "
-"**EW-GEN-TRM-2**. Every device has its part, and EW-CORE-041 is gone."
-msgstr ""
-
-#: src/tutorials/import-qet.md:50
-msgid ""
-"Choose **Project ▸ Add the generic stock**. The workshop stock has wires of "
-"the usual sizes and colours, and EW-MFG-023 is gone."
+"Click the supply G1. No power supply can stand there while EW takes it for a "
+"box: choose **Draw ▸ Connect ▸ What it is…**, also a button in its "
+"Properties, set **What it is** to \"Power supply, AC to DC\" and choose "
+"**Apply**. EW proposes the pin of each point. Then choose **Edit ▸ Choose "
+"part…**, type `power supply` and choose **EW-GEN-PSU-1**."
 msgstr ""
 
 #: src/tutorials/import-qet.md:52
 msgid ""
-"Choose **Check ▸ Check project** (`F7`). The Messages pane shows the "
-"migration report again, with no error, 1 warning (EW-IMP-119) and 8 infos "
-"(EW-IMP-006, EW-IMP-103 twice, EW-IMP-117, EW-IMP-122 and EW-NUM-001 twice: "
-"the record of the import; and EW-CORE-086: no potential has a voltage, which "
-"a potential definition would give): nothing left to fix."
+"Click the earth and say with **Draw ▸ Connect ▸ What it is…** that it is "
+"\"Earth (PE), protective: the cabinet's earth\". Then choose **Edit ▸ Choose "
+"part…**, type `earth` and choose **EW-GEN-EST-6**. Every device has its "
+"part, and EW-CORE-041 is gone."
 msgstr ""
 
-#: src/tutorials/import-qet.md:61
+#: src/tutorials/import-qet.md:55
+msgid ""
+"Click the wire from the supply to the earth. It is green-yellow (GNYE) now "
+"that EW knows the earth: set its **Cross-section** in Properties to `1.5`, "
+"the smallest green-yellow wire of the generic stock. Then choose **Project ▸ "
+"Add the generic stock**. The workshop stock has wires of the usual sizes and "
+"colours, and EW-MFG-023 is gone."
+msgstr ""
+
+#: src/tutorials/import-qet.md:59
+msgid ""
+"Choose **Check ▸ Check project** (`F7`). The Messages pane shows the "
+"migration report again, with no error. The record of the import is 1 warning "
+"(EW-IMP-119) and 7 infos (EW-IMP-006, EW-IMP-103 twice, EW-IMP-117, "
+"EW-IMP-122 and EW-NUM-001 twice). The 3 other warnings say what this small "
+"drawing leaves out: the supply's part has a mains side, L and N, which have "
+"no wire (EW-POT-009, twice), and nothing feeds it (EW-POT-023). In a project "
+"of your own you draw what feeds the supply."
+msgstr ""
+
+#: src/tutorials/import-qet.md:70
 msgid ""
 "**File ▸ Import…** says what an import will make before it writes anything, "
 "and makes a new EW project of its own; the QElectroTech file is not changed."
 msgstr ""
 
-#: src/tutorials/import-qet.md:63
+#: src/tutorials/import-qet.md:72
 msgid ""
 "The folios arrive as QElectroTech drew them: the wires on their paths, the "
 "texts, shapes and images, the frame and the title block."
 msgstr ""
 
-#: src/tutorials/import-qet.md:65
+#: src/tutorials/import-qet.md:74
 msgid ""
 "The migration report lists two kinds of finding: the import's own record "
-"(the EW-IMP rules, and the frozen tags), which stays as a note of what "
+"(the EW-IMP rules, and the labels it kept), which stays as a note of what "
 "changed, and the live checks of the project, which go away when you fix them."
 msgstr ""
 
-#: src/tutorials/import-qet.md:67
+#: src/tutorials/import-qet.md:76
 msgid ""
 "In the Messages pane's header you switch between the migration report and "
 "the project's own scheme."
 msgstr ""
 
-#: src/tutorials/import-qet.md:68
+#: src/tutorials/import-qet.md:77
 msgid ""
 "[QElectroTech and EW](../explanation/qet-and-ew.md) explains how "
 "QElectroTech's elements, labels, conductors and folio reports become EW's "
 "functions, devices, wires and interruption points."
 msgstr ""
 
-#: src/tutorials/import-qet.md:71
+#: src/tutorials/import-qet.md:80
 msgid "Binding elements with a symbol map"
 msgstr ""
 
-#: src/tutorials/import-qet.md:73
+#: src/tutorials/import-qet.md:82
 msgid ""
-"Without help, every element comes in with a function EW makes up for it. A "
-"symbol map binds an element to one of EW's own coils, contacts, terminals or "
-"interruption points while it keeps its drawing, place and texts, so that its "
-"device can take a part and its tag, number and cross-reference follow the "
-"project."
+"EW reads what each element is from what QElectroTech says of it: a coil, a "
+"contact, a terminal, a lamp, a fuse, a switch or a breaker comes in as one "
+"of EW's own functions and takes a part of its kind. For an element that "
+"comes in as a box, **What it is…** in its Properties says it. A symbol map "
+"says it at the import, for a coil, a contact, a terminal or an interruption "
+"point, and names the texts that print the tag, the number and the "
+"cross-reference, so that these follow the project; the element keeps its "
+"drawing and its place."
 msgstr ""
 
-#: src/tutorials/import-qet.md:77
+#: src/tutorials/import-qet.md:88
 msgid ""
 "The map is a table `symbol-map.csv` in the folder of the `.qet` file, one "
 "row per element:"
 msgstr ""
 
-#: src/tutorials/import-qet.md:86
+#: src/tutorials/import-qet.md:97
 msgid ""
 "`element`: the element's file name, a longer end of its collection path, or "
 "its UUID."
 msgstr ""
 
-#: src/tutorials/import-qet.md:87
+#: src/tutorials/import-qet.md:98
 msgid ""
 "`function`: the key of an EW coil, contact, terminal or interruption point, "
 "such as `ew.fn.coil`."
 msgstr ""
 
-#: src/tutorials/import-qet.md:88
+#: src/tutorials/import-qet.md:99
 msgid ""
 "`cps`: the function's connection points, one for each terminal of the "
 "element in its order; empty, in order."
 msgstr ""
 
-#: src/tutorials/import-qet.md:89
+#: src/tutorials/import-qet.md:100
 msgid ""
 "`tag`, `number`, `xref`: the element's text that prints the tag, a "
 "terminal's number and an interruption point's cross-reference: `label`, "
@@ -1093,7 +1104,7 @@ msgid ""
 "the usual one."
 msgstr ""
 
-#: src/tutorials/import-qet.md:93
+#: src/tutorials/import-qet.md:104
 msgid ""
 "**File ▸ Import…** reads the map when it lies beside the file: the import "
 "card says so, and the migration report says what each row bound. For a "
@@ -4431,25 +4442,27 @@ msgstr ""
 msgid ""
 "Choose **Enclosure** in the Draw tab's Layout group (also **Project ▸ Setup "
 "▸ Enclosure…**). An enclosure belongs to a location (`+CAB1`), the cabinet. "
-"The dialog proposes the page's location, else the project's first; in a "
-"project without one it proposes **New location**, the first choice of the "
-"Location list, with a code such as `CAB1` that you can change. It proposes "
-"the first enclosure part of the project or of an installed library, such as "
-"\"Wall enclosure 600 × 800 × 250 mm\"; choose others from the lists if you "
-"like, then **Create**. The page now shows the enclosure and its mounting "
-"plate, centred on the whole sheet at the scale that fits it, and the layout "
-"gets its legend: a list page right after the layout page (902.1 after 902) "
-"with the number, tag, quantity, part number and description of each item, "
-"which runs on over as many pages as it needs. Each device shows its tag "
-"where the tag fits inside it, and a numbered balloon where it does not (a "
-"terminal, a small part). A new location, the enclosure, and the plate on the "
-"page with its legend page are three steps of Undo. Another plate goes on the "
-"page through the page's **Surface** row in Properties, or **Mounting "
-"plate…** in the menu of Enclosure's arrow or the command search, which opens "
-"that row whatever Properties showed."
+"The dialog proposes the page's location, else the one most devices on the "
+"wiring pages have, but never one a supply comes from (`+Supply`). In a "
+"project with no other location it proposes **New location**, the first "
+"choice of the Location list, with a code such as `CAB1` that you can change. "
+"Where the project has a location that no device has yet, choose it yourself. "
+"It proposes the first enclosure part of the project or of an installed "
+"library, such as \"Wall enclosure 600 × 800 × 250 mm\"; choose others from "
+"the lists if you like, then **Create**. The page now shows the enclosure and "
+"its mounting plate, centred on the whole sheet at the scale that fits it, "
+"and the layout gets its legend: a list page right after the layout page "
+"(902.1 after 902) with the number, tag, quantity, part number and "
+"description of each item, which runs on over as many pages as it needs. Each "
+"device shows its tag where the tag fits inside it, and a numbered balloon "
+"where it does not (a terminal, a small part). A new location, the enclosure, "
+"and the plate on the page with its legend page are three steps of Undo. "
+"Another plate goes on the page through the page's **Surface** row in "
+"Properties, or **Mounting plate…** in the menu of Enclosure's arrow or the "
+"command search, which opens that row whatever Properties showed."
 msgstr ""
 
-#: src/how-to/panel-layout.md:27
+#: src/how-to/panel-layout.md:28
 msgid ""
 "The dialog says on which page the enclosure is drawn. A page that shows a "
 "surface of a cabinet already keeps it: there, as on a page that is not a "
@@ -4459,7 +4472,7 @@ msgid ""
 "drawing it."
 msgstr ""
 
-#: src/how-to/panel-layout.md:32
+#: src/how-to/panel-layout.md:33
 msgid ""
 "A location that has its enclosure already (made from another page) is not "
 "made twice: with that location chosen, the dialog says which part the "
@@ -4476,7 +4489,7 @@ msgid ""
 "cabinet, its mounting plate and its surfaces in one step."
 msgstr ""
 
-#: src/how-to/panel-layout.md:42
+#: src/how-to/panel-layout.md:43
 msgid ""
 "A cabinet keeps the size it was set with: saving its part in Parts with "
 "other sizes leaves it as it is, and the **Cabinet** row of -UC1 in "
@@ -4484,38 +4497,45 @@ msgid ""
 "cabinet…** gives the cabinet those sizes, through the same card."
 msgstr ""
 
-#: src/how-to/panel-layout.md:46
+#: src/how-to/panel-layout.md:47
 msgid "Rails and ducts"
 msgstr ""
 
-#: src/how-to/panel-layout.md:48
+#: src/how-to/panel-layout.md:49
 msgid ""
 "Choose **Draw ▸ Layout ▸ Rail** and click the rail's start and end on the "
 "plate (a rail runs across or up and down); the tool's card offers the rail "
 "part and the grid step. Draw as many rails as the cabinet needs."
 msgstr ""
 
-#: src/how-to/panel-layout.md:50
+#: src/how-to/panel-layout.md:51
 msgid ""
 "Choose **Draw ▸ Layout ▸ Duct** and click a duct's first point and each next "
 "point; a double click or `Enter` finishes it (`Esc` cancels it). The card "
 "asks for a duct's size when its part gives none."
 msgstr ""
 
-#: src/how-to/panel-layout.md:53
+#: src/how-to/panel-layout.md:54
 msgid "Place the devices"
 msgstr ""
 
-#: src/how-to/panel-layout.md:55
+#: src/how-to/panel-layout.md:56
 msgid ""
 "Show **View ▸ Panels ▸ Navigators ▸ Unplaced devices**. It lists the devices "
 "of the page's location that have no place yet. A device without a location "
 "is not listed: give it the location in Properties, under Structure, or give "
 "many at once: in the Devices list, mark their rows (or their group "
-"\"(none)\"), right-click and choose **Location…**."
+"\"(none)\"), right-click and choose **Location…**. On the layout page itself "
+"**Give location…** lists the devices of the wiring pages without a location, "
+"the cabinet's ticked for the cabinet's location and those of the field for "
+"any other: a guess, so look the ticks over. In both forms **New location**, "
+"last in the list, makes the location whose code you type under it. A wiring "
+"page without a location of its own shows that of the one cabinet whose "
+"devices it draws: the cabinet's tags stay short there, its title block names "
+"the cabinet, and only the field's devices print their location."
 msgstr ""
 
-#: src/how-to/panel-layout.md:59
+#: src/how-to/panel-layout.md:64
 msgid ""
 "Drag a device from the list onto a rail, or select its row, press `Enter` "
 "and click the place. On a rail it snaps to its neighbour, the rail's ends or "
@@ -4530,7 +4550,7 @@ msgid ""
 "and `Shift+Tab` go from thing to thing, row by row."
 msgstr ""
 
-#: src/how-to/panel-layout.md:66
+#: src/how-to/panel-layout.md:71
 msgid ""
 "To place by keys alone: with nothing selected, the HUD counts what waits for "
 "the face (\"3 wait for this door\") beside **Place next**. Press `I`: the "
@@ -4545,25 +4565,25 @@ msgid ""
 "reaches Unplaced devices: `Down` to a row and `Enter` floats it the same way."
 msgstr ""
 
-#: src/how-to/panel-layout.md:74
+#: src/how-to/panel-layout.md:79
 msgid ""
 "To fill a rail at once, select the rail and choose **Draw ▸ Layout ▸ "
 "Auto-fill rail…**: it lists the cabinet's unplaced devices and the devices "
 "without a location, each with a tick. The devices you marked in the list "
-"start ticked; else the cabinet's own devices and those whose part goes on a "
-"rail, while sensors, cylinders, motors and valve terminals without a "
-"location start unticked. Untick what stands in the field and choose "
-"**Fill**: the ticked devices are placed in the order of the schematic or of "
-"their tags, a ticked device without a location takes the cabinet's (one step "
-"of Undo), and a toast says what did not fit. When there is nothing to place, "
-"the dialog says why."
+"start ticked, else the cabinet's whose part mounts on a rail. A device that "
+"does not go on a rail is greyed and says why; for a part of your own that "
+"does not say what it mounts on, set **Mounts on** in Parts. Untick what "
+"stands in the field and choose **Fill**: the ticked devices are placed in "
+"the order of the schematic or of their tags, a ticked device without a "
+"location takes the cabinet's (one step of Undo), and a toast says what did "
+"not fit. When there is nothing to place, the dialog says why."
 msgstr ""
 
-#: src/how-to/panel-layout.md:82
+#: src/how-to/panel-layout.md:88
 msgid "Accessories on a strip"
 msgstr ""
 
-#: src/how-to/panel-layout.md:84
+#: src/how-to/panel-layout.md:90
 msgid ""
 "A strip's end brackets come from its rail, one at each end of a run of "
 "strips, so you never add one by hand. Their part is chosen on an **End "
@@ -4574,7 +4594,7 @@ msgid ""
 "accessory**) is chosen there too."
 msgstr ""
 
-#: src/how-to/panel-layout.md:90
+#: src/how-to/panel-layout.md:96
 msgid ""
 "To add an end plate, a partition plate, a cover or a marker carrier, select "
 "the terminal it follows and choose **Edit ▸ Add accessory…**: the form asks "
@@ -4587,11 +4607,11 @@ msgid ""
 "rows."
 msgstr ""
 
-#: src/how-to/panel-layout.md:97
+#: src/how-to/panel-layout.md:103
 msgid "Labels and the legend"
 msgstr ""
 
-#: src/how-to/panel-layout.md:99
+#: src/how-to/panel-layout.md:105
 msgid ""
 "The page's right-click menu (**Labels: Tags**, **Labels: Item numbers**, "
 "**Labels: Both**, **Labels: Tags or numbers**) and, with nothing selected, "
@@ -4604,7 +4624,7 @@ msgid ""
 "cabinet's own layout the tags leave out the cabinet's location."
 msgstr ""
 
-#: src/how-to/panel-layout.md:105
+#: src/how-to/panel-layout.md:111
 msgid ""
 "A layout without a legend gets one through **Add legend** in the page's "
 "right-click menu (also **Page ▸ Order ▸ Add legend**): in the free space "
@@ -4619,14 +4639,14 @@ msgid ""
 "its page."
 msgstr ""
 
-#: src/how-to/panel-layout.md:112
+#: src/how-to/panel-layout.md:118
 msgid ""
 "**Follow reference** (`F`) over a device, its tag or its balloon, or with "
 "the device selected, goes to its row on the legend page; a click on a row's "
 "tag goes back to the device on the layout, in an exported PDF too."
 msgstr ""
 
-#: src/how-to/panel-layout.md:114
+#: src/how-to/panel-layout.md:120
 msgid ""
 "A label or balloon can be dragged on its own: one beside its device at once, "
 "one on its device once the device is selected (the label then shows a dashed "
@@ -4635,11 +4655,11 @@ msgid ""
 "positions** in the page's right-click menu puts every label of the page back."
 msgstr ""
 
-#: src/how-to/panel-layout.md:119
+#: src/how-to/panel-layout.md:125
 msgid "Move a cabinet to another location"
 msgstr ""
 
-#: src/how-to/panel-layout.md:121
+#: src/how-to/panel-layout.md:127
 msgid ""
 "Right-click the cabinet's location in Project structure, its layout page in "
 "Pages or the layout page itself, and choose **Move layout to another "
@@ -4649,7 +4669,7 @@ msgid ""
 "the old one."
 msgstr ""
 
-#: src/how-to/panel-layout.md:125
+#: src/how-to/panel-layout.md:131
 msgid ""
 "Before anything changes, the card lists the sections, pages and devices that "
 "move, and under **What prints otherwise** the pages whose title block prints "
@@ -4660,14 +4680,14 @@ msgid ""
 "holds into another location and deletes it, after a card that says so."
 msgstr ""
 
-#: src/how-to/panel-layout.md:130
+#: src/how-to/panel-layout.md:136
 msgid ""
 "To move only some devices, select them on the layout page and choose **Move "
 "to location…** in their right-click menu. Their placements stay; the check "
 "then names them (Location mismatch) and offers its fixes."
 msgstr ""
 
-#: src/how-to/panel-layout.md:133
+#: src/how-to/panel-layout.md:139
 msgid ""
 "The tools are described one by one in the [tool "
 "reference](../reference/window/tools.md): Place device, Rail and Duct. The "
@@ -5008,15 +5028,16 @@ msgid ""
 "The wire's Properties show **Length** with the words of where it comes from, "
 "such as \"Routed: … of way, 50 mm reserve at each end and a 300 mm door "
 "loop, rounded up to …\", and **Way**: the ducts it runs along, \"door\" "
-"where it crosses into the door, or \"direct\" over the fronts, with **Show "
-"on 902**."
+"where it crosses into the door, or \"direct\" from pin to pin, with **Show "
+"on 902**. A wire goes over the front of a device only where the ducts give "
+"it no other way; its Length then says so."
 msgstr ""
 
-#: src/how-to/route-wires.md:54
+#: src/how-to/route-wires.md:55
 msgid "The duct fill"
 msgstr ""
 
-#: src/how-to/route-wires.md:56
+#: src/how-to/route-wires.md:57
 msgid ""
 "Select a duct: its Properties show its **Fill**, such as \"8 % where fullest "
 "· the limit is 60 %\", with \"with default diameters (unverified)\" where "
@@ -5024,7 +5045,7 @@ msgid ""
 "them**."
 msgstr ""
 
-#: src/how-to/route-wires.md:59
+#: src/how-to/route-wires.md:60
 msgid ""
 "Route lays a wire another way where a duct is full, if there is one. A duct "
 "over the limit is reported by **Check ▸ Check project** (EW-LAY-008), such "
@@ -5032,11 +5053,11 @@ msgid ""
 "widen it or add a duct\"."
 msgstr ""
 
-#: src/how-to/route-wires.md:63
+#: src/how-to/route-wires.md:64
 msgid "The reserve, the door loop and the fill limit"
 msgstr ""
 
-#: src/how-to/route-wires.md:65
+#: src/how-to/route-wires.md:66
 msgid ""
 "Choose **Output ▸ Workshop ▸ Workshop settings**. Among the Workshop rows "
 "are **Reserve per end** (50 mm when empty), **Door loop** (300 mm), **Duct "
@@ -5045,11 +5066,11 @@ msgid ""
 "need not route again."
 msgstr ""
 
-#: src/how-to/route-wires.md:69
+#: src/how-to/route-wires.md:70
 msgid "A wire made on site, and a length typed by hand"
 msgstr ""
 
-#: src/how-to/route-wires.md:71
+#: src/how-to/route-wires.md:72
 msgid ""
 "A wire with an end outside the cabinet, such as a wire drawn to a lamp in "
 "+FLD without a cable, or a wire between two cabinets, is made on site: Route "
@@ -5057,7 +5078,7 @@ msgid ""
 "the fitter makes the end in this cabinet."
 msgstr ""
 
-#: src/how-to/route-wires.md:74
+#: src/how-to/route-wires.md:75
 msgid ""
 "To give a wire a length of your own, type it into its Length cell in the "
 "Connections table, or into the Length row of its Properties, in millimetres "
@@ -5069,11 +5090,11 @@ msgid ""
 "type."
 msgstr ""
 
-#: src/how-to/route-wires.md:80
+#: src/how-to/route-wires.md:81
 msgid "After a device moves"
 msgstr ""
 
-#: src/how-to/route-wires.md:82
+#: src/how-to/route-wires.md:83
 msgid ""
 "Move or turn a device on the plate, or change a duct: the ways of its wires "
 "no longer hold. The toast says so, such as \"Moved -X1031. The ways of 5 "
@@ -5082,15 +5103,15 @@ msgid ""
 "project reports it (EW-LAY-011, an error when you release)."
 msgstr ""
 
-#: src/how-to/route-wires.md:86
+#: src/how-to/route-wires.md:87
 msgid ""
 "A way that no longer holds is **stale**. Its wire keeps its length, which "
-"the lists print after \"≈\", and Length from says \"stale\". Choose "
-"**Route**: with nothing selected it plans only those wires. **Apply** makes "
-"their lengths fresh again."
+"the lists print after \"≈\" and explain at their head, and Length from says "
+"\"stale\". Choose **Route**: with nothing selected it plans only those "
+"wires. **Apply** makes their lengths fresh again."
 msgstr ""
 
-#: src/how-to/route-wires.md:90
+#: src/how-to/route-wires.md:91
 msgid ""
 "The rules are in the [rule reference](../reference/rules/ew-layout.md): "
 "EW-LAY-008, EW-LAY-011 and, for the wires without a length, "
@@ -5185,19 +5206,20 @@ msgid ""
 "part or its size and colour, what it is for (a wire by its number; a tube by "
 "its line tag, else its two ends, as its markers name it), from where to "
 "where a wire, a cable or a tube runs, the piece length and the total; the "
-"pieces of one part and length stand together, to cut in one go. Each piece "
-"is rounded up to **Cut to** (5 mm unless the project sets another); a wire "
-"is as long as the wire list says."
+"pieces of one part and length stand together, to cut in one go. A duct that "
+"another duct crosses is listed by the pieces it is cut into, and its cover "
+"too. Each piece is rounded up to **Cut to** (5 mm unless the project sets "
+"another); a wire is as long as the wire list says."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:47
+#: src/how-to/workshop-lists.md:48
 msgid ""
 "Choose **Output ▸ Workshop ▸ Open consumables**: the metres of each wire, "
 "the ferrules and lugs per part, and the markers per label set, to order "
 "beside the parts list."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:49
+#: src/how-to/workshop-lists.md:50
 msgid ""
 "The wire parts, the ferrules, the markers and the glands these lists name "
 "come from the **workshop stock**, the parts your shop keeps, in the order "
@@ -5208,18 +5230,18 @@ msgid ""
 "parts](choose-parts.md#the-workshop-stock)."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:54
+#: src/how-to/workshop-lists.md:55
 msgid ""
 "The rows of the workshop settings are under **Output ▸ Workshop ▸ Workshop "
 "settings**: Cut to, Marker text, Ferrules, Two wires in one clamp and the "
 "others. A change shows in the lists at once."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:57
+#: src/how-to/workshop-lists.md:58
 msgid "The rework list after a release"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:59
+#: src/how-to/workshop-lists.md:60
 msgid ""
 "After a release, a change to the project is work in the built cabinet. "
 "Choose **Output ▸ Workshop ▸ Rework list…**. It compares the project as it "
@@ -5229,7 +5251,7 @@ msgid ""
 ".ewz…** before a change that needs no release."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:63
+#: src/how-to/workshop-lists.md:64
 msgid ""
 "The first lines count the work of each step in the order a fitter does it, "
 "then the rows stand under those steps: 1. Drill and mount, 2. Pull, take out "
@@ -5254,7 +5276,7 @@ msgid ""
 "to."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:79
+#: src/how-to/workshop-lists.md:80
 msgid ""
 "The cabinet itself has its rows too. Make holes gives each new hole with its "
 "size and its place on the plate, the door or the side; Close hole names a "
@@ -5277,14 +5299,14 @@ msgid ""
 "another number is no work and has no row."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:92
+#: src/how-to/workshop-lists.md:93
 msgid ""
 "Work the list from top to bottom. Where something still stands on the spot, "
 "**Because** says what to take off first, such as \"-104E2 is still there: "
 "take it off first\"."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:95
+#: src/how-to/workshop-lists.md:96
 msgid ""
 "The line under the rows, which the exports have too, says what the list does "
 "not compare: \"Not on this list, so see the drawings: …\". That includes a "
@@ -5294,7 +5316,7 @@ msgid ""
 "yourself."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:99
+#: src/how-to/workshop-lists.md:100
 msgid ""
 "**Export…** writes the rework list as an Excel file or a CSV; the Excel file "
 "prints landscape, one page wide. **Labels for these changes…** opens Labels… "
@@ -5306,11 +5328,11 @@ msgid ""
 "Check tab, or choose an archive file.\""
 msgstr ""
 
-#: src/how-to/workshop-lists.md:105
+#: src/how-to/workshop-lists.md:106
 msgid "Order what a job takes"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:107
+#: src/how-to/workshop-lists.md:108
 msgid ""
 "Choose **Output ▸ Lists ▸ Open order list** (on the Output tab **Order "
 "list**, beside **Parts list**). A project without one opens **Report "
@@ -5324,14 +5346,14 @@ msgid ""
 "under, so that the rows sort and filter by it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:114
+#: src/how-to/workshop-lists.md:115
 msgid ""
 "**Counted from** says why a quantity is what it is, such as \"with "
 "EW-GEN-TRM-1, per rail group: 4 strips + 4 groups\" for the end brackets or "
 "\"2 rails, lengths summed\", so you need not open a part to trust a number."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:116
+#: src/how-to/workshop-lists.md:117
 msgid ""
 "A part's **Order number** is typed in Parts, under Identity. The generic "
 "starter parts have none: their cell stays empty and they are ordered by "
@@ -5341,7 +5363,7 @@ msgid ""
 "it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:120
+#: src/how-to/workshop-lists.md:121
 msgid ""
 "The parts list and the consumables offer the same columns: open the list's "
 "page, choose **Output ▸ List columns…** and tick Order number, Type, GTIN or "
@@ -5350,11 +5372,11 @@ msgid ""
 "and the lists of a company standard give every new project theirs."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:125
+#: src/how-to/workshop-lists.md:126
 msgid "Print the lists, or hand them over as files"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:127
+#: src/how-to/workshop-lists.md:128
 msgid ""
 "To print a list, choose **Output ▸ Print…**, set **Range** to **Pages** and "
 "type the list's folios, such as `907-907.5`; or open the list's page and "
@@ -5363,7 +5385,7 @@ msgid ""
 "sections or the pages you type; **Export…** then asks for the file."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:131
+#: src/how-to/workshop-lists.md:132
 msgid ""
 "To hand one list over as a file, open its page and choose **Output ▸ "
 "Workshop ▸ Export list…** (also in the menu of the list's page). It writes "
@@ -5377,7 +5399,7 @@ msgid ""
 "sample project](headless-workflow.md))."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:140
+#: src/how-to/workshop-lists.md:141
 msgid ""
 "What each command does is in the [command bar "
 "reference](../reference/window/command-bar.md#output)."
@@ -6512,12 +6534,19 @@ msgstr ""
 
 #: src/how-to/own-parts.md:55
 msgid ""
+"For outputs, type at **Gives** in the table of the pins what each output "
+"switches, such as `24 V DC`: its wires then take the colour of a signal of "
+"that voltage."
+msgstr ""
+
+#: src/how-to/own-parts.md:57
+msgid ""
 "Type the supply pins (**Supply L+ pin**, **Supply M pin**) when the card has "
 "them, and the **Allowed slots** (`1-8, 10`) when the data sheet restricts "
 "them. **Save**."
 msgstr ""
 
-#: src/how-to/own-parts.md:57
+#: src/how-to/own-parts.md:59
 msgid ""
 "Place the card beside the CPU from the device browser: it stands as a box "
 "with its pins, joins the project's CPU, and its channels are addressed and "
@@ -6525,23 +6554,23 @@ msgid ""
 "as a module."
 msgstr ""
 
-#: src/how-to/own-parts.md:61
+#: src/how-to/own-parts.md:63
 msgid ""
 "A part has channels of one kind: a card with 16 inputs and 16 outputs is two "
 "parts, one for each."
 msgstr ""
 
-#: src/how-to/own-parts.md:63
+#: src/how-to/own-parts.md:65
 msgid "A head station such as an IM 152"
 msgstr ""
 
-#: src/how-to/own-parts.md:65
+#: src/how-to/own-parts.md:67
 msgid ""
 "Choose **PLC card or station**, then **PLC role ▸ Station**; type the supply "
 "pins and **Most modules** (`32`)."
 msgstr ""
 
-#: src/how-to/own-parts.md:66
+#: src/how-to/own-parts.md:68
 msgid ""
 "Under **Network ports**, choose **Add interface**: type the interface `DP`, "
 "choose **Bus ▸ PROFIBUS DP** and **Role ▸ Slave**. Its PROFINET sister has "
@@ -6549,7 +6578,7 @@ msgid ""
 "**Save**."
 msgstr ""
 
-#: src/how-to/own-parts.md:69
+#: src/how-to/own-parts.md:71
 msgid ""
 "Place it from the device browser on a bus-topology page: it stands there as "
 "its bus symbol with its DP socket, and its supply pins wait for a schematic "
@@ -6560,38 +6589,38 @@ msgid ""
 "only answers on the bus is a head station."
 msgstr ""
 
-#: src/how-to/own-parts.md:75
+#: src/how-to/own-parts.md:77
 msgid ""
 "**New part…** at the foot of a station's catalogue starts the part the rack "
 "asks for: a CPU, a remote station, a valve terminal, a compact device or a "
 "module."
 msgstr ""
 
-#: src/how-to/own-parts.md:78
+#: src/how-to/own-parts.md:80
 msgid "A switch such as a SCALANCE, or a device on PROFINET"
 msgstr ""
 
-#: src/how-to/own-parts.md:80
+#: src/how-to/own-parts.md:82
 msgid ""
 "Choose **Device drawn as a box**. Under **Network ports**, **Add "
 "interface**: `X1`, **PROFINET**, and the number of **Ports** (sockets) of "
 "the data sheet."
 msgstr ""
 
-#: src/how-to/own-parts.md:82
+#: src/how-to/own-parts.md:84
 msgid ""
 "An **unmanaged** switch has the role **Passive**: no address, it passes the "
 "net through."
 msgstr ""
 
-#: src/how-to/own-parts.md:83
+#: src/how-to/own-parts.md:85
 msgid ""
 "A **managed** switch and a drive, an HMI or a gateway have the role "
 "**Device**: one PROFINET name and IP address for the whole interface, "
 "however many sockets it has."
 msgstr ""
 
-#: src/how-to/own-parts.md:85
+#: src/how-to/own-parts.md:87
 msgid ""
 "**Save**, then place it from the device browser on a bus-topology page with "
 "one click: it stands as its bus symbol, a socket per port, P1, P2 …, "
@@ -6604,7 +6633,7 @@ msgid ""
 "prints it, the name above the IP address, and \"TBD\" while it is open."
 msgstr ""
 
-#: src/how-to/own-parts.md:93
+#: src/how-to/own-parts.md:95
 msgid ""
 "To draw it your own way, choose **Make my own from it…** under its picture "
 "**On a bus page**: the symbol opens as a drawing of yours. Drag a socket to "
@@ -6614,25 +6643,25 @@ msgid ""
 "change, the picture names a socket your symbol does not draw."
 msgstr ""
 
-#: src/how-to/own-parts.md:98
+#: src/how-to/own-parts.md:100
 msgid ""
 "The starter parts hold such parts to begin with: EW-GEN-ESW-5 (unmanaged "
 "switch, 5 ports), EW-GEN-ESW-8 (managed switch, 8 ports) and EW-GEN-PND-1 (a "
 "PROFINET device, 2 ports)."
 msgstr ""
 
-#: src/how-to/own-parts.md:101
+#: src/how-to/own-parts.md:103
 msgid "Change a part"
 msgstr ""
 
-#: src/how-to/own-parts.md:103
+#: src/how-to/own-parts.md:105
 msgid ""
 "Open the part in Parts: from the list (type a part of its number, maker or "
 "description), or select a device and choose **Project ▸ Parts**, which opens "
 "on the device's part."
 msgstr ""
 
-#: src/how-to/own-parts.md:105
+#: src/how-to/own-parts.md:107
 msgid ""
 "A part of your own, in My parts or only in this project, opens ready to "
 "change. A starter part or a part of another library is not yours to change: "
@@ -6640,10 +6669,12 @@ msgid ""
 "with its data, which you save under a part number of your own. Where the "
 "project uses the other part (a device, a cable, the end brackets of a strip, "
 "a rail, the workshop stock), **Save and use for** gives yours to all of them "
-"and takes you back to the page; **Save** only saves it."
+"and takes you back to the page; **Save** only saves it. The main button is "
+"the first where you came to Parts for that part (**Edit part…**), and "
+"**Save** where you looked it up in the list."
 msgstr ""
 
-#: src/how-to/own-parts.md:110
+#: src/how-to/own-parts.md:113
 msgid ""
 "Change what you need and **Save**. One press: a part of My parts is saved "
 "there as its next version and the project's copy changes with it, in one "
@@ -6655,7 +6686,7 @@ msgid ""
 "reads **Save part**); with nothing changed it saves the project."
 msgstr ""
 
-#: src/how-to/own-parts.md:116
+#: src/how-to/own-parts.md:119
 msgid ""
 "Where the change alters what is drawn or connected (a pin that goes or takes "
 "another name on a device that uses the part, a box drawn anew, a socket a "
@@ -6668,7 +6699,7 @@ msgid ""
 "button stays grey: nothing is saved until the wire is moved or the pin kept."
 msgstr ""
 
-#: src/how-to/own-parts.md:122
+#: src/how-to/own-parts.md:125
 msgid ""
 "A device already drawn follows the correction: its box shows the pins and "
 "sockets the part still has, and its bus port keeps its bus, role and "
@@ -6680,7 +6711,7 @@ msgid ""
 "drawn anew and its page."
 msgstr ""
 
-#: src/how-to/own-parts.md:128
+#: src/how-to/own-parts.md:131
 msgid ""
 "A part only in this project has **Keep in my parts** in the bar: it is "
 "written into My parts with the parts only in this project that it names (its "
@@ -6694,17 +6725,17 @@ msgid ""
 "keeps its copy. **Back** returns to where you came from."
 msgstr ""
 
-#: src/how-to/own-parts.md:135
+#: src/how-to/own-parts.md:138
 msgid "Bring parts in from a file"
 msgstr ""
 
-#: src/how-to/own-parts.md:137
+#: src/how-to/own-parts.md:140
 msgid ""
 "**Import** in the bar of Parts reads a file of parts; **File ▸ Import…** "
 "goes on to Parts for one too."
 msgstr ""
 
-#: src/how-to/own-parts.md:139
+#: src/how-to/own-parts.md:142
 msgid ""
 "**A table** (CSV or Excel), such as a maker's list or a family of your own "
 "parts: Parts shows **Which column is what**, each column of the file with "
@@ -6729,7 +6760,7 @@ msgid ""
 "name in **Saved as**, and the next table of that source is read the same way."
 msgstr ""
 
-#: src/how-to/own-parts.md:153
+#: src/how-to/own-parts.md:156
 msgid ""
 "**An EPLAN parts file** (an EDZ, or a parts XML): before the first EDZ of a "
 "session a notice says that the EPLAN Data Portal's terms restrict its data "
@@ -6741,20 +6772,20 @@ msgid ""
 "reads a piece otherwise."
 msgstr ""
 
-#: src/how-to/own-parts.md:158
+#: src/how-to/own-parts.md:161
 msgid ""
 "**An outline drawing** (DXF) gives the open part its front outline, as "
 "**Import outline…** does."
 msgstr ""
 
-#: src/how-to/own-parts.md:159
+#: src/how-to/own-parts.md:162
 msgid ""
 "**A symbol file**, on the **Symbols** shelf or on the drawing: a "
 "QElectroTech element, an EPLAN symbol file or a DXF drawing opens as a "
 "drawing of your own."
 msgstr ""
 
-#: src/how-to/own-parts.md:162
+#: src/how-to/own-parts.md:165
 msgid ""
 "What a table or a parts file brings stands in the list as **This import**: "
 "each row **new**, **changed**, **the same** as the part in My parts, or "
@@ -6770,31 +6801,31 @@ msgid ""
 "**Discard** drops the set."
 msgstr ""
 
-#: src/how-to/own-parts.md:171
+#: src/how-to/own-parts.md:174
 msgid "Change many parts at once"
 msgstr ""
 
-#: src/how-to/own-parts.md:173
+#: src/how-to/own-parts.md:176
 msgid ""
 "In the list of Parts, hold **Ctrl** and click each part to take it in or out "
 "of the selection, or hold **Shift** and click to take the rows from the open "
 "part to that one."
 msgstr ""
 
-#: src/how-to/own-parts.md:175
+#: src/how-to/own-parts.md:178
 msgid ""
 "The sheet shows the fields the parts share: a value they all have, or "
 "**mixed** under a field they differ in. Where they have the same pins, the "
 "**Connections** table's cells are there too (\"Pin 1 · Clamp\")."
 msgstr ""
 
-#: src/how-to/own-parts.md:177
+#: src/how-to/own-parts.md:180
 msgid ""
 "Type a value: it goes to all of them. A field you leave **mixed** stays as "
 "each part has it."
 msgstr ""
 
-#: src/how-to/own-parts.md:178
+#: src/how-to/own-parts.md:181
 msgid ""
 "**Save** saves each part as its next version in My parts and brings the open "
 "project's copies to them in one step, which one **Undo** takes back in the "
@@ -6802,7 +6833,7 @@ msgid ""
 "connected, **Save** asks first, as for one part."
 msgstr ""
 
-#: src/how-to/own-parts.md:182
+#: src/how-to/own-parts.md:185
 msgid ""
 "A starter part among them is not yours to change: a line names it, and "
 "**Make my own from** it starts a part of your own from it. Where parts only "
@@ -6811,7 +6842,7 @@ msgid ""
 "them."
 msgstr ""
 
-#: src/how-to/own-parts.md:186
+#: src/how-to/own-parts.md:189
 msgid ""
 "**Export** in the bar of Parts writes the selected parts, or the open one, "
 "as a table (CSV, or Excel for a name ending in `.xlsx`), one column per "
@@ -6822,11 +6853,11 @@ msgid ""
 "**the same**."
 msgstr ""
 
-#: src/how-to/own-parts.md:191
+#: src/how-to/own-parts.md:194
 msgid "A terminal of several levels"
 msgstr ""
 
-#: src/how-to/own-parts.md:193
+#: src/how-to/own-parts.md:196
 msgid ""
 "Start from **Terminal** and choose its **Levels** (1 to 3). The Levels grid "
 "shows a row per level with its deck and its clamps, a on side 1 and b on "
@@ -6838,11 +6869,11 @@ msgid ""
 "the strip's rows in the Terminal strips table."
 msgstr ""
 
-#: src/how-to/own-parts.md:199
+#: src/how-to/own-parts.md:202
 msgid "A pneumatic part"
 msgstr ""
 
-#: src/how-to/own-parts.md:201
+#: src/how-to/own-parts.md:204
 msgid ""
 "**Fluid ▸ Place ▸ New pneumatic part…** opens What is it? at its Pneumatics "
 "cards: **Valve** (on its own, with its coil), **Valve for a terminal** (its "
@@ -6853,7 +6884,7 @@ msgid ""
 "cylinder is a cylinder, whichever card it began from."
 msgstr ""
 
-#: src/how-to/own-parts.md:207
+#: src/how-to/own-parts.md:210
 msgid ""
 "**Pneumatics** holds the table **Ports**, a row per port the pieces draw (A "
 "and B of a cylinder, 1 to 5 of a valve), with what it is (**Connection**), "
@@ -6865,7 +6896,7 @@ msgid ""
 "under Connection points."
 msgstr ""
 
-#: src/how-to/own-parts.md:213
+#: src/how-to/own-parts.md:216
 msgid ""
 "**A fitting** says the thread it screws in with, the tube it takes, and "
 "under **Thread is** whether that thread is external or internal. Type "
@@ -6873,7 +6904,7 @@ msgid ""
 "for a union (one more) or a T (two more): it needs no thread."
 msgstr ""
 
-#: src/how-to/own-parts.md:216
+#: src/how-to/own-parts.md:219
 msgid ""
 "**A valve's coils follow its function.** Choose the valve function under "
 "**What it is** (its row shows its symbol); a bistable valve gets a second "
@@ -6881,7 +6912,7 @@ msgid ""
 "reads 14, 12."
 msgstr ""
 
-#: src/how-to/own-parts.md:219
+#: src/how-to/own-parts.md:222
 msgid ""
 "**A cylinder's piston and stroke are read from its type.** A type written "
 "series-piston-stroke, such as CY-32-100-PPV-A, fills Piston diameter 32 and "
@@ -6890,14 +6921,14 @@ msgid ""
 "until you choose one."
 msgstr ""
 
-#: src/how-to/own-parts.md:222
+#: src/how-to/own-parts.md:225
 msgid ""
 "**A valve terminal** has its **Kind** (Bus node or Multipin), its "
 "**Positions**, **Fewest positions** and **Most positions**, and **Solenoids "
 "per position**, which writes the outputs or the plug pins of every position."
 msgstr ""
 
-#: src/how-to/own-parts.md:225
+#: src/how-to/own-parts.md:228
 msgid ""
 "After **Save**, the message offers **Use it now** for a part a page places "
 "by itself: Parts closes and the part hangs on the pointer on the fluid page, "
@@ -6906,18 +6937,18 @@ msgid ""
 "position of a terminal, Add sensors… on a cylinder, a tube's end."
 msgstr ""
 
-#: src/how-to/own-parts.md:230
+#: src/how-to/own-parts.md:233
 msgid "A device that is a box with pins"
 msgstr ""
 
-#: src/how-to/own-parts.md:232
+#: src/how-to/own-parts.md:235
 msgid ""
 "A circuit protector, a power supply, a drive: a device the program has no "
 "symbol for is drawn as a box with its pins on the edges. The part says which "
 "pins it has and where they stand."
 msgstr ""
 
-#: src/how-to/own-parts.md:235
+#: src/how-to/own-parts.md:238
 msgid ""
 "Under **On the schematic**, **Pins** lists the part's pins, each with its "
 "name, the potential it carries and the voltage it gives. **Add pin** adds "
@@ -6927,7 +6958,7 @@ msgid ""
 "group lists them and says so."
 msgstr ""
 
-#: src/how-to/own-parts.md:240
+#: src/how-to/own-parts.md:243
 msgid ""
 "**Gives** makes the pin an output, such as those of a power supply, a "
 "transformer or a UPS: type `24 V DC` or `230 V AC`, and `0 V` at the return. "
@@ -6936,7 +6967,7 @@ msgid ""
 "has the same two columns under **What the pins carry and give**."
 msgstr ""
 
-#: src/how-to/own-parts.md:244
+#: src/how-to/own-parts.md:247
 msgid ""
 "Choose **Arrange…**. The box opens as the drawing of Parts: drag each pin "
 "along its edge or onto another edge, drag the box's edges to size it, choose "
@@ -6944,7 +6975,7 @@ msgid ""
 "part](../reference/symbol-editor.md#the-box-of-a-part))."
 msgstr ""
 
-#: src/how-to/own-parts.md:247
+#: src/how-to/own-parts.md:250
 msgid ""
 "**Draw ▸ Place ▸ Device from part…** then places the part's box with one "
 "click, laid out as you drew it. On the page the box's edges and pins can "
@@ -6957,18 +6988,18 @@ msgid ""
 "left and right sides are horizontal."
 msgstr ""
 
-#: src/how-to/own-parts.md:253
+#: src/how-to/own-parts.md:256
 msgid ""
 "To change the box of a device already drawn, choose **Arrange its box…** in "
 "its menu. Where boxes of the part are drawn already, Save asks first and "
 "names each box it draws anew, and **Save and change** redraws them."
 msgstr ""
 
-#: src/how-to/own-parts.md:256
+#: src/how-to/own-parts.md:259
 msgid "A part drawn with your own symbol"
 msgstr ""
 
-#: src/how-to/own-parts.md:258
+#: src/how-to/own-parts.md:261
 msgid ""
 "A piece's **Symbol** cell, under **On the schematic ▸ Drawn as**, offers the "
 "symbols of what the piece is; **Draw a new symbol…** draws one for it, its "
@@ -6979,7 +7010,7 @@ msgid ""
 "symbol](../reference/symbol-editor.md))."
 msgstr ""
 
-#: src/how-to/own-parts.md:263
+#: src/how-to/own-parts.md:266
 msgid ""
 "The PLC exchange with PLC software exports the stations of a configuration "
 "project; a switch or a device without a PLC section is not in the exported "
@@ -7666,9 +7697,10 @@ msgstr ""
 msgid ""
 "Type the **Cycles/min** and the **Load N** it moves, or type them in the "
 "cylinder's Properties, group **Duty**, with its **Speed**. **Air/min** "
-"follows; a load above 70 % of the force stands in the warning colour, and a "
-"valve whose nominal flow is below what the speed needs has an information "
-"icon in the column **Valve flow** (under **Columns**)."
+"(under **Columns**, and in step 3's list) follows; a load above 70 % of the "
+"force stands in the warning colour, and a valve whose nominal flow is below "
+"what the speed needs has an information icon in the column **Valve flow** "
+"(under **Columns**)."
 msgstr ""
 
 #: src/how-to/fluid-workspace.md:284
@@ -10643,21 +10675,20 @@ msgid ""
 "bottom dock of the [Fluid workspace](../../how-to/fluid-workspace.md): its "
 "tag, function text, part, the valve that drives it, then each sensor with "
 "its input (retracted, extended), and its duty and air: **Cycles/min** and "
-"**Load N** typed, **Force adv. N**, **Load share** and **Air/min Nl/min** "
-"computed. **Columns** adds the valve's outputs, the intermediate sensors, "
-"the sensor part, Speed (typed), Pressure, Force retr., Air/cycle, Flow "
-"needed, Valve flow and the page. Type a function text into **Function**, a "
-"mountable part into **Sensor part** (once Columns shows it) to give the "
-"row's sensors that part, and a number into the duty's cells (with its unit, "
-"`400 N`, if you like; **Fill down** and paste work on marked rows). A load "
-"share above the project's share stands in the warning colour with a "
-"triangle, a valve flow below the need with an information icon. A cylinder "
-"whose part gives no piston diameter reads **— Edit part…**, which opens "
-"Parts at that size; one without a part **— Choose part…**. The menu on "
-"selected rows holds **Add sensors…**, **Plug into inputs of** a station with "
-"free inputs (the sensors not yet connected, in table order, previewed as one "
-"step), **Draw on an electrical page…** (one sensor after another on the "
-"pointer) and **Unplug**."
+"**Load N** typed, **Force adv. N** and **Load share** computed. **Columns** "
+"adds Air/min, the valve's outputs, the intermediate sensors, the sensor "
+"part, Speed (typed), Pressure, Force retr., Air/cycle, Flow needed, Valve "
+"flow and the page. Type a function text into **Function**, a mountable part "
+"into **Sensor part** (once Columns shows it) to give the row's sensors that "
+"part, and a number into the duty's cells (with its unit, `400 N`, if you "
+"like; **Fill down** and paste work on marked rows). A load share above the "
+"project's share stands in the warning colour with a triangle, a valve flow "
+"below the need with an information icon. A cylinder whose part gives no "
+"piston diameter reads **— Edit part…**, which opens Parts at that size; one "
+"without a part **— Choose part…**. The menu on selected rows holds **Add "
+"sensors…**, **Plug into inputs of** a station with free inputs (the sensors "
+"not yet connected, in table order, previewed as one step), **Draw on an "
+"electrical page…** (one sensor after another on the pointer) and **Unplug**."
 msgstr ""
 
 #: src/reference/window/panels.md:221

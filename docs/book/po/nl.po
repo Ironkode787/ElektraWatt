@@ -722,7 +722,7 @@ msgstr ""
 "Kies **Bestand ▸ Opslaan** (`Ctrl+S`). De titelbalk markeert het project "
 "niet meer als gewijzigd, en de statusbalk zegt Opgeslagen."
 
-#: src/tutorials/first-page.md:47 src/tutorials/terminal-strip-and-cable.md:58 src/tutorials/reports-and-pdf.md:43 src/tutorials/import-qet.md:59 src/tutorials/symbol-editor.md:43 src/tutorials/plc-station.md:78 src/tutorials/bus-network.md:79 src/tutorials/pneumatic-circuit.md:125
+#: src/tutorials/first-page.md:47 src/tutorials/terminal-strip-and-cable.md:58 src/tutorials/reports-and-pdf.md:43 src/tutorials/import-qet.md:68 src/tutorials/symbol-editor.md:43 src/tutorials/plc-station.md:78 src/tutorials/bus-network.md:79 src/tutorials/pneumatic-circuit.md:125
 msgid "What you learnt"
 msgstr "Wat u hebt geleerd"
 
@@ -928,7 +928,7 @@ msgstr ""
 "waarschuwing van de kabel biedt **Kies een kabeltype…**: het artikelvenster "
 "toont eerst de kabelartikelen die passen, en de andere grijs met de reden."
 
-#: src/tutorials/terminal-strip-and-cable.md:55 src/tutorials/reports-and-pdf.md:40 src/tutorials/import-qet.md:56 src/tutorials/symbol-editor.md:40 src/tutorials/plc-station.md:75 src/tutorials/bus-network.md:76 src/tutorials/pneumatic-circuit.md:116
+#: src/tutorials/terminal-strip-and-cable.md:55 src/tutorials/reports-and-pdf.md:40 src/tutorials/import-qet.md:65 src/tutorials/symbol-editor.md:40 src/tutorials/plc-station.md:75 src/tutorials/bus-network.md:76 src/tutorials/pneumatic-circuit.md:116
 msgid ""
 "Choose **File ▸ Save** (`Ctrl+S`). The title bar no longer marks the project "
 "as changed."
@@ -1205,14 +1205,15 @@ msgid ""
 "24 V supply that feeds a lamp through a switch. You import it, read the "
 "migration report that says what the import changed, guessed or left out, and "
 "fix the findings that are yours to fix, until the report shows only the "
-"record of the import itself. At the end you have a saved EW project."
+"record of the import and what the drawing leaves out. At the end you have a "
+"saved EW project."
 msgstr ""
 "In deze zelfstudie brengt u een klein QElectroTech-project over naar "
 "ElektraWatt: een voeding van 24 V die via een schakelaar een lamp voedt. U "
 "importeert het, leest het migratierapport dat zegt wat de import heeft "
 "veranderd, geraden of weggelaten, en lost de bevindingen op die aan u zijn, "
-"tot het rapport alleen nog het verslag van de import zelf toont. Aan het "
-"eind hebt u een opgeslagen EW-project."
+"tot het rapport alleen nog het verslag van de import toont en wat de "
+"tekening weglaat. Aan het eind hebt u een opgeslagen EW-project."
 
 #: src/tutorials/import-qet.md:11
 msgid ""
@@ -1259,13 +1260,13 @@ msgid ""
 "looks as it did in QElectroTech: the frame and the title block, the labels "
 "S1 and G1, and the three conductors where QElectroTech drew them. The "
 "Messages pane shows the **Migration report**, chosen in its header beside "
-"the project's own scheme: no errors, 8 warnings and 8 infos."
+"the project's own scheme: no errors, 8 warnings and 7 infos."
 msgstr ""
 "Kies **Project maken**. EW maakt het project en opent het. Het folio ziet "
 "eruit zoals in QElectroTech: het kader en het titelblok, de labels S1 en G1, "
 "en de drie geleiders waar QElectroTech ze tekende. Het paneel Meldingen "
 "toont het **Migratierapport**, gekozen in de kop van het paneel naast het "
-"eigen schema van het project: geen fouten, 8 waarschuwingen en 8 info's."
+"eigen schema van het project: geen fouten, 8 waarschuwingen en 7 info's."
 
 #: src/tutorials/import-qet.md:28
 msgid ""
@@ -1277,43 +1278,46 @@ msgstr ""
 
 #: src/tutorials/import-qet.md:29
 msgid ""
-"EW-IMP-119: the supply's element has no meaning EW knows, so G1 came in as a "
-"generic black box."
+"EW-IMP-119: QElectroTech does not say what the supply's element is, so G1 "
+"came in as a box with its pins; you say what it is in step 7. EW knew the "
+"switch and the lamp, and took the earth for a box too (step 8)."
 msgstr ""
-"EW-IMP-119: het element van de voeding heeft geen betekenis die EW kent, dus "
-"G1 is als algemene black box binnengekomen."
+"EW-IMP-119: QElectroTech zegt niet wat het element van de voeding is, dus G1 "
+"kwam binnen als een apparaatkast met zijn pennen; in stap 7 zegt u wat het "
+"is. EW kende de schakelaar en de lamp, en hield ook de aarde voor een "
+"apparaatkast (stap 8)."
 
-#: src/tutorials/import-qet.md:30
+#: src/tutorials/import-qet.md:31
 msgid ""
-"EW-IMP-103 and EW-NUM-001: the labels S1 and G1 are kept as frozen tags, "
-"because they do not follow the project's numbering."
+"EW-IMP-103 and EW-NUM-001: the labels S1 and G1 are kept as tags of their "
+"own, because they do not follow the project's numbering."
 msgstr ""
-"EW-IMP-103 en EW-NUM-001: de labels S1 en G1 blijven als vastgezette "
-"kenmerken bewaard, omdat ze de nummering van het project niet volgen."
+"EW-IMP-103 en EW-NUM-001: de labels S1 en G1 blijven als eigen kenmerken "
+"bewaard, omdat ze de nummering van het project niet volgen."
 
-#: src/tutorials/import-qet.md:32
+#: src/tutorials/import-qet.md:33
 msgid ""
-"EW-IMP-122: the lamp and the earth had no label. EW gave them the tags -1A1 "
+"EW-IMP-122: the lamp and the earth had no label. EW gave them the tags -1E1 "
 "and -1X1, and the page prints no tag for them, as QElectroTech printed none."
 msgstr ""
 "EW-IMP-122: de lamp en de aarde hadden geen label. EW gaf ze de kenmerken "
-"-1A1 en -1X1, en de pagina drukt voor hen geen kenmerk af, zoals "
+"-1E1 en -1X1, en de pagina drukt voor hen geen kenmerk af, zoals "
 "QElectroTech er geen afdrukte."
 
-#: src/tutorials/import-qet.md:34
+#: src/tutorials/import-qet.md:35
 msgid ""
 "EW-IMP-117: the file uses QElectroTech's default cross-reference formula."
 msgstr ""
 "EW-IMP-117: het bestand gebruikt de standaardformule van QElectroTech voor "
 "kruisverwijzingen."
 
-#: src/tutorials/import-qet.md:35
+#: src/tutorials/import-qet.md:36
 msgid "EW-IMP-006: the file's font, Sans Serif, is printed in Noto Sans."
 msgstr ""
 "EW-IMP-006: het lettertype van het bestand, Sans Serif, wordt in Noto Sans "
 "afgedrukt."
 
-#: src/tutorials/import-qet.md:37
+#: src/tutorials/import-qet.md:38
 msgid ""
 "The others are live checks of the project, and yours to fix: EW-POT-009 says "
 "that the lamp's pin X2 and the supply's pin - are not connected; EW-CORE-041 "
@@ -1326,7 +1330,7 @@ msgstr ""
 "apparaten een artikel heeft; en EW-MFG-023 zegt dat de werkplaatsvoorraad "
 "geen draad voor de draden van het project heeft."
 
-#: src/tutorials/import-qet.md:40
+#: src/tutorials/import-qet.md:41
 msgid ""
 "Choose **Draw ▸ Wire** (`W`). Click the lamp's pin X2, at its bottom, then "
 "the supply's pin -, at the bottom of G1: the return wire is drawn. Choose "
@@ -1339,7 +1343,7 @@ msgstr ""
 "waarschuwingen EW-POT-009 zijn weg. Terwijl u bewerkt, toont het paneel "
 "Meldingen het eigen schema van het project."
 
-#: src/tutorials/import-qet.md:43
+#: src/tutorials/import-qet.md:44
 msgid ""
 "Click the lamp and choose **Edit ▸ Choose part…**. Type `lamp`, choose "
 "**EW-GEN-LMP-1**, and confirm with **Choose**. The lamp has its part."
@@ -1347,7 +1351,7 @@ msgstr ""
 "Klik op de lamp en kies **Bewerken ▸ Artikel kiezen…**. Typ `lamp`, kies "
 "**EW-GEN-LMP-1** en bevestig met **Kiezen**. De lamp heeft haar artikel."
 
-#: src/tutorials/import-qet.md:46
+#: src/tutorials/import-qet.md:47
 msgid ""
 "Click the switch S1, choose **Edit ▸ Choose part…**, type `on/off` and "
 "choose **EW-GEN-SW-1**."
@@ -1355,46 +1359,65 @@ msgstr ""
 "Klik op de schakelaar S1, kies **Bewerken ▸ Artikel kiezen…**, typ `on/off` "
 "en kies **EW-GEN-SW-1**."
 
-#: src/tutorials/import-qet.md:47
-msgid ""
-"Click the supply G1, choose **Edit ▸ Choose part…**, type `power supply` and "
-"choose **EW-GEN-PSU-1**."
-msgstr ""
-"Klik op de voeding G1, kies **Bewerken ▸ Artikel kiezen…**, typ `power "
-"supply` en kies **EW-GEN-PSU-1**."
-
 #: src/tutorials/import-qet.md:48
 msgid ""
-"Click the earth, choose **Edit ▸ Choose part…**, type `earth` and choose "
-"**EW-GEN-TRM-2**. Every device has its part, and EW-CORE-041 is gone."
+"Click the supply G1. No power supply can stand there while EW takes it for a "
+"box: choose **Draw ▸ Connect ▸ What it is…**, also a button in its "
+"Properties, set **What it is** to \"Power supply, AC to DC\" and choose "
+"**Apply**. EW proposes the pin of each point. Then choose **Edit ▸ Choose "
+"part…**, type `power supply` and choose **EW-GEN-PSU-1**."
 msgstr ""
-"Klik op de aarde, kies **Bewerken ▸ Artikel kiezen…**, typ `earth` en kies "
-"**EW-GEN-TRM-2**. Elk apparaat heeft zijn artikel, en EW-CORE-041 is weg."
-
-#: src/tutorials/import-qet.md:50
-msgid ""
-"Choose **Project ▸ Add the generic stock**. The workshop stock has wires of "
-"the usual sizes and colours, and EW-MFG-023 is gone."
-msgstr ""
-"Kies **Project ▸ Algemene voorraad toevoegen**. De werkplaatsvoorraad heeft "
-"draden van de gebruikelijke doorsneden en kleuren, en EW-MFG-023 is weg."
+"Klik op de voeding G1. Er kan geen voedingsartikel op zolang EW hem voor een "
+"apparaatkast houdt: kies **Tekenen ▸ Verbinden ▸ Wat het is…**, ook een knop "
+"in de Eigenschappen, zet **Wat het is** op \"Voeding, AC naar DC\" en kies "
+"**Toepassen**. EW stelt de pen van elk punt voor. Kies dan **Bewerken ▸ "
+"Artikel kiezen…**, typ `power supply` en kies **EW-GEN-PSU-1**."
 
 #: src/tutorials/import-qet.md:52
 msgid ""
+"Click the earth and say with **Draw ▸ Connect ▸ What it is…** that it is "
+"\"Earth (PE), protective: the cabinet's earth\". Then choose **Edit ▸ Choose "
+"part…**, type `earth` and choose **EW-GEN-EST-6**. Every device has its "
+"part, and EW-CORE-041 is gone."
+msgstr ""
+"Klik op de aarde en zeg met **Tekenen ▸ Verbinden ▸ Wat het is…** dat het "
+"\"Aarde (PE), beschermend: de aarde van de kast\" is. Kies dan **Bewerken ▸ "
+"Artikel kiezen…**, typ `earth` en kies **EW-GEN-EST-6**. Elk apparaat heeft "
+"zijn artikel, en EW-CORE-041 is weg."
+
+#: src/tutorials/import-qet.md:55
+msgid ""
+"Click the wire from the supply to the earth. It is green-yellow (GNYE) now "
+"that EW knows the earth: set its **Cross-section** in Properties to `1.5`, "
+"the smallest green-yellow wire of the generic stock. Then choose **Project ▸ "
+"Add the generic stock**. The workshop stock has wires of the usual sizes and "
+"colours, and EW-MFG-023 is gone."
+msgstr ""
+"Klik op de draad van de voeding naar de aarde. Hij is groengeel (GNYE) nu EW "
+"de aarde kent: zet zijn **Doorsnede** in Eigenschappen op `1.5`, de kleinste "
+"groengele draad van de algemene voorraad. Kies dan **Project ▸ Algemene "
+"voorraad toevoegen**. De werkplaatsvoorraad heeft draden van de "
+"gebruikelijke doorsneden en kleuren, en EW-MFG-023 is weg."
+
+#: src/tutorials/import-qet.md:59
+msgid ""
 "Choose **Check ▸ Check project** (`F7`). The Messages pane shows the "
-"migration report again, with no error, 1 warning (EW-IMP-119) and 8 infos "
-"(EW-IMP-006, EW-IMP-103 twice, EW-IMP-117, EW-IMP-122 and EW-NUM-001 twice: "
-"the record of the import; and EW-CORE-086: no potential has a voltage, which "
-"a potential definition would give): nothing left to fix."
+"migration report again, with no error. The record of the import is 1 warning "
+"(EW-IMP-119) and 7 infos (EW-IMP-006, EW-IMP-103 twice, EW-IMP-117, "
+"EW-IMP-122 and EW-NUM-001 twice). The 3 other warnings say what this small "
+"drawing leaves out: the supply's part has a mains side, L and N, which have "
+"no wire (EW-POT-009, twice), and nothing feeds it (EW-POT-023). In a project "
+"of your own you draw what feeds the supply."
 msgstr ""
 "Kies **Controle ▸ Project controleren** (`F7`). Het paneel Meldingen toont "
-"weer het migratierapport, met geen fout, 1 waarschuwing (EW-IMP-119) en 8 "
-"info's (EW-IMP-006, twee keer EW-IMP-103, EW-IMP-117, EW-IMP-122 en twee "
-"keer EW-NUM-001: het verslag van de import; en EW-CORE-086: geen potentiaal "
-"heeft een spanning, die een potentiaaldefinitie zou geven): er is niets meer "
-"op te lossen."
+"het migratierapport opnieuw, zonder fouten. Het verslag van de import is 1 "
+"waarschuwing (EW-IMP-119) en 7 info's (EW-IMP-006, EW-IMP-103 twee keer, "
+"EW-IMP-117, EW-IMP-122 en EW-NUM-001 twee keer). De 3 andere waarschuwingen "
+"zeggen wat deze kleine tekening weglaat: het artikel van de voeding heeft "
+"een netzijde, L en N, die geen draad heeft (EW-POT-009, twee keer), en niets "
+"voedt haar (EW-POT-023). In een eigen project tekent u wat de voeding voedt."
 
-#: src/tutorials/import-qet.md:61
+#: src/tutorials/import-qet.md:70
 msgid ""
 "**File ▸ Import…** says what an import will make before it writes anything, "
 "and makes a new EW project of its own; the QElectroTech file is not changed."
@@ -1403,7 +1426,7 @@ msgstr ""
 "geschreven, en maakt een nieuw, eigen EW-project; het QElectroTech-bestand "
 "verandert niet."
 
-#: src/tutorials/import-qet.md:63
+#: src/tutorials/import-qet.md:72
 msgid ""
 "The folios arrive as QElectroTech drew them: the wires on their paths, the "
 "texts, shapes and images, the frame and the title block."
@@ -1411,18 +1434,18 @@ msgstr ""
 "De folio's komen binnen zoals QElectroTech ze tekende: de draden op hun "
 "paden, de teksten, vormen en afbeeldingen, het kader en het titelblok."
 
-#: src/tutorials/import-qet.md:65
+#: src/tutorials/import-qet.md:74
 msgid ""
 "The migration report lists two kinds of finding: the import's own record "
-"(the EW-IMP rules, and the frozen tags), which stays as a note of what "
+"(the EW-IMP rules, and the labels it kept), which stays as a note of what "
 "changed, and the live checks of the project, which go away when you fix them."
 msgstr ""
 "Het migratierapport kent twee soorten bevindingen: het eigen verslag van de "
-"import (de regels EW-IMP en de vastgezette kenmerken), dat blijft staan als "
-"notitie van wat er veranderde, en de actuele controles van het project, die "
-"verdwijnen als u ze oplost."
+"import (de regels EW-IMP en de labels die hij bewaarde), dat blijft staan "
+"als notitie van wat er veranderde, en de actuele controles van het project, "
+"die verdwijnen als u ze oplost."
 
-#: src/tutorials/import-qet.md:67
+#: src/tutorials/import-qet.md:76
 msgid ""
 "In the Messages pane's header you switch between the migration report and "
 "the project's own scheme."
@@ -1430,7 +1453,7 @@ msgstr ""
 "In de kop van het paneel Meldingen wisselt u tussen het migratierapport en "
 "het eigen schema van het project."
 
-#: src/tutorials/import-qet.md:68
+#: src/tutorials/import-qet.md:77
 msgid ""
 "[QElectroTech and EW](../explanation/qet-and-ew.md) explains how "
 "QElectroTech's elements, labels, conductors and folio reports become EW's "
@@ -1440,25 +1463,31 @@ msgstr ""
 "elementen, labels, geleiders en folioverwijzingen van QElectroTech de "
 "functies, apparaten, draden en onderbrekingspunten van EW worden."
 
-#: src/tutorials/import-qet.md:71
+#: src/tutorials/import-qet.md:80
 msgid "Binding elements with a symbol map"
 msgstr "Elementen koppelen met een symbooltabel"
 
-#: src/tutorials/import-qet.md:73
+#: src/tutorials/import-qet.md:82
 msgid ""
-"Without help, every element comes in with a function EW makes up for it. A "
-"symbol map binds an element to one of EW's own coils, contacts, terminals or "
-"interruption points while it keeps its drawing, place and texts, so that its "
-"device can take a part and its tag, number and cross-reference follow the "
-"project."
+"EW reads what each element is from what QElectroTech says of it: a coil, a "
+"contact, a terminal, a lamp, a fuse, a switch or a breaker comes in as one "
+"of EW's own functions and takes a part of its kind. For an element that "
+"comes in as a box, **What it is…** in its Properties says it. A symbol map "
+"says it at the import, for a coil, a contact, a terminal or an interruption "
+"point, and names the texts that print the tag, the number and the "
+"cross-reference, so that these follow the project; the element keeps its "
+"drawing and its place."
 msgstr ""
-"Zonder hulp komt elk element binnen met een functie die EW ervoor bedenkt. "
-"Een symbooltabel koppelt een element aan een van EW's eigen spoelen, "
-"contacten, klemmen of onderbrekingspunten, terwijl het zijn tekening, plaats "
-"en teksten houdt, zodat zijn apparaat een artikel kan krijgen en zijn "
-"kenmerk, nummer en kruisverwijzing het project volgen."
+"EW leest wat elk element is uit wat QElectroTech ervan zegt: een spoel, een "
+"contact, een klem, een lamp, een zekering, een schakelaar of een automaat "
+"komt binnen als een van EW's eigen functies en neemt een artikel van zijn "
+"soort. Voor een element dat als apparaatkast binnenkomt, zegt **Wat het "
+"is…** in zijn Eigenschappen het. Een symbooltabel zegt het bij de import, "
+"voor een spoel, een contact, een klem of een onderbrekingspunt, en noemt de "
+"teksten die het kenmerk, het nummer en de kruisverwijzing afdrukken, zodat "
+"die het project volgen; het element houdt zijn tekening en zijn plaats."
 
-#: src/tutorials/import-qet.md:77
+#: src/tutorials/import-qet.md:88
 msgid ""
 "The map is a table `symbol-map.csv` in the folder of the `.qet` file, one "
 "row per element:"
@@ -1466,7 +1495,7 @@ msgstr ""
 "De symbooltabel is een tabel `symbol-map.csv` in de map van het "
 "`.qet`-bestand, één regel per element:"
 
-#: src/tutorials/import-qet.md:86
+#: src/tutorials/import-qet.md:97
 msgid ""
 "`element`: the element's file name, a longer end of its collection path, or "
 "its UUID."
@@ -1474,7 +1503,7 @@ msgstr ""
 "`element`: de bestandsnaam van het element, een langer einde van zijn pad in "
 "de collectie, of zijn UUID."
 
-#: src/tutorials/import-qet.md:87
+#: src/tutorials/import-qet.md:98
 msgid ""
 "`function`: the key of an EW coil, contact, terminal or interruption point, "
 "such as `ew.fn.coil`."
@@ -1482,7 +1511,7 @@ msgstr ""
 "`function`: de sleutel van een spoel, contact, klem of onderbrekingspunt van "
 "EW, zoals `ew.fn.coil`."
 
-#: src/tutorials/import-qet.md:88
+#: src/tutorials/import-qet.md:99
 msgid ""
 "`cps`: the function's connection points, one for each terminal of the "
 "element in its order; empty, in order."
@@ -1490,7 +1519,7 @@ msgstr ""
 "`cps`: de aansluitpunten van de functie, één voor elke aansluiting van het "
 "element in zijn volgorde; leeg, op volgorde."
 
-#: src/tutorials/import-qet.md:89
+#: src/tutorials/import-qet.md:100
 msgid ""
 "`tag`, `number`, `xref`: the element's text that prints the tag, a "
 "terminal's number and an interruption point's cross-reference: `label`, "
@@ -1502,7 +1531,7 @@ msgstr ""
 "`label`, `user` (zijn eerste eigen tekst) of de naam van een "
 "elementinformatie; leeg, de gewone."
 
-#: src/tutorials/import-qet.md:93
+#: src/tutorials/import-qet.md:104
 msgid ""
 "**File ▸ Import…** reads the map when it lies beside the file: the import "
 "card says so, and the migration report says what each row bound. For a "
@@ -5552,44 +5581,48 @@ msgstr "De kast toevoegen"
 msgid ""
 "Choose **Enclosure** in the Draw tab's Layout group (also **Project ▸ Setup "
 "▸ Enclosure…**). An enclosure belongs to a location (`+CAB1`), the cabinet. "
-"The dialog proposes the page's location, else the project's first; in a "
-"project without one it proposes **New location**, the first choice of the "
-"Location list, with a code such as `CAB1` that you can change. It proposes "
-"the first enclosure part of the project or of an installed library, such as "
-"\"Wall enclosure 600 × 800 × 250 mm\"; choose others from the lists if you "
-"like, then **Create**. The page now shows the enclosure and its mounting "
-"plate, centred on the whole sheet at the scale that fits it, and the layout "
-"gets its legend: a list page right after the layout page (902.1 after 902) "
-"with the number, tag, quantity, part number and description of each item, "
-"which runs on over as many pages as it needs. Each device shows its tag "
-"where the tag fits inside it, and a numbered balloon where it does not (a "
-"terminal, a small part). A new location, the enclosure, and the plate on the "
-"page with its legend page are three steps of Undo. Another plate goes on the "
-"page through the page's **Surface** row in Properties, or **Mounting "
-"plate…** in the menu of Enclosure's arrow or the command search, which opens "
-"that row whatever Properties showed."
+"The dialog proposes the page's location, else the one most devices on the "
+"wiring pages have, but never one a supply comes from (`+Supply`). In a "
+"project with no other location it proposes **New location**, the first "
+"choice of the Location list, with a code such as `CAB1` that you can change. "
+"Where the project has a location that no device has yet, choose it yourself. "
+"It proposes the first enclosure part of the project or of an installed "
+"library, such as \"Wall enclosure 600 × 800 × 250 mm\"; choose others from "
+"the lists if you like, then **Create**. The page now shows the enclosure and "
+"its mounting plate, centred on the whole sheet at the scale that fits it, "
+"and the layout gets its legend: a list page right after the layout page "
+"(902.1 after 902) with the number, tag, quantity, part number and "
+"description of each item, which runs on over as many pages as it needs. Each "
+"device shows its tag where the tag fits inside it, and a numbered balloon "
+"where it does not (a terminal, a small part). A new location, the enclosure, "
+"and the plate on the page with its legend page are three steps of Undo. "
+"Another plate goes on the page through the page's **Surface** row in "
+"Properties, or **Mounting plate…** in the menu of Enclosure's arrow or the "
+"command search, which opens that row whatever Properties showed."
 msgstr ""
 "Kies **Kast** in de groep Layout van het tabblad Tekenen (ook **Project ▸ "
 "Inrichting ▸ Kast…**). Een kast hoort bij een locatie (`+CAB1`), de kast "
-"zelf. Het venster stelt de locatie van de pagina voor, anders de eerste van "
-"het project; in een project zonder locatie stelt het **Nieuwe locatie** "
-"voor, de eerste keuze van de lijst Locatie, met een code zoals `CAB1` die u "
-"kunt wijzigen. Het stelt het eerste kastartikel van het project of van een "
-"geïnstalleerde bibliotheek voor, zoals \"Wall enclosure 600 × 800 × 250 "
-"mm\"; kies desgewenst andere uit de lijsten en kies dan **Maken**. De pagina "
-"toont nu de kast en haar montageplaat, gecentreerd op het hele blad op de "
-"schaal die past, en de layout krijgt haar legenda: een lijstpagina direct na "
-"de layoutpagina (902.1 na 902) met het nummer, het kenmerk, het aantal, het "
-"artikelnummer en de beschrijving van elk item, die doorloopt over zoveel "
-"pagina's als nodig. Elk apparaat toont zijn kenmerk waar dat erin past, en "
-"een genummerde ballon waar het niet past (een klem, een klein artikel). Een "
-"nieuwe locatie, de kast, en de plaat op de pagina met haar legendapagina "
-"zijn drie stappen voor Ongedaan maken. Een andere plaat komt op de pagina "
-"via de rij **Vlak** van de pagina in Eigenschappen, of via **Montageplaat…** "
-"in het menu van het pijltje van Kast of in het opdrachtpalet, dat die rij "
-"opent, wat Eigenschappen ook toonde."
+"zelf. Het venster stelt de locatie van de pagina voor, anders die van de "
+"meeste apparaten op de bedradingspagina's, maar nooit een waar een voeding "
+"vandaan komt (`+Supply`). In een project zonder andere locatie stelt het "
+"**Nieuwe locatie** voor, de eerste keuze van de lijst Locatie, met een code "
+"zoals `CAB1` die u kunt wijzigen. Heeft het project een locatie die nog geen "
+"apparaat heeft, kies die dan zelf. Het stelt het eerste kastartikel van het "
+"project of van een geïnstalleerde bibliotheek voor, zoals \"Wall enclosure "
+"600 × 800 × 250 mm\"; kies desgewenst andere uit de lijsten en kies dan "
+"**Maken**. De pagina toont nu de kast en haar montageplaat, gecentreerd op "
+"het hele blad op de schaal die past, en de layout krijgt haar legenda: een "
+"lijstpagina direct na de layoutpagina (902.1 na 902) met het nummer, het "
+"kenmerk, het aantal, het artikelnummer en de beschrijving van elk item, die "
+"doorloopt over zoveel pagina's als nodig. Elk apparaat toont zijn kenmerk "
+"waar dat erin past, en een genummerde ballon waar het niet past (een klem, "
+"een klein artikel). Een nieuwe locatie, de kast, en de plaat op de pagina "
+"met haar legendapagina zijn drie stappen voor Ongedaan maken. Een andere "
+"plaat komt op de pagina via de rij **Vlak** van de pagina in Eigenschappen, "
+"of via **Montageplaat…** in het menu van het pijltje van Kast of in het "
+"opdrachtpalet, dat die rij opent, wat Eigenschappen ook toonde."
 
-#: src/how-to/panel-layout.md:27
+#: src/how-to/panel-layout.md:28
 msgid ""
 "The dialog says on which page the enclosure is drawn. A page that shows a "
 "surface of a cabinet already keeps it: there, as on a page that is not a "
@@ -5605,7 +5638,7 @@ msgstr ""
 "tekenen**), en hij maakt de paneellayoutpagina die het venster noemt. "
 "**Alleen maken** ernaast maakt de kast zonder haar te tekenen."
 
-#: src/how-to/panel-layout.md:32
+#: src/how-to/panel-layout.md:33
 msgid ""
 "A location that has its enclosure already (made from another page) is not "
 "made twice: with that location chosen, the dialog says which part the "
@@ -5636,7 +5669,7 @@ msgstr ""
 "staat), en **Toepassen** verandert de kast, haar montageplaat en haar "
 "vlakken in één stap."
 
-#: src/how-to/panel-layout.md:42
+#: src/how-to/panel-layout.md:43
 msgid ""
 "A cabinet keeps the size it was set with: saving its part in Parts with "
 "other sizes leaves it as it is, and the **Cabinet** row of -UC1 in "
@@ -5648,11 +5681,11 @@ msgstr ""
 "in Eigenschappen zegt dan dat haar artikel nu andere maten geeft. Haar "
 "**Kast wijzigen…** geeft de kast die maten, via dezelfde kaart."
 
-#: src/how-to/panel-layout.md:46
+#: src/how-to/panel-layout.md:47
 msgid "Rails and ducts"
 msgstr "Rails en kabelgoten"
 
-#: src/how-to/panel-layout.md:48
+#: src/how-to/panel-layout.md:49
 msgid ""
 "Choose **Draw ▸ Layout ▸ Rail** and click the rail's start and end on the "
 "plate (a rail runs across or up and down); the tool's card offers the rail "
@@ -5663,7 +5696,7 @@ msgstr ""
 "het gereedschap biedt het railartikel en de rasterstap aan. Teken zoveel "
 "rails als de kast nodig heeft."
 
-#: src/how-to/panel-layout.md:50
+#: src/how-to/panel-layout.md:51
 msgid ""
 "Choose **Draw ▸ Layout ▸ Duct** and click a duct's first point and each next "
 "point; a double click or `Enter` finishes it (`Esc` cancels it). The card "
@@ -5674,26 +5707,27 @@ msgstr ""
 "(`Esc` annuleert). De kaart vraagt de maat van een kabelgoot als haar "
 "artikel er geen geeft."
 
-#: src/how-to/panel-layout.md:53
+#: src/how-to/panel-layout.md:54
 msgid "Place the devices"
 msgstr "De apparaten plaatsen"
 
-#: src/how-to/panel-layout.md:55
+#: src/how-to/panel-layout.md:56
 msgid ""
 "Show **View ▸ Panels ▸ Navigators ▸ Unplaced devices**. It lists the devices "
 "of the page's location that have no place yet. A device without a location "
 "is not listed: give it the location in Properties, under Structure, or give "
 "many at once: in the Devices list, mark their rows (or their group "
-"\"(none)\"), right-click and choose **Location…**."
+"\"(none)\"), right-click and choose **Location…**. On the layout page itself "
+"**Give location…** lists the devices of the wiring pages without a location, "
+"the cabinet's ticked for the cabinet's location and those of the field for "
+"any other: a guess, so look the ticks over. In both forms **New location**, "
+"last in the list, makes the location whose code you type under it. A wiring "
+"page without a location of its own shows that of the one cabinet whose "
+"devices it draws: the cabinet's tags stay short there, its title block names "
+"the cabinet, and only the field's devices print their location."
 msgstr ""
-"Toon **Beeld ▸ Panelen ▸ Navigators ▸ Ongeplaatste apparaten**. Het noemt de "
-"apparaten van de locatie van de pagina die nog geen plaats hebben. Een "
-"apparaat zonder locatie staat er niet in: geef het de locatie in "
-"Eigenschappen, onder Structuur, of geef er veel tegelijk: markeer in de "
-"lijst Apparaten hun rijen (of hun groep \"(none)\"), klik met de "
-"rechtermuisknop en kies **Locatie…**."
 
-#: src/how-to/panel-layout.md:59
+#: src/how-to/panel-layout.md:64
 msgid ""
 "Drag a device from the list onto a rail, or select its row, press `Enter` "
 "and click the place. On a rail it snaps to its neighbour, the rail's ends or "
@@ -5722,7 +5756,7 @@ msgstr ""
 "Midden Y te typen. `Tab` en `Shift+Tab` gaan van ding naar ding, rij voor "
 "rij."
 
-#: src/how-to/panel-layout.md:66
+#: src/how-to/panel-layout.md:71
 msgid ""
 "To place by keys alone: with nothing selected, the HUD counts what waits for "
 "the face (\"3 wait for this door\") beside **Place next**. Press `I`: the "
@@ -5737,36 +5771,37 @@ msgid ""
 "reaches Unplaced devices: `Down` to a row and `Enter` floats it the same way."
 msgstr ""
 
-#: src/how-to/panel-layout.md:74
+#: src/how-to/panel-layout.md:79
 msgid ""
 "To fill a rail at once, select the rail and choose **Draw ▸ Layout ▸ "
 "Auto-fill rail…**: it lists the cabinet's unplaced devices and the devices "
 "without a location, each with a tick. The devices you marked in the list "
-"start ticked; else the cabinet's own devices and those whose part goes on a "
-"rail, while sensors, cylinders, motors and valve terminals without a "
-"location start unticked. Untick what stands in the field and choose "
-"**Fill**: the ticked devices are placed in the order of the schematic or of "
-"their tags, a ticked device without a location takes the cabinet's (one step "
-"of Undo), and a toast says what did not fit. When there is nothing to place, "
-"the dialog says why."
+"start ticked, else the cabinet's whose part mounts on a rail. A device that "
+"does not go on a rail is greyed and says why; for a part of your own that "
+"does not say what it mounts on, set **Mounts on** in Parts. Untick what "
+"stands in the field and choose **Fill**: the ticked devices are placed in "
+"the order of the schematic or of their tags, a ticked device without a "
+"location takes the cabinet's (one step of Undo), and a toast says what did "
+"not fit. When there is nothing to place, the dialog says why."
 msgstr ""
 "Om een rail in één keer te vullen, selecteert u de rail en kiest u **Tekenen "
 "▸ Layout ▸ Rail automatisch vullen…**: het noemt de ongeplaatste apparaten "
 "van de kast en de apparaten zonder locatie, elk met een vinkje. De apparaten "
-"die u in de lijst markeerde, staan aangevinkt; anders de eigen apparaten van "
-"de kast en die waarvan het artikel op een rail gaat, terwijl sensoren, "
-"cilinders, motoren en ventieleilanden zonder locatie niet aangevinkt staan. "
-"Vink uit wat in het veld staat en kies **Vullen**: de aangevinkte apparaten "
-"worden geplaatst in de volgorde van het schema of van hun kenmerken, een "
-"aangevinkt apparaat zonder locatie neemt die van de kast (één stap voor "
-"Ongedaan maken), en een toast zegt wat niet paste. Is er niets te plaatsen, "
-"dan zegt het venster waarom."
+"die u in de lijst markeerde, staan aangevinkt, anders die van de kast "
+"waarvan het artikel op een rail gaat. Een apparaat dat niet op een rail "
+"gaat, is grijs en zegt waarom; zet voor een eigen artikel dat niet zegt "
+"waarop het gemonteerd wordt **Montage op** in Artikelen. Vink uit wat in het "
+"veld staat en kies **Vullen**: de aangevinkte apparaten worden geplaatst in "
+"de volgorde van het schema of van hun kenmerken, een aangevinkt apparaat "
+"zonder locatie neemt die van de kast (één stap voor Ongedaan maken), en een "
+"toast zegt wat niet paste. Is er niets te plaatsen, dan zegt het venster "
+"waarom."
 
-#: src/how-to/panel-layout.md:82
+#: src/how-to/panel-layout.md:88
 msgid "Accessories on a strip"
 msgstr ""
 
-#: src/how-to/panel-layout.md:84
+#: src/how-to/panel-layout.md:90
 msgid ""
 "A strip's end brackets come from its rail, one at each end of a run of "
 "strips, so you never add one by hand. Their part is chosen on an **End "
@@ -5777,7 +5812,7 @@ msgid ""
 "accessory**) is chosen there too."
 msgstr ""
 
-#: src/how-to/panel-layout.md:90
+#: src/how-to/panel-layout.md:96
 msgid ""
 "To add an end plate, a partition plate, a cover or a marker carrier, select "
 "the terminal it follows and choose **Edit ▸ Add accessory…**: the form asks "
@@ -5790,11 +5825,11 @@ msgid ""
 "rows."
 msgstr ""
 
-#: src/how-to/panel-layout.md:97
+#: src/how-to/panel-layout.md:103
 msgid "Labels and the legend"
 msgstr "Labels en de legenda"
 
-#: src/how-to/panel-layout.md:99
+#: src/how-to/panel-layout.md:105
 msgid ""
 "The page's right-click menu (**Labels: Tags**, **Labels: Item numbers**, "
 "**Labels: Both**, **Labels: Tags or numbers**) and, with nothing selected, "
@@ -5817,7 +5852,7 @@ msgstr ""
 "uit elkaar, boven en onder de rij, met een lijn naar hun apparaat. Op de "
 "eigen layout van de kast laten de kenmerken de locatie van de kast weg."
 
-#: src/how-to/panel-layout.md:105
+#: src/how-to/panel-layout.md:111
 msgid ""
 "A layout without a legend gets one through **Add legend** in the page's "
 "right-click menu (also **Page ▸ Order ▸ Add legend**): in the free space "
@@ -5845,7 +5880,7 @@ msgstr ""
 "legendapagina kiest u als die van elke lijst: **Uitvoer ▸ Lijstkolommen…** "
 "op haar pagina."
 
-#: src/how-to/panel-layout.md:112
+#: src/how-to/panel-layout.md:118
 msgid ""
 "**Follow reference** (`F`) over a device, its tag or its balloon, or with "
 "the device selected, goes to its row on the legend page; a click on a row's "
@@ -5856,7 +5891,7 @@ msgstr ""
 "een klik op het kenmerk van een rij gaat terug naar het apparaat op de "
 "layout, ook in een geëxporteerde PDF."
 
-#: src/how-to/panel-layout.md:114
+#: src/how-to/panel-layout.md:120
 msgid ""
 "A label or balloon can be dragged on its own: one beside its device at once, "
 "one on its device once the device is selected (the label then shows a dashed "
@@ -5872,11 +5907,11 @@ msgstr ""
 "herstellen** in het rechtermuisknopmenu van de pagina zet elk label van de "
 "pagina terug."
 
-#: src/how-to/panel-layout.md:119
+#: src/how-to/panel-layout.md:125
 msgid "Move a cabinet to another location"
 msgstr "Een kast naar een andere locatie verplaatsen"
 
-#: src/how-to/panel-layout.md:121
+#: src/how-to/panel-layout.md:127
 msgid ""
 "Right-click the cabinet's location in Project structure, its layout page in "
 "Pages or the layout page itself, and choose **Move layout to another "
@@ -5892,7 +5927,7 @@ msgstr ""
 "**Naar** een locatie zonder eigen layout, of **Nieuwe locatie** en typ de "
 "code: de nieuwe locatie wordt naast de oude gemaakt."
 
-#: src/how-to/panel-layout.md:125
+#: src/how-to/panel-layout.md:131
 msgid ""
 "Before anything changes, the card lists the sections, pages and devices that "
 "move, and under **What prints otherwise** the pages whose title block prints "
@@ -5911,7 +5946,7 @@ msgstr ""
 "**Samenvoegen met…** op zijn rij verplaatst in plaats daarvan wat erin staat "
 "naar een andere locatie en verwijdert de locatie, na een kaart die dat zegt."
 
-#: src/how-to/panel-layout.md:130
+#: src/how-to/panel-layout.md:136
 msgid ""
 "To move only some devices, select them on the layout page and choose **Move "
 "to location…** in their right-click menu. Their placements stay; the check "
@@ -5922,7 +5957,7 @@ msgstr ""
 "rechtermuisknopmenu. Hun plaatsingen blijven; de controle noemt ze dan "
 "(Location mismatch) en biedt haar oplossingen aan."
 
-#: src/how-to/panel-layout.md:133
+#: src/how-to/panel-layout.md:139
 msgid ""
 "The tools are described one by one in the [tool "
 "reference](../reference/window/tools.md): Place device, Rail and Duct. The "
@@ -6453,20 +6488,23 @@ msgid ""
 "The wire's Properties show **Length** with the words of where it comes from, "
 "such as \"Routed: … of way, 50 mm reserve at each end and a 300 mm door "
 "loop, rounded up to …\", and **Way**: the ducts it runs along, \"door\" "
-"where it crosses into the door, or \"direct\" over the fronts, with **Show "
-"on 902**."
+"where it crosses into the door, or \"direct\" from pin to pin, with **Show "
+"on 902**. A wire goes over the front of a device only where the ducts give "
+"it no other way; its Length then says so."
 msgstr ""
 "De eigenschappen van de draad tonen **Lengte** met de woorden van waar die "
 "vandaan komt, zoals \"Gerouteerd: … draadloop, 50 mm reserve aan elk eind en "
 "een deurlus van 300 mm, naar boven afgerond op …\", en **Loop**: de "
 "kabelgoten waarlangs hij loopt, \"deur\" waar hij naar de deur oversteekt, "
-"of \"direct\" over de fronten, met **Toon op 902**."
+"of \"direct\" van pen naar pen, met **Toon op 902**. Een draad gaat alleen "
+"over het front van een apparaat waar de kabelgoten hem geen andere weg "
+"laten; zijn Lengte zegt dat dan."
 
-#: src/how-to/route-wires.md:54
+#: src/how-to/route-wires.md:55
 msgid "The duct fill"
 msgstr "De vulgraad van de kabelgoot"
 
-#: src/how-to/route-wires.md:56
+#: src/how-to/route-wires.md:57
 msgid ""
 "Select a duct: its Properties show its **Fill**, such as \"8 % where fullest "
 "· the limit is 60 %\", with \"with default diameters (unverified)\" where "
@@ -6478,7 +6516,7 @@ msgstr ""
 "standaarddiameters (niet geverifieerd)\" waar de artikelen van de draden "
 "geen buitendiameter geven, en haar draden met **Selecteer ze**."
 
-#: src/how-to/route-wires.md:59
+#: src/how-to/route-wires.md:60
 msgid ""
 "Route lays a wire another way where a duct is full, if there is one. A duct "
 "over the limit is reported by **Check ▸ Check project** (EW-LAY-008), such "
@@ -6491,11 +6529,11 @@ msgstr ""
 "van 72 % waar ze het volst is; de maximale vulgraad is 60 %: neem een "
 "bredere of voeg een kabelgoot toe\"."
 
-#: src/how-to/route-wires.md:63
+#: src/how-to/route-wires.md:64
 msgid "The reserve, the door loop and the fill limit"
 msgstr "De reserve, de deurlus en de maximale vulgraad"
 
-#: src/how-to/route-wires.md:65
+#: src/how-to/route-wires.md:66
 msgid ""
 "Choose **Output ▸ Workshop ▸ Workshop settings**. Among the Workshop rows "
 "are **Reserve per end** (50 mm when empty), **Door loop** (300 mm), **Duct "
@@ -6510,12 +6548,12 @@ msgstr ""
 "gerouteerde lengte en elke vulgraad volgt haar, en u hoeft niet opnieuw te "
 "routeren."
 
-#: src/how-to/route-wires.md:69
+#: src/how-to/route-wires.md:70
 msgid "A wire made on site, and a length typed by hand"
 msgstr ""
 "Een draad die ter plaatse wordt gemaakt, en een met de hand getypte lengte"
 
-#: src/how-to/route-wires.md:71
+#: src/how-to/route-wires.md:72
 msgid ""
 "A wire with an end outside the cabinet, such as a wire drawn to a lamp in "
 "+FLD without a cable, or a wire between two cabinets, is made on site: Route "
@@ -6528,7 +6566,7 @@ msgstr ""
 "af met Lengte uit \"ter plaatse\", en de monteur maakt het einde in deze "
 "kast."
 
-#: src/how-to/route-wires.md:74
+#: src/how-to/route-wires.md:75
 msgid ""
 "To give a wire a length of your own, type it into its Length cell in the "
 "Connections table, or into the Length row of its Properties, in millimetres "
@@ -6549,11 +6587,11 @@ msgstr ""
 "(de montage van zijn artikel is geen), heeft geen loop om te leggen: zijn "
 "lengte is die u typt."
 
-#: src/how-to/route-wires.md:80
+#: src/how-to/route-wires.md:81
 msgid "After a device moves"
 msgstr "Nadat een apparaat is verplaatst"
 
-#: src/how-to/route-wires.md:82
+#: src/how-to/route-wires.md:83
 msgid ""
 "Move or turn a device on the plate, or change a duct: the ways of its wires "
 "no longer hold. The toast says so, such as \"Moved -X1031. The ways of 5 "
@@ -6568,19 +6606,19 @@ msgstr ""
 "meer: Routeren geeft nieuwe\"; en Project controleren meldt het (EW-LAY-011, "
 "een fout bij de vrijgave)."
 
-#: src/how-to/route-wires.md:86
+#: src/how-to/route-wires.md:87
 msgid ""
 "A way that no longer holds is **stale**. Its wire keeps its length, which "
-"the lists print after \"≈\", and Length from says \"stale\". Choose "
-"**Route**: with nothing selected it plans only those wires. **Apply** makes "
-"their lengths fresh again."
+"the lists print after \"≈\" and explain at their head, and Length from says "
+"\"stale\". Choose **Route**: with nothing selected it plans only those "
+"wires. **Apply** makes their lengths fresh again."
 msgstr ""
 "Een loop die niet meer klopt, is **verouderd**. Zijn draad houdt zijn "
-"lengte, die de lijsten afdrukken na \"≈\", en Lengte uit zegt \"verouderd\". "
-"Kies **Routeren**: zonder selectie plant het alleen die draden. "
-"**Toepassen** maakt hun lengtes weer actueel."
+"lengte, die de lijsten afdrukken na \"≈\" en aan hun kop uitleggen, en "
+"Lengte uit zegt \"verouderd\". Kies **Routeren**: zonder selectie plant het "
+"alleen die draden. **Toepassen** maakt hun lengtes weer actueel."
 
-#: src/how-to/route-wires.md:90
+#: src/how-to/route-wires.md:91
 msgid ""
 "The rules are in the [rule reference](../reference/rules/ew-layout.md): "
 "EW-LAY-008, EW-LAY-011 and, for the wires without a length, "
@@ -6730,9 +6768,10 @@ msgid ""
 "part or its size and colour, what it is for (a wire by its number; a tube by "
 "its line tag, else its two ends, as its markers name it), from where to "
 "where a wire, a cable or a tube runs, the piece length and the total; the "
-"pieces of one part and length stand together, to cut in one go. Each piece "
-"is rounded up to **Cut to** (5 mm unless the project sets another); a wire "
-"is as long as the wire list says."
+"pieces of one part and length stand together, to cut in one go. A duct that "
+"another duct crosses is listed by the pieces it is cut into, and its cover "
+"too. Each piece is rounded up to **Cut to** (5 mm unless the project sets "
+"another); a wire is as long as the wire list says."
 msgstr ""
 "Kies **Uitvoer ▸ Werkplaats ▸ Afkortlijst openen**. Per groep, rails, "
 "kabelgoten, kabels, draden en slangen, noemt ze elk stuk om af te korten op "
@@ -6740,11 +6779,13 @@ msgstr ""
 "(een draad met zijn nummer; een slang met haar kenmerk, anders met haar twee "
 "einden, zoals haar merkers haar noemen), van waar naar waar een draad, een "
 "kabel of een slang loopt, de stuklengte en het totaal; de stukken van één "
-"artikel en één lengte staan bij elkaar, om in één keer af te korten. Elk "
-"stuk wordt naar boven afgerond op **Afkorten op** (5 mm, tenzij het project "
-"iets anders zet); een draad is zo lang als de draadlijst zegt."
+"artikel en één lengte staan bij elkaar, om in één keer af te korten. Een "
+"kabelgoot die een andere kabelgoot kruist, staat er met de stukken waarin "
+"hij wordt afgekort, en zijn deksel ook. Elk stuk wordt naar boven afgerond "
+"op **Afkorten op** (5 mm, tenzij het project iets anders zet); een draad is "
+"zo lang als de draadlijst zegt."
 
-#: src/how-to/workshop-lists.md:47
+#: src/how-to/workshop-lists.md:48
 msgid ""
 "Choose **Output ▸ Workshop ▸ Open consumables**: the metres of each wire, "
 "the ferrules and lugs per part, and the markers per label set, to order "
@@ -6754,7 +6795,7 @@ msgstr ""
 "elke draad, de adereindhulzen en kabelschoenen per artikel, en de merkers "
 "per labelset, om naast de stuklijst te bestellen."
 
-#: src/how-to/workshop-lists.md:49
+#: src/how-to/workshop-lists.md:50
 msgid ""
 "The wire parts, the ferrules, the markers and the glands these lists name "
 "come from the **workshop stock**, the parts your shop keeps, in the order "
@@ -6773,7 +6814,7 @@ msgstr ""
 "halen. Hoe, en hoe u de voorraad voor nieuwe projecten bewaart, staat in "
 "[Artikelen kiezen](choose-parts.md#the-workshop-stock)."
 
-#: src/how-to/workshop-lists.md:54
+#: src/how-to/workshop-lists.md:55
 msgid ""
 "The rows of the workshop settings are under **Output ▸ Workshop ▸ Workshop "
 "settings**: Cut to, Marker text, Ferrules, Two wires in one clamp and the "
@@ -6784,11 +6825,11 @@ msgstr ""
 "draden in één klem en de andere. Een wijziging verschijnt meteen in de "
 "lijsten."
 
-#: src/how-to/workshop-lists.md:57
+#: src/how-to/workshop-lists.md:58
 msgid "The rework list after a release"
 msgstr "De wijzigingslijst na een vrijgave"
 
-#: src/how-to/workshop-lists.md:59
+#: src/how-to/workshop-lists.md:60
 msgid ""
 "After a release, a change to the project is work in the built cabinet. "
 "Choose **Output ▸ Workshop ▸ Rework list…**. It compares the project as it "
@@ -6805,7 +6846,7 @@ msgstr ""
 "projectarchief dat je met **.ewz exporteren…** maakte vóór een wijziging die "
 "geen vrijgave nodig heeft."
 
-#: src/how-to/workshop-lists.md:63
+#: src/how-to/workshop-lists.md:64
 msgid ""
 "The first lines count the work of each step in the order a fitter does it, "
 "then the rows stand under those steps: 1. Drill and mount, 2. Pull, take out "
@@ -6853,7 +6894,7 @@ msgstr ""
 "de ingang van de stekker van een sensor, en Andere ader nemen de ader die "
 "een draad verlaat en de ader waar hij naartoe gaat."
 
-#: src/how-to/workshop-lists.md:79
+#: src/how-to/workshop-lists.md:80
 msgid ""
 "The cabinet itself has its rows too. Make holes gives each new hole with its "
 "size and its place on the plate, the door or the side; Close hole names a "
@@ -6898,7 +6939,7 @@ msgstr ""
 "na. Een gat dat alleen een ander nummer kreeg, is geen werk en heeft geen "
 "rij."
 
-#: src/how-to/workshop-lists.md:92
+#: src/how-to/workshop-lists.md:93
 msgid ""
 "Work the list from top to bottom. Where something still stands on the spot, "
 "**Because** says what to take off first, such as \"-104E2 is still there: "
@@ -6908,7 +6949,7 @@ msgstr ""
 "zegt **Reden** wat er eerst weg moet, zoals \"-104E2 zit daar nog: haal dat "
 "eerst weg\"."
 
-#: src/how-to/workshop-lists.md:95
+#: src/how-to/workshop-lists.md:96
 msgid ""
 "The line under the rows, which the exports have too, says what the list does "
 "not compare: \"Not on this list, so see the drawings: …\". That includes a "
@@ -6924,7 +6965,7 @@ msgstr ""
 "welke kabelgoot hij ligt. De regel noemt ook een kast of een deur waarvan de "
 "vrijgave geen layout heeft: kijk daarvoor zelf op de pagina."
 
-#: src/how-to/workshop-lists.md:99
+#: src/how-to/workshop-lists.md:100
 msgid ""
 "**Export…** writes the rework list as an Excel file or a CSV; the Excel file "
 "prints landscape, one page wide. **Labels for these changes…** opens Labels… "
@@ -6945,11 +6986,11 @@ msgstr ""
 "geen vrijgegeven revisie: de wijzigingslijst vergelijkt met een vrijgave. "
 "Geef het vrij op het tabblad Controle, of kies een archiefbestand.\""
 
-#: src/how-to/workshop-lists.md:105
+#: src/how-to/workshop-lists.md:106
 msgid "Order what a job takes"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:107
+#: src/how-to/workshop-lists.md:108
 msgid ""
 "Choose **Output ▸ Lists ▸ Open order list** (on the Output tab **Order "
 "list**, beside **Parts list**). A project without one opens **Report "
@@ -6963,14 +7004,14 @@ msgid ""
 "under, so that the rows sort and filter by it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:114
+#: src/how-to/workshop-lists.md:115
 msgid ""
 "**Counted from** says why a quantity is what it is, such as \"with "
 "EW-GEN-TRM-1, per rail group: 4 strips + 4 groups\" for the end brackets or "
 "\"2 rails, lengths summed\", so you need not open a part to trust a number."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:116
+#: src/how-to/workshop-lists.md:117
 msgid ""
 "A part's **Order number** is typed in Parts, under Identity. The generic "
 "starter parts have none: their cell stays empty and they are ordered by "
@@ -6980,7 +7021,7 @@ msgid ""
 "it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:120
+#: src/how-to/workshop-lists.md:121
 msgid ""
 "The parts list and the consumables offer the same columns: open the list's "
 "page, choose **Output ▸ List columns…** and tick Order number, Type, GTIN or "
@@ -6989,11 +7030,11 @@ msgid ""
 "and the lists of a company standard give every new project theirs."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:125
+#: src/how-to/workshop-lists.md:126
 msgid "Print the lists, or hand them over as files"
 msgstr "De lijsten afdrukken, of ze als bestanden overdragen"
 
-#: src/how-to/workshop-lists.md:127
+#: src/how-to/workshop-lists.md:128
 msgid ""
 "To print a list, choose **Output ▸ Print…**, set **Range** to **Pages** and "
 "type the list's folios, such as `907-907.5`; or open the list's page and "
@@ -7008,7 +7049,7 @@ msgstr ""
 "de huidige pagina, de pagina's die u in de paginalijst selecteerde, secties "
 "of de pagina's die u typt; **Exporteren…** vraagt daarna om het bestand."
 
-#: src/how-to/workshop-lists.md:131
+#: src/how-to/workshop-lists.md:132
 msgid ""
 "To hand one list over as a file, open its page and choose **Output ▸ "
 "Workshop ▸ Export list…** (also in the menu of the list's page). It writes "
@@ -7033,7 +7074,7 @@ msgstr ""
 "`ew export wires` en `ew export report` één lijst ([De opdrachtregel "
 "gebruiken op het voorbeeldproject](headless-workflow.md))."
 
-#: src/how-to/workshop-lists.md:140
+#: src/how-to/workshop-lists.md:141
 msgid ""
 "What each command does is in the [command bar "
 "reference](../reference/window/command-bar.md#output)."
@@ -8394,6 +8435,13 @@ msgstr ""
 
 #: src/how-to/own-parts.md:55
 msgid ""
+"For outputs, type at **Gives** in the table of the pins what each output "
+"switches, such as `24 V DC`: its wires then take the colour of a signal of "
+"that voltage."
+msgstr ""
+
+#: src/how-to/own-parts.md:57
+msgid ""
 "Type the supply pins (**Supply L+ pin**, **Supply M pin**) when the card has "
 "them, and the **Allowed slots** (`1-8, 10`) when the data sheet restricts "
 "them. **Save**."
@@ -8402,7 +8450,7 @@ msgstr ""
 "ze heeft, en de **Toegestane slots** (`1-8, 10`) als de datasheet ze "
 "beperkt. **Opslaan**."
 
-#: src/how-to/own-parts.md:57
+#: src/how-to/own-parts.md:59
 msgid ""
 "Place the card beside the CPU from the device browser: it stands as a box "
 "with its pins, joins the project's CPU, and its channels are addressed and "
@@ -8414,7 +8462,7 @@ msgstr ""
 "krijgen hun adressen en worden aan hun pennen gekoppeld. De catalogus van "
 "het rek van een station (**Rek…**) biedt haar aan als module."
 
-#: src/how-to/own-parts.md:61
+#: src/how-to/own-parts.md:63
 msgid ""
 "A part has channels of one kind: a card with 16 inputs and 16 outputs is two "
 "parts, one for each."
@@ -8422,11 +8470,11 @@ msgstr ""
 "Een artikel heeft kanalen van één soort: een kaart met 16 ingangen en 16 "
 "uitgangen zijn twee artikelen, één voor elk."
 
-#: src/how-to/own-parts.md:63
+#: src/how-to/own-parts.md:65
 msgid "A head station such as an IM 152"
 msgstr "Een kopstation zoals een IM 152"
 
-#: src/how-to/own-parts.md:65
+#: src/how-to/own-parts.md:67
 msgid ""
 "Choose **PLC card or station**, then **PLC role ▸ Station**; type the supply "
 "pins and **Most modules** (`32`)."
@@ -8434,7 +8482,7 @@ msgstr ""
 "Kies **PLC-kaart of station**, dan bij de PLC-rol **Station**; typ de "
 "voedingspennen en **Maximaal aantal modules** (`32`)."
 
-#: src/how-to/own-parts.md:66
+#: src/how-to/own-parts.md:68
 msgid ""
 "Under **Network ports**, choose **Add interface**: type the interface `DP`, "
 "choose **Bus ▸ PROFIBUS DP** and **Role ▸ Slave**. Its PROFINET sister has "
@@ -8446,7 +8494,7 @@ msgstr ""
 "PROFINET-zuster heeft de interface `X1`, de bus **PROFINET**, de rol "
 "**Apparaat** en **Poorten** `2`. **Opslaan**."
 
-#: src/how-to/own-parts.md:69
+#: src/how-to/own-parts.md:71
 msgid ""
 "Place it from the device browser on a bus-topology page: it stands there as "
 "its bus symbol with its DP socket, and its supply pins wait for a schematic "
@@ -8465,7 +8513,7 @@ msgstr ""
 "toe in zijn rek (**Rek…** op die rij). Een station dat alleen op de bus "
 "antwoordt, is een kopstation."
 
-#: src/how-to/own-parts.md:75
+#: src/how-to/own-parts.md:77
 msgid ""
 "**New part…** at the foot of a station's catalogue starts the part the rack "
 "asks for: a CPU, a remote station, a valve terminal, a compact device or a "
@@ -8475,11 +8523,11 @@ msgstr ""
 "waar het rek om vraagt: een CPU, een decentraal station, een ventieleiland, "
 "een compact apparaat of een module."
 
-#: src/how-to/own-parts.md:78
+#: src/how-to/own-parts.md:80
 msgid "A switch such as a SCALANCE, or a device on PROFINET"
 msgstr "Een switch zoals een SCALANCE, of een apparaat op PROFINET"
 
-#: src/how-to/own-parts.md:80
+#: src/how-to/own-parts.md:82
 msgid ""
 "Choose **Device drawn as a box**. Under **Network ports**, **Add "
 "interface**: `X1`, **PROFINET**, and the number of **Ports** (sockets) of "
@@ -8489,7 +8537,7 @@ msgstr ""
 "toevoegen**: `X1`, **PROFINET**, en het aantal **Poorten** (aansluitingen) "
 "van de datasheet."
 
-#: src/how-to/own-parts.md:82
+#: src/how-to/own-parts.md:84
 msgid ""
 "An **unmanaged** switch has the role **Passive**: no address, it passes the "
 "net through."
@@ -8497,7 +8545,7 @@ msgstr ""
 "Een **unmanaged** switch heeft de rol **Passief**: geen adres, hij geeft het "
 "net door."
 
-#: src/how-to/own-parts.md:83
+#: src/how-to/own-parts.md:85
 msgid ""
 "A **managed** switch and a drive, an HMI or a gateway have the role "
 "**Device**: one PROFINET name and IP address for the whole interface, "
@@ -8507,7 +8555,7 @@ msgstr ""
 "rol **Apparaat**: één PROFINET-naam en IP-adres voor de hele interface, "
 "hoeveel aansluitingen die ook heeft."
 
-#: src/how-to/own-parts.md:85
+#: src/how-to/own-parts.md:87
 msgid ""
 "**Save**, then place it from the device browser on a bus-topology page with "
 "one click: it stands as its bus symbol, a socket per port, P1, P2 …, "
@@ -8530,7 +8578,7 @@ msgstr ""
 "kolom **Adres**): zijn vak drukt die af, de naam boven het IP-adres, en "
 "\"TBD\" zolang hij open is."
 
-#: src/how-to/own-parts.md:93
+#: src/how-to/own-parts.md:95
 msgid ""
 "To draw it your own way, choose **Make my own from it…** under its picture "
 "**On a bus page**: the symbol opens as a drawing of yours. Drag a socket to "
@@ -8548,7 +8596,7 @@ msgstr ""
 "gebruiken** gaat terug. Als de poorten van het artikel veranderen, noemt de "
 "afbeelding een aansluiting die uw symbool niet tekent."
 
-#: src/how-to/own-parts.md:98
+#: src/how-to/own-parts.md:100
 msgid ""
 "The starter parts hold such parts to begin with: EW-GEN-ESW-5 (unmanaged "
 "switch, 5 ports), EW-GEN-ESW-8 (managed switch, 8 ports) and EW-GEN-PND-1 (a "
@@ -8558,11 +8606,11 @@ msgstr ""
 "EW-GEN-ESW-5 (unmanaged switch, 5 poorten), EW-GEN-ESW-8 (managed switch, 8 "
 "poorten) en EW-GEN-PND-1 (een PROFINET-apparaat, 2 poorten)."
 
-#: src/how-to/own-parts.md:101
+#: src/how-to/own-parts.md:103
 msgid "Change a part"
 msgstr "Een artikel wijzigen"
 
-#: src/how-to/own-parts.md:103
+#: src/how-to/own-parts.md:105
 msgid ""
 "Open the part in Parts: from the list (type a part of its number, maker or "
 "description), or select a device and choose **Project ▸ Parts**, which opens "
@@ -8572,7 +8620,7 @@ msgstr ""
 "fabrikant of beschrijving), of selecteer een apparaat en kies **Project ▸ "
 "Artikelen**, dat op het artikel van het apparaat opent."
 
-#: src/how-to/own-parts.md:105
+#: src/how-to/own-parts.md:107
 msgid ""
 "A part of your own, in My parts or only in this project, opens ready to "
 "change. A starter part or a part of another library is not yours to change: "
@@ -8580,7 +8628,9 @@ msgid ""
 "with its data, which you save under a part number of your own. Where the "
 "project uses the other part (a device, a cable, the end brackets of a strip, "
 "a rail, the workshop stock), **Save and use for** gives yours to all of them "
-"and takes you back to the page; **Save** only saves it."
+"and takes you back to the page; **Save** only saves it. The main button is "
+"the first where you came to Parts for that part (**Edit part…**), and "
+"**Save** where you looked it up in the list."
 msgstr ""
 "Een eigen artikel, in Mijn artikelen of alleen in dit project, opent klaar "
 "om te wijzigen. Een starterartikel of een artikel van een andere bibliotheek "
@@ -8589,9 +8639,11 @@ msgstr ""
 "eigen artikelnummer opslaat. Waar het project het andere artikel gebruikt "
 "(een apparaat, een kabel, de eindsteunen van een klemmenstrook, een rail, de "
 "werkplaatsvoorraad), geeft **Opslaan en gebruiken voor** ze alle het uwe en "
-"bent u terug op de pagina; **Opslaan** slaat het alleen op."
+"bent u terug op de pagina; **Opslaan** slaat het alleen op. De hoofdknop is "
+"de eerste waar u voor dat artikel naar Artikelen kwam (**Artikel "
+"bewerken…**), en **Opslaan** waar u het in de lijst opzocht."
 
-#: src/how-to/own-parts.md:110
+#: src/how-to/own-parts.md:113
 msgid ""
 "Change what you need and **Save**. One press: a part of My parts is saved "
 "there as its next version and the project's copy changes with it, in one "
@@ -8613,7 +8665,7 @@ msgstr ""
 "zolang het artikel wijzigingen heeft (het app-menu leest **Artikel "
 "opslaan**); zonder wijzigingen slaat het het project op."
 
-#: src/how-to/own-parts.md:116
+#: src/how-to/own-parts.md:119
 msgid ""
 "Where the change alters what is drawn or connected (a pin that goes or takes "
 "another name on a device that uses the part, a box drawn anew, a socket a "
@@ -8637,7 +8689,7 @@ msgstr ""
 "dat in rood, met het apparaat, de pen en de draad, en blijft de knop grijs: "
 "er wordt niets opgeslagen tot de draad verplaatst is of de pen blijft."
 
-#: src/how-to/own-parts.md:122
+#: src/how-to/own-parts.md:125
 msgid ""
 "A device already drawn follows the correction: its box shows the pins and "
 "sockets the part still has, and its bus port keeps its bus, role and "
@@ -8658,7 +8710,7 @@ msgstr ""
 "het past, zijn draden mee. De vraag noemt elk blok dat opnieuw wordt "
 "getekend en zijn pagina."
 
-#: src/how-to/own-parts.md:128
+#: src/how-to/own-parts.md:131
 msgid ""
 "A part only in this project has **Keep in my parts** in the bar: it is "
 "written into My parts with the parts only in this project that it names (its "
@@ -8685,11 +8737,11 @@ msgstr ""
 "eerst); een project dat het gebruikt, houdt zijn kopie. **Terug** gaat terug "
 "naar waar u vandaan kwam."
 
-#: src/how-to/own-parts.md:135
+#: src/how-to/own-parts.md:138
 msgid "Bring parts in from a file"
 msgstr "Artikelen uit een bestand binnenhalen"
 
-#: src/how-to/own-parts.md:137
+#: src/how-to/own-parts.md:140
 msgid ""
 "**Import** in the bar of Parts reads a file of parts; **File ▸ Import…** "
 "goes on to Parts for one too."
@@ -8697,7 +8749,7 @@ msgstr ""
 "**Importeren** in de balk van Artikelen leest een bestand met artikelen; "
 "**Bestand ▸ Importeren…** gaat daarvoor ook naar Artikelen."
 
-#: src/how-to/own-parts.md:139
+#: src/how-to/own-parts.md:142
 msgid ""
 "**A table** (CSV or Excel), such as a maker's list or a family of your own "
 "parts: Parts shows **Which column is what**, each column of the file with "
@@ -8747,7 +8799,7 @@ msgstr ""
 "wordt opgeslagen onder de naam bij **Opgeslagen als**, en de volgende tabel "
 "van die bron wordt op dezelfde manier gelezen."
 
-#: src/how-to/own-parts.md:153
+#: src/how-to/own-parts.md:156
 msgid ""
 "**An EPLAN parts file** (an EDZ, or a parts XML): before the first EDZ of a "
 "session a notice says that the EPLAN Data Portal's terms restrict its data "
@@ -8768,7 +8820,7 @@ msgstr ""
 "aansluitingen; het bestand voegt toe wat het artikel mist, en **Wat "
 "wijzigt** zegt waar het bestand een deel anders leest."
 
-#: src/how-to/own-parts.md:158
+#: src/how-to/own-parts.md:161
 msgid ""
 "**An outline drawing** (DXF) gives the open part its front outline, as "
 "**Import outline…** does."
@@ -8776,7 +8828,7 @@ msgstr ""
 "**Een maattekening** (DXF) geeft het geopende artikel zijn frontcontour, "
 "zoals **Contour importeren…** doet."
 
-#: src/how-to/own-parts.md:159
+#: src/how-to/own-parts.md:162
 msgid ""
 "**A symbol file**, on the **Symbols** shelf or on the drawing: a "
 "QElectroTech element, an EPLAN symbol file or a DXF drawing opens as a "
@@ -8786,7 +8838,7 @@ msgstr ""
 "QElectroTech-element, een EPLAN-symboolbestand of een DXF-tekening opent als "
 "een eigen tekening."
 
-#: src/how-to/own-parts.md:162
+#: src/how-to/own-parts.md:165
 msgid ""
 "What a table or a parts file brings stands in the list as **This import**: "
 "each row **new**, **changed**, **the same** as the part in My parts, or "
@@ -8816,11 +8868,11 @@ msgstr ""
 "neemt een artikel als een apparaat het gebruikt. **Verwerpen** laat de set "
 "vallen."
 
-#: src/how-to/own-parts.md:171
+#: src/how-to/own-parts.md:174
 msgid "Change many parts at once"
 msgstr "Veel artikelen tegelijk wijzigen"
 
-#: src/how-to/own-parts.md:173
+#: src/how-to/own-parts.md:176
 msgid ""
 "In the list of Parts, hold **Ctrl** and click each part to take it in or out "
 "of the selection, or hold **Shift** and click to take the rows from the open "
@@ -8830,7 +8882,7 @@ msgstr ""
 "in of uit de selectie te nemen, of houd **Shift** ingedrukt en klik om de "
 "rijen van het geopende artikel tot dat ene te nemen."
 
-#: src/how-to/own-parts.md:175
+#: src/how-to/own-parts.md:178
 msgid ""
 "The sheet shows the fields the parts share: a value they all have, or "
 "**mixed** under a field they differ in. Where they have the same pins, the "
@@ -8841,7 +8893,7 @@ msgstr ""
 "dezelfde pennen hebben, staan ook de cellen van de tabel **Aansluitpunten** "
 "er (\"Pin 1 · Clamp\")."
 
-#: src/how-to/own-parts.md:177
+#: src/how-to/own-parts.md:180
 msgid ""
 "Type a value: it goes to all of them. A field you leave **mixed** stays as "
 "each part has it."
@@ -8849,7 +8901,7 @@ msgstr ""
 "Typ een waarde: ze gaat naar alle artikelen. Een veld dat u **gemengd** "
 "laat, blijft zoals elk artikel het heeft."
 
-#: src/how-to/own-parts.md:178
+#: src/how-to/own-parts.md:181
 msgid ""
 "**Save** saves each part as its next version in My parts and brings the open "
 "project's copies to them in one step, which one **Undo** takes back in the "
@@ -8862,7 +8914,7 @@ msgstr ""
 "opsloeg). Waar dat verandert wat getekend of verbonden is, vraagt "
 "**Opslaan** het eerst, zoals bij één artikel."
 
-#: src/how-to/own-parts.md:182
+#: src/how-to/own-parts.md:185
 msgid ""
 "A starter part among them is not yours to change: a line names it, and "
 "**Make my own from** it starts a part of your own from it. Where parts only "
@@ -8876,7 +8928,7 @@ msgstr ""
 "**Opslaan** **In mijn artikelen bewaren en opslaan**: ze worden eerst in "
 "Mijn artikelen bewaard, en de waarde die u typte gaat naar hen."
 
-#: src/how-to/own-parts.md:186
+#: src/how-to/own-parts.md:189
 msgid ""
 "**Export** in the bar of Parts writes the selected parts, or the open one, "
 "as a table (CSV, or Excel for a name ending in `.xlsx`), one column per "
@@ -8895,11 +8947,11 @@ msgstr ""
 "Een tabel die wordt geïmporteerd zoals ze is geëxporteerd, brengt elke rij "
 "als **hetzelfde**."
 
-#: src/how-to/own-parts.md:191
+#: src/how-to/own-parts.md:194
 msgid "A terminal of several levels"
 msgstr ""
 
-#: src/how-to/own-parts.md:193
+#: src/how-to/own-parts.md:196
 msgid ""
 "Start from **Terminal** and choose its **Levels** (1 to 3). The Levels grid "
 "shows a row per level with its deck and its clamps, a on side 1 and b on "
@@ -8911,11 +8963,11 @@ msgid ""
 "the strip's rows in the Terminal strips table."
 msgstr ""
 
-#: src/how-to/own-parts.md:199
+#: src/how-to/own-parts.md:202
 msgid "A pneumatic part"
 msgstr ""
 
-#: src/how-to/own-parts.md:201
+#: src/how-to/own-parts.md:204
 msgid ""
 "**Fluid ▸ Place ▸ New pneumatic part…** opens What is it? at its Pneumatics "
 "cards: **Valve** (on its own, with its coil), **Valve for a terminal** (its "
@@ -8926,7 +8978,7 @@ msgid ""
 "cylinder is a cylinder, whichever card it began from."
 msgstr ""
 
-#: src/how-to/own-parts.md:207
+#: src/how-to/own-parts.md:210
 msgid ""
 "**Pneumatics** holds the table **Ports**, a row per port the pieces draw (A "
 "and B of a cylinder, 1 to 5 of a valve), with what it is (**Connection**), "
@@ -8938,7 +8990,7 @@ msgid ""
 "under Connection points."
 msgstr ""
 
-#: src/how-to/own-parts.md:213
+#: src/how-to/own-parts.md:216
 msgid ""
 "**A fitting** says the thread it screws in with, the tube it takes, and "
 "under **Thread is** whether that thread is external or internal. Type "
@@ -8946,7 +8998,7 @@ msgid ""
 "for a union (one more) or a T (two more): it needs no thread."
 msgstr ""
 
-#: src/how-to/own-parts.md:216
+#: src/how-to/own-parts.md:219
 msgid ""
 "**A valve's coils follow its function.** Choose the valve function under "
 "**What it is** (its row shows its symbol); a bistable valve gets a second "
@@ -8954,7 +9006,7 @@ msgid ""
 "reads 14, 12."
 msgstr ""
 
-#: src/how-to/own-parts.md:219
+#: src/how-to/own-parts.md:222
 msgid ""
 "**A cylinder's piston and stroke are read from its type.** A type written "
 "series-piston-stroke, such as CY-32-100-PPV-A, fills Piston diameter 32 and "
@@ -8963,14 +9015,14 @@ msgid ""
 "until you choose one."
 msgstr ""
 
-#: src/how-to/own-parts.md:222
+#: src/how-to/own-parts.md:225
 msgid ""
 "**A valve terminal** has its **Kind** (Bus node or Multipin), its "
 "**Positions**, **Fewest positions** and **Most positions**, and **Solenoids "
 "per position**, which writes the outputs or the plug pins of every position."
 msgstr ""
 
-#: src/how-to/own-parts.md:225
+#: src/how-to/own-parts.md:228
 msgid ""
 "After **Save**, the message offers **Use it now** for a part a page places "
 "by itself: Parts closes and the part hangs on the pointer on the fluid page, "
@@ -8979,11 +9031,11 @@ msgid ""
 "position of a terminal, Add sensors… on a cylinder, a tube's end."
 msgstr ""
 
-#: src/how-to/own-parts.md:230
+#: src/how-to/own-parts.md:233
 msgid "A device that is a box with pins"
 msgstr "Een apparaat dat een blok met pennen is"
 
-#: src/how-to/own-parts.md:232
+#: src/how-to/own-parts.md:235
 msgid ""
 "A circuit protector, a power supply, a drive: a device the program has no "
 "symbol for is drawn as a box with its pins on the edges. The part says which "
@@ -8994,7 +9046,7 @@ msgstr ""
 "zijn pennen op de randen. Het artikel zegt welke pennen het heeft en waar ze "
 "staan."
 
-#: src/how-to/own-parts.md:235
+#: src/how-to/own-parts.md:238
 msgid ""
 "Under **On the schematic**, **Pins** lists the part's pins, each with its "
 "name, the potential it carries and the voltage it gives. **Add pin** adds "
@@ -9011,7 +9063,7 @@ msgstr ""
 "artikel dat met een symbool wordt getekend, neemt de aansluitingen van dat "
 "symbool: de groep noemt ze en zegt dat."
 
-#: src/how-to/own-parts.md:240
+#: src/how-to/own-parts.md:243
 msgid ""
 "**Gives** makes the pin an output, such as those of a power supply, a "
 "transformer or a UPS: type `24 V DC` or `230 V AC`, and `0 V` at the return. "
@@ -9026,7 +9078,7 @@ msgstr ""
 "artikel dat met symbolen wordt getekend, heeft dezelfde twee kolommen onder "
 "**Wat de pennen voeren en leveren**."
 
-#: src/how-to/own-parts.md:244
+#: src/how-to/own-parts.md:247
 msgid ""
 "Choose **Arrange…**. The box opens as the drawing of Parts: drag each pin "
 "along its edge or onto another edge, drag the box's edges to size it, choose "
@@ -9039,7 +9091,7 @@ msgstr ""
 "artikel ([Het blok van een "
 "artikel](../reference/symbol-editor.md#the-box-of-a-part))."
 
-#: src/how-to/own-parts.md:247
+#: src/how-to/own-parts.md:250
 msgid ""
 "**Draw ▸ Place ▸ Device from part…** then places the part's box with one "
 "click, laid out as you drew it. On the page the box's edges and pins can "
@@ -9062,7 +9114,7 @@ msgstr ""
 "pennamen van de boven- en onderzijde staan een kwartslag gedraaid, van onder "
 "naar boven te lezen; die van de linker- en rechterzijde staan horizontaal."
 
-#: src/how-to/own-parts.md:253
+#: src/how-to/own-parts.md:256
 msgid ""
 "To change the box of a device already drawn, choose **Arrange its box…** in "
 "its menu. Where boxes of the part are drawn already, Save asks first and "
@@ -9073,11 +9125,11 @@ msgstr ""
 "zijn, vraagt Opslaan het eerst en noemt het elk blok dat het opnieuw tekent, "
 "en **Opslaan en wijzigen** tekent ze opnieuw."
 
-#: src/how-to/own-parts.md:256
+#: src/how-to/own-parts.md:259
 msgid "A part drawn with your own symbol"
 msgstr "Een artikel getekend met uw eigen symbool"
 
-#: src/how-to/own-parts.md:258
+#: src/how-to/own-parts.md:261
 msgid ""
 "A piece's **Symbol** cell, under **On the schematic ▸ Drawn as**, offers the "
 "symbols of what the piece is; **Draw a new symbol…** draws one for it, its "
@@ -9096,7 +9148,7 @@ msgstr ""
 "**Nieuw artikel dat ermee getekend wordt…** aan onder zijn naam ([Een "
 "symbool tekenen](../reference/symbol-editor.md))."
 
-#: src/how-to/own-parts.md:263
+#: src/how-to/own-parts.md:266
 msgid ""
 "The PLC exchange with PLC software exports the stations of a configuration "
 "project; a switch or a device without a PLC section is not in the exported "
@@ -15060,6 +15112,68 @@ msgid ""
 "model, so it cannot go stale. **In the window:** **Page ▸ Go ▸ Follow "
 "cross-reference**."
 msgstr ""
+
+#~ msgid ""
+#~ "EW-IMP-119: the supply's element has no meaning EW knows, so G1 came in as a "
+#~ "generic black box."
+#~ msgstr ""
+#~ "EW-IMP-119: het element van de voeding heeft geen betekenis die EW kent, dus "
+#~ "G1 is als algemene black box binnengekomen."
+
+#~ msgid ""
+#~ "Click the supply G1, choose **Edit ▸ Choose part…**, type `power supply` and "
+#~ "choose **EW-GEN-PSU-1**."
+#~ msgstr ""
+#~ "Klik op de voeding G1, kies **Bewerken ▸ Artikel kiezen…**, typ `power "
+#~ "supply` en kies **EW-GEN-PSU-1**."
+
+#~ msgid ""
+#~ "Choose **Project ▸ Add the generic stock**. The workshop stock has wires of "
+#~ "the usual sizes and colours, and EW-MFG-023 is gone."
+#~ msgstr ""
+#~ "Kies **Project ▸ Algemene voorraad toevoegen**. De werkplaatsvoorraad heeft "
+#~ "draden van de gebruikelijke doorsneden en kleuren, en EW-MFG-023 is weg."
+
+#~ msgid ""
+#~ "Choose **Check ▸ Check project** (`F7`). The Messages pane shows the "
+#~ "migration report again, with no error, 1 warning (EW-IMP-119) and 8 infos "
+#~ "(EW-IMP-006, EW-IMP-103 twice, EW-IMP-117, EW-IMP-122 and EW-NUM-001 twice: "
+#~ "the record of the import; and EW-CORE-086: no potential has a voltage, which "
+#~ "a potential definition would give): nothing left to fix."
+#~ msgstr ""
+#~ "Kies **Controle ▸ Project controleren** (`F7`). Het paneel Meldingen toont "
+#~ "weer het migratierapport, met geen fout, 1 waarschuwing (EW-IMP-119) en 8 "
+#~ "info's (EW-IMP-006, twee keer EW-IMP-103, EW-IMP-117, EW-IMP-122 en twee "
+#~ "keer EW-NUM-001: het verslag van de import; en EW-CORE-086: geen potentiaal "
+#~ "heeft een spanning, die een potentiaaldefinitie zou geven): er is niets meer "
+#~ "op te lossen."
+
+#~ msgid ""
+#~ "Without help, every element comes in with a function EW makes up for it. A "
+#~ "symbol map binds an element to one of EW's own coils, contacts, terminals or "
+#~ "interruption points while it keeps its drawing, place and texts, so that its "
+#~ "device can take a part and its tag, number and cross-reference follow the "
+#~ "project."
+#~ msgstr ""
+#~ "Zonder hulp komt elk element binnen met een functie die EW ervoor bedenkt. "
+#~ "Een symbooltabel koppelt een element aan een van EW's eigen spoelen, "
+#~ "contacten, klemmen of onderbrekingspunten, terwijl het zijn tekening, plaats "
+#~ "en teksten houdt, zodat zijn apparaat een artikel kan krijgen en zijn "
+#~ "kenmerk, nummer en kruisverwijzing het project volgen."
+
+#~ msgid ""
+#~ "Show **View ▸ Panels ▸ Navigators ▸ Unplaced devices**. It lists the devices "
+#~ "of the page's location that have no place yet. A device without a location "
+#~ "is not listed: give it the location in Properties, under Structure, or give "
+#~ "many at once: in the Devices list, mark their rows (or their group "
+#~ "\"(none)\"), right-click and choose **Location…**."
+#~ msgstr ""
+#~ "Toon **Beeld ▸ Panelen ▸ Navigators ▸ Ongeplaatste apparaten**. Het noemt de "
+#~ "apparaten van de locatie van de pagina die nog geen plaats hebben. Een "
+#~ "apparaat zonder locatie staat er niet in: geef het de locatie in "
+#~ "Eigenschappen, onder Structuur, of geef er veel tegelijk: markeer in de "
+#~ "lijst Apparaten hun rijen (of hun groep \"(none)\"), klik met de "
+#~ "rechtermuisknop en kies **Locatie…**."
 
 #~ msgid ""
 #~ "A line such as \"1 label does not fit its marker part\" counts the labels "
