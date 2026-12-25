@@ -280,6 +280,42 @@ fn a_move_on_101_changes_101_only_and_a_label_changes_none() {
     );
 }
 
+/// A page added in the open revision changes the pages that say so: itself, the contents page that lists it, its two
+/// neighbours, whose title blocks name the page before and after them, and the revision overview. The other pages keep
+/// their release's paper, though the project counts one page more and theirs stand one place further.
+#[test]
+fn a_page_added_changes_no_page_but_those_that_name_it() {
+    let digests = page_digests(&history().query(), Parallelism::Serial);
+    let mut s = history_variant(false, Some(digests));
+    let v2 = revision(&s.query(), "V2.0").id.as_uuid().to_string();
+    s.execute(&cmd(
+        "fields.set",
+        json!({"kind": "revision", "targets": [v2], "path": "page_notes", "value": []}),
+    ))
+    .expect("no page noted");
+    let before = changed_folios(&s.query());
+    s.execute(&cmd(
+        "page.create",
+        json!({"number": 203, "title": "Added"}),
+    ))
+    .expect("a page added");
+    let q = s.query();
+    let order = q.get::<PageOrder>(());
+    let added = order.entries.iter().position(|e| e.folio == "203").expect("the page");
+    let mut expected: Vec<String> = [added - 1, added, added + 1]
+        .map(|i| order.entries[i].folio.clone())
+        .to_vec();
+    expected.extend(before);
+    let changed = changed_folios(&q);
+    let contents = |f: &str| f == "2" || f.starts_with("2.");
+    let others: Vec<&String> = (changed.iter())
+        .filter(|f| !contents(f) && !expected.contains(f))
+        .collect();
+    assert!(others.is_empty(), "{others:?} of {changed:?}");
+    assert!(expected.iter().all(|f| changed.contains(f)), "{changed:?}");
+    assert!(changed.iter().any(|f| contents(f)), "{changed:?}");
+}
+
 /// V1.0 is historic (no digests), so V2.0's changes are its page notes, 101 and 105; folio 911 lists V1.0
 /// released and V2.0 open with those pages, a withdrawal record directly after the revision it withdraws; the page
 /// navigator's "Changed in" is V2.0 on 101 and 105 and V1.0 on every other page.

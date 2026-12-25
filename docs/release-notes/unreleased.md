@@ -95,3 +95,4 @@ change here.
 - behaviour-change: A connections table's row at a connection point the device does not have is refused with the points it has, and Change symbol names the points where a symbol does not fit the device.
 - format-variant: function cp_overrides by_program: the program gave the pin its name, as another function of the device prints the same, and not a person; optional, taken away when a person names the pin or resets it. An older project opens and prints unchanged, and its names count as a person's.
 - behaviour-change: The import's finding for an element QElectroTech says too little of names the element's file, and points to What it is…; the import tutorial says what its supply and its earth are before it chooses their parts.
+- behaviour-change: A page added to or taken from a project no longer marks every page as changed: only the pages that print something else are, among them the contents and the pages before and after it.

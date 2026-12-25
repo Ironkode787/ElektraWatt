@@ -136,7 +136,8 @@ Page change status is MVP (FR-REV-004, FR-REV-022):
 page_digest(p) = first 128 bits of SHA-256 over the canonical serialisation of page_display_list(p, layer, lang)
                  for every documentation language of the project and every layer except frame, highlights and
                  the derived "revision" layer (§5.8),
-                 plus the title-block cells except revision label, dates and status mark
+                 plus the title-block cells except revision label, dates, status mark and the page's place in
+                 the project (doc.page_index, doc.page_count)
 at release r:  changed_pages(r) = { p | page_digest(p) ≠ r_prev.page_digests[p] or p ∉ r_prev }
                ∪ pages named in r.page_notes
                (no r_prev digests, i.e. imported or historic: changed_pages(r) = pages named in r.page_notes)
@@ -161,7 +162,7 @@ last_changed_in(p) = o.label if changed_now(p)
   changes with every new revision record, so it is in the `changed_pages` of every digest-based release. V2.0 of
   the reference project is not digest-based (V1.0 has no digests, §10.2), so its `changed_pages` stay {101, 106}.
 
-`ew_api::output::revisions` computes `page_digest` as the first 128 bits of SHA-256 over the `ew_dl::canonical` encoding (an own, pinned encoding: fixed field order, little-endian integers, length-prefixed UTF-8, key-ordered maps) of every layer except frame, highlights and revision, each layer's symbol geometry, and the bound title-block values without every `revision.*` path, `page.last_changed_in` and every date. In the digest branch the open revision's changed pages are the digest-changed pages and the pages its page notes name, as the release will record them (`changed_now`). Differences from the text above: one language, the project's print language, until the documentation languages render; a revision-overview page leaves its own tables layer out of its digest and counts as always changed in the digest branch, which breaks the self-reference; withdrawn revisions are ignored when the last released and the open revision are found. The status is handed down as parameters (page bindings and folio 911's pages cell), with no new crate edge. The Pages navigator shows it in a Changed in column.
+`ew_api::output::revisions` computes `page_digest` as the first 128 bits of SHA-256 over the `ew_dl::canonical` encoding (an own, pinned encoding: fixed field order, little-endian integers, length-prefixed UTF-8, key-ordered maps) of every layer except frame, highlights and revision, each layer's symbol geometry, and the bound title-block values without every `revision.*` path, `page.last_changed_in`, every date and the counts of the whole project (`doc.page_count`, `doc.page_index`): a workshop does not exchange a page because the project grew elsewhere. The folios of the pages before and after (`page.prev`, `page.next`) count, since a page added between two makes what both print wrong. In the digest branch the open revision's changed pages are the digest-changed pages and the pages its page notes name, as the release will record them (`changed_now`). Differences from the text above: one language, the project's print language, until the documentation languages render; a revision-overview page leaves its own tables layer out of its digest and counts as always changed in the digest branch, which breaks the self-reference; withdrawn revisions are ignored when the last released and the open revision are found. The status is handed down as parameters (page bindings and folio 911's pages cell), with no new crate edge. The Pages navigator shows it in a Changed in column.
 
 ### 5.7 Change list and deltas (1.0)
 

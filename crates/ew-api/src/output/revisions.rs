@@ -11,8 +11,10 @@
 //!    layer's name, its display list and its symbol geometry in key order ([`ew_dl::Canonical`]), so that a changed
 //!    symbol definition changes every page that places it;
 //! 3. the title-block values (`title_block(page)`) except every `revision.*` value (label, state, date, author and
-//!    checker of the current revision), `page.last_changed_in` and every date (`project.created`, `project.edited`):
-//!    their path and their value in path order.
+//!    checker of the current revision), `page.last_changed_in`, every date (`project.created`, `project.edited`) and the
+//!    counts of the whole project (`doc.page_count`, `doc.page_index`): their path and their value in path order. A
+//!    page is not changed because the project grew elsewhere; `page.prev` and `page.next` stay, as a page added beside
+//!    this one makes the reference it prints wrong.
 //!
 //! The frame layer is left out because it prints the title block, whose values step 3 takes without the ones a new
 //! revision changes on every page. A page of a `revision_overview` block leaves out its `tables` layer too: its rows
@@ -81,9 +83,11 @@ fn is_revision_overview(q: &Q, page: PageRef) -> bool {
 }
 
 /// Whether the digest leaves out the title-block value at `path`: the current revision's values, the page's own
-/// change status and every date.
+/// change status, every date and the counts of the project's pages.
 fn excluded(path: &str, value: &TbValue) -> bool {
-    path.starts_with("revision.") || path == "page.last_changed_in" || matches!(value, TbValue::Date(_))
+    path.starts_with("revision.")
+        || matches!(path, "page.last_changed_in" | "doc.page_count" | "doc.page_index")
+        || matches!(value, TbValue::Date(_))
 }
 
 fn digest_input(q: &Q, entry: &PageEntry) -> DigestInput {
