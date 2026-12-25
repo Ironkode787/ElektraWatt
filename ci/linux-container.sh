@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 # SPDX-License-Identifier: MIT OR Apache-2.0
 
-# The Linux builds in the digest-pinned `ubuntu:22.04` container (NFR-MAINT-09, doc 18 §5.3): the
+# The Linux builds in the digest-pinned `ubuntu:22.04` container (NFR-MAINT-09, doc 18 §5): the
 # Linux jobs of package.yml (x86_64, and the aarch64 in the arm64 image). Runs inside
 # the container as root, from the checkout (mounted at its path on the runner, so the path remaps and the release
 # check see the runner's paths):

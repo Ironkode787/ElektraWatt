@@ -9,9 +9,9 @@
 > visual golden tests, the sample project (§3.10) and the UI tests (§3.4 to §3.11), the hostile corpus (§3.12), the persona
 > harness `cargo xtask blind` (§3.17), `cargo deny`, `#![forbid(unsafe_code)]` (§10, §11.2), the release and package
 > workflows with `packaging/` (§7.4, §8, §9.2), `SECURITY.md`, `PRIVACY.md` and the threat model (§11, §12). The rest is
-> the target for 1.0: the CI catalogue (§5), the performance and memory gate (§4), the cargo-fuzz targets, `cargo vet`,
+> the target for 1.0: the CI pipeline (§5), the performance and memory gate (§4), the cargo-fuzz targets, `cargo vet`,
 > signing and the update check. A cadence of "PR", "nightly" or "release" in a table is that target. No performance
-> claim is measured (§4.3).
+> claim is measured (§4).
 
 **Purpose.** This document specifies how ElektraWatt (EW) proves its correctness, performance and security, and
 how it is built, signed, shipped and supported. It turns the architecture's "prove it in CI" principle

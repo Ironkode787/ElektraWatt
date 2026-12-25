@@ -180,7 +180,7 @@ after Session::commit(tx) in oracle mode:
 | Platform | Same commit on Windows and Linux | SHA-256 of GP PDF, SVG, CSV, XLSX, JSONL and the production package; PNG within the dify tolerance (ADR-0015 amendments 3 and 6; NFR-REL-07 and FR-OUT-014 say the same) | N; release gate (AC-14, FR-OUT-019) |
 | Locale, time zone | `LC_ALL` en_US, nl_NL, de_DE, tr_TR; `TZ` UTC−10 and UTC+14 | File and PDF digests | N |
 | Wall clock | Two runs with the clock faked 24 h apart; `SOURCE_DATE_EPOCH` unset | Output digests | PR |
-| Build-time data | Every CI and release build asserts that `ICU4X_DATA_DIR` is unset: the build scripts of the ICU4X data crates read it, and other segmentation data would change line breaks and so every text layout. Every release build of `elektrawatt` also asserts `PKG_CONFIG=false` and no target-specific `PKG_CONFIG_*` variable, so x11-dl's build script bakes no build-host library directory into the binary (§5.4) | The assertion itself | PR; release (CI-R-03) |
+| Build-time data | Every CI and release build asserts that `ICU4X_DATA_DIR` is unset: the build scripts of the ICU4X data crates read it, and other segmentation data would change line breaks and so every text layout. Every release build of `elektrawatt` also asserts `PKG_CONFIG=false` and no target-specific `PKG_CONFIG_*` variable, so x11-dl's build script bakes no build-host library directory into the binary (§5) | The assertion itself | PR; release (CI-R-03) |
 | Project path | The same project opened from two directories, one named with spaces and non-ASCII | Digests (no absolute path in any output) | PR |
 
 **Static rules** (NFR-MAINT-12). In crates that produce persisted or exported bytes (`ew-format`, `ew-model`,
@@ -477,261 +477,33 @@ more. Nothing is rendered for review only: the high-contrast main windows, the g
 
 ## 4. Performance and memory gate
 
-*Target for 1.0; not in the repository during the alpha.* No performance gate, `xtask perf`, benchmark harness or
-performance baseline exists, and no performance claim is measured (§4.3). No bench source file remains.
-
-### 4.1 Fixtures
-
-`ew-testkit gen --class <S|M|L|XL|XL-A> --seed 1` builds the fixtures of 02c §2.1 deterministically:
-
-1. **Base.** A project with every tag derived.
-2. **Replicas.** r = ⌈class devices / base devices⌉ replicas. Each replica gets:
-   - its own location node `+CAB-nnnn` and folio range;
-   - IDs `v5("synthetic", class, replica, source id)`;
-   - PLC station addresses and Q bytes offset per replica;
-   - its own layout space.
-3. **Cross-wiring.** Neighbouring replicas are joined by interruption points and shared supply potentials, so that
-   global connectivity spans the whole project. Isolated replicas would understate the cost of the
-   `potential_partition` hotspot (ARCH §6.7).
-4. **Density top-up.** Synthetic control-circuit pages (relay ladders, terminal fan-outs) built from the starter
-   symbol set are added until the connection, CP, terminal and channel counts reach the class bounds. GP has fewer
-   than one wire per device, against the class ratio of 5.
-5. **Trim.** Counts are cut to the exact class bounds and the per-class counts are written to `fixture.json`.
-
-The generator version is part of the cache key and of every performance-history row. Changing the generator resets
-the baselines (§4.4).
-
-**Private pilot corpus.** The pilot's three QElectroTech projects, all class S (the largest has
-34 folios, about 1,000 devices and 645 connections), are private test input. They are kept outside the repository and
-in the private CI store, never in fixtures, logs or AI data sets beyond the agents that need them. Agents read only
-sanitised derived lists; documents carry counts only. The corpus tokens are SHA-256 digests in `ci/denylist.sha256`,
-checked by `cargo xtask rules`; the private smoke test prints counts only. The corpus shows the class-S
-budgets on real projects and exercises the importer ([14](14-interop.md) §12).
-
-### 4.2 Benchmarks
-
-| Benchmark | Requirement | Classes | Metric |
-|---|---|---|---|
-| `start` | NFR-PERF-02 | — | Median of 10 cold starts |
-| `open`, `warmup` | NFR-PERF-03 | S–XL, XL-A | First selectable frame; warm-up end |
-| `frame.gesture` | NFR-PERF-04 | S–XL | p99 total and per phase over ≥ 1,000 frames |
-| `commit.move`, `commit.wire` | NFR-PERF-05 | S–XL | p99 over 1,000 gestures |
-| `render.pan` | NFR-PERF-06 | Dense A3; GP folio 103 | fps on GPU and on the CPU renderer |
-| `profile.change`, `renumber.folio` | NFR-PERF-07 | S–XL | Commit plus visible-view update |
-| `bulk.renumber.preview` | NFR-PERF-08 | S–XL | Time to preview, with a concurrent edit |
-| `check.full` | NFR-PERF-09 | S–XL | Wall time |
-| `reports.paginate` | NFR-PERF-10 | S–XL | Cold pagination of all blocks |
-| `pdf.export` | NFR-PERF-11 | 500-page slice of L; GP | ms per page; total |
-| `save.incremental`, `save.full` | NFR-PERF-12 | S–XL | Writer time; frame p99 during the save |
-| `memory.peak` | NFR-PERF-13 | S–XL | Peak RSS; memo bytes per family |
-| `sql.build`, `sql.refresh` | NFR-PERF-14 | S–XL | Wall time |
-| `table.scroll`, `find` | NFR-PERF-15 | XL | Frame p99; find latency for "A9F78116" |
-| `route`, `collision`, `step` | NFR-PERF-16 … 18 | L, XL, generated STEP | 1.0 |
-| `part.search`, `part.reindex` | NFR-PERF-21 | Synthetic 500,000-part library | First 50 results; full index rebuild |
-| `aml.export`, `aml.preview` | NFR-PERF-22 | XL (10,000 channels), with a concurrent scripted edit | Wall time (1.0) |
-| `thermal` | NFR-PERF-23 | Largest layout space of XL | Recalculation time (1.0) |
-| `package.export`, `wire_records` | NFR-PERF-24 | L; M | Export time and UI-thread holds; per-potential re-evaluation (1.0) |
-| `import.qet` | NFR-PERF-25 | Reference-size file, 3.5 MB corpus file, M-class project, 24-file batch | Time to the import preview; batch time |
-
-### 4.3 Runner and measurement
-
-- **Runner.** Timings run on one dedicated bare-metal machine of the BM class (02c §1.4): x64, Linux, CPU governor
-  `performance`, turbo off, benchmark threads pinned to isolated cores, no concurrent jobs.
-- **Cold benchmarks.** Cold-start and cold-open runs drop the page cache through a privileged helper.
-- **GPU-less.** BM-noGPU fps is measured on the same machine with the adapter hidden, forcing the CPU renderer. WARP
-  fps runs on the Windows hosted job as an informational value.
-- **Hosted runners.** Windows hosted runners record weekly informational timings. They never gate,
-  because their noise exceeds 15 %.
-- **Statistics.** Medians and p99 follow 02c §1.4. Gesture sequences are scripted, replayed through the `Session`
-  API and timed with `tracing` spans.
-- **Milestone runs** (target). Release-phase runs measure with the benchmarks of this section; no test asserts a
-  wall-clock bound (§3.16).
-- **No performance runs during development.** The measurements of this section run in the release phase, before a binary
-  release gate, on the BM-class runner; until then a gate's performance criteria are assumed to pass, and a performance
-  claim is marked "not measured". The timing rule of §3.16 stays.
-
-### 4.4 Gate decision
-
-```text
-for each (benchmark b, class c, metric m) measured tonight on runner R:
-  v       := median of 10 runs (single operation) or p99 over the samples (latency)
-  budget  := 02c budget for (b, c); applies as gating from MVP for S/M and from 1.0 for L/XL
-  over    := v > budget  or  (single operation and max(runs) > 1.5 × budget)
-  base    := median of the last 7 green nightly values on main for (b, c, m, R, generator version)
-  noise   := max(3 × MAD(last 7), floor(m))         # floor: 0.05 ms medians, 16 MiB peak RSS, 0 memory estimates and entry counts, 2 % throughput
-  regress := v > 1.15 × base  and  v − base > noise
-red if any (over and gating) or regress
-```
-
-- **On red.** A bisect job replays the gate over the commits merged since the last green run (at most 20, on the
-  same runner) and posts the first bad commit to the tracking issue.
-- **Baseline resets.** The baseline resets only through a commit labelled `perf-baseline-reset` with a stated reason
-  (new runner hardware, generator change), reviewed like code.
-- **Release.** A red gate blocks release (NFR-PERF-20).
-- **Seeded slowdown.** The gate's own test seeds a 20 % slowdown into `potential_partition` and asserts that the
-  gate turns red.
-
-### 4.5 Engine statistics per PR
-
-Timings are nightly, but **counts are exact on every PR**. For each scripted GP edit, an insta snapshot
-records `{query family: (hits, verified, re-executed, cut-offs)}`. Examples of locked expectations:
-- drawing a wire on folio 102 re-executes no query keyed to folio 203;
-- the layer memos of unchanged display lists are backdated, so their GPU buffers stay;
-- changing the 24 V DC colour re-executes `wire_props_of` only for the 24 V potentials (24VDC-1 … 24VDC-4 and
-  aliases) and the colour table of folio 1.
-
-A change in these counts is a reviewed snapshot change, never a silent one.
-
-### 4.6 Memory gate
-
-- **Peak RSS.** Read from the OS: `VmHWM` on the Linux runner, `PeakWorkingSetSize` on Windows.
-  It is measured after open, warm-up, full check and PDF export.
-- **Family budgets.** Memo bytes per query family come from `ew-memo` statistics. At XL the gate enforces memos
-  ≤ 300 MB, undo ≤ 256 MB and the projection ≤ 500 MB file-backed (NFR-PERF-13).
-- **Allocation counting.** The counting allocator of §3.12 checks the parser limits in the same job.
-
-### 4.7 The nightly gate on the hosted runner
-
-*Not built; target.* A nightly gate on the hosted runner would be report-only (§4.3): it would run
-class S, compare medians and memory estimates with a committed baseline, and fail the job, as an infrastructure
-failure and not as a performance verdict, when a bench cannot run.
+There is no performance gate and no benchmark before 1.0. Performance is measured in the release phase, before a
+binary release gate, on a machine of the BM class (02c §1.4) against the budgets of 02c §2; until then a gate's
+performance criteria are assumed to pass, and a performance claim is marked "not measured".
 
 ---
 
 ## 5. CI pipeline
 
-*Target for 1.0; not in the repository during the alpha.* There is no CI: the workflows ci, coverage, deep-nightly, docs,
-fuzz, perf and weekly and Renovate are gone, and so are the `ci` command and the workflow check of `xtask`.
-`.github/workflows/` holds `release.yml` and `package.yml` (§7.4), run by hand for a release. The catalogue below is the
-design of the 1.0 pipeline, and its job ids are kept.
+There is no CI before 1.0. `.github/workflows/` holds `release.yml` and `package.yml`, run for a release; their jobs
+CI-R-nn are in §7.4. The jobs that other documents cite as CI-PR-nn, CI-N-nn and CI-W-nn are those of the 1.0
+pipeline, which is designed when it is built.
 
-### 5.1 Flow
+What the two workflows keep to (NFR-SEC-19):
 
-```mermaid
-flowchart LR
-  PR["Pull request<br/>CI-PR-01…15 in parallel<br/>≤ 30 min wall time"] -->|merge| MAIN[main]
-  MAIN --> N["Nightly<br/>CI-N-01…11"]
-  N --> W["Weekly<br/>CI-W-01…04"]
-  MAIN -->|"tag vN.m.p (signed from 1.0)"| R["Release<br/>CI-R-01…11"]
-  N -.->|"green nightly on the tagged commit"| R
-  R --> PUB["Publish (after two-maintainer approval from 1.0)"]
-```
-
-The PR set stays within 30 min wall time (NFR-MAINT-05); a monthly CI-duration report flags the slowest jobs.
-
-At 0.1.0 the release starts from a candidate tag `v<X.Y.Z>-rc.<n>`: `release.yml` builds and checks it, writes `SHA256SUMS` and creates a **draft prerelease** with those files; the go is a dispatch of the same workflow with `candidate` and `dry` (default `true`), which verifies the draft's files again and publishes them byte for byte as `v<X.Y.Z>` on the candidate's commit, never rebuilding and never moving a tag. A blocker is fixed on the release branch and the next candidate is cut. No CI run is read: `verify` checks the tag's version and the release notes only.
-
-### 5.2 Job catalogue
-
-| Job | Content | Runner | Blocks |
-|---|---|---|---|
-| CI-PR-01 lint | `cargo fmt --check`; clippy `--workspace --all-targets -D warnings` with the §3.5 rules; `ew fmt --check` on fixtures; Fluent string-literal lint on `ew-ui` and `ew-checks` | Linux | Merge |
-| CI-PR-02 test-linux | nextest over the workspace with the acceptance tests and the command fuzzer (the default-feature run whole, the all-feature run over the packages with a feature that the default run leaves off) and the doctests, including the shell's tests (kittest flows, the headless smoke and `elektrawatt --smoke`, §3.11); insta check; proptest short; oracle on GP; engine-statistics counts; acceptance (gate subset); SQL compile test; schema/fixture check; permissive-only sample reader (FR-COL-012, SC-11); forced-panic test; release fault injection, one kill point per step (§3.13); hostile corpus; the security tests of §11.5 (trust, SQL sandbox and statement gate, MCP binding, `HumanOnly`); UI-thread watchdog | Linux container (C compiler only, NFR-MAINT-09) | Merge |
-| CI-PR-03 test-windows | nextest; kittest interaction; the pixel gate on WARP; NTFS path and permission tests; `EW_REQUIRE_GPU_ADAPTER=1` on WARP. The run may be split into parts that are balanced by test time, not by test count | windows-2025 | Merge |
-| CI-PR-04 (removed) | Removed: macOS is not a supported platform. The ID is not reused | — | — |
-| CI-PR-05 headless | `ew export pdf` and `ew render --page 103 --png` on GP with no display, no GPU, no system fonts and empty library directories (NFR-PLAT-04, NFR-REL-11); the PDF's SHA-256 equals that of the kittest GUI export of CI-PR-07 (FR-OUT-022, FR-EXT-001). | Linux container | Merge |
-| CI-PR-06 output | Golden PNGs; PDF structure; veraPDF when `ew-scene`, `ew-export`, fonts or forms change; GPU smoke per backend where available (NFR-PLAT-02) | Linux, Windows | Merge |
-| CI-PR-07 ui-a11y | kittest flows and image snapshots; name walker; CVD renders; contrast lint; pseudo-locale; keymap reachability; 300 %. | Linux (lavapipe) | Merge |
-| CI-PR-08 fuzz-smoke | 60 s per changed parser target; 60 s command fuzzer. | Linux | Merge |
-| CI-PR-09 supply-chain | cargo-deny; cargo-audit; cargo-vet; build-script allowlist; licence-boundary check over every permissive crate of ARCH §3 (§10); dependency-rule check; `unsafe` allowlist; feature bans over the resolved graph (rhai `unchecked` anywhere, 17 §5.2; serde_json `preserve_order` anywhere, because the canonical writer needs sorted maps, 05 §3.1; egui `inspection`, `egui_mcp` and `ew-testids` in any non-test target); MSRV build of permissive crates (NFR-SEC-10, NFR-MAINT-03) | Linux | Merge |
-| CI-PR-10 legal-docs | `reuse lint` (NFR-LIC-01, NFR-LIC-02; 19 LR-01); licence-map check against `ci/licence-map.toml` (19 LR-02), including the collective copyright notice (NFR-LIC-10); no committed third-party fixture (19 LR-11); DCO (NFR-LIC-03); governance-file presence (NFR-DOC-08); RFC reference on PRs labelled `format-major`, `api-break` or `licence` (NFR-DOC-09); anonymisation guard (NFR-PRIV-09; 20 §3.5, 19 LR-12); mdBook and rustdoc build with link check (NFR-MAINT-08); F1 anchors (NFR-DOC-01); rule pages (NFR-DOC-02); generated references unchanged (NFR-DOC-06) | Linux | Merge |
-| CI-PR-10 docs-book | The user guide (§5.5): `cargo xtask docs-gen --check`; mdBook 0.5.4 from its release archive, pinned by version and SHA-256; `mdbook build docs/book` without network (`unshare --net`); `ci/check-book-links.py` over the built pages; the built book as an artifact (NFR-DOC-01, NFR-DOC-06) | Linux | Merge, once in the required checks |
-| CI-PR-11 storage | Samba share save/reopen and a case-sensitive APFS image (NFR-PLAT-05); ENOSPC/EACCES injection; read-only installation directory (NFR-PLAT-07); longest internal path ≤ 120; project path `Projecten Ü ñ 测试` (NFR-I18N-04) | Linux, Windows | Merge |
-| CI-PR-12 step-worker | Path-filtered: worker build with cached OCCT; IPC fuzz smoke; worker-kill test | Linux | Merge |
-| CI-PR-13 coverage | cargo-llvm-cov 0.9.1 on core crates, ≥ 80 % (NFR-MAINT-06). | Linux | Merge (core crates) |
-| CI-PR-14 api-guard | The API compatibility guard of NFR-MAINT-10, implementing the CI guards of 17 §11: command-catalogue snapshot and rename test (FR-EXT-015); query output-schema snapshot; CLI `--help`, exit-code and result-schema snapshots; `api_v1` column snapshot; MCP tool-list snapshot; WIT diff against the last release (1.x); a semver check on the public API of the permissive crates (tool **verify**, e.g. cargo-semver-checks) | Linux | Merge (a reviewed snapshot change is allowed only with the label `api-break` and a release-notes entry; the label is `api-break` as in NFR-MAINT-10 and 17 §11) |
-| CI-PR-15 docs-diagrams | Path-filtered on Markdown under `docs/`, `book/` and the root: renders every Mermaid block with a pinned mermaid-cli (container image pinned by digest, never distributed) and fails on any parse or render error, because GitHub shows a broken diagram as an error box without failing anything | Linux container | Merge |
-| CI-N-01 perf | §4 gate, all classes; bisect on red | Dedicated BM runner | Release |
-| CI-N-02 deep | Full oracle; proptest 20,000 cases; command fuzzer 1 h with ASan. | Linux | Release |
-| CI-N-03 fuzz | ≥ 30 min per parser target; crash triage issues. | Linux (ClusterFuzzLite-style batch) | Release |
-| CI-N-04 digests | GP outputs from all three OSs compared (AC-14, FR-OUT-019, NFR-REL-07) | All | Release |
-| CI-N-05 gpu-less | Windows WARP flows and fps sample; lavapipe 3D smoke (from M4) | Windows, Linux | Release |
-| CI-N-06 network | Network sandbox (§12.2) and listening-socket scan. | Linux | Release |
-| CI-N-07 reliability | Fault injection on ext4, NTFS, APFS; kill-and-replay loop | All | Release |
-| CI-N-08 locale | Locale and time-zone matrix (NFR-I18N-03) | Linux | Release |
-| CI-N-09 pdf | veraPDF on every GP export variant; PDF/UA-1 at 1.0. | Linux | Release |
-| CI-N-10 private | pilot QET projects, migration verifier; public log shows pass/fail and anonymised diffs only | Private runner | Release |
-| CI-N-11 corpora | QET corpus (24 examples at a pinned commit), DXF and EDZ corpora (14 §12) | Linux | Release |
-| CI-N-12 cli-artefact | The nightly `ew` CLI artefact. Today `package.yml` builds both programs by hand in the release profile and uploads the CLI archive. | Both hosted (Linux, Windows) | — |
-| CI-W-01 soak | 8 h on M (1.0) | Dedicated runner, idle window | Release |
-| CI-W-02 fuzz-maint | Corpus minimisation, coverage of fuzz targets | Linux | — |
-| CI-W-03 dependency age | Lag against the limits of NFR-MAINT-04; advisory waivers expiring within 14 days | Linux | — (issues) |
-| CI-W-04 timings | Informational Windows timings | Hosted | — |
-| CI-R-03 (pre-release assertion) release-check | Builds `elektrawatt` with `PKG_CONFIG=false` and `--remap-path-prefix` for the cargo home, the rustup home and the checkout; `ci/release-check.sh env` fails if `PKG_CONFIG` is not `false`, if any `PKG_CONFIG_*`, `HOST_PKG_CONFIG*` or `TARGET_PKG_CONFIG*` variable reaches the build, if `ICU4X_DATA_DIR` (§3.5) or `CARGO_ENCODED_RUSTFLAGS` is set, or if a cargo configuration file has an `[env]` table; `ci/release-check.sh scan` fails on any build-host path in the binary, on a `NEEDED` entry for libwayland*, libxkbcommon*, libX11*, libxcb*, libEGL*, libGL* or libvulkan* (these are `dlopen`ed, and a hard link breaks NFR-PLAT-03's fallback chain) and on any `Some` library directory in x11-dl's generated `config.rs` (§5.4). It runs from `package.yml` around the release builds (§7.4) | ubuntu-24.04 | — |
-| CI-R-01 … CI-R-11 | Release pipeline (§7.4); at 0.1.0 without the tag signature of CI-R-01, the signing of CI-R-06 and the approval of CI-R-11 | All | Publishing |
-
-### 5.3 Runners and GPU-less coverage
-
-- **Hosted runners.** windows-2025 and ubuntu-24.04 (RE §10.3; confirmed valid in
-  [gaps-and-corrections](../research/gaps-and-corrections.md) §3.3); macos-15 was dropped with macOS. Best-effort artefacts build on the hosted `windows-11-arm` image and an Ubuntu `-arm` image, which the
-  same check lists. Images are pinned by label. A runner-image change that breaks the build is fixed in its own
-  PR, never mixed with feature work.
-- **GPU-less paths.** Three paths are covered: DX12 WARP (Windows hosted runners have no hardware GPU), the CPU
-  renderer (forced in CI-PR-05 and CI-N-01) and lavapipe (Linux). Together they test the fallback chain of
-  NFR-PLAT-03 and FR-UI-028.
+- **Actions and images.** An action is pinned by its commit SHA, a container image by its digest.
+- **Permissions.** The default token is `contents: read`. Only `release.yml`'s `release` job holds a write scope, in
+  the environment `release`; no job uses a secret.
 - **Linux release builds** run in an Ubuntu 22.04 container. Its glibc 2.35 is the oldest of the Supported Linux
   rows, so the binaries also run on Debian 12 and newer distributions.
+- **No library path of the build machine** (NFR-REL-07, NFR-SEC-20). winit's X11 backend needs x11-dl, whose build
+  script writes the build machine's `pkg-config` library directories into the binary as a fallback. A distributed
+  Linux build of `elektrawatt` therefore runs with `PKG_CONFIG=false` and no `PKG_CONFIG_*` override: the binary
+  loads the X libraries by name only, and no writable build prefix can become a library-planting path on a user's
+  machine. `ci/release-check.sh` asserts it around the build.
 
-### 5.4 CI hardening
-
-NFR-SEC-19:
-- **Actions.** Third-party actions are pinned by full commit SHA. Renovate proposes updates weekly, grouped.
-- **Permissions.** The default token is `contents: read`. Only the release jobs get `id-token: write` and
-  `attestations: write`.
-- **Untrusted code.** No workflow runs fork code with secrets. `pull_request_target` is never combined with a checkout
-  of the PR head.
-- **Self-hosted runners** (performance, private corpus) never run fork PRs. They run only on `main` and on PRs of
-  maintainers that carry the `perf` label. They hold no signing secret.
-- **Signing.** Credentials live in the protected `release` environment, which requires approval by a second
-  maintainer from 1.0 (the 0.1.0 environment has no second approval). Windows signing, when it comes in (1.0, or
-  earlier when the owner holds a signing identity), authenticates through OIDC federation, so no long-lived credential
-  exists.
-- **CI tools.** cargo-deny, cargo-vet, cargo-about and the others are installed at pinned versions with checksum
-  verification.
-- **Container images**. Every container image a workflow names is pinned
-  by `@sha256:` digest: the value of an `image:` key, of a `*_IMAGE` variable and of `docker run`, `docker pull` and
-  `docker create`; a workflow check (target) fails on any other reference. A tool that publishes no checksum for
-  its download (veraPDF) is taken from its project's image, pinned the same way.
-- **Branch protection on `main` and `release/*`.** Required checks CI-PR-01 … CI-PR-15, no force-push, no direct
-  push, one approving review by someone other than the author, and CODEOWNERS review for the paths with two named
-  owners (`ew-memo`, the `Op` set, `ew-format`, `ew-derive`, NFR-MAINT-07) and for every `unsafe` change
-  (NFR-SEC-04).
-- **Secrets.** GitHub secret scanning with push protection is on. Fixtures and logs never contain tokens.
-- **Dependency bots.** Renovate updates actions only. Cargo dependencies move in the upgrade train (§6.3) or for an
-  advisory, and never by bot auto-merge, because every bump needs a cargo-vet audit.
-- **Supply chain** (target for 1.0; `cargo vet`, its imports and the build-script allowlist are not in the repository
-  during the alpha).
-  - *Audit imports.* `supply-chain/config.toml` imports the published cargo-vet sets of mozilla, google,
-    bytecode-alliance, embark-studios, zcash and isrg, kept without auditor identities. Only the built-in criteria
-    count.
-  - *Unsoundness in unbuilt code.* Unsoundness in code that is not compiled for ElektraWatt's targets and features
-    does not block a `safe-to-deploy` audit; it is recorded as a caveat in the audit note. Examples: rfd's gtk3
-    backend (format-string UB; `xdg-portal` excludes it), winit's i686 `IDropTarget` ABI, x11-dl's `XEvent`
-    conversions that can read uninitialised bytes.
-  - *Attestation.* An audit an agent performed says "AI-performed, owner-delegated (date)" in its note; the owner may
-    later confirm and own it (19 §3.5).
-  - *Build scripts.* `ci/build-scripts.allowlist` is keyed by `name@version`; a version bump of a crate with a build
-    script fails CI-PR-09 until the new `build.rs` is read and the line re-blessed (the commit names the re-read
-    crates).
-  - *Advisory holds in the manifest.* A transitive crate held back for an advisory is held by a manifest constraint,
-    not by `Cargo.lock` alone, because resolver 3 prefers versions that fit the workspace MSRV and a `cargo update`
-    would otherwise undo the hold. The only one: `zbus_xml = "=5.2.1"` in `bin/elektrawatt/Cargo.toml` (Unix targets
-    other than macOS), because 5.1.0 pulls quick-xml 0.38.4 (RUSTSEC-2026-0194, RUSTSEC-2026-0195).
-  - *x11-dl and reproducible builds (NFR-REL-07, NFR-SEC-20).* winit's X11 backend needs x11-dl (its `x11` feature
-    enables both x11-dl and x11rb; no feature keeps X11 without x11-dl), and x11-dl's build script writes the build
-    machine's `pkg-config` libdir of 16 X libraries into the binary as a run-time fallback after the soname lookup.
-    A distributed Linux build of `elektrawatt` therefore runs with `PKG_CONFIG=false` and no target-specific
-    `PKG_CONFIG_*` override (CI-R-03 asserts both, like `ICU4X_DATA_DIR`), so every libdir is `None`:
-    the binary carries no build-host path, loads the X libraries by soname only (x11-dl's first attempt anyway), and
-    no world-writable build prefix can become a library-planting path on users' machines. The release build also
-    runs in the digest-pinned build image, so an independent rebuild sees the same environment. No other build
-    script in the release graph needs `pkg-config` (wayland-sys runs with `dlopen`, khronos-egl without `static`).
-- **Scorecard.** The OpenSSF Scorecard runs weekly and its result is published; the OpenSSF Best Practices badge is
-  targeted at 1.0 (19 §6).
-- **The `release` environment**. Only `release.yml`'s `release` job (`contents: write`) holds a write scope, in the
-  environment `release`, which has no reviewer at 0.1.0; no job uses a secret. From 1.0 an `attest` job
-  (`id-token: write`, `attestations: write`) joins it, and a workflow check refuses a job that grants a write scope
-  outside that environment.
+A transitive crate held back for an advisory is held by a constraint in a manifest, not by `Cargo.lock` alone, because
+a `cargo update` would undo the hold: `zbus_xml` in `bin/elektrawatt/Cargo.toml`.
 
 ### 5.5 Documentation toolchain
 

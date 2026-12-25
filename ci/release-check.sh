@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 # SPDX-License-Identifier: MIT OR Apache-2.0
 
-# The release-build assertions of CI-R-03 for the Linux build of `elektrawatt` and `ew` (doc 18 §3.5, §5.2,
-# §5.4; NFR-REL-07, NFR-SEC-20), run inside the build container by the `linux` job of `.github/workflows/package.yml`
+# The release-build assertions of CI-R-03 for the Linux build of `elektrawatt` and `ew` (doc 18 §3.5, §5,
+# §7.4; NFR-REL-07, NFR-SEC-20), run inside the build container by the `linux` job of `.github/workflows/package.yml`
 # (ci/linux-container.sh). Two modes:
 #
 #   release-check.sh env

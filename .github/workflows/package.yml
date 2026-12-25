@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 # SPDX-License-Identifier: MIT OR Apache-2.0
 
-# The release packaging of 0.1.x (slimmed for an early alpha; doc 18 §5.2 CI-R-03, CI-R-05):
+# The release packaging of 0.1.x (slimmed for an early alpha; doc 18 §7.4 CI-R-03, CI-R-05):
 # one workflow builds, from one commit, the x86_64 release binaries on Windows and Linux, stages the installed tree,
 # writes the CLI archives and the installers. It runs by hand and through release.yml's `workflow_call`.
 #

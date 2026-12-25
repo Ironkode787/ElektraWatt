@@ -602,7 +602,7 @@ serves a permissive standalone tool and an EW plugin.
 
 ## 11. API stability and versioning
 
-| Surface | Version identifier | Promise from 1.0 | Breaking change | CI guard (CI-PR-14 of [18](18-quality-security-release.md) §5.2, NFR-MAINT-10) |
+| Surface | Version identifier | Promise from 1.0 | Breaking change | CI guard (CI-PR-14 of [18](18-quality-security-release.md) §5, NFR-MAINT-10) |
 |---|---|---|---|---|
 | Project format | `format` major.minor (ADR-0011) | minors additive; every released fixture opens | yearly window, migration, fixture | fixture corpus (NFR-REL-05) |
 | Permissive crates | crate semver, declared MSRV (NFR-MAINT-03) | Rust semver | crate major | semver check on the public API, e.g. cargo-semver-checks **(verify version)** |
@@ -623,7 +623,7 @@ serves a permissive standalone tool and an EW plugin.
   when the session or manifest opts in.
 - **The guard.** A PR that changes any snapshot above in a breaking way fails unless it carries the `api-break`
   label, an ADR reference and a release-note entry (NFR-MAINT-10, run as the per-PR job CI-PR-14 of
-  [18](18-quality-security-release.md) §5.2; cargo-semver-checks stays **(verify)** until it is pinned).
+  [18](18-quality-security-release.md) §5; cargo-semver-checks stays **(verify)** until it is pinned).
 
 ---
 

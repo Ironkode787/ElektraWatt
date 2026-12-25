@@ -126,7 +126,7 @@ gantt
 |---|---|
 | CI-R-01 | From 1.0, verify the tag signature against `.github/allowed_signers` (the 0.1.0 tag is unsigned, because `allowed_signers` would carry a personal address); a clean tree and version consistency (Cargo, installers, About; from 1.0 the manifest); release and migration notes present (NFR-DOC-07; drafted with git-cliff, 19 §6, then edited) |
 | CI-R-02 | Collect gates: a green nightly on this commit (perf, memory, full oracle, fuzz with no open crash), acceptance of every reached milestone row, no unwaived high or critical advisory; from 1.0 the sample project's as-built archive passes `sha256sum -c` and veraPDF and validates with the permissive-only reader, and joins the fixture corpus (NFR-REL-10) |
-| CI-R-03 | Hermetic build: `cargo fetch --locked`, then a network-less build on Linux (§10); `cargo auditable build --release --locked` for every target; the build fails if `ICU4X_DATA_DIR` is set (§3.5), or if `PKG_CONFIG` is not `false` or any `PKG_CONFIG_*` target override is set (§5.4, x11-dl) |
+| CI-R-03 | Hermetic build: `cargo fetch --locked`, then a network-less build on Linux (§10); `cargo auditable build --release --locked` for every target; the build fails if `ICU4X_DATA_DIR` is set (§3.5), or if `PKG_CONFIG` is not `false` or any `PKG_CONFIG_*` target override is set (§5, x11-dl) |
 | CI-R-04 | `ew-step-worker` per target with cached OCCT artefacts (1.0) |
 | CI-R-05 | Packaging (§8) |
 | CI-R-06 | `SHA256SUMS` over every artefact (0.1.0: unsigned). From 1.0, or earlier when the owner holds a signing identity: signing, with `SHA256SUMS` and the update manifest signed (§9) |
@@ -143,7 +143,7 @@ requires the tag's `X.Y.Z` to equal the workspace version and `docs/release-note
 **CI-R-03:** `package.yml`'s release builds are `cargo build --release --locked`, with `ci/release-check.sh` around them.
 **CI-R-05:** the per-user setup, the AppImage and the CLI archives, after one smoke test of each staged tree.
 **CI-R-06:** `sums` writes `SHA256SUMS` over every release file, unsigned. **CI-R-11:** `release` creates the draft
-prerelease, downloads its files back and checks them with `sha256sum -c`; the promote is a dispatch (§5.1). Not run at
+prerelease, downloads its files back and checks them with `sha256sum -c`; the promote is a dispatch. Not run at
 0.1.x, and so the target for 1.0: CI-R-02, CI-R-07 (SBOM), CI-R-08 (build provenance), CI-R-09's binary half and
 CI-R-10's CI half ([`docs/release/README.md`](../release/README.md) §10).
 
@@ -303,7 +303,7 @@ only.
 | Dependency rules | ARCH §3 rules over direct dependencies (NFR-MAINT-01), including `ew-plugin-host` ↛ `ew-import-qet` (NFR-LIC-05) | CI-PR-09 |
 | SBOM and notices | Per artefact, including non-Rust components (§7.4) | CI-R-07 |
 | Provenance and signing | §9 | CI-R-06, CI-R-08 |
-| CI integrity | §5.4 | All |
+| CI integrity | §5 | All |
 
 During the alpha `cargo deny` (`deny.toml`), the lockfile rule and the layer and licence-boundary rules of
 `cargo xtask rules` are the controls of this table that exist; the rest is the target for 1.0. No workflow runs
@@ -361,7 +361,7 @@ flowchart LR
 | TM-07 | MCP misuse, including prompt injection through project text ("rename all devices…") | Off by default; stdio or loopback with a per-session token; ask-first writes with a diff; project-scoped access; `origin=mcp` in the journal (NFR-SEC-08) | CI-PR-02 |
 | TM-08 | Exploitation of OCCT (C++) through a vendor STEP file | Separate process, timeouts, memory cap, quarantine after two crashes, fuzzed IPC decoder; OS sandbox in 1.x (NFR-SEC-21) | CI-PR-12 |
 | TM-11 | Dependency compromise or typosquatting | §10 | CI-PR-09 |
-| TM-12 | CI or release pipeline compromise | §5.4; provenance; two-person publish (from 1.0) | Scorecard, review |
+| TM-12 | CI or release pipeline compromise | §5; provenance; two-person publish (from 1.0) | Scorecard, review |
 | TM-13 | Update spoofing or MITM (1.0: 0.1.0 has no update check) | HTTPS, signed manifest, OS signature, no silent install | CI-R-06, the tampered-package test |
 | TM-14 | Local disclosure through journal, recovery snapshots, crash dumps or logs | User-only permissions; pruning; redacted logs; no automatic upload (NFR-PRIV-04, NFR-PRIV-05) | CI-PR-02 |
 | TM-15 | Signing-key compromise (1.0: 0.1.0 has no signing key) | Incident runbook (§11.4) | Tabletop exercise |
@@ -661,9 +661,9 @@ and any commercial edition needs a liability review first.
 3. **Notarisation outages delay releases.** Moot: macOS is not a supported platform and nothing is notarised
   .
 4. **Self-hosted runners and fork PRs.** Running fork PRs on the performance runner would be remote code execution
-   on project hardware (§5.4).
+   on project hardware.
 5. **glibc drift.** A Linux binary built on ubuntu-24.04 needs glibc 2.39 and fails on Ubuntu 22.04. Release builds
-   run in a 22.04 container (§5.3).
+   run in a 22.04 container (§5).
 6. **SIMD paths in vello_cpu** can differ per CPU. Cross-platform PNG comparison uses the dify tolerance; byte
    identity is required for PDF, SVG, CSV, XLSX and JSONL only (ADR-0015 amendments 3 and 6).
 7. **Locale traps.** The Turkish dotless i and comma decimal separators break naive case folding and number

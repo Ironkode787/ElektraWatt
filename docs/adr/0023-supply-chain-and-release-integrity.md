@@ -100,7 +100,7 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
    fallible-streaming-iterator, find-msvc-tools, libsqlite3-sys, pkg-config, rusqlite, shlex and vcpkg. Trade-off:
    no audit debt blocks a work package, but the debt is visible and grows with each dependency until audits catch up.
 5. **Imported audit sets without auditor identities; version-keyed build scripts** (2026-10-22, lead programmer,
-   on the project owner's delegated direction for FT-326; [18](../design/18-quality-security-release.md) §5.4).
+   on the project owner's delegated direction for FT-326; [18](../design/18-quality-security-release.md) §5).
    Amendment 3's reason stands (no personal names or e-mail addresses in the public repository), but its means
    changes: the published sets of mozilla, google, bytecode-alliance, embark-studios, zcash and isrg (the
    cargo-vet registry names) are imported in `supply-chain/config.toml`, and `supply-chain/imports.lock` keeps
@@ -173,7 +173,7 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
   [ADR-0020](0020-extensibility-tiers-and-security-model.md), [ADR-0024](0024-licence-set-and-permissive-gpl-boundary.md),
   [ADR-0029](0029-network-telemetry-crash-reporting-policy.md), [ADR-0030](0030-legal-steward-cra-role-support-signing.md).
 - **Design:** [04 architecture](../design/04-architecture.md) §13;
-  [18 quality, security and release](../design/18-quality-security-release.md) §5.4, §9, §10, §11, §13, §16;
+  [18 quality, security and release](../design/18-quality-security-release.md) §5, §9, §10, §11, §13, §16;
   [19 open-source governance](../design/19-open-source-governance.md) §3.3;
   [gaps-and-corrections](../research/gaps-and-corrections.md) G10, G11, C-5, C-9.
 - **Requirements:** NFR-SEC-01, NFR-SEC-09, NFR-SEC-10, NFR-SEC-11, NFR-SEC-12, NFR-SEC-13, NFR-SEC-14, NFR-SEC-15,

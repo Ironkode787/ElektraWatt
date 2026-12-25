@@ -5,7 +5,7 @@
 //! rastered and uploaded, summarised as nearest-rank p50, p99 and maximum.
 //!
 //! The numbers are read against NFR-PERF-04 (frame ≤ 16 ms p99, render ≤ 5 ms) and NFR-PERF-06, reported and never
-//! asserted (timings are runner-dependent; doc 18 §4.3 and the testing policy). [`now`] is the canvas's one clock
+//! asserted (timings are runner-dependent; doc 18 §4 and the testing policy). [`now`] is the canvas's one clock
 //! read; no time value reaches a transcript, a describe line or a file.
 
 use std::time::{Duration, Instant};

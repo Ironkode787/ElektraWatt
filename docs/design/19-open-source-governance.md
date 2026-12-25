@@ -235,7 +235,7 @@ prose files is NFR-DOC-08.
 workspace that no distributed artefact contains (the cargo-fuzz crate `fuzz/` of the 1.0 target,
 [18](18-quality-security-release.md) §3.12; it is not in the repository during the alpha) uses the same allowlist plus one
 per-crate exception, NCSA for libfuzzer-sys (`(MIT OR Apache-2.0) AND NCSA`, LLVM's libFuzzer runtime), checked
-report-only by a nightly job ([18](18-quality-security-release.md) §5.4). The allowlist itself is unchanged, and a crate
+report-only by a nightly job ([18](18-quality-security-release.md) §5). The allowlist itself is unchanged, and a crate
 that ships may not use the exception.
 
 ### 3.2 Contributions under the DCO, and what this means for relicensing

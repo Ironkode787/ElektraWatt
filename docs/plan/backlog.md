@@ -277,6 +277,7 @@ mend.
 Rows scheduled for M6 (1.0 feature complete / Alpha exit).
 
 - FT-2513 `crates/*/texts, docs/book`: Alpha-exit wording overhaul across all `.ftl` strings (`en-GB`, `nl-NL`) and the user guide (`docs/book/src/`): rewrite copy for end-user engineers, removing meta/decision phrasing (such as "The customer's drawing rules decide"), developer jargon, and internal design notes in favour of direct, natural engineering prose (per [16a wording rules](../design/16a-overlays-wording.md#8-wording-and-capitalisation)).
+- FT-2910 `ci, xtask, docs`: The CI pipeline and the performance gate of 1.0 are to be designed and built. An earlier design, with the job catalogue CI-PR, CI-N and CI-W, the fixtures, the benchmarks and the gate's decision, is in git: `4275d47874`, `docs/design/18-tests-ci.md`, sections 4 and 5.1 to 5.4.
 
 ## Later
 

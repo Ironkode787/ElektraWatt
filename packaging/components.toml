@@ -15,7 +15,7 @@
 # `[apt]` below, so the archive never moves under the pins: apt checks each against the SHA-256 of the
 # snapshot's signed index, and `stage.py debs` compares every downloaded file with this list before the install.
 # A new snapshot, the image digest (`LINUX_BUILD_IMAGE`) and these versions are updated together, in a
-# commit of their own (doc 18 §5.3's rule for images).
+# commit of their own (doc 18 §5's rule for images).
 
 [[component]]
 name = "gcc"

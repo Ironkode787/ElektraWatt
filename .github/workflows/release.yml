@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 # SPDX-License-Identifier: MIT OR Apache-2.0
 
-# The release workflow of 0.1.x (slimmed for an early alpha; doc 18 §5.2 CI-R-01, CI-R-05,
+# The release workflow of 0.1.x (slimmed for an early alpha; doc 18 §7.4 CI-R-01, CI-R-05,
 # CI-R-06, CI-R-11). The candidate is the release: a tag `v<X.Y.Z>-rc.<n>` builds a draft prerelease holding every
 # release file, and the go publishes those same files as `v<X.Y.Z>`; no tag is built twice or moved. The procedure and
 # the checklist: docs/release/README.md, docs/release/checklist.md.
@@ -25,7 +25,7 @@
 # requires the tagged commit to be on `main`, and the promote is dispatched from `main`. The GitHub settings (the `release` environment and its deployment rule, the tag ruleset,
 # immutable releases, the read-only default token) are the owner's, set before the first candidate.
 #
-# Hardening (doc 18 §5.4, NFR-SEC-19): top-level `contents: read`; `release` is the only job with a write scope and
+# Hardening (doc 18 §5, NFR-SEC-19): top-level `contents: read`; `release` is the only job with a write scope and
 # runs in the protected `release` environment (no other job may hold a write scope); no
 # secret: the GitHub CLI uses the run's short-lived `GITHUB_TOKEN`; actions pinned by commit SHA; the checkout keeps no
 # credentials.

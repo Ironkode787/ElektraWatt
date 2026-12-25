@@ -5,7 +5,7 @@ SPDX-License-Identifier: CC-BY-4.0
 
 # Releasing ElektraWatt
 
-The procedure of a binary release ([doc 18](../design/18-quality-security-release.md) §5.1, §7.4, §9.2), at an
+The procedure of a binary release ([doc 18](../design/18-quality-security-release.md) §5, §7.4, §9.2), at an
 early alpha's size: no CI run is waited for (there is no CI until 1.0, one developer cuts the release by hand), and
 the release builds carry no SBOM, no build provenance and no install tests. The workflow is
 [`release.yml`](../../.github/workflows/release.yml), its scripts are
