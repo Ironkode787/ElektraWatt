@@ -294,6 +294,8 @@ toast-placed-in-tube = { $p0 }, connected into the tube it was dropped on.
 # The end of the toast of a terminal placed where a terminal of its strip stands ({0} the strip, {1} the grid steps).
 toast-placed-moved = { $p1 } grid steps right: { $p0 } has a terminal on the click point.
 toast-placed-moved-down = { $p1 } grid steps down: { $p0 } has a terminal on the click point.
+# $p0 the pin of the part placed, $p1 the pin of the page it stands on; also after "Placed ... at ..., "
+toast-placed-on-pin = pin { $p0 } stands on { $p1 } and is not connected to it.
 # A placement's result ({0}) and where and why a terminal left the click point ({1}), each without its full stop.
 toast-placed-and-moved = { $p0 }, { $p1 }.
 

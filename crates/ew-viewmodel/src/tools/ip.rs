@@ -271,7 +271,7 @@ fn inside_polyline(line: &[(i64, i64)], c: (i64, i64)) -> bool {
 }
 
 /// Whether `p` lies on the segment from `a` to `b`, its ends included (exact, in `i128`).
-fn on_segment(a: (i64, i64), b: (i64, i64), p: (i64, i64)) -> bool {
+pub(super) fn on_segment(a: (i64, i64), b: (i64, i64), p: (i64, i64)) -> bool {
     let w = |v: i64| i128::from(v);
     let cross = (w(b.0) - w(a.0)) * (w(p.1) - w(a.1)) - (w(b.1) - w(a.1)) * (w(p.0) - w(a.0));
     cross == 0 && (a.0.min(b.0)..=a.0.max(b.0)).contains(&p.0) && (a.1.min(b.1)..=a.1.max(b.1)).contains(&p.1)

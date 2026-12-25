@@ -35,17 +35,18 @@
 //! faces shows a guide, and within three quarters of a step of that line the symbol takes it; a move with Alt held
 //! shows and takes none.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use ew_api::AnyCommand;
 use ew_api::commands::{Command as _, PlaceSymbol};
 use ew_api::geometry::{Dir, orient_dir, orient_point, orient_then, orient_turn, variant_letter};
-use ew_api::output::{PageTables, SymbolShape};
+use ew_api::output::{PageTables, SymbolShape, Uuid};
 use ew_dl::EntityRef;
 use serde_json::{Value, json};
 
 use super::autoconnect::{
-    GhostCp, Proposal, ProposalTarget, Proposals, is_strip_terminal, on_off_sheet_segment, proposals,
+    GhostCp, Proposal, ProposalTarget, Proposals, dedup, is_strip_terminal, on_free_pin, on_off_sheet_segment, proposals,
 };
 use super::{
     Anchor, Button, CanvasEvent, Ghost, MarkerKind, Overlay, OverlayItem, PartChoice, PreviewInfo, Style,
@@ -125,6 +126,8 @@ pub struct PlaceTool {
     /// Where the placement at `at` lands (page nm) and how many grid steps past `at` that is: `at` itself, but for a
     /// terminal moved off a terminal of its strip ([`Self::stacked_pos`]). Set with the overlay.
     landing: Option<((i64, i64), i64)>,
+    /// What the ghost says of a pin that stands on a free pin of the page where it lands, joined to it by nothing.
+    unjoined: Option<String>,
     /// The predicted tag of a fresh preview.
     tag: Option<String>,
     /// The last overlay answered.
@@ -243,6 +246,7 @@ impl PlaceTool {
             target,
             at: None,
             landing: None,
+            unjoined: None,
             tag: None,
             last: Overlay::default(),
             word: "",
@@ -439,14 +443,14 @@ impl PlaceTool {
     fn propose(&mut self, cx: &ToolCx<'_>) {
         self.proposals = Proposals::default();
         self.row_rest.clear();
-        let (Some((_, at)), Some((first, _))) = (self.at, self.landing) else {
+        let (Some((_, at)), Some((first, steps))) = (self.at, self.landing) else {
             return;
         };
         let mut laid = vec![first];
         while laid.len() < self.row as usize {
             laid.push(self.free_pos(cx, at, &laid));
         }
-        let connects = self.autoconnect && !self.suppressed && first == at;
+        let connects = self.autoconnect && !self.suppressed && steps == 0;
         let mut found: Vec<((i64, i64), Proposals)> = Vec::with_capacity(laid.len());
         for pos in laid {
             let mut these = if connects {
@@ -632,9 +636,82 @@ impl PlaceTool {
     /// at a time (two unless set), until the point is free: to the right of an upright terminal, down from one turned a
     /// quarter (its connection points side by side), so that a turned row stands one under the other as an upright row
     /// stands side by side, never end to end. A terminal of the same strip is
-    /// told by [`is_strip_terminal`] (its connection points print `<strip>:…`; autoconnect tells it the same way); every other target, and a terminal of another strip, stays at `at`.
+    /// told by [`is_strip_terminal`] (its connection points print `<strip>:…`; autoconnect tells it the same way); every other target, and a terminal of another strip, stays at `at`, but
+    /// steps back from a pin it would stand on ([`Self::off_the_pin`]).
     fn stacked_pos(&self, cx: &ToolCx<'_>, at: (i64, i64)) -> (i64, i64) {
-        self.free_pos(cx, at, &[])
+        let pos = self.free_pos(cx, at, &[]);
+        if pos == at {
+            self.off_the_pin(cx, at).unwrap_or(at)
+        } else {
+            pos
+        }
+    }
+
+    /// One grid step back from `at` along `dir`, the direction of one of the ghost's pins.
+    fn step_back(cx: &ToolCx<'_>, at: (i64, i64), dir: Dir) -> (i64, i64) {
+        let grid = super::wire::PageGridMap::new(cx.page.tables.grid);
+        let v = dir.vector();
+        (
+            grid.coord(grid.index(at.0) - v.0),
+            grid.coord(grid.index(at.1) - v.1),
+        )
+    }
+
+    /// The insertion point one grid step back from `at` where a pin of the ghost stands on a free pin of the page, so
+    /// that the line between the two has a length. `None` where none does, where that line is not the ghost's proposal
+    /// there (Alt, a page without autoconnect, two pins that are never joined), for a row, and without room: past the
+    /// drawing area, onto a body or a wire it does not touch at `at`, or onto another free pin.
+    fn off_the_pin(&self, cx: &ToolCx<'_>, at: (i64, i64)) -> Option<(i64, i64)> {
+        if !self.autoconnect || self.suppressed || self.row != 1 {
+            return None;
+        }
+        let tables = &cx.page.tables;
+        let here = self.ghost_cps(at, tables);
+        let (pin, on) = on_free_pin(&here, tables)?;
+        let pos = Self::step_back(cx, at, pin.dir);
+        let there = self.ghost_cps(pos, tables);
+        let joined = proposals(&there, tables, &[], super::wire::drawing_area(cx), 0)
+            .list
+            .iter()
+            .any(|p| {
+                p.cp.symbol_cp == pin.symbol_cp
+                    && matches!(&p.target, ProposalTarget::Cp { function, idx, .. }
+                        if function.0 == on.function && *idx == on.idx)
+            });
+        let inside = super::area::fit_on_page(cx.page, pos, &self.outline(cx, false)).is_ok_and(|p| p == pos);
+        let free = on_free_pin(&there, tables).is_none()
+            && self
+                .touched(&there, tables, pos)
+                .is_subset(&self.touched(&here, tables, at));
+        (joined && inside && free).then_some(pos)
+    }
+
+    /// The representations the ghost's body lies on and the wires its pins `cps` stand on, with the insertion point at
+    /// `pos`.
+    fn touched(&self, cps: &[GhostCp], tables: &PageTables, pos: (i64, i64)) -> BTreeSet<Uuid> {
+        let b = self.shape.body;
+        let (p, q) = (
+            orient_point(self.orient, (b[0], b[1])),
+            orient_point(self.orient, (b[2], b[3])),
+        );
+        let (x, y) = (
+            (pos.0 + p.0.min(q.0), pos.0 + p.0.max(q.0)),
+            (pos.1 + p.1.min(q.1), pos.1 + p.1.max(q.1)),
+        );
+        let bodies = tables
+            .reps
+            .iter()
+            .filter(|r| x.0 < r.body[2] && r.body[0] < x.1 && y.0 < r.body[3] && r.body[1] < y.1)
+            .map(|r| r.id);
+        let wires = tables
+            .connections
+            .iter()
+            .filter(|c| {
+                let on = |p| dedup(&c.polyline).windows(2).any(|w| super::ip::on_segment(w[0], w[1], p));
+                cps.iter().any(|cp| on(cp.at))
+            })
+            .map(|c| c.id);
+        bodies.chain(wires).collect()
     }
 
     /// [`Self::stacked_pos`] with the terminals at `laid` standing on the page too: the next place of a row.
@@ -861,10 +938,17 @@ impl PlaceTool {
     fn transient(&mut self, cx: &ToolCx<'_>) -> ToolOutput {
         let grid = super::wire::PageGridMap::new(cx.page.tables.grid);
         self.landing = self.at.map(|(_, at)| {
-            let pos = self.stacked_pos(cx, at);
             // To the right of an upright terminal, down from one that lies across.
-            let steps = grid.index(pos.0) - grid.index(at.0) + grid.index(pos.1) - grid.index(at.1);
-            (pos, steps)
+            let free = self.free_pos(cx, at, &[]);
+            let steps = grid.index(free.0) - grid.index(at.0) + grid.index(free.1) - grid.index(at.1);
+            (self.stacked_pos(cx, at), steps)
+        });
+        let tables = &cx.page.tables;
+        self.unjoined = self.landing.and_then(|(pos, _)| {
+            let cps = self.ghost_cps(pos, tables);
+            let (pin, on) = on_free_pin(&cps, tables)?;
+            let on = crate::describe::pin_in_sentence(&on.label);
+            Some(strings::format(key!("toast-placed-on-pin"), &[&pin.designation, &on]))
         });
         self.propose(cx);
         let o = self.overlay(cx);
@@ -1052,14 +1136,20 @@ impl PlaceTool {
             .any(|r| r.symbol == self.shape.copy && r.pos == pos && r.orient == orient)
     }
 
-    /// Whether the placement at the current point would land on an identical twin. A terminal never does:
+    /// Whether the placement at the current point would land on an identical twin, one that stepped back from the pin
+    /// this one points at included ([`Self::off_the_pin`]: a quick double click). A terminal never does:
     /// one of the same strip moves along it ([`Self::stacked_pos`]), and one of another strip may share the point.
     fn on_twin(&self, cx: &ToolCx<'_>) -> bool {
         !self.ask
             && !matches!(self.target, PlaceTarget::Terminal { .. })
-            && self
-                .at
-                .is_some_and(|(_, at)| self.lands_on_twin(cx, self.stacked_pos(cx, at)))
+            && self.at.is_some_and(|(_, at)| {
+                let tables = &cx.page.tables;
+                self.lands_on_twin(cx, self.stacked_pos(cx, at))
+                    || self.ghost_cps(at, tables).iter().any(|c| {
+                        tables.cps.iter().any(|q| q.at == c.at)
+                            && self.lands_on_twin(cx, Self::step_back(cx, at, c.dir))
+                    })
+            })
     }
 
     /// Whether a CP of the placement at the current point lies strictly inside a wire segment the scene's clamp drew
@@ -1283,15 +1373,16 @@ impl Tool for PlaceTool {
     /// A terminal that moves off a terminal of its strip standing on the click point says
     /// so, for the placement's toast.
     fn proposal_note(&self) -> Option<String> {
-        let (PlaceTarget::Terminal { strip_tag, .. }, Some((_, steps))) = (&self.target, self.landing) else {
-            return None;
+        let (PlaceTarget::Terminal { strip_tag, .. }, Some((_, steps @ 1..))) = (&self.target, self.landing)
+        else {
+            return self.unjoined.clone();
         };
         let words = if self.lies_across() {
             key!("toast-placed-moved-down")
         } else {
             key!("toast-placed-moved")
         };
-        (steps != 0).then(|| strings::format(words, &[strip_tag, &steps.to_string()]))
+        Some(strings::format(words, &[strip_tag, &steps.to_string()]))
     }
 
     fn ghost(&self) -> Option<Ghost> {

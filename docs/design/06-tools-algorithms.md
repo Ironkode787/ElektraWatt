@@ -249,6 +249,12 @@ proposals(rep_ghost):
 A terminal's CP never proposes a CP of a terminal of its own strip: two terminals of one strip are joined by a bridge,
 never by an autoconnected wire.
 
+**Pin on pin.** A placement whose pin would stand on another part's free pin, which it may join, is set one grid step
+back along that pin's direction and gets its line: two pins on one point are joined by nothing, and the symbol would cover
+the other pin's number. Where there is no room (past the drawing area, onto a body or a wire, onto another free pin), with
+Alt, or where the two are never joined, it stays where it was put, and the ghost and the toast say that the pin is not
+connected (`PlaceTool::off_the_pin`). A move leaves the symbol where it is dropped.
+
 **Which side of a terminal a proposal lands on** is [08](08-connections-terminals-cables.md) §6.3's. The proposal is the
 facing end, as above. Where the terminal has no connection yet and the wire's other end asks for the other side, the
 commit turns the terminal, and the unwired terminals of its strip in its row, in the same undo step; the stub's end

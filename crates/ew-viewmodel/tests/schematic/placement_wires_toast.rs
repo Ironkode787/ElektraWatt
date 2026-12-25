@@ -8,7 +8,8 @@
 use crate::common;
 
 use common::{Tmp, done};
-use ew_viewmodel::shell::ShellModel;
+use ew_viewmodel::key;
+use ew_viewmodel::shell::{Outcome, ShellModel};
 use serde_json::json;
 
 /// The texts of the visible toasts, oldest first.
@@ -198,6 +199,58 @@ fn a_terminal_row_names_the_wires_of_its_terminals() {
         said.iter()
             .any(|(t, k)| *k == "wired" && t.contains(" terminal 1 to -101K1:14.") && !t.contains('?')),
         "{said:?}"
+    );
+    s.shutdown();
+}
+
+/// A drop that lands a pin exactly on another part's free pin joined nothing and covered the pin's number. It is set one
+/// grid step back and gets its line; where another part stands in the way, or with Alt, it stays where it was put and
+/// the toast says that the two pins are not connected. A second click there is a twin, as anywhere.
+#[test]
+fn a_pin_dropped_on_a_free_pin_steps_back_and_is_joined_or_says_it_is_not() {
+    let tmp = Tmp::new("placement-pin-on-pin");
+    let mut s = common::new_project(&tmp);
+    let pick = json!({"symbol": "ew.iec.contact-no@qet10", "letter": "K"});
+    contact(&mut s, "101-C4", true);
+    let tables = |s: &ShellModel| s.canvas().expect("a page").page().tables.clone();
+    let t = tables(&s);
+    let (rep, pin) = (&t.reps[0], |d: &str| {
+        t.cps.iter().find(|c| c.label.ends_with(d)).expect("a pin").at
+    });
+    let (pos, step) = (rep.pos, t.grid.0 / t.grid.1.max(1));
+    let below = pos.1 + pin(":14").1 - pin(":13").1;
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", pick.clone());
+    common::click_at(&mut s, (pos.0, below));
+    let now = tables(&s);
+    assert_eq!(now.connections.len(), 1, "one line");
+    let second = now.reps.iter().find(|r| r.id != rep.id).expect("placed");
+    assert!((second.pos.1 - below - step).abs() <= 1, "one step off: {:?}", second.pos);
+    assert_eq!(
+        s.dispatch("canvas.activate", &json!({})),
+        Outcome::refused(key!("reason-place-stacked"))
+    );
+    // Its lower pin, and with it the way back, is taken by the next part of the column: the drop stays.
+    done(&mut s, "ui.dismiss", json!({}));
+    contact(&mut s, "101-C8", true);
+    let t = tables(&s);
+    let first = t.reps.iter().max_by_key(|r| r.pos.0).expect("a contact").pos;
+    let long = below - pos.1;
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", pick);
+    for (y, alt, lines) in [(first.1 + 2 * long, true, 1), (first.1 + long, false, 1)] {
+        common::cursor(&mut s, (first.0, y));
+        done(&mut s, "canvas.activate", json!({ "alt": alt }));
+        let now = tables(&s);
+        assert!(now.reps.iter().any(|r| r.pos == (first.0, y)), "it stays where it was put");
+        assert_eq!(now.connections.len(), lines, "no line");
+    }
+    assert!(
+        toasts(&s)
+            .iter()
+            .any(|(t, _)| t.contains("pin 13 stands on -101K3:14 and is not connected to it")),
+        "{:?}",
+        toasts(&s)
     );
     s.shutdown();
 }
