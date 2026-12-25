@@ -560,12 +560,12 @@ fn a_numbered_pe_terminal_of_a_report_has_an_earth_wire_and_a_pen_terminal_is_sa
 }
 
 /// The tag a device of a report prints: the place before the product goes to Properties, a tag of several levels stays
-/// whole with the letters of its last level that has any.
+/// whole with the letters of its last level that has any, and the header a report repeats on each printed page is no device.
 #[test]
-fn a_device_list_keeps_the_levels_of_a_tag() {
+fn a_device_list_keeps_the_levels_of_a_tag_and_passes_over_a_repeated_header() {
     let header = "Betriebsmittel;Artikelnummer;Benennung";
     let text = format!(
-        "{header}\n-K1;P-1;Pump\n-A1-K1;P-2;Card\n=A1+S1-K2;P-3;Fan\n+S1-A2-K3;;\n-K5-2;;\nK4;;\n"
+        "{header}\n-K1;P-1;Pump\n-A1-K1;P-2;Card\n{header}\n=A1+S1-K2;P-3;Fan\n+S1-A2-K3;;\n-K5-2;;\nK4;;\n"
     );
     let batch = report("devices.csv", &text, "devices-de");
     let s = ew_api::import::session_from_batch(&batch, SessionOptions::default()).unwrap();

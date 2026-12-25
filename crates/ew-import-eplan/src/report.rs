@@ -147,6 +147,8 @@ pub struct ReportTable {
 impl ReportTable {
     /// The table of `records` (every row of a sheet with text): the header row is the 1-based `header_row`, else the one
     /// of the first 20 that holds most of the `wanted` headers (the earliest on a tie); the rows after it are the data.
+    /// A row that repeats the header, as a report prints it on each page, stands as an empty one, which no table reads,
+    /// so that the rows after it keep their numbers.
     pub fn from_records(
         records: &[Vec<String>],
         header_row: Option<u32>,
@@ -166,7 +168,11 @@ impl ReportTable {
             }
         };
         let headers: Vec<String> = records.get(at)?.iter().map(|h| h.trim().to_owned()).collect();
-        let rows = records[at + 1..].iter().map(|r| r.to_vec()).collect();
+        let repeated = |r: &[String]| r.iter().map(|c| c.trim()).eq(headers.iter().map(String::as_str));
+        let rows = records[at + 1..]
+            .iter()
+            .map(|r| if repeated(r) { Vec::new() } else { r.clone() })
+            .collect();
         Some(ReportTable { headers, rows })
     }
 }
