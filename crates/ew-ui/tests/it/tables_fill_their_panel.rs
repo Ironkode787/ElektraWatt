@@ -40,6 +40,17 @@ fn the_devices_table_fills_its_panel_at_2560() {
         grid - cells < 40.0,
         "the columns end at {cells}, the grid at {grid}"
     );
+    // A column taken out and put back stands in view again: the others make room for it.
+    for set in ["hide", "show"] {
+        dispatch(&mut h, "table.columns", json!({"kind": "devices", set: ["location"]}));
+        settle(&mut h);
+        settle(&mut h);
+        let (cells, grid) = edges(&h, "Devices table");
+        assert!(
+            (grid - 40.0..=grid).contains(&cells),
+            "{set}: the columns end at {cells}, the grid at {grid}"
+        );
+    }
     h.state_mut().shell_mut().shutdown();
 }
 

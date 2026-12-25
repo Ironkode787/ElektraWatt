@@ -69,6 +69,8 @@ pub(crate) struct TableUi {
     chooser_active: usize,
     /// The grid's width last frame (a resize re-fills the capped columns).
     pane_width: Option<f32>,
+    /// The columns on show last frame: one shown or hidden shares the room out again, as a resize does.
+    shown: Vec<usize>,
     /// The key of the column the rows were sorted by last frame: a new sort column re-sizes it and the old one, so that
     /// a header keeps its whole word beside its sort icon.
     sorted_by: Option<String>,
@@ -182,7 +184,9 @@ impl TableUi {
         let area = ui.available_rect_before_wrap();
         // A resize of the grid re-sizes the capped columns (the Pages Title, the Libraries Name) to the
         // new room, and a column's range scales with the grid: `size.table_column.max` or the grid's width.
-        let resized = self.pane_width.is_some_and(|w| (w - area.width()).abs() > 0.5);
+        let chosen = std::mem::replace(&mut self.shown, shown.clone());
+        let resized = self.pane_width.is_some_and(|w| (w - area.width()).abs() > 0.5)
+            || !(chosen.is_empty() || chosen == shown);
         // A table without a filling column shares the room its columns leave among them, so a resize
         // sizes every column again.
         let shares = !shown.iter().any(|c| capped(kind, &table.columns[*c].key));
@@ -779,6 +783,12 @@ fn fills(kind: NavKind, key: &str) -> bool {
     (kind == NavKind::Pages && key == "title") || (kind == NavKind::Unplaced && key == "part")
 }
 
+/// Whether a column of a table that shares its room gives way where the columns do not fit: the Actuator table's
+/// Function text shortens, with the whole of it in its tooltip, before a value goes out of view.
+fn gives_way(kind: NavKind, key: &str) -> bool {
+    kind == NavKind::Actuators && key == "function"
+}
+
 /// Whether a column has a cap that depends on the grid's width (the Pages Title, [`fill_cap`]; the Libraries Name,
 /// [`libraries_name_cap`]): a resize re-sizes it.
 fn capped(kind: NavKind, key: &str) -> bool {
@@ -868,11 +878,21 @@ struct Delegate<'a> {
 }
 
 impl Delegate<'_> {
-    /// The cap of the column `key`: the Libraries Name ([`libraries_name_cap`]), the Pages Title ([`fill_cap`]),
-    /// `None` for any other column.
+    /// The cap of the column `key`: the Libraries Name ([`libraries_name_cap`]), the Pages Title ([`fill_cap`]), a column
+    /// that gives way ([`gives_way`]) where the columns do not fit, `None` for any other column.
     fn cap(&mut self, ui: &Ui, key: &str) -> Option<f32> {
         if self.kind == NavKind::Libraries && key == "name" {
             return Some(libraries_name_cap(&self.tokens, self.area.width()));
+        }
+        if gives_way(self.kind, key) {
+            let (room, least) = (self.area.width(), self.tokens.size_table_column_min);
+            let at = self
+                .shown
+                .iter()
+                .position(|c| self.table.columns[*c].key == key)?;
+            let fitted = self.others(ui);
+            let lack = fitted.iter().sum::<f32>() - room;
+            return (lack > 0.0).then(|| (fitted[at] - lack).max(least));
         }
         if !fills(self.kind, key) {
             return None;
@@ -1101,6 +1121,8 @@ impl TableDelegate for Delegate<'_> {
                 content.bottom(),
             ),
         );
+        let cut =
+            crate::components::text_width(ui, &column.label, small_strong(&t)) > text_rect.width() + 0.5;
         let width = crate::components::paint_text(ui, text_rect, &column.label, small_strong(&t), colour);
         let mut x = content.left() + width + t.space_2;
         for (id, colour) in icons {
@@ -1128,6 +1150,8 @@ impl TableDelegate for Delegate<'_> {
             response.tip(strings::text(key!("table-derived")))
         } else if ordered {
             response.tip(strings::text(key!("table-air-order")))
+        } else if cut {
+            response.tip(column.label.as_str())
         } else {
             response
         };

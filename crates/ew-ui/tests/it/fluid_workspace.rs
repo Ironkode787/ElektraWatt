@@ -163,29 +163,24 @@ fn the_fluid_workspace_lists_valves_lines_and_tubes_and_edits_a_length() {
     h.state_mut().shell_mut().shutdown();
 }
 
-/// The Actuator table's opening columns show whole at 1920 × 1080 in the Fluid workspace with the docks at their
-/// default widths (doc 11 §5.7), in English and in Dutch, each opened in that language: each column as wide as its
-/// content, every heading of the set stands inside the grid, so no sideways scroll is needed.
-#[test]
-fn the_actuator_tables_opening_columns_show_whole_at_1920_in_english_and_dutch() {
+/// The opening columns of `kind`'s table show whole in the Fluid workspace with the docks at their default widths, in
+/// English and in Dutch, each opened in that language: every column of the set stands inside the grid, so no sideways
+/// scroll is needed and no value is out of view.
+fn opening_columns_show_whole(kind: NavKind, width: f32, height: f32) {
     let mut cut = Vec::new();
     let mut headings = Vec::new();
     for language in ["en", "nl"] {
         let tmp = Tmp::new();
         let mut h = on_sample(&tmp, "201");
+        h.set_size(egui::vec2(width, height));
         dispatch(&mut h, "view.language", json!({ "value": language }));
         dispatch(&mut h, "fluid.workspace", json!({}));
-        dispatch(&mut h, "navigator.show", json!({"kind": "actuators", "on": true}));
+        dispatch(&mut h, "navigator.show", json!({"kind": kind.word(), "on": true}));
         settle(&mut h);
         settle(&mut h);
-        let opening =
-            ew_viewmodel::navigators::table::opening_columns(NavKind::Actuators).expect("an opening set");
+        let opening = ew_viewmodel::navigators::table::opening_columns(kind).expect("an opening set");
         let labels: Vec<String> = {
-            let nav = h
-                .state()
-                .shell()
-                .nav(NavKind::Actuators)
-                .expect("the Actuator table");
+            let nav = h.state().shell().nav(kind).expect("the table");
             let t = nav.table().expect("its columns");
             t.columns
                 .iter()
@@ -205,6 +200,13 @@ fn the_actuator_tables_opening_columns_show_whole_at_1920_in_english_and_dutch()
             .filter(|n| grid.contains_rect(n.rect()))
             .filter_map(|n| n.accesskit_node().label())
             .collect();
+        // They fill it too: the room left is at most a scroll bar's and a gap's.
+        let end = h
+            .get_all_by_role(egui::accesskit::Role::Cell)
+            .map(|n| n.rect())
+            .filter(|r| grid.contains_rect(*r))
+            .fold(f32::MIN, |end, r| end.max(r.right()));
+        assert!(grid.right() - end < 40.0, "{kind:?} at {width}: {end} of {}", grid.right());
         for label in &labels {
             let shown = whole.iter().any(|w| {
                 w.strip_prefix(label.as_str())
@@ -219,7 +221,18 @@ fn the_actuator_tables_opening_columns_show_whole_at_1920_in_english_and_dutch()
         h.state_mut().shell_mut().shutdown();
     }
     assert_ne!(headings[0], headings[1], "the table's headings in Dutch");
-    assert!(cut.is_empty(), "past the grid's edge at 1920: {cut:#?}");
+    assert!(cut.is_empty(), "past the grid's edge at {width}: {cut:#?}");
+}
+
+/// Doc 11 §5.7 and §7: the tables of the Fluid workspace open with all their values in view at both sizes the window is
+/// designed for. Where the Actuator table is too narrow for its names, its Function text gives way, not Air/min.
+#[test]
+fn the_tables_of_the_fluid_workspace_open_with_every_value_in_view() {
+    for (width, height) in [(1920.0, 1080.0), (2560.0, 1440.0)] {
+        for kind in [NavKind::Actuators, NavKind::Tubes, NavKind::Air, NavKind::Media] {
+            opening_columns_show_whole(kind, width, height);
+        }
+    }
 }
 
 /// A net whose medium is defined at its other end: the line's context menu checks that medium, and Medium: of another

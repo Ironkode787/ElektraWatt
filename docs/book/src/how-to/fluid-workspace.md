@@ -278,7 +278,7 @@ medium that reaches its ports, so give the air supply its medium first (see [The
    its **Cylinder** group gives its sizes; a part without them reads **— Edit part…**, which opens Parts at the size it
    lacks.
 2. Type the **Cycles/min** and the **Load N** it moves, or type them in the cylinder's Properties, group **Duty**,
-   with its **Speed**. **Air/min** (under **Columns**, and in step 3's list) follows; a load above 70 % of the force stands in the warning colour, and a valve
+   with its **Speed**. **Air/min** follows; a load above 70 % of the force stands in the warning colour, and a valve
    whose nominal flow is below what the speed needs has an information icon in the column **Valve flow** (under
    **Columns**).
 3. Choose **Fluid ▸ Lists ▸ Air consumption and force** (or the arrow of **Actuators** on the Fluid tab): per supply its

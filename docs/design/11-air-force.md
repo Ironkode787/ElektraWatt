@@ -145,11 +145,11 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
   the information icon; a cell after "≈" keeps the sign. A not-sized actuator's Force adv. cell reads "— Edit part…"
   as a link that opens Parts at the part's first missing size ("— Choose part…" for an actuator without a part); its
   other derived cells read "—", their tooltip says why. The table opens with Tag, Function text, Part, Valve,
-  Retracted, Retracted input, Extended, Extended input, Cycles/min, Load N, Force adv. N and Load share;
-  Air/min Nl/min, which the Air consumption tab has, Outputs, the two Connected through (each input itself reads its address alone), Intermediate, Sensor part (it
+  Retracted, Retracted input, Extended, Extended input, Cycles/min, Load N, Force adv. N, Load share and Air/min
+  Nl/min; Outputs, the two Connected through (each input itself reads its address alone), Intermediate, Sensor part (it
   reads in Properties and in Parts), Speed mm/s, Pressure bar, Force retr. N, Air/cycle Nl, Flow needed Nl/min, Valve flow l/min and Page stand in its Columns menu, off (the speed and the
   valve flow are read where EW-FL-020 says them, in Messages and the Duty group). Each of its columns opens as wide as
-  its content, a number column its heading and its numbers, a text column what its texts need, so that the opening
+  its content, a number column its heading and its numbers, a text column what its texts need but the Function text gives way where they do not fit, so that the opening
   set shows whole without a sideways scroll at 1920 × 1080 beside the Fluid panel with the docks at their default
   widths, in English and in Dutch; for that the Dutch sensor inputs read "Ingang in" and "Ingang uit" (the cylinder's
   "in" and "uit" of the shop floor) and Air/min "Lucht Nl/min".

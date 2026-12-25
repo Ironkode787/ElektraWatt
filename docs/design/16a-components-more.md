@@ -110,7 +110,10 @@ width (`size.table_column`; `size.table_column_min` for a short column, and for 
 whose opening set shows whole at 1920 × 1080 only so: a number column takes its heading and its numbers, a
 text column what its texts need, [11](11-air-force.md) §5.7); a table with a filling column (the Pages Title, the Unplaced devices' Part, the Libraries Name) gives that
 column the room the others leave, and every other table shares that room evenly among its columns, less a scroll bar's
-room. A resize of the grid sizes the columns again (a width dragged by hand gives way to it).
+room. **A text gives way before a value goes out of view:** where the columns do not fit, the filling column, or the
+Actuator table's Function text, shortens, its whole text in the tooltip; no value column is off when a table opens for
+want of room. A resize of the grid, and a column shown or hidden, sizes the columns again (a width dragged by hand
+gives way to it).
 
 | State | Drawing |
 |---|---|
