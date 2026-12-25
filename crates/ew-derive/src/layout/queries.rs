@@ -1418,8 +1418,8 @@ impl DuctSeg {
 
 /// Computes the butt-jointed outline rectangles, the total cut length and the pieces ([`CarrierGeom::pieces`]) of a
 /// valid duct `c` among all valid ducts on `c.surface`. Vertical segments are continuous across 4-way through-crossings
-/// and extend across corners to the outer edge of meeting horizontal ducts (even when drawn to the near wall rather than
-/// the centreline). Horizontal segments retract flush against vertical ducts' side walls and split across 4-way
+/// and extend across corners to the outer edge of meeting horizontal ducts (even when drawn to the near wall rather
+/// than the centreline). Horizontal segments retract flush against vertical ducts' side walls and split across 4-way
 /// through-crossings; a vertical branch ending on a continuous horizontal duct stops flush against that horizontal
 /// duct's wall.
 fn duct_butt_geometry(q: &Q, c: &Carrier) -> (Vec<Rect>, i128, Vec<[Pt2; 2]>) {

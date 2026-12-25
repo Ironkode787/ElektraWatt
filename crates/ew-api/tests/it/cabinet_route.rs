@@ -129,8 +129,8 @@ fn a_wire_within_the_door_is_a_length_and_no_line_on_the_plate() {
 }
 
 /// Route's card marks a page with what runs on the surface that page shows: the door's 904 with the wires between two
-/// devices of the door, the bottom's 905 with none, and the plate's 902 alone with the ducts' fill. The card holds every
-/// wire of the cabinet on each.
+/// devices of the door, the bottom's 905 with none, and the plate's 902 alone with the ducts' fill. The card holds
+/// every wire of the cabinet on each.
 #[test]
 fn routes_card_marks_a_page_with_the_ways_of_its_surface_alone() {
     let mut s = common::sample_without_ways();

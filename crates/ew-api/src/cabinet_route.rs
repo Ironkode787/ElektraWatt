@@ -34,7 +34,8 @@ pub struct CardDuct {
     pub limit: u8,
     /// Whether the fullest piece is over the limit.
     pub over: bool,
-    /// Where its chip stands on the page: the middle of its fullest piece (page nm); `None` on a page of another surface.
+    /// Where its chip stands on the page: the middle of its fullest piece (page nm); `None` on a page of another
+    /// surface.
     pub chip: Option<(i64, i64)>,
     /// How many wires run along it.
     pub wires: usize,
