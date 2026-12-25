@@ -64,6 +64,7 @@ use blocks::blocks_table;
 pub(super) use blocks::{block_name, unprinted_kind};
 use bus::bus_table;
 use cables::cables_table;
+pub use columns::air_opening_columns;
 use columns::columns_of;
 use connections::connections_table;
 use devices::devices_table;

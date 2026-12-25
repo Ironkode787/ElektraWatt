@@ -41,6 +41,16 @@ fn sample_without_medium(tmp: &Tmp) -> ShellModel {
     s
 }
 
+/// Air consumption and force opens on its page's columns, Load N among them, but Cylinder (doc 11 §5.7).
+#[test]
+fn the_tab_opens_on_its_pages_columns() {
+    let on = ew_viewmodel::navigators::table::opening_columns(NavKind::Air).expect("an opening set");
+    assert!(on.iter().any(|k| k == "load"), "{on:?}");
+    for off in ["cylinder", "function", "cylinder_nl", "tubes_nl"] {
+        assert!(!on.iter().any(|k| k == off), "{off}: {on:?}");
+    }
+}
+
 /// The labels of the Air consumption's rows on show, in display order.
 fn shown(s: &ShellModel) -> Vec<String> {
     let n = s.nav(NavKind::Air).expect("the Air consumption tab");

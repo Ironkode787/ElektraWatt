@@ -239,18 +239,17 @@ pub struct Chooser {
 ///   Colour and Page in the chooser).
 /// - Fluid, the same rows beside the page: what a tube is cut and fitted by, its ends, tube part, size, colour and
 ///   length; the dock widens the column to show them.
-/// - Air consumption and force: what a person reads of each consumer (doc 11 §5.7): its part, pressure, forces, cycles,
-///   air and the nominal flow with the note (Function, Cylinder, Cylinder Nl and Tubes Nl in the chooser).
+/// - Air consumption and force: its page's columns but one ([`ew_api::output::air_opening_columns`]).
 /// - Media: all but the Kind (doc 11 §7), which most projects have one of.
 /// - Actuators: the valve and the sensors with their inputs, then the cycles and the load typed and the figures a person
 ///   decides on: the advancing force (where Edit part… stands), the load share and the air per minute (Outputs,
 ///   Intermediate, Sensor part, Speed, Pressure, Force retracting, Air per cycle, Flow needed, Valve flow and Page in
 ///   the chooser; Sensor part reads in Properties and in Parts too), so that it shows whole at 1920 × 1080 beside the
 ///   Fluid panel, each column as wide as its content but the function text, which gives way.
-pub fn opening_columns(kind: NavKind) -> Option<&'static [&'static str]> {
-    match kind {
-        NavKind::Pages => Some(&["title", "changed_in"]),
-        NavKind::Connections => Some(&[
+pub fn opening_columns(kind: NavKind) -> Option<Vec<String>> {
+    let keys: &[&str] = match kind {
+        NavKind::Pages => &["title", "changed_in"],
+        NavKind::Connections => &[
             "from",
             "from_cp",
             "to",
@@ -260,9 +259,9 @@ pub fn opening_columns(kind: NavKind) -> Option<&'static [&'static str]> {
             "length",
             "from_end",
             "to_end",
-        ]),
-        NavKind::Fluid => Some(&["from", "to", "part", "size", "colour", "length"]),
-        NavKind::Tubes => Some(&[
+        ],
+        NavKind::Fluid => &["from", "to", "part", "size", "colour", "length"],
+        NavKind::Tubes => &[
             "from",
             "to",
             "medium",
@@ -273,19 +272,9 @@ pub fn opening_columns(kind: NavKind) -> Option<&'static [&'static str]> {
             "fitting_a",
             "fitting_b",
             "location",
-        ]),
-        NavKind::Air => Some(&[
-            "part",
-            "pressure",
-            "force_adv",
-            "force_retr",
-            "cycles",
-            "air_cycle",
-            "air_min",
-            "nominal_flow",
-            "note",
-        ]),
-        NavKind::Media => Some(&[
+        ],
+        NavKind::Air => return Some(ew_api::output::air_opening_columns()),
+        NavKind::Media => &[
             "sources",
             "p_nom",
             "quality",
@@ -293,8 +282,8 @@ pub fn opening_columns(kind: NavKind) -> Option<&'static [&'static str]> {
             "consumer_count",
             "default_tube",
             "consumption",
-        ]),
-        NavKind::Actuators => Some(&[
+        ],
+        NavKind::Actuators => &[
             "function",
             "part",
             "valve",
@@ -307,16 +296,17 @@ pub fn opening_columns(kind: NavKind) -> Option<&'static [&'static str]> {
             "force_adv",
             "load_share",
             "air_min",
-        ]),
-        _ => None,
-    }
+        ],
+        _ => return None,
+    };
+    Some(keys.iter().map(|k| (*k).to_owned()).collect())
 }
 
 impl TableMode {
     /// The table of `kind` as it opens: its [`opening_columns`] on show, else every column.
     pub(crate) fn opening(kind: NavKind) -> TableMode {
         TableMode {
-            columns: opening_columns(kind).map(|keys| keys.iter().map(|k| (*k).to_owned()).collect()),
+            columns: opening_columns(kind),
             ..TableMode::default()
         }
     }

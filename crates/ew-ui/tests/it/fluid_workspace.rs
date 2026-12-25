@@ -184,7 +184,7 @@ fn opening_columns_show_whole(kind: NavKind, width: f32, height: f32) {
             let t = nav.table().expect("its columns");
             t.columns
                 .iter()
-                .filter(|c| c.key_column || opening.contains(&c.key.as_str()))
+                .filter(|c| c.key_column || opening.contains(&c.key))
                 .map(|c| c.label.clone())
                 .collect()
         };

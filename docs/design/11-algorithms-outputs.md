@@ -683,7 +683,7 @@ allowance in Nl/min), one row per other supply that counts air its units pass ("
 40.1 Nl/min · 3 %"). Then the group No medium (its header a heading row as well), with any supply the row All
 supplies (the last row of the table), and the **notes**, rows after the last group that print on the last page and
 in the CSV and XLSX. **The page prints twelve columns**: Consumer, Part, Cylinder, Pressure bar, Force adv. N, Force retr. N, Load N, Cycles/min, Air/cycle Nl, Air/min
-Nl/min, Nom. l/min and Note, the tab's own; Function text, Cylinder Nl and Tubes Nl are offered in List
+Nl/min, Nom. l/min and Note, the tab's own and Cylinder; Function text, Cylinder Nl and Tubes Nl are offered in List
 columns…: the house table has no room for fifteen. A number column is as wide as
 its heading at the full size in the wider of English and Dutch, and the texts share the rest, so the headings print
 at one size; the CSV and XLSX carry all fifteen. The notes:
