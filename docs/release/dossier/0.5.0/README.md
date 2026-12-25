@@ -23,9 +23,10 @@ The items on file for 0.1.0 stand ([its dossier](../0.1.0/README.md) §1).
 
 | Candidate | Cut from | Checklist | State |
 |---|---|---|---|
-| `v0.5.0-rc.1` | `release/0.5`, the commit the tag names | [`checklist-rc.1.md`](checklist-rc.1.md) | Not cut yet |
+| `v0.5.0-rc.1` | `release/0.5`, the commit the tag names | [`checklist-rc.1.md`](checklist-rc.1.md) | Cut on 2026-12-25; the result of its release build is open |
 
-What was run before the cut is filled in here at the cut.
+Before the cut the whole check with the deep run passed on the PC and the whole check on the build machine, and the
+release compile passed on both; the checklist has the numbers, a red deep run before them, and what was not run.
 
 ## 3. What the candidate leaves open
 
@@ -34,8 +35,11 @@ The release notes' section 7 lists what is known not to work yet. The rows that 
 
 Two places wait for 0.5.0 to be out, as they did for 0.4.5: the front page (`README.md`: the download links, the file
 names, the release notes' link and the row Released) and the latest dossier named in
-[the release procedure](../../README.md) §6. `SECURITY.md` still names 0.4.x as the supported line; item RC-04 of the
-checklist asks for its row of 0.5.x.
+[the release procedure](../../README.md) §6. `SECURITY.md` names 0.5.x as the supported line already.
+
+Of the checklist, a review of the threat model (RC-01), SQLite's own list (RC-03) and the manual tests (RC-05) are not
+done. Of the milestone's acceptance test, one criterion of the intake is to be run again and the comparison of the air
+per double stroke is not made.
 
 ## 4. The go
 
