@@ -9,11 +9,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use ew_dl::{Destination, DisplayList, FontKey, Item};
+use ew_dl::{FontKey, Item};
 use ew_export::{Parallelism, SvgFace, svg};
 use ew_text::{Family, TextStyle, Weight, bundled};
 use ew_units::{Nm, Pt2};
-use uuid::Uuid;
 
 use crate::font_subset::{glyph_bytes, glyph_of, outline_commands};
 use crate::svg::{faces, options};
@@ -35,16 +34,7 @@ fn text(s: &str, style: &TextStyle, y: i64) -> Item {
 }
 
 fn page(n: u128, items: Vec<Item>) -> ew_export::PdfPage {
-    ew_export::PdfPage {
-        destination: Destination::Page(Uuid::from_u128(n)),
-        label: n.to_string(),
-        title: n.to_string(),
-        section: None,
-        width: Nm::from_mm(297),
-        height: Nm::from_mm(210),
-        content: DisplayList { items },
-        placement: None,
-    }
+    crate::pdf::page(n, &n.to_string(), None, items)
 }
 
 /// Base64 (RFC 4648, padded) back to bytes.

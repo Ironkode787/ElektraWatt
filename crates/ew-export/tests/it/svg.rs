@@ -7,13 +7,14 @@
 
 // The JPEG fixtures of the renderer's tests: built from fixed coefficients, the same bytes on every platform.
 use crate::jpeg;
+use crate::pdf::{self, mm, rep, run, text};
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use ew_dl::{Brush, Color, Destination, DisplayList, FontKey, Item, Link, Path, Pen, Stroke, Transform};
+use ew_dl::{Brush, Color, Destination, FontKey, Item, Link, Path, Pen, Stroke, Transform};
 use ew_export::{Parallelism, SvgError, SvgFace, SvgOptions, SvgOutput, par_map, svg, svg_file_name, svg_id};
-use ew_text::{builtin, bundled};
+use ew_text::bundled;
 use ew_units::{Nm, Orient2, Pt2, Rect};
 use uuid::Uuid;
 
@@ -42,36 +43,8 @@ pub(crate) fn options() -> SvgOptions {
     }
 }
 
-fn mm(x: i64, y: i64) -> Pt2 {
-    Pt2::new(Nm::from_mm(x), Nm::from_mm(y))
-}
-
-fn run(s: &str, at: Pt2) -> ew_dl::ShapedRun {
-    let style = builtin().resolve("text.normal").unwrap();
-    let mut run = (*bundled().shape(s, &style, None).run).clone();
-    run.origin = at;
-    run
-}
-
-fn text(s: &str, at: Pt2) -> Item {
-    Item::glyphs(Arc::new(run(s, at)))
-}
-
 fn page(n: u128, label: &str, items: Vec<Item>) -> ew_export::PdfPage {
-    ew_export::PdfPage {
-        destination: Destination::Page(Uuid::from_u128(n)),
-        label: label.to_owned(),
-        title: format!("{label} Page {label}"),
-        section: None,
-        width: Nm::from_mm(297),
-        height: Nm::from_mm(210),
-        content: DisplayList { items },
-        placement: None,
-    }
-}
-
-fn rep(n: u128) -> Destination {
-    Destination::Representation(Uuid::from_u128(n))
+    pdf::page(n, label, None, items)
 }
 
 fn line(y: i64, stroke: Stroke) -> Item {
@@ -405,17 +378,6 @@ fn monochrome_turns_strokes_black_and_fills_grey() {
     assert!(!doc.contains("#ff0000"));
 }
 
-fn image_item(sha: u8, format: ew_dl::ImageFormat, bytes: &[u8]) -> Item {
-    Item::image(
-        Arc::new(ew_dl::ImageData {
-            sha256: [sha; 32],
-            format,
-            bytes: Arc::from(bytes),
-        }),
-        Rect::from_points(mm(10, 20), mm(50, 30)),
-    )
-}
-
 /// PNG and JPEG images are written as `<image>` elements with their bytes embedded in base64,
 /// stretched over their rectangle; an image without bytes, an SVG image (which reaches the writer as paths), bytes
 /// whose magic number is not their format's and bytes that carry the magic number but do not decode (the PDF writer's
@@ -432,6 +394,7 @@ fn png_and_jpeg_images_are_embedded() {
     );
     let jpeg = jpeg::baseline(jpeg::Layout::Ycbcr420, 16, 16);
     let cut = &jpeg[..jpeg.len() - 12];
+    let image_item = |sha, format, bytes: &[u8]| pdf::image(sha, format, bytes, mm(10, 20), mm(50, 30));
     let (doc, report) = one(
         vec![
             image_item(1, ew_dl::ImageFormat::Png, &png),

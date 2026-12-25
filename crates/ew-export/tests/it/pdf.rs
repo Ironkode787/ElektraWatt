@@ -25,7 +25,7 @@ use ew_units::{Nm, Pt2, Rect};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-fn fonts() -> BTreeMap<FontKey, FontBytes> {
+pub(crate) fn fonts() -> BTreeMap<FontKey, FontBytes> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
     let mut map = BTreeMap::new();
     for name in ["NotoSans-Regular.ttf", "NotoSans-Bold.ttf"] {
@@ -46,18 +46,22 @@ fn fonts() -> BTreeMap<FontKey, FontBytes> {
     map
 }
 
-fn mm(x: i64, y: i64) -> Pt2 {
+pub(crate) fn mm(x: i64, y: i64) -> Pt2 {
     Pt2::new(Nm::from_mm(x), Nm::from_mm(y))
 }
 
-fn text(s: &str, at: Pt2) -> Item {
+pub(crate) fn run(s: &str, at: Pt2) -> ew_dl::ShapedRun {
     let style = builtin().resolve("text.normal").unwrap();
     let mut run = (*bundled().shape(s, &style, None).run).clone();
     run.origin = at;
-    Item::glyphs(Arc::new(run))
+    run
 }
 
-fn page(n: u128, label: &str, section: Option<&str>, items: Vec<Item>) -> PdfPage {
+pub(crate) fn text(s: &str, at: Pt2) -> Item {
+    Item::glyphs(Arc::new(run(s, at)))
+}
+
+pub(crate) fn page(n: u128, label: &str, section: Option<&str>, items: Vec<Item>) -> PdfPage {
     PdfPage {
         destination: Destination::Page(Uuid::from_u128(n)),
         label: label.to_owned(),
@@ -70,7 +74,7 @@ fn page(n: u128, label: &str, section: Option<&str>, items: Vec<Item>) -> PdfPag
     }
 }
 
-fn rep(n: u128) -> Destination {
+pub(crate) fn rep(n: u128) -> Destination {
     Destination::Representation(Uuid::from_u128(n))
 }
 
@@ -125,7 +129,7 @@ fn pages() -> Vec<PdfPage> {
     ]
 }
 
-fn options() -> PdfOptions {
+pub(crate) fn options() -> PdfOptions {
     PdfOptions {
         title: Some("Test project".into()),
         description: Some("drawing <drawing id>, revision V2.0".into()),
@@ -143,7 +147,7 @@ fn count(hay: &[u8], needle: &str) -> usize {
         .count()
 }
 
-fn contains(hay: &[u8], needle: &str) -> bool {
+pub(crate) fn contains(hay: &[u8], needle: &str) -> bool {
     count(hay, needle) > 0
 }
 
@@ -436,7 +440,7 @@ fn png_of(w: u32, h: u32, rgba: [u8; 4]) -> Vec<u8> {
     )
 }
 
-fn image(sha: u8, format: ew_dl::ImageFormat, bytes: &[u8], from: Pt2, to: Pt2) -> Item {
+pub(crate) fn image(sha: u8, format: ew_dl::ImageFormat, bytes: &[u8], from: Pt2, to: Pt2) -> Item {
     Item::image(
         Arc::new(ew_dl::ImageData {
             sha256: [sha; 32],

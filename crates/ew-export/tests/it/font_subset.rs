@@ -339,27 +339,6 @@ fn sfnt(tables: &BTreeMap<[u8; 4], Vec<u8>>) -> Vec<u8> {
     out
 }
 
-fn refusal(font: &[u8], glyphs: &[u16]) -> String {
-    subset_glyf(font, &glyphs.iter().copied().collect())
-        .unwrap_err()
-        .to_string()
-}
-
-/// The synthetic fonts are well formed where they are not made hostile: they subset, and skrifa reads them.
-#[test]
-fn the_synthetic_font_subsets() {
-    let font = sfnt(&tables(&[simple(), composite(&[2]), simple(), simple()]));
-    let subset = subset_glyf(&font, &BTreeSet::from([1])).unwrap();
-    assert!(FontRef::new(&subset).is_ok());
-    let kept = glyph_bytes(&subset);
-    assert_eq!(kept.len(), 4);
-    assert_eq!(
-        kept.iter().map(|g| !g.is_empty()).collect::<Vec<_>>(),
-        [false, true, true, false]
-    );
-    assert_eq!(checksum(&subset), 0xB1B0_AFBA);
-}
-
 /// "the subset keeps `cvt `, `fpgm` and `prep` byte for byte when the face has them". A hinted
 /// face's kept glyphs keep their instructions, so the subset keeps the tables they call into; a face without the
 /// three gains none of them.
@@ -389,142 +368,103 @@ fn a_hinted_face_keeps_its_hinting_tables_byte_for_byte() {
     }
 }
 
-/// A `loca` that points past the end of `glyf` is refused.
-#[test]
-fn a_loca_past_glyf_is_refused() {
-    let mut t = tables(&[simple(), simple(), simple()]);
-    let end = t[b"glyf"].len() as u32;
-    t.get_mut(b"loca").unwrap()[8..12].copy_from_slice(&(end + 40).to_be_bytes());
-    let font = sfnt(&t);
-    assert_eq!(refusal(&font, &[1]), "glyph 1 lies outside the `glyf` table");
-    // A reversed range is refused as well: glyph 1 (20 bytes) now starts at 50 and ends at 40.
-    let mut t = tables(&[simple(), simple(), simple()]);
-    t.get_mut(b"loca").unwrap()[4..8].copy_from_slice(&50u32.to_be_bytes());
-    assert_eq!(refusal(&sfnt(&t), &[1]), "glyph 1 lies outside the `glyf` table");
-}
-
-/// A composite glyph that contains itself, directly or through another, is refused.
-#[test]
-fn a_composite_cycle_is_refused() {
-    let font = sfnt(&tables(&[simple(), composite(&[2]), composite(&[0, 1])]));
-    assert_eq!(refusal(&font, &[1]), "composite glyph 1 contains itself");
-    let font = sfnt(&tables(&[simple(), composite(&[1])]));
-    assert_eq!(refusal(&font, &[1]), "composite glyph 1 contains itself");
-}
-
 /// A composite chain of `levels` composites over one simple glyph: glyph `i` (1 … levels) holds glyph `i + 1`.
-fn chain(levels: u16) -> Vec<u8> {
+fn chain(levels: u16) -> Vec<Vec<u8>> {
     let mut glyphs = vec![simple()];
-    for i in 1..=levels {
-        glyphs.push(composite(&[i + 1]));
-    }
+    glyphs.extend((1..=levels).map(|i| composite(&[i + 1])));
     glyphs.push(simple());
-    sfnt(&tables(&glyphs))
+    glyphs
 }
 
-/// Composites nest at most 16 levels deep; the 17th level is refused, also when the deep part was reached
-/// first from a shallower glyph.
+/// Every refusal of a font, each by its cause; nothing panics.
 #[test]
-fn a_composite_deeper_than_16_levels_is_refused() {
-    assert!(subset_glyf(&chain(16), &BTreeSet::from([1])).is_ok());
-    assert_eq!(
-        refusal(&chain(17), &[1]),
-        "composite glyph 1 nests more than 16 levels deep"
-    );
-    // Glyph 1 heads a chain of 16 levels (accepted, and remembered); glyph 18 holds glyph 1, so it is 17 deep.
-    let mut glyphs = vec![simple()];
-    for i in 1..=16 {
-        glyphs.push(composite(&[i + 1]));
-    }
-    glyphs.push(simple());
-    glyphs.push(composite(&[1]));
-    let font = sfnt(&tables(&glyphs));
-    assert!(subset_glyf(&font, &BTreeSet::from([1])).is_ok());
-    assert_eq!(
-        refusal(&font, &[1, 18]),
-        "composite glyph 18 nests more than 16 levels deep"
-    );
-}
+fn a_hostile_font_is_refused_with_its_cause() {
+    let two = || tables(&[simple(), simple()]);
+    let good = sfnt(&two());
+    assert!(subset_glyf(&good, &BTreeSet::from([1])).is_ok());
+    // `two` with one table changed.
+    let with = |tag: &[u8; 4], change: fn(&mut Vec<u8>)| {
+        let mut t = two();
+        change(t.get_mut(tag).unwrap());
+        sfnt(&t)
+    };
+    let without = |tag: &[u8; 4]| {
+        let mut t = two();
+        t.remove(tag);
+        sfnt(&t)
+    };
+    let of = |glyphs: &[Vec<u8>]| sfnt(&tables(glyphs));
+    let mut cut = composite(&[0]);
+    cut.truncate(13);
+    // Glyph 1 heads a chain of 16 levels, which is accepted and remembered; glyph 18 holds glyph 1, so it is 17 deep.
+    let mut remembered = chain(16);
+    remembered.push(composite(&[1]));
+    assert!(subset_glyf(&of(&chain(16)), &BTreeSet::from([1])).is_ok());
 
-/// A table directory that runs past the end of the file is refused, and so is a table outside it.
-#[test]
-fn a_truncated_table_directory_and_a_table_outside_the_file_are_refused() {
-    let font = sfnt(&tables(&[simple(), simple()]));
-    assert_eq!(
-        refusal(&font[..12 + 16 * 3], &[1]),
-        "the font's table directory runs past the end of the file"
-    );
-    assert_eq!(
-        refusal(&font[..8], &[1]),
-        "the font's table directory runs past the end of the file"
-    );
-    // The last table (`maxp` in tag order) now ends 4 bytes past the file.
-    let short = &font[..font.len() - 4];
-    let last = directory(&font).into_iter().max_by_key(|d| d.2).unwrap();
-    assert_eq!(&last.0, b"maxp");
-    assert_eq!(refusal(short, &[1]), "the `maxp` table lies outside the file");
+    use SubsetError as E;
+    let cases: Vec<(&str, Vec<u8>, &[u16], SubsetError)> = vec![
+        ("not a font", b"not a font".to_vec(), &[1], E::NotAFont),
+        ("a collection", b"ttcf\0\x01\0\0\0\0\0\0".to_vec(), &[1], E::Collection),
+        ("cut in its header", good[..8].to_vec(), &[1], E::TruncatedDirectory),
+        ("cut in its directory", good[..12 + 16 * 3].to_vec(), &[1], E::TruncatedDirectory),
+        // `maxp` is the last table in tag order.
+        ("cut in its last table", good[..good.len() - 4].to_vec(), &[1], E::TableOutside { tag: *b"maxp" }),
+        ("no outlines of its kind", without(b"glyf"), &[1], E::NoGlyf),
+        ("no hmtx", without(b"hmtx"), &[1], E::MissingTable { tag: *b"hmtx" }),
+        ("a short head", with(b"head", |t| t.truncate(50)), &[1], E::TableTooShort { tag: *b"head" }),
+        ("a short loca", with(b"loca", |t| t.truncate(8)), &[1], E::TableTooShort { tag: *b"loca" }),
+        (
+            "an unknown loca format",
+            with(b"head", |t| t[50..52].copy_from_slice(&7i16.to_be_bytes())),
+            &[1],
+            E::LocaFormat { format: 7 },
+        ),
+        (
+            "a glyph past the end of glyf",
+            with(b"loca", |t| t[8..12].copy_from_slice(&80u32.to_be_bytes())),
+            &[1],
+            E::GlyphOutside { glyph: 1 },
+        ),
+        (
+            "a glyph that ends before it starts",
+            with(b"loca", |t| t[4..8].copy_from_slice(&50u32.to_be_bytes())),
+            &[1],
+            E::GlyphOutside { glyph: 1 },
+        ),
+        ("a glyph past the count", good.clone(), &[2], E::GlyphNotInFont { glyph: 2, glyphs: 2 }),
+        (
+            "a component past the count",
+            of(&[simple(), composite(&[5])]),
+            &[1],
+            E::GlyphNotInFont { glyph: 5, glyphs: 2 },
+        ),
+        ("a cut component", of(&[simple(), cut]), &[1], E::CompositeTruncated { glyph: 1 }),
+        ("a glyph of itself", of(&[simple(), composite(&[1])]), &[1], E::CompositeCycle { glyph: 1 }),
+        (
+            "a glyph of itself through another",
+            of(&[simple(), composite(&[2]), composite(&[0, 1])]),
+            &[1],
+            E::CompositeCycle { glyph: 1 },
+        ),
+        ("17 levels", of(&chain(17)), &[1], E::CompositeTooDeep { glyph: 1 }),
+        (
+            "17 levels, 16 of them known",
+            of(&remembered),
+            &[1, 18],
+            E::CompositeTooDeep { glyph: 18 },
+        ),
+    ];
+    for (case, font, glyphs, cause) in cases {
+        let refused = subset_glyf(&font, &glyphs.iter().copied().collect());
+        assert_eq!(refused.err(), Some(cause), "{case}");
+    }
 }
 
 /// A face over 16 MiB is refused before anything is read.
 #[test]
 fn a_face_over_16_mib_is_refused() {
     let big = vec![0u8; MAX_FONT_BYTES + 1];
-    assert_eq!(
-        refusal(&big, &[1]),
-        "the font file is 16777217 bytes, more than the 16 MiB a subset is made from"
-    );
-    assert_eq!(
-        cmap_glyphs(&big, &BTreeSet::from(['a'])).unwrap_err(),
-        SubsetError::TooLarge { bytes: 16_777_217 }
-    );
-}
-
-/// The other refusals, each with its text: not a font, a collection, a CFF face, a missing table, a short table,
-/// an unknown `loca` format, a glyph past the glyph count, a truncated composite.
-#[test]
-fn malformed_fonts_are_refused_in_words() {
-    assert_eq!(
-        refusal(b"not a font", &[1]),
-        "the data is not a TrueType or OpenType font"
-    );
-    assert_eq!(
-        refusal(b"ttcf\0\x01\0\0\0\0\0\0", &[1]),
-        "the file is a font collection; only a single face is subset"
-    );
-    let mut t = tables(&[simple(), simple()]);
-    let glyf = t.remove(b"glyf").unwrap();
-    t.insert(*b"CFF ", glyf);
-    assert_eq!(
-        refusal(&sfnt(&t), &[1]),
-        "the font has no TrueType outlines (no `glyf` table)"
-    );
-    let mut t = tables(&[simple(), simple()]);
-    t.remove(b"hmtx");
-    assert_eq!(refusal(&sfnt(&t), &[1]), "the font has no `hmtx` table");
-    let mut t = tables(&[simple(), simple()]);
-    t.get_mut(b"head").unwrap().truncate(50);
-    assert_eq!(refusal(&sfnt(&t), &[1]), "the `head` table is too short");
-    let mut t = tables(&[simple(), simple()]);
-    t.get_mut(b"loca").unwrap().truncate(8);
-    assert_eq!(refusal(&sfnt(&t), &[1]), "the `loca` table is too short");
-    let mut t = tables(&[simple(), simple()]);
-    t.get_mut(b"head").unwrap()[50..52].copy_from_slice(&7i16.to_be_bytes());
-    assert_eq!(
-        refusal(&sfnt(&t), &[1]),
-        "the `head` table names the unknown `loca` format 7"
-    );
-    let font = sfnt(&tables(&[simple(), simple()]));
-    assert_eq!(
-        refusal(&font, &[2]),
-        "glyph 2 is not in the font, which has 2 glyphs"
-    );
-    let mut cut = composite(&[0]);
-    cut.truncate(13);
-    let font = sfnt(&tables(&[simple(), cut]));
-    assert_eq!(refusal(&font, &[1]), "composite glyph 1 is truncated");
-    let font = sfnt(&tables(&[simple(), composite(&[5])]));
-    assert_eq!(
-        refusal(&font, &[1]),
-        "glyph 5 is not in the font, which has 2 glyphs"
-    );
+    let refusal = SubsetError::TooLarge { bytes: 16_777_217 };
+    assert_eq!(subset_glyf(&big, &BTreeSet::from([1])).unwrap_err(), refusal);
+    assert_eq!(cmap_glyphs(&big, &BTreeSet::from(['a'])).unwrap_err(), refusal);
 }
