@@ -823,3 +823,251 @@ fn r17_a_part_drawn_with_symbols_says_what_its_pins_give() {
     run(&mut s, &plan.command);
     assert_eq!(read(&s), five(Some("12")));
 }
+
+/// Swapping a contact piece's pins in Parts (13, 14 → 14, 13) and saving, both for a part in My parts
+/// (`library.update`) and one only in this project (`part.edit_copy`): each wire stays on its pin by name, its stored
+/// route follows the pin to its new point (never stale), and it goes round the contact's symbol rather than straight
+/// through it.
+#[test]
+fn swapping_a_contacts_pins_in_parts_moves_the_wires_routes_round_the_symbol() {
+    use ew_ids::Id;
+    use ew_schema::{Connection, Endpoint, FnRole, Function, Page};
+    use ew_units::Pt2;
+    use serde_json::json;
+
+    for in_my_parts in [true, false] {
+        let tmp = ew_testdir::Tmp::new("part-pins-swap-route");
+        let mut s = if in_my_parts {
+            project(&tmp.0)
+        } else {
+            common::new_project(5_421)
+        };
+        let mut d = sheet(&s, "device", "RLY-SWP-1");
+        for (i, (what, pins)) in [("ew.fn.coil", ["A1", "A2"]), ("ew.fn.contact-no", ["13", "14"])]
+            .into_iter()
+            .enumerate()
+        {
+            d.add_piece();
+            set(&s, &mut d, &format!("pieces[{i}].what"), what);
+            for (k, pin) in pins.iter().enumerate() {
+                set(&s, &mut d, &format!("pieces[{i}].pins[{k}]"), pin);
+            }
+        }
+        let made = s.new_part_command(&d).expect("the part saves");
+        run(&mut s, &made.command);
+        let copy = copy_of(&s, "RLY-SWP-1");
+
+        let page_id: Id<Page> = Id::from_uuid(common::first_page(&s));
+        let (grid, folio) = {
+            let q = s.query();
+            let p = q.pages().get(page_id).expect("the first page");
+            (p.grid, p.folio.number.to_string())
+        };
+        let suffix = if grid == ew_units::Grid::MM4 { "" } else { "@qet10" };
+        let sym_key = |base: &str| format!("{base}{suffix}");
+        let embed_sym = |s: &mut Session, base: &str| {
+            let key = sym_key(base);
+            if let Some(embed) = s.starter_embed(&key) {
+                common::run_cmd(s, "library.embed", json!(embed));
+            }
+            s.starter_symbol_copy(&key).expect("symbol copy")
+        };
+        let coil_sym = embed_sym(&mut s, "ew.iec.coil");
+        let contact_sym = embed_sym(&mut s, "ew.iec.contact-no");
+        let lamp_sym = embed_sym(&mut s, "ew.iec.lamp");
+        let at = |kx: i64, ky: i64| [grid.at(kx).expect("x").0, grid.at(ky).expect("y").0];
+
+        // Place the relay's coil, give it our own part, then place its NO contact (13, 14) on the same page.
+        let r = common::run_cmd(
+            &mut s,
+            "device.place",
+            json!({
+                "page": page_id.to_string(),
+                "symbol": coil_sym.to_string(),
+                "pos": at(12, 20),
+                "target": {"new_device": {"letter": "K"}},
+            }),
+        );
+        let coil_rep =
+            Id::<ew_schema::Representation>::from_uuid(r.outcome.primary.expect("rep").1.as_uuid());
+        let relay = {
+            let q = s.query();
+            let f0 = q.reps().get(coil_rep).expect("rep").functions[0];
+            q.functions().get(f0).expect("fn").device.expect("device")
+        };
+        let assign = s
+            .part_pick_command(
+                &ew_api::PartTarget::Devices {
+                    devices: vec![relay.as_uuid()],
+                    mode: ew_api::AssignMode::Own,
+                },
+                &ew_api::PartPick::Held(copy),
+            )
+            .expect("part.assign");
+        run(&mut s, &assign);
+        let contact_fn = {
+            let q = s.query();
+            q.idx()
+                .functions_of_device(relay)
+                .find(|f| q.functions().get(*f).is_some_and(|x| x.role != FnRole::Main))
+                .expect("the NO contact function")
+        };
+        common::run_cmd(
+            &mut s,
+            "device.place",
+            json!({
+                "page": page_id.to_string(),
+                "symbol": contact_sym.to_string(),
+                "pos": at(30, 20),
+                "target": {"existing_function": {"function": contact_fn.to_string()}},
+            }),
+        );
+
+        // Place two lamps straight above and below the contact, wired to 13 (top) and 14 (bottom).
+        let place_lamp = |s: &mut Session, ky: i64| -> Id<Function> {
+            let r = common::run_cmd(
+                s,
+                "device.place",
+                json!({
+                    "page": page_id.to_string(),
+                    "symbol": lamp_sym.to_string(),
+                    "pos": at(30, ky),
+                    "target": {"new_device": {"letter": "P"}},
+                }),
+            );
+            let rep = Id::<ew_schema::Representation>::from_uuid(r.outcome.primary.expect("rep").1.as_uuid());
+            s.query().reps().get(rep).expect("rep").functions[0]
+        };
+        let top_lamp = place_lamp(&mut s, 8);
+        let bot_lamp = place_lamp(&mut s, 32);
+
+        let cp_pt = |s: &Session, f: Id<Function>, idx: u16| -> Pt2 {
+            ew_derive::cp_point(&s.query(), f, idx, page_id).expect("drawn cp")
+        };
+        let wire = |s: &mut Session, a: (Id<Function>, u16), b: (Id<Function>, u16)| -> Id<Connection> {
+            let pa = cp_pt(s, a.0, a.1);
+            let pb = cp_pt(s, b.0, b.1);
+            assert_eq!(pa.x, pb.x, "aligned vertically");
+            let r = common::run_cmd(
+                s,
+                "connection.draw",
+                json!({
+                    "a": {"cp": {"function": a.0.to_string(), "idx": a.1}},
+                    "b": {"cp": {"function": b.0.to_string(), "idx": b.1}},
+                    "page": page_id.to_string(),
+                    "route": [[pa.x.0, pa.y.0], [pb.x.0, pb.y.0]],
+                }),
+            );
+            Id::from_uuid(r.outcome.primary.expect("wire").1.as_uuid())
+        };
+        let w13 = wire(&mut s, (top_lamp, 1), (contact_fn, 0));
+        let w14 = wire(&mut s, (contact_fn, 1), (bot_lamp, 0));
+
+        // Sanity before swapping: nets right, routes not stale, nothing through a part.
+        let draft_before = s.page_draft(&folio).expect("draft page");
+        assert!(
+            draft_before.wires.iter().all(|w| !w.stale),
+            "in_my_parts={in_my_parts}"
+        );
+        assert!(
+            ew_drafting::measure(&draft_before)
+                .findings
+                .through_parts
+                .is_empty(),
+            "in_my_parts={in_my_parts}: clean before swap"
+        );
+
+        // Swap the contact's pins 13, 14 → 14, 13 in Parts and Save.
+        let mut sheet = s.part_draft(copy).expect("its sheet");
+        set(&s, &mut sheet, "pieces[1].pins[0]", "14");
+        set(&s, &mut sheet, "pieces[1].pins[1]", "13");
+        if in_my_parts {
+            let save = s.own_parts_save(&[&sheet]).expect("planned");
+            s.write_own_save(&save).expect("written");
+            let plan = save.plan.expect("the project's copy follows");
+            run(&mut s, &plan.command);
+        } else {
+            let plan = s.part_edit_plan(&sheet).expect("the edit plans");
+            assert!(plan.refused.is_none(), "{:?}", plan.refused);
+            run(&mut s, &plan.command);
+        }
+
+        // Nets stay on their named pins (w13 on "13", w14 on "14").
+        let pin_name = |s: &Session, w: Id<Connection>| -> String {
+            let q = s.query();
+            let c = q.connections().get(w).expect("wire");
+            let idx = match (&c.a, &c.b) {
+                (Endpoint::Cp(f, i), _) | (_, Endpoint::Cp(f, i)) if *f == contact_fn => *i,
+                other => panic!("not on contact: {other:?}"),
+            };
+            q.get::<ew_derive::FunctionCps>(contact_fn)
+                .iter()
+                .find(|cp| cp.idx == idx)
+                .expect("pin")
+                .designation
+                .to_string()
+        };
+        assert_eq!(pin_name(&s, w13), "13", "in_my_parts={in_my_parts}");
+        assert_eq!(pin_name(&s, w14), "14", "in_my_parts={in_my_parts}");
+        let _ = relay;
+
+        // Stored routes meet their moved endpoints, stay orthogonal, are never stale, and clear the symbol.
+        for (label, wid) in [("w13", w13), ("w14", w14)] {
+            let q = s.query();
+            let c = q.connections().get(wid).expect("wire");
+            let end_pt = |e: &Endpoint| match e {
+                Endpoint::Cp(f, i) => ew_derive::cp_point(&q, *f, *i, page_id).expect("cp"),
+                other => panic!("{other:?}"),
+            };
+            assert_eq!(
+                c.route.first(),
+                Some(&end_pt(&c.a)),
+                "in_my_parts={in_my_parts} {label}: route start meets a: {:?}",
+                c.route
+            );
+            assert_eq!(
+                c.route.last(),
+                Some(&end_pt(&c.b)),
+                "in_my_parts={in_my_parts} {label}: route end meets b: {:?}",
+                c.route
+            );
+            assert!(
+                c.route
+                    .windows(2)
+                    .all(|seg| seg[0].x == seg[1].x || seg[0].y == seg[1].y),
+                "in_my_parts={in_my_parts} {label}: orthogonal: {:?}",
+                c.route
+            );
+        }
+        let draft_after = s.page_draft(&folio).expect("draft page");
+        for w in &draft_after.wires {
+            assert!(!w.stale, "in_my_parts={in_my_parts}: stale wire {w:?}");
+        }
+        let measured = ew_drafting::measure(&draft_after);
+        assert!(
+            measured.findings.through_parts.is_empty(),
+            "in_my_parts={in_my_parts}: wire runs through symbol: {:?}",
+            measured.findings.through_parts
+        );
+
+        // One undo step restores the routes and endpoints; redo brings them back.
+        let routes_after: Vec<Vec<Pt2>> = [w13, w14]
+            .into_iter()
+            .map(|w| s.query().connections().get(w).expect("wire").route.clone())
+            .collect();
+        s.undo(&ew_api::Origin::Gui).expect("undo");
+        assert_eq!(pin_name(&s, w13), "13", "in_my_parts={in_my_parts}: undo");
+        assert_eq!(pin_name(&s, w14), "14", "in_my_parts={in_my_parts}: undo");
+        let draft_undone = s.page_draft(&folio).expect("draft page");
+        assert!(
+            draft_undone.wires.iter().all(|w| !w.stale),
+            "in_my_parts={in_my_parts}: undo"
+        );
+        s.redo(&ew_api::Origin::Gui).expect("redo");
+        let routes_redone: Vec<Vec<Pt2>> = [w13, w14]
+            .into_iter()
+            .map(|w| s.query().connections().get(w).expect("wire").route.clone())
+            .collect();
+        assert_eq!(routes_redone, routes_after, "in_my_parts={in_my_parts}: redo");
+    }
+}

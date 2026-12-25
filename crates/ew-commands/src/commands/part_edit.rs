@@ -19,7 +19,7 @@ use serde_json::Value;
 
 use crate::command::{Command, Outcome};
 use crate::commands::assign::embed_closure;
-use crate::commands::library_update::{apply_remap, pin_moves};
+use crate::commands::library_update::{apply_remap, drawn_before, follow_drawn_cps, pin_moves};
 use crate::error::CmdError;
 use crate::meta::CommandMeta;
 use crate::proxy::UuidS;
@@ -456,6 +456,7 @@ impl Command for EditPartCopy {
                 crate::words::list(out.blocked)
             ));
         }
+        let drawn = drawn_before(tx, &BTreeSet::new(), &out.remap);
         apply_remap(tx, &out.remap)?;
         let mut copy = (*held).clone();
         copy.item = part;
@@ -466,6 +467,7 @@ impl Command for EditPartCopy {
         // index.
         crate::commands::box_follow::follow_part_boxes(tx, self.copy, &out.remap)?;
         crate::commands::box_follow::follow_bus_symbols(tx, self.copy)?;
+        follow_drawn_cps(tx, drawn, &out.remap)?;
         for b in &self.redraw {
             b.run(tx)?;
         }

@@ -1667,7 +1667,25 @@ pub(crate) fn follow_moved_cps(
     moves: &std::collections::BTreeMap<(Id<Function>, u16), Pt2>,
     what: Text,
 ) -> Result<(), CmdError> {
-    let functions: std::collections::BTreeSet<Id<Function>> = moves.keys().map(|(f, _)| *f).collect();
+    follow_moved_cps_leaving(tx, page, grid, moves, &Default::default(), what)
+}
+
+/// The new leaving direction of a moved CP and the symbol's bounding box on the page, for [`geometry::leave_along`].
+pub(crate) type WayOut = (Pt2, Option<(Pt2, Pt2)>);
+
+/// [`follow_moved_cps`], and each end at a CP of `outs` (function CP → its new leaving direction and the symbol's
+/// bounding box on `page`) then leaves along that direction (`geometry::leave_along`), going round the body where the
+/// stretched end pointed into it.
+pub(crate) fn follow_moved_cps_leaving(
+    tx: &mut TxBuilder<'_>,
+    page: Id<Page>,
+    grid: ew_units::Grid,
+    moves: &std::collections::BTreeMap<(Id<Function>, u16), Pt2>,
+    outs: &std::collections::BTreeMap<(Id<Function>, u16), WayOut>,
+    what: Text,
+) -> Result<(), CmdError> {
+    let functions: std::collections::BTreeSet<Id<Function>> =
+        moves.keys().chain(outs.keys()).map(|(f, _)| *f).collect();
     let mut connections: std::collections::BTreeSet<Id<Connection>> = Default::default();
     for f in functions {
         connections.extend(tx.connections_of_function(f));
@@ -1681,12 +1699,25 @@ pub(crate) fn follow_moved_cps(
             Endpoint::Cp(f, idx) => moves.get(&(*f, *idx)).copied(),
             _ => None,
         };
+        let out = |e: &Endpoint| match e {
+            Endpoint::Cp(f, idx) => outs.get(&(*f, *idx)).copied(),
+            _ => None,
+        };
         let (da, db) = (end(&c.a), end(&c.b));
-        if da.is_none() && db.is_none() {
+        let (oa, ob) = (out(&c.a), out(&c.b));
+        if da.is_none() && db.is_none() && oa.is_none() && ob.is_none() {
             continue;
         }
         let mut route = c.route.clone();
-        if crate::geometry::follow_ends(&mut route, grid, da, db).is_err() {
+        let followed = crate::geometry::follow_ends(&mut route, grid, da, db).and_then(|()| {
+            [(oa, true), (ob, false)]
+                .into_iter()
+                .filter_map(|(o, start)| Some((o?, start)))
+                .try_for_each(|((o, body), start)| {
+                    crate::geometry::leave_along(&mut route, grid, start, (o, body))
+                })
+        });
+        if followed.is_err() {
             return tx.reject(text!(
                 "refusal-move-route-out-of-range",
                 what.clone(),

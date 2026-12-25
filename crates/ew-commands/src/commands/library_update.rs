@@ -5,7 +5,6 @@
 //! doc 07 §4.5 ([`classify_update`]), which the session's update plan shows on the card.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 
 use ew_ids::Id;
 use ew_model::{AnyKey, AnyRow, EndpointKey};
@@ -13,13 +12,13 @@ use ew_schema::{
     AnyId, Device, FnDef, Function, FunctionKind, LibCopy, LibDocument, Medium, MediumDef, Page, Part,
     PotentialDef, Representation, Sha256, SymbolDef, TemplateFn, template_entry_of_function,
 };
-use ew_units::Pt2;
+use ew_units::{Nm, Pt2};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::command::{Command, Outcome};
-use crate::commands::connection::follow_moved_cps;
+use crate::commands::connection::{WayOut, follow_moved_cps_leaving};
 use crate::commands::library::{check_copy, read_copy};
 use crate::error::CmdError;
 use crate::geometry::{RepCp, rep_cps, sub};
@@ -884,8 +883,8 @@ impl Command for UpdateLibraryCopies {
         }
         // With the function definitions its new pieces name, which the pairing of the pieces reads.
         let (remap, renamed) = self.pin_remap(tx, &updates, &seen)?;
-        // The representations of an updated symbol, with where their CPs stand before the update: the routes of their
-        // connections follow the CPs the new drawing moves.
+        // The representations of an updated symbol or a function whose CPs remap, with where their CPs stand before the
+        // update: the routes of their connections follow the CPs that move.
         let symbols: BTreeSet<Id<SymbolDef>> = updates
             .iter()
             .filter_map(|(_, new, _, changed)| match new {
@@ -893,15 +892,7 @@ impl Command for UpdateLibraryCopies {
                 _ => None,
             })
             .collect();
-        let drawn: Vec<(Arc<Representation>, Vec<RepCp>)> = tx
-            .iter::<Representation>()
-            .into_iter()
-            .filter(|r| symbols.contains(&r.symbol))
-            .map(|r| {
-                let cps = rep_cps(tx, &r);
-                (r, cps)
-            })
-            .collect();
+        let drawn = drawn_before(tx, &symbols, &remap);
         apply_remap(tx, &remap)?;
         let mut parts: Vec<Id<ew_schema::Part>> = Vec::new();
         for (_, new, _, changed) in updates {
@@ -1134,15 +1125,54 @@ impl UpdateLibraryCopies {
     }
 }
 
-/// The routes of the connections at the representations of an updated symbol follow the CPs the new drawing moves
-/// (`drawn`: each representation with where its CPs stood before the update; `remap`: the CPs' new indices).
-fn follow_drawn_cps(
+/// The representations whose CPs may move during `library.update` or `part.edit_copy` (those drawn by an updated
+/// symbol, or drawing a function in `remap`; black boxes and bus symbols are followed by `box_follow`), each with where
+/// its CPs stand before the update.
+pub(crate) fn drawn_before(
+    tx: &TxBuilder<'_>,
+    symbols: &BTreeSet<Id<SymbolDef>>,
+    remap: &BTreeMap<(Id<Function>, u16), u16>,
+) -> Vec<(Id<Representation>, Vec<RepCp>)> {
+    let remapped: BTreeSet<Id<Function>> = remap.keys().map(|(f, _)| *f).collect();
+    if symbols.is_empty() && remapped.is_empty() {
+        return Vec::new();
+    }
+    tx.iter::<Representation>()
+        .into_iter()
+        .filter(|r| symbols.contains(&r.symbol) || r.functions.iter().any(|f| remapped.contains(f)))
+        .filter(|r| {
+            let sym = tx.get::<LibCopy<SymbolDef>>(r.symbol);
+            let is_box = r.box_.is_some() && sym.as_ref().is_some_and(|s| s.item.cps.is_empty());
+            let is_bus = sym.as_ref().is_some_and(|s| ew_derive::is_bus_copy(&s.item));
+            !is_box && !is_bus
+        })
+        .map(|r| {
+            let cps = rep_cps(tx, &r);
+            (r.id, cps)
+        })
+        .collect()
+}
+
+/// The routes of the connections at `drawn` (captured by [`drawn_before`]) follow the CPs that move in the update or
+/// pin remap (`remap`: the CPs' new indices), leaving along a CP's new direction and round its symbol's body where the
+/// direction changed.
+pub(crate) fn follow_drawn_cps(
     tx: &mut TxBuilder<'_>,
-    drawn: Vec<(Arc<Representation>, Vec<RepCp>)>,
+    drawn: Vec<(Id<Representation>, Vec<RepCp>)>,
     remap: &BTreeMap<(Id<Function>, u16), u16>,
 ) -> Result<(), CmdError> {
-    for (rep, before) in drawn {
-        let mut moves: BTreeMap<(Id<Function>, u16), Pt2> = BTreeMap::new();
+    type PageMoves = (
+        BTreeMap<(Id<Function>, u16), Pt2>,
+        BTreeMap<(Id<Function>, u16), WayOut>,
+    );
+    let mut by_page: BTreeMap<Id<Page>, PageMoves> = BTreeMap::new();
+    for (rid, before) in drawn {
+        let Some(rep) = tx.get::<Representation>(rid) else {
+            continue;
+        };
+        let body = crate::geometry::rep_body(tx, &rep)
+            .map(|[x0, y0, x1, y1]| (Pt2::new(Nm(x0), Nm(y0)), Pt2::new(Nm(x1), Nm(y1))));
+        let (moves, outs) = by_page.entry(rep.page).or_default();
         for a in rep_cps(tx, &rep) {
             let Some(b) = before.iter().find(|b| {
                 b.function == a.function && remap.get(&(b.function, b.idx)).copied().unwrap_or(b.idx) == a.idx
@@ -1154,10 +1184,15 @@ fn follow_drawn_cps(
             {
                 moves.entry((a.function, a.idx)).or_insert(d);
             }
+            if let Some(out) = a.out.filter(|o| Some(*o) != b.out) {
+                outs.entry((a.function, a.idx)).or_insert((out, body));
+            }
         }
-        if !moves.is_empty() {
-            let grid = tx.require::<Page>(rep.page)?.grid;
-            follow_moved_cps(tx, rep.page, grid, &moves, text!("refusal-move-what-update"))?;
+    }
+    for (page, (moves, outs)) in by_page {
+        if !moves.is_empty() || !outs.is_empty() {
+            let grid = tx.require::<Page>(page)?.grid;
+            follow_moved_cps_leaving(tx, page, grid, &moves, &outs, text!("refusal-move-what-update"))?;
         }
     }
     Ok(())
