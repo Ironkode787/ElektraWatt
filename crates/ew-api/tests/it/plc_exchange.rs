@@ -1658,7 +1658,8 @@ fn row_of<'a>(rows: &'a mut [Vec<String>], symbol: &str) -> &'a mut Vec<String> 
 
 /// Doc 10 §4.5: a comment of several languages is never replaced whole by one value. A table's
 /// comment without a language is a conflict that keeps the languages and cannot be taken; a table in a language
-/// gives its comment to that language only.
+/// gives its comment to that language only (its own form of it, `nl-NL` for `nl`), and a cell that prints another
+/// language's text for want of its own comes back as no change, also once that text changed in the project.
 #[test]
 fn a_comment_in_one_language_never_replaces_the_others() {
     let mut s = exchange();
@@ -1707,6 +1708,22 @@ fn a_comment_in_one_language_never_replaces_the_others() {
         .plc_export(PlcFormat::TiaXlsx, &german)
         .expect("the German table");
     s.execute(e.record.as_ref().unwrap()).unwrap();
+    let comments = |s: &Session| {
+        let plan = s.plc_import("plc.aml", &e.bytes, &german).unwrap().plan;
+        (plan.changes.into_iter())
+            .filter(|c| c.field.starts_with("comment"))
+            .collect::<Vec<_>>()
+    };
+    edited_table(&e.bytes, |rows| assert_eq!(row_of(rows, FIRST)[4], "Feed"));
+    assert_eq!(comments(&s), []);
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "channel", "targets": [channel.to_string()], "path": "comment",
+            "value": {"en-GB": "Feed line", "nl-NL": "Toevoer"}}),
+    );
+    assert_eq!(comments(&s), [], "the English changed in the project alone");
+    s.undo(&Origin::Gui).expect("undo");
     let edited = edited_table(&e.bytes, |rows| row_of(rows, FIRST)[4] = "Zufuhr".to_owned());
     let applied = s.plc_import("plc.aml", &edited, &german).unwrap().apply;
     bulk(&mut s, &applied);
@@ -1714,6 +1731,19 @@ fn a_comment_in_one_language_never_replaces_the_others() {
     for (lang, text) in [("en-GB", "Feed"), ("nl-NL", "Toevoer"), ("de-DE", "Zufuhr")] {
         assert_eq!(c.get(&lang.parse().unwrap()), Some(text), "{lang}");
     }
+
+    let dutch = PlcOptions {
+        lang: Some("nl".to_owned()),
+        ..PlcOptions::default()
+    };
+    let e = s.plc_export(PlcFormat::TiaXlsx, &dutch).expect("the Dutch table");
+    s.execute(e.record.as_ref().unwrap()).unwrap();
+    let edited = edited_table(&e.bytes, |rows| row_of(rows, FIRST)[4] = "Voeding".to_owned());
+    let applied = s.plc_import("plc.aml", &edited, &dutch).unwrap().apply;
+    bulk(&mut s, &applied);
+    let c = comment(&s);
+    assert_eq!(c.get(&"nl-NL".parse().unwrap()), Some("Voeding"));
+    assert_eq!(c.languages().count(), 3, "no second Dutch");
 }
 
 /// FR-PLC-036, doc 10 §4.4: a tag the table no longer has is listed as removed only when the table is complete, and

@@ -286,8 +286,8 @@ fn known_format(name: &'static str, format: &ExchangeFormat) -> Result<(), CmdEr
 /// exported, and the configuration project's stamp `exchange {format, version, file_sha256, direction: export,
 /// date}`. An AML file (`aml`) carries every station, module, channel, tag and bus node: one `exchange_record` each,
 /// and with `stations` those of the stations only, the records of the others staying. A tag table (`tia_xlsx`)
-/// carries the tags' names, data types, addresses and the comment in `comment_lang`: a tag's record takes those, and
-/// keeps every other value it holds; every other record stays. The image is the one the export wrote: the
+/// carries the tags' names, data types, addresses and the comment it prints in `comment_lang`: a tag's record takes
+/// those, and keeps every other value it holds; every other record stays. The image is the one the export wrote: the
 /// configuration project as it is on the transaction's base. The date is the export's document date, a parameter: a
 /// command reads no clock. EW-PLC-016 reports the configuration project once it differs from this snapshot
 /// (FR-PLC-035). Rejected: a record that does not exist ([`CmdError::NotFound`]); a format of a newer build or
@@ -364,7 +364,7 @@ impl Command for RecordExchange {
                 let carried = object
                     .fields
                     .iter()
-                    .filter(|(f, _)| vocabulary.carries(&object.object, f, &object.fields))
+                    .filter(|(f, _)| vocabulary.writes(&object.object, f, &object.fields))
                     .map(|(f, v)| (f.clone(), v.clone()))
                     .collect();
                 let fields = vocabulary.next(

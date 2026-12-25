@@ -17,6 +17,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ew_caex::{ExchangeImage, IoType, XItem, XTag};
 use ew_derive::Q;
 use ew_ids::Id;
+use ew_mltext::{LangTag, MlText};
 use ew_schema::{AnyId, ExchangeObject, ExchangeRecord, FieldGroup, ForeignId, PlcConfigProject};
 
 use crate::image::{Projection, exchange_image};
@@ -189,6 +190,19 @@ pub(crate) fn tag_fields(tag: &XTag) -> BTreeMap<String, String> {
         put(&mut fields, &field, Some(text));
     }
     fields
+}
+
+/// The comment field of `fields` (the values of a tag) that a file whose one comment column is `column` (`comment`, or
+/// `comment.<language>`) prints, by the one rule of every reader ([`MlText::printed_tag`]): the column's language, else
+/// English, else the first, or the text without a language; `None` for a tag without a comment. The languages are asked
+/// first: a last exchange may hold a text without one beside them, from a file whose comment was not taken.
+pub(crate) fn printed_comment(fields: &BTreeMap<String, String>, column: &str) -> Option<String> {
+    let language = |field: &str| field.strip_prefix("comment.")?.parse::<LangTag>().ok();
+    let text = MlText::from_langs(fields.iter().filter_map(|(f, t)| Some((language(f)?, t))));
+    match text.printed_tag(language(column).as_ref()) {
+        Some(printed) => Some(format!("comment.{printed}")),
+        None => fields.contains_key("comment").then(|| "comment".to_owned()),
+    }
 }
 
 /// The exchanged objects of `image`: stations, their modules (at any depth) with their channels, the bus nodes,

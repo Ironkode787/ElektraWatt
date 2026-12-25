@@ -89,8 +89,8 @@ pub struct PlcOptions {
     pub stations: Vec<String>,
     /// The document date; `None`: the model's edited date.
     pub date: Option<Date>,
-    /// The language of comments in a tag table and of the documentation in PLCopen XML; `None`: the text without a
-    /// language.
+    /// The language of comments in a tag table and of the documentation in PLCopen XML, which print a text as pages and
+    /// lists do (`MlText::text_in`); the window gives the project's.
     pub lang: Option<String>,
     /// An import's file is complete: what it does not hold was removed in the PLC software.
     pub complete: bool,

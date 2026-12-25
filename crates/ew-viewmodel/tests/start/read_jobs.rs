@@ -8,6 +8,7 @@
 
 use crate::common::{SAMPLE, Tmp, copy_dir, done, library_tiers};
 
+use ew_viewmodel::shell::plc::dialogs::PlcDialog;
 use ew_viewmodel::shell::{ConfirmAnswer, Dialog, EplanStep, Mode, Outcome, ShellModel};
 use ew_viewmodel::{key, strings};
 use serde_json::json;
@@ -205,4 +206,57 @@ fn a_read_dropped_because_another_project_opened_says_so_in_the_banner() {
         )
     );
     s.shutdown();
+}
+
+/// The PLC files the window writes take a text in several languages as pages and lists print it, in the project's
+/// language (the function text of -104B1 here, a German project's in English), and the tag table read back as it was
+/// written changes nothing (doc 10 §4.5).
+#[test]
+fn a_plc_file_has_its_comments_in_the_projects_language_and_comes_back_without_a_change() {
+    for (source, printed) in [
+        ("en", "Part present"),
+        ("nl", "Deel aanwezig"),
+        ("de-DE", "Part present"),
+    ] {
+        let tmp = Tmp::new(&format!("plc-comment-{source}"));
+        let mut s = tmp.sample_in(Mode::Gui, true, "101");
+        for (cmd, params) in [
+            (
+                "project.settings.set",
+                json!({"member": "languages", "value": {"source": source}}),
+            ),
+            (
+                "fields.set",
+                json!({"kind": "device", "targets": [{"ref": "tag:-104B1"}], "path": "function_text",
+                    "value": {"en-GB": "Part present", "nl-NL": "Deel aanwezig"}}),
+            ),
+        ] {
+            done(&mut s, "command.run", json!({"cmd": cmd, "params": params}));
+        }
+        let gvl = tmp.0.join("tags.xml");
+        done(
+            &mut s,
+            "plc.export",
+            json!({"format": "plcopen", "path": gvl.to_string_lossy()}),
+        );
+        let text = std::fs::read_to_string(&gvl).expect("the list");
+        assert!(text.contains(&format!(">{printed} · ")), "{source}: {text}");
+
+        let table = tmp.0.join("tags.xlsx");
+        done(
+            &mut s,
+            "plc.export",
+            json!({"format": "tia-xlsx", "path": table.to_string_lossy()}),
+        );
+        assert_eq!(
+            read_in_window(&mut s, "plc.import", json!({"path": table.to_string_lossy()})),
+            None
+        );
+        let Some(Dialog::Plc(PlcDialog::PlcImport(card))) = s.dialog() else {
+            panic!("the preview: {:?}", s.dialog());
+        };
+        assert!(card.changes.is_empty(), "{source}: {:?}", card.changes);
+        assert!(card.conflicts.is_empty(), "{source}: {:?}", card.conflicts);
+        s.shutdown();
+    }
 }

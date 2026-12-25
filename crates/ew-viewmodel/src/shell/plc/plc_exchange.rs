@@ -371,6 +371,7 @@ impl Area<State> {
         let session = &or_return!(crate::shell::gated(&self.project)).session;
         let options = ew_api::plc_exchange::PlcOptions {
             complete,
+            lang: session.source_language(),
             ..Default::default()
         };
         let reader = match session.plc_import_read(&options) {
@@ -587,6 +588,7 @@ impl Area<State> {
         let options = ew_api::plc_exchange::PlcOptions {
             stations,
             date,
+            lang: session.source_language(),
             ..Default::default()
         };
         let export = match session.plc_export(fmt, &options) {
