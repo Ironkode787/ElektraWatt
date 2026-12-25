@@ -669,10 +669,12 @@ rule-ew-fl-029 = { $form ->
 
 rule-ew-fl-030 = { $form ->
         [one] { $device }: the tube at port { $ports } has no fitting for its thread, so no parts list has one; Propose fittings… gives it one
+        [no_data_one] { $device }: its part gives port { $ports } no thread and no push-in size, so the tube there gets no fitting and no parts list has one; fill them in for the port in Parts
+        [no_data_more] { $device }: its part gives ports { $ports } no thread and no push-in size, so the tubes there get no fittings and no parts list has them; fill them in for the ports in Parts
        *[more] { $device }: the tubes at ports { $ports } have no fittings for their threads, so no parts list has them; Propose fittings… gives them theirs
     }
-    .title = Threaded port without a fitting
-    .hint = Propose fittings… on the Fluid tab gives each tube end the fitting for the port's thread and the tube's size. Without one that fits, make the fitting in Parts first, or choose any on the tube's row in the Tube table.
+    .title = Tube without a fitting at a port
+    .hint = Propose fittings… on the Fluid tab gives each tube end the fitting for the port's thread and the tube's size. Without one that fits, make the fitting in Parts first, or choose any on the tube's row in the Tube table. A port whose part gives neither a thread nor a push-in size gets one of the two in Parts first.
 rule-ew-fl-031 = { $form ->
         [two] { $why }
         [fitting] Fitting { $part } does not go on port { $port } of { $device }: { $fitting ->

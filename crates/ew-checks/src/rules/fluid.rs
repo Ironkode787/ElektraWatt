@@ -887,11 +887,13 @@ pub const PORT_WITHOUT_FITTING: RuleMeta = RuleMeta {
     release: Release::V1_0,
 };
 
-/// EW-FL-030 (doc 11 §2.4 rule 8): a tube that ends at a threaded port without a fitting there ([`ew_derive::tube_ends`],
-/// which Propose fittings… reads too), so that no parts list has the fitting. A tube without an outer diameter is
-/// EW-FL-007's alone: Propose fittings… has no fitting for it; one at an end that goes into a port itself
-/// ([`ew_derive::OpenEnd::external`]) is EW-FL-031's. One finding per device, naming its ports; target the
-/// device. No quick fix: the parts come from Propose fittings…, which knows the libraries.
+/// EW-FL-030 (doc 11 §2.4 rule 8): a tube that ends at a threaded port without a fitting there
+/// ([`ew_derive::tube_ends`], which Propose fittings… reads too), so that no parts list has the fitting. A tube
+/// without an outer diameter is EW-FL-007's alone: Propose fittings… has no fitting for it; one at an end that goes
+/// into a port itself ([`ew_derive::OpenEnd::external`]) is EW-FL-031's. A tube at a port of which the device's part
+/// says neither a thread nor a push-in size ([`ew_derive::NotProposed::NoThread`]) wants the port's data first, and
+/// is named too. One finding per device and cause, naming its ports; target the device. No quick fix: the parts come
+/// from Propose fittings…, which knows the libraries.
 #[derive(Clone, Copy, Debug)]
 pub struct PortWithoutFitting;
 
@@ -904,19 +906,29 @@ impl Rule for PortWithoutFitting {
         if *scope != Scope::Project {
             return Vec::new();
         }
-        let (mut open, _) = ew_derive::tube_ends(q, &[]);
+        let (mut open, mut listed) = ew_derive::tube_ends(q, &[]);
         open.retain(|e| !e.external);
-        let mut devices: BTreeMap<Id<Device>, BTreeSet<String>> = BTreeMap::new();
-        for (d, port) in open.into_iter().map(|e| e.at) {
-            devices.entry(d).or_default().insert(port);
+        listed.retain(|e| e.why == ew_derive::NotProposed::NoThread);
+        let ends = (open.into_iter().map(|e| (e.at, false))).chain(listed.into_iter().map(|e| (e.at, true)));
+        // By device, and whether the port's data are missing.
+        let mut devices: BTreeMap<(Id<Device>, bool), BTreeSet<String>> = BTreeMap::new();
+        for ((d, port), no_data) in ends {
+            devices.entry((d, no_data)).or_default().insert(port);
         }
         (devices.into_iter())
-            .map(|(d, ports)| {
+            .map(|((d, no_data), ports)| {
                 let mut ports: Vec<String> = ports.into_iter().collect();
                 ports.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
                 let name = full_tag(q, d, ew_derive::text::record_name(Kind::Device));
-                Finding::new(&PORT_WITHOUT_FITTING, [Target::new(Kind::Device, d)], "", name)
-                    .arg("form", if ports.len() == 1 { "one" } else { "more" })
+                let form = match (no_data, ports.len()) {
+                    (false, 1) => "one",
+                    (false, _) => "more",
+                    (true, 1) => "no_data_one",
+                    (true, _) => "no_data_more",
+                };
+                let cause = if no_data { "no_data" } else { "" };
+                Finding::new(&PORT_WITHOUT_FITTING, [Target::new(Kind::Device, d)], cause, name)
+                    .arg("form", form)
                     .arg("device", device_tag(q, d))
                     .arg("ports", and_listed(ports))
             })

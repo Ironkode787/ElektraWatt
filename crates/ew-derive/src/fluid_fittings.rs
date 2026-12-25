@@ -162,6 +162,8 @@ pub struct ListedEnd {
     pub at_a: bool,
     /// Whether it goes into a port itself, as [`OpenEnd::external`] says of an open one.
     pub goes_in: bool,
+    /// The device and the port's own name.
+    pub at: (Id<Device>, String),
     /// The port as `DT:port`.
     pub port: String,
     /// Why.
@@ -218,6 +220,7 @@ pub fn tube_ends(q: &Q, tubes: &[Id<Connection>]) -> (Vec<OpenEnd>, Vec<ListedEn
                 line,
                 at_a,
                 goes_in: end.what.goes_in(),
+                at: (device, end.port.clone()),
                 port: end.text.clone(),
                 why,
             });

@@ -669,10 +669,12 @@ rule-ew-fl-029 = { $form ->
 
 rule-ew-fl-030 = { $form ->
         [one] { $device }: de slang aan poort { $ports } heeft geen koppeling voor de schroefdraad, dus staat die op geen stuklijst; Koppelingen voorstellen… geeft er een
+        [no_data_one] { $device }: het artikel geeft poort { $ports } geen schroefdraad en geen steekmaat, dus krijgt de slang daar geen koppeling en staat er geen op een stuklijst; vul er bij de poort een in in Artikelen
+        [no_data_more] { $device }: het artikel geeft poorten { $ports } geen schroefdraad en geen steekmaat, dus krijgen de slangen daar geen koppelingen en staan die op geen stuklijst; vul er bij de poorten een in in Artikelen
        *[more] { $device }: de slangen aan poorten { $ports } hebben geen koppelingen voor de schroefdraad, dus staan die op geen stuklijst; Koppelingen voorstellen… geeft ze de hunne
     }
-    .title = Poort met schroefdraad zonder koppeling
-    .hint = Koppelingen voorstellen… op het tabblad Fluïdum geeft elk slangeinde de koppeling voor de schroefdraad van de poort en de maat van de slang. Past er geen, maak de koppeling dan eerst in Artikelen, of kies er een op de rij van de slang in de slangentabel.
+    .title = Slang zonder koppeling aan een poort
+    .hint = Koppelingen voorstellen… op het tabblad Fluïdum geeft elk slangeinde de koppeling voor de schroefdraad van de poort en de maat van de slang. Past er geen, maak de koppeling dan eerst in Artikelen, of kies er een op de rij van de slang in de slangentabel. Een poort waarvan het artikel geen schroefdraad en geen steekmaat geeft, krijgt eerst een van de twee in Artikelen.
 rule-ew-fl-031 = { $form ->
         [two] { $why }
         [fitting] Koppeling { $part } past niet op poort { $port } van { $device }: { $fitting ->
