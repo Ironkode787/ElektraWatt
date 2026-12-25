@@ -147,7 +147,14 @@ fn the_wires_that_stay_on_an_exchanged_device_come_off_and_go_back_on() {
     let file = base.join("before.ewz");
     let sample = common::sample();
     std::fs::write(&file, sample.export_ewz().expect("exported").bytes).expect("written");
-    let (breaker, (own, part)) = (device(&sample, "-102F1"), common::own_breaker(&sample, "16"));
+    let (breaker, (own, mut part)) = (device(&sample, "-102F1"), common::own_breaker(&sample, "16"));
+    // The breaker of the person's own names its first clamp another way.
+    part["cp_pattern"][0]["designation"] = json!("IN");
+    let hashed = |doc: &serde_json::Value| {
+        let parsed = ew_schema::LibDocument::from_value(doc.clone()).expect("a part document");
+        json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).expect("a hash")).to_string())
+    };
+    part["sha256"] = hashed(&part);
     let cable = device(&sample, "-104W1");
     let (project, mut records, mut lib) = common::sample_records();
     lib.push(ew_schema::LibDocument::from_value(part).expect("a part document"));
@@ -162,9 +169,7 @@ fn the_wires_that_stay_on_an_exchanged_device_come_off_and_go_back_on() {
     thick["library_id"] = json!(library.to_string());
     thick["item_id"] = json!(item.to_string());
     thick["part_number"] = json!("OWN-CBL");
-    let parsed = ew_schema::LibDocument::from_value(thick.clone()).expect("a part document");
-    thick["sha256"] =
-        json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).expect("a hash")).to_string());
+    thick["sha256"] = hashed(&thick);
     lib.push(ew_schema::LibDocument::from_value(thick).expect("a part document"));
     for r in &mut records {
         match r {
@@ -179,6 +184,17 @@ fn the_wires_that_stay_on_an_exchanged_device_come_off_and_go_back_on() {
     let rows: Vec<&str> = (list.lines())
         .filter(|l| l.starts_with("data,Take off and connect again,"))
         .collect();
+    // A clamp the new part names another way is named as it was too.
+    let renamed: Vec<&&str> = rows.iter().filter(|r| r.contains("IN")).collect();
+    assert!(!renamed.is_empty(), "{rows:?}");
+    for row in renamed {
+        assert!(row.contains("from -102F1:1 to -102F1:IN, the wire stays"), "{row}");
+    }
+    // The tubes and bus cables have no such row, and the list says so.
+    assert!(
+        list.contains("a tube or a bus cable that stays on a replaced device, which comes off and goes back on"),
+        "{list}"
+    );
     let q = now.query();
     let ends: Vec<String> = (q.get::<ew_derive::WireRecordSet>(()).iter())
         .flat_map(|w| w.wire.ends.map(|e| e.cp))
@@ -188,7 +204,10 @@ fn the_wires_that_stay_on_an_exchanged_device_come_off_and_go_back_on() {
     assert!(!ends.is_empty());
     assert_eq!(rows.len(), ends.len(), "{list}");
     for end in &ends {
-        let says = format!("at {end}, the wire stays");
+        let says = match end.strip_suffix(":IN") {
+            Some(tag) => format!("from {tag}:1 to {end}, the wire stays"),
+            None => format!("at {end}, the wire stays"),
+        };
         assert!(rows.iter().any(|r| r.contains(&says)), "{says}: {rows:?}");
     }
     assert!(

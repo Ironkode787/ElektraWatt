@@ -2191,12 +2191,14 @@ fn what_lies_in_a_duct_unknown_is_named_by_the_closing_line() {
             (
                 "en-GB",
                 "the earth bond of a rail or a plate; a cable, a tube or a wire that Route has not laid, in a duct that \
-                 moved or went. No work in the cabinet: ",
+                 moved or went; a tube or a bus cable that stays on a replaced device, which comes off and goes back \
+                 on. No work in the cabinet: ",
             ),
             (
                 "nl-NL",
                 "; een kabel, een slang of een draad die Routeren niet heeft gelegd, in een kabelgoot die is verplaatst \
-                 of verwijderd. Geen werk in de kast: ",
+                 of verwijderd; een slang of een buskabel die op een vervangen apparaat blijft, die eraf en er weer \
+                 op gaat. Geen werk in de kast: ",
             ),
         ] {
             let said = ew_derive::text_in(&all, Some(&language.parse().expect("a tag")));

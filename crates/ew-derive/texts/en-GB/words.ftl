@@ -330,6 +330,7 @@ rework-not-listed-strip-parts = where an end plate or a partition stands in its 
 rework-not-listed-hinge = the side a door hinges on
 rework-not-listed-earth-bond = the earth bond of a rail or a plate
 rework-not-listed-no-way = a cable, a tube or a wire that Route has not laid, in a duct that moved or went
+rework-not-listed-staying = a tube or a bus cable that stays on a replaced device, which comes off and goes back on
 rework-not-listed-plc-address = a PLC address, which the PLC program takes
 rework-not-listed-part-named = a wire or a tube whose part has a name now and had none, in the size and colour it had
 # A face or a cabinet the release has no layout of
@@ -395,6 +396,8 @@ rework-parts-of = { $p0 } × { $p1 }
 rework-duct-size = duct { $p0 } → { $p1 } mm
 rework-with-everything = with everything on it
 rework-reconnect-at = at { $p0 }, the wire stays
+# The clamp's name in the release, and now
+rework-reconnect-from = from { $p0 } to { $p1 }, the wire stays
 rework-gland-again = open its gland { $p0 } and close it again on the new cable
 rework-goes-over = what stands on it goes over to the new one
 rework-slide-further = { $p0 } · { $p1 } mm further from its { $p2 }: { $p3 }

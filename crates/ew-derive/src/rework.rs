@@ -741,7 +741,7 @@ pub fn rework(base: &Q, now: &Q) -> Vec<ReworkItem> {
         .collect();
     items.extend(label_work(&cabinet, base, now));
     part_work(&cabinet, base, now, &mut items);
-    reconnects(now, &after, &mut items);
+    reconnects(base, now, &after, &mut items);
     items.extend(moved::plug_work(&cabinet, base, now));
     moved::bus_work(&cabinet, base, now, &mut items);
     items.extend(tube_work(&cabinet, base, now));
@@ -1415,8 +1415,10 @@ fn part_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, items: &mut Vec<ReworkIte
 
 /// The ends of kept wires at the devices and terminals that `items` exchanges, one row each: the wire stays, but the end
 /// comes off the old device and goes back on the new one. None where a row says so already: a new or replaced wire, a
-/// core of a cable that is replaced, an end that lands there now or is made anew.
-fn reconnects(now: &Q, after: &[WireRecord], items: &mut Vec<ReworkItem>) {
+/// core of a cable that is replaced, an end that lands there now or is made anew. A clamp that the new device names
+/// another way is named as the release had it too. The tubes and bus cables that stay have no row
+/// ([`NotListed::Staying`]).
+fn reconnects(base: &Q, now: &Q, after: &[WireRecord], items: &mut Vec<ReworkItem>) {
     use ReworkAction as A;
     let of = |actions: &[A]| -> BTreeSet<Id<Device>> {
         (items.iter().filter(|i| actions.contains(&i.action)))
@@ -1458,7 +1460,12 @@ fn reconnects(now: &Q, after: &[WireRecord], items: &mut Vec<ReworkItem>) {
             let device = now.functions().get(end.cp.function).and_then(|f| f.device);
             let at = end_label(now, w, end.cp);
             if device.is_some_and(|d| exchanged.contains(&d)) && !loose.contains(&(w.wire.id, at.clone())) {
-                let says = ReworkChange::Layout(A::Reconnect, text!("rework-reconnect-at", at));
+                let was = (base.functions().get(end.cp.function)).map(|_| end_label(base, w, end.cp));
+                let words = match was.filter(|was| *was != at) {
+                    Some(was) => text!("rework-reconnect-from", was, at),
+                    None => text!("rework-reconnect-at", at),
+                };
+                let says = ReworkChange::Layout(A::Reconnect, words);
                 rows.push(ReworkItem::new(
                     A::Reconnect,
                     ReworkSubject::Wire(Box::new(w.clone())),

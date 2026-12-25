@@ -325,6 +325,7 @@ rework-not-listed-strip-parts = waar een eindplaat of een scheidingsplaat in zij
 rework-not-listed-hinge = de kant waar een deur scharniert
 rework-not-listed-earth-bond = de PE-potentiaalverbinding van een rail of een montageplaat
 rework-not-listed-no-way = een kabel, een slang of een draad die Routeren niet heeft gelegd, in een kabelgoot die is verplaatst of verwijderd
+rework-not-listed-staying = een slang of een buskabel die op een vervangen apparaat blijft, die eraf en er weer op gaat
 rework-not-listed-plc-address = een PLC-adres, dat het PLC-programma overneemt
 rework-not-listed-part-named = een draad of slang waarvan het artikel nu een naam heeft en die er geen had, met dezelfde maat en kleur
 # A face or a cabinet the release has no layout of
@@ -390,6 +391,8 @@ rework-parts-of = { $p0 } × { $p1 }
 rework-duct-size = kabelgoot { $p0 } → { $p1 } mm
 rework-with-everything = met alles wat erop staat
 rework-reconnect-at = bij { $p0 }, de draad blijft
+# The clamp's name in the release, and now
+rework-reconnect-from = van { $p0 } naar { $p1 }, de draad blijft
 rework-gland-again = wartel { $p0 } losdraaien en weer aandraaien op de nieuwe kabel
 rework-goes-over = wat erop staat, gaat over op de nieuwe
 rework-slide-further = { $p0 } · { $p1 } mm verder van het { $p2 }: { $p3 }

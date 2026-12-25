@@ -23,6 +23,9 @@ pub enum NotListed {
     /// What has a length and no stored way (a cable, a tube, a wire that Route has not laid), in a duct that moved or went:
     /// no record says that it lies there (doc 13-rework-cabinet §3.5.9, rule 10).
     NoWay,
+    /// A tube or a bus cable that stays on a device that is replaced: it comes off and goes back on, as a wire does,
+    /// whose ends have their rows.
+    Staying,
     /// A PLC address: no work in the cabinet.
     PlcAddress,
     /// The part of a wire or a tube that has one now and had none, in the size and colour it had: the thing in the
@@ -32,11 +35,12 @@ pub enum NotListed {
 
 impl NotListed {
     /// Every exception, in the line's order.
-    pub const ALL: [NotListed; 6] = [
+    pub const ALL: [NotListed; 7] = [
         NotListed::StripParts,
         NotListed::Hinge,
         NotListed::EarthBond,
         NotListed::NoWay,
+        NotListed::Staying,
         NotListed::PlcAddress,
         NotListed::PartNamed,
     ];
@@ -53,6 +57,7 @@ impl NotListed {
             NotListed::Hinge => text!("rework-not-listed-hinge"),
             NotListed::EarthBond => text!("rework-not-listed-earth-bond"),
             NotListed::NoWay => text!("rework-not-listed-no-way"),
+            NotListed::Staying => text!("rework-not-listed-staying"),
             NotListed::PlcAddress => text!("rework-not-listed-plc-address"),
             NotListed::PartNamed => text!("rework-not-listed-part-named"),
         }
@@ -117,7 +122,7 @@ pub fn rework_scope(kind: Kind) -> Option<ReworkScope> {
                 A::AddTube,
                 A::CheckSetting,
             ],
-            &[N::PartNamed],
+            &[N::Staying, N::PartNamed],
         ),
         // Which wires it makes of its connections; a tee's part.
         Kind::Junction => (&[A::RemakeEnd, A::MoveEnd], &[]),

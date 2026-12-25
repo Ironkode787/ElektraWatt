@@ -145,6 +145,7 @@ walks it. This design adds no list beside it; it changes that table's entries:
 | A terminal's place in its strip | a row: Move terminal; Add terminal says where |
 | A value set on a device | a row: Check setting |
 | A new or removed device without a part | a row: Mount device, Remove device |
+| A tube or a bus cable that stays on a device that is replaced | a named exception: see the drawings (a wire's end has its row, Take off and connect again) |
 | A PLC address | a named exception: no work in the cabinet |
 | The place of an end plate or a partition in its strip; a door's hinge side; the earth bond of a rail or a plate | a named exception: see the drawings |
 | A lock, a moved label, the usable area, the edge margin, the corner measured from; a layout space's name; a stored way | a named exception: no work (a way's length is the wire's row) |
@@ -157,12 +158,13 @@ exception of §3.5's table in it, it reads:
 
 - "Not on this list, so see the drawings: where an end plate or a partition stands in its strip; the side a door hinges
   on; the earth bond of a rail or a plate; a cable, a tube or a wire that Route has not laid, in a duct that moved or
-  went. No work in the cabinet: a PLC address, which the PLC program takes; a wire or a tube whose part has a name now
-  and had none, in the size and colour it had; a wire that only moved on a page or took another route; a new wire number
-  that no marker prints."
+  went; a tube or a bus cable that stays on a replaced device, which comes off and goes back on. No work in the cabinet:
+  a PLC address, which the PLC program takes; a wire or a tube whose part has a name now and had none, in the size and
+  colour it had; a wire that only moved on a page or took another route; a new wire number that no marker prints."
 - "Niet op deze lijst, kijk dus op de tekeningen: waar een eindplaat of een scheidingsplaat in zijn strook staat; de kant
   waar een deur scharniert; de PE-potentiaalverbinding van een rail of een montageplaat; een kabel, een slang of een
-  draad die Routeren niet heeft gelegd, in een kabelgoot die is verplaatst of verwijderd. Geen werk in de kast: een
+  draad die Routeren niet heeft gelegd, in een kabelgoot die is verplaatst of verwijderd; een slang of een buskabel die
+  op een vervangen apparaat blijft, die eraf en er weer op gaat. Geen werk in de kast: een
   PLC-adres, dat het PLC-programma overneemt; een draad of slang waarvan het artikel nu een naam heeft en die er geen
   had, met dezelfde maat en kleur; een draad die alleen op een pagina verschoof of een andere loop kreeg; een nieuw
   draadnummer dat op geen merker staat."
