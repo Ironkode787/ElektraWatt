@@ -1111,10 +1111,28 @@ impl Session {
         ))
     }
 
+    /// Whether the devices of `target` can take the part of `sheet`, by its kind: one the part dialog offers them
+    /// ([`Self::chooser_takes_kind`]) and `part.assign` does not refuse ([`Self::own_kind_text`]); any other target takes
+    /// it.
+    pub fn target_takes(&self, target: &PartTarget, sheet: &crate::PartSheet) -> bool {
+        match target {
+            PartTarget::Devices { devices, .. } => {
+                self.chooser_takes_kind(devices, sheet.text("kind"))
+                    && self.own_kind_of(target, sheet.read()).is_none()
+            }
+            _ => true,
+        }
+    }
+
     /// Why choosing `pick` for `target` would give a cabinet, its plate or a cable a part of another kind as its own,
     /// which `part.assign` refuses in the same words ([`ew_derive::kind_misfit`]); `None` where it would not, and for a
     /// mode that gives no own part (an added part's row, Add part…).
     pub fn own_kind_text(&self, target: &PartTarget, pick: &PartPick) -> Option<crate::Text> {
+        self.own_kind_of(target, &self.offer_part(pick)?)
+    }
+
+    /// [`Self::own_kind_text`] of a part not picked yet.
+    fn own_kind_of(&self, target: &PartTarget, part: &ew_schema::Part) -> Option<crate::Text> {
         let PartTarget::Devices { devices, mode } = target else {
             return None;
         };
@@ -1124,9 +1142,8 @@ impl Session {
         ) {
             return None;
         }
-        let part = self.offer_part(pick)?;
         let q = self.query();
-        (devices.iter()).find_map(|d| ew_derive::kind_misfit(&q, Id::from_uuid(*d), &part))
+        (devices.iter()).find_map(|d| ew_derive::kind_misfit(&q, Id::from_uuid(*d), part))
     }
 
     /// Why the plug `pick` does not fit the port `target` names: it closes a port of another size, or its data name none.

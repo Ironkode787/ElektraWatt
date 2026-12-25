@@ -292,7 +292,7 @@ pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) 
 /// The sheet's next step, as its main button says it: Save, or Save and use for the devices of the part it was made
 /// from.
 fn save_event(open: Option<&OpenSheet>) -> Event {
-    match open.is_some_and(|o| o.use_first) {
+    match open.is_some_and(|o| o.use_first && o.use_label().is_some()) {
         true => Event::Action("parts.save", json!({ "use": true })),
         false => Event::Action("parts.save", json!({})),
     }

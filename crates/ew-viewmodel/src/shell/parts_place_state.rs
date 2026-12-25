@@ -85,6 +85,9 @@ pub struct OpenSheet {
     /// Whether Save and use for is then the main button: he came to Parts for the part it was made from. Else he looked
     /// that part up as a template, Save is the main button and Save and use for stands beside it.
     pub use_first: bool,
+    /// Whether the devices it is made for (the chooser's, or those of the part in `instead`) can take it as its texts
+    /// give it now (`Session::target_takes`): only then does Save give it to them.
+    pub taken: bool,
     /// The makers the Maker field offers.
     pub manufacturers: Vec<String>,
     /// The symbols each piece can be drawn with, by its address and its name, the starter's first
@@ -126,9 +129,9 @@ pub struct OpenSheet {
 }
 
 impl OpenSheet {
-    /// The label of Save and use for: of a new part made from one the project uses.
+    /// The label of Save and use for: of a new part made from one the project uses, where what uses it can take it.
     pub fn use_label(&self) -> Option<String> {
-        let (_, users) = self.instead.as_ref()?;
+        let (_, users) = self.instead.as_ref().filter(|_| self.taken)?;
         Some(strings::format(key!("parts-save-use"), &[users]))
     }
 
@@ -854,7 +857,8 @@ impl PartsPlace {
 
     /// The label of Save: Save n to My parts for an import's set, Keep in my parts and save for several parts some of
     /// which are only in this project, Save and use for the chooser's target from a chooser and for the devices of the
-    /// part the open one was made from where he came for that part, else Save.
+    /// part the open one was made from where he came for that part and they can take it, else Save: a part made in
+    /// passing for another part goes to that part, not to the devices.
     pub fn save_label(&self) -> String {
         if self.set_shown() {
             let n = self.set.as_deref().map_or(0, ImportSet::to_save);
@@ -862,6 +866,9 @@ impl PartsPlace {
         }
         if (self.many.as_deref()).is_some_and(|m| m.sheets.iter().any(|(_, l)| *l == Lives::OnlyHere)) {
             return strings::text(key!("parts-save-keep")).to_owned();
+        }
+        if !self.under.is_empty() || self.sheet.as_ref().is_some_and(|o| !o.taken) {
+            return strings::text(key!("parts-save")).to_owned();
         }
         if let Some(label) = (self.sheet.as_ref().filter(|o| o.use_first)).and_then(OpenSheet::use_label) {
             return label;

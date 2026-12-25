@@ -260,6 +260,101 @@ fn his_own_of_a_part_he_looked_up_as_an_example_is_saved_first() {
     s.shutdown();
 }
 
+/// Another cable for -101W1, his own and thicker: what follows names the cores that take the new size, under Wires.
+#[test]
+fn a_thicker_cable_says_which_cores_change() {
+    let tmp = Tmp::new("thicker-cable");
+    let mut s = tmp.sample_in(Mode::Gui, true, "101");
+    done(&mut s, "parts.open", json!({"part": "EW-GEN-CBL-17"}));
+    done(&mut s, "parts.own", json!({}));
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "OWN-CBL-6"),
+        ("cable.csa", "6"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    save(&mut s);
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "select.set", json!({"refs": ["tag:-101W1"]}));
+    done(&mut s, "part.choose", json!({"use": 0}));
+    done(&mut s, "part.search", json!({"text": "OWN-CBL-6"}));
+    let idx = match s.dialog() {
+        Some(ew_viewmodel::shell::Dialog::Parts(
+            ew_viewmodel::shell::parts::dialogs::PartsDialog::PartChoose(c),
+        )) => (c.offers.iter())
+            .position(|o| o.part_number == "OWN-CBL-6")
+            .expect("his cable is offered"),
+        other => panic!("the part dialog: {other:?}"),
+    };
+    done(&mut s, "part.search", json!({"row": idx + 1}));
+    let words = s.part_replace_words(idx).expect("what follows");
+    let wires = (words.sections.iter())
+        .find(|x| x.heading == "Wires")
+        .expect("the wires");
+    let said: Vec<&str> = wires.lines.iter().map(|l| l.text.as_str()).collect();
+    assert_eq!(
+        said,
+        ["With the new part, 2.5 mm² becomes 6 mm² on cores BK, BN, BU, GNYE and GY of -101W1"]
+    );
+    s.shutdown();
+}
+
+/// Save gives a part only to devices that can take it: a part made in passing for a part made in the part dialog (an
+/// end plate) is saved for that part, and one whose Kind is then set to a rail is saved alone, back in the dialog.
+#[test]
+fn save_gives_a_part_only_to_devices_that_can_take_it() {
+    let tmp = Tmp::new("save-for-devices");
+    let mut s = tmp.sample_in(Mode::Gui, true, "102");
+    done(
+        &mut s,
+        "select.set",
+        json!({"refs": ["tag:-X1021:1", "tag:-X1021:2"]}),
+    );
+    done(&mut s, "part.choose", json!({}));
+    let users = match s.dialog() {
+        Some(ew_viewmodel::shell::Dialog::Parts(
+            ew_viewmodel::shell::parts::dialogs::PartsDialog::PartChoose(c),
+        )) => c.target_text.clone(),
+        other => panic!("the part dialog: {other:?}"),
+    };
+    let label = |s: &ShellModel| s.parts_place().expect("Parts").save_label();
+    let fill = |s: &mut ShellModel, fields: &[(&str, &str)]| {
+        for (field, value) in fields {
+            done(s, "parts.field", json!({"field": field, "value": value}));
+        }
+    };
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    fill(&mut s, &[("manufacturer", "Example"), ("part_number", "OWN-DEV")]);
+    assert_eq!(label(&s), format!("Save and use for {users}"));
+    done(&mut s, "parts.row", json!({"table": "accessories"}));
+    done(
+        &mut s,
+        "parts.new",
+        json!({"start": "accessory", "for_field": "accessories[0].part"}),
+    );
+    fill(&mut s, &[("manufacturer", "Example"), ("part_number", "OWN-END")]);
+    assert_eq!(label(&s), "Save", "it goes to the part it is made for");
+    done(&mut s, "parts.save", json!({}));
+    assert_eq!(label(&s), format!("Save and use for {users}"));
+    done(&mut s, "parts.row", json!({"table": "accessories", "remove": 1}));
+    fill(&mut s, &[("kind", "rail")]);
+    assert_eq!(label(&s), "Save", "no device takes a rail");
+    done(&mut s, "parts.save", json!({}));
+    assert!(
+        matches!(
+            s.dialog(),
+            Some(ew_viewmodel::shell::Dialog::Parts(
+                ew_viewmodel::shell::parts::dialogs::PartsDialog::PartChoose(_)
+            ))
+        ),
+        "back in the part dialog, nothing refused"
+    );
+    done(&mut s, "ui.dismiss", json!({}));
+    assert_eq!(users_of(&mut s, "OWN-DEV"), Vec::<String>::new());
+    s.shutdown();
+}
+
 /// His own of the starter part `starter`, numbered `number`, saved and given to all that uses it: the button's label
 /// and the toast's words.
 fn own_and_use(s: &mut ShellModel, starter: &str, number: &str) -> (String, String) {

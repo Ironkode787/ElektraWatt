@@ -125,6 +125,28 @@ pub fn table_add_word(path: &str) -> Option<&'static str> {
     Some(strings::text(key))
 }
 
+/// Whether the devices the open sheet is made for can take its part as it is now ([`OpenSheet::taken`]).
+fn taken(session: &ew_api::Session, origin: &Origin, open: &OpenSheet) -> bool {
+    match (&open.instead, origin) {
+        (Some((from, _)), _) => {
+            let devices = session.part_uses(*from).devices;
+            devices.is_empty()
+                || session.target_takes(
+                    &PartTarget::Devices {
+                        devices: devices.into_iter().map(|(d, _)| d).collect(),
+                        mode: ew_api::AssignMode::Replace {
+                            from: *from,
+                            added: None,
+                        },
+                    },
+                    &open.sheet,
+                )
+        }
+        (None, Origin::Chooser(c)) => session.target_takes(&c.target, &open.sheet),
+        _ => true,
+    }
+}
+
 /// The symbols each piece of `sheet` can be drawn with, in the window's language ([`ew_api::Session::piece_symbols`]).
 fn piece_symbols_of(session: &ew_api::Session, sheet: &PartSheet) -> Vec<Vec<(String, String)>> {
     let lang = strings::rule_language().split('-').next().unwrap_or("en");
@@ -568,6 +590,7 @@ impl Area<State> {
                 used_by,
                 instead: None,
                 use_first: false,
+                taken: true,
                 manufacturers,
                 piece_symbols,
                 error: None,
@@ -1149,6 +1172,7 @@ impl Area<State> {
                 open.missing = missing_words(&session.names_missing(open.sheet.read()));
                 open.proposed_category = session.proposed_category(&open.sheet);
             }
+            open.taken = taken(session, &place.origin, open);
             open.piece_symbols = piece_symbols_of(session, &open.sheet);
         }
     }
@@ -2117,7 +2141,7 @@ impl Area<State> {
             })
         };
         let use_for = (open.instead.as_ref())
-            .filter(|(from, _)| !for_devices && !another && replaces(from))
+            .filter(|(from, _)| open.taken && !for_devices && !another && replaces(from))
             .and_then(|(from, devices)| {
                 let offer = self.session_offer(
                     "use_for",
@@ -2159,6 +2183,12 @@ impl Area<State> {
             Origin::Chooser(mut chooser) => {
                 // Save and use for: the part goes to the devices it was chosen for, and the place gives way.
                 self.parts_place = None;
+                if !open.taken {
+                    // Of a kind they cannot take: saved, and back in the part dialog as it was.
+                    let _ = self.open_dialog(Dialog::Parts(PartsDialog::PartChoose(chooser)));
+                    self.part_refresh();
+                    return Outcome::Done;
+                }
                 chooser.query.text = number.clone();
                 chooser.cursor = None;
                 let _ = self.open_dialog(Dialog::Parts(PartsDialog::PartChoose(chooser)));
@@ -2198,7 +2228,7 @@ impl Area<State> {
                 }
                 Outcome::Done
             }
-            Origin::Project | Origin::Finding { .. } if for_devices && open.instead.is_some() => {
+            Origin::Project | Origin::Finding { .. } if for_devices && open.taken && open.instead.is_some() => {
                 // Save and use for: what uses the part it was made from gets it.
                 self.parts_place = None;
                 match (open.instead, self.saved_copy(item)) {
