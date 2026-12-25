@@ -671,11 +671,21 @@ fn ref_axis((xn, xd): (i128, i128), (a, b): (i128, i128), (sn, sd): (i128, i128)
         .map(|c| c as u32)
 }
 
+/// The connection grid `Page` holds when deserialised (`ew_schema::page_grid`): clamped to `[1 mm, 100 mm]`.
+fn ref_page_grid((n, d): (u64, u64)) -> (i128, i128) {
+    let g = Grid::new(n, d).unwrap();
+    let (gn, gd) = (i128::from(g.num()), i128::from(g.den()));
+    if gn < gd * 1_000_000 {
+        (1_000_000, 1)
+    } else if gn > gd * 100_000_000 {
+        (100_000_000, 1)
+    } else {
+        (gn, gd)
+    }
+}
+
 fn ref_cell(p: &Params, x: i64, y: i64) -> Option<String> {
-    let g = (
-        i128::from(Grid::new(p.page_grid.0, p.page_grid.1).unwrap().num()),
-        { i128::from(Grid::new(p.page_grid.0, p.page_grid.1).unwrap().den()) },
-    );
+    let g = ref_page_grid(p.page_grid);
     let rat = |(n, d): (u64, u64)| {
         let g = Grid::new(n, d).unwrap();
         (i128::from(g.num()), i128::from(g.den()))
@@ -725,6 +735,50 @@ fn a_row_past_z_is_aa_in_the_rule_and_the_reference() {
     assert_eq!(ref_row_label(&az, 25), "Z");
     assert_eq!(ref_row_label(&az, 27), "AB");
     assert_eq!(ref_row_label(&az, 26 + 26 * 26), "AAA");
+}
+
+/// Regression for the random failure seed `cc 2484da60ccba18ee61ff36374232ca02a6628572ea751251c9a534f0dec69522`:
+/// `Page` clamps its stored grid to `[1 mm, 100 mm]` (`ew_schema::page_grid`), so `ref_cell` must clamp the
+/// page grid the same way instead of snapping against an unclamped sub-1 mm (or > 100 mm) grid.
+#[test]
+fn sub_millimetre_and_over_100mm_page_grids_match_reference() {
+    use proptest::strategy::ValueTree;
+    use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
+
+    let seed: [u8; 32] = [
+        0x24, 0x84, 0xda, 0x60, 0xcc, 0xba, 0x18, 0xee, 0x61, 0xff, 0x36, 0x37, 0x42, 0x32, 0xca, 0x02, 0xa6,
+        0x62, 0x85, 0x72, 0xea, 0x75, 0x12, 0x51, 0xc9, 0xa5, 0x34, 0xf0, 0xde, 0xc6, 0x95, 0x22,
+    ];
+    let strat = (
+        params(),
+        proptest::collection::vec((coordinate(), coordinate()), 1..12),
+    );
+    let mut runner =
+        TestRunner::new_with_rng(Config::default(), TestRng::from_seed(RngAlgorithm::ChaCha, &seed));
+    let (p, pts) = strat.new_tree(&mut runner).unwrap().current();
+    let m = model_of(&p);
+    let q = Q::new(&m);
+    for (x, y) in pts {
+        let got = (*q.get::<CellOf>((id(PAGE), pt(x, y))))
+            .as_ref()
+            .map(ToString::to_string);
+        assert_eq!(got, ref_cell(&p, x, y), "seed case {p:?} point ({x}, {y})");
+    }
+
+    // Explicit > 100 mm clamp case: stored 200 mm grid reads as 100 mm, so a point at 100 mm - 1 nm snaps to 100 mm.
+    let over = Params {
+        page_grid: (200_000_000, 1),
+        header: None,
+        columns: (5, 0, (100_000_000, 1)),
+        rows: (5, false, (100_000_000, 1)),
+    };
+    let m = model_of(&over);
+    let q = Q::new(&m);
+    let got = (*q.get::<CellOf>((id(PAGE), pt(99_999_999, 0))))
+        .as_ref()
+        .map(ToString::to_string);
+    assert_eq!(got.as_deref(), Some("A1"));
+    assert_eq!(ref_cell(&over, 99_999_999, 0), got);
 }
 
 /// The two page grids of the format at realistic frame sizes: the native 4 mm grid with a 10 mm band and
