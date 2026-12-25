@@ -566,7 +566,11 @@ fn the_number_of_a_short_wire_stands_level_past_its_pins_numbers() {
         let part = PartId(id(k));
         let at = b.at(b.pin(k, pin));
         // Right of the pin's line at the pin's outer end.
-        let up = if pin == "1" { -10 - LABEL_CLEAR } else { LABEL_CLEAR };
+        let up = if pin == "1" {
+            -10 - LABEL_CLEAR
+        } else {
+            LABEL_CLEAR
+        };
         let rel = at.minus(b.page.parts.iter().find(|q| q.id == part).expect("the part").at);
         b.label(
             Owner::Part(part),
@@ -577,13 +581,25 @@ fn the_number_of_a_short_wire_stands_level_past_its_pins_numbers() {
         );
     }
     let w = b.run("w", b.pin("K1", "2"), b.pin("K2", "1"), &[]);
-    let number = b.label(Owner::Wire(w), 0, LabelKind::WireNumber, (46, 10), Places::AlongWire);
+    let number = b.label(
+        Owner::Wire(w),
+        0,
+        LabelKind::WireNumber,
+        (46, 10),
+        Places::AlongWire,
+    );
     let settled = settle_labels(&b.page);
     let placed = find(&settled, number);
     assert!(!placed.turned, "level: {placed:?}");
-    assert_eq!(placed.rect.centre().y, s(10) + 8, "at the line's middle: {placed:?}");
+    assert_eq!(
+        placed.rect.centre().y,
+        s(10) + 8,
+        "at the line's middle: {placed:?}"
+    );
     assert!(
-        settled.iter().all(|o| o.id == number || !o.rect.overlaps(placed.rect)),
+        settled
+            .iter()
+            .all(|o| o.id == number || !o.rect.overlaps(placed.rect)),
         "on no other text: {settled:?}"
     );
 }

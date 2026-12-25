@@ -124,7 +124,10 @@ fn f7_a_part_on_a_part_and_a_part_outside_the_drawing_area() {
     let mut c = clean();
     c.device("K3", p(60, 10));
     let q = measure(&c.page);
-    assert_eq!(q.findings.parts_on_parts, vec![(PartId(id("K3")), LiesOn::Outside)]);
+    assert_eq!(
+        q.findings.parts_on_parts,
+        vec![(PartId(id("K3")), LiesOn::Outside)]
+    );
 }
 
 #[test]

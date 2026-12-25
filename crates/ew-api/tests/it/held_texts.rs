@@ -525,7 +525,9 @@ fn an_edit_that_sets_a_pin_on_another_parts_pin_says_so() {
         .expect("placed");
     }
     let said = |s: &mut Session, name: &str, params: Value| -> Vec<[String; 2]> {
-        let r = s.execute(&cmd(name, params)).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let r = s
+            .execute(&cmd(name, params))
+            .unwrap_or_else(|e| panic!("{name}: {e}"));
         let words = |t: &ew_api::Text, l: &str| {
             let lang = l.parse().expect("a language");
             ew_api::catalogue().text_for(t, Some(&lang))
@@ -537,7 +539,13 @@ fn an_edit_that_sets_a_pin_on_another_parts_pin_says_so() {
     };
     let (upper, lower) = {
         let t = s.page_tables("1").expect("page 1");
-        let at = |r: i64| t.reps.iter().find(|x| x.pos.1 == point(66, r)[1]).expect("a coil").id;
+        let at = |r: i64| {
+            t.reps
+                .iter()
+                .find(|x| x.pos.1 == point(66, r)[1])
+                .expect("a coil")
+                .id
+        };
         (at(30), at(40))
     };
     let up = |reps: &[Uuid], n: i64| json!({"reps": reps.iter().map(ToString::to_string).collect::<Vec<_>>(), "steps": [0, n]});
@@ -559,18 +567,34 @@ fn an_edit_that_sets_a_pin_on_another_parts_pin_says_so() {
         .collect();
     let told = " Move one of them one grid step off and draw the wire.";
     assert_eq!(found, [format!("{}{told}", met[0][0])]);
-    assert_eq!(said(&mut s, "rep.move", up(&[upper, lower], 2)), Vec::<[String; 2]>::new());
-    assert_eq!(said(&mut s, "rep.move", up(&[lower], 1)), Vec::<[String; 2]>::new());
+    assert_eq!(
+        said(&mut s, "rep.move", up(&[upper, lower], 2)),
+        Vec::<[String; 2]>::new()
+    );
+    assert_eq!(
+        said(&mut s, "rep.move", up(&[lower], 1)),
+        Vec::<[String; 2]>::new()
+    );
 
     // Pasted, with its A1 on the A2 of the lower coil.
     let copied = s.copy_fragment(&[upper]).expect("copied").text;
-    let fragment = ew_api::window::parse_fragment(&copied).expect("the copy reads").params;
+    let fragment = ew_api::window::parse_fragment(&copied)
+        .expect("the copy reads")
+        .params;
     let paste = |at: [i64; 2]| json!({"page": page, "at": at, "fragment": fragment});
     // The paste holds the copy at a point of its own: how many grid steps from the point given its A1 lands.
-    assert_eq!(said(&mut s, "edit.paste", paste(point(86, 41))), Vec::<[String; 2]>::new());
+    assert_eq!(
+        said(&mut s, "edit.paste", paste(point(86, 41))),
+        Vec::<[String; 2]>::new()
+    );
     let (right, down) = {
         let t = s.page_tables("1").expect("page 1");
-        let new = t.reps.iter().find(|r| ![upper, lower].contains(&r.id)).expect("pasted").id;
+        let new = t
+            .reps
+            .iter()
+            .find(|r| ![upper, lower].contains(&r.id))
+            .expect("pasted")
+            .id;
         let pins = t.cps.iter().filter(|c| c.rep == new);
         let a1 = pins.map(|c| c.at).min_by_key(|p| p.1).expect("a pin");
         let steps = |nm: i64| (nm * 3 + 7_937_500 / 2) / 7_937_500;

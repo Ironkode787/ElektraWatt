@@ -254,11 +254,9 @@ fn a_pin_dropped_on_a_free_pin_steps_back_and_is_joined_or_says_it_is_not() {
     }
     let last = toasts(&s);
     assert!(
-        last.iter().any(|(t, _)| t.starts_with(
-            "-101K3:14 stands on -101K5:13, and the page shows no wire between them."
-        ) || t.starts_with(
-            "-101K5:13 stands on -101K3:14, and the page shows no wire between them."
-        )),
+        last.iter().any(|(t, _)| t
+            .starts_with("-101K3:14 stands on -101K5:13, and the page shows no wire between them.")
+            || t.starts_with("-101K5:13 stands on -101K3:14, and the page shows no wire between them.")),
         "{last:?}"
     );
     s.shutdown();
@@ -279,7 +277,11 @@ fn a_row_of_terminals_dropped_on_the_poles_of_a_breaker_gets_every_line_or_names
         let tmp = Tmp::new("placement-row-on-poles");
         let mut s = common::new_project(&tmp);
         done(&mut s, "tool.place", json!({}));
-        done(&mut s, "place.pick", json!({"symbol": "ew.iec.mcb-3p@qet10", "letter": "F"}));
+        done(
+            &mut s,
+            "place.pick",
+            json!({"symbol": "ew.iec.mcb-3p@qet10", "letter": "F"}),
+        );
         done(&mut s, "nav.goto", json!({ "text": "101-C6" }));
         done(&mut s, "canvas.activate", json!({ "alt": true }));
         done(&mut s, "ui.dismiss", json!({}));

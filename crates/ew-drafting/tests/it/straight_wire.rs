@@ -80,7 +80,12 @@ fn wired_row() -> Page {
     for (k, x) in [10, 14, 18, 22].into_iter().enumerate() {
         let (above, name) = (format!("T{}", k + 1), format!("K{}", k + 1));
         b.device(&above, p(x, 2));
-        b.run(&above.replace('T', "w"), b.pin(&above, "2"), b.pin(&name, "1"), &[]);
+        b.run(
+            &above.replace('T', "w"),
+            b.pin(&above, "2"),
+            b.pin(&name, "1"),
+            &[],
+        );
     }
     b
 }
@@ -100,7 +105,11 @@ fn a_wire_crosses_the_wires_of_a_row_one_step_outside_its_pins() {
     assert_eq!(rail.expect("a route").route, [p(4, 9), p(28, 9)], "the Wire tool");
     let id = b.wire("rail", ends.0, ends.1, &[]);
     let plan = route(&b.page, &jobs(&b.page, Scope::Page));
-    let laid = plan.routes.iter().find(|(w, _)| *w == id).expect("Route takes it");
+    let laid = plan
+        .routes
+        .iter()
+        .find(|(w, _)| *w == id)
+        .expect("Route takes it");
     assert_eq!(laid.1, [p(4, 9), p(28, 9)], "Route");
     assert_eq!((plan.after.faults, plan.after.counts.crossings), (0, 4));
 }
@@ -112,7 +121,12 @@ fn a_wire_never_crosses_on_a_corner_of_another() {
     b.device("T", p(12, 2));
     // From T down to line 9 and over it to K1's pin: a corner on the rail's line, one step outside the pin.
     b.run("w", b.pin("T", "2"), b.pin("K1", "1"), &[p(12, 8), p(10, 8)]);
-    b.run("v", b.pin("K3", "1"), b.pin("T", "2"), &[p(18, 9), p(16, 9), p(16, 7), p(12, 7)]);
+    b.run(
+        "v",
+        b.pin("K3", "1"),
+        b.pin("T", "2"),
+        &[p(18, 9), p(16, 9), p(16, 7), p(12, 7)],
+    );
     let found = route_wire(
         &b.page,
         WireEnd::Pin(b.pin_id("in", "1")),
@@ -123,7 +137,11 @@ fn a_wire_never_crosses_on_a_corner_of_another() {
     b.wire("rail", b.pin("in", "1"), b.pin("out", "1"), &found.route);
     let q = measure(&b.page);
     let rail = ew_drafting::WireId(crate::kit::id("rail"));
-    assert!(!geom::corners(&geom::clean(&found.route)).is_empty(), "{:?}", found.route);
+    assert!(
+        !geom::corners(&geom::clean(&found.route)).is_empty(),
+        "{:?}",
+        found.route
+    );
     assert!(
         q.findings.false_joints.iter().all(|(w, _)| !w.contains(&rail))
             && q.findings.through_points.iter().all(|(w, _, _)| *w != rail)
