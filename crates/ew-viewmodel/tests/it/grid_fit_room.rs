@@ -57,13 +57,20 @@ fn the_sample_pages_changed_to_4_mm_route_every_wire() {
     shell.shutdown();
     let (session, _) = Session::open_read_only(&tmp.sample_copy(), "test").expect("the saved copy");
     let layout = session.layout_report(Some("104")).expect("104's layout");
-    // The sensors' BU wires aside: Change and fit runs them up along their own symbols, and the four lines of a sensor's
-    // texts leave its cable's tag no room but across that wire.
-    let through: Vec<&str> = layout[0]
-        .through_texts
-        .iter()
-        .map(|t| t.connection.as_str())
-        .filter(|c| !["-201B1:BU → -X1041:5/b", "-201B2:BU → -X1041:8/b"].contains(c))
+    // Change and fit runs the sensors' BU wires up along their own symbols, and the four lines of a sensor's texts leave
+    // its cable's tag no room but across that wire. These crossings aside, by wire and by whose text it is.
+    let known = [
+        ("-201B1:BU → -X1041:5/b", "+FLD-201B1"),
+        ("-201B1:BU → -X1041:5/b", "the cable mark \"0.25 BK\""),
+        ("-201B2:BU → -X1041:8/b", "the cable mark \"0.25 BK\""),
+    ];
+    let through: Vec<(&str, &str)> = (layout[0].through_texts.iter())
+        .map(|t| (t.connection.as_str(), t.symbol.as_str()))
+        .filter(|crossing| !known.contains(crossing))
         .collect();
-    assert_eq!(through, Vec::<&str>::new(), "no wire through a text on 104");
+    assert_eq!(
+        through,
+        Vec::<(&str, &str)>::new(),
+        "no wire through a text on 104"
+    );
 }
