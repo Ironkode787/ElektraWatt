@@ -183,13 +183,15 @@ auto-fill-title = Auto-fill rail
 auto-fill-ok = Fill
 auto-fill-order-schematic = Schematic
 auto-fill-order-dt = DT
-auto-fill-devices-all = Ticked: the cabinet's devices and those whose part goes on a rail; sensors, cylinders, motors and valve terminals without a location are not. A ticked device without a location takes the cabinet's.
+auto-fill-devices-all = Ticked: every device whose part mounts on a rail. The others are listed with the reason. A ticked device without a location takes the cabinet's.
 auto-fill-devices-marked = { $p0 ->
         [one] Ticked: the device marked in Unplaced devices
        *[other] Ticked: the { $p0 } devices marked in Unplaced devices
     }.
 auto-fill-cause-all-placed = Every device of { $p0 } is placed already.
 auto-fill-cause-none = No device has the location { $p0 } yet: give devices this location in Properties, under Structure.
+auto-fill-cause-no-rail-part = There is no device that waits whose part is known to mount on a rail.
+fill-row-not = { $p0 }: { $p1 }
 layout-show-item-numbers = Show item numbers
 enclosure-new-no-part = No enclosure part is in the project or an installed library; New enclosure… in the list makes one.
 # The Create enclosure dialog draws an enclosure the location has, and off a panel layout page it makes one.

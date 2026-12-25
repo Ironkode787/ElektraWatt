@@ -15,8 +15,8 @@ the parts list and the enclosure legend read it from there.
    belongs to a location (`+CAB1`), the cabinet. The dialog proposes the page's location, else the one most devices on
    the wiring pages have, else the first, but never one a supply comes from (`+Supply`): where that is the only one,
    choose the location yourself.
-   In a project without a location it proposes **New location**, the first choice of the Location list, with a code such as
-   `CAB1` that you can change. It proposes the first enclosure part of the project or of an installed library, such as
+   In a project without a location it proposes **New location**, the first choice of the Location list, with a code such
+   as `CAB1` that you can change. It proposes the first enclosure part of the project or of an installed library, such as
    "Wall enclosure 600 × 800 × 250 mm"; choose others from the lists if you like, then **Create**.
    The page now shows the enclosure and its mounting plate, centred on the whole sheet at the scale that fits it, and
    the layout gets its legend: a list page right after the layout page (902.1 after 902) with the number, tag,
@@ -77,8 +77,9 @@ the parts list and the enclosure legend read it from there.
    devices: `Down` to a row and `Enter` floats it the same way.
 8. To fill a rail at once, select the rail and choose **Draw ▸ Layout ▸ Auto-fill rail…**: it lists the cabinet's
    unplaced devices and the devices without a location, each with a tick. The devices you marked in the list start
-   ticked; else the cabinet's own devices and those whose part goes on a rail, while sensors, cylinders, motors and
-   valve terminals without a location start unticked. Untick what stands in the field and choose **Fill**: the ticked
+   ticked, else every one whose part mounts on a rail. A device that does not go on a rail is greyed and says why; for a
+   part of your own that does not say what it mounts on, set **Mounts on** in Parts. Untick what stands in the field and
+   choose **Fill**: the ticked
    devices are placed in the order of the schematic or of their tags, a ticked device without a location takes the
    cabinet's (one step of Undo), and a toast says what did not fit. When there is nothing to place, the dialog says
    why.

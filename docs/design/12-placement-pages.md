@@ -517,14 +517,13 @@ snap_on_rail(rail, device, cursor, mode):
 - **Bulk placement.** Auto-fill rail… (`layout.auto_fill_rail`) offers the cabinet's unplaced devices, then the
   devices without a location, each a row with a tick; Fill places the ticked ones, and a ticked device without a
   location takes the cabinet's location in the same undo step (a refused fill takes it back). The devices marked in
-  Unplaced devices start ticked; without marks the **first guess** reads only what the model already holds of a
-  device, first match wins: (1) its primary part's mount kind: a rail profile is ticked, any other kind (screwed, in a
-  cut-out, on a busbar) is not; (2) it has the cabinet's location: ticked; (3) it stands outside the
-  cabinet, the one guess Give location shares (`stands_outside`): a sensor, a cylinder, a motor or a valve terminal by
-  its FnDef category, or every wire and core from it ends at a terminal's field side or, as a cable's core, at a
-  device in the cabinet: unticked; (4) otherwise
-  ticked. No data is added to a device. A script names the devices (`devices`: IDs or tags of those offered; another
-  is refused in words) or, leaving them out, takes the guess. Schematic order is (page order, row, column) of each
+  Unplaced devices start ticked, without marks all of them. Only a device whose primary part mounts on a rail profile,
+  or a strip with terminals, can be ticked; any other stands greyed with the reason (`NotOnRail`): no part, a part that
+  does not say what it mounts on (Mounts on, in Parts), or one that mounts otherwise. A script names the devices
+  (`devices`: IDs or tags; one that cannot be ticked is refused with its reason) or, leaving them out, takes the
+  ticked ones. **Give location…** leaves a device unticked that stands outside the cabinet (`stands_outside`): a sensor,
+  a cylinder, a motor or a valve terminal by its FnDef category, or one whose every wire and core ends at a terminal's
+  field side or, as a cable's core, at a device in the cabinet. Schematic order is (page order, row, column) of each
   device's main representation. **`Auto-fill rail` keeps `30 mm` (`30_000_000 nm`) clear at both ends of the rail**,
   placing items (including any leading or trailing strip end brackets) inside `[30 mm, L − 30 mm]` so auto-filled
   devices stand clear of the default `25 mm` M5 fixing screw at each rail end ([12](12-surface-features.md) §10.3).

@@ -26,7 +26,7 @@
 use egui::{RichText, Ui};
 use ew_viewmodel::key;
 use ew_viewmodel::shell::parts::var_type_word;
-use ew_viewmodel::shell::{FormTable, TICK, TICKED};
+use ew_viewmodel::shell::{FormTable, NO_TICK, TICK, TICKED};
 use ew_viewmodel::strings;
 
 use crate::app::Event;
@@ -274,13 +274,16 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) -> O
                         if !typed {
                             let (rect, response) = ui
                                 .allocate_exact_size(egui::vec2(key_width, t.size_row), egui::Sense::hover());
+                            // Greyed where it cannot be ticked.
+                            let colour = if row.cells.iter().any(|c| c == NO_TICK) {
+                                t.text_disabled.color32()
+                            } else {
+                                t.text_primary.color32()
+                            };
                             // Cut at the column's end with "…", the whole text in the tooltip.
                             let mut job = egui::text::LayoutJob::single_section(
                                 row.key.clone(),
-                                egui::TextFormat::simple(
-                                    theme::font(&t.type_small),
-                                    t.text_primary.color32(),
-                                ),
+                                egui::TextFormat::simple(theme::font(&t.type_small), colour),
                             );
                             job.wrap = egui::text::TextWrapping::truncate_at_width(
                                 (key_width - 2.0 * t.space_4).max(0.0),
@@ -290,7 +293,7 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) -> O
                             ui.painter().galley(
                                 egui::pos2(rect.left() + t.space_4, rect.center().y - galley.size().y / 2.0),
                                 galley,
-                                t.text_primary.color32(),
+                                colour,
                             );
                             if cut {
                                 response.on_hover_text(&row.key);
@@ -325,9 +328,14 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) -> O
                                     egui::vec2(t.size_row, t.size_row),
                                 );
                                 // Placed, not put: the columns after it keep their place.
-                                let check = ui.place(field, egui::Checkbox::without_text(&mut on));
+                                let can = value != NO_TICK;
+                                let check = ui
+                                    .add_enabled_ui(can, |ui| {
+                                        ui.place(field, egui::Checkbox::without_text(&mut on))
+                                    })
+                                    .inner;
                                 check.widget_info(|| {
-                                    egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, &name)
+                                    egui::WidgetInfo::selected(egui::Role::CheckBox, can, on, &name)
                                 });
                                 if check.changed() {
                                     let text = if on { TICKED } else { "" };

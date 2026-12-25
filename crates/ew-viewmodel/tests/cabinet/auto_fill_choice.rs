@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Auto-fill rail lets the person choose which devices go on the rail. Its form lists the cabinet's unplaced
-//! devices and the devices without a location, each with a tick set by a first guess from what the model already says
-//! (the cabinet's location, a part that goes on a rail, a field category); field devices start unticked and are
-//! neither given the cabinet's location nor placed. A script names the devices or takes the guess.
+//! devices and the devices without a location: those whose part mounts on a rail ticked, the others with the reason and
+//! without a tick; they are neither given the cabinet's location nor placed. A script names the devices or takes the
+//! ticked ones.
 
 use crate::common;
 
@@ -94,16 +94,16 @@ fn the_form_ticks_the_cabinets_devices_and_leaves_the_field_unticked() {
         table
             .rows
             .iter()
-            .find(|r| r.key == tag)
+            .find(|r| r.key.split(':').next() == Some(tag))
             .map(|r| r.cells[0] == "yes")
-            .unwrap_or_else(|| panic!("{tag} is offered: {:?}", table.rows))
+            .unwrap_or_else(|| panic!("{tag} is listed: {:?}", table.rows))
     };
     assert!(tick("-102F1"), "the cabinet's own breaker");
     assert!(
         tick("-103F1"),
         "a breaker without a location whose part goes on the rail"
     );
-    assert!(!tick("-104B1"), "a position switch is field equipment");
+    assert!(!tick("-104B1"), "a position switch: its part mounts on no rail");
     assert!(
         !table.rows.iter().any(|r| r.key == "-201M1"),
         "a cylinder stands on the machine: no rail takes it"
@@ -120,6 +120,49 @@ fn the_form_ticks_the_cabinets_devices_and_leaves_the_field_unticked() {
     assert_eq!(s.current_folio(), Some("902"));
     assert!(!placed(&s, "-103F1") && !in_cabinet(&s, "-103F1"));
     assert!(in_cabinet(&s, "-102F1"));
+    s.shutdown();
+}
+
+/// Only a device whose part is known to mount on a rail can be ticked. One whose part, made by the person himself, does
+/// not say what it mounts on, and one screwed to the plate, stand in the list with the reason and cannot be ticked;
+/// a script that names one is refused in the same words.
+#[test]
+fn a_part_not_known_to_mount_on_a_rail_is_listed_with_the_reason() {
+    let tmp = Tmp::new("fill-unknown");
+    let mut s = tmp.sample_in(Mode::Gui, true, "902");
+    let rail = set_up(&tmp, &mut s);
+    for (tag, own, mount) in [("-102F1", "MY-MCB", ""), ("-103F1", "MY-BLOCK", "screw")] {
+        common::own_open(&mut s, "EW-GEN-MCB-1", own);
+        done(&mut s, "parts.field", json!({"field": "mech.mount_kind", "value": mount}));
+        done(&mut s, "parts.save", json!({}));
+        done(&mut s, "parts.back", json!({}));
+        done(&mut s, "select.set", json!({"refs": [format!("tag:{tag}")]}));
+        common::give_part(&mut s, own);
+    }
+    done(&mut s, "page.goto", json!({"folio": "902"}));
+    done(&mut s, "layout.auto_fill_rail", json!({"rail": rail}));
+    let rows = common::form(&s).table.expect("the devices").rows;
+    let unknown = "-102F1: its part MY-MCB does not say what it mounts on: set Mounts on in Parts";
+    for said in [unknown, "-103F1: screw-mounted, not on a rail"] {
+        let i = (rows.iter().position(|r| r.key == said)).unwrap_or_else(|| panic!("{said}: {rows:?}"));
+        s.set_form_table_cell(i, Some(0), ew_viewmodel::shell::TICKED);
+        assert_ne!(
+            common::form(&s).table.unwrap().rows[i].cells[0],
+            ew_viewmodel::shell::TICKED,
+            "{said}"
+        );
+    }
+    let Outcome::Failed { message } = s.submit_form() else {
+        panic!("nothing can be ticked")
+    };
+    assert!(message.contains("no device that waits"), "{message}");
+    done(&mut s, "ui.dismiss", json!({}));
+    let params = json!({"rail": rail, "order": "dt", "devices": ["-102F1"]});
+    let Outcome::Failed { message } = s.dispatch("layout.auto_fill_rail", &params) else {
+        panic!("refused")
+    };
+    assert_eq!(message, unknown);
+    assert!(!placed(&s, "-102F1") && !placed(&s, "-103F1"));
     s.shutdown();
 }
 

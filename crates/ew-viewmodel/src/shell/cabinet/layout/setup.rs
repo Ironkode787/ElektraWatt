@@ -31,6 +31,16 @@ pub(super) fn in_words(message: &str) -> String {
     out
 }
 
+/// A device Auto-fill rail lists.
+struct FillOffer {
+    device: Uuid,
+    tag: String,
+    /// Whether it starts ticked.
+    ticked: bool,
+    /// Its tag and why it does not go on a rail; `None` for one that can be ticked.
+    why: Option<String>,
+}
+
 /// The orders of the Auto-fill rail dialog, `(value, words)` (a choice list built at run time).
 fn fill_orders() -> Vec<(String, String)> {
     vec![
@@ -820,10 +830,10 @@ impl Area<State> {
             .or_else(|| panel.carriers.iter().find(|c| c.axis.is_some()).map(|c| c.id))
     }
 
-    /// The devices Auto-fill rail offers on the page shown (`Session::fill_candidates`: the cabinet's unplaced devices,
-    /// then those without a location), each with its tag and whether it starts ticked: the devices marked in Unplaced
-    /// devices where some are, else the first guess.
-    fn fill_offer(&self, panel: &PanelTables) -> Vec<(Uuid, String, bool)> {
+    /// The devices Auto-fill rail lists on the page shown (`Session::fill_candidates`: the cabinet's unplaced devices,
+    /// then those without a location). Of those that go on a rail the ones marked in Unplaced devices start ticked,
+    /// all of them where none is marked.
+    fn fill_offer(&self, panel: &PanelTables) -> Vec<FillOffer> {
         let Some(project) = &self.project else {
             return Vec::new();
         };
@@ -832,14 +842,15 @@ impl Area<State> {
             .session
             .fill_candidates(panel.surface)
             .into_iter()
-            .map(|(d, guess)| {
-                let tag = project.session.device_tag(d).unwrap_or_default();
-                let ticked = if marked.is_empty() {
-                    guess
-                } else {
-                    marked.contains(&d)
-                };
-                (d, tag, ticked)
+            .map(|(device, why)| {
+                let tag = project.session.device_tag(device).unwrap_or_default();
+                let why = why.map(|w| strings::format(key!("fill-row-not"), &[&tag, &strings::render(&w)]));
+                FillOffer {
+                    ticked: why.is_none() && (marked.is_empty() || marked.contains(&device)),
+                    device,
+                    tag,
+                    why,
+                }
             })
             .collect()
     }
@@ -1012,8 +1023,12 @@ impl Area<State> {
     /// that does not fit says so in the fill's own words).
     pub(crate) fn fill_cause(&self) -> Option<String> {
         let panel = self.panel_tables()?;
-        if !self.fill_offer(&panel).is_empty() {
+        let offer = self.fill_offer(&panel);
+        if offer.iter().any(|o| o.why.is_none()) {
             return None;
+        }
+        if !offer.is_empty() {
+            return Some(strings::text(key!("auto-fill-cause-no-rail-part")).to_owned());
         }
         let location = panel.location.as_str();
         Some(if panel.placements.is_empty() {
@@ -1035,8 +1050,8 @@ impl Area<State> {
     /// `layout.auto_fill` of the rail (its label or ID; by default the selected rail, else the page's first) in
     /// `order` (`schematic` or `dt`) with the devices chosen of those it offers ([`Self::fill_offer`]: the cabinet's
     /// unplaced devices, then those without a location). `devices` are device IDs or tags, or the rows of the
-    /// window's table in its order (a ticked row's device); absent: the ticked ones (the marked devices, else the first
-    /// guess). A chosen device without a location takes the cabinet's first (`fields.set` of `structure.location`),
+    /// window's table in its order (a ticked row's device); absent: the ticked ones. One whose part is not known to mount
+    /// on a rail is listed with the reason and cannot be ticked, and a script that names it is refused with it. A chosen device without a location takes the cabinet's first (`fields.set` of `structure.location`),
     /// in the fill's undo step; a refused fill takes it back. A toast says what it placed and what did not fit. In the
     /// window without `order` the Auto-fill rail dialog opens with the devices each with its tick, saying why there is
     /// nothing to offer where that is so; a refusal stays under its fields.
@@ -1092,7 +1107,7 @@ impl Area<State> {
                             },
                         ],
                         error: None,
-                        // Each device it offers with its tick: the person chooses what goes on the rail.
+                        // Each device with its tick, or why it has none: the person chooses what goes on the rail.
                         table: (!offer.is_empty()).then(|| crate::shell::FormTable {
                             name: "devices",
                             heading_key: key!("form-auto-fill-devices"),
@@ -1105,13 +1120,16 @@ impl Area<State> {
                             )],
                             rows: offer
                                 .iter()
-                                .map(|(_, tag, ticked)| crate::shell::FormRow {
-                                    key: tag.clone(),
-                                    cells: vec![if *ticked {
-                                        crate::shell::TICKED.to_owned()
-                                    } else {
-                                        String::new()
-                                    }],
+                                .map(|o| crate::shell::FormRow {
+                                    key: o.why.as_ref().unwrap_or(&o.tag).clone(),
+                                    cells: vec![
+                                        match (o.why.is_some(), o.ticked) {
+                                            (true, _) => crate::shell::NO_TICK,
+                                            (_, true) => crate::shell::TICKED,
+                                            _ => "",
+                                        }
+                                        .to_owned(),
+                                    ],
                                 })
                                 .collect(),
                             lists: Vec::new(),
@@ -1126,7 +1144,7 @@ impl Area<State> {
             return failed(key!("error-bad-param"), &["order"]);
         };
         let devices: Vec<Uuid> = match p.get("devices") {
-            None | Some(Value::Null) => offer.iter().filter(|o| o.2).map(|o| o.0).collect(),
+            None | Some(Value::Null) => offer.iter().filter(|o| o.ticked).map(|o| o.device).collect(),
             Some(Value::Array(items)) => {
                 let mut out = Vec::new();
                 for (i, item) in items.iter().enumerate() {
@@ -1138,7 +1156,7 @@ impl Area<State> {
                                 .and_then(Value::as_object)
                                 .is_some_and(|v| !v.is_empty());
                             match offer.get(i) {
-                                Some((d, ..)) if ticked => out.push(*d),
+                                Some(o) if ticked && o.why.is_none() => out.push(o.device),
                                 Some(_) => {}
                                 None => return failed(key!("error-bad-param"), &["devices"]),
                             }
@@ -1146,8 +1164,11 @@ impl Area<State> {
                         // A device the script names by its ID or its tag, of those offered.
                         Value::String(s) => {
                             let s = s.trim();
-                            match offer.iter().find(|(d, tag, _)| d.to_string() == s || tag == s) {
-                                Some((d, ..)) => out.push(*d),
+                            match offer.iter().find(|o| o.device.to_string() == s || o.tag == s) {
+                                Some(FillOffer { why: Some(why), .. }) => {
+                                    return self.form_failed(ACTION, why.clone());
+                                }
+                                Some(o) => out.push(o.device),
                                 None => {
                                     let message = strings::format(key!("error-fill-device"), &[s]);
                                     return self.form_failed(ACTION, message);

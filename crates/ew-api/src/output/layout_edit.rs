@@ -1837,11 +1837,21 @@ impl Session {
             .collect()
     }
 
-    /// The devices Auto-fill rail offers for a rail of the mounting surface `surface`, each with its first guess of
-    /// whether it goes on the rail (`ew_derive::layout::fill_candidates`): its layout space's unplaced devices, then
+    /// The devices Auto-fill rail lists for a rail of the mounting surface `surface`, each with why it does not go on a
+    /// rail, in words with what to do (`ew_derive::layout::fill_candidates`): its layout space's unplaced devices, then
     /// the devices without a location. Empty for a surface the project does not hold.
-    pub fn fill_candidates(&self, surface: Uuid) -> Vec<(Uuid, bool)> {
+    pub fn fill_candidates(&self, surface: Uuid) -> Vec<(Uuid, Option<crate::Text>)> {
+        use ew_derive::layout::NotOnRail;
         let q = self.query();
+        let copies = q.table::<LibCopy<Part>>();
+        let why = |not: NotOnRail| match not {
+            NotOnRail::NoPart => text!("fill-not-no-part"),
+            NotOnRail::NotStated(part) => text!(
+                "fill-not-stated",
+                (copies.get(part.copy)).map_or_else(String::new, |c| c.item.part_number.as_str().to_owned())
+            ),
+            NotOnRail::Otherwise(kind) => text!("fill-not-otherwise", ew_derive::text::mount_kind(&kind)),
+        };
         let space = q
             .table::<MountingSurface>()
             .get(Id::from_uuid(surface))
@@ -1850,7 +1860,7 @@ impl Session {
         space.map_or_else(Vec::new, |space| {
             ew_derive::layout::fill_candidates(&q, space)
                 .into_iter()
-                .map(|(d, guess)| (d.as_uuid(), guess))
+                .map(|(d, not)| (d.as_uuid(), not.map(why)))
                 .collect()
         })
     }

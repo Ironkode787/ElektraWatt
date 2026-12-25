@@ -729,8 +729,8 @@ pub fn proposed_cabinet_location(
         .max_by_key(|l| count.get(l).copied().unwrap_or_default())
 }
 
-/// Whether `device`, which has no location, stands outside the cabinet as far as the drawing says: the one guess Give
-/// location and Auto-fill rail start from. It does when a function of it is field equipment by its category (the
+/// Whether `device`, which has no location, stands outside the cabinet as far as the drawing says: the guess Give
+/// location starts from. It does when a function of it is field equipment by its category (the
 /// category table's `field` flag, `ew_rds::category_flags`: a sensor, a cylinder, a motor, a valve terminal), or when
 /// every wire and core from it, one at least, ends past junctions and its own points
 ///
@@ -819,38 +819,45 @@ fn stands_outside(q: &Q, device: Id<Device>) -> bool {
     reached
 }
 
-/// The devices Auto-fill rail offers for a rail of the layout space `space` (doc 12 §3.3): the space's
-/// [`Unplaced`] devices, then the [`unlocated`] ones, each with its first guess of whether it goes on the rail. The
-/// guess reads what the model says of a device, first match wins:
-///
-/// 1. its primary part's mount kind: a rail profile goes on the rail, any other kind (screwed, in the door, on a
-///    busbar) does not;
-/// 2. it has the space's location: it goes;
-/// 3. it stands outside the cabinet ([`stands_outside`]): it does not;
-/// 4. otherwise it goes.
-pub fn fill_candidates(q: &Q, space: Id<LayoutSpace>) -> Vec<(Id<Device>, bool)> {
+/// Why Auto-fill rail does not put a device on a rail ([`fill_candidates`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum NotOnRail {
+    /// It has no part yet.
+    NoPart,
+    /// Its part does not say what it mounts on.
+    NotStated(PartRef),
+    /// Its part mounts otherwise: screwed, in a cut-out, on a busbar.
+    Otherwise(MountKind),
+}
+
+/// The devices Auto-fill rail lists for a rail of the layout space `space` (doc 12 §3.3): the space's [`Unplaced`]
+/// devices, then the [`unlocated`] ones, each with why it does not go on a rail; `None` for one that does: its primary
+/// part is known to mount on a rail profile, or it is a strip with terminals.
+pub fn fill_candidates(q: &Q, space: Id<LayoutSpace>) -> Vec<(Id<Device>, Option<NotOnRail>)> {
     let located = q.get::<Unplaced>(space);
     let devices = q.devices();
-    let guess = |d: Id<Device>, in_space: bool| {
-        let mount = devices
-            .get(d)
-            .and_then(|dev| primary_part(q, dev))
-            .and_then(|p| mount_kind_of(q, &p));
-        if let Some(kind) = mount.filter(mounts) {
-            return super::fit::Profile::of(&kind).is_some();
+    let not = |d: Id<Device>| {
+        let device = devices.get(d)?;
+        if is_strip_with_terminals(q, device) {
+            return None;
         }
-        if in_space {
-            return true;
+        let Some(part) = primary_part(q, device) else {
+            return Some(NotOnRail::NoPart);
+        };
+        match mount_kind_of(q, &part) {
+            None => Some(NotOnRail::NotStated(part)),
+            Some(kind) if Profile::of(&kind).is_none() => Some(NotOnRail::Otherwise(kind)),
+            Some(_) => None,
         }
-        !stands_outside(q, d)
     };
     // A device that waits is offered for its primary part: a part use beside its place (a door coupling handle, an added
     // block) is not a fill's.
     located
         .iter()
         .filter(|w| w.device_waits)
-        .map(|w| (w.device, guess(w.device, true)))
-        .chain(unlocated(q).into_iter().map(|d| (d, guess(d, false))))
+        .map(|w| w.device)
+        .chain(unlocated(q))
+        .map(|d| (d, not(d)))
         .collect()
 }
 

@@ -110,7 +110,7 @@ pub use queries::{
     Cabinets, CarrierGeom, CarrierGeometry, Exempt, LabelMode, LayoutExemptDevices, LayoutLabel, MountAs,
     Mountability, Mountable, Occupied, OnMachine, PlacementGeom, PlacementGeometry, RailExtent,
     RailOccupancy, StripItem, StripItemKind, StripLayout, UNKNOWN_SIDE, Unplaced, UnplacedUse,
-    added_use_name, device_placement, fill_candidates, is_earth_connection, is_earth_point, placement_words,
+    NotOnRail, added_use_name, device_placement, fill_candidates, is_earth_connection, is_earth_point, placement_words,
     places_strip, primary_part, primary_use, rail_extent, realisation, realised_index, realised_use,
     proposed_cabinet_location, realises_nothing, shared_added, space_of_location, strip_size, unlocated, unlocated_drawn, use_key,
     use_name,

@@ -183,13 +183,15 @@ auto-fill-title = Rail automatisch vullen
 auto-fill-ok = Vullen
 auto-fill-order-schematic = Schema
 auto-fill-order-dt = DT
-auto-fill-devices-all = Aangevinkt: de apparaten van de kast en die waarvan het artikel op een rail gaat; sensoren, cilinders, motoren en ventieleilanden zonder locatie niet. Een aangevinkt apparaat zonder locatie krijgt die van de kast.
+auto-fill-devices-all = Aangevinkt: elk apparaat waarvan het artikel op een rail gaat. De andere staan er met de reden bij. Een aangevinkt apparaat zonder locatie krijgt die van de kast.
 auto-fill-devices-marked = { $p0 ->
         [one] Aangevinkt: het apparaat dat in Ongeplaatste apparaten is gemarkeerd
        *[other] Aangevinkt: de { $p0 } apparaten die in Ongeplaatste apparaten zijn gemarkeerd
     }.
 auto-fill-cause-all-placed = Elk apparaat van { $p0 } is al geplaatst.
 auto-fill-cause-none = Nog geen apparaat heeft de locatie { $p0 }: geef apparaten deze locatie in Eigenschappen, onder Structuur.
+auto-fill-cause-no-rail-part = Er wacht geen apparaat waarvan bekend is dat het artikel op een rail gaat.
+fill-row-not = { $p0 }: { $p1 }
 layout-show-item-numbers = Positienummers tonen
 enclosure-new-no-part = Er staat geen kastartikel in het project of in een geïnstalleerde bibliotheek; Nieuwe kast… in de lijst maakt er een.
 enclosure-draw-here = { $p0 } van { $p1 } op deze pagina tekenen

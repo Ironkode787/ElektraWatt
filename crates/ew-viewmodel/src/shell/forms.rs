@@ -499,6 +499,9 @@ pub const TICK: &str = "tick";
 /// The text of a ticked cell of a [`TICK`] column.
 pub const TICKED: &str = "yes";
 
+/// The text of a cell of a [`TICK`] column that cannot be ticked: its row says why, and stands greyed.
+pub const NO_TICK: &str = "no";
+
 /// One row of a [`FormTable`]: the first column's text and one cell text per column.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct FormRow {
@@ -525,7 +528,7 @@ impl FormTable {
                         .columns
                         .iter()
                         .zip(&r.cells)
-                        .filter(|(_, cell)| !cell.trim().is_empty())
+                        .filter(|(_, cell)| !cell.trim().is_empty() && *cell != NO_TICK)
                         .map(|((col, _), cell)| (col.clone(), Value::String(cell.trim().to_owned())))
                         .collect();
                     serde_json::json!({ "name": r.key.trim(), "values": values })
@@ -812,7 +815,8 @@ impl Whole {
 
 impl Frame {
     /// Sets the first-column text (`column` `None`, a rename) or a cell of row `row` of the open form's table, and
-    /// clears the last refusal; a row or column the table does not have changes nothing.
+    /// clears the last refusal; a row or column the table does not have, and a tick that cannot be set ([`NO_TICK`]),
+    /// change nothing.
     pub fn set_form_table_cell(&mut self, row: usize, column: Option<usize>, value: &str) {
         let supply = matches!(&self.dialog, Some(Dialog::Form(form)) if is_supply_form(form));
         let project = (self.project_session().filter(|_| supply)).and_then(ew_api::Session::project_supply);
@@ -825,7 +829,7 @@ impl Frame {
                 None => Some(&mut r.key),
                 Some(c) => r.cells.get_mut(c),
             };
-            if let Some(slot) = slot {
+            if let Some(slot) = slot.filter(|s| *s != NO_TICK) {
                 value.clone_into(slot);
                 form.error = None;
                 if is_supply_form(form) {
