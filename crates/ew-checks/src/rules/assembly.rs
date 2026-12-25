@@ -161,23 +161,17 @@ impl Rule for BridgeWithoutPart {
         let Scope::Device(strip) = *scope else {
             return Vec::new();
         };
-        let designation = |t: Option<&ew_ids::Id<ew_schema::Device>>| {
-            t.and_then(|t| q.devices().get(*t))
-                .and_then(|d| {
-                    d.aspects
-                        .terminal
-                        .as_ref()
-                        .map(|a| a.designation.as_str().to_owned())
-                })
-                .unwrap_or_default()
-        };
         bridge_groups(q)
             .into_iter()
             .filter(|(_, s, g)| *s == strip && g.part.is_none())
             .map(|(label, _, g)| {
                 let tag = full_tag(q, strip, ew_derive::text::record_name(Kind::Device));
                 // A bridge that passes a terminal is named by what it joins and passes ("1 and 3, over 2").
-                let (head, _, passed) = ew_derive::bridge_designations(q, &g.terminals, &g.passed);
+                let (head, last, passed) = g.designations(q);
+                let first = g
+                    .terminals
+                    .first()
+                    .map_or_else(String::new, |t| g.designation(q, *t));
                 let over = if passed.is_empty() { "no" } else { "yes" };
                 Finding::new(
                     &BRIDGE_WITHOUT_PART,
@@ -187,8 +181,8 @@ impl Rule for BridgeWithoutPart {
                 )
                 .arg("bridge", label)
                 .arg("strip", tag)
-                .arg("first", designation(g.terminals.first()))
-                .arg("last", designation(g.terminals.last()))
+                .arg("first", first)
+                .arg("last", last)
                 .arg("over", over)
                 .arg("head", head)
                 .arg("passed", passed)

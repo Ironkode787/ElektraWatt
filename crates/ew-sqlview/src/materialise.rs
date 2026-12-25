@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ew_checks::{CheckReport, FindingState};
 use ew_derive::{
-    BomMode, BomRows, CpRef, DevicePartLines, DeviceTag, EndKind, MainRep, PageOrder, PageRef,
+    BomMode, BomRows, BridgeGroup, CpRef, DevicePartLines, DeviceTag, EndKind, MainRep, PageOrder, PageRef,
     PageRefStructure, PageTitle, Potential, PotentialAttrsOf, PotentialFlow, PotentialId, PropSource, Q,
     RepAnchorCell, ResolvedStructure, SizeRule, WireRecord, XrefTextOf, main_part, manufacturer_name,
     tech_data_text,
@@ -20,10 +20,10 @@ use ew_derive::{
 use ew_ids::Id;
 use ew_mltext::{NaturalKey, natural_key};
 use ew_rds::{Aspect, RdsSyntax};
-use ew_schema::{AcDc, Device, DeviceState, FnRole, FunctionKind, LengthSource};
+use ew_schema::{AcDc, BridgeKind, Device, DeviceState, FnRole, FunctionKind, LengthSource};
 use rusqlite::types::Value as SqlValue;
 
-use crate::conn::{self, Bridge, Wires, cp_of, device_of, ip_name, tag_short};
+use crate::conn::{self, Wires, cp_of, device_of, ip_name, tag_short};
 use crate::rows::{Row, colour_iec, csa_parts, enum_text, json_array, ml_json, non_empty};
 use crate::schema::{
     self, BOM_ASSEMBLY, BOM_COMPONENT, BOND, CABLE, CONDUCTOR, DEVICE, FLUID_LINE, FUNCTION, MEDIUM, MESSAGE,
@@ -45,6 +45,9 @@ pub struct BuildInput<'a> {
     pub checks: Option<&'a CheckReport>,
 }
 
+/// One terminal bridge: its label `BR<n>`, its strip and its group.
+type Bridge = (String, Id<Device>, BridgeGroup);
+
 /// What a view's rows are read from: the model, the caller's facts and the wires and bridges every wire view shares.
 pub(crate) struct Source<'a> {
     q: &'a Q,
@@ -62,7 +65,7 @@ pub(crate) type Tables = Vec<(&'static View, Vec<Vec<SqlValue>>)>;
 /// Reads every table.
 pub(crate) fn tables(q: &Q, input: &BuildInput<'_>) -> Tables {
     let wires = Wires::of(q);
-    let bridges = conn::bridges(q);
+    let bridges = ew_derive::bridge_groups(q);
     let source = Source {
         q,
         input,
@@ -614,12 +617,7 @@ fn potential_uuid(p: PotentialId) -> String {
     }
 }
 
-/// The potential a bridge joins, by the first terminal's first connected CP.
-fn bridge_potential(q: &Q, wires: &Wires, b: &Bridge) -> Option<PotentialId> {
-    let t = b.terminals.first()?;
-    terminal_potential(q, wires, *t)
-}
-
+/// The potential of a terminal, by its first connected CP.
 fn terminal_potential(q: &Q, wires: &Wires, t: Id<Device>) -> Option<PotentialId> {
     for f in q.idx().functions_of_device(t) {
         for cp in q.get::<ew_derive::FunctionCps>(f).iter() {
@@ -631,26 +629,40 @@ fn terminal_potential(q: &Q, wires: &Wires, t: Id<Device>) -> Option<PotentialId
     None
 }
 
-fn bridge_row(q: &Q, wires: &Wires, b: &Bridge, seq: usize) -> Row {
+fn bridge_row(q: &Q, wires: &Wires, (label, strip, b): &Bridge, seq: usize) -> Row {
     let mut r = Row::new(&WIRE);
-    let potential = bridge_potential(q, wires, b);
-    r.set("id", format!("{}/bridge/{}", uuid(b.strip), b.group))
+    let potential = b.potential(q);
+    let kind = match &b.kind {
+        BridgeKind::PlugIn => "plug-in",
+        BridgeKind::Saddle => "saddle",
+        BridgeKind::Wire => "wire",
+        BridgeKind::InterLevel => "inter-level",
+        BridgeKind::Unknown(_) => "bridge",
+    };
+    // The page of its first drawn connection, in ID order.
+    let mut drawn = b.connections.clone();
+    drawn.sort_unstable();
+    let page = drawn.iter().find_map(|c| q.connections().get(*c)?.page);
+    r.set("id", format!("{}/bridge/{}", uuid(*strip), b.group))
         .set("seq", seq)
-        .set("number", b.label.as_str())
+        .set("number", label.as_str())
         .set("kind", "bridge")
-        .set("bridge_kind", b.kind)
+        .set("bridge_kind", kind)
         .set("potential_id", potential.map(potential_uuid))
         .set(
             "potential_name",
             potential.map(|p| wires.potential_name(p).to_owned()),
         )
         .set("ips", "[]")
-        .set("pages", folios_json(q, b.page.map(PageRef::Drawn)));
+        .set("pages", folios_json(q, page.map(PageRef::Drawn)));
     for (prefix, t) in [("from", b.terminals.first()), ("to", b.terminals.last())] {
         if let Some(t) = t {
             r.set(&format!("{prefix}_end"), "device")
                 .set(&format!("{prefix}_device_id"), uuid(*t))
-                .set(&format!("{prefix}_tag"), tag_short(q, *t));
+                .set(
+                    &format!("{prefix}_tag"),
+                    non_empty(ew_derive::level_short_tag(q, *t, b.levels.get(t).copied())),
+                );
         }
     }
     r
@@ -701,7 +713,7 @@ pub(crate) fn terminals(s: &Source<'_>) -> Vec<Row> {
                 .iter()
                 .find(|l| l.is_own())
                 .and_then(|l| l.part_number(q));
-            let bridge = bridges.iter().find(|b| b.terminals.contains(&t));
+            let bridge = bridges.iter().find(|(_, _, b)| b.terminals.contains(&t));
             let potential = terminal_potential(q, wires, t);
             let ptype = potential.and_then(|p| {
                 q.get::<PotentialAttrsOf>(p)
@@ -752,7 +764,7 @@ pub(crate) fn terminals(s: &Source<'_>) -> Vec<Row> {
                 )
                 .set("potential_type", ptype)
                 .set("state", state)
-                .set("bridge", bridge.map(|b| b.label.clone()))
+                .set("bridge", bridge.map(|(label, _, _)| label.clone()))
                 .set("rail_bonded", term.rail_bonded)
                 .set("page_id", page)
                 .set("cell", cell);

@@ -352,7 +352,7 @@ pub struct BridgeRow {
     pub has_part: bool,
     /// The strip's tag (`-X1022`).
     pub strip_tag: String,
-    /// The designations it joins but the last, the last, and those it passes (`ew_derive::bridge_designations`;
+    /// The designations it joins but the last, the last, and those it passes (`BridgeGroup::designations`;
     /// the last empty for a bridge over neighbours).
     pub designations: (String, String, String),
 }
@@ -369,22 +369,14 @@ impl Session {
                 let terminals = g
                     .terminals
                     .iter()
-                    .map(|t| {
-                        let designation = q
-                            .devices()
-                            .get(*t)
-                            .and_then(|d| d.aspects.terminal.as_ref())
-                            .map(|a| a.designation.as_str().to_owned())
-                            .unwrap_or_default();
-                        (t.as_uuid(), format!("{strip_tag}:{designation}"))
-                    })
+                    .map(|t| (t.as_uuid(), format!("{strip_tag}:{}", g.designation(&q, *t))))
                     .collect();
                 BridgeRow {
                     label,
                     strip: strip.as_uuid(),
                     terminals,
                     has_part: g.part.is_some(),
-                    designations: ew_derive::bridge_designations(&q, &g.terminals, &g.passed),
+                    designations: g.designations(&q),
                     strip_tag,
                 }
             })

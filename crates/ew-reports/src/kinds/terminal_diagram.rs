@@ -174,9 +174,13 @@ impl ReportKindDef for TerminalDiagram {
                             }
                         }
                     }
-                    let bridge = bridges
-                        .iter()
-                        .find(|b| b.terminals.contains(&t) && (level.is_none() || bridged_at(q, b, &here)));
+                    let bridge = bridges.iter().find(|b| {
+                        b.group.terminals.contains(&t) && (level.is_none() || bridged_at(q, b, &here))
+                    });
+                    let passes = bridges.iter().find(|b| {
+                        b.group.passed.contains(&t)
+                            && level.is_none_or(|l| b.group.levels.get(&t) == Some(&l))
+                    });
                     let wired = match level {
                         None => terminal_wired(q, t, &by_cp),
                         Some(_) => here.iter().any(|(r, _)| by_cp.contains_key(r)),
@@ -211,8 +215,9 @@ impl ReportKindDef for TerminalDiagram {
                             size2,
                             colour2,
                             pages2,
-                            // A terminal a bridge passes says so: "BR3 passes" (doc 08 §6.5).
-                            match (bridge, bridges.iter().find(|b| b.passed.contains(&t))) {
+                            // A terminal a bridge passes says so: "BR3 passes" (doc 08 §6.5), a block on the level
+                            // it passes at.
+                            match (bridge, passes) {
                                 (Some(b), _) => Cell::Ident(b.label.clone()),
                                 (None, Some(b)) => words_cell(&text!("cell-bridge-passes", b.label.clone())),
                                 (None, None) => Cell::Empty,
@@ -277,7 +282,8 @@ impl<'a> SideWires<'a> {
 /// Whether one of the connections of bridge `b` ends at one of the CPs `here`.
 fn bridged_at(q: &Q, b: &Bridge, here: &[&(CpRef, Cp)]) -> bool {
     let connections = q.connections();
-    b.connections.iter().filter_map(|c| connections.get(*c)).any(|c| {
+    let mut joins = b.group.connections.iter().filter_map(|c| connections.get(*c));
+    joins.any(|c| {
         [&c.a, &c.b].into_iter().any(|e| match e {
             Endpoint::Cp(f, i) => here.iter().any(|(r, _)| *r == CpRef::new(*f, *i)),
             _ => false,

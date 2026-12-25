@@ -369,10 +369,7 @@ fn a_bridge_that_is_gone_comes_off_its_strip() {
         .ids()
         .find_map(|d| Some((d, q.get::<ew_derive::StripBridges>(d).first()?.clone())))
         .expect("a strip with a bridge");
-    let (tag, terminals) = (
-        ew_derive::short_tag(&q, strip),
-        ew_derive::bridge_designations(&q, &bridge.terminals, &[]),
-    );
+    let (tag, terminals) = (ew_derive::short_tag(&q, strip), bridge.designations(&q));
     // The part stands in brackets: the terminals before it are a list of their own.
     let part = (bridge.part.as_ref())
         .map(|p| format!(" ({})", ew_derive::printed_number(&q, p)))

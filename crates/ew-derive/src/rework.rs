@@ -1147,8 +1147,8 @@ struct Fitted {
     pieces: BTreeMap<PartKey, Dec3>,
     /// The numbers of a cable's glands.
     glands: BTreeSet<String>,
-    /// The strip's bridges: the terminals each joins, and its part.
-    bridges: BTreeMap<Vec<Id<Device>>, Option<PartKey>>,
+    /// The strip's bridges: the terminals each joins with the level it is at on each, and its part.
+    bridges: BTreeMap<Vec<(Id<Device>, u8)>, Option<PartKey>>,
 }
 
 /// A part as two states are compared by it: what it prints (its number) and its manufacturer.
@@ -1220,7 +1220,8 @@ impl Fitted {
         }
         for b in q.get::<StripBridges>(device).iter() {
             let part = b.part.as_ref().and_then(|p| part_key(q, now, p));
-            out.bridges.insert(b.terminals.clone(), part);
+            let at = |t: &Id<Device>| (*t, b.levels.get(t).copied().unwrap_or(1));
+            out.bridges.insert(b.terminals.iter().map(at).collect(), part);
         }
         out
     }
@@ -1343,10 +1344,8 @@ fn part_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, items: &mut Vec<ReworkIte
                     continue;
                 }
                 let q = if off { base } else { now };
-                let (head, last, _) = crate::bridge_designations(q, terminals, &[]);
-                let joined = [head, last]
-                    .into_iter()
-                    .filter(|s| !s.is_empty())
+                let joined = (terminals.iter())
+                    .map(|(t, level)| crate::strip_bridges::designation_at(q, *t, Some(*level)))
                     .collect::<Vec<_>>()
                     .join(", ");
                 let part = part.as_ref().map(|k| k.0.clone());

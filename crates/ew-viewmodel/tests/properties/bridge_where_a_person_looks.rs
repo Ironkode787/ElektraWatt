@@ -10,18 +10,31 @@ use crate::common;
 
 use common::{Tmp, done, failed, tables};
 use ew_viewmodel::command_bar::{MenuSpot, canvas_menu};
+use ew_viewmodel::ew_api::Session;
+use ew_viewmodel::ew_api::checks::{CheckMode, PRE_DELIVERY};
+use ew_viewmodel::ew_api::output::{RowExport, row_export};
 use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
 
-/// A new project with a row of three blocks of two levels; its terminal symbols left to right as (rep, level).
+/// A new project with a row of three blocks of a part of his own of two levels; its terminal symbols left to right as (rep, level).
 fn blocks(tmp: &Tmp) -> (ShellModel, Vec<(String, u8)>) {
     let mut s = tmp.empty_shell(Mode::Headless);
     crate::common::make_project(&mut s, &tmp.0.join("new.ew"), &[]);
+    done(&mut s, "parts.new", json!({"start": "terminal"}));
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "MY-TRM-2L"),
+        ("levels", "2"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
     done(
         &mut s,
         "tool.place_terminal",
-        json!({"strip": "new", "levels": "2", "count": "3"}),
+        json!({"strip": "new", "part": "MY-TRM-2L", "count": "3"}),
     );
     let p = {
         let sn = &s.canvas().unwrap().page().snapper;
@@ -138,4 +151,66 @@ fn a_level_row_selects_its_symbol_and_f2_on_bridge_bridges_at_that_level() {
         bridged.iter().all(|b| !b.is_empty()),
         "bridged on level 2: {bridged:?}"
     );
+}
+
+/// The papers and the window name a bridge by the deck it is on (doc 08 §6.3): the first and the third block bridged on
+/// level 2, on +24V, their level 1 on L1. The toast, the wire list, the assembly list and the finding of a bridge
+/// without a part say 2 and 6 over 4, on +24V, where they named level 1's numbers and L1; the terminal diagram, which
+/// had the deck right, passes the second block on that deck alone.
+#[test]
+fn a_bridge_on_the_second_deck_is_named_by_that_deck() {
+    let tmp = Tmp::new("bridge-deck");
+    let (mut s, symbols) = blocks(&tmp);
+    for (level, name) in [(1, "L1"), (2, "+24V")] {
+        let t = tables(&s);
+        let cp = t.cps.iter().find(|c| c.level == Some(level)).expect("a clamp");
+        let at = json!({"cp": {"function": cp.function.to_string(), "idx": cp.idx}});
+        done(
+            &mut s,
+            "command.run",
+            json!({"cmd": "potential.define", "params": {"at": at, "name": name}}),
+        );
+    }
+    let two: Vec<&String> = (symbols.iter())
+        .filter(|(_, l)| *l == 2)
+        .map(|(r, _)| r)
+        .collect();
+    done(&mut s, "select.set", json!({"ids": [two[0], two[2]]}));
+    done(&mut s, "strip.bridge", json!({}));
+    assert_eq!(common::toast(&s), "Bridged 2 and 6 of -1X1; the bridge passes 4.");
+    done(&mut s, "file.save", json!({}));
+    let (session, _) = Session::open_read_only(&tmp.0.join("new.ew"), "test").expect("the project");
+    let list = |kind: &str| {
+        row_export(&session.query(), &RowExport::Kind(kind.to_owned()), None)
+            .expect(kind)
+            .csv
+    };
+    let row = |csv: &str, what: &str| {
+        let found = csv.lines().find(|l| l.starts_with("data,") && l.contains(what));
+        found.unwrap_or_else(|| panic!("no {what}: {csv}")).to_owned()
+    };
+    let wires = row(&list("wire_list"), "BR1");
+    assert!(
+        wires.starts_with("data,BR1,-1X1:2,,-1X1:6,,+24V,") && wires.contains("terminals 2 and 6, over 4"),
+        "{wires}"
+    );
+    let assembly = row(&list("assembly_list"), "BR1");
+    assert!(
+        assembly.contains("2 and 6, over 4") && assembly.contains("no contact at 4"),
+        "{assembly}"
+    );
+    let report = session.check(&PRE_DELIVERY, CheckMode::Online);
+    let finding = (report.findings.iter())
+        .find(|f| f.rule == "EW-MFG-021")
+        .expect("no part yet");
+    assert!(
+        finding.message().contains("2 and 6, over 4"),
+        "{}",
+        finding.message()
+    );
+    // The Bridge cell of the Terminal strips table, a row per level.
+    done(&mut s, "navigator.show", json!({"kind": "strips"}));
+    done(&mut s, "navigator.table", json!({"kind": "strips", "on": true}));
+    let bridges: Vec<String> = rows(&s).into_iter().map(|(_, b, _)| b).collect();
+    assert_eq!(bridges, ["", "BR1", "", "BR1 passes", "", "BR1"]);
 }

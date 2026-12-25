@@ -952,7 +952,7 @@ fn bridge_row(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], depth: u8) -> Built {
     row.row.note = match found.into_iter().collect::<Vec<_>>().as_slice() {
         [None] => Some(text!("props-bridge-none")),
         [Some(label)] => groups.iter().find(|(l, _, _)| l == *label).map(|(_, _, g)| {
-            let (head, last, passed) = ew_derive::bridge_designations(q, &g.terminals, &g.passed);
+            let (head, last, passed) = g.designations(q);
             if passed.is_empty() {
                 text!("props-bridge-joins", head, last)
             } else {

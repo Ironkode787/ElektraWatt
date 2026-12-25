@@ -76,7 +76,7 @@ impl ReportKindDef for TerminalOverview {
             let mut parts: Vec<(String, i64)> = Vec::new();
             for (_, t) in &terminals {
                 let Some(dev) = q.devices().get(*t) else { continue };
-                let bridged = bridges.iter().any(|b| b.terminals.contains(t));
+                let bridged = bridges.iter().any(|b| b.group.terminals.contains(t));
                 match terminal_state(&dev.state, terminal_wired(q, *t, &by_cp), bridged) {
                     TerminalState::Used => used += 1,
                     TerminalState::Spare => spare += 1,

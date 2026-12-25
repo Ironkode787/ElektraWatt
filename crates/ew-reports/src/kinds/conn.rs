@@ -14,9 +14,9 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ew_derive::{
-    CpRef, DeviceTag, EndKind, FunctionCps, PageRef, Partition, PhysicalWire, PotentialId, PotentialNameOf,
-    PotentialNames, PotentialPartition, PropSource, Q, WireEnd, WireRecord, WireRecordSet, bridge_groups,
-    cp_pin,
+    BridgeGroup, CpRef, DeviceTag, EndKind, FunctionCps, PageRef, Partition, PhysicalWire, PotentialId,
+    PotentialNameOf, PotentialNames, PotentialPartition, PropSource, Q, WireEnd, WireRecord, WireRecordSet,
+    bridge_groups, cp_pin,
 };
 use ew_ids::Id;
 use ew_l10n::Text;
@@ -412,23 +412,15 @@ pub(super) fn ml_cell(t: MlText) -> Cell {
 pub(super) struct Bridge {
     /// The strip.
     pub strip: Id<Device>,
-    /// The group number on the strip.
-    pub group: u16,
+    /// Its group: the terminals it joins and passes and the level it is at, its connections and its part.
+    pub group: BridgeGroup,
     /// The bridge kind's name (`plug-in`, `saddle`, `wire`, `inter-level`; in Dutch the bridge's name, `insteekbrug`,
     /// `zadelbrug`, `draadbrug`, `brug tussen etages`).
     pub kind: Text,
-    /// The terminals it joins in `(seq, ID)` order.
-    pub terminals: Vec<Id<Device>>,
-    /// The terminals it passes (`BridgeGroup::passed`), in `seq` order.
-    pub passed: Vec<Id<Device>>,
-    /// Its connections, as the group orders them (a level of a block is bridged where they end, doc 08 §6.3).
-    pub connections: Vec<Id<Connection>>,
     /// The page of its first drawn connection, if any is drawn.
     pub page: Option<Id<Page>>,
     /// The label `BR<n>`, numbered over the strips in natural tag order, then group number.
     pub label: String,
-    /// Its part, the carrier connection's (`BridgeGroup::part`); `None` without one.
-    pub part: Option<ew_schema::PartRef>,
 }
 
 /// Every bridge of the project: the strips' [`StripBridges`](ew_derive::StripBridges) groups, labelled `BR1`, `BR2` …
@@ -452,14 +444,10 @@ pub(super) fn bridges(q: &Q) -> Vec<Bridge> {
             let page = ids.iter().find_map(|c| connections.get(*c).and_then(|c| c.page));
             Bridge {
                 strip,
-                group: g.group,
+                group: g,
                 kind,
-                terminals: g.terminals,
-                passed: g.passed,
-                connections: g.connections,
                 page,
                 label,
-                part: g.part,
             }
         })
         .collect()
@@ -467,15 +455,12 @@ pub(super) fn bridges(q: &Q) -> Vec<Bridge> {
 
 /// The first and last designation of a bridge's terminals: `1–4` (en dash), a single terminal as is.
 pub(super) fn bridge_span(q: &Q, b: &Bridge) -> String {
-    match (b.terminals.first(), b.terminals.last()) {
+    let g = &b.group;
+    match (g.terminals.first(), g.terminals.last()) {
         (Some(a), Some(z)) if a != z => {
-            format!(
-                "{}\u{2013}{}",
-                terminal_designation(q, *a),
-                terminal_designation(q, *z)
-            )
+            format!("{}\u{2013}{}", g.designation(q, *a), g.designation(q, *z))
         }
-        (Some(a), _) => terminal_designation(q, *a),
+        (Some(a), _) => g.designation(q, *a),
         _ => String::new(),
     }
 }
@@ -496,17 +481,18 @@ pub(super) fn terminal_designation(q: &Q, t: Id<Device>) -> String {
 /// The terminals a bridge joins in words, as the assembly list and the wire list print them: "1 to 4", a single
 /// terminal as is; a bridge that passes a terminal "1 and 3, over 2" (doc 08 §6.5).
 pub(super) fn bridge_span_from_to(q: &Q, b: &Bridge) -> Text {
-    if !b.passed.is_empty() {
-        let (head, last, passed) = ew_derive::bridge_designations(q, &b.terminals, &b.passed);
+    let g = &b.group;
+    if !g.passed.is_empty() {
+        let (head, last, passed) = g.designations(q);
         return text!("cell-terminals-over", head, last, passed);
     }
-    match (b.terminals.first(), b.terminals.last()) {
+    match (g.terminals.first(), g.terminals.last()) {
         (Some(a), Some(z)) if a != z => text!(
             "cell-terminals-from-to",
-            terminal_designation(q, *a),
-            terminal_designation(q, *z)
+            g.designation(q, *a),
+            g.designation(q, *z)
         ),
-        (Some(a), _) => Text::bare(terminal_designation(q, *a)),
+        (Some(a), _) => Text::bare(g.designation(q, *a)),
         _ => Text::bare(String::new()),
     }
 }

@@ -227,6 +227,7 @@ mend.
 - FT-2960 `ew-commands, ew-import-eplan` (names of imported tables): Whether a PE terminal is bonded to the rail from the start, natively first and then in an EPLAN report. Today a person ticks Rail bonded on each, or an imported table states it (doc 08 §6.4). A bond nobody stated hides a missing earth wire from EW-POT-008, so a default needs a decision on what then says that the rail is bonded.
 - FT-2962 `ew-plc, ew-viewmodel` (names of imported tables): An instrument list with a column that no name fits (Opmerking, Fabrikant) is read without that column and without a word. The preview card wants a line that names the columns left out.
 - FT-2963 `ew-api, ew-import-eplan` (names of imported tables): What was read in Parts gives each part of an EPLAN file the notes of its line, so in a file written on one line every part shows the notes of all, and the note that a sensor's piece is still to choose (EW-IMP-210) goes from all once one part has it. Each note names its part, so no document is wrong. The notes want the part's own address instead of its line.
+- FT-2940 `ew-api, ew-viewmodel` (reproduced findings, lists): With a bridge on each level of the same terminal blocks, Choose bridge part… and the Bridge part cell of the Terminal strips table take the first bridge that joins the block, so the part of the upper level's bridge is written on the lower level's (`bridge_part`, `bridge_part_offer`). Read in the code, not seen in the window. The gesture has to say its level.
 
 ## M6
 

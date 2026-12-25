@@ -979,7 +979,7 @@ fn bridge_row(q: &Q, columns: &[ColumnDef], b: &Bridge) -> Row {
     let mut set = |key: &str, cell: Cell| put(columns, &mut cells, key, cell);
     set("item", words_cell(&text!("cell-bridge-label", b.label.clone())));
     set("terminal", words_cell(&bridge_span_from_to(q, b)));
-    match b.part.as_ref().and_then(|p| ew_derive::printed_part(q, p)) {
+    match b.group.part.as_ref().and_then(|p| ew_derive::printed_part(q, p)) {
         Some(copy) => {
             set("part_number", part_number_cell(copy.item.part_number.as_str()));
             set("description", Cell::Text(copy.item.description.clone()));
@@ -987,13 +987,13 @@ fn bridge_row(q: &Q, columns: &[ColumnDef], b: &Bridge) -> Row {
         // A bridge without a part is still to be decided (FR-CHK-034, EW-MFG-021).
         None => set("part_number", Cell::Tbd),
     }
-    let poles = TextArg::Number(i64::try_from(b.terminals.len()).unwrap_or(i64::MAX));
+    let poles = TextArg::Number(i64::try_from(b.group.terminals.len()).unwrap_or(i64::MAX));
     // A bridge that passes a terminal: its poles over its places, and where it makes no contact (doc 08 §6.5).
-    let note = if b.passed.is_empty() {
+    let note = if b.group.passed.is_empty() {
         selecting(key!("cell-poles")).with("count", poles)
     } else {
-        let (_, _, passed) = ew_derive::bridge_designations(q, &[], &b.passed);
-        let places = b.terminals.len() + b.passed.len();
+        let (_, _, passed) = b.group.designations(q);
+        let places = b.group.terminals.len() + b.group.passed.len();
         selecting(key!("cell-poles-over"))
             .with("count", poles)
             .with(
@@ -1005,8 +1005,8 @@ fn bridge_row(q: &Q, columns: &[ColumnDef], b: &Bridge) -> Row {
     set("note", words_cell(&note));
     let id = RowId::entity(b.strip)
         .with(RowKey::Name("bridge".to_owned()))
-        .with(RowKey::Index(u32::from(b.group)));
+        .with(RowKey::Index(u32::from(b.group.group)));
     let mut row = Row::data(id, cells);
-    row.sources = b.terminals.iter().map(|t| t.cast()).collect();
+    row.sources = b.group.terminals.iter().map(|t| t.cast()).collect();
     row
 }

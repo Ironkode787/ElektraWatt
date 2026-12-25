@@ -3,9 +3,10 @@
 
 //! `wire_list`: the wire and connection list (FR-REP-014, FR-CON-034; folio 907 of the standard layout).
 
-use ew_derive::{CpRef, EndTreatment, Q, StripSides, WireLength, WireRecord, short_tag};
+use ew_derive::{EndTreatment, Q, StripSides, WireLength, WireRecord, short_tag};
 use ew_ids::Id;
 use ew_l10n::{List, Text, TextArg};
+use ew_mltext::MlText;
 use ew_schema::{Device, ReportBlock, ReportKind};
 use ew_units::Dec3;
 
@@ -313,10 +314,17 @@ fn length_cell(length: WireLength) -> Cell {
 }
 
 fn bridge_row(q: &Q, b: &Bridge) -> Row {
-    let first = b.terminals.first().map_or(Cell::Empty, |t| Cell::Tag(*t));
-    let last = b.terminals.last().map_or(Cell::Empty, |t| Cell::Tag(*t));
+    // The terminal by the number of the level the bridge is at.
+    let end = |t: Option<&Id<Device>>| {
+        t.map_or(Cell::Empty, |t| {
+            let names = Names::new(q);
+            let name = names.name(*t, b.group.levels.get(t).copied());
+            names.cell(MlText::neutral(&name))
+        })
+    };
+    let (first, last) = (end(b.group.terminals.first()), end(b.group.terminals.last()));
     // A bridge over neighbours by its span, one that passes a terminal by what it joins and passes.
-    let kind = if b.passed.is_empty() {
+    let kind = if b.group.passed.is_empty() {
         words_cell(&text!("cell-bridge-span", b.kind.clone(), bridge_span(q, b)))
     } else {
         words_cell(&text!(
@@ -327,20 +335,24 @@ fn bridge_row(q: &Q, b: &Bridge) -> Row {
     };
     let id = RowId::entity(b.strip)
         .with(RowKey::Name("bridge".to_owned()))
-        .with(RowKey::Index(u32::from(b.group)));
+        .with(RowKey::Index(u32::from(b.group.group)));
     let columns = WireList.columns();
     let mut cells = vec![Cell::Empty; columns.len()];
     let mut set = |key: &str, cell: Cell| put(&columns, &mut cells, key, cell);
     set("no", Cell::Ident(b.label.clone()));
     set("from", first);
     set("to", last);
-    set("potential", bridge_potential(q, b));
+    set(
+        "potential",
+        (b.group.potential(q)).map_or(Cell::Empty, |p| {
+            Cell::Ident(q.get::<ew_derive::PotentialNameOf>(p).name.text.clone())
+        }),
+    );
     set("from_end", kind);
     // A bridge without a part prints TBD (doc 13 §6.1), as the assembly list's bridge block does.
     set(
         "part",
-        b.part
-            .as_ref()
+        (b.group.part.as_ref())
             .and_then(|p| ew_derive::printed_part(q, p))
             .map_or(Cell::Tbd, |c| {
                 super::parts::part_number_cell(c.item.part_number.as_str())
@@ -348,25 +360,8 @@ fn bridge_row(q: &Q, b: &Bridge) -> Row {
     );
     set("pages", b.page.map_or(Cell::Empty, |p| pages_cell(&[p])));
     let mut r = Row::data(id, cells);
-    r.sources = b.terminals.iter().map(|t| t.cast()).collect();
+    r.sources = b.group.terminals.iter().map(|t| t.cast()).collect();
     r
-}
-
-/// The potential a bridge joins, by the first terminal's first CP.
-fn bridge_potential(q: &Q, b: &Bridge) -> Cell {
-    use ew_derive::{PotentialNameOf, PotentialPartition};
-    let Some(t) = b.terminals.first() else {
-        return Cell::Empty;
-    };
-    let partition = q.get::<PotentialPartition>(());
-    for f in q.idx().functions_of_device(*t) {
-        for cp in q.get::<ew_derive::FunctionCps>(f).iter() {
-            if let Some(p) = partition.potential_at(CpRef::new(f, cp.idx).key()) {
-                return Cell::Ident(q.get::<PotentialNameOf>(p.id).name.text.clone());
-            }
-        }
-    }
-    Cell::Empty
 }
 
 /// The sentence at the head of a list that prints a wire's length along a way that no longer holds (`stale`), alone or

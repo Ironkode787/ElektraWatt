@@ -3,11 +3,11 @@
 
 //! The connectivity facts the wire, terminal, cable, conductor, potential and bond tables share: the
 //! project's physical wires with their effective properties, oriented From/To, in the numbering order of FR-NUM-028
-//! with their wire numbers (`ew_derive::WireRecordSet`); the terminal bridges with their labels.
+//! with their wire numbers (`ew_derive::WireRecordSet`).
 //!
 //! These are the same rules the report kinds of `ew-reports` apply to the wire list, the terminal diagrams,
 //! the cable overview and the potential overview (doc 08 §3.8, §6.5), read through the same
-//! `ew-derive` queries (the wire records, orientation and numbering are shared there). The remaining shared rules (bridges, member
+//! `ew-derive` queries (the wire records, orientation and numbering are shared there). The remaining shared rules (member
 //! counts, profile defaults) are restated here; no test holds them equal to the report kinds' since the
 //! reference project's acceptance SQL went. Moving those into `ew-derive` is follow-up
 //! work (the dependency rules let `ew-reports` use `ew-sqlview`, not the reverse).
@@ -21,7 +21,7 @@ use ew_derive::{
 };
 use ew_ids::Id;
 use ew_mltext::{NaturalKey, natural_key};
-use ew_schema::{BridgeKind, ConnectionKind, Device, Endpoint, Function, FunctionKind, Page};
+use ew_schema::{Device, Function, FunctionKind};
 
 /// Every physical wire of the project in the numbering order (`ew_derive::WireRecordSet`), with the partition and
 /// the potential names.
@@ -112,89 +112,4 @@ pub(crate) fn tag_key(q: &Q, d: Id<Device>) -> NaturalKey {
             .map(|t| t.full.as_str())
             .unwrap_or(""),
     )
-}
-
-/// One terminal bridge: the bridge connections of one group on one strip (doc 08 §6.5).
-#[derive(Clone, Debug)]
-pub(crate) struct Bridge {
-    /// The strip.
-    pub strip: Id<Device>,
-    /// The group number on the strip.
-    pub group: u16,
-    /// The bridge kind (`plug-in`, `saddle`, `wire`, `inter-level`).
-    pub kind: &'static str,
-    /// The terminals it joins in `(seq, ID)` order.
-    pub terminals: Vec<Id<Device>>,
-    /// The page of its first drawn connection, if any is drawn.
-    pub page: Option<Id<Page>>,
-    /// The label `BR<n>`, numbered over the strips in natural tag order, then group.
-    pub label: String,
-}
-
-/// Every bridge of the project, labelled `BR1`, `BR2` … in natural order of the strip tag, then group.
-pub(crate) fn bridges(q: &Q) -> Vec<Bridge> {
-    let seq_of = |t: Id<Device>| {
-        q.devices()
-            .get(t)
-            .and_then(|d| d.aspects.terminal.as_ref())
-            .map(|t| t.seq)
-    };
-    let mut groups: BTreeMap<(Id<Device>, u16), Bridge> = BTreeMap::new();
-    for (_, c) in q.connections().iter() {
-        let ConnectionKind::Bridge(spec) = &c.kind else {
-            continue;
-        };
-        let terminals: Vec<Id<Device>> = [&c.a, &c.b]
-            .into_iter()
-            .filter_map(|e| match e {
-                Endpoint::Cp(f, _) => device_of(q, *f),
-                _ => None,
-            })
-            .collect();
-        let Some(strip) = terminals.iter().find_map(|t| {
-            q.devices()
-                .get(*t)
-                .and_then(|d| d.aspects.terminal.as_ref())
-                .map(|t| t.strip)
-        }) else {
-            continue;
-        };
-        let kind = match &spec.kind {
-            BridgeKind::PlugIn => "plug-in",
-            BridgeKind::Saddle => "saddle",
-            BridgeKind::Wire => "wire",
-            BridgeKind::InterLevel => "inter-level",
-            BridgeKind::Unknown(_) => "bridge",
-        };
-        let bridge = groups.entry((strip, spec.group)).or_insert_with(|| Bridge {
-            strip,
-            group: spec.group,
-            kind,
-            terminals: Vec::new(),
-            page: None,
-            label: String::new(),
-        });
-        for t in terminals {
-            if !bridge.terminals.contains(&t) {
-                bridge.terminals.push(t);
-            }
-        }
-        bridge.page = bridge.page.or(c.page);
-    }
-    let mut ordered: Vec<(NaturalKey, Bridge)> = groups
-        .into_values()
-        .map(|mut b| {
-            b.terminals.sort_by_key(|t| (seq_of(*t), *t));
-            (tag_key(q, b.strip), b)
-        })
-        .collect();
-    ordered.sort_by(|a, b| (&a.0, a.1.group, a.1.strip).cmp(&(&b.0, b.1.group, b.1.strip)));
-    ordered
-        .into_iter()
-        .enumerate()
-        .map(|(i, (_, mut b))| {
-            b.label = format!("BR{}", i + 1);
-            b
-        })
-        .collect()
 }

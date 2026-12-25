@@ -10,9 +10,10 @@ use ew_ids::Id;
 use ew_mltext::{NaturalKey, natural_key};
 use ew_schema::{BridgeKind, Connection, ConnectionKind, Device, Endpoint, PartRef};
 
-use crate::Q;
+use crate::potentials::{PotentialId, PotentialPartition};
 use crate::query::{Policy, Query};
 use crate::tag::DeviceTag;
+use crate::{CpRef, FunctionCps, Q};
 
 /// One bridge of a strip: the bridge connections of one group (doc 08 §2.3: one bridge object per group).
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -29,6 +30,9 @@ pub struct BridgeGroup {
     /// The strip's terminals the bridge passes (doc 08 §6.5): those with a `seq` strictly between two it joins that it
     /// does not join, in `seq` order. Derived, never stored.
     pub passed: Vec<Id<Device>>,
+    /// The level (deck, doc 08 §6.3) the bridge is at on each terminal it joins or passes: that of the connection point
+    /// it ends on, 1 for a point without a level; it passes a terminal on the highest level it joins one at.
+    pub levels: BTreeMap<Id<Device>, u8>,
     /// The group's connections in (lower `seq` of their terminal ends, ID) order.
     pub connections: Vec<Id<Connection>>,
     /// The carrier: the first connection of [`BridgeGroup::connections`] with a part
@@ -36,6 +40,45 @@ pub struct BridgeGroup {
     pub carrier: Id<Connection>,
     /// The carrier's `overrides.wire_part`: the bridge's part, `None` when the group has none.
     pub part: Option<PartRef>,
+}
+
+impl BridgeGroup {
+    /// The number of the terminal `t` at the level the bridge is at on it: a block's upper deck by its own number.
+    pub fn designation(&self, q: &Q, t: Id<Device>) -> String {
+        designation_at(q, t, self.levels.get(&t).copied())
+    }
+
+    /// The designations of the bridge's terminals as the papers, the messages and the window name a bridge that passes a
+    /// terminal (doc 08 §6.5, "1 and 3, over 2"): those it joins but the last, joined by ", "; the last it joins; those
+    /// it passes, joined by ", ". A text puts the words between them.
+    pub fn designations(&self, q: &Q) -> (String, String, String) {
+        let names = |v: &[Id<Device>]| v.iter().map(|t| self.designation(q, *t)).collect::<Vec<_>>();
+        let mut joined = names(&self.terminals);
+        let last = joined.pop().unwrap_or_default();
+        (joined.join(", "), last, names(&self.passed).join(", "))
+    }
+
+    /// The potential the bridge joins: that of the points its connections end on.
+    pub fn potential(&self, q: &Q) -> Option<PotentialId> {
+        let partition = q.get::<PotentialPartition>(());
+        let connections = q.connections();
+        (self.connections.iter())
+            .filter_map(|c| connections.get(*c))
+            .flat_map(|c| [c.a.clone(), c.b.clone()])
+            .find_map(|e| match e {
+                Endpoint::Cp(f, i) => partition.potential_at(CpRef::new(f, i).key()).map(|p| p.id),
+                _ => None,
+            })
+    }
+}
+
+/// The number of the terminal `t` at `level` ([`ew_schema::Terminal::level_designation`]); empty for a device that is no
+/// terminal.
+pub(crate) fn designation_at(q: &Q, t: Id<Device>, level: Option<u8>) -> String {
+    (q.devices().get(t).as_ref())
+        .and_then(|d| d.aspects.terminal.as_ref())
+        .map(|a| a.level_designation(level).as_str().to_owned())
+        .unwrap_or_default()
 }
 
 /// One bridge connection of a group: the lower seq of its terminal ends, its ID and the record.
@@ -80,6 +123,14 @@ impl Query for StripBridges {
                 _ => None,
             }
         };
+        let end_level = |e: &Endpoint| -> u8 {
+            let Endpoint::Cp(f, i) = e else { return 1 };
+            let cps = q.get::<FunctionCps>(*f);
+            cps.iter()
+                .find(|c| c.idx == *i)
+                .and_then(|c| c.level)
+                .unwrap_or(1)
+        };
 
         // The strip's bridge connections, each once.
         let mut found: BTreeSet<Id<Connection>> = BTreeSet::new();
@@ -120,11 +171,12 @@ impl Query for StripBridges {
                     _ => None,
                 })?;
                 let mut terminals: Vec<Id<Device>> = Vec::new();
-                for (_, _, c) in &members {
-                    for d in [end_device(&c.a), end_device(&c.b)].into_iter().flatten() {
-                        if !terminals.contains(&d) {
-                            terminals.push(d);
-                        }
+                let mut levels: BTreeMap<Id<Device>, u8> = BTreeMap::new();
+                for e in members.iter().flat_map(|(_, _, c)| [&c.a, &c.b]) {
+                    let Some(d) = end_device(e) else { continue };
+                    if !terminals.contains(&d) {
+                        terminals.push(d);
+                        levels.insert(d, end_level(e));
                     }
                 }
                 terminals.sort_by_key(|d| (seq_of(*d), *d));
@@ -143,6 +195,8 @@ impl Query for StripBridges {
                     }
                     _ => Vec::new(),
                 };
+                let level = levels.values().max().copied().unwrap_or(1);
+                levels.extend(passed.iter().map(|t| (*t, level)));
                 let (_, first, _) = members.first()?;
                 let carrier = members
                     .iter()
@@ -157,6 +211,7 @@ impl Query for StripBridges {
                     kind,
                     terminals,
                     passed,
+                    levels,
                     connections: members.iter().map(|(_, id, _)| *id).collect(),
                     carrier,
                     part,
@@ -165,29 +220,6 @@ impl Query for StripBridges {
             .collect();
         Arc::new(out)
     }
-}
-
-/// The designations of a bridge's terminals as the papers, the messages and the window name a bridge that passes a
-/// terminal (doc 08 §6.5, "1 and 3, over 2"): those it joins but the last, joined by ", "; the last it joins; those it
-/// passes, joined by ", ". A text puts the words between them.
-pub fn bridge_designations(q: &Q, joined: &[Id<Device>], passed: &[Id<Device>]) -> (String, String, String) {
-    let designation = |t: &Id<Device>| {
-        q.devices()
-            .get(*t)
-            .and_then(|d| {
-                d.aspects
-                    .terminal
-                    .as_ref()
-                    .map(|a| a.designation.as_str().to_owned())
-            })
-            .unwrap_or_default()
-    };
-    let names: Vec<String> = joined.iter().map(designation).collect();
-    let (last, head) = names
-        .split_last()
-        .map_or((String::new(), &[][..]), |(l, h)| (l.clone(), h));
-    let passed: Vec<String> = passed.iter().map(designation).collect();
-    (head.join(", "), last, passed.join(", "))
 }
 
 /// Every bridge group of the project with its label `BR<n>` and its strip: the
