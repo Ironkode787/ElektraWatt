@@ -429,6 +429,18 @@ fn pot009_cases() {
     free.conn(0x2001, P1, Ep::Cp(0x1001, 1), Ep::Cp(0x1002, 1), &none());
     free.strip(0x8000, 1);
     free.drawn_terminal(0x8001, 0x8000, "1", 0x1003, P1, [10_000_000, 0]);
+    // Two outputs joined inside the device, one of them wired: the other needs no wire.
+    let mut second = Fx::base();
+    second.fndef_with(
+        0x534,
+        0x535,
+        &[(0, "+", Value::Null), (1, "+", Value::Null)],
+        &json!([{"a": 0, "b": 1, "kind": "short"}]),
+        &json!({}),
+    );
+    second.func_of(0x1001, 0x534, 0x535, P1);
+    second.func_of(0x1002, 0x534, 0x535, P1);
+    second.conn(0x2001, P1, cp(0x1001), cp(0x1002), &none());
     rule_table(
         "EW-POT-009",
         vec![
@@ -463,6 +475,7 @@ fn pot009_cases() {
             ),
             Case::silent("connected CPs", connected.build()),
             Case::silent("CPs free by design", free.build()),
+            Case::silent("the second clamp of a wired point", second.build()),
         ],
     );
 }

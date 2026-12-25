@@ -19,8 +19,8 @@ use ew_derive::{
     DeviceTag, DrawnPageOrder, EffectiveState, EndKind, FlowBfs, FunctionCps, FunctionLinksOf, NoteFact,
     PageRef, PhysicalWire, PhysicalWiresOf, PotentialAttrsOf, PotentialFlow, PotentialId, PotentialNameOf,
     PotentialPartition, Q, RailLocation, RailTerminalOf, UnfedDevices, WireNumbers, bonds_of_potential,
-    colour_text, cp_label, cp_point, cp_text, csa_short_of, csa_with_unit, device_location, potential_id_at,
-    potential_part, ranked_defs, required_rating, wire_props_below_overrides,
+    colour_text, cp_label, cp_point, cp_text, csa_short_of, csa_with_unit, device_location, joined_points,
+    potential_id_at, potential_part, ranked_defs, required_rating, wire_props_below_overrides,
 };
 use ew_ids::Id;
 use ew_mltext::natural_cmp;
@@ -1201,8 +1201,8 @@ pub const UNCONNECTED_CP: RuleMeta = RuleMeta {
 /// EW-POT-009: an electrical connection point of a placed function with no connection (doc 08 §8.2, FR-CHK-018,
 /// D-23). Left out: interruption points; terminal CPs (strip statistics cover them); CPs of unplaced functions;
 /// non-physical CPs; optional CPs (`CpDef.optional`); CPs of another discipline (fluid ports are EW-FL-001). A CP
-/// counts as connected when a connection ends at it or it is a node of the stitch graph (a bridge, a rail, a
-/// declared link joins it). A CP marked `unused` is an info. Each function is checked on the first page of its
+/// counts as connected when a connection ends at it, or at the second clamp of the same point ([`joined_points`]: a
+/// supply's `+1` and `+2`), or it is a node of the stitch graph (a bridge, a rail, a declared link joins it). A CP marked `unused` is an info. Each function is checked on the first page of its
 /// representations (page order), so a function drawn twice is reported once; one finding per CP, target the
 /// function, discriminator the CP index, shown on that page. Left out too: the pin of a PLC channel whose effective
 /// state is spare, reserved or deactivated (doc 10 §3.2): the channel's state says that it stays unconnected; and the
@@ -1313,6 +1313,8 @@ impl Rule for UnconnectedCp {
                 if q.idx().connections_at(at).next().is_some()
                     || partition.is_node(at)
                     || channel_pin_needs_no_wire(q, f, c.idx)
+                    || (joined_points(q, CpRef::new(f, c.idx)).iter())
+                        .any(|cp| q.idx().connections_at(cp.key()).next().is_some())
                 {
                     continue;
                 }
