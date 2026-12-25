@@ -309,9 +309,15 @@ pub type PartPin = (u16, Option<u16>);
 
 1. **The piece.** A piece of its category and contact kind, each taken once: first every function gets the piece that
    prints what it prints, then the rest the first left; the main function before the others, those by ID.
-2. **The pin.** Each point's own name against the names of the pins of the piece's *function*, by
-   `ew_schema::starter::pins_of`: by name, of a contact by its last figure, else by place. The part's printed names are
-   not asked.
+2. **The pin.** The names of all its points together decide, by the first of these that tells every one of them:
+   - a. they are pins of the piece's *function*: 11, 12, 14; A2, A1;
+   - b. they are names the part prints there: 1, 3 of an octal relay; − and + of a lamp;
+   - c. of a contact, they end in the last figures of the function's pins: 23, 24; 1, 2, 4.
+
+   Where none tells them all, each point goes by itself: its name by a, then by b; the points left take the pins left,
+   in the order of the file. `ew_schema::starter::pins_of(points, pins, printed, contact)` answers it, `printed` being
+   what the piece prints at each of `pins`; the import and What it is…, which know no part, give none, and b then tells
+   nothing.
 3. **What is printed.** That pin's place in the piece (`TemplateFn::function_cps`) is the part's pin: its name, its clamp
    and what it gives. A piece that names no pins prints its function's names.
 4. **A box without points of its own** (`ew.fn.blackbox`) has no pins but the part's, so its points go by the part's
@@ -321,11 +327,36 @@ pub type PartPin = (u16, Option<u16>);
    as it is and its piece is left free. A function for which no piece is left stays too: its wired points are looked up
    by name as before, and EW-CORE-045 counts a contact too many.
 
+**Why in this order.** What is drawn here has its function's names, so a holds for it always, and its symbol and its
+part never cross. b is what is written on the device: a point the file calls 1 is the screw marked 1. Before,
+`prints_alike` chose the piece *because* the names agree, and `stand` then paired the points without asking them: the
+wire at 1 was listed at 3, and a lamp's + at its −. a, b and c hold for all points or for none, since a reading that
+tells one point of two crosses the other: 3 alone read as 13 leaves 14 to the point 1.
+
+| Its points, in the file's order | The part prints | By | The lists print | The step and EW-IMP-124 |
+|---|---|---|---|---|
+| contact 1, 3 | 1, 3 | b | 1, 3 | the drawing is kept; no finding |
+| contact 96, 95 (NC); 18, 17 | 95, 96; 17, 18 | b | 96, 95; 18, 17 | the same |
+| lamp −, + | +, − | b | −, + | the same |
+| coil 14, 13; A2−, A1+ | 13, 14; A1+, A2− | b | 14, 13; A2−, A1+ | the same |
+| breaker 2/T1, 1/L1 | 1/L1, 2/T1 | b | 2/T1, 1/L1 | the same |
+| contact 14, 11 (NO) | 11, 14 | b | 14, 11 | the same |
+| contact 1, 3 | 9, 5 | place | 9, 5 | "the lists print 9 and 5 for its 1 and 3"; the finding |
+| contact 96, 95 (NC) | 11, 12 | place | 11, 12 | "… 11 and 12 for its 96 and 95"; the finding |
+| coil +, A2 | A1, A2 | each by itself: A2 by a, + by place | A1, A2 | "… A1 for its +"; the finding |
+
+In the cases further below every point has a name of its function: a holds, and they print what they say there. Where
+only the place tells, the names say nothing of each other; the step says both, and What it is… sets the pins before the
+part is chosen.
+
 **The page and the lists print one name:** the part's, once a function has its piece; before, the function's or what the
 file says. Both read `FunctionCps`; an import has no rule of its own. The numbers drawn in an imported element are its
 drawing, not a pin name the program prints, and they stay ([14](14-qet-content.md) §4.18). Where the part prints others,
 What follows says so, and Check project says it as long as it is so (EW-IMP-124, information), with Change symbol… as the
-way out.
+way out. The new symbol has its first pin at the top. Where the drawing has it below (A2 over A1), the wires
+then cross in the symbol: EW-CORE-067 twice and EW-CORE-068, though every wire is at its pin. **Mirror top to bottom**
+puts it right, and all three are gone. The finding's hint and its page in the book say so: "If the wires then cross in
+the symbol, mirror it top to bottom."
 
 **A name the program gave is not a person's name.** The second contact of a relay without a part gets 23/24
 ([03](03-devices-tags.md) §7, the default on attaching). It stays stored, with one optional member,
@@ -351,7 +382,8 @@ member and prints the same.
 | `part_functions` on a replaced part: a contact beyond the old part's never gets a piece of the new one | after the followers, such a contact (one whose piece another function has) takes a piece left, by `part_pins`; nothing else is made |
 | `part_functions` on a replaced part: a marked name stays on its pin | goes, by the rule above; a typed one follows its pin as before |
 | `pin_of` (`part_fit`): the printed name, else any piece whose function names it so | goes. A function without a piece asks `part_pins`, and its clamp is that piece's; one that has a piece is looked up by the name its part gives the pin (`base_cp_designation`), so that a rename never blocks |
-| `starter::paired` (`filled`), What it is…, the symbol map | stay: they say which pin of the *function* a point is. A mapped element has the starter's own function, so `part_pins` gives it the same pins as the table |
+| `stand` (`part_pins`): asks `pins_of` with the function's names alone | gives it what the piece prints too, from `ends` |
+| `starter::paired` (`filled`), What it is…, the symbol map | stay, without `printed`: they say which pin of the *function* a point is. A mapped element has the starter's own function, so `part_pins` gives it the same pins as the table |
 | `name_pins` from `device.place`, Join device… (both ways), Add part… and a piece placed onto a device | the same call, its names marked |
 | `cp_designation_command` (Properties, Rename connection point…) | writes no mark, and clears one |
 | `drawn_change` (`part_replace`): "The pages draw -K1 anew" of an imported element that keeps its drawing | says that the pages keep it; where the part prints other pins, the line of the first case below |
@@ -377,9 +409,12 @@ member and prints the same.
 ones, so they read as a person's: opening changes nothing. When such a device gets a part, the part can stand, the names
 stay, and the step says which and what the part prints; Reset gives the part's.
 
-**Left out:** a new command; a check rule for typed names; a step on open that guesses whose a name is; part numbers
-printed into an imported drawing (change the symbol for that); a part in another's place at pins of other names, refused
-as before ([07-algorithms](07-algorithms.md) §4.3).
+**Which conductor a pin carries** is the definition's word, and few say it: [07-concepts](07-concepts.md) §2.4.
+
+**Left out:** reading A2− as A2 or 2/T1 as 2 where the part prints A2 or 2 (by place, and said); a new command; a check
+rule for typed names; a step on open that guesses whose a name is; part numbers printed into an imported drawing (change
+the symbol for that); a part in another's place at pins of other names, refused as before
+([07-algorithms](07-algorithms.md) §4.3).
 
 ### 3.4 What a part lacks
 
@@ -727,7 +762,7 @@ native edition.
 | `ew.iec.mcb-1p` | 1–2 (1 alias L1, 2 alias T1 from part) |
 | `ew.iec.thermostat-nc` | NC pass-through 5–3; text slots tag, technical data (the setpoint) and part number (D-33) |
 | `ew.iec.position-switch-no` | NO 13–14 |
-| `ew.iec.lamp`, `ew.iec.heater` | loads (X1, X2), (L, N, PE) |
+| `ew.iec.lamp`, `ew.iec.heater` | loads (X1, X2), (1, 2, PE); neither says L or N ([07-concepts](07-concepts.md) §2.4) |
 | `ew.iec.terminal`, `ew.iec.terminal-pe`, `ew.gen.strip-segment` | feed-through `Short` per level; PE with rail contact; the segment gives each terminal it draws one CP per side, one grid step apart along its axis, terminals shared out over the strip's segments ([08](08-connections-terminals-cables.md) §6.7) |
 | `ew.iec.pe`, `ew.iec.fe`, `ew.iec.plug-pin` | earth roles PE and FE; plug pin. PE is the earth sign inside a circle (IEC 60417-5019), FE the plain earth sign (IEC 60417-5018), not yet verified against the standard (like every `iec60617_ref`); their text slots sit at x = 6 mm (PE, clear of the circle) and 4 mm (FE), the tag shown as every device symbol's is (drawn for no part, an earth symbol is a connection with no tag to print, [03](03-devices-tags.md) §8.2), and a content lint guards the assignment |
 | `ew.gen.blackbox` | from the part pattern; without drawn geometry the bootstrap derives the outline and CP positions from the pattern ([14](14-interop.md) §8.4); text slots tag, function text, cross-reference, part number and manufacturer (D-18) |

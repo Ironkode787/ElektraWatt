@@ -271,6 +271,57 @@ FnDef library. A category key has the three levels category / group / definition
 example `ProtectionOvercurrent / MCB / 1P+N` for -101F1 and F55. The identifier set and the part-compatibility
 filter read the first two levels; EDZ `functiondefcategory/group/id` triples map onto these keys.
 
+**A definition names a conductor (`potential_role`) only at a pin that stands on that conductor in every circuit.** Which
+conductor a wire is comes from what feeds it: its potential's definition, a source's output, or what comes through a
+breaker or a contact ([08](08-connectivity-wires.md) §3.6). A load that said L and N gave the wires of three heaters in
+delta the blue of a neutral and drew three false EW-POT-001.
+
+| Named | Never named |
+|---|---|
+| an earth pin (`ew.fn.pe`, `fe`, `terminal-pe`; PE of a heater, a motor, a supply) | the two points of a load: coil, valve coil, lamp, resistor, **heater** (1 and 2, as a resistor's) |
+| what a source gives: + and − of `ew.fn.psu-ac-dc` | the windings of a transformer |
+| the neutral pole of `mcb-1pn` and `rcd-2p` | the poles of a breaker, a switch, a fuse; a contact |
+| L and N of a supply's input; for one between two phases its part says L at both pins (Carries), which goes first | |
+| U1, V1, W1 of a three-phase motor: always phases, whose wires look alike | |
+
+A person's own part may say it of any pin. One test over the starter's definitions holds the rule: a function with two
+points beside earth and no output names no conductor. The heater is the one that did; its L and N become 1 and 2, since
+N at a phase wire says a conductor as well. A part prints its own names, L and N of an enclosure heater too.
+
+| Who read L and N of a heater | Without them |
+|---|---|
+| `potential_attrs`, the type of a potential without a definition, and so colour, size and class (`wire_profile`) | the type comes from the feeding side (`potential_flow`). A heater on a supply that says L and N, also behind a breaker and a thermostat, keeps BK and BU and its size; one that nothing feeds yet has the wires of an unknown potential, not a blue one |
+| EW-POT-001, on one potential and over a contact | says nothing of a heater |
+| EW-POT-021, silent where a pin names a conductor | judges a heater as a lamp: one side fed, the other going nowhere, is reported |
+| The card that offers a name (`potential_offer`) | offers none at a heater; a potential called N is still offered its type |
+| The supply's reach, bonds, the rail's earth | no change: they read earth, 0 V and outputs |
+| `starter::filled` of an import: a nameless point is numbered where its pin has a role | that exception goes: the pin is 1 or 2, and of the functions an import chooses only an earth terminal names a conductor. Points a file calls L and N keep the names, and say none |
+| What it is…, the picker, the parts sheet (`carries_unsaid`) | show 1, 2 and PE, and nothing carried |
+| Change symbol… of an imported heater without a part (`derive_pin_map`, by name) | takes points 1 and 2, which it refused; refuses L and N, which it took, until the heater has a part |
+| The EPLAN parts import (`points_of`, `guessed`) | no row it ships names a heater; under a person's own row a part with L and N alone becomes a box, one with 1 and 2 no longer |
+| The starter and sample parts, the sample project | no starter part is a heater, the sample project has none, the sample heater's part prints its own L, N, PE |
+
+**The copy in a project** follows by a step on open, beside the one that writes imported elements (`steps_on_open`,
+which has the starter at hand): the starter's `ew.fn.heater` whose points carry L or N takes the starter's item, and its
+hash follows. One changed in the project (a fork) stays. Libraries ▸ Update was weighed and not taken: nobody looks
+there for a blue wire, and until he did, choosing a heater's part would be refused, since the project holds another
+version of its definition (`OtherVersionHeld`).
+
+| What a person does | The window says |
+|---|---|
+| Three heaters in delta, drawn here or imported, with a part 1, 2, PE or without | phase wires, no EW-POT-001 |
+| The same, their points called L and N in the file, or by the part | the same |
+| One heater between L and N of a supply | black and blue, as before |
+| Opens an older project with three in delta | the wires are no longer blue and have the size of their circuit, the three errors are gone. No undo step, nothing marked as changed |
+| Opens an older project with one between L and N | the same colours and sizes; a heater without a part, or whose part names no pins, prints 1 and 2 for L and N |
+
+The release notes say: "behaviour-change: A heater no longer says that its points are L and N. Its wires take the colour
+and size of what feeds them, so heaters between two phases get phase wires, no blue ones, and no false EW-POT-001. A
+heater without a part prints 1 and 2; a part prints its own pins. An older project shows this when it opens."
+
+**Left out:** a motor turned round by two phases swapped at its own terminals, on potentials defined L1 and L3, still
+gets EW-POT-001; over a contactor and an overload relay it does not.
+
 **Designation precedence.** The printed designation of an instantiated CP is resolved from the highest level that
 sets it (lowest number wins):
 
