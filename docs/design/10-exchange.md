@@ -225,9 +225,9 @@ and one without never replace each other: where the file's comment is of the oth
 is a `conflict` that keeps the project's comment and cannot be taken. **Removed.** An object the last exchange held and
 the file no longer has is listed and never deleted or cleared. **Parking.** "Create unplaced"
 (`create` under the object's file ID) creates a parked station with its modules, or a parked module below its matched
-station, as devices without functions: the tag frozen to the IEC designation (else the name), a rack slot at the
-position, the starts as `manual` starts, the order number in `type_ident`; no part is assigned, so no channels exist
-until one is. A parked channel, tag or node cannot be created. **Snapshot.** An exchange re-bases only what its format
+station, as devices without functions: the tag frozen to the IEC designation (else the name), whole but
+for a place (`=`, `+`) before it, a rack slot at the position, the starts as `manual` starts, the order number in
+`type_ident`; no part is assigned, so no channels exist until one is. A parked channel, tag or node cannot be created. **Snapshot.** An exchange re-bases only what its format
 carries: an AML file every field of every object, a tag table the tags' names, data types, addresses and the comment
 in its language, every other value of a record staying. After the apply the snapshot holds so the file's values for
 every matched object, with the foreign IDs; the stamp's direction is `import`. An export records itself the same way

@@ -161,3 +161,4 @@ change here.
 - behaviour-change: An EPLAN report no longer ticks Rail bonded on its PE terminals, as it does not say how they are mounted: EW-POT-008 names the earth of two strips that no wire joins, and you tick Rail bonded where the terminal stands on a bonded rail. Projects imported earlier keep the tick: look at their PE terminals.
 - behaviour-change: A terminal that an EPLAN report calls PE1, PE.2 or PE-3 comes in as a PE terminal, so its wires are green-yellow; they were black. A terminal called PEN stays an ordinary one, and the import says so.
 - behaviour-change: A device or a strip that an EPLAN report calls -A1-K1 keeps that whole tag; it printed -K1 without a word.
+- behaviour-change: A station or module that a file of the PLC software brings and you create unplaced keeps its whole name or designation as its tag: PLC-1 became -1, and -A1-K1 became -K1.

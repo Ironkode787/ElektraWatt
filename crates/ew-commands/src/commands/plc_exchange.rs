@@ -853,7 +853,8 @@ fn write_node(tx: &mut TxBuilder<'_>, function: Id<Function>, changes: &[&Change
 }
 
 /// A new unplaced device named by `designation` (an IEC product designation, `-K01`) or, without one, by `name`: its
-/// tag is frozen to that text, its letter the text's leading letters (`K` when it has none).
+/// tag is frozen to that text without the place a text that begins with `=` or `+` has before it, its letter the
+/// leading letters of the last level that has any (`-A1-K1`: `K`, `PLC-1`: `PLC`; `K` when none has).
 fn new_device(
     tx: &mut TxBuilder<'_>,
     designation: Option<&str>,
@@ -862,12 +863,17 @@ fn new_device(
     aspects: DeviceAspects,
 ) -> Result<Id<Device>, CmdError> {
     let text = designation.unwrap_or(name).trim();
-    let product = text
-        .rsplit(['-', '+', '='])
-        .next()
-        .filter(|p| !p.is_empty())
-        .unwrap_or("PLC");
-    let letters: String = product.chars().take_while(char::is_ascii_alphabetic).collect();
+    let product = if text.starts_with(['=', '+']) {
+        text.rsplit(['-', '+', '=']).next().unwrap_or_default()
+    } else {
+        text.trim_start_matches('-')
+    };
+    let product = if product.is_empty() { "PLC" } else { product };
+    let letters: String = product
+        .rsplit('-')
+        .map(|level| level.chars().take_while(char::is_ascii_alphabetic).collect())
+        .find(|l: &String| !l.is_empty())
+        .unwrap_or_default();
     let bad = |e: ew_mltext::TextError| {
         CmdError::invalid_params(
             ApplyExchange::NAME,

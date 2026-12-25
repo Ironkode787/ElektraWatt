@@ -593,6 +593,52 @@ fn a_module_the_project_lacks_is_parked_and_created_on_request() {
     assert!(again.plan.parking.is_empty(), "{:?}", again.plan.parking);
 }
 
+/// A station the project lacks, created unplaced: its tag is the designation the file gives, without its place, else its
+/// whole name; its letter that of the last level that has one.
+#[test]
+fn a_station_the_project_lacks_is_created_under_its_whole_name() {
+    let mut s = exchange();
+    let exported = aml(&mut s);
+    let first = format!("<InternalElement ID=\"{}\"", device(&s, "-201K1"));
+    assert!(exported.contains(&first));
+    let cases = [
+        ("PLC-1", "", "-PLC-1", "PLC"),
+        ("IM 155", "", "-IM 155", "IM"),
+        ("Rack", "-A7-K1", "-A7-K1", "K"),
+        ("Rack", "=A1+S1-K77", "-K77", "K"),
+        ("Rack", "-77", "-77", "K"),
+    ];
+    for (name, designation, tag, letter) in cases {
+        let iec = if designation.is_empty() {
+            String::new()
+        } else {
+            format!("<Attribute Name=\"ProductDesignation IEC\"><Value>{designation}</Value></Attribute>")
+        };
+        let station = format!(
+            "<InternalElement ID=\"foreign-station\" Name=\"{name}\">{iec}\
+             <SupportedRoleClass RefRoleClassPath=\"AutomationProjectConfigurationRoleClassLib/Device\"/>\
+             </InternalElement>"
+        );
+        let theirs = exported.replacen(&first, &format!("{station}{first}"), 1);
+        let options = PlcOptions {
+            resolutions: [("foreign-station".to_owned(), "create".to_owned())].into(),
+            ..PlcOptions::default()
+        };
+        let mut s = exchange();
+        let create = s
+            .plc_import("plc.aml", theirs.as_bytes(), &options)
+            .expect("the file is read");
+        let before: BTreeSet<Id<Device>> = s.query().devices().iter().map(|(d, _)| d).collect();
+        bulk(&mut s, &create.apply);
+        let q = s.query();
+        let made: Vec<(String, String)> = (q.devices().iter())
+            .filter(|(d, _)| !before.contains(d))
+            .map(|(id, d)| (ew_derive::short_tag(&q, id), d.tag.letter.to_string()))
+            .collect();
+        assert_eq!(made, [(tag.to_owned(), letter.to_owned())], "{name} {designation}");
+    }
+}
+
 /// FR-PLC-033, doc 10 §3.9: a start the PLC software changed is applied as a manual start, and from that import on the
 /// starts are the PLC's: an edit is refused in words until `plc.unlock` lifts the protection.
 #[test]
