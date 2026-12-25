@@ -214,10 +214,20 @@ fn a_plan_s_routes_run_between_the_ends_their_wires_have() {
 #[test]
 fn every_fixture_as_wired_by_hand_gives_an_empty_plan() {
     for f in fixtures() {
+        // The page a person drew has no fault to mend, and no text on a text, on a part or across a wire's.
+        let q = measure(&f.hand);
+        assert_eq!((q.faults, q.unrouted), (0, 0), "{}: {:?}", f.name, q.findings);
+        let on = &q.findings;
+        assert!(
+            on.texts_on_texts.is_empty() && on.texts_on_parts.is_empty() && on.across_texts.is_empty(),
+            "{}: {on:?}",
+            f.name
+        );
+        assert_eq!(q.labels.len(), f.hand.labels.len(), "{}: a label without a place", f.name);
         let plan = route(&f.hand, &jobs(&f.hand, Scope::Page));
         assert!(plan.is_empty(), "{}: {:?}", f.name, plan.routes);
         // The empty plan still says how the page stands.
-        assert_eq!(plan.before, measure(&f.hand), "{}", f.name);
+        assert_eq!(plan.before, q, "{}", f.name);
         assert_eq!(plan.after, plan.before, "{}", f.name);
         // Marked as the program's, they are weighed against what is drawn: never worse.
         let mut computed = f.hand.clone();
