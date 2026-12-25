@@ -338,7 +338,7 @@ fn check_fit(
                 .mech
                 .as_ref()
                 .and_then(|m| m.mount_kind.as_ref())
-                .is_some_and(|k| matches!(k, MountKind::None | MountKind::OnParent))
+                .is_some_and(|k| !k.mounts())
         }) {
             return tx.reject(text!(
                 "refusal-layout-part-no-surface",

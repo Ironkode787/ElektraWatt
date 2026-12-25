@@ -118,3 +118,8 @@ change here.
 - behaviour-change: Add the generic stock says which wire sizes it adds, and stands over the list of an empty Workshop stock; the hint of EW-MFG-023 no longer promises "the usual sizes".
 - behaviour-change: The list of what a column of an import goes to is narrowed by typing, has Like at its top, and a column headed "Works like" goes to Like by itself.
 - behaviour-change: An imported cable that names another under Like keeps that cable's cores, or their cross-section where it has another number of cores; where no size is given the refusal names the column that would give it.
+- behaviour-change: Power and Voltage of a part are called Load power and Load voltage, beside Load current: what the part takes from the PLC output that drives it. A column headed Power or Voltage still goes there.
+- behaviour-change: A part whose Mounts on is Not mounted is not asked for its width, height and depth.
+- behaviour-change: Make my own on the bar of Parts is called Make my own from it, as everywhere else, and its tooltip and that of Another like it say what each does.
+- The sheet of a part says that a greyed pin number is only the usual one, names the clamps of a terminal's level by the same letters in the head and in its rows, and What it is no longer lists every cylinder and valve for "pole".
+- Messages about a symbol and a part ask for What it is; they asked for a "function definition".

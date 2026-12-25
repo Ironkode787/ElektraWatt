@@ -215,7 +215,6 @@ impl Device {
         if strip {
             return None;
         }
-        let mounts = |k: &crate::MountKind| !matches!(k, crate::MountKind::None | crate::MountKind::OnParent);
         // The uses without a number first: an own part chosen after the added parts (its own part cleared, then
         // chosen again) is still the device's primary part.
         let ordered = || {
@@ -224,7 +223,7 @@ impl Device {
                 .chain((0..self.parts.len()).filter(|i| self.parts[*i].added.is_some()))
         };
         ordered()
-            .find(|i| mount_kind(&self.parts[*i].part).is_some_and(|k| mounts(&k)))
+            .find(|i| mount_kind(&self.parts[*i].part).is_some_and(|k| k.mounts()))
             .or_else(|| ordered().find(|i| mount_kind(&self.parts[*i].part).is_none()))
     }
 }

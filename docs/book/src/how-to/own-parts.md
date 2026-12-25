@@ -105,7 +105,7 @@ switch, 8 ports) and EW-GEN-PND-1 (a PROFINET device, 2 ports).
 1. Open the part in Parts: from the list (type a part of its number, maker or description), or select a device and
    choose **Project ▸ Parts**, which opens on the device's part.
 2. A part of your own, in My parts or only in this project, opens ready to change. A starter part or a part of another
-   library is not yours to change: its fields show what it is, and **Make my own** starts a part of your own with its
+   library is not yours to change: its fields show what it is, and **Make my own from it** starts a part of your own with its
    data, which you save under a part number of your own. Where the project uses the other part (a device, a cable, the
    end brackets of a strip, a rail, the workshop stock), **Save and use for** gives yours to all of them and takes you
    back to the page; **Save** only saves it. The main button is the first where you came to Parts for that part

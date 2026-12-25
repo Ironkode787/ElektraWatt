@@ -611,6 +611,14 @@ pub struct MechData {
     pub extra: Extra,
 }
 
+impl MountKind {
+    /// Whether it mounts the part in its own right (D8 case 5): every kind but Not mounted and on its parent, a kind of a
+    /// newer format included.
+    pub fn mounts(&self) -> bool {
+        !matches!(self, MountKind::None | MountKind::OnParent)
+    }
+}
+
 impl MechData {
     /// Whether the front is drawn round: the shape `round` on a front whose width is its height (doc 12 §2.5).
     pub fn front_is_round(&self) -> bool {

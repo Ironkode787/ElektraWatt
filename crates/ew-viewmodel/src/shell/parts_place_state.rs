@@ -655,6 +655,7 @@ fn narrowness(has: ew_api::part_fields::Has) -> u8 {
     use ew_api::part_fields::Has as H;
     match has {
         H::Kinds(_)
+        | H::Listed
         | H::Fluid
         | H::Pneumatic(_)
         | H::Barbed
@@ -667,7 +668,7 @@ fn narrowness(has: ew_api::part_fields::Has) -> u8 {
         | H::DoubleActing => 0,
         H::Coloured | H::StripAccessory => 0,
         H::Cutout | H::Behind => 1,
-        H::Placed | H::Mounted => 2,
+        H::Placed | H::Stands | H::Mounted => 2,
         H::Wired | H::Drawn | H::Pinned | H::Clamps | H::Electric | H::Supply | H::Brings => 3,
         H::Every | H::Landed => 4,
     }

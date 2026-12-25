@@ -36,12 +36,14 @@ The screen has three columns under its command bar:
 At 2560 × 1440 the list is 420 px and shows more rows, the sheet stands in two columns of groups so that a part is
 in view whole, and the pictures are larger; nothing is stretched.
 
-**The command bar** has two tabs. **Part**: Back; New part, Another like it, New symbol; Import, Export; Make my own, Keep
+**The command bar** has two tabs. **Part**: Back; New part, Another like it, New symbol; Import, Export; Make my own from it, Keep
 in my parts, Replace (§5.11: it acts on the open part and is greyed with "No part is open in Parts." while none is);
 Remove; and at the right end Discard and the next step, Save. **Drawing**: To the part; Select, Line,
 Rectangle, Circle, More shapes, Text; Pin, Text field, Other marks; the drawing grid and Snap; Test on a page; and
 the next step: Done, or for a drawing that was opened from a page, Save and place on that page (§5.6). Drawing is greyed with its reason while nothing is being drawn. No button is hidden or moves by
-state: one that cannot run stands greyed and says why.
+state: one that cannot run stands greyed and says why. The tooltips of Another like it and of Make my own from it say in a
+line what differs: the first leaves every device its part, the second is his copy of a part he cannot change, which
+Save can give them.
 
 **The three states.**
 
@@ -203,7 +205,8 @@ record. **A pin is named here, once,** where the part is drawn; Connection point
     (13, 14)", the piece's name a link that takes it. The list holds what the starter set draws, with its gaps; a
     piece that none of them draws is drawn as a symbol of his own (§5.6).
   - **Pins** is one cell per pin of the piece: as many as its symbol has connection points, in the symbol's order
-    (the upper or incoming one first), each waiting with the standard's number greyed ("A1", "A2"; "13", "14"). A
+    (the upper or incoming one first), each waiting with the standard's number greyed ("A1", "A2"; "13", "14"), which
+    the note under the table says is only the usual one. A
     pin's name is typed as the data sheet prints it ("1/L1"), with no comma, slash or space to guess; a name with a
     space or a comma in it is refused on the table's line. **A line joins the cells of pins that the piece joins
     inside:** the two pins of a contact, the two of a pole; a changeover's common pin stands first, joined to both.
@@ -243,7 +246,7 @@ record. **A pin is named here, once,** where the part is drawn; Connection point
   right clamp `"c"` (a twin, doc 08 §6.2); a pin keeps the side and the clamp it has, and a new one takes the next free
   letter. The pins' designations stay the program's (the next free numbers), stored as before and shown nowhere; a
   part made or imported with its own names keeps them, unshown. Connection points reads a level's row by its letters
-  ("a – b · Level 2"). The template is made anew only where the levels change: a part made from another (Make my own,
+  ("a – b · Level 2"), opened too. The template is made anew only where the levels change: a part made from another (Make my own,
   New part like this) keeps the other's functions, its rail foot and its shafts.
 - *A cable* is drawn as its cores, which stand in its own group: how many, how they are named (numbers, colours, his
   own names), a cross-section for all or per core, the protective earth core, the shield. Under

@@ -921,11 +921,7 @@ fn mountable_uses<'d>(q: &Q, device: &'d Device, on: &CarrierRef) -> Vec<&'d ew_
                 .table::<LibCopy<Part>>()
                 .get(u.part.copy)
                 .and_then(|c| c.item.mech.as_ref().and_then(|m| m.mount_kind.clone()));
-            let mounts = !matches!(
-                mount,
-                Some(ew_schema::MountKind::None | ew_schema::MountKind::OnParent)
-            );
-            mounts
+            mount.as_ref().is_none_or(ew_schema::MountKind::mounts)
                 && profile
                     .as_ref()
                     .is_none_or(|r| fits_rail(mount.as_ref(), r) != Fit::DoesNotFit)

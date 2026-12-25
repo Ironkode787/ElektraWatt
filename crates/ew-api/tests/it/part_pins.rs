@@ -186,6 +186,10 @@ fn connection_points_are_grouped_as_the_part_is_drawn() {
             (ConnOf::Level(3), 2)
         ]
     );
+    // An opened level reads its clamps by the letters its head has, not by the names a wire end never prints.
+    for g in t.connection_groups() {
+        assert_eq!(g.pins, g.names.join(" \u{2013} "), "{:?}", g.of);
+    }
     // A box of three pins: a row each.
     let mut b = sheet(&s, "box", "B-3");
     for name in ["L", "N", "PE"] {

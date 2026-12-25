@@ -75,6 +75,11 @@ pub(crate) struct PlaceView {
     refusals_shown: (u64, u64),
 }
 
+/// A command's name and, on the next line of its tooltip, what it does that the command beside it does not.
+fn with_hint(name: strings::Key<'_>, hint: strings::Key<'_>) -> String {
+    format!("{}\n{}", strings::text(name), strings::text(hint))
+}
+
 /// One command of the place's bar: a large or small button by its action and label; greyed with `reason`.
 fn place_command(
     ui: &mut Ui,
@@ -89,7 +94,7 @@ fn place_command(
         &CommandButton {
             id,
             label: label.to_owned(),
-            bar_label: label.to_owned(),
+            bar_label: label.split('\n').next().unwrap_or(label).to_owned(),
             icon,
             size,
             shortcut: String::new(),
@@ -151,7 +156,7 @@ pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) 
         if place_command(
             ui,
             "parts.like",
-            strings::text(key!("parts-like-this")),
+            &with_hint(key!("parts-like-this"), key!("parts-like-this-hint")),
             "copy",
             CommandSize::Large,
             like_reason,
@@ -200,12 +205,13 @@ pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) 
             push(events, "parts.export");
         }
         bar_divider(ui);
-        for (id, key, icon) in [
-            ("parts.own", key!("parts-own"), "file-plus"),
-            ("parts.keep", key!("parts-keep"), "folder-plus"),
+        let own = with_hint(key!("parts-own-from"), key!("parts-own-hint"));
+        for (id, words, icon) in [
+            ("parts.own", own.as_str(), "file-plus"),
+            ("parts.keep", strings::text(key!("parts-keep")), "folder-plus"),
             // Another part for every device of this project that uses it (doc 07 §5.11).
-            ("part.replace", key!("parts-replace"), "refresh"),
-            ("parts.remove", key!("parts-remove"), "trash"),
+            ("part.replace", strings::text(key!("parts-replace")), "refresh"),
+            ("parts.remove", strings::text(key!("parts-remove")), "trash"),
         ] {
             // With no project nothing is kept from one.
             if id == "parts.keep" && shell.parts_without_project() {
@@ -214,7 +220,7 @@ pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) 
             if place_command(
                 ui,
                 id,
-                strings::text(key),
+                words,
                 icon,
                 CommandSize::Large,
                 refusal(shell, id),

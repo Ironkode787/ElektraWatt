@@ -152,6 +152,10 @@ pub enum Has {
     Mounted,
     /// A mounted part that is placed on a rail or a surface by itself: a mounted part but a duct and an accessory.
     Placed,
+    /// A placed part that is not said to be Not mounted, nor to stand on its parent: one that takes room in the cabinet.
+    Stands,
+    /// A mounted part that takes room in the cabinet and that the assembly list prints: every one but a duct.
+    Listed,
     /// A part that needs holes made for it: it mounts in a cut-out of a door or a wall, or is screwed on.
     Cutout,
     /// A placed part that stands behind a door, not in its cut-out: the closed door must clear what is in front of it.
@@ -230,6 +234,12 @@ impl Has {
             ),
             // An accessory (a plug, a bridge, an end plate) is placed with what it goes with, never on its own.
             Has::Placed => Has::Mounted.holds(p, pieces) && !matches!(p.kind, K::Duct | K::Accessory),
+            Has::Stands => Has::Placed.holds(p, pieces) && Has::Listed.holds(p, pieces),
+            Has::Listed => {
+                Has::Mounted.holds(p, pieces)
+                    && p.kind != K::Duct
+                    && (p.mech.as_ref().and_then(|m| m.mount_kind.as_ref())).is_none_or(MountKind::mounts)
+            }
             Has::Cutout => matches!(
                 p.mech.as_ref().and_then(|m| m.mount_kind.as_ref()),
                 Some(MountKind::DoorCutout | MountKind::Screw)
@@ -1073,6 +1083,7 @@ impl Has {
             Has::Mounted => key!("part-not-here-mounted"),
             Has::Brings => key!("part-not-here-brings"),
             Has::Placed => key!("part-not-here-placed"),
+            Has::Stands | Has::Listed => key!("part-not-here-stands"),
             Has::Cutout => key!("part-not-here-cutout"),
             Has::Behind => key!("part-not-here-behind"),
             Has::Pinned => key!("part-not-here-pins"),
@@ -1348,6 +1359,25 @@ mod tests {
             std::fs::write(dir.join("part-fields.json"), &text).expect("part-fields.json");
         }
         assert!(text.contains("\"Mounting plate\""), "{text}");
+    }
+
+    /// A part that is not mounted takes no room in the cabinet: no size is asked of it, and its fields stay to be typed.
+    #[test]
+    fn a_part_that_is_not_mounted_lacks_no_size() {
+        let sizes = |mount: Option<&str>| {
+            let p = part("device", serde_json::json!({"mech": {"mount_kind": mount}}));
+            let asked = lacks(&p, &Pieces::default())
+                .iter()
+                .flat_map(|l| &l.fields)
+                .any(|f| f.path.starts_with("mech."));
+            let shown = fields_of(&p, &Pieces::default())
+                .iter()
+                .any(|f| f.path == "mech.width");
+            (asked, shown)
+        };
+        assert_eq!(sizes(Some("ts35x7_5")), (true, true));
+        assert_eq!(sizes(None), (true, true), "nobody has said how it mounts");
+        assert_eq!(sizes(Some("none")), (false, true));
     }
 
     #[test]

@@ -1250,6 +1250,12 @@ fn what_it_is_finds_a_piece_by_its_words_in_both_languages_and_its_keywords() {
     // A main contact is no piece of its own (a main switch is: its keyword starts with "main").
     let main = found(&mut s, "main contact");
     assert!(main.is_empty(), "{main:?}");
+    // The program keeps a cylinder and a coil's valve as a pole: no word for either.
+    let pole = found(&mut s, "pole");
+    assert!(
+        pole.iter().all(|c| !c.words.to_lowercase().contains("cylinder")),
+        "{pole:?}"
+    );
     s.shutdown();
 }
 

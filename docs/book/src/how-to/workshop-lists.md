@@ -116,7 +116,7 @@ the Output tab.
     groups" for the end brackets or "2 rails, lengths summed", so you need not open a part to trust a number.
 14. A part's **Order number** is typed in Parts, under Identity. The generic starter parts have none: their cell stays
     empty and they are ordered by their part number, which the toast of **Order list** counts. Click an Order number
-    cell to open its part at that field; a starter part is not changed there: choose **Make my own**, type the number
+    cell to open its part at that field; a starter part is not changed there: choose **Make my own from it**, type the number
     and save, and the list prints it.
 15. The parts list and the consumables offer the same columns: open the list's page, choose **Output ▸ List
     columns…** and tick Order number, Type, GTIN or Counted from. The line under the table says what the column under

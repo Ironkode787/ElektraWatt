@@ -88,12 +88,6 @@ fn mount_kind_of(q: &Q, part: &PartRef) -> Option<MountKind> {
     mech_of(q, part.copy).and_then(|m| m.mount_kind.clone())
 }
 
-/// Whether a mount kind mounts the part in its own right (D8 case 5): every kind but `none` and `on_parent`, a kind of a
-/// newer format included.
-fn mounts(kind: &MountKind) -> bool {
-    !matches!(kind, MountKind::None | MountKind::OnParent)
-}
-
 /// The terminals of a strip in strip order (`seq`, then ID).
 pub(crate) fn strip_terminals(q: &Q, strip: Id<Device>) -> Vec<Arc<Device>> {
     let devices = q.devices();
@@ -380,7 +374,7 @@ impl Query for LayoutExemptDevices {
 
 /// Whether a mount kind of the device's parts mounts it in a cabinet in its own right (D8 case 5).
 fn a_part_mounts(q: &Q, device: &Device) -> bool {
-    (device.parts.iter()).any(|u| mount_kind_of(q, &u.part).as_ref().is_some_and(mounts))
+    (device.parts.iter()).any(|u| mount_kind_of(q, &u.part).as_ref().is_some_and(MountKind::mounts))
 }
 
 /// `cabinets()` (doc 13 §2.1): every location a cabinet holds, with that cabinet's location, the nearest at or above it
@@ -476,7 +470,7 @@ fn mountability_of_kind(q: &Q, dev: Id<Device>, device: &Device) -> Mountability
     }
     let kinds: Vec<Option<MountKind>> = device.parts.iter().map(|u| mount_kind_of(q, &u.part)).collect();
     // The primary part where it mounts by itself, the uses without an added-part number first ([`primary_index`]).
-    let primary = primary_index(q, device).filter(|i| kinds[*i].as_ref().is_some_and(mounts));
+    let primary = primary_index(q, device).filter(|i| kinds[*i].as_ref().is_some_and(MountKind::mounts));
     let with_parent = primary.is_none() && !kinds.is_empty() && kinds.iter().all(Option::is_some);
     // 5: one whose every part mounts on its parent is asked for that parent first (6), which `on_what` names.
     if !with_parent && device_placement(q, device).is_none() && crate::mounted_port(q, dev).is_some() {
@@ -497,7 +491,7 @@ fn mountability_of_kind(q: &Q, dev: Id<Device>, device: &Device) -> Mountability
                 .filter(|(j, (u, k))| {
                     *j == i
                         || *k == &Some(MountKind::DoorCutout)
-                        || (u.added.is_some() && k.as_ref().is_some_and(mounts))
+                        || (u.added.is_some() && k.as_ref().is_some_and(MountKind::mounts))
                 })
                 .map(|(_, (u, _))| u.clone())
                 .collect();

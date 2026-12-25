@@ -334,9 +334,9 @@ pub(super) fn connections_table(
                 }
                 ui.end_row();
                 if open {
-                    for i in rows {
+                    for (i, name) in rows.iter().zip(&g.names) {
                         ui.label("");
-                        ui.label(key_text(*i));
+                        ui.label(name);
                         cells_of(ui, &[*i], ((2, *i), false), events);
                         ui.end_row();
                     }
@@ -344,9 +344,17 @@ pub(super) fn connections_table(
             }
         });
     // New pins that took the values the pins like them agree on: said, so that they are checked.
-    let taken: Vec<&str> = (d.taken_over.iter())
-        .filter(|n| table.keys.contains(n))
-        .map(String::as_str)
+    // A level's clamp is named as a wire end prints it (2/a), as its row reads its letter.
+    use ew_viewmodel::ew_api::part_pieces::{ConnGroup, ConnOf};
+    let taken: Vec<String> = (d.taken_over.iter())
+        .filter_map(|n| {
+            let row = table.keys.iter().position(|k| k == n)?;
+            let read = |g: &ConnGroup| Some((g.of.clone(), g.names.get(g.rows.iter().position(|r| *r == row)?)?.clone()));
+            Some(match groups.iter().find_map(read) {
+                Some((ConnOf::Level(level), letter)) => format!("{level}/{letter}"),
+                _ => n.clone(),
+            })
+        })
         .collect();
     if !taken.is_empty() {
         ui.add(
