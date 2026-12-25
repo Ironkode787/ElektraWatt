@@ -115,7 +115,14 @@ pub fn rework_rows(base: &Q, now: &Q, items: &[ReworkItem]) -> RowSet {
             match &item.subject {
                 ReworkSubject::Wire(record) => {
                     let wire = wire_row(q, wires, record);
-                    let mut row = row(RowId::entity(record.wire.id), &|i| wire.cells[i].clone());
+                    // A wire has a row per end that comes off and goes back on, beside the row of its own change.
+                    let id = match item.action {
+                        ReworkAction::Reconnect => {
+                            RowId::entity(record.wire.id).with(RowKey::Index(u32::try_from(n).unwrap_or(0)))
+                        }
+                        _ => RowId::entity(record.wire.id),
+                    };
+                    let mut row = row(id, &|i| wire.cells[i].clone());
                     row.sources = wire.sources;
                     row
                 }

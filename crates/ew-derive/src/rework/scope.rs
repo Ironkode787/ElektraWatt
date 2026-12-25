@@ -101,6 +101,7 @@ pub fn rework_scope(kind: Kind) -> Option<ReworkScope> {
         Kind::Connection => (
             &[
                 A::Pull,
+                A::Reconnect,
                 A::PullBus,
                 A::PullTube,
                 A::ChangeParts,
@@ -130,6 +131,7 @@ pub fn rework_scope(kind: Kind) -> Option<ReworkScope> {
         Kind::Part => (
             &[
                 A::ReplaceDevice,
+                A::Reconnect,
                 A::ChangeParts,
                 A::Replace,
                 A::ReplaceTube,

@@ -138,6 +138,64 @@ fn the_rework_list_compares_with_a_project_archive() {
     assert_eq!(list(base.join("missing.ewz")), Err("rework-not-opened"));
 }
 
+/// Where a breaker is exchanged the list names each wire that stays on it, an end a row: it comes off the old one and
+/// goes back on the new one, and no row reads as a new or a removed wire. A cable that is exchanged names the gland it
+/// goes through; its cores are new and have no such row.
+#[test]
+fn the_wires_that_stay_on_an_exchanged_device_come_off_and_go_back_on() {
+    let base = ew_testdir::Tmp::new("ew-rework-reconnect");
+    let file = base.join("before.ewz");
+    let sample = common::sample();
+    std::fs::write(&file, sample.export_ewz().expect("exported").bytes).expect("written");
+    let (breaker, (own, part)) = (device(&sample, "-102F1"), common::own_breaker(&sample, "16"));
+    let cable = device(&sample, "-104W1");
+    let (project, mut records, mut lib) = common::sample_records();
+    lib.push(ew_schema::LibDocument::from_value(part).expect("a part document"));
+    // The cable's part with a number of the person's own: as thick, so through the same gland.
+    let mut thick = (lib.iter())
+        .filter_map(|d| serde_json::to_value(d).ok())
+        .find(|d| d["part_number"] == "EW-GEN-CBL-6")
+        .expect("the cable's part");
+    let (library, item) = (Uuid::from_u128(0xc1), Uuid::from_u128(0xc2));
+    let copy: Id<ew_schema::Part> = ew_ids::v5::lib_copy_id(library, item);
+    thick["id"] = json!(copy.to_string());
+    thick["library_id"] = json!(library.to_string());
+    thick["item_id"] = json!(item.to_string());
+    thick["part_number"] = json!("OWN-CBL");
+    let parsed = ew_schema::LibDocument::from_value(thick.clone()).expect("a part document");
+    thick["sha256"] = json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).expect("a hash")).to_string());
+    lib.push(ew_schema::LibDocument::from_value(thick).expect("a part document"));
+    for r in &mut records {
+        match r {
+            Record::Device(d) if d.id == breaker => d.parts[0].part.copy = own.parse().expect("an ID"),
+            Record::Device(d) if d.id == cable => d.parts[0].part.copy = copy,
+            _ => {}
+        }
+    }
+    let now = common::session_of(project, records, lib);
+    let rework = now.rework(&ReworkBase::File(file)).expect("the archive opens");
+    let list = now.rework_csv(&rework);
+    let rows: Vec<&str> = (list.lines())
+        .filter(|l| l.starts_with("data,Take off and connect again,"))
+        .collect();
+    let q = now.query();
+    let ends: Vec<String> = (q.get::<ew_derive::WireRecordSet>(()).iter())
+        .flat_map(|w| w.wire.ends.map(|e| e.cp))
+        .filter(|cp| q.functions().get(cp.function).and_then(|f| f.device) == Some(breaker))
+        .map(|cp| ew_derive::cp_label(&q, cp))
+        .collect();
+    assert!(!ends.is_empty());
+    assert_eq!(rows.len(), ends.len(), "{list}");
+    for end in &ends {
+        let says = format!("at {end}, the wire stays");
+        assert!(rows.iter().any(|r| r.contains(&says)), "{says}: {rows:?}");
+    }
+    assert!(!list.lines().any(|l| l.starts_with("data,Add,") || l.starts_with("data,Pull,")), "{list}");
+    let replaced = (list.lines().find(|l| l.starts_with("data,Replace cable,-104W1,"))).expect("the cable's row");
+    assert!(replaced.contains("open its gland "), "{replaced}");
+    assert!(replaced.contains(" and close it again on the new cable"), "{replaced}");
+}
+
 /// A breaker that keeps its tag and gets a part a person made himself is on the list, and so is a tube that a new page
 /// number marks anew; the labels of the change hold the breaker's and both markers of the tube. The list says what it
 /// does not compare, and says it too where it has no work.

@@ -1318,11 +1318,14 @@ fn ways(fx: &Fx) -> BTreeMap<String, CommittedRoute> {
 /// The rows of each wire, by the wire's ID.
 type WireRows = BTreeMap<String, Vec<ReworkItem>>;
 
-/// The rows of the wires between `base` and `now`.
+/// The rows of the wires between `base` and `now` that are about the wires themselves: not those of the ends that come
+/// off an exchanged device and go back on.
 fn wire_rows(base: &Fx, now: &Fx) -> WireRows {
     let mut wires = WireRows::new();
     for i in work_on(base, |fx| *fx = now.clone()).0 {
-        if let ReworkSubject::Wire(w) = &i.subject {
+        if let ReworkSubject::Wire(w) = &i.subject
+            && i.action != A::Reconnect
+        {
             wires.entry(w.wire.id.to_string()).or_default().push(i);
         }
     }

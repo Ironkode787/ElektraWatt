@@ -41,10 +41,10 @@ the Output tab.
    with "place missing".
 5. Choose **Output ▸ Workshop ▸ Open cut list**. Under Rails, Ducts, Cables, Wires and Tubes it lists each piece to cut
    on a row of its own, with its part or its size and colour, what it is for (a wire by its number; a tube by its line
-   tag, else its two ends, as its markers name it), the piece length and the total; the pieces of one part and length
-   stand together, to cut in one go. A duct that another duct crosses is listed by the pieces it is cut into, and its
-   cover too. Each piece is rounded up to **Cut to** (5 mm unless the project sets another); a wire is as long as the
-   wire list says.
+   tag, else its two ends, as its markers name it), from where to where a wire, a cable or a tube runs, the piece
+   length and the total; the pieces of one part and length stand together, to cut in one go. A duct that another duct
+   crosses is listed by the pieces it is cut into, and its cover too. Each piece is rounded up to **Cut to** (5 mm
+   unless the project sets another); a wire is as long as the wire list says.
 6. Choose **Output ▸ Workshop ▸ Open consumables**: the metres of each wire, the ferrules and lugs per part, and the
    markers per label set, to order beside the parts list.
 7. The wire parts, the ferrules, the markers and the glands these lists name come from the **workshop stock**, the
@@ -71,10 +71,11 @@ the Output tab.
     the device goes or stood, in the words of the assembly lists. A row that follows from another change says why under
     **Because**, such as "its twin ferrule's partner 101.16 at -101G1:+1 changed size", or "no wire part of the
     workshop stock matches 4 mm² DBU, so the lists name no part for it". A device with the same tag and another part
-    is a row, Replace device, and the tubes have their rows as the wires do: Add tube, Pull tube, Replace tube, and
-    Re-mark for a tube with another number. Move device names a device that goes to another location or, for a sensor,
-    to another cylinder or another place on its own; Move plug, Plug in and Unplug name the input of a sensor's plug,
-    and Change core the core a wire leaves and the one it goes to.
+    is a row, Replace device, with a row Take off and connect again for each wire end that stays on it, and the
+    tubes have their rows as the wires do: Add tube, Pull tube, Replace tube, and Re-mark for a tube with another
+    number. Move device names a device that goes to another location or, for a sensor, to another cylinder or
+    another place on its own; Move plug, Plug in and Unplug name the input of a sensor's plug, and Change core the
+    core a wire leaves and the one it goes to.
 
     The cabinet itself has its rows too. Make holes gives each new hole with its size and its place on the plate, the
     door or the side; Close hole names a hole in a door or a side that nothing stands in any more. Mount, Move, Replace

@@ -166,6 +166,8 @@ pub enum ReworkAction {
     MoveDevice,
     /// A kept terminal goes to another strip or past a neighbour in its own.
     MoveTerminal,
+    /// An end of a kept wire comes off a device that is exchanged and goes back on the new one, as it was made.
+    Reconnect,
     /// A device of the release is gone: it comes out.
     RemoveDevice,
     /// A terminal marker of the release is gone: the terminal comes off its strip.
@@ -282,7 +284,8 @@ impl ReworkAction {
             | A::MountDevice
             | A::AddTerminal
             | A::AddCable => ReworkStep::Mount,
-            A::Pull
+            A::Reconnect
+            | A::Pull
             | A::PullBus
             | A::PullTube
             | A::Unplug
@@ -644,7 +647,8 @@ impl ReworkItem {
 /// The rework list between the release `base` and `now` (doc 13 §3.5): the wires of [`wire_changes`], a wire gone and
 /// a new one that are the same wire for the fitter read as one ([`same_wire`]), as the fitter's work, by the step of
 /// the work, then by action, then in the numbering order of the state each row prints. What it compares beside them:
-/// the labels ([`label_work`]), the parts and the place of every device in both states ([`part_work`]), the plugs
+/// the labels ([`label_work`]), the parts and the place of every device in both states ([`part_work`]), the ends that come off an
+/// exchanged device and go back on ([`reconnects`]), the plugs
 /// ([`moved::plug_work`]), the bus cables ([`moved::bus_work`]) and the tubes ([`tube_work`]); [`rework_scope`] says for
 /// every kind of record which of them compares it, or that the list names it as not compared.
 pub fn rework(base: &Q, now: &Q) -> Vec<ReworkItem> {
@@ -737,6 +741,7 @@ pub fn rework(base: &Q, now: &Q) -> Vec<ReworkItem> {
         .collect();
     items.extend(label_work(&cabinet, base, now));
     part_work(&cabinet, base, now, &mut items);
+    reconnects(now, &after, &mut items);
     items.extend(moved::plug_work(&cabinet, base, now));
     moved::bus_work(&cabinet, base, now, &mut items);
     items.extend(tube_work(&cabinet, base, now));
@@ -1136,6 +1141,8 @@ struct Fitted {
     own: Option<PartKey>,
     /// The pieces of every part.
     pieces: BTreeMap<PartKey, Dec3>,
+    /// The numbers of a cable's glands.
+    glands: BTreeSet<String>,
     /// The strip's bridges: the terminals each joins, and its part.
     bridges: BTreeMap<Vec<Id<Device>>, Option<PartKey>>,
 }
@@ -1196,6 +1203,9 @@ impl Fitted {
             let is_own = l.is_own() && own.as_ref().is_some_and(|o| *o == part);
             if by_metre && !is_own {
                 continue;
+            }
+            if l.source == LineSource::Gland {
+                out.glands.insert(key.0.clone());
             }
             let qty = if by_metre { Dec3::ONE } else { l.qty };
             let sum = out.pieces.entry(key.clone()).or_insert(Dec3::ZERO);
@@ -1379,6 +1389,13 @@ fn part_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, items: &mut Vec<ReworkIte
             if cabinet::bears_things(now, d) {
                 changes.push(ReworkChange::Layout(action, text!("rework-goes-over")));
             }
+            // A cable's gland is opened for it and closed again, unless it is exchanged too, which its own change says.
+            for gland in b.glands.intersection(&a.glands) {
+                changes.push(ReworkChange::Layout(
+                    action,
+                    text!("rework-gland-again", gland.clone()),
+                ));
+            }
             items.retain(|i| {
                 let own = i.action == A::Relabel
                     && matches!(&i.subject, ReworkSubject::Label(set, t)
@@ -1394,6 +1411,63 @@ fn part_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, items: &mut Vec<ReworkIte
         item.reasons.extend(reach.why);
         items.push(item);
     }
+}
+
+/// The ends of kept wires at the devices and terminals that `items` exchanges, one row each: the wire stays, but the end
+/// comes off the old device and goes back on the new one. None where a row says so already: a new or replaced wire, a
+/// core of a cable that is replaced, an end that lands there now or is made anew.
+fn reconnects(now: &Q, after: &[WireRecord], items: &mut Vec<ReworkItem>) {
+    use ReworkAction as A;
+    let of = |actions: &[A]| -> BTreeSet<Id<Device>> {
+        (items.iter().filter(|i| actions.contains(&i.action)))
+            .filter_map(|i| match i.subject {
+                ReworkSubject::Device(d) => Some(d),
+                _ => None,
+            })
+            .collect()
+    };
+    let (exchanged, cables) = (
+        of(&[A::ReplaceDevice, A::ReplaceTerminal]),
+        of(&[A::ReplaceCable]),
+    );
+    if exchanged.is_empty() {
+        return;
+    }
+    // The wires cut new, and the ends whose own row has them loose.
+    let (mut cut, mut loose) = (BTreeSet::new(), BTreeSet::new());
+    for i in items.iter() {
+        let ReworkSubject::Wire(w) = &i.subject else {
+            continue;
+        };
+        if matches!(i.action, A::Add | A::Replace | A::ChangeCore) {
+            cut.insert(w.wire.id);
+        }
+        for c in &i.changes {
+            if let ReworkChange::End(MovedEnd { to: at, .. }) | ReworkChange::RemakeEnd(at, ..) = c {
+                loose.insert((w.wire.id, at.clone()));
+            }
+        }
+    }
+    let mut rows = Vec::new();
+    for w in after.iter().filter(|w| !cut.contains(&w.wire.id)) {
+        let core_of = w.wire.core.and_then(|c| Some(now.conductors().get(c)?.cable));
+        if core_of.is_some_and(|c| cables.contains(&c)) {
+            continue;
+        }
+        for end in &w.wire.ends {
+            let device = now.functions().get(end.cp.function).and_then(|f| f.device);
+            let at = end_label(now, w, end.cp);
+            if device.is_some_and(|d| exchanged.contains(&d)) && !loose.contains(&(w.wire.id, at.clone())) {
+                let says = ReworkChange::Layout(A::Reconnect, text!("rework-reconnect-at", at));
+                rows.push(ReworkItem::new(
+                    A::Reconnect,
+                    ReworkSubject::Wire(Box::new(w.clone())),
+                    vec![says],
+                ));
+            }
+        }
+    }
+    items.extend(rows);
 }
 
 /// The part number of the fitting at a tube's end, at a junction its tee's; `None` without one.

@@ -98,3 +98,4 @@ change here.
 - behaviour-change: A page added to or taken from a project no longer marks every page as changed: only the pages that print something else are, among them the contents and the pages before and after it.
 - behaviour-change: The terminal diagram, the cable list, the bus cable list and the numbering report name a device in another location with its location (+FLD-103M1), as the wire list does; so do the Devices column of the parts list and the station and module columns of the I/O list, the PLC overview and the bus lists.
 - behaviour-change: The cut list says from where to where a wire, a cable or a tube runs, in the columns From and To, beside its number.
+- behaviour-change: The rework list names each wire end that comes off a replaced device or terminal and goes back on the new one, as Take off and connect again, and on the row of a replaced cable the gland that is opened and closed again.

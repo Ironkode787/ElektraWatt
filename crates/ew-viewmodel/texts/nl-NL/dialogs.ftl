@@ -252,6 +252,10 @@ rework-count-move-end = { $p0 ->
         [one] 1 einde verleggen
        *[other] { $p0 } einden verleggen
     }
+rework-count-reconnect = { $p0 ->
+        [one] 1 einde losnemen en weer aansluiten
+       *[other] { $p0 } einden losnemen en weer aansluiten
+    }
 rework-count-remake-end = { $p0 ->
         [one] 1 einde opnieuw afwerken
        *[other] { $p0 } einden opnieuw afwerken

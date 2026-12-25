@@ -147,6 +147,7 @@ fn counted(action: ReworkAction, n: usize) -> String {
         A::ReplaceCarrier => crate::count_key!("rework-count-replace-carrier"),
         A::CloseHole => crate::count_key!("rework-count-close-hole"),
         A::CheckSetting => crate::count_key!("rework-count-check-setting"),
+        A::Reconnect => crate::count_key!("rework-count-reconnect"),
         A::RemoveDevice => crate::count_key!("rework-count-remove-device"),
         A::RemoveTerminal => crate::count_key!("rework-count-remove-terminal"),
         A::RemoveCable => crate::count_key!("rework-count-remove-cable"),

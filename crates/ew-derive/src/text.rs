@@ -619,6 +619,7 @@ pub fn rework_action(action: ReworkAction) -> Text {
         ReworkAction::TakeOut => text!("rework-take-out"),
         ReworkAction::CloseHole => text!("rework-close-hole"),
         ReworkAction::CheckSetting => text!("rework-check-setting"),
+        ReworkAction::Reconnect => text!("rework-reconnect"),
         ReworkAction::RemoveDevice => text!("rework-remove-device"),
         ReworkAction::RemoveTerminal => text!("rework-remove-terminal"),
         ReworkAction::RemoveCable => text!("rework-remove-cable"),
