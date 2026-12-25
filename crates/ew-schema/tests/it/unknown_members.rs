@@ -152,13 +152,15 @@ const REFUSES: &str = "\
     connection/a connection/b connection/kind connection/kind/fluid/length connection/number \
     device/assembly/configs/label device/cable/length device/function_text device/plc_module/slot \
     device/plc_module/start/output device/strip/groups/label enclosure/pose exchange_record/fields \
-    fndef/internal/kind fndef/meta/confidence form/cells/label form/cells/overflow \
+    fndef/internal/kind fndef/meta/confidence fndef/valve_model/sections/actuation/actuator \
+    fndef/valve_model/sections/positions/paths form/cells/label form/cells/overflow \
     form/data/grid/header_fill form/data/grid/line/pen form/grid/columns/width form/grid/header_band \
     form/grid/rows/height function/bus_port/address function/bus_port/address/value function/kind \
     import_lineage/anchor import_run/record_hashes junction/style logical_net/master macro/description \
     macro/name medium/name medium_def/at mounting_surface/frame page/description_override page/grid \
     page/scale page/title page_item/kind page_item/kind/graphic/shape part/description \
     part/mech/holes/hole part/meta/status part/sections/bus/ports/signals part/sections/cable_cores/csa \
+    part/sections/fluid/transform \
     part/variants/description part/variants/name placement/carrier placement/pose potential_def/at \
     project/master/description project/settings/text_styles report_block/empty \
     report_block/empty/one_page report_block/source report_block/title revision/description \
@@ -167,9 +169,16 @@ const REFUSES: &str = "\
     surface_feature/purpose symbol/anchor symbol/graphics symbol/graphics/rect/stroke/colour \
     symbol/graphics/rect/stroke/pen symbol/grid symbol/name symbol/text_slots/kind waiver/reason";
 
-/// The objects that take an unknown member and lose it: a hole's round and rectangular forms have no place for one. An
-/// entry goes when the form has.
-const LOSES: &str = "surface_feature/hole/rect surface_feature/hole/round";
+/// The objects that take an unknown member and lose it: the forms of a choice written with their members in place (a
+/// hole, a valve's path, an actuator, a change of the medium) and a message kind inside another have no place for one. An
+/// entry goes when its form has.
+const LOSES: &str = "\
+    fndef/valve_model/sections/actuation/actuator/manual_override \
+    fndef/valve_model/sections/actuation/actuator/pilot \
+    fndef/valve_model/sections/actuation/actuator/solenoid \
+    fndef/valve_model/sections/positions/paths/flow fndef/valve_model/sections/positions/paths/open \
+    import_run/entries/args/reason part/sections/fluid/transform/ejector \
+    part/sections/fluid/transform/regulator surface_feature/hole/rect surface_feature/hole/round";
 
 fn examples() -> Vec<(String, bool)> {
     let mut all: Vec<(String, bool)> = DOC05_LINES.iter().map(|l| (fill(l), false)).collect();
