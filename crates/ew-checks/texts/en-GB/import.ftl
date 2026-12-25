@@ -131,7 +131,10 @@ import-tables-not-endpoint = { -dropped } “{ $value }” is not an endpoint (`
 import-tables-terminal-cp-needs-selector = { -dropped } “{ $value }”: a terminal connection point needs a selector (`/a`, `/s1`, `/field` …)
 import-tables-occurrence-bad = { -dropped } “{ $value }”: bad occurrence
 import-tables-occurrence-from-one = { -dropped } “{ $value }”: occurrences count from 1
-import-tables-device-no-cp = { -dropped } device “{ $device }” has no connection point “{ $designation }”
+import-tables-device-no-cp = { -dropped } device “{ $device }” has no connection point “{ $designation }”{ $count ->
+        [0] { "" }
+       *[other] ; it has { $points }
+    }
 import-tables-endpoint-ambiguous = { -dropped } “{ $value }” is ambiguous ({ $count } connection points “{ $designation }”; add `#<n>`)
 import-tables-occurrence-of = { -dropped } “{ $value }”: occurrence { $index } of { $count }
 import-tables-terminal-no-cp = { -dropped } terminal “{ $terminal }” has no connection point “/{ $selector }”

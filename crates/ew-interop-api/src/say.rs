@@ -1051,8 +1051,8 @@ says! {
         OccurrenceBad { value } = "tables-occurrence-bad",
         /// Occurrences of an endpoint count from 1.
         OccurrenceFromOne { value } = "tables-occurrence-from-one",
-        /// A device has no CP of that designation.
-        DeviceNoCp { device, designation } = "tables-device-no-cp",
+        /// A device has no CP of that designation: `points` are the `count` names it has.
+        DeviceNoCp { device, designation, count, points } = "tables-device-no-cp",
         /// An endpoint names several CPs.
         EndpointAmbiguous { value, count, designation } = "tables-endpoint-ambiguous",
         /// An endpoint names an occurrence that does not exist.

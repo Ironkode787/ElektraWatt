@@ -132,7 +132,10 @@ import-tables-not-endpoint = { -dropped } “{ $value }” is geen eindpunt (`<a
 import-tables-terminal-cp-needs-selector = { -dropped } “{ $value }”: het aansluitpunt van een klem heeft een kiezer nodig (`/a`, `/s1`, `/field` …)
 import-tables-occurrence-bad = { -dropped } “{ $value }”: onjuist volgnummer
 import-tables-occurrence-from-one = { -dropped } “{ $value }”: volgnummers tellen vanaf 1
-import-tables-device-no-cp = { -dropped } apparaat “{ $device }” heeft geen aansluitpunt “{ $designation }”
+import-tables-device-no-cp = { -dropped } apparaat “{ $device }” heeft geen aansluitpunt “{ $designation }”{ $count ->
+        [0] { "" }
+       *[other] ; het heeft { $points }
+    }
 import-tables-endpoint-ambiguous = { -dropped } “{ $value }” is dubbelzinnig ({ $count } aansluitpunten “{ $designation }”; voeg `#<n>` toe)
 import-tables-occurrence-of = { -dropped } “{ $value }”: volgnummer { $index } van { $count }
 import-tables-terminal-no-cp = { -dropped } klem “{ $terminal }” heeft geen aansluitpunt “/{ $selector }”

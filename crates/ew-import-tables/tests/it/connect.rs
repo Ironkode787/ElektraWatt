@@ -266,7 +266,7 @@ fn unknown_device_unknown_cp_and_ambiguous_cp_are_unresolved() {
     );
     assert!(
         msgs.iter()
-            .any(|m| m.contains("tables-device-no-cp: device=-1F1, designation=9")),
+            .any(|m| m.contains("tables-device-no-cp: device=-1F1, designation=9, count=3, points=1, 2, N")),
         "{msgs:?}"
     );
     assert!(
