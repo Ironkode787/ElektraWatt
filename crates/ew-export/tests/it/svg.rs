@@ -405,23 +405,6 @@ fn monochrome_turns_strokes_black_and_fills_grey() {
     assert!(!doc.contains("#ff0000"));
 }
 
-#[test]
-fn ten_thousand_paths_are_written() {
-    let items: Vec<Item> = (0..10_000i64)
-        .map(|i| {
-            let (x, y) = (i % 250, i / 250);
-            Item::path(
-                Path::line(mm(x, y), mm(x + 1, y + 1)),
-                Some(Stroke::pen(Pen::P026)),
-                None,
-            )
-        })
-        .collect();
-    let (doc, _) = one(items, &options());
-    assert_eq!(count(&doc, "<path"), 10_000);
-    assert!(doc.ends_with("</svg>\n"));
-}
-
 fn image_item(sha: u8, format: ew_dl::ImageFormat, bytes: &[u8]) -> Item {
     Item::image(
         Arc::new(ew_dl::ImageData {

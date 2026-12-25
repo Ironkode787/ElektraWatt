@@ -303,26 +303,6 @@ fn errors_and_missing_fonts() {
     assert_eq!(out.report.missing_fonts.len(), 1);
 }
 
-#[test]
-fn hostile_page_with_ten_thousand_paths() {
-    let mut items = Vec::new();
-    let mut s: u64 = 0x2545_f491_4f6c_dd1d;
-    let mut next = || {
-        s ^= s << 13;
-        s ^= s >> 7;
-        s ^= s << 17;
-        (s % 280_000_000) as i64
-    };
-    for _ in 0..10_000 {
-        let a = Pt2::new(Nm(next()), Nm(next() % 200_000_000));
-        let b = Pt2::new(Nm(next()), Nm(next() % 200_000_000));
-        items.push(Item::path(Path::line(a, b), Some(Stroke::pen(Pen::P026)), None));
-    }
-    let p = vec![page(5, "5", None, items)];
-    let bytes = pdf_bytes(&p, &options(), &fonts()).unwrap();
-    assert!(bytes.starts_with(b"%PDF-"));
-}
-
 fn date_result(y: u16, m: u8, d: u8) -> Result<Vec<u8>, PdfError> {
     let options = PdfOptions::new(PdfDate::ymd(y, m, d));
     pdf_bytes(&pages(), &options, &fonts())

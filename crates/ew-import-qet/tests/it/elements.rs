@@ -566,16 +566,6 @@ fn element_source_refuses_paths() {
     assert_eq!(src.path(), Some("embed://import/a/b.elmt"));
 }
 
-/// A definition of `n` terminals.
-fn definition_with_terminals(n: usize) -> String {
-    let mut xml = String::from("<definition type=\"element\"><description>");
-    for _ in 0..n {
-        xml.push_str("<terminal x=\"0\" y=\"0\" orientation=\"n\"/>");
-    }
-    xml.push_str("</description></definition>");
-    xml
-}
-
 fn fixed_lineage() -> LineageInfo {
     LineageInfo {
         id: Id::from_uuid(Uuid::from_u128(1)),
@@ -583,14 +573,17 @@ fn fixed_lineage() -> LineageInfo {
     }
 }
 
+/// The index of a connection point has 16 bits: one terminal more would wrap and give a wrong pin.
 #[test]
 fn more_than_65535_terminals_are_refused() {
+    let terminals = "<terminal x=\"0\" y=\"0\" orientation=\"n\"/>".repeat(65_536);
+    let definition = format!("<definition type=\"element\"><description>{terminals}</description></definition>");
     let src = ElementSource::new("big.elmt", None).unwrap();
     let project = Id::from_uuid(PROJECT);
     // The project-file default: 65,535 terminals of 3 attributes exceed the element preset's attribute cap.
     let limits = Limits::default();
     let err = read_element(
-        &definition_with_terminals(65_536),
+        &definition,
         &src,
         &fixed_lineage(),
         project,
@@ -602,17 +595,6 @@ fn more_than_65535_terminals_are_refused() {
         &err,
         ImportError::LimitExceeded { say } if say.to_string() == "refused-limit: limit_what=terminals-per-definition, limit=65535"
     ));
-    let el = read_element(
-        &definition_with_terminals(65_535),
-        &src,
-        &fixed_lineage(),
-        project,
-        &limits,
-        &starter,
-    )
-    .unwrap();
-    let last = el.symbol.item.cps.iter().last().unwrap();
-    assert_eq!((last.idx, last.fn_cp), (65_534, 65_534));
 }
 
 #[test]

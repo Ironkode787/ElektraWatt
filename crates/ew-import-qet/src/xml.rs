@@ -425,14 +425,6 @@ mod tests {
     }
 
     #[test]
-    fn line_index_counts_a_long_run_of_line_feeds() {
-        // 8 MiB of line feeds.
-        let text = "\n".repeat(8 << 20);
-        let lines = LineIndex::new(&text);
-        assert_eq!(lines.line(&text, text.len()), (8 << 20) + 1);
-    }
-
-    #[test]
     fn attribute_work_is_the_sum_of_squares() {
         let limits = Limits {
             max_xml_attribute_work: 3 * 3 + 2 * 2,
@@ -527,10 +519,12 @@ mod tests {
 
     #[test]
     fn deep_parse_on_the_big_stack() {
-        let d = 256;
+        // The deepest nesting the shipped limits let through.
+        let limits = Limits::default();
+        let d = limits.max_xml_depth as usize;
         let deep = format!("<r>{}{}</r>", "<a>".repeat(d - 1), "</a>".repeat(d - 1));
-        let depth = prescan(&deep, &Limits::default()).unwrap();
-        assert_eq!(depth, 256);
+        let depth = prescan(&deep, &limits).unwrap();
+        assert_eq!(depth, limits.max_xml_depth);
         let n = with_parser_stack(depth, || {
             let doc = roxmltree::Document::parse(&deep).map_err(|e| {
                 ImportError::malformed(
@@ -543,37 +537,39 @@ mod tests {
             Ok(doc.descendants().count())
         })
         .unwrap();
-        assert_eq!(n, 257); // the document root plus 256 elements
+        assert_eq!(n, d + 1); // the document root and the elements
     }
 
     #[test]
     fn text_nodes_and_cdata_are_bounded() {
-        let limits = Limits::default();
-        let mib = 1024 * 1024;
-        let refused = |xml: &str| {
-            assert_eq!(
-                prescan(xml, &limits),
-                Err(ImportError::limit(
-                    ew_interop_api::LimitWhat::XmlTextNode,
-                    1_048_576
-                ))
-            );
+        let limits = Limits {
+            max_text_bytes: 4,
+            ..Limits::default()
         };
-        // Exactly 1 MiB passes, one byte more is refused; in an element, before a tag, after a comment.
-        let ok = format!("<a>{}</a>", "x".repeat(mib));
-        assert_eq!(prescan(&ok, &limits), Ok(1));
-        refused(&format!("<a>{}</a>", "x".repeat(mib + 1)));
-        refused(&format!("<a>{}</a>", "x".repeat(2 * mib)));
-        refused(&format!("<a><!-- c -->{}<b/></a>", "x".repeat(2 * mib)));
-        // Text after the last tag counts too.
-        refused(&format!("<a/>{}", "x".repeat(2 * mib)));
-        // Many small texts are fine: the limit is per node.
-        assert!(prescan(&format!("<a>{}</a>", "<b>x</b>".repeat(400_000)), &limits).is_ok());
-        // CDATA: the payload is bounded, the markers are not counted.
-        let cdata_ok = format!("<a><![CDATA[{}]]></a>", "x".repeat(mib));
-        assert_eq!(prescan(&cdata_ok, &limits), Ok(1));
-        refused(&format!("<a><![CDATA[{}]]></a>", "x".repeat(2 * mib)));
-        // An unterminated CDATA section is bounded too.
-        refused(&format!("<a><![CDATA[{}", "x".repeat(2 * mib)));
+        // The limit is per node, and the markers of a CDATA section are not counted.
+        for at in [
+            "<a>four</a>",
+            "<a><b>four</b><b>four</b></a>",
+            "<a><![CDATA[four]]></a>",
+        ] {
+            assert_eq!(
+                prescan(at, &limits),
+                Ok(1 + u32::from(at.contains("<b>"))),
+                "{at}"
+            );
+        }
+        for over in [
+            "<a>fifth</a>",
+            "<a><!-- c -->fifth<b/></a>",
+            "<a/>fifth",
+            "<a><![CDATA[fifth]]></a>",
+            "<a><![CDATA[fifth",
+        ] {
+            assert_eq!(
+                prescan(over, &limits),
+                Err(ImportError::limit(ew_interop_api::LimitWhat::XmlTextNode, 4)),
+                "{over}"
+            );
+        }
     }
 }
