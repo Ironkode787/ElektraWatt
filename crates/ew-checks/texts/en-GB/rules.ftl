@@ -1482,7 +1482,7 @@ rule-ew-pot-026 = Clamp { $clamp } carries the protective earth on to { $lost }{
        *[none] a PE terminal or a PE bar
     } instead, and take one wire from there to { $device }.
     .title = Earth carried on by a device
-    .hint = Join the protective conductors at a PE terminal, a PE bar or an earth symbol, and take one wire from there to each device.
+    .hint = Join the protective conductors at a PE terminal, a PE bar or an earth symbol, and take one wire from there to each device. Where wires meet at a junction, open Junction sequence… and put the device last, or switch it to a star.
 
 ## EW-RDS (EW-IEC81346): reference designations
 

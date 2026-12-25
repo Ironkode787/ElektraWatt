@@ -755,3 +755,13 @@ fn short_language_tag_nl_resolves_to_nl_nl() {
     assert_eq!(hint("EW-TERM-002", "nl"), hint("EW-TERM-002", "nl-NL"));
     assert_eq!(render(&dup, "en"), render(&dup, "en-GB"));
 }
+
+/// EW-POT-026's hint tells a person how to fix a chain made by a junction as well as a direct wire (matching its rule
+/// note), in English and in Dutch.
+#[test]
+fn pot026_hint_names_junction_sequence_in_english_and_dutch() {
+    let en = hint("EW-POT-026", "en-GB").expect("en-GB hint");
+    assert!(en.contains("Junction sequence…"), "{en}");
+    let nl = hint("EW-POT-026", "nl-NL").expect("nl-NL hint");
+    assert!(nl.contains("Volgorde van aftakking…"), "{nl}");
+}
