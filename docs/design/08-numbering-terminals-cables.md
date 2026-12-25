@@ -286,8 +286,8 @@ one goes first.
 
 #### 7.2.1 Which cable is proposed
 
-**The program never proposes a cable that is thinner than the wires, or that has no place for one of them.** The
-proposal is what Enter makes, so it is the first cable of the list that fits, or there is none. A place is a core, for a
+**The program never proposes a cable that is thinner than the wires' size (rule 1), or that has no place for one of
+them.** The proposal is what Enter makes, so it is the first cable of the list that fits, or there is none. A place is a core, for a
 PE wire the green-yellow core, and for the shield's wire the shield. The shield's wire mostly lands on PE; counted as a
 PE wire, a motor's three phases, PE and shield were refused every cable, also with every core given by hand.
 
@@ -318,9 +318,13 @@ project and the libraries, read once, in the list's order, each with one answer:
 pub enum CableFit { Fits, ShieldFree, Thinner, NoSize, Skip(CableShort) }
 ```
 
-1. **The wires' size** is the largest cross-section among the selected wires as they are now, by a rule or by hand,
-   compared as an area (`Csa::area_mm2`, `Csa::same_area`); 1.5 mm² where none has one, as the written type takes. The
-   shield's wire is not asked.
+1. **The wires' size** is the largest cross-section among the selected wires that have one of their own
+   (`ew_derive::own_csa`), compared as an area (`Csa::area_mm2`, `Csa::same_area`). A cross-section is the wire's own
+   when a person typed it (on the wire or on its potential), when its cable's core states it, when its circuit class
+   gives it, or when it comes from the rating that EW-POT-024 would hold that wire against (`required_rating`). Where
+   none of the selected wires has one of its own, it is the largest cross-section they are drawn with; 1.5 mm² where
+   none has one, as the written type takes. The shield's wire is not asked. Where the form goes under a wire's drawn
+   size (a shared return sized by a larger circuit in the cabinet), the note under Type says so.
 2. **The answer** (`cable_fit`, which asks `cable_room` first): `Skip`, greyed with its reason, where a wire has no place
    and no shield is free for it; `NoSize` where a core states no cross-section; `Thinner` where a core is thinner than the
    wires; `ShieldFree`; else `Fits`. The shield's own size is not asked. One thin core makes the cable thin, also a
@@ -367,11 +371,12 @@ sentence of rule 8, and nothing else here changes. A PE wire without a core does
 
 | Place | What it does |
 |---|---|
-| `cores_skip`, `CableSkip`, `cable_part_skip`, `wire_pe_counts` | gone: `cable_room` and `CableShort` |
+| `ew_derive::own_csa` (beside `required_rating`) | rule 1's owner: a wire's effective cross-section, and where its source is `SizeRule::Rating`, only if `required_rating` answers for that wire |
+| `cores_skip`, `CableSkip`, `cable_part_skip`, `wire_pe_counts`, `thickest_wire` | gone: `cable_room`, `CableShort` and `ew_derive::own_csa` |
 | `cable_type_offers`, `cable_fit` | rules 1 to 3; the only reader of the cable parts for the form |
 | `cable_form` | the proposal's number, or empty with the written type of rule 1's size for the line of rule 5, the shield's wire not counted in it; a lead as rule 9 |
 | `cable_from_wires_form` (window) | `cable_part_choice` of the form's type, for a lead and other wires alike; the line of rule 5 |
-| the note under the type (`size_words`) | why the thickest wire has its size |
+| the note under the type (`size_words`, `size_under_words`) | why the wire setting rule 1's size has its size, and a sentence naming a shared return when the form goes under its drawn size |
 | `lead_proposal`, its first steps | take a part where `cable_room` is short of nothing |
 | typing (`retype`) | gives the cores and says rule 7's sentence, no longer the greyed row's |
 | Apply (`cable_apply`, `coreless`) | rule 6: no count of its own; a wire without a core is refused by rule 7's sentence |
@@ -398,6 +403,9 @@ sentence of rule 8, and nothing else here changes. A PE wire without a core does
 | M without a voltage, Signal, PEN, or an untyped wire from a terminal SH to another strip's terminal, with 24 V | EW-GEN-CBL-4, 2X0.75; none is taken as SHIELD |
 | A PE wire at a terminal named sh (lowercase), or an FE wire at a terminal SH | taken as SHIELD |
 | Three control wires of 0.75 mm²; two of them | EW-GEN-CBL-6, 4G0.75; EW-GEN-CBL-4, 2X0.75 |
+| Sensor with numbered pins 1/4/3 (24 V, signal, shared 2.5 mm² 0 V); lamp or valve on a PLC output + shared 0 V | EW-GEN-CBL-6, 4G0.75; EW-GEN-CBL-4, 2X0.75; note under Type says 0V is 2.5 mm² in the cabinet; EW-POT-024 is silent |
+| Shielded sensor (24 V, shared 2.5 mm² 0 V, SH on PE) | EW-GEN-CBL-22, 2X0.75 shielded |
+| Two shared 2.5 mm² 0 V wires alone; lamp behind C6 on a 0 V shared with C16 | EW-GEN-CBL-15, 3G2.5 (fallback to drawn size); EW-GEN-CBL-4, 2X0.75 |
 | Chooses the shielded EW-GEN-CBL-25 for a motor without a shield's wire | made, its shield on no wire; EW-CORE-037 says so |
 | Types EW-GEN-CBL-17 (5G2.5, no shield) for the motor with its shield | the shield's wire is named: no shield left for it. He gives it BU by hand, and it is made |
 | Two wires from SH1 and SH2, a part with one shield | greyed, "no shield left for a shield's wire"; typed: the second is named, and SHIELD given twice is refused as now |

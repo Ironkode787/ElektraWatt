@@ -727,7 +727,7 @@ rows = [ { class = "control", csa = "0.75" }, { class = "mains", csa = "1.5" } ]
     is a load's potential of the other current (the 24 V DC control pins of a 400 V drive). The circuits' sum is not
     computed: the size's source says that several circuits return in it and that their sum is not checked. A size a
     person chose, by hand or by a cable's core, is not held against such a return's rating (`required_rating`):
-    nothing says whose current that one wire carries.
+    nothing says whose current that one wire carries, and the Cable form asks the same (`own_csa`, [§7.2.1](08-numbering-terminals-cables.md#721-which-cable-is-proposed) rule 1).
   - *Behind a device drawn as a box, and before the first protective device,* the rating is that of what feeds the
     wire, or what its supply states of itself: [§4.2.1](08-wire-protection.md#421-what-protects-a-wire).
   - *What wins.* The rating only raises the size the size profile's row or the built-in default gives (a wire whose

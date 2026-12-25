@@ -371,6 +371,19 @@ impl Area<State> {
         ))
     }
 
+    /// Why a wire whose drawn size exceeds the chosen cable size was not counted (doc 08 §7.2.1 rule 1): a shared
+    /// return drawn thicker in the cabinet than the cable's own wires.
+    fn size_under_words(&self, wire: Uuid) -> Option<String> {
+        let sheet = self.project_session()?.property_sheet(&[wire]);
+        let (_, csa_row) = crate::properties::find_row(&sheet, "connection/derived.csa")?;
+        let size = strings::measured(&crate::properties::value_text(csa_row));
+        let name = crate::properties::find_row(&sheet, "connection/derived.potential")
+            .map(|(_, r)| crate::properties::value_text(r))
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| self.wire_words(wire));
+        Some(strings::format(key!("form-cable-size-under"), &[&name, &size]))
+    }
+
     /// Reads the parts of the Cable form's list that no gland can be proposed for ([`Self::cable_part_note`]).
     fn read_without_gland(&mut self) {
         let read = (self.project.as_ref()).map(|p| p.session.cables_without_gland());
@@ -693,11 +706,23 @@ impl Area<State> {
                 };
                 let row_wires: Vec<Uuid> = form.rows.iter().map(|r| r.0).collect();
                 retype(Some(&project.session), &row_wires, &mut dialog);
-                // Why the thickest wire has its size (doc 08 §7.2.1 rule 6), or rule 5's line when no part fits.
+                // Why the wires' size is what it is (doc 08 §7.2.1 rule 1), plus Open Point 1's sentence when a shared
+                // return is drawn thicker in the cabinet, or rule 5's line when no part fits.
+                let show_size_note = form.cable.is_none() && (!form.lead || form.type_text.is_empty());
                 let why = form
                     .size_wire
-                    .filter(|_| form.cable.is_none() && (!form.lead || form.type_text.is_empty()))
+                    .filter(|_| show_size_note)
                     .and_then(|w| self.size_words(w));
+                let under = form
+                    .under_drawn_wire
+                    .filter(|_| show_size_note)
+                    .and_then(|w| self.size_under_words(w));
+                let why = match (why, under) {
+                    (Some(w), Some(u)) => Some(format!("{w} {u}")),
+                    (Some(w), None) => Some(w),
+                    (None, Some(u)) => Some(u),
+                    (None, None) => None,
+                };
                 let typed = dialog
                     .fields
                     .iter()

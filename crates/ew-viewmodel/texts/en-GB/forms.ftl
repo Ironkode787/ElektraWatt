@@ -166,6 +166,8 @@ form-cable = Cable
 form-cable-type = Size or part number
 # $p0 the size with its unit, $p1 the wire by its ends, $p2 what gives it the size, in the words of its Properties.
 form-cable-size-from = { $p0 } is the size of { $p1 }: { $p2 }.
+# $p0 the shared return's potential name (or wire), $p1 its drawn cross-section with unit.
+form-cable-size-under = { $p0 } is { $p1 } in the cabinet, where it returns several circuits; their sum is not checked.
 form-cable-type-note = As 3G1.5 (the last core green-yellow) or 4X0.75 for a cable without a part, or a cable part's number
 form-cable-kind = Cable type
 form-cable-no-part = No part: the size typed below

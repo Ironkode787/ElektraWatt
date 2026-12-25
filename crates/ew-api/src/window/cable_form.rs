@@ -104,8 +104,12 @@ pub struct CableForm {
     /// The written type of rule 1's size (`3X16`, `4G2.5`) when no cable part fits a new cable (rule 5's line); empty
     /// otherwise.
     pub written_size: String,
-    /// The thickest wire among the selected wires (rule 1), whose cross-section source the note under Type explains.
+    /// The selected non-shield wire that sets the wires' size (rule 1), whose cross-section source the note under Type
+    /// explains.
     pub size_wire: Option<Uuid>,
+    /// The thickest selected non-shield wire without an own cross-section whose drawn size exceeds the wires' size
+    /// (doc 08 §7.2.1 rule 1): named in the note under Type when the form goes under a drawn size.
+    pub under_drawn_wire: Option<Uuid>,
     /// The wires and the core each has or gets, in order.
     pub rows: Vec<(Uuid, String)>,
     /// That cable's length in metres as typed (`25`), for a new lead the length proposed (`2`, or the words of a length
@@ -116,6 +120,16 @@ pub struct CableForm {
     /// Whether the wires are a device's lead: no power or control cable is proposed for it, whose cores have other
     /// colours than its pins.
     pub lead: bool,
+}
+
+/// Result of rule 1 (`Session::wires_size`): the chosen cross-section, which wire sets it, whether any wire's size
+/// was typed by hand, and the thickest non-shield wire without an own size drawn thicker in the cabinet.
+struct WiresSize {
+    wire: Option<Uuid>,
+    csa: Csa,
+    area: Dec3,
+    any_hand: bool,
+    under_drawn: Option<Uuid>,
 }
 
 /// How a cable part suits the wires, best first: the list's order (doc 08 §7.2.1). Only `Fits` and `ShieldFree`
@@ -600,34 +614,74 @@ impl Session {
         core_needs(&q, &entries).into_iter().map(|n| n.place).collect()
     }
 
-    /// The wires' size (doc 08 §7.2.1 rule 1): the thickest non-shield wire among `wires`, its [`Csa`], its area in
-    /// mm² (1.5 mm² where none has one), and whether any non-shield wire carries a cross-section set by hand (level 7
-    /// override). The shield's wire is not asked.
-    fn thickest_wire(&self, wires: &[Uuid], needs: &[CoreNeed<'_>]) -> (Option<Uuid>, Csa, Dec3, bool) {
+    /// The wires' size (doc 08 §7.2.1 rule 1): the largest cross-section among the selected non-shield wires that have
+    /// one of their own ([`ew_derive::own_csa`]); where none has one of its own, the largest cross-section they are
+    /// drawn with (`ConnWireProps`), else 1.5 mm². Also reports whether any non-shield wire carries a cross-section
+    /// set by hand (level 7 override), and the thickest wire without an own cross-section whose drawn size exceeds the
+    /// chosen size. The shield's wire is not asked.
+    fn wires_size(&self, wires: &[Uuid], needs: &[CoreNeed<'_>]) -> WiresSize {
         let q = self.query();
-        let mut thickest: Option<(Uuid, Csa, Dec3)> = None;
+        let mut best_own: Option<(Uuid, Csa, Dec3)> = None;
+        let mut best_drawn: Option<(Uuid, Csa, Dec3)> = None;
+        let mut best_without_own: Option<(Uuid, Dec3)> = None;
         let mut any_hand = false;
         for (w, need) in wires.iter().zip(needs) {
             if need.place == CorePlace::Shield {
                 continue;
             }
-            let props = q.get::<ew_derive::ConnWireProps>(Id::from_uuid(*w));
-            let Some(prov) = props.first().and_then(|(_, e)| e.csa.as_ref()) else {
-                continue;
-            };
-            if matches!(prov.source, ew_derive::PropSource::Override(_)) {
-                any_hand = true;
-            }
-            let Some(area) = prov.value.area_mm2() else {
-                continue;
-            };
-            if thickest.as_ref().is_none_or(|(_, _, best)| area > *best) {
-                thickest = Some((*w, prov.value.clone(), area));
+            let id = Id::from_uuid(*w);
+            if let Some(prov) = ew_derive::own_csa(&q, id) {
+                if matches!(prov.source, ew_derive::PropSource::Override(_)) {
+                    any_hand = true;
+                }
+                if let Some(area) = prov.value.area_mm2()
+                    && best_own.as_ref().is_none_or(|(_, _, best)| area > *best)
+                {
+                    best_own = Some((*w, prov.value, area));
+                }
+            } else if let Some(prov) = q
+                .get::<ew_derive::ConnWireProps>(id)
+                .first()
+                .and_then(|(_, e)| e.csa.as_ref())
+                && let Some(area) = prov.value.area_mm2()
+            {
+                if best_without_own.as_ref().is_none_or(|(_, best)| area > *best) {
+                    best_without_own = Some((*w, area));
+                }
+                if best_drawn.as_ref().is_none_or(|(_, _, best)| area > *best) {
+                    best_drawn = Some((*w, prov.value.clone(), area));
+                }
             }
         }
-        match thickest {
-            Some((w, csa, area)) => (Some(w), csa, area, any_hand),
-            None => (None, Csa::Mm2(Dec3(1_500)), Dec3(1_500), any_hand),
+        match best_own {
+            Some((w, csa, area)) => {
+                let under_drawn = best_without_own
+                    .filter(|(_, drawn)| *drawn > area && !Csa::same_area(*drawn, area))
+                    .map(|(uw, _)| uw);
+                WiresSize {
+                    wire: Some(w),
+                    csa,
+                    area,
+                    any_hand,
+                    under_drawn,
+                }
+            }
+            None => match best_drawn {
+                Some((w, csa, area)) => WiresSize {
+                    wire: Some(w),
+                    csa,
+                    area,
+                    any_hand,
+                    under_drawn: None,
+                },
+                None => WiresSize {
+                    wire: None,
+                    csa: Csa::Mm2(Dec3(1_500)),
+                    area: Dec3(1_500),
+                    any_hand,
+                    under_drawn: None,
+                },
+            },
         }
     }
 
@@ -640,7 +694,7 @@ impl Session {
         let entries: Vec<(&[Id<Connection>], Option<&str>)> =
             ids.iter().map(|w| (w.as_slice(), None)).collect();
         let needs = core_needs(&q, &entries);
-        let (_, _, wire_area, _) = self.thickest_wire(wires, &needs);
+        let wire_area = self.wires_size(wires, &needs).area;
         let non_shield_wires = needs.iter().filter(|n| n.place != CorePlace::Shield).count();
         // The parts of the project's cables, the one made last first (record IDs follow the time they were made in).
         let mut used: Vec<Uuid> = Vec::new();
@@ -734,7 +788,10 @@ impl Session {
     /// with cores, and for a record that is no cable.
     pub(crate) fn cable_part_misfit(&self, cable: Uuid, part: &ew_schema::Part) -> Option<crate::Text> {
         let q = self.query();
-        let is_cable = q.devices().get(Id::from_uuid(cable)).is_some_and(|d| d.aspects.cable.is_some());
+        let is_cable = q
+            .devices()
+            .get(Id::from_uuid(cable))
+            .is_some_and(|d| d.aspects.cable.is_some());
         if part.kind != ew_schema::PartKind::Cable || part.sections.cable_cores.is_empty() || !is_cable {
             return None;
         }
@@ -773,6 +830,7 @@ impl Session {
         let mut length = String::new();
         let mut written_size = String::new();
         let mut size_wire = None;
+        let mut under_drawn_wire = None;
         let (tag, type_text, mut rows) = match cable {
             Some(c) => (
                 self.device_tag(c).unwrap_or_default(),
@@ -784,8 +842,10 @@ impl Session {
                 let entries: Vec<(&[Id<Connection>], Option<&str>)> =
                     ids.iter().map(|w| (w.as_slice(), None)).collect();
                 let needs = core_needs(&q, &entries);
-                let (thickest, csa, _, any_hand) = self.thickest_wire(wires, &needs);
-                size_wire = thickest;
+                let sized = self.wires_size(wires, &needs);
+                size_wire = sized.wire;
+                under_drawn_wire = sized.under_drawn;
+                let (csa, any_hand) = (sized.csa, sized.any_hand);
                 let non_shield = needs.iter().filter(|n| n.place != CorePlace::Shield).count();
                 let pe = needs.iter().any(|n| n.place == CorePlace::GreenYellow);
                 let green_yellow = |l: &Lead| l.pins.iter().any(|(_, name, _)| name == "GNYE");
@@ -850,6 +910,7 @@ impl Session {
             type_text,
             written_size,
             size_wire,
+            under_drawn_wire,
             lead: lead.is_some(),
         }
     }

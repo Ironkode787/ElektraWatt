@@ -161,6 +161,7 @@ form-cable-part = Kabelartikel
 form-cable = Kabel
 form-cable-type = Maat of artikelnummer
 form-cable-size-from = { $p0 } is de doorsnede van { $p1 }: { $p2 }.
+form-cable-size-under = { $p0 } is { $p1 } in de kast, als retour van meerdere stroomkringen; hun som is niet gecontroleerd.
 form-cable-type-note = Zoals 3G1.5 (de laatste ader groen-geel) of 4X0.75 voor een kabel zonder artikel, of het artikelnummer van een kabel
 form-cable-kind = Kabeltype
 form-cable-no-part = Geen artikel: de maat hieronder

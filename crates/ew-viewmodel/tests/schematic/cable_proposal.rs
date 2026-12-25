@@ -436,7 +436,7 @@ fn sensor_lead_proposes_starter_sensor_cable_or_last_sensor_cable() {
     assert_eq!(s.submit_form(), Outcome::Done);
 }
 
-/// Added rule 7: a device with pins BN, BK, BU where a person gave one wire 4 mm² by hand follows rules 1 to 5,
+/// Added rule 7: a device with pins BN, BK, BU where a person gave one wire 1.5 mm² by hand follows rules 1 to 5,
 /// so the thinner sensor cable EW-GEN-CBL-29 is not proposed.
 #[test]
 fn sensor_lead_with_hand_size_follows_rules_1_to_5_and_does_not_propose_sensor_cable() {
@@ -444,17 +444,17 @@ fn sensor_lead_with_hand_size_follows_rules_1_to_5_and_does_not_propose_sensor_c
     let mut s = tmp.sample_in(Mode::Gui, true, "104");
     let _b2 = sensor_wires(&mut s, &tmp, "-201B2");
     let b1 = sensor_wires(&mut s, &tmp, "-201B1");
-    set_wire_csa(&mut s, &b1[0], "4");
+    set_wire_csa(&mut s, &b1[0], "1.5");
     select_ids(&mut s, &b1);
     done(&mut s, "cable.from_wires", json!({}));
     let f = form(&s);
     assert_ne!(
         value(&f, "part"),
         "EW-GEN-CBL-29",
-        "thinner sensor cable must not be proposed when a wire was set to 4 mm² by hand"
+        "thinner sensor cable must not be proposed when a wire was set to 1.5 mm² by hand"
     );
-    assert_eq!(value(&f, "part"), "EW-GEN-CBL-18");
-    assert_eq!(value(&f, "type"), "EW-GEN-CBL-18");
+    assert_eq!(value(&f, "part"), "EW-GEN-CBL-11");
+    assert_eq!(value(&f, "type"), "EW-GEN-CBL-11");
 }
 
 /// Row 4: the sample's motor with the wire from `-X1031:SH` to its PE proposes EW-GEN-CBL-25 (4G2.5 shielded) with
@@ -1253,6 +1253,333 @@ fn live_or_other_pin_wires_named_sh_are_not_taken_for_shield() {
     assert!(
         failures.is_empty(),
         "rule 8 table failures:\n{}",
+        failures.join("\n")
+    );
+}
+
+/// Renames the three pins of `-201B1` on page 104 from `BN, BK, BU` to `1, 4, 3` so it is an ordinary sensor rather
+/// than a colour-named lead, and returns `[wire_24v, wire_signal, wire_0v]`.
+fn numbered_sensor_wires(s: &mut ShellModel, tmp: &Tmp) -> [String; 3] {
+    let _b2 = sensor_wires(s, tmp, "-201B2");
+    let b1 = sensor_wires(s, tmp, "-201B1");
+    done(s, "file.save", json!({}));
+    let (session, _) = Session::open_read_only(&tmp.sample_copy(), "test").expect("saved copy");
+    let q = session.query();
+    let find_wire = |pin: &str| -> String {
+        b1.iter()
+            .find(|w| {
+                w.parse()
+                    .ok()
+                    .and_then(|id| session.connection_words("104", id))
+                    .is_some_and(|t| t.english().contains(&format!("-201B1:{pin}")))
+            })
+            .unwrap_or_else(|| panic!("no -201B1:{pin} wire"))
+            .clone()
+    };
+    let w_bn = find_wire("BN");
+    let w_bk = find_wire("BK");
+    let w_bu = find_wire("BU");
+    let conn_id = ew_viewmodel::ew_api::output::Id::from_uuid(w_bn.parse().unwrap());
+    let conn = q.connections().get(conn_id).expect("BN wire");
+    let sensor_fn = [&conn.a, &conn.b]
+        .into_iter()
+        .filter_map(|e| e.function())
+        .find(|f| {
+            q.functions()
+                .get(*f)
+                .and_then(|func| func.device)
+                .and_then(|d| q.devices().get(d))
+                .is_some_and(|d| d.aspects.terminal.is_none())
+        })
+        .expect("-201B1 function")
+        .to_string();
+    drop(q);
+    drop(session);
+    done(
+        s,
+        "command.run",
+        json!({
+            "cmd": "fields.set",
+            "params": {
+                "kind": "function",
+                "targets": [sensor_fn],
+                "path": "cp_overrides",
+                "value": [
+                    {"idx": 0, "designation": "1"},
+                    {"idx": 1, "designation": "4"},
+                    {"idx": 2, "designation": "3"}
+                ]
+            }
+        }),
+    );
+    [w_bn, w_bk, w_bu]
+}
+
+/// Returns the wire UUIDs on the current page connected to `pin` (e.g. `"-H2:X1"`).
+fn wire_at_pin(s: &mut ShellModel, pin: &str) -> String {
+    let cp = tables(s)
+        .cps
+        .iter()
+        .find(|c| c.label == pin)
+        .unwrap_or_else(|| panic!("no CP {pin}"))
+        .at;
+    tables(s)
+        .connections
+        .iter()
+        .find(|c| c.polyline.first() == Some(&cp) || c.polyline.last() == Some(&cp))
+        .unwrap_or_else(|| panic!("no wire at {pin}"))
+        .id
+        .to_string()
+}
+
+/// Doc 08 §7.2.1 rule 1 (major 8): a shared return's cabinet size (2.5 mm² behind C16) does not size a cable of
+/// thinner circuits; `ew_derive::own_csa` decides each wire's own size, falling back to drawn size only when no wire
+/// has one of its own, and the note under Type says so in English and Dutch when the form goes under a drawn size.
+#[test]
+fn major_8_shared_return_cable_size_table() {
+    use crate::infeeds::clamps;
+    use crate::own_sources::{SOURCES, field, make, place, save};
+    use crate::supply_form::{strip, terminals, wire};
+
+    let mut failures: Vec<String> = Vec::new();
+    let ew_pot_024_count = |s: &mut ShellModel| -> usize {
+        done(s, "messages.show", json!({"on": true}));
+        s.nav(NavKind::Messages)
+            .and_then(|n| n.table())
+            .map(|t| {
+                t.nodes
+                    .iter()
+                    .filter(|n| n.cells.get(1).is_some_and(|c| c == "EW-POT-024"))
+                    .count()
+            })
+            .unwrap_or(0)
+    };
+
+    // 1. Sensor with numbered pins 1/4/3 (24 V, signal, shared 0 V): EW-GEN-CBL-6, note in EN & NL, EW-POT-024 silent.
+    {
+        let tmp = Tmp::new("m8-sensor-143");
+        let mut s = tmp.sample_in(Mode::Gui, true, "104");
+        let [w24, wsig, w0v] = numbered_sensor_wires(&mut s, &tmp);
+        select_ids(&mut s, &[w24.clone(), wsig.clone(), w0v.clone()]);
+        done(&mut s, "cable.from_wires", json!({}));
+        let f = form(&s);
+        let got = value(&f, "part");
+        if got != "EW-GEN-CBL-6" {
+            failures.push(format!("sensor 1/4/3: part got {got:?}, want \"EW-GEN-CBL-6\""));
+        }
+        let note_en = s.form_note(&f, "type").unwrap_or_default();
+        let want_en =
+            "0V is 2.5 mm² in the cabinet, where it returns several circuits; their sum is not checked.";
+        if !note_en.contains(want_en) {
+            failures.push(format!(
+                "sensor 1/4/3 EN note missing under-drawn sentence: {note_en:?}"
+            ));
+        }
+        done(&mut s, "ui.dismiss", json!({}));
+        done(&mut s, "view.language", json!({"value": "nl"}));
+        select_ids(&mut s, &[w24, wsig, w0v]);
+        done(&mut s, "cable.from_wires", json!({}));
+        let f_nl = form(&s);
+        let note_nl = s.form_note(&f_nl, "type").unwrap_or_default();
+        let want_nl =
+            "0V is 2,5 mm² in de kast, als retour van meerdere stroomkringen; hun som is niet gecontroleerd.";
+        if !note_nl.contains(want_nl) {
+            failures.push(format!(
+                "sensor 1/4/3 NL note missing under-drawn sentence: {note_nl:?}"
+            ));
+        }
+        done(&mut s, "view.language", json!({"value": "en"}));
+        if s.submit_form() != Outcome::Done {
+            failures.push("sensor 1/4/3: submit failed".into());
+        } else if ew_pot_024_count(&mut s) != 0 {
+            failures.push("sensor 1/4/3: EW-POT-024 fired on EW-GEN-CBL-6".into());
+        }
+    }
+
+    // 2. Person's own cable part (made-up code OWN-SIG-3X0.75) beats EW-GEN-CBL-6 for the numbered sensor.
+    {
+        let tmp = Tmp::new("m8-own-cable");
+        let mut s = tmp.sample_in(Mode::Gui, true, "104");
+        let wires = numbered_sensor_wires(&mut s, &tmp);
+        select_ids(&mut s, &wires);
+        done(&mut s, "cable.from_wires", json!({}));
+        s.set_form_field("part", "<new cable type>");
+        for (fld, text) in [
+            ("manufacturer", "Example"),
+            ("part_number", "OWN-SIG-3X0.75"),
+            ("cable.cores", "3"),
+            ("cable.pe", "false"),
+            ("cable.csa", "0.75"),
+        ] {
+            done(&mut s, "parts.field", json!({"field": fld, "value": text}));
+        }
+        done(&mut s, "parts.save", json!({}));
+        done(&mut s, "ui.dismiss", json!({}));
+        select_ids(&mut s, &wires);
+        done(&mut s, "cable.from_wires", json!({}));
+        let got = value(&form(&s), "part");
+        if got != "OWN-SIG-3X0.75" {
+            failures.push(format!(
+                "own cable OWN-SIG-3X0.75: part got {got:?}, want \"OWN-SIG-3X0.75\""
+            ));
+        }
+    }
+
+    // 3. Shielded sensor (24 V, shared 0 V, SH on PE): EW-GEN-CBL-22 (2X0.75 shielded).
+    {
+        let tmp = Tmp::new("m8-shielded-sensor");
+        let mut s = tmp.sample_in(Mode::Gui, true, "104");
+        let [w24, _, w0v] = numbered_sensor_wires(&mut s, &tmp);
+        let sh_fn = add_terminal_on_strip(&mut s, &tmp, true, "SH");
+        let term_7 = add_terminal_on_strip(&mut s, &tmp, false, "7");
+        let sh_wire = draw_terminal_wire_104(&mut s, &tmp, &sh_fn, &term_7, Some(("PE1", "pe")));
+        select_ids(&mut s, &[w24, w0v, sh_wire]);
+        done(&mut s, "cable.from_wires", json!({}));
+        let got = value(&form(&s), "part");
+        if got != "EW-GEN-CBL-22" {
+            failures.push(format!(
+                "shielded sensor: part got {got:?}, want \"EW-GEN-CBL-22\""
+            ));
+        }
+    }
+
+    // 4. 2.5 mm² typed by hand on the shared 0 V wire: a person's word counts -> EW-GEN-CBL-25 (2.5 mm²).
+    {
+        let tmp = Tmp::new("m8-hand-25-on-0v");
+        let mut s = tmp.sample_in(Mode::Gui, true, "104");
+        let [w24, wsig, w0v] = numbered_sensor_wires(&mut s, &tmp);
+        set_wire_csa(&mut s, &w0v, "2.5");
+        select_ids(&mut s, &[w24, wsig, w0v]);
+        done(&mut s, "cable.from_wires", json!({}));
+        let got = value(&form(&s), "part");
+        if got != "EW-GEN-CBL-25" {
+            failures.push(format!(
+                "hand 2.5 on 0V: part got {got:?}, want \"EW-GEN-CBL-25\""
+            ));
+        }
+    }
+
+    // Helper on a fresh project with a supply, C16 + C6 breakers, lamps, and a shared 2.5 mm² return.
+    let make_shared_circuit = |tmp: &Tmp| {
+        let mine = ew_viewmodel::ew_api::library::LibraryTiers::under(
+            &tmp.0.join("data"),
+            &tmp.0.join("cache"),
+            Vec::new(),
+            Vec::new(),
+        );
+        let mut s = ShellModel::new(Mode::Gui, tmp.config().with_libraries(Some(mine)));
+        common::make_project(&mut s, &tmp.0.join("new.ew"), &[("101", "multi_line", "Source")]);
+        crate::infeeds::goto(&mut s, "101");
+        make(&mut s, &SOURCES[0]);
+        common::own_open(&mut s, "EW-GEN-MCB-1", "LESS6");
+        field(&mut s, "tech:rated_current", "6 A");
+        save(&mut s);
+        common::own_open(&mut s, "EW-GEN-DO-1", "OWN-DO-1");
+        field(&mut s, "description", "Own output card");
+        save(&mut s);
+        while s.parts_place().is_some() {
+            done(&mut s, "parts.back", json!({}));
+        }
+        let source = place(&mut s, "ONE", (30, 12));
+        let c16 = place(&mut s, "EW-GEN-MCB-1", (12, 28));
+        let c6 = place(&mut s, "LESS6", (22, 28));
+        let lamps = [12, 22, 40, 50].map(|x| place(&mut s, "EW-GEN-LMP-1", (x, 40)));
+        strip(&mut s, &["1"], (20, 54), (4, 0), 0);
+        let at = clamps(&s, &terminals(&s)[0]);
+        wire(&mut s, &[&at[1].label, &format!("{source}:-")]);
+        let at = clamps(&s, &terminals(&s)[0]);
+        wire(&mut s, &[&format!("{source}:+"), &format!("{c16}:1")]);
+        wire(&mut s, &[&format!("{c16}:1"), &format!("{c6}:1")]);
+        wire(&mut s, &[&format!("{c16}:2"), &format!("{}:X1", lamps[0])]);
+        wire(&mut s, &[&format!("{}:X2", lamps[0]), &at[0].label]);
+        wire(&mut s, &[&format!("{c6}:2"), &format!("{}:X1", lamps[1])]);
+        wire(
+            &mut s,
+            &[&format!("{}:X2", lamps[0]), &format!("{}:X2", lamps[1])],
+        );
+        (s, c16, lamps)
+    };
+
+    // 5. Lamp behind C6 on a 0 V shared with C16: EW-GEN-CBL-4 (2X0.75), EW-POT-024 silent.
+    {
+        let tmp = Tmp::new("m8-c6-beside-c16");
+        let (mut s, _, lamps) = make_shared_circuit(&tmp);
+        let w_feed = wire_at_pin(&mut s, &format!("{}:X1", lamps[1]));
+        let w_ret = wire_at_pin(&mut s, &format!("{}:X2", lamps[1]));
+        select_ids(&mut s, &[w_feed, w_ret]);
+        done(&mut s, "cable.from_wires", json!({}));
+        let got = value(&form(&s), "part");
+        if got != "EW-GEN-CBL-4" {
+            failures.push(format!("C6 beside C16: part got {got:?}, want \"EW-GEN-CBL-4\""));
+        }
+        if s.submit_form() != Outcome::Done {
+            failures.push("C6 beside C16: submit failed".into());
+        } else if ew_pot_024_count(&mut s) != 0 {
+            failures.push("C6 beside C16: EW-POT-024 fired".into());
+        }
+        s.shutdown();
+    }
+
+    // 6. Two shared 0 V wires alone: fallback to drawn 2.5 mm² -> EW-GEN-CBL-15 (3G2.5), no under-drawn note.
+    {
+        let tmp = Tmp::new("m8-two-0v-alone");
+        let (mut s, _, lamps) = make_shared_circuit(&tmp);
+        let r0 = wire_at_pin(&mut s, &format!("{}:X2", lamps[0]));
+        let r1 = wire_at_pin(&mut s, &format!("{}:X2", lamps[1]));
+        select_ids(&mut s, &[r0, r1]);
+        done(&mut s, "cable.from_wires", json!({}));
+        let f = form(&s);
+        let got = value(&f, "part");
+        if got != "EW-GEN-CBL-15" {
+            failures.push(format!("two 0V alone: part got {got:?}, want \"EW-GEN-CBL-15\""));
+        }
+        let note = s.form_note(&f, "type").unwrap_or_default();
+        if note.contains("in the cabinet") {
+            failures.push(format!("two 0V alone must not show under-drawn note: {note:?}"));
+        }
+        s.shutdown();
+    }
+
+    // 7. Lamp on a PLC output (EW-GEN-DO-1) + shared 0 V: EW-GEN-CBL-4, EW-POT-024 silent.
+    // 8. Lamp on an output of an own card (OWN-DO-1) fed behind C16 + shared 0 V: EW-GEN-CBL-4, EW-POT-024 silent.
+    for (label, card_part, fed_by_c16) in [
+        ("PLC output lamp + 0V", "EW-GEN-DO-1", false),
+        ("own card behind C16 + 0V", "OWN-DO-1", true),
+    ] {
+        let tmp = Tmp::new(if fed_by_c16 {
+            "m8-own-card-c16"
+        } else {
+            "m8-plc-lamp"
+        });
+        let (mut s, c16, lamps) = make_shared_circuit(&tmp);
+        let card = place(&mut s, card_part, (54, 28));
+        if fed_by_c16 {
+            wire(&mut s, &[&format!("{c16}:2"), &format!("{card}:L+")]);
+        }
+        wire(&mut s, &[&format!("{card}:1"), &format!("{}:X1", lamps[3])]);
+        wire(
+            &mut s,
+            &[&format!("{}:X2", lamps[1]), &format!("{}:X2", lamps[3])],
+        );
+        let w_out = wire_at_pin(&mut s, &format!("{}:X1", lamps[3]));
+        let w_ret = wire_at_pin(&mut s, &format!("{}:X2", lamps[3]));
+        select_ids(&mut s, &[w_out, w_ret]);
+        done(&mut s, "cable.from_wires", json!({}));
+        let got = value(&form(&s), "part");
+        if got != "EW-GEN-CBL-4" {
+            failures.push(format!("{label}: part got {got:?}, want \"EW-GEN-CBL-4\""));
+        }
+        if s.submit_form() != Outcome::Done {
+            failures.push(format!("{label}: submit failed"));
+        } else if ew_pot_024_count(&mut s) != 0 {
+            failures.push(format!("{label}: EW-POT-024 fired"));
+        }
+        s.shutdown();
+    }
+
+    assert!(
+        failures.is_empty(),
+        "major 8 table failures:\n{}",
         failures.join("\n")
     );
 }

@@ -885,7 +885,7 @@ fn a_lead_from_the_reel_is_proposed_the_cable_of_the_pins_colours_and_the_next_o
     };
     let first = uuids(&wires(&s, b1));
     assert_eq!(s.cable_form(&first).type_text, "EW-GEN-CBL-29");
-    let size = "2.5";
+    let size = "0.75";
     own(&mut s, "OWN-SENS-A", 60, size);
     own(&mut s, "OWN-SENS-B", 61, size);
     assert_eq!(s.cable_form(&first).type_text, "OWN-SENS-A");

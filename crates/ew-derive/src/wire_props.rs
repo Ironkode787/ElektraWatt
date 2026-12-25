@@ -484,6 +484,42 @@ pub fn required_rating(q: &Q, key: PotentialId, wire: &PhysicalWire) -> Option<P
     wire_rating(q, key, wire).filter(|r| r.reach != Reach::Returns)
 }
 
+/// The cross-section `conn` has of its own (doc 08 §7.2.1 rule 1): its effective cross-section, and where that comes
+/// from a rating (`SizeRule::Rating`), only if [`required_rating`] answers for that wire. Holds no condition about
+/// returns itself: [`required_rating`] decides whose rating counts for one wire.
+pub fn own_csa(q: &Q, conn: Id<Connection>) -> Option<Prov<Csa>> {
+    let c = q.connections().get(conn)?;
+    let (wire_id, props) = q.get::<ConnWireProps>(conn).first()?.clone();
+    let prov = props.csa?;
+    if matches!(
+        prov.source,
+        PropSource::SizeRow {
+            rule: SizeRule::Rating(_),
+            ..
+        }
+    ) {
+        let mut potentials: Vec<PotentialId> = [&c.a, &c.b]
+            .into_iter()
+            .filter_map(EndpointKey::of)
+            .filter_map(|at| potential_id_at(q, at))
+            .collect();
+        potentials.sort();
+        potentials.dedup();
+        let required = potentials.into_iter().any(|p| {
+            q.get::<PhysicalWiresOf>(p)
+                .wires
+                .iter()
+                .find(|w| w.id == wire_id)
+                .and_then(|w| required_rating(q, p, w))
+                .is_some()
+        });
+        if !required {
+            return None;
+        }
+    }
+    Some(prov)
+}
+
 /// The protective device at an end of the connection `conn` whose rating no size takes because no supply feeds its
 /// potential (doc 08 §4.2): a function of a protective device (its FnDef's category) whose device has a rated current,
 /// ending the connection on a potential that neither a supply nor a feeder of a box reaches. Properties says so on the wire's Cross-section row;

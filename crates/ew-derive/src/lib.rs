@@ -382,8 +382,8 @@ pub use wire_profile::{
 };
 pub use wire_props::{
     ConnWireProps, EffectiveProps, EndClass, EndRating, EndScope, PropSource, Prov, ReturnRating, SizeRule,
-    Unrated, WirePropsMap, WirePropsOf, pick, required_rating, unfed_protection, unrated, wire_part_of,
-    wire_props_below_overrides, wire_rating,
+    Unrated, WirePropsMap, WirePropsOf, own_csa, pick, required_rating, unfed_protection, unrated,
+    wire_part_of, wire_props_below_overrides, wire_rating,
 };
 pub use wire_record::{
     EndRecord, WireLength, WireRecord, WireRecordFlags, WireRecordSet, leaves_cabinet, wire_length,
