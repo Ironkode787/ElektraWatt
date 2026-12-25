@@ -142,7 +142,7 @@ fn kind_type<'e>(e: &Elem<'e>) -> &'e str {
     e.import.kind.get("type").map_or("", String::as_str)
 }
 
-/// The fallback letter of an element without a usable label or `prefix` (EN 81346-2:2009 class A: no
+/// The fallback letter of an element without a usable label or `prefix` that is no known function (EN 81346-2:2009 class A: no
 /// main class identified). Recorded as an import mapping decision (crate README).
 pub const FALLBACK_LETTER: &str = "A";
 
@@ -184,9 +184,30 @@ impl Elem<'_> {
     /// The FnDef copy its function draws: the starter FnDef its symbol map row names, else the generated one; `None`
     /// for a definition that references a built-in FnDef without a row.
     pub(crate) fn def(&self) -> Option<Id<ew_schema::FnDef>> {
-        self.binding
-            .map(|b| b.fndef.id)
-            .or_else(|| self.import.fndef.as_ref().map(|f| f.id))
+        self.fndef().map(|f| f.id)
+    }
+
+    fn fndef(&self) -> Option<&ew_schema::LibCopy<ew_schema::FnDef>> {
+        (self.binding.map(|b| &b.fndef)).or(self.import.fndef.as_ref())
+    }
+
+    /// The letter its device takes where the label gives none: its QET `prefix`, else, where that is no letters, the one
+    /// the identifier set of a new project has for the function it is, as the check asks (EW-RDS-003); empty for a box.
+    fn letter(&self) -> String {
+        let prefix = self.el.prefix.trim();
+        if !prefix.is_empty() && prefix.chars().all(|c| c.is_ascii_alphabetic()) {
+            return prefix.to_owned();
+        }
+        let of = |def: &ew_schema::LibCopy<ew_schema::FnDef>| {
+            let (category, group, _) = &def.item.category;
+            if category.as_str() == "Assembly" {
+                return None;
+            }
+            let set = ew_rds::IdentifierSet::by_key(ew_rds::EN_81346_2_2009)?;
+            let row = set.mapping(category.as_str(), Some(group.as_str()))?;
+            Some(row.letter().as_str().to_owned())
+        };
+        self.fndef().and_then(of).unwrap_or_default()
     }
 
     /// The value of its own text `r` names (doc 14 §4.17): the label information, the first user text, another
@@ -644,11 +665,12 @@ impl Mx<'_, '_> {
             Some(b) => e.text_of(&b.tag).unwrap_or(""),
             None => e.el.info("label").unwrap_or(""),
         };
-        let (mut tag, mut structure, mut outcome) = infer_tag(label, &folio, &e.el.prefix);
+        let letter = e.letter();
+        let (mut tag, mut structure, mut outcome) = infer_tag(label, &folio, &letter);
         let shared = outcome == TagOutcome::Derived && self.shared_labels.contains(label.trim());
         if shared {
             // Two derived tags with one counter would print as two numbers; QET prints the label twice.
-            (tag, structure, outcome) = infer_tag(label, "", &e.el.prefix);
+            (tag, structure, outcome) = infer_tag(label, "", &letter);
         }
         let mut extra = BTreeMap::new();
         let dkey = format!("qet:el:{}", e.ek);

@@ -283,8 +283,8 @@ import-qet-label-not-ident = label “{ $label }” is geen identificatie; bewaa
 import-qet-slave-without-master = slave-element zonder gekoppelde master: eigen apparaat, functie tot hoofdfunctie gemaakt
 import-qet-elements-unlabelled =
     { $count ->
-        [one] 1 element zonder label: het apparaatkenmerk draagt de voorvoegselletter van het element (anders “{ $letter }”) en wordt bij de import genummerd; de pagina toont er geen kenmerk voor, net als QET
-       *[other] { $count } elementen zonder label: de apparaatkenmerken dragen de voorvoegselletter van het element (anders “{ $letter }”) en worden bij de import genummerd; de pagina toont er geen kenmerk voor, net als QET
+        [one] 1 element zonder label: het apparaatkenmerk draagt de voorvoegselletter van het element, anders de letter van wat het is (“{ $letter }” waar niets dat zegt), en wordt bij de import genummerd; de pagina toont er geen kenmerk voor, net als QET
+       *[other] { $count } elementen zonder label: de apparaatkenmerken dragen de voorvoegselletter van het element, anders de letter van wat het is (“{ $letter }” waar niets dat zegt), en worden bij de import genummerd; de pagina toont er geen kenmerk voor, net als QET
     }
 import-qet-element-info-kept = elementinformatie “{ $name }” bewaard als tekst bij { $count } elementen (niet overgebracht naar artikel-, gegevens- of structuurvelden)
 import-qet-element-text-bad-position = tekst { $number } van het element overgeslagen: onjuiste x/y

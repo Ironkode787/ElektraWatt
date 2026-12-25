@@ -26,10 +26,11 @@ symbol wired to the supply's PE terminal. One conductor is missing on purpose: t
    the labels S1 and G1, and the three conductors where QElectroTech drew them. The Messages pane shows the
    **Migration report**, chosen in its header beside the project's own scheme: no errors, 8 warnings and 8 infos.
 3. Read the report, rule by rule. Some findings are the record of the import, and stay:
-   - EW-IMP-119: the supply's element has no meaning EW knows, so G1 came in as a generic black box.
-   - EW-IMP-103 and EW-NUM-001: the labels S1 and G1 are kept as frozen tags, because they do not follow the
+   - EW-IMP-119: QElectroTech does not say what the supply's element is, so G1 came in as a box with its pins. EW knew
+     the switch, the lamp and the earth as its own.
+   - EW-IMP-103 and EW-NUM-001: the labels S1 and G1 are kept as tags of their own, because they do not follow the
      project's numbering.
-   - EW-IMP-122: the lamp and the earth had no label. EW gave them the tags -1A1 and -1X1, and the page prints no
+   - EW-IMP-122: the lamp and the earth had no label. EW gave them the tags -1E1 and -1X1, and the page prints no
      tag for them, as QElectroTech printed none.
    - EW-IMP-117: the file uses QElectroTech's default cross-reference formula.
    - EW-IMP-006: the file's font, Sans Serif, is printed in Noto Sans.
@@ -62,7 +63,7 @@ symbol wired to the supply's PE terminal. One conductor is missing on purpose: t
   new EW project of its own; the QElectroTech file is not changed.
 - The folios arrive as QElectroTech drew them: the wires on their paths, the texts, shapes and images, the frame
   and the title block.
-- The migration report lists two kinds of finding: the import's own record (the EW-IMP rules, and the frozen tags),
+- The migration report lists two kinds of finding: the import's own record (the EW-IMP rules, and the labels it kept),
   which stays as a note of what changed, and the live checks of the project, which go away when you fix them.
 - In the Messages pane's header you switch between the migration report and the project's own scheme.
 - [QElectroTech and EW](../explanation/qet-and-ew.md) explains how QElectroTech's elements, labels, conductors and
@@ -70,9 +71,11 @@ symbol wired to the supply's PE terminal. One conductor is missing on purpose: t
 
 ## Binding elements with a symbol map
 
-Without help, every element comes in with a function EW makes up for it. A symbol map binds an element to one of EW's
-own coils, contacts, terminals or interruption points while it keeps its drawing, place and texts, so that its device
-can take a part and its tag, number and cross-reference follow the project.
+EW reads what each element is from what QElectroTech says of it: a coil, a contact, a terminal, a lamp, a fuse, a switch
+or a breaker comes in as one of EW's own functions and takes a part of its kind. For an element that comes in as a box,
+**What it is…** in its Properties says it. A symbol map says it at the import, for a coil, a contact, a terminal or an
+interruption point, and names the texts that print the tag, the number and the cross-reference, so that these follow
+the project; the element keeps its drawing and its place.
 
 The map is a table `symbol-map.csv` in the folder of the `.qet` file, one row per element:
 

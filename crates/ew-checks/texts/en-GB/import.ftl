@@ -282,8 +282,8 @@ import-qet-label-not-ident = label “{ $label }” is not an identifier; kept a
 import-qet-slave-without-master = slave element without a linked master: own device, function promoted to main
 import-qet-elements-unlabelled =
     { $count ->
-        [one] 1 element without label: its device tag carries the element prefix letter (else “{ $letter }”) and is numbered on import; the page prints no tag for it, as QET prints none
-       *[other] { $count } elements without label: device tags carry the element prefix letter (else “{ $letter }”) and are numbered on import; the page prints no tag for them, as QET prints none
+        [one] 1 element without label: its device tag carries the element's prefix letter, else that of what it is (“{ $letter }” where nothing tells it), and is numbered on import; the page prints no tag for it, as QET prints none
+       *[other] { $count } elements without label: device tags carry the element's prefix letter, else that of what it is (“{ $letter }” where nothing tells it), and are numbered on import; the page prints no tag for them, as QET prints none
     }
 import-qet-element-info-kept = element information “{ $name }” kept as text on { $count } elements (not mapped to part, data or structure fields)
 import-qet-element-text-bad-position = element text { $number } skipped: bad x/y
