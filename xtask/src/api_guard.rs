@@ -13,8 +13,8 @@
 //!
 //! Against any of them, **breaking**, each with its own line, and each fails but a declared removal: a schema file or a
 //! kind removed; a property or a `$defs` definition removed; a property newly required, or its type changed, unless the
-//! new one allows any value or has the old one as a branch; an `enum` value, a `const` or a `oneOf`/`anyOf` branch
-//! removed; a
+//! new one allows any value or has the old one as a branch; the `default` of a property that a file may leave out
+//! added, removed or changed; an `enum` value, a `const` or a `oneOf`/`anyOf` branch removed; a
 //! constraint keyword of a node (`format`, `minimum`, `exclusiveMinimum`, `maximum`, `exclusiveMaximum`, `minLength`,
 //! `maxLength`, `minItems`, `maxItems`, `pattern`, `additionalProperties`, `uniqueItems`, `minProperties`,
 //! `maxProperties`, `propertyNames`) added, removed or changed, also on a `oneOf`/`anyOf` branch (the item
@@ -648,6 +648,8 @@ struct FormatNode {
     branch: bool,
     /// Its schema as [`schema_form`] gives it; `None` for a branch's constraints.
     form: Option<Value>,
+    /// What a file that leaves it out reads, where the schema says so (`default`).
+    default: Option<String>,
 }
 
 impl FormatNode {
@@ -821,6 +823,9 @@ fn format_walk(node: &Value, path: &str, nodes: &mut BTreeMap<String, FormatNode
     }
     let entry = nodes.entry(path.to_owned()).or_default();
     entry.form.get_or_insert_with(|| schema_form(node));
+    if entry.default.is_none() {
+        entry.default = node.get("default").map(Value::to_string);
+    }
     if entry.ty.is_none() {
         entry.ty = match (node.get("type"), node.get("$ref").and_then(Value::as_str)) {
             (Some(t), _) => Some(type_text(Some(t))),
@@ -935,6 +940,15 @@ fn node_changes(
         match (node.required, new.required) {
             (false, true) => out.push((true, item(path), "newly required".to_owned())),
             (true, false) => out.push((false, item(path), "no longer required".to_owned())),
+            _ => {}
+        }
+        // An older file that leaves the member out reads another value; one that had to hold it never does.
+        match (&node.default, &new.default) {
+            (Some(old), Some(now)) if old != now => {
+                out.push((true, item(path), format!("default changed from {old} to {now}")));
+            }
+            (Some(old), None) => out.push((true, item(path), format!("default {old} removed"))),
+            (None, Some(now)) => out.push((!node.required, item(path), format!("default {now} added"))),
             _ => {}
         }
         // A constraint added, removed or changed, and a first `enum` or `const`, break either old files
@@ -1404,7 +1418,7 @@ mod tests {
     fn what_a_later_release_added_is_guarded_too() {
         type Edit = fn(&Scratch, &mut Value);
         let gone = "- format-removed: device extra: read and left out";
-        let rows: [(&str, &str, &str, Edit, &[&str]); 15] = [
+        let rows: [(&str, &str, &str, Edit, &[&str]); 19] = [
             ("kept", "0.4.0", "", |_, _| {}, &[]),
             (
                 "member-removed",
@@ -1521,6 +1535,39 @@ mod tests {
                 &["device list[]: type changed from any value to integer since v0.2.0"],
             ),
             (
+                "default-changed",
+                "0.4.0",
+                "",
+                |_, d| d["properties"]["way"]["default"] = json!(["x"]),
+                &["device way: default changed from [] to [\"x\"] since v0.2.0"],
+            ),
+            (
+                "default-removed",
+                "0.4.0",
+                "",
+                |_, d| {
+                    d["properties"]["way"].as_object_mut().unwrap().remove("default");
+                },
+                &["device way: default [] removed since v0.2.0"],
+            ),
+            (
+                "default-added",
+                "0.4.0",
+                "",
+                |_, d| d["properties"]["extra"]["default"] = json!("x"),
+                &["device extra: default \"x\" added since v0.2.0"],
+            ),
+            (
+                "required-to-default",
+                "0.4.0",
+                "",
+                |_, d| {
+                    d["required"] = json!([]);
+                    d["properties"]["tag"]["default"] = json!("x");
+                },
+                &[],
+            ),
+            (
                 "older-tree",
                 "0.1.1",
                 "",
@@ -1540,6 +1587,7 @@ mod tests {
             let mut schema = device_schema(|d| {
                 d["properties"]["extra"] = json!({"type": "string"});
                 d["properties"]["any"] = json!({"description": "Any value."});
+                d["properties"]["way"] = json!({"type": "array", "default": []});
                 d["properties"]["list"] = json!({"type": "array", "items": true});
                 d["$defs"]["Grade"] = json!({"type": "string", "enum": ["fine", "coarse"]});
             });

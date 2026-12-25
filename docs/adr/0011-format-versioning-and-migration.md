@@ -297,8 +297,8 @@ Accepted on 2026-10-18. The decision text above is unchanged; these entries refi
      `docs/release-notes/<X.Y.Z>.md` names. It passes a new optional member and a new kind without a line; a new value
      with its line `format-variant: <kind> <path> <value>`; a removed property or definition with its line
      `format-removed: <kind> <path>: <what brings an older project over>`. It passes no other change to a released
-     format (a changed type, a new required member, a changed constraint, a value taken from a member that stays, a
-     removed kind) and none to its frozen copy.
+     format (a changed type or default, a new required member, a changed constraint, a value taken from a member that
+     stays, a removed kind) and none to its frozen copy.
 
 ## Consequences
 
