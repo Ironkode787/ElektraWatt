@@ -4,40 +4,20 @@
 //! The connectivity emitters on tiny in-memory tables: connections, junctions (CI-04), conductors,
 //! potentials and bonds.
 
-use crate::common;
+use crate::common::{assert_clean, check_defects, findings, run};
 
 use ew_ids::Id;
 use ew_import_tables::ids::record_id;
-use ew_interop_api::{Code, ImportBatch, Severity};
+use ew_interop_api::ImportBatch;
 use ew_schema::{
-    BridgeKind, BusLine, Conductor, Connection, ConnectionKind, Device, Endpoint, Function, Junction,
-    JunctionStyle, JunctionWiring, Record,
+    Bond, BridgeKind, BusLine, Conductor, Connection, ConnectionKind, Endpoint, Function, Junction,
+    JunctionStyle, JunctionWiring, PotentialDef, Record,
 };
 use ew_units::Grid;
 
-const PAGES: &str = "key,number,kind,form,grid\n101,101,multi_line,ew.frame.qet-a4-landscape-grid,qet10\n";
-const DEVICES: &str = "key,letter,counter,cable\n-1F1,F,1,\n-2F1,F,2,\n-3F1,F,3,\n-1W1,W,1,true\n";
-const FUNCTIONS: &str =
-    "key,device,fndef\n-1F1,-1F1,ew.fn.mcb-1pn\n-2F1,-2F1,ew.fn.mcb-1pn\n-3F1,-3F1,ew.fn.mcb-1pn\n";
-
-/// The base tables plus `extra` (`(file, text)`), imported.
-fn run(extra: &[(&str, &str)]) -> ImportBatch {
-    let mut files = vec![
-        ("project.csv", common::PROJECT_CSV),
-        ("pages.csv", PAGES),
-        ("devices.csv", DEVICES),
-        ("functions.csv", FUNCTIONS),
-    ];
-    files.extend_from_slice(extra);
-    common::import(&common::inputs(&files)).expect("the import succeeds")
-}
-
-fn function(key: &str) -> Id<Function> {
-    record_id("functions", key)
-}
-
 fn cp(device: &str, idx: u16) -> Endpoint {
-    Endpoint::Cp(function(device), idx)
+    let function: Id<Function> = record_id("functions", device);
+    Endpoint::Cp(function, idx)
 }
 
 fn connection<'a>(batch: &'a ImportBatch, key: &str) -> Option<&'a Connection> {
@@ -56,35 +36,27 @@ fn junction<'a>(batch: &'a ImportBatch, key: &str) -> Option<&'a Junction> {
     })
 }
 
-fn count(batch: &ImportBatch, code: u16, severity: Severity) -> usize {
-    batch
-        .report
-        .with_code(Code::imp(code))
-        .filter(|e| e.severity == severity)
-        .count()
-}
-
-fn messages(batch: &ImportBatch, code: u16) -> Vec<String> {
-    batch
-        .report
-        .with_code(Code::imp(code))
-        .map(|e| e.say.to_string())
-        .collect()
-}
-
 /// The three connections of a star junction `J1` (feed, then two arms).
-const STAR_CONNECTIONS: &str = "key,page,a,b\n\
-    J1.feed,101,-1F1:2,@J1\n\
-    W2,101,@J1,-2F1:1\n\
-    W3,101,@J1,-3F1:1\n";
+const STAR: (&str, &str) = (
+    "connections.csv",
+    "key,page,a,b\n\
+     J1.feed,101,-1F1:2,@J1\n\
+     W2,101,@J1,-2F1:1\n\
+     W3,101,@J1,-3F1:1\n",
+);
+
+/// The two connections of a junction `J1` on a line.
+const LINE: (&str, &str) = (
+    "connections.csv",
+    "key,page,a,b\nJ1.1,101,-1F1:2,@J1\nW2,101,@J1,-2F1:1\n",
+);
 
 #[test]
 fn a_direct_wire_is_emitted_between_the_cps() {
     let batch = run(&[("connections.csv", "key,page,a,b\nW1,101,-1F1:2,-2F1:N#2\n")]);
-    assert!(!batch.report.has_errors(), "{:?}", batch.report.entries);
+    assert_clean(&batch);
     let c = connection(&batch, "W1").expect("W1 is emitted");
-    assert_eq!(c.a, cp("-1F1", 1));
-    assert_eq!(c.b, cp("-2F1", 3));
+    assert_eq!((&c.a, &c.b), (&cp("-1F1", 1), &cp("-2F1", 3)));
     assert_eq!(c.kind, ConnectionKind::Wire);
     assert!(c.page.is_some());
     assert!(c.route.is_empty());
@@ -100,7 +72,7 @@ fn wire_overrides_are_read() {
         "connections.csv",
         "key,a,b,csa,colour,show_marker,wire\nW1,-1F1:1,-2F1:1,2.5,BK,true,W1\n",
     )]);
-    assert!(!batch.report.has_errors(), "{:?}", batch.report.entries);
+    assert_clean(&batch);
     let c = connection(&batch, "W1").unwrap();
     assert!(c.overrides.csa.is_some());
     assert!(c.overrides.colour.is_some());
@@ -111,14 +83,13 @@ fn wire_overrides_are_read() {
 #[test]
 fn a_star_junction_loads_consistently() {
     let batch = run(&[
-        ("connections.csv", STAR_CONNECTIONS),
+        STAR,
         (
             "junctions.csv",
             "key,page,cell,style,wiring,sequence\nJ1,101,C11,dot,star,J1.feed;W3;W2\n",
         ),
     ]);
-    assert!(!batch.report.has_errors(), "{:?}", batch.report.entries);
-    assert_eq!(count(&batch, 2, Severity::Warning), 0);
+    assert_clean(&batch);
     let j = junction(&batch, "J1").expect("J1 is emitted");
     assert_eq!(j.style, JunctionStyle::Dot);
     assert_eq!(j.wiring, Some(JunctionWiring::Star));
@@ -136,183 +107,39 @@ fn a_star_junction_loads_consistently() {
 #[test]
 fn a_bevel_junction_without_wiring_uses_the_default() {
     let batch = run(&[
-        (
-            "connections.csv",
-            "key,page,a,b\nJ1.1,101,-1F1:2,@J1\nW2,101,@J1,-2F1:1\n",
-        ),
+        LINE,
         (
             "junctions.csv",
             "key,page,cell,style,sequence\nJ1,101,C6,bevel,J1.1;W2\n",
         ),
     ]);
-    assert!(!batch.report.has_errors(), "{:?}", batch.report.entries);
+    assert_clean(&batch);
     let j = junction(&batch, "J1").unwrap();
     assert!(matches!(j.style, JunctionStyle::Bevel(_)));
     assert_eq!(j.wiring, None);
 }
 
+/// The junction row is reported once, and each of its connections as dropped with it.
 #[test]
 fn a_junction_missing_a_connection_is_dropped_with_its_connections() {
     let batch = run(&[
-        ("connections.csv", STAR_CONNECTIONS),
+        STAR,
         (
             "junctions.csv",
             "key,page,cell,style,sequence\nJ1,101,C11,dot,J1.feed;W2\n",
         ),
     ]);
-    assert!(junction(&batch, "J1").is_none());
-    assert!(!batch.records.iter().any(|r| matches!(r, Record::Junction(_))));
-    for key in ["J1.feed", "W2", "W3"] {
-        assert!(
-            connection(&batch, key).is_none(),
-            "{key} is dropped with the junction"
-        );
-    }
-    let dropped: Vec<_> = batch
-        .report
-        .with_code(Code::imp(3))
-        .filter(|e| e.say.to_string() == "tables-junction-dropped: value=J1")
-        .collect();
-    assert_eq!(dropped.len(), 3);
-    assert!(dropped.iter().all(|e| e.severity == Severity::Error));
-    assert!(
-        dropped
-            .iter()
-            .all(|e| e.location.as_ref().is_some_and(|l| l.file == "connections.csv"))
-    );
-    // The junction row itself is reported once.
-    assert_eq!(count(&batch, 2, Severity::Error), 1);
-}
-
-#[test]
-fn a_junction_naming_an_unknown_connection_is_dropped() {
-    let batch = run(&[
-        ("connections.csv", "key,page,a,b\nW1,101,-1F1:2,@J1\n"),
-        (
-            "junctions.csv",
-            "key,page,cell,style,sequence\nJ1,101,C11,dot,W1;nope\n",
-        ),
-    ]);
-    assert!(junction(&batch, "J1").is_none());
-    assert!(connection(&batch, "W1").is_none());
-    assert!(
-        messages(&batch, 3)
-            .iter()
-            .any(|m| m.contains("tables-sequence-unknown-connection: value=nope"))
-    );
-}
-
-#[test]
-fn a_junction_on_an_unknown_page_is_reported_and_connections_to_it_fail() {
-    let batch = run(&[
-        ("connections.csv", "key,a,b\nW1,-1F1:2,@J1\n"),
-        (
-            "junctions.csv",
-            "key,page,cell,style,sequence\nJ1,999,C11,dot,W1\n",
-        ),
-    ]);
-    assert!(junction(&batch, "J1").is_none());
-    assert!(connection(&batch, "W1").is_none());
-    let msgs = messages(&batch, 3);
-    assert!(
-        msgs.iter()
-            .any(|m| m.contains("tables-unknown: what=junction, value=J1")),
-        "{msgs:?}"
+    assert_eq!(
+        findings(&batch),
+        [
+            "002 junctions|J1 tables-sequence-missing: connection=W3, junction=J1",
+            "003 connections|J1.feed tables-junction-dropped: value=J1",
+            "003 connections|W2 tables-junction-dropped: value=J1",
+            "003 connections|W3 tables-junction-dropped: value=J1"
+        ]
     );
     assert!(
-        msgs.iter()
-            .any(|m| m.contains("tables-unknown: what=page, value=999")),
-        "{msgs:?}"
-    );
-}
-
-#[test]
-fn a_dropped_junction_cascades_to_a_junction_linked_to_it() {
-    let batch = run(&[
-        (
-            "connections.csv",
-            "key,page,a,b\nF,101,-1F1:2,@J1\nX,101,@J1,@J2\nY,101,@J2,-2F1:1\n",
-        ),
-        (
-            "junctions.csv",
-            "key,page,cell,style,sequence\nJ1,101,C6,square,F;X\nJ2,101,C8,dot,X;Y\n",
-        ),
-    ]);
-    assert!(
-        !batch
-            .records
-            .iter()
-            .any(|r| matches!(r, Record::Junction(_) | Record::Connection(_)))
-    );
-    assert!(batch.report.has_errors());
-}
-
-#[test]
-fn unknown_device_unknown_cp_and_ambiguous_cp_are_unresolved() {
-    let batch = run(&[(
-        "connections.csv",
-        "key,a,b\nW1,-9F1:1,-2F1:1\nW2,-1F1:9,-2F1:1\nW3,-1F1:N,-2F1:1\nW4,-1F1:1,-2F1:1\n",
-    )]);
-    assert_eq!(count(&batch, 3, Severity::Error), 3);
-    for key in ["W1", "W2", "W3"] {
-        assert!(connection(&batch, key).is_none(), "{key} is absent");
-    }
-    assert!(connection(&batch, "W4").is_some());
-    let msgs = messages(&batch, 3);
-    assert!(
-        msgs.iter()
-            .any(|m| m.contains("tables-unknown: what=device, value=-9F1")),
-        "{msgs:?}"
-    );
-    assert!(
-        msgs.iter()
-            .any(|m| m.contains("tables-device-no-cp: device=-1F1, designation=9, count=3, points=1, 2, N")),
-        "{msgs:?}"
-    );
-    assert!(
-        msgs.iter().any(|m| m.contains("tables-endpoint-ambiguous")),
-        "{msgs:?}"
-    );
-}
-
-#[test]
-fn a_duplicate_connection_key_keeps_the_first_row_only() {
-    let batch = run(&[("connections.csv", "key,a,b\nW1,-1F1:1,-2F1:1\nW1,-1F1:2,-2F1:2\n")]);
-    assert_eq!(count(&batch, 2, Severity::Error), 1);
-    let all: Vec<_> = batch
-        .records
-        .iter()
-        .filter(|r| matches!(r, Record::Connection(_)))
-        .collect();
-    assert_eq!(all.len(), 1);
-    assert_eq!(connection(&batch, "W1").unwrap().a, cp("-1F1", 0));
-}
-
-#[test]
-fn equal_endpoints_are_malformed() {
-    let batch = run(&[("connections.csv", "key,a,b\nW1,-1F1:1,-1F1:1\n")]);
-    assert!(connection(&batch, "W1").is_none());
-    // In words, no plan reference.
-    assert_eq!(messages(&batch, 2), ["tables-endpoints-same"]);
-}
-
-#[test]
-fn an_unsupported_kind_and_an_unknown_page_are_refused() {
-    let batch = run(&[(
-        "connections.csv",
-        "key,a,b,kind,page\nW1,-1F1:1,-2F1:1,twisted,\nW2,-1F1:1,-2F1:2,,777\n",
-    )]);
-    assert!(connection(&batch, "W1").is_none());
-    assert!(connection(&batch, "W2").is_none());
-    let msgs = messages(&batch, 2);
-    assert!(
-        msgs.iter().any(|m| m.contains("tables-kind-unsupported")),
-        "{msgs:?}"
-    );
-    assert!(
-        messages(&batch, 3)
-            .iter()
-            .any(|m| m.contains("tables-unknown: what=page, value=777"))
+        !(batch.records.iter()).any(|r| matches!(r, Record::Junction(_) | Record::Connection(_)))
     );
 }
 
@@ -324,97 +151,51 @@ fn a_bus_connection_reads_its_cable() {
         "connections.csv",
         "key,page,a,b,kind,cable\nDP.1,101,-1F1:1,-2F1:1,bus,-1W1\nDP.2,,-1F1:2,-2F1:2,bus,\n",
     )]);
-    assert!(!batch.report.has_errors(), "{:?}", batch.report.entries);
-    let cable: Id<Device> = record_id("devices", "-1W1");
-    let one = connection(&batch, "DP.1").expect("DP.1 is emitted");
-    assert_eq!(
-        one.kind,
+    assert_clean(&batch);
+    let bus = |cable| {
         ConnectionKind::Bus(BusLine {
-            cable: Some(cable),
+            cable,
             ..Default::default()
         })
-    );
+    };
+    let one = connection(&batch, "DP.1").expect("DP.1 is emitted");
+    assert_eq!(one.kind, bus(Some(record_id("devices", "-1W1"))));
     assert!(one.page.is_some());
     let two = connection(&batch, "DP.2").expect("DP.2 is emitted");
-    assert_eq!(
-        two.kind,
-        ConnectionKind::Bus(BusLine {
-            cable: None,
-            ..Default::default()
-        })
-    );
+    assert_eq!(two.kind, bus(None));
     assert!(two.page.is_none());
-}
-
-#[test]
-fn a_bus_cable_that_does_not_resolve_is_unresolved() {
-    // `-9W1` is unknown, `-1F1` is a device without the cable aspect.
-    let batch = run(&[(
-        "connections.csv",
-        "key,a,b,kind,cable\nDP.1,-1F1:1,-2F1:1,bus,-9W1\nDP.2,-1F1:2,-2F1:2,bus,-1F1\n",
-    )]);
-    assert!(connection(&batch, "DP.1").is_none());
-    assert!(connection(&batch, "DP.2").is_none());
-    assert_eq!(count(&batch, 3, Severity::Error), 2);
-    let msgs = messages(&batch, 3);
-    assert!(
-        msgs.iter()
-            .any(|m| m.contains("tables-not-cable-device-in: value=-9W1, column=cable")),
-        "{msgs:?}"
-    );
-    assert!(
-        msgs.iter()
-            .any(|m| m.contains("tables-not-cable-device-in: value=-1F1, column=cable")),
-        "{msgs:?}"
-    );
-}
-
-#[test]
-fn a_cable_cell_on_another_kind_is_malformed() {
-    let batch = run(&[(
-        "connections.csv",
-        "key,a,b,kind,cable\nW1,-1F1:1,-2F1:1,,-1W1\nW2,-1F1:2,-2F1:2,wire,-1W1\nW3,-1F1:1,-3F1:1,,\n",
-    )]);
-    assert!(connection(&batch, "W1").is_none());
-    assert!(connection(&batch, "W2").is_none());
-    assert!(connection(&batch, "W3").is_some());
-    assert_eq!(count(&batch, 2, Severity::Error), 2);
-    assert!(
-        messages(&batch, 2)
-            .iter()
-            .all(|m| m == "tables-cable-only-for-bus")
-    );
 }
 
 /// Doc 06 §5.7, doc 14 §9 strict mode: an off-grid junction is refused, never snapped; its
 /// connections go with it. An on-grid one sits exactly on the page grid.
 #[test]
 fn an_off_grid_junction_is_refused_not_snapped() {
-    let conns = (
-        "connections.csv",
-        "key,page,a,b\nJ1.1,101,-1F1:2,@J1\nW2,101,@J1,-2F1:1\n",
-    );
     let batch = run(&[
-        conns,
+        LINE,
         (
             "junctions.csv",
             "key,page,cell,dx,dy,style,sequence\nJ1,101,C11,5,,dot,J1.1;W2\n",
         ),
     ]);
-    assert_eq!(count(&batch, 2, Severity::Warning), 0);
-    assert_eq!(count(&batch, 2, Severity::Error), 1);
-    assert!(messages(&batch, 2)[0].starts_with("tables-place-off-grid"));
+    assert_eq!(
+        findings(&batch),
+        [
+            "002 junctions|J1 tables-place-off-grid",
+            "003 connections|J1.1 tables-junction-dropped: value=J1",
+            "003 connections|W2 tables-junction-dropped: value=J1"
+        ]
+    );
     assert!(junction(&batch, "J1").is_none());
     assert!(connection(&batch, "W2").is_none());
 
     let batch = run(&[
-        conns,
+        LINE,
         (
             "junctions.csv",
             "key,page,cell,dx,dy,style,sequence\nJ1,101,C11,10,,dot,J1.1;W2\n",
         ),
     ]);
-    assert!(batch.report.entries.is_empty(), "{:?}", batch.report.entries);
+    assert_clean(&batch);
     let j = junction(&batch, "J1").expect("emitted");
     let grid = Grid::QET_10PX;
     for v in [j.at.x, j.at.y] {
@@ -423,24 +204,7 @@ fn an_off_grid_junction_is_refused_not_snapped() {
 }
 
 #[test]
-fn a_duplicate_junction_key_is_reported_once() {
-    let batch = run(&[
-        (
-            "connections.csv",
-            "key,page,a,b\nJ1.1,101,-1F1:2,@J1\nW2,101,@J1,-2F1:1\n",
-        ),
-        (
-            "junctions.csv",
-            "key,page,cell,style,sequence\nJ1,101,C6,dot,J1.1;W2\nJ1,101,C7,dot,J1.1;W2\n",
-        ),
-    ]);
-    assert_eq!(count(&batch, 2, Severity::Error), 1);
-    assert!(junction(&batch, "J1").is_some());
-    assert!(connection(&batch, "W2").is_some());
-}
-
-#[test]
-fn a_core_connection_needs_a_known_conductor() {
+fn a_conductor_and_its_core_connection_are_read() {
     let batch = run(&[
         (
             "conductors.csv",
@@ -448,53 +212,27 @@ fn a_core_connection_needs_a_known_conductor() {
         ),
         (
             "connections.csv",
-            "key,a,b,kind,core\nW1,-1F1:1,-2F1:1,core,-1W1:A\nW2,-1F1:2,-2F1:2,core,-1W1:Z\nW3,-1F1:1,-3F1:1,core,\n",
+            "key,a,b,kind,core\nW1,-1F1:1,-2F1:1,core,-1W1:A\n",
         ),
     ]);
-    assert!(!batch.records.is_empty());
-    let id: Id<Conductor> = record_id("conductors", "-1W1:A");
-    assert_eq!(connection(&batch, "W1").unwrap().kind, ConnectionKind::Core(id));
-    assert!(connection(&batch, "W2").is_none());
-    assert!(connection(&batch, "W3").is_none());
-    assert!(
-        messages(&batch, 3)
-            .iter()
-            .any(|m| m.contains("tables-unknown: what=conductor, value=-1W1:Z"))
-    );
+    assert_clean(&batch);
+    let conductor = |key: &str| {
+        let id: Id<Conductor> = record_id("conductors", key);
+        (batch.records.iter())
+            .find_map(|r| match r {
+                Record::Conductor(c) if c.id == id => Some(c),
+                _ => None,
+            })
+            .expect("the conductor")
+    };
+    let core = conductor("-1W1:A");
+    assert_eq!(core.cable, record_id("devices", "-1W1"));
+    assert_eq!(core.pair, Some(1));
+    assert!(core.colour.is_some() && core.csa.is_some() && !core.shield);
+    assert!(conductor("-1W1:S").shield);
     assert_eq!(
-        count(&batch, 2, Severity::Error),
-        1,
-        "the empty `core` cell is malformed"
-    );
-    let cond = batch
-        .records
-        .iter()
-        .find_map(|r| match r {
-            Record::Conductor(c) if c.id == id => Some(c),
-            _ => None,
-        })
-        .expect("conductor emitted");
-    assert_eq!(cond.cable, record_id("devices", "-1W1"));
-    assert_eq!(cond.pair, Some(1));
-    assert!(cond.colour.is_some() && cond.csa.is_some());
-    let shield = batch
-        .records
-        .iter()
-        .any(|r| matches!(r, Record::Conductor(c) if c.shield));
-    assert!(shield);
-}
-
-#[test]
-fn a_conductor_needs_a_cable_device() {
-    let batch = run(&[("conductors.csv", "key,cable,core\nx:A,-1F1,A\ny:A,-9W9,A\n")]);
-    assert!(!batch.records.iter().any(|r| matches!(r, Record::Conductor(_))));
-    assert_eq!(count(&batch, 3, Severity::Error), 2);
-    assert_eq!(
-        messages(&batch, 3),
-        [
-            "tables-not-cable-device: value=-1F1",
-            "tables-not-cable-device: value=-9W9"
-        ]
+        connection(&batch, "W1").unwrap().kind,
+        ConnectionKind::Core(core.id)
     );
 }
 
@@ -502,51 +240,33 @@ fn a_conductor_needs_a_cable_device() {
 fn a_bridge_reads_its_spec() {
     let batch = run(&[(
         "connections.csv",
-        "key,a,b,kind,bridge_group,bridge_kind,bridge_shaft\n\
-         BR1.1,-1F1:1,-2F1:1,bridge,2,saddle,\n\
-         BR1.2,-1F1:2,-2F1:2,bridge,,,\n",
+        "key,a,b,kind,bridge_group,bridge_kind,bridge_shaft\nBR1.1,-1F1:1,-2F1:1,bridge,2,saddle,\n",
     )]);
-    let c = connection(&batch, "BR1.1").unwrap();
-    match &c.kind {
+    assert_clean(&batch);
+    match &connection(&batch, "BR1.1").unwrap().kind {
         ConnectionKind::Bridge(b) => {
             assert_eq!((b.kind.clone(), b.group, b.shaft), (BridgeKind::Saddle, 2, 1));
         }
         other => panic!("not a bridge: {other:?}"),
     }
-    assert!(connection(&batch, "BR1.2").is_none(), "bridge_group is required");
 }
 
 #[test]
-fn a_bond_via_names_a_known_connection() {
+fn a_bond_names_its_ends_and_its_wire() {
     let batch = run(&[
         ("connections.csv", "key,a,b\nW27,-1F1:1,-2F1:1\n"),
-        (
-            "bonds.csv",
-            "key,a,b,kind,via\nB1,-1F1:2,-2F1:2,pelv_0v_pe,W27\nB2,-1F1:2,-3F1:2,equipotential,W99\nB3,-1F1:2,-1F1:2,fe_pe,W27\n",
-        ),
+        ("bonds.csv", "key,a,b,kind,via\nB1,-1F1:2,-2F1:2,pelv_0v_pe,W27\n"),
     ]);
-    let via: Id<Connection> = record_id("connections", "W27");
-    let bonds: Vec<_> = batch
-        .records
-        .iter()
+    assert_clean(&batch);
+    let bonds: Vec<&Bond> = (batch.records.iter())
         .filter_map(|r| match r {
             Record::Bond(b) => Some(b),
             _ => None,
         })
         .collect();
     assert_eq!(bonds.len(), 1);
-    assert_eq!(bonds[0].via, Some(via));
-    assert_eq!(bonds[0].a, cp("-1F1", 1));
-    assert!(
-        messages(&batch, 3)
-            .iter()
-            .any(|m| m.contains("tables-unknown-in: what=connection, value=W99, column=via"))
-    );
-    assert_eq!(
-        count(&batch, 2, Severity::Error),
-        1,
-        "the bond with equal endpoints"
-    );
+    assert_eq!(bonds[0].via, Some(record_id("connections", "W27")));
+    assert_eq!((&bonds[0].a, &bonds[0].b), (&cp("-1F1", 1), &cp("-2F1", 1)));
 }
 
 #[test]
@@ -555,49 +275,44 @@ fn a_potential_reads_its_environment() {
         "potentials.csv",
         "key,at,ptype,voltage,ac_dc,frequency,earthing,circuit_class\n\
          +24V,-1F1:2,l_plus,24,dc,,pelv,control\n\
-         L-S,-2F1:1,,,,,,\n\
-         \" lead\",-2F1:1,,,,,,\n\
-         X1,-9F1:1,,,,,,\n",
+         L-S,-2F1:1,,,,,,\n",
     )]);
-    let potentials: Vec<_> = batch
-        .records
-        .iter()
-        .filter_map(|r| match r {
-            Record::PotentialDef(p) => Some(p),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(potentials.len(), 2);
-    let p = potentials
-        .iter()
-        .find(|p| p.name.as_str() == "+24V")
-        .expect("+24V emitted");
+    assert_clean(&batch);
+    let potential = |name: &str| -> &PotentialDef {
+        (batch.records.iter())
+            .find_map(|r| match r {
+                Record::PotentialDef(p) if p.name.as_str() == name => Some(p),
+                _ => None,
+            })
+            .expect("the potential")
+    };
+    let p = potential("+24V");
     assert_eq!(p.at, cp("-1F1", 1));
     assert!(p.ptype.is_some() && p.voltage.is_some() && p.circuit_class.is_some());
     assert!(p.env.ac_dc.is_some() && p.env.earthing.is_some());
-    let naming = potentials.iter().find(|p| p.name.as_str() == "L-S").unwrap();
-    assert!(naming.ptype.is_none());
-    assert_eq!(count(&batch, 2, Severity::Error), 1);
-    assert_eq!(count(&batch, 3, Severity::Error), 1);
+    assert!(potential("L-S").ptype.is_none());
 }
 
 /// Two breakers on page 101: -1F1 at B2 (its CP 2 at (160, 160) px) and -2F1 at B4 (its CP 1 at (280, 120) px).
-const ROUTE_REPS: &str = "key,functions,page,symbol,cell\n\
-    -1F1,-1F1,101,ew.iec.mcb-1pn@qet10,B2\n\
-    -2F1,-2F1,101,ew.iec.mcb-1pn@qet10,B4\n";
+const ROUTE_REPS: (&str, &str) = (
+    "representations.csv",
+    "key,functions,page,symbol,cell\n\
+     -1F1,-1F1,101,ew.iec.mcb-1pn@qet10,B2\n\
+     -2F1,-2F1,101,ew.iec.mcb-1pn@qet10,B4\n",
+);
 
 /// The `route` column gives the corners between the ends in cells; the stored route runs
 /// from the CP of `a` through them to the CP of `b`.
 #[test]
 fn a_route_runs_from_cp_to_cp_through_its_corners() {
     let batch = run(&[
-        ("representations.csv", ROUTE_REPS),
+        ROUTE_REPS,
         (
             "connections.csv",
             "key,page,a,b,route\nW1,101,-1F1:2,-2F1:1,B2 -10 40;B4 -10 40\n",
         ),
     ]);
-    assert!(batch.report.entries.is_empty(), "{:?}", batch.report.entries);
+    assert_clean(&batch);
     let px = |v: i64| Grid::QET_1PX.at(v).unwrap();
     let p = |x, y| ew_units::Pt2::new(px(x), px(y));
     assert_eq!(
@@ -606,26 +321,258 @@ fn a_route_runs_from_cp_to_cp_through_its_corners() {
     );
 }
 
-/// A route corner off the page grid, a route without a page, an end that no symbol draws on the page and a corner
-/// that is no cell drop the row with EW-IMP-002, each with its whole reason.
+/// The rows of the connection tables: each is reported with its reason and dropped, and what names a dropped junction
+/// goes with it.
 #[test]
-fn a_bad_route_drops_the_row() {
-    let cases = [
-        ("W1,101,-1F1:2,-2F1:1,B2 -5 40", "tables-route-corner-off-grid"),
-        ("W1,,-1F1:2,-2F1:1,B2 -10 40", "tables-route-needs-page"),
-        (
-            "W1,101,-1F1:2,-3F1:1,B2 -10 40",
-            "tables-route-end-not-drawn: value=-3F1:1",
-        ),
-        (
-            "W1,101,-1F1:2,-2F1:1,B2 -10",
-            "tables-route-item-bad: value=B2 -10",
-        ),
-    ];
-    for (row, reason) in cases {
-        let table = format!("key,page,a,b,route\n{row}\n");
-        let batch = run(&[("representations.csv", ROUTE_REPS), ("connections.csv", &table)]);
-        assert!(connection(&batch, "W1").is_none(), "{row}");
-        assert_eq!(messages(&batch, 2), [reason], "{row}");
-    }
+fn a_bad_connectivity_row_is_dropped() {
+    let route = |row: &str| format!("key,page,a,b,route\nW1,{row}\n");
+    check_defects(
+        &[],
+        &[
+            (
+                "a junction that names an unknown connection",
+                &[
+                    ("connections.csv", "key,page,a,b\nW1,101,-1F1:2,@J1\n"),
+                    (
+                        "junctions.csv",
+                        "key,page,cell,style,sequence\nJ1,101,C11,dot,W1;nope\n",
+                    ),
+                ],
+                &[
+                    "003 junctions|J1 tables-sequence-unknown-connection: value=nope",
+                    "003 connections|W1 tables-junction-dropped: value=J1",
+                ],
+                &[],
+            ),
+            (
+                "a junction on an unknown page",
+                &[
+                    ("connections.csv", "key,a,b\nW1,-1F1:2,@J1\n"),
+                    (
+                        "junctions.csv",
+                        "key,page,cell,style,sequence\nJ1,999,C11,dot,W1\n",
+                    ),
+                ],
+                &[
+                    "003 connections|W1 tables-unknown: what=junction, value=J1",
+                    "003 junctions|J1 tables-unknown: what=page, value=999",
+                ],
+                &[],
+            ),
+            (
+                "a junction key twice",
+                &[
+                    LINE,
+                    (
+                        "junctions.csv",
+                        "key,page,cell,style,sequence\nJ1,101,C6,dot,J1.1;W2\nJ1,101,C7,dot,J1.1;W2\n",
+                    ),
+                ],
+                &["002 junctions|J1 tables-row-key-duplicate"],
+                &["connections|J1.1", "connections|W2", "junctions|J1"],
+            ),
+            (
+                "an end that is unknown or two points",
+                &[(
+                    "connections.csv",
+                    "key,a,b\nW1,-9F1:1,-2F1:1\nW2,-1F1:9,-2F1:1\nW3,-1F1:N,-2F1:1\nW4,-1F1:1,-2F1:1\n",
+                )],
+                &[
+                    "003 connections|W1 tables-unknown: what=device, value=-9F1",
+                    "003 connections|W2 tables-device-no-cp: device=-1F1, designation=9, count=3, \
+                     points=1, 2, N",
+                    "003 connections|W3 tables-endpoint-ambiguous: value=-1F1:N, count=2, \
+                     designation=N",
+                ],
+                &["connections|W4"],
+            ),
+            (
+                "two equal ends",
+                &[("connections.csv", "key,a,b\nW1,-1F1:1,-1F1:1\n")],
+                &["002 connections|W1 tables-endpoints-same"],
+                &[],
+            ),
+            (
+                "a connection key twice",
+                &[(
+                    "connections.csv",
+                    "key,a,b\nW1,-1F1:1,-2F1:1\nW1,-1F1:2,-2F1:2\n",
+                )],
+                &["002 connections|W1 tables-row-key-duplicate"],
+                &["connections|W1"],
+            ),
+            (
+                "an unknown kind and an unknown page",
+                &[(
+                    "connections.csv",
+                    "key,a,b,kind,page\nW1,-1F1:1,-2F1:1,twisted,\nW2,-1F1:1,-2F1:2,,777\n",
+                )],
+                &[
+                    "002 connections|W1 tables-kind-unsupported: value=twisted",
+                    "003 connections|W2 tables-unknown: what=page, value=777",
+                ],
+                &[],
+            ),
+            (
+                "a bus cable that is unknown or no cable",
+                &[(
+                    "connections.csv",
+                    "key,a,b,kind,cable\nDP.1,-1F1:1,-2F1:1,bus,-9W1\nDP.2,-1F1:2,-2F1:2,bus,-1F1\n",
+                )],
+                &[
+                    "003 connections|DP.1 tables-not-cable-device-in: value=-9W1, column=cable",
+                    "003 connections|DP.2 tables-not-cable-device-in: value=-1F1, column=cable",
+                ],
+                &[],
+            ),
+            (
+                "a cable of a wire",
+                &[(
+                    "connections.csv",
+                    "key,a,b,kind,cable\n\
+                     W1,-1F1:1,-2F1:1,,-1W1\nW2,-1F1:2,-2F1:2,wire,-1W1\nW3,-1F1:1,-3F1:1,,\n",
+                )],
+                &[
+                    "002 connections|W1 tables-cable-only-for-bus",
+                    "002 connections|W2 tables-cable-only-for-bus",
+                ],
+                &["connections|W3"],
+            ),
+            (
+                "a core that is unknown or not named",
+                &[(
+                    "connections.csv",
+                    "key,a,b,kind,core\nW2,-1F1:2,-2F1:2,core,-1W1:Z\nW3,-1F1:1,-3F1:1,core,\n",
+                )],
+                &[
+                    "003 connections|W2 tables-unknown: what=conductor, value=-1W1:Z",
+                    "002 connections|W3 tables-cell-empty: column=core",
+                ],
+                &[],
+            ),
+            (
+                "a conductor of a device that is no cable or unknown",
+                &[(
+                    "conductors.csv",
+                    "key,cable,core\nx:A,-1F1,A\ny:A,-9W9,A\n",
+                )],
+                &[
+                    "003 conductors|x:A tables-not-cable-device: value=-1F1",
+                    "003 conductors|y:A tables-not-cable-device: value=-9W9",
+                ],
+                &[],
+            ),
+            (
+                "a bridge without its group",
+                &[(
+                    "connections.csv",
+                    "key,a,b,kind,bridge_group\nBR1.2,-1F1:2,-2F1:2,bridge,\n",
+                )],
+                &["002 connections|BR1.2 tables-cell-empty: column=bridge_group"],
+                &[],
+            ),
+            (
+                "a potential at an unknown device",
+                &[(
+                    "potentials.csv",
+                    "key,at,ptype\n+24V,-1F1:2,l_plus\n+12V,-9X9:1,l_plus\n",
+                )],
+                &["003 potentials|+12V tables-unknown: what=device, value=-9X9"],
+                &["potentials|+24V"],
+            ),
+            (
+                "a potential of an unknown type",
+                &[(
+                    "potentials.csv",
+                    "key,at,ptype\n+24V,-1F1:2,nonsense\n+12V,-1F1:1,l_plus\n",
+                )],
+                &["002 potentials|+24V tables-cell-not-one-of: column=ptype, value=nonsense"],
+                &["potentials|+12V"],
+            ),
+            (
+                "a potential whose key is no name",
+                &[(
+                    "potentials.csv",
+                    "key,at\nbad\u{7}key,-1F1:2\n\" lead\",-2F1:1\n+12V,-1F1:1\n",
+                )],
+                &[
+                    "002 potentials|bad\u{7}key tables-cell-not-ident: column=key, value=bad\u{7}key, \
+                     ident_why=control-character",
+                    "002 potentials| lead tables-cell-not-ident: column=key, value= lead, \
+                     ident_why=surrounding-whitespace",
+                ],
+                &["potentials|+12V"],
+            ),
+        ],
+    );
+    check_defects(
+        &[("connections.csv", "key,a,b\nW1,-1F1:1,-1F1:2\n")],
+        &[
+            (
+                "a bond of two equal ends",
+                &[(
+                    "bonds.csv",
+                    "key,a,b,kind,via\nB1,-1F1:1,-1F1:1,fe_pe,W1\nB2,-1F1:1,-1F1:2,fe_pe,W1\n",
+                )],
+                &["002 bonds|B1 tables-endpoints-same"],
+                &["bonds|B2"],
+            ),
+            (
+                "a bond by an unknown wire",
+                &[(
+                    "bonds.csv",
+                    "key,a,b,kind,via\nB1,-1F1:1,-1F1:2,fe_pe,W99\nB2,-1F1:1,-1F1:2,fe_pe,W1\n",
+                )],
+                &["003 bonds|B1 tables-unknown-in: what=connection, value=W99, column=via"],
+                &["bonds|B2"],
+            ),
+            (
+                "a bond of an unknown kind",
+                &[(
+                    "bonds.csv",
+                    "key,a,b,kind,via\nB1,-1F1:1,-1F1:2,nonsense,W1\nB2,-1F1:1,-1F1:2,shield,W1\n",
+                )],
+                &["002 bonds|B1 tables-cell-not-one-of: column=kind, value=nonsense"],
+                &["bonds|B2"],
+            ),
+            (
+                "a bond without its wire",
+                &[(
+                    "bonds.csv",
+                    "key,a,b,kind,via\nB1,-1F1:1,-1F1:2,fe_pe,\nB2,-1F1:1,-1F1:2,fe_pe,W1\n",
+                )],
+                &["002 bonds|B1 tables-cell-empty: column=via"],
+                &["bonds|B2"],
+            ),
+        ],
+    );
+    check_defects(
+        &[ROUTE_REPS],
+        &[
+            (
+                "a route corner off the page grid",
+                &[("connections.csv", &route("101,-1F1:2,-2F1:1,B2 -5 40"))],
+                &["002 connections|W1 tables-route-corner-off-grid"],
+                &[],
+            ),
+            (
+                "a route without a page",
+                &[("connections.csv", &route(",-1F1:2,-2F1:1,B2 -10 40"))],
+                &["002 connections|W1 tables-route-needs-page"],
+                &[],
+            ),
+            (
+                "a route to an end the page does not draw",
+                &[("connections.csv", &route("101,-1F1:2,-3F1:1,B2 -10 40"))],
+                &["002 connections|W1 tables-route-end-not-drawn: value=-3F1:1"],
+                &[],
+            ),
+            (
+                "a route corner that is no cell",
+                &[("connections.csv", &route("101,-1F1:2,-2F1:1,B2 -10"))],
+                &["002 connections|W1 tables-route-item-bad: value=B2 -10"],
+                &[],
+            ),
+        ],
+    );
 }

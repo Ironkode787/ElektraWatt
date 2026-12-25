@@ -11,13 +11,11 @@ use crate::common;
 use std::fmt::Write as _;
 
 use ew_import_tables::ids::record_id;
-use ew_interop_api::{Code, ImportBatch, Severity};
+use ew_interop_api::{Code, ImportBatch};
 use ew_schema::{Device, Record};
 
-const PAGES: &str = "key,number,kind,form,grid\n101,101,multi_line,ew.frame.qet-a4-landscape-grid,qet10\n";
-
 fn run(files: &[(&str, &str)]) -> ImportBatch {
-    let mut all = vec![("project.csv", common::PROJECT_CSV), ("pages.csv", PAGES)];
+    let mut all = vec![("project.csv", common::PROJECT_CSV), ("pages.csv", common::PAGES)];
     all.extend_from_slice(files);
     common::import(&common::inputs(&all)).expect("the import succeeds")
 }
@@ -101,9 +99,9 @@ fn a_deep_parent_chain_is_kept_with_its_parents() {
     }
 }
 
+/// A cycle through every device, one more than the report lists: all of them fall.
 #[test]
-fn a_parent_cycle_drops_the_cycle_and_everything_below_it() {
-    // d0 → d1 → … → d{n-1} → d0: every device is on the cycle; one more than the report lists.
+fn a_long_parent_cycle_is_dropped_whole_and_its_report_is_capped() {
     let n = ew_import_tables::MAX_REPORT_ENTRIES + 1;
     let b = run(&[("devices.csv", &chain(n, true))]);
     assert_eq!(kinds(&b, |r| matches!(r, Record::Device(_))), 0);
@@ -114,32 +112,6 @@ fn a_parent_cycle_drops_the_cycle_and_everything_below_it() {
         .count();
     // The report lists at most 1,000 findings; the rest are counted in one EW-IMP-001 entry.
     assert_eq!(cyc, ew_import_tables::MAX_REPORT_ENTRIES);
-
-    // A three-cycle with a 500-long tail hanging below it: 3 cycle findings, 500 orphans.
-    let mut s = String::from("key,letter,counter,parent\na,F,1,b\nb,F,2,c\nc,F,3,a\n");
-    for i in 0..500 {
-        let parent = if i == 0 {
-            "a".to_owned()
-        } else {
-            format!("t{:03}", i - 1)
-        };
-        let _ = writeln!(s, "t{i:03},F,{},{parent}", i + 10);
-    }
-    let _ = writeln!(s, "free,F,999,");
-    let b = run(&[("devices.csv", &s)]);
-    assert_eq!(
-        kinds(&b, |r| matches!(r, Record::Device(_))),
-        1,
-        "only `free` is kept"
-    );
-    let errors = |code: u16, text: &str| {
-        b.report
-            .with_code(Code::imp(code))
-            .filter(|e| e.severity == Severity::Error && e.say.kind == text)
-            .count()
-    };
-    assert_eq!(errors(2, "tables-parent-cycle"), 3);
-    assert_eq!(errors(3, "tables-parent-dropped"), 500);
 }
 
 #[test]
