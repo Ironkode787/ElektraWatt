@@ -650,13 +650,14 @@ impl PlaceTool {
         }
     }
 
-    /// One grid step back from `at` along `dir`, the direction of one of the ghost's pins.
+    /// Three grid steps back from `at` along `dir`, the direction of one of the ghost's pins: the shortest wire that
+    /// holds its number between the poles of a part (docs/design/06-tools-algorithms.md §5.2, "Pin on pin").
     fn step_back(cx: &ToolCx<'_>, at: (i64, i64), dir: Dir) -> (i64, i64) {
         let grid = super::wire::PageGridMap::new(cx.page.tables.grid);
         let v = dir.vector();
         (
-            grid.coord(grid.index(at.0) - v.0),
-            grid.coord(grid.index(at.1) - v.1),
+            grid.coord(grid.index(at.0) - 3 * v.0),
+            grid.coord(grid.index(at.1) - 3 * v.1),
         )
     }
 
@@ -670,7 +671,7 @@ impl PlaceTool {
         laid
     }
 
-    /// The insertion point one grid step back from `at` where a pin of the ghost, a whole row's, stands on a pin of the
+    /// The insertion point [`Self::step_back`] of `at` where a pin of the ghost, a whole row's, stands on a pin of the
     /// page, so that the line between the two has a length. The row steps back as one: `None` unless each pin that
     /// stands so gets its line there. So it stays with Alt, on a page without autoconnect, on a pin that is wired
     /// already or never joined, and without room: past the drawing area, onto a body or a wire it does not touch at
@@ -1193,7 +1194,7 @@ impl PlaceTool {
     }
 
     /// Whether the placement at the current point would land on an identical twin, one that stepped back from the pin
-    /// this one points at included ([`Self::off_the_pin`]: a quick double click). A terminal never does:
+    /// this one points at, and so got its line there, included ([`Self::off_the_pin`]: a quick double click). A terminal never does:
     /// one of the same strip moves along it ([`Self::stacked_pos`]), and one of another strip may share the point.
     fn on_twin(&self, cx: &ToolCx<'_>) -> bool {
         !self.ask
@@ -1202,7 +1203,7 @@ impl PlaceTool {
                 let tables = &cx.page.tables;
                 self.lands_on_twin(cx, self.stacked_pos(cx, at))
                     || self.ghost_cps(at, tables).iter().any(|c| {
-                        tables.cps.iter().any(|q| q.at == c.at)
+                        tables.cps.iter().any(|q| q.at == c.at && q.taken)
                             && self.lands_on_twin(cx, Self::step_back(cx, at, c.dir))
                     })
             })

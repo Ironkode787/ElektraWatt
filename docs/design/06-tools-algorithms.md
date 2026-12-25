@@ -251,7 +251,8 @@ never by an autoconnected wire.
 
 **Pin on pin.** Two pins on one point are a fault of the page ([06a](06a-measure-model.md) §1.2, F7): only a connection
 joins them, the page shows none there, and the symbol covers the other pin's number. A placement whose pin would stand on
-another part's pin is therefore set one grid step back along that pin's direction and gets its line. A row of terminals
+another part's pin is therefore set three grid steps back along that pin's direction and gets its line: the shortest at
+which a wire's number stands clear between poles two steps apart. No shorter distance is tried. A row of terminals
 steps back as one, where each terminal that stands so gets its line (`PlaceTool::off_the_pin`). Where one of them would
 not (no room past the drawing area, onto a body, a wire or another pin; with Alt; a pin that is wired already or never
 joined) the placement stays where it was put, and the ghost names each such pin. A move, a turn, a paste and a macro leave

@@ -9,8 +9,12 @@ use crate::common;
 
 use common::{Tmp, done};
 use ew_viewmodel::key;
+use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::shell::{Outcome, ShellModel};
 use serde_json::json;
+
+/// A millimetre of the page, in nanometres.
+const MM: i64 = 1_000_000;
 
 /// The texts of the visible toasts, oldest first.
 fn toasts(s: &ShellModel) -> Vec<(String, &'static str)> {
@@ -203,8 +207,8 @@ fn a_terminal_row_names_the_wires_of_its_terminals() {
     s.shutdown();
 }
 
-/// A drop that lands a pin exactly on another part's free pin joined nothing and covered the pin's number. It is set one
-/// grid step back and gets its line; where another part stands in the way, or with Alt, it stays where it was put and
+/// A drop that lands a pin exactly on another part's free pin joined nothing and covered the pin's number. It is set three
+/// grid steps back and gets its line; where another part stands in the way, or with Alt, it stays where it was put and
 /// the toast says that the two pins are not connected. A second click there is a twin, as anywhere.
 #[test]
 fn a_pin_dropped_on_a_free_pin_steps_back_and_is_joined_or_says_it_is_not() {
@@ -226,8 +230,8 @@ fn a_pin_dropped_on_a_free_pin_steps_back_and_is_joined_or_says_it_is_not() {
     assert_eq!(now.connections.len(), 1, "one line");
     let second = now.reps.iter().find(|r| r.id != rep.id).expect("placed");
     assert!(
-        (second.pos.1 - below - step).abs() <= 1,
-        "one step off: {:?}",
+        (second.pos.1 - below - 3 * step).abs() <= 1,
+        "three steps off: {:?}",
         second.pos
     );
     assert_eq!(
@@ -331,6 +335,61 @@ fn a_row_of_terminals_dropped_on_the_poles_of_a_breaker_gets_every_line_or_names
             let shown = pole.is_some_and(|p| ghost.contains(&format!("terminal {name} on -101F1:{p}")));
             assert_eq!(shown, named, "{case}, {name}: {ghost}");
         }
+        s.shutdown();
+    }
+}
+
+/// A three-pole part dropped pin on pin on another one hangs on three wires long enough for their numbers, of six
+/// characters here: the check reports none of them.
+#[test]
+fn the_wires_of_a_three_pole_part_dropped_on_another_hold_their_numbers() {
+    for (above, below) in [
+        ("ew.iec.mcb-3p@qet10", "ew.iec.mcb-3p@qet10"),
+        ("ew.iec.switch-3p-manual@qet10", "ew.iec.motor-3ph@qet10"),
+    ] {
+        let tmp = Tmp::new("placement-three-poles");
+        let mut s = common::new_project(&tmp);
+        if !s.wire_numbers_on() {
+            done(&mut s, "project.wire_numbers", json!({}));
+        }
+        done(&mut s, "page.new", json!({"folio": "1010", "title": "Poles", "type": "multi_line"}));
+        done(&mut s, "page.goto", json!({"folio": "1010"}));
+        let mut place = |symbol: &str, at: Option<(i64, i64)>| {
+            done(&mut s, "tool.place", json!({}));
+            done(&mut s, "place.pick", json!({"symbol": symbol, "letter": "Q"}));
+            match at {
+                Some(at) => common::click_at(&mut s, at),
+                None => {
+                    done(&mut s, "nav.goto", json!({"text": "1010-C6"}));
+                    done(&mut s, "canvas.activate", json!({"alt": true}));
+                }
+            }
+            done(&mut s, "ui.dismiss", json!({}));
+            common::tables(&s)
+        };
+        let t = place(above, None);
+        let lowest = t.cps.iter().map(|c| c.at.1).max().expect("a pin");
+        let first = (t.cps.iter().filter(|c| c.at.1 == lowest).map(|c| c.at)).min().expect("a pole");
+        // How far the first upper pin of the part stands from its insertion point, from one laid clear of the poles.
+        let away = place(below, Some((first.0 + (first.0 - t.reps[0].pos.0) + 120 * MM, first.1)));
+        let laid = away.reps.iter().find(|r| r.id != t.reps[0].id).expect("laid");
+        let pin = away.cps.iter().filter(|c| c.rep == laid.id).map(|c| (c.at.1, c.at.0)).min().expect("a pin");
+        let now = place(below, Some((first.0 + laid.pos.0 - pin.1, first.1 + laid.pos.1 - pin.0)));
+        assert_eq!(now.connections.len(), 3, "{below}: {:?}", toasts(&s));
+        let step = now.grid.0 / now.grid.1.max(1);
+        for w in &now.connections {
+            let (a, b) = (w.polyline[0], w.polyline[w.polyline.len() - 1]);
+            assert!(((a.1 - b.1).abs() - 3 * step).abs() <= 3, "{below}: three steps, {a:?} to {b:?}");
+        }
+        done(&mut s, "messages.show", json!({"on": true}));
+        done(&mut s, "messages.check", json!({}));
+        let messages = s.nav(NavKind::Messages).and_then(|n| n.table()).expect("the Messages table");
+        let said: Vec<&String> = (messages.nodes.iter())
+            .filter(|n| ["EW-CORE-075", "EW-CORE-076"].iter().any(|r| n.cells.iter().any(|c| c == r)))
+            .map(|n| &n.label)
+            .filter(|l| l.contains("1010."))
+            .collect();
+        assert!(said.is_empty(), "{below}: {said:?}");
         s.shutdown();
     }
 }

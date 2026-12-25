@@ -565,7 +565,7 @@ fn an_edit_that_sets_a_pin_on_another_parts_pin_says_so() {
         .filter(|f| f.rule == "EW-CORE-077")
         .map(|f| f.message().clone())
         .collect();
-    let told = " Move one of them one grid step off and draw the wire.";
+    let told = " Move one of them three grid steps off and draw the wire.";
     assert_eq!(found, [format!("{}{told}", met[0][0])]);
     assert_eq!(
         said(&mut s, "rep.move", up(&[upper, lower], 2)),

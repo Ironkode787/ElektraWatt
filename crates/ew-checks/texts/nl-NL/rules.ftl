@@ -401,7 +401,7 @@ rule-ew-core-075 = { $owner ->
        *[cell] in { $cell }
     }, zodat geen van beide te lezen is. Verplaats een van beide.
     .title = Tekst op een tekst
-    .hint = Sleep een van de teksten naar een vrije plek, of verplaats het symbool; een tekst die u verplaatst, blijft waar u hem zet. Het nummer van een draad en de teksten van een kabel kunt u niet slepen: ze nemen een vrije plek als u de draad of de andere tekst verplaatst.
+    .hint = Sleep een van de teksten naar een vrije plek, of verplaats het symbool; een tekst die u verplaatst, blijft waar u hem zet. Het nummer van een draad en de teksten van een kabel kunt u niet slepen: ze nemen een vrije plek als u de draad of de andere tekst verplaatst. Een draadnummer heeft een draad nodig die langer is dan het nummer: zet de onderdelen verder uit elkaar, of gebruik Schikken en routeren.
 
 rule-ew-core-076 = { $owner ->
         [free-text] De vrije tekst “{ $text }”
@@ -422,7 +422,7 @@ rule-ew-core-076 = { $owner ->
        *[text] Verplaats de tekst of het symbool.
     }
     .title = Tekst op een symbool
-    .hint = Sleep de tekst naar een vrije plek, of verplaats het symbool waar hij op staat. Het nummer van een draad en de teksten van een kabel kunt u niet slepen: verplaats het symbool of de draad.
+    .hint = Sleep de tekst naar een vrije plek, of verplaats het symbool waar hij op staat. Het nummer van een draad en de teksten van een kabel kunt u niet slepen: verplaats het symbool of de draad. Een draadnummer heeft een draad nodig die langer is dan het nummer: zet de onderdelen verder uit elkaar, of gebruik Schikken en routeren.
 
 rule-ew-core-077 = { $symbol ->
         [ip] Onderbrekingspunt { $device }
@@ -437,8 +437,8 @@ rule-ew-core-077 = { $symbol ->
             [ip] onderbrekingspunt { $other }
            *[device] { $other }
         }, en de pagina toont geen { $line ->
-            [tube] slang ertussen. Verplaats een van beide één rasterstap en teken de slang.
-           *[wire] draad ertussen. Verplaats een van beide één rasterstap en teken de draad.
+            [tube] slang ertussen. Verplaats een van beide drie rasterstappen en teken de slang.
+           *[wire] draad ertussen. Verplaats een van beide drie rasterstappen en teken de draad.
         }
        *[part] ligt op { $other_symbol ->
             [ip] onderbrekingspunt { $other }
