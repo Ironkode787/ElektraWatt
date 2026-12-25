@@ -359,12 +359,12 @@ pub fn print_set_with(q: &Q, options: &PrintOptions, assets: &ExportAssets) -> R
 }
 
 /// The sections a print set may name ([`PageSelection::Sections`], the window's Range ▸ Sections list): each
-/// section's number and neutral title, by number, each number once.
+/// section's number and title, in the language the project prints in, by number, each number once.
 pub fn sections(q: &Q) -> Vec<(u16, String)> {
     let mut all: Vec<(u16, String)> = q
         .sections()
         .iter()
-        .map(|(_, s)| (s.number, super::view::neutral(&s.title)))
+        .map(|(_, s)| (s.number, ew_derive::printed_text(q, &s.title).to_owned()))
         .collect();
     all.sort();
     all.dedup_by_key(|s| s.0);

@@ -572,6 +572,18 @@ pub struct MemberBase {
     pub language: String,
 }
 
+impl MemberBase {
+    /// The text a one-language field of the value opens on: the one of its language, which a text typed there replaces
+    /// ([`compose_leaf`]); empty for no text.
+    pub fn opened(&self) -> &str {
+        let text = match &self.value {
+            Some(Value::Object(langs)) => langs.get(&self.language),
+            value => value.as_ref(),
+        };
+        text.and_then(Value::as_str).unwrap_or_default()
+    }
+}
+
 /// The language a one-language field of the multi-language text `object` opens on, and so the one a text typed in it
 /// writes (FT-2515): the one the window shows the text in, as the project's pages print it in its `source` language
 /// ([`ew_derive::printed_tag`]: that language, else one of its language, `nl-NL` for `nl`; else English; else the

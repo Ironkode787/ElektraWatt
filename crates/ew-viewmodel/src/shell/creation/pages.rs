@@ -400,7 +400,8 @@ impl Whole {
         let [number, title, first, last, function, location] =
             <[String; 6]>::try_from(v).expect("six fields");
         let project = or_return!(crate::shell::gated(&self.project));
-        let q = project.session.query();
+        let session = &project.session;
+        let q = session.query();
         let found = number.parse::<u16>().ok().and_then(|n| {
             q.sections().iter().find(|(_, s)| s.number == n).map(|(id, s)| {
                 (
@@ -411,16 +412,12 @@ impl Whole {
                 )
             })
         });
-        let shown = project
-            .sections
-            .iter()
-            .find(|(n, _)| n.to_string() == number)
-            .map(|(_, t)| t.clone())
-            .unwrap_or_default();
         let Some((id, (from, to), cur_fn, cur_loc)) = found else {
             let message = strings::format(key!("error-section-missing"), &[&number]);
             return self.form_failed(SECTION_EDIT, message);
         };
+        let base = session.member_base("section", id.as_uuid(), "title");
+        let shown = base.opened().to_owned();
         let in_form = self.in_form_of(SECTION_EDIT);
         if !in_form
             && title.is_empty()
@@ -491,8 +488,10 @@ impl Whole {
         if (a, b) != (from, to) {
             edits.push(edit("folio_range", json!([a, b])));
         }
-        if !title.is_empty() || in_form {
-            edits.push(edit("title", Value::String(title)));
+        // The title only where it changes, in the language its field opened on: its other languages stay.
+        if title != shown && (in_form || !title.is_empty()) {
+            let typed = session.typed_value("section", "title", id.as_uuid(), &Value::String(title));
+            edits.push(edit("title", typed));
         }
         for (aspect, raw) in [("function", function.trim()), ("location", location.trim())] {
             if in_form || !raw.is_empty() {

@@ -405,6 +405,64 @@ fn edit_section_shows_its_number_and_refuses_a_range_that_loses_a_page() {
     s.shutdown();
 }
 
+/// A section titled in several languages keeps them through Edit section: its title opens on the project's source
+/// language, Apply with another last folio alone leaves the title as it is, and a title typed anew replaces that
+/// language alone.
+#[test]
+fn edit_section_writes_the_language_its_title_opened_on_and_keeps_the_others() {
+    let tmp = Tmp::new("section-edit-languages");
+    let mut s = owners_project(&tmp);
+    let section = {
+        let session = saved(&mut s, &tmp);
+        let q = session.query();
+        let (id, _) = q.sections().iter().find(|(_, x)| x.number == 7).expect("section 7");
+        id.as_uuid().to_string()
+    };
+    for (cmd, params) in [
+        (
+            "project.settings.set",
+            json!({"member": "languages", "value": {"source": "nl-NL"}}),
+        ),
+        (
+            "fields.set",
+            json!({"kind": "section", "targets": [section], "path": "title",
+                "value": {"en-GB": "Pump 1", "nl-NL": "Pomp 1"}}),
+        ),
+    ] {
+        done(&mut s, "command.run", json!({"cmd": cmd, "params": params}));
+    }
+    for (opened, typed, last) in [
+        ("Pomp 1", "Pomp 1", 750),
+        ("Pomp 1", "Pomp A", 750),
+        ("Pomp A", "Pomp A", 760),
+    ] {
+        done(&mut s, "section.edit", json!({"number": "7"}));
+        let Some(Dialog::Form(f)) = s.dialog() else {
+            panic!("the Edit section form: {:?}", s.dialog());
+        };
+        let value = |name: &str| f.fields.iter().find(|x| x.name == name).map(|x| x.value.clone());
+        assert_eq!(value("title").as_deref(), Some(opened));
+        let function = value("function").expect("the function");
+        done(
+            &mut s,
+            "section.edit",
+            json!({"number": "7", "title": typed, "first": "700", "last": last.to_string(),
+                "function": function, "location": ""}),
+        );
+        let session = saved(&mut s, &tmp);
+        let q = session.query();
+        let (_, seven) = q.sections().iter().find(|(_, x)| x.number == 7).expect("section 7");
+        assert_eq!(
+            serde_json::to_value(&seven.title).expect("its JSON"),
+            json!({"en-GB": "Pump 1", "nl-NL": typed})
+        );
+        assert_eq!(seven.folio_range, (700, last));
+        let shown = s.project_sections().iter().find(|(n, _)| *n == 7).map(|(_, t)| t.as_str());
+        assert_eq!(shown, Some(typed), "the lists show the title as the pages print it");
+    }
+    s.shutdown();
+}
+
 /// A list's pages are its section's too: on the sample, a range of section 9 that ends before its lists from 911 on is
 /// refused, naming the first list page it would leave out.
 #[test]

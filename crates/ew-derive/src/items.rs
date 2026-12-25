@@ -336,19 +336,19 @@ pub fn bound_text(q: &Q, page: Id<Page>, bind: &str) -> Option<String> {
     let tb = q.get::<TitleBlockValues>(r);
     Some(match tb.get(bind)? {
         TbValue::Text(s) => s.clone(),
-        TbValue::Ml(m) => m.neutral_or_first().unwrap_or_default().to_owned(),
+        TbValue::Ml(m) => crate::printed_text(q, m).to_owned(),
         TbValue::Tag { displayed, .. } => displayed.clone(),
         TbValue::Date(_) | TbValue::Asset(_) => return None,
     })
 }
 
 /// The printed text of a free text on `page`: its bound value (a symbol's for a symbol's name; empty when the binding
-/// resolves to nothing), else its text.
+/// resolves to nothing), else its text in the language the project's pages print in.
 pub fn free_text(q: &Q, page: Id<Page>, t: &FreeText) -> String {
     match (&t.bind, t.of) {
         (Some(b), Some(rep)) => symbol_bound_text(q, page, rep, b.as_str()).unwrap_or_default(),
         (Some(b), None) => bound_text(q, page, b.as_str()).unwrap_or_default(),
-        (None, _) => t.text.neutral_or_first().unwrap_or_default().to_owned(),
+        (None, _) => crate::printed_text(q, &t.text).to_owned(),
     }
 }
 

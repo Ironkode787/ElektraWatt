@@ -286,9 +286,7 @@ impl Whole {
         self.lens::<schematic::State>().text_bind()
     }
     /// schematic's `text_edit_target`.
-    pub(crate) fn text_edit_target(
-        &self,
-    ) -> Result<(ew_api::output::Uuid, (i64, i64), String), Key<'static>> {
+    pub(crate) fn text_edit_target(&self) -> Result<(ew_api::output::Uuid, (i64, i64)), Key<'static>> {
         self.lens::<schematic::State>().text_edit_target()
     }
     /// schematic's `text_popup`.
