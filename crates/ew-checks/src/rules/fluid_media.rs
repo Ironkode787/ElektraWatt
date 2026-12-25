@@ -561,9 +561,12 @@ impl Rule for ExhaustOpen {
         if *scope != Scope::Project {
             return Vec::new();
         }
+        let fitted = |f: Id<Function>| {
+            (q.functions().get(f).and_then(|x| x.device)).is_none_or(|d| ew_derive::is_fitted(q, d))
+        };
         // Every exhaust port, by its net.
         let mut by_net: BTreeMap<NetId, EndpointKey> = BTreeMap::new();
-        let mut functions: Vec<Id<Function>> = q.functions().ids().collect();
+        let mut functions: Vec<Id<Function>> = q.functions().ids().filter(|f| fitted(*f)).collect();
         functions.sort();
         for f in functions {
             for cp in q.get::<FunctionCps>(f).iter() {
@@ -598,6 +601,9 @@ impl Rule for ExhaustOpen {
             let mut any_closed = false;
             for m in &ports {
                 let EndpointKey::Cp(f, idx) = *m else { continue };
+                if !fitted(f) {
+                    continue;
+                }
                 let role = q
                     .get::<FunctionCps>(f)
                     .iter()
@@ -809,7 +815,7 @@ impl Rule for CoilVoltage {
         let Scope::Device(d) = *scope else {
             return Vec::new();
         };
-        let Some(dev) = q.devices().get(d) else {
+        let Some(dev) = (q.devices().get(d)).filter(|_| ew_derive::is_fitted(q, d)) else {
             return Vec::new();
         };
         let parts = q.parts();

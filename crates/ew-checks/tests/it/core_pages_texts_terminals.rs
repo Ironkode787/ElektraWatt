@@ -848,7 +848,7 @@ fn rds010_reports_spelling_variants_of_a_structure_code() {
 // ---------------------------------------------------------------------------------------------------------
 // Terminals: EW-TERM-003, -004
 
-const STRIP: u128 = 0x10;
+pub(crate) const STRIP: u128 = 0x10;
 const FNDEF_TERM: u128 = 0x530;
 const SYM_TERM: u128 = 0x531;
 
@@ -888,7 +888,7 @@ fn strip_fx(count: u32, spare: bool) -> Fx {
 }
 
 /// The spare terminal 1 of [`strip_fx`] wired on CP `idx` to function 0x1001.
-fn spare_fx(idx: u16) -> Fx {
+pub(crate) fn spare_fx(idx: u16) -> Fx {
     let mut fx = strip_fx(2, true);
     fx.func(0x1001, P1);
     fx.conn(0x2001, P1, Ep::Cp(0x1201, idx), cp(0x1001), &Value::Null);

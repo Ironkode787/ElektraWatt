@@ -22,7 +22,7 @@ use ew_schema::{
     ReportKind,
 };
 
-use super::cable_overview::length_cell;
+use super::cable_overview::{length_cell, part_cell};
 use super::conn::{put, text_cell, words_cell};
 use crate::kind::ReportKindDef;
 use crate::names::Names;
@@ -574,11 +574,7 @@ impl ReportKindDef for BusCableList {
                     put(c, &mut cells, "segment", Cell::ident(&net));
                 }
             }
-            let part = q
-                .devices()
-                .get(cable)
-                .and_then(|d| d.own_part().map(|u| ew_derive::printed_number(q, &u.part)));
-            put(c, &mut cells, "part", Cell::ident(&part.unwrap_or_default()));
+            put(c, &mut cells, "part", part_cell(q, cable));
             put(c, &mut cells, "length", length_cell(q, cable));
             let end = |f: Id<Function>, plug: Option<Id<Part>>| {
                 let names = Names::new(q);

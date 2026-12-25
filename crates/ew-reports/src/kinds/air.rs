@@ -453,7 +453,7 @@ fn supply_rows(q: &Q, set: &mut RowSet, air: &AirRowsV, s: &Supply) {
             &columns,
             &mut cells,
             "part",
-            Cell::ident(&ew_derive::part_number(q, u.device)),
+            super::cable_overview::part_cell(q, u.device),
         );
         put(
             &columns,

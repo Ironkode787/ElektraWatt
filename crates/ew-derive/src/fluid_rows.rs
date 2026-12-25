@@ -560,7 +560,7 @@ impl Query for ValveTerminalRows {
                 let mut row = module_row(vt, module, module_position);
                 row.position = Some(p);
                 match slot {
-                    ValveSlot::Valve { device, state } => {
+                    ValveSlot::Valve { device, .. } => {
                         let (solenoids, channels) = valve_channels(q, *device);
                         let addresses = valve_functions(q, *device)
                             .first()
@@ -578,12 +578,12 @@ impl Query for ValveTerminalRows {
                             .map(|d| crate::auto_function_text(q, d))
                             .find(|t| !t.is_empty())
                             .unwrap_or_default();
-                        row.state = Some(state.clone());
+                        row.state = Some(crate::counted_state(q, *device));
                     }
                     ValveSlot::Blank { device } => {
                         row.slot = VtSlot::Blank;
                         row.device = Some(*device);
-                        row.state = devices.get(*device).map(|d| d.state.clone());
+                        row.state = Some(crate::counted_state(q, *device));
                     }
                     ValveSlot::Empty => row.slot = VtSlot::Empty,
                 }

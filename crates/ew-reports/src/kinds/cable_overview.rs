@@ -172,7 +172,9 @@ fn plugged_rows(q: &Q) -> Vec<Row> {
                 RowId::entity(sensor),
                 vec![
                     Cell::Empty,
-                    if cables.is_empty() {
+                    if !ew_derive::is_fitted(q, sensor) {
+                        words_cell(&text!("cell-not-fitted"))
+                    } else if cables.is_empty() {
                         words_cell(&text!("cell-plugged-no-cable"))
                     } else {
                         Cell::ident(&cables.join(", "))
@@ -204,6 +206,15 @@ fn heading(width: usize, key: &str, text: Cell) -> Row {
         cells,
         links: Vec::new(),
         sources: Vec::new(),
+    }
+}
+
+/// The part number of a device where a list prints it; "not fitted" for one that is not ([`ew_derive::is_fitted`]).
+pub(super) fn part_cell(q: &Q, device: Id<Device>) -> Cell {
+    if ew_derive::is_fitted(q, device) {
+        Cell::ident(&ew_derive::part_number(q, device))
+    } else {
+        words_cell(&text!("cell-not-fitted"))
     }
 }
 

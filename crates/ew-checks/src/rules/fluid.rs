@@ -238,7 +238,7 @@ impl Rule for CoilBindings {
                 }
             }
         }
-        if dev.state == DeviceState::Used && ew_derive::is_fitted(q, d) {
+        if ew_derive::counted_state(q, d) == DeviceState::Used {
             for s in &declared {
                 // A multipin terminal's valve is served by the output wired to its plug pin.
                 if served.contains(s.as_str())
@@ -308,6 +308,9 @@ impl Rule for SparePositions {
                 ValveSlot::Blank { device } => (*device, "blank"),
                 _ => continue,
             };
+            if !ew_derive::is_fitted(q, device) {
+                continue;
+            }
             out.push(
                 Finding::new(
                     &SPARE_POSITIONS,
@@ -503,7 +506,7 @@ impl Rule for Occupancy {
         }
         let module = device_tag(q, d);
         for (i, slot) in slots.slots.iter().enumerate() {
-            if *slot != ValveSlot::Empty {
+            if *slot != ValveSlot::Empty || !ew_derive::is_fitted(q, d) {
                 continue;
             }
             let p = i + 1;

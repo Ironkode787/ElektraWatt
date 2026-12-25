@@ -185,7 +185,7 @@ impl ReportKindDef for TerminalDiagram {
                         None => terminal_wired(q, t, &by_cp),
                         Some(_) => here.iter().any(|(r, _)| by_cp.contains_key(r)),
                     };
-                    let state = terminal_state(&dev.state, wired, bridge.is_some());
+                    let state = terminal_state(q, t, wired, bridge.is_some());
                     let [size1, colour1, pages1] = side1.properties(q);
                     let [size2, colour2, pages2] = side2.properties(q);
                     let mut r = Row::data(

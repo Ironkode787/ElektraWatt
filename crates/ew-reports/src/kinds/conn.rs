@@ -73,11 +73,11 @@ impl TerminalState {
     }
 }
 
-/// The state of a terminal: spare, reserved or not fitted as authored, else used when the terminal has a wire (`wired`)
-/// or belongs to a bridge (`bridged`), and unused otherwise. `terminal_diagram`'s State column and
+/// The state of a terminal: spare, reserved or not fitted as it counts ([`ew_derive::counted_state`]), else used when the
+/// terminal has a wire (`wired`) or belongs to a bridge (`bridged`), and unused otherwise. `terminal_diagram`'s State column and
 /// `terminal_overview`'s counts use this one rule.
-pub(super) fn terminal_state(state: &DeviceState, wired: bool, bridged: bool) -> TerminalState {
-    match state {
+pub(super) fn terminal_state(q: &Q, t: Id<Device>, wired: bool, bridged: bool) -> TerminalState {
+    match ew_derive::counted_state(q, t) {
         DeviceState::Spare => TerminalState::Spare,
         DeviceState::Reserved => TerminalState::Reserved,
         DeviceState::NotFitted => TerminalState::NotFitted,

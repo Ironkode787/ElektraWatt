@@ -28,7 +28,7 @@ const ENCLOSURE: u128 = 0x21;
 pub(crate) const PLATE: u128 = 0x22;
 pub(crate) const R1: u128 = 0x31;
 const R2: u128 = 0x32;
-const R3: u128 = 0x33;
+pub(crate) const R3: u128 = 0x33;
 const D2: u128 = 0x42;
 const D4: u128 = 0x44;
 
@@ -61,7 +61,7 @@ const PL_STRIP: u128 = 0xf4;
 const PL_U1: u128 = 0xf5;
 const PL_U2: u128 = 0xf6;
 const PL_U3: u128 = 0xf7;
-const PL_U4: u128 = 0xf8;
+pub(crate) const PL_U4: u128 = 0xf8;
 
 const RULES: [&str; 6] = [
     "EW-LAY-001",

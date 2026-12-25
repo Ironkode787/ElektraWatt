@@ -10,7 +10,7 @@ use ew_ids::Id;
 use ew_schema::{Device, RepType, ReportBlock, ReportKind, Representation};
 
 use super::conn::{
-    TerminalState, Wires, bridges, put, terminal_state, terminal_wired, text_cell, wires_by_cp,
+    TerminalState, Wires, bridges, put, terminal_state, terminal_wired, text_cell, wires_by_cp, words_cell,
 };
 use super::terminal_diagram::strips_of;
 use crate::kind::ReportKindDef;
@@ -26,7 +26,8 @@ use crate::rowset::{Cell, CellType, ColumnDef, LinkRef, LinkTarget, Row, RowId, 
 /// - `terminals`, `used`, `spare`, `other`: the strip's terminals and their states by `terminal_diagram`'s one state
 ///   rule; `other` counts `reserved`, `not fitted` and `unused`, so terminals = used + spare + other.
 /// - `parts`: each distinct terminal part as `<count> × <part number>`, in the order of first appearance by `seq`,
-///   joined by ", " (a terminal's part is its first part line, as `terminal_diagram`'s Part column).
+///   joined by ", " (a terminal's part is its first part line, as `terminal_diagram`'s Part column); "not fitted" for a
+///   strip that is not.
 /// - `segments`: the frame cells (`103-A3`) of the strip's segment representations in drawing order (page order,
 ///   then row, then column, then ID), joined by ", "; a strip with no segment representation prints the cell of its
 ///   main representation (the strip fallback of `MainRep`, its first placed terminal, such as
@@ -75,9 +76,8 @@ impl ReportKindDef for TerminalOverview {
             let (mut used, mut spare, mut other) = (0_i64, 0_i64, 0_i64);
             let mut parts: Vec<(String, i64)> = Vec::new();
             for (_, t) in &terminals {
-                let Some(dev) = q.devices().get(*t) else { continue };
                 let bridged = bridges.iter().any(|b| b.group.terminals.contains(t));
-                match terminal_state(&dev.state, terminal_wired(q, *t, &by_cp), bridged) {
+                match terminal_state(q, *t, terminal_wired(q, *t, &by_cp), bridged) {
                     TerminalState::Used => used += 1,
                     TerminalState::Spare => spare += 1,
                     _ => other += 1,
@@ -115,7 +115,12 @@ impl ReportKindDef for TerminalOverview {
             put(set_columns, &mut cells, "used", Cell::Number(used));
             put(set_columns, &mut cells, "spare", Cell::Number(spare));
             put(set_columns, &mut cells, "other", Cell::Number(other));
-            put(set_columns, &mut cells, "parts", text_cell(parts.join(", ")));
+            let parts = if ew_derive::is_fitted(q, strip) {
+                text_cell(parts.join(", "))
+            } else {
+                words_cell(&text!("cell-not-fitted"))
+            };
+            put(set_columns, &mut cells, "parts", parts);
             put(
                 set_columns,
                 &mut cells,

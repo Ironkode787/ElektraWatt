@@ -313,14 +313,14 @@ Every link field declares a delete policy, generated into `ew-model` (arch §4.6
 **Lifecycle states.**
 - `Device.state`: `Used`, `Spare`, `Reserved`, `NotFitted` (FR-DEV-026). No state, and one that only a newer version
   knows, counts as fitted.
-- **Not fitted** (`ew_derive::is_fitted`, the one function that answers it) reaches down: a strip takes its terminals, a
-  valve terminal its modules and valves. A sensor mounted on a cylinder keeps its own state. What is bought, cut, drilled,
-  labelled or mounted reads as if the device were not there: it has no line in the parts list, no hole, label, cut-list
-  row, legend row or assembly-list row, waits for no place, and no rule asks for its part, its data or its length. In the
-  rework list a device that is no longer fitted comes out, and one that is fitted since goes in. What is drawn keeps it,
-  with its wires, and a list of devices or cables says "not fitted" where its part goes. A terminal alone that is not
-  fitted stays a row of its strip's assembly list, with that note. A person who prepares a place and its hole for later
-  sets `Reserved`.
+- **Not fitted** (`ew_derive::is_fitted`, the one function that answers it, and `ew_derive::counted_state`, the state a
+  device counts in by it) reaches down: a strip takes its terminals, a valve terminal its modules and valves. A sensor
+  mounted on a cylinder keeps its own state. What is bought, cut, drilled, labelled or mounted reads as if the device
+  were not there: it has no line in the parts list, no hole, label, cut-list row, legend row or assembly-list row, waits
+  for no place, and no rule asks for its part, its data or its length. In the rework list a device that is no longer
+  fitted comes out, and one that is fitted since goes in. What is drawn keeps it, with its wires, and a list that has a
+  row for it says "not fitted" where its part or its state goes. A terminal alone that is not fitted stays a row of its
+  strip's assembly list, with that note. A person who prepares a place and its hole for later sets `Reserved`.
 - `Channel.state`: optional; an explicit `Spare`, `Reserved` or `Deactivated` wins, otherwise the effective state
   `Used`, `Spare`, `Reserved`, `Deactivated` or `Tbd` is derived from the binding and the target device
   ([10](10-plc-and-bus.md) §3.2, FR-PLC-019).

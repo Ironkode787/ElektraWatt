@@ -11,8 +11,8 @@ use common::{Ep, Fx, P1};
 use common::{dutch, findings_of, us};
 use serde_json::{Value, json};
 
-const VALVE_DEF: u128 = 0x540;
-const VALVE_SYM: u128 = 0x541;
+pub(crate) const VALVE_DEF: u128 = 0x540;
+pub(crate) const VALVE_SYM: u128 = 0x541;
 const QE_DEF: u128 = 0x542;
 const QE_SYM: u128 = 0x543;
 const ONE_DEF: u128 = 0x544;
@@ -44,7 +44,7 @@ fn port(role: &str) -> Value {
 /// one-port end (a silencer, an air supply), a cylinder (A, B), a regulator (1→2, 2→3), a physical coil (A1, A2)
 /// and a supply plate (1, 3, 5); the parts: a regulator setting 4 bar, a tube rated 4 bar of 6 mm, a valve with a
 /// 24 V DC coil and a supply plate tapping gallery 1; the media air at 6 bar and air at 4 bar.
-fn base() -> Fx {
+pub(crate) fn base() -> Fx {
     let mut fx = Fx::base();
     let flow = |from: u16, to: u16| json!({"flow": {"from": from, "to": to}});
     fx.fndef_with(
@@ -135,7 +135,7 @@ fn base() -> Fx {
 }
 
 /// A device `n` (tag `-<letter><counter>`) with one function `n + 0x100` of `def`, drawn on P1.
-fn part_of(fx: &mut Fx, n: u128, letter: &str, counter: u32, (def, sym): (u128, u128)) {
+pub(crate) fn part_of(fx: &mut Fx, n: u128, letter: &str, counter: u32, (def, sym): (u128, u128)) {
     fx.device(n, letter, Some(counter));
     fx.push(json!({"$k": "function", "id": us(n + 0x100), "device": us(n), "def": us(def)}));
     fx.push(json!({
@@ -167,7 +167,7 @@ fn messages(fx: &Fx, rule: &str) -> Vec<String> {
     out
 }
 
-const V1: u128 = 0x7101;
+pub(crate) const V1: u128 = 0x7101;
 const V2: u128 = 0x7102;
 const QE: u128 = 0x7103;
 const SIL: u128 = 0x7104;
@@ -635,24 +635,26 @@ fn ew_fl_006_compares_a_stem_with_the_push_in_that_holds_it() {
     );
 }
 
+/// The valve V1 with a coil for 24 V DC, fed by a potential with the values `feed`.
+pub(crate) fn circuit(feed: Value) -> Fx {
+    let mut fx = base();
+    fx.device(V1, "Q", Some(1));
+    fx.with_parts(V1, &[VALVE_PART]);
+    fx.push(json!({"$k": "function", "id": us(V1 + 0x100), "device": us(V1), "def": us(COIL_DEF)}));
+    fx.push(json!({
+        "$k": "representation", "id": us(V1 + 0x200), "functions": [us(V1 + 0x100)], "page": us(P1),
+        "symbol": us(COIL_SYM), "pos": [0, 0],
+    }));
+    fx.func(0x7401, P1);
+    fx.conn(0x4001, P1, Ep::Cp(V1 + 0x100, 0), Ep::Cp(0x7401, 0), &Value::Null);
+    fx.def(0x5001, Ep::Cp(0x7401, 0), &feed);
+    fx
+}
+
 /// EW-FL-009 (FR-FLU-019): a 24 V DC coil fed at 230 V, or at 24 V AC, reports; fed at 24 V DC it does not, nor where
 /// the potential names no AC or DC.
 #[test]
 fn ew_fl_009_reports_a_coil_fed_at_another_voltage_or_current() {
-    let circuit = |feed: Value| {
-        let mut fx = base();
-        fx.device(V1, "Q", Some(1));
-        fx.with_parts(V1, &[VALVE_PART]);
-        fx.push(json!({"$k": "function", "id": us(V1 + 0x100), "device": us(V1), "def": us(COIL_DEF)}));
-        fx.push(json!({
-            "$k": "representation", "id": us(V1 + 0x200), "functions": [us(V1 + 0x100)], "page": us(P1),
-            "symbol": us(COIL_SYM), "pos": [0, 0],
-        }));
-        fx.func(0x7401, P1);
-        fx.conn(0x4001, P1, Ep::Cp(V1 + 0x100, 0), Ep::Cp(0x7401, 0), &Value::Null);
-        fx.def(0x5001, Ep::Cp(0x7401, 0), &feed);
-        fx
-    };
     assert_eq!(
         messages(&circuit(json!({"voltage": "230"})), "EW-FL-009"),
         ["-1Q1: the coil is for 24 V DC, but -1Q1:A1 (230 V) feeds it."]

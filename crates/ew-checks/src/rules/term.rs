@@ -441,7 +441,8 @@ impl Rule for SpareWiredOnFieldSide {
             .terminals_of_strip(strip)
             .filter_map(|t| {
                 let d = q.devices().get(t)?;
-                (d.state == DeviceState::Spare).then(|| (d.aspects.terminal.as_ref().map_or(0, |a| a.seq), t))
+                (ew_derive::counted_state(q, t) == DeviceState::Spare)
+                    .then(|| (d.aspects.terminal.as_ref().map_or(0, |a| a.seq), t))
             })
             .collect();
         terminals.sort_unstable();

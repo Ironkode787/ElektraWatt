@@ -7,14 +7,14 @@
 
 use ew_derive::{
     ActuatorRow, ActuatorRows, MediumRows, PageRef, Q, SensorCell, TubeEnd, TubePlace, TubeRow, TubeRows,
-    ValveTerminalRows, VtSlot, langs, line_kind_text, medium_text, part_number, port_role_text,
-    tube_spec_text,
+    ValveTerminalRows, VtSlot, langs, line_kind_text, medium_text, port_role_text, tube_spec_text,
 };
 use ew_ids::Id;
 use ew_l10n::{List, Text, TextArg};
 use ew_mltext::{LangTag, MlText};
 use ew_schema::{DeviceState, LibCopy, Medium, Part, ReportBlock, ReportKind, SensorPosition, Unit};
 
+use super::cable_overview::part_cell;
 use super::conn::{ml_cell, put, words_cell};
 use crate::kind::ReportKindDef;
 use crate::names::Names;
@@ -138,8 +138,8 @@ impl ReportKindDef for TubeList {
 
 /// The ports the tube list has no tube for, one sentence each (doc 11 §8.4 rule 22): per plug part the ports it closes
 /// ("Closed with plug EW-GEN-STP-2: -201K1-Q3:2, -201K1-Q3:4."), then the ports closed with a plug without a part; the
-/// same of the silencers, both without the ports of a device that is not fitted; then the devices screwed into a port and those pushed into one (§2.8 rule 9). A sentence with
-/// nothing to name is left out. The window's Tube table shows them under its rows.
+/// same of the silencers; then the devices screwed into a port and those pushed into one (§2.8 rule 9). A device that is
+/// not fitted has neither, and a sentence with nothing to name is left out. The window's Tube table shows them under its rows.
 pub fn tube_notes(q: &Q) -> Vec<Cell> {
     use ew_schema::ClosureKind;
     // By what closes them: plugs before silencers, a part in natural order before none.
@@ -176,7 +176,10 @@ pub fn tube_notes(q: &Q) -> Vec<Cell> {
             }))
         })
         .collect();
-    let (pushed, screwed): (Vec<_>, Vec<_>) = ew_derive::joints(q).into_iter().partition(|j| j.pushed);
+    let fitted = |cp| ew_derive::port_device(q, cp).is_none_or(|d| ew_derive::is_fitted(q, d));
+    let (pushed, screwed): (Vec<_>, Vec<_>) = (ew_derive::joints(q).into_iter())
+        .filter(|j| fitted(j.end) && fitted(j.port))
+        .partition(|j| j.pushed);
     let named = |joints: Vec<ew_derive::Joint>, note: fn(Text) -> Text| {
         let names = Names::new(q);
         let words: Vec<TextArg> = (joints.into_iter())
@@ -344,12 +347,7 @@ impl ReportKindDef for ValveTerminalConfig {
                 put(c, &mut cells, "module_position", Cell::Number(i64::from(p)));
             }
             put(c, &mut cells, "module", Cell::Tag(r.module));
-            put(
-                c,
-                &mut cells,
-                "module_part",
-                Cell::ident(&part_number(q, r.module)),
-            );
+            put(c, &mut cells, "module_part", part_cell(q, r.module));
             let mut id = RowId::entity(r.module);
             if let Some(p) = r.position {
                 put(c, &mut cells, "position", Cell::Number(i64::from(p)));
@@ -371,7 +369,7 @@ impl ReportKindDef for ValveTerminalConfig {
             }
             if let Some(d) = r.device {
                 put(c, &mut cells, "valve", Cell::Tag(d));
-                put(c, &mut cells, "valve_part", Cell::ident(&part_number(q, d)));
+                put(c, &mut cells, "valve_part", part_cell(q, d));
             }
             put(c, &mut cells, "solenoids", Cell::ident(&r.solenoids.join(", ")));
             if let Some(a) = &r.addresses {
@@ -637,7 +635,7 @@ impl ReportKindDef for ActuatorList {
             let mut cells = vec![Cell::Empty; c.len()];
             put(c, &mut cells, "tag", Cell::Tag(r.device));
             put(c, &mut cells, "function", ml_cell(r.function_text.clone()));
-            put(c, &mut cells, "part", Cell::ident(&r.part));
+            put(c, &mut cells, "part", part_cell(q, r.device));
             if !r.valves.is_empty() {
                 put(c, &mut cells, "valve", Cell::Range(r.valves.clone()));
             }

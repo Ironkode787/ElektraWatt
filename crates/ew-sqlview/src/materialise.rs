@@ -725,7 +725,7 @@ pub(crate) fn terminals(s: &Source<'_>) -> Vec<Row> {
                     .as_ref()
                     .map(|a| ew_derive::text::potential_type(&a.value).english())
             });
-            let state = match &dev.state {
+            let state = match ew_derive::counted_state(q, t) {
                 DeviceState::Spare => "spare",
                 DeviceState::Reserved => "reserved",
                 DeviceState::NotFitted => "not fitted",
@@ -1314,7 +1314,8 @@ pub(crate) fn valve_positions(s: &Source<'_>) -> Vec<Row> {
                 )
                 .set(
                     "valve_part",
-                    v.device.map(|d| ew_derive::part_number(q, d)).and_then(non_empty),
+                    (v.device.filter(|d| ew_derive::is_fitted(q, *d)))
+                        .and_then(|d| non_empty(ew_derive::part_number(q, d))),
                 )
                 .set("solenoids", json_array(&v.solenoids))
                 .set("channel_ids", json_array(&channels))

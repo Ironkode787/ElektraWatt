@@ -182,15 +182,12 @@ fn strip_block(q: &Q, set: &mut RowSet, a: &StripAssembly, ctx: &StripContext) {
     let dev = q.devices().get(strip).cloned();
     for (n, item) in a.items.iter().enumerate() {
         let note = match &item.kind {
-            AssemblyItemKind::Item(StripItemKind::Terminal(t)) => {
-                let spare = q.devices().get(*t).is_some_and(|d| d.state == DeviceState::Spare);
-                match (spare, terminal_wired(q, *t, &by_cp)) {
-                    _ if !ew_derive::is_fitted(q, *t) => Some(text!("cell-not-fitted")),
-                    (true, true) => Some(text!("cell-spare-fed")),
-                    (true, false) => Some(text!("cell-spare")),
-                    _ => None,
-                }
-            }
+            AssemblyItemKind::Item(StripItemKind::Terminal(t)) => match ew_derive::counted_state(q, *t) {
+                DeviceState::NotFitted => Some(text!("cell-not-fitted")),
+                DeviceState::Spare if terminal_wired(q, *t, &by_cp) => Some(text!("cell-spare-fed")),
+                DeviceState::Spare => Some(text!("cell-spare")),
+                _ => None,
+            },
             AssemblyItemKind::Item(StripItemKind::Accessory(acc)) => with_words(q, &acc.with),
             AssemblyItemKind::Item(StripItemKind::Own(_)) => Some(text!("cell-added")),
             AssemblyItemKind::EndBracket { .. } => {

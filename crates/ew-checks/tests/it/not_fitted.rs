@@ -5,7 +5,10 @@
 //! silent about it, whatever it is and whatever holds it.
 
 use crate::common;
-use crate::{bus, core, core_cables_parts_devices as devices, fluid, layout, plc};
+use crate::{
+    bus, core, core_cables_parts_devices as devices, core_pages_texts_terminals as terminals, fluid,
+    fluid_media, layout, plc,
+};
 
 use common::*;
 use serde_json::json;
@@ -87,6 +90,29 @@ fn cases() -> Vec<(&'static str, &'static str, Fx, u128)> {
         json!({"$k": "device_link", "id": us(0x8201), "from": us(0x8301), "to": us(0x8001), "kind": "senses",
         "at": "retracted"}),
     );
+    let mut blank = fluid::base();
+    blank
+        .device(fluid::V3, "Q", Some(3))
+        .with("parent", json!(us(fluid::MODULE)))
+        .with("position", json!(3))
+        .with("kind", json!("blanking_plate"));
+    let mut spare = fluid::base();
+    fluid::valve(&mut spare, fluid::V1, 1, 1, Some("spare"));
+    let mut exhaust = fluid_media::base();
+    let def = (fluid_media::VALVE_DEF, fluid_media::VALVE_SYM);
+    fluid_media::part_of(&mut exhaust, fluid_media::V1, "Q", 1, def);
+    let mut loose = Fx::base();
+    loose.cable(0x6000, 1);
+    let mut between = layout::plate();
+    between.rec_mut(&us(layout::PL_U4))["pose"] = layout::rail_pose(200.0);
+    layout::place(
+        &mut between,
+        0xf9,
+        layout::F55,
+        Some(layout::P_MCB),
+        layout::on(layout::R3),
+        layout::rail_pose(159.0),
+    );
     let mut open_start = plc::fixture();
     open_start.rec_mut(&us(plc::M2))["plc_module"] = json!({"start": {"output": "tbd"}});
     let mut ports = bus::consistent();
@@ -108,6 +134,7 @@ fn cases() -> Vec<(&'static str, &'static str, Fx, u128)> {
             devices::module_fx("tbd", "auto"),
             0x500,
         ),
+        ("EW-CORE-047", "a cable that connects nothing", loose, 0x6000),
         (
             "EW-CORE-048",
             "a valve outside its terminal's order code",
@@ -139,7 +166,32 @@ fn cases() -> Vec<(&'static str, &'static str, Fx, u128)> {
             valve(),
             fluid::TERMINAL,
         ),
+        (
+            "EW-FL-004",
+            "the terminal of a spare valve",
+            spare,
+            fluid::TERMINAL,
+        ),
+        ("EW-FL-004", "a blanking plate", blank, fluid::V3),
+        (
+            "EW-FL-008",
+            "a valve with open exhausts",
+            exhaust,
+            fluid_media::V1,
+        ),
+        (
+            "EW-FL-009",
+            "a coil fed at another voltage",
+            fluid_media::circuit(json!({"voltage": "230"})),
+            fluid_media::V1,
+        ),
         ("EW-FL-010", "a terminal without air", valve(), fluid::TERMINAL),
+        (
+            "EW-FL-013",
+            "the terminal of a module with empty positions",
+            valve(),
+            fluid::TERMINAL,
+        ),
         ("EW-FL-017", "a sensor that reaches no input", sensor, 0x8301),
         (
             "EW-LAY-001",
@@ -166,6 +218,12 @@ fn cases() -> Vec<(&'static str, &'static str, Fx, u128)> {
             beside(layout::P_MCB, 600.0),
             0x9e0,
         ),
+        (
+            "EW-LAY-016",
+            "a device between the members of a station",
+            between,
+            layout::F55,
+        ),
         ("EW-LAY-017", "a part without its holes", screwed, 0x9db),
         ("EW-LAY-018", "a cable that no longer leaves", gland, 0x6000),
         (
@@ -175,16 +233,25 @@ fn cases() -> Vec<(&'static str, &'static str, Fx, u128)> {
             layout::STRIP,
         ),
         ("EW-MFG-021", "a bridge without a part", bridged, layout::STRIP),
+        (
+            "EW-TERM-003",
+            "the strip of a spare terminal wired in the field",
+            terminals::spare_fx(1),
+            terminals::STRIP,
+        ),
     ]
 }
 
-/// Each rule speaks while the device is fitted and is silent once it is not.
+/// Each rule speaks while the device is fitted, a reserved one as well, and is silent once it is not.
 #[test]
 fn a_device_not_fitted_is_asked_for_nothing() {
     let mut wrong = Vec::new();
     for (rule, case, mut fx, device) in cases() {
-        if findings_of(&fx.build(), rule).is_empty() {
-            wrong.push(format!("{rule}, {case}: silent while it is fitted"));
+        for state in ["used", "reserved"] {
+            fx.rec_mut(&us(device))["state"] = json!(state);
+            if findings_of(&fx.build(), rule).is_empty() {
+                wrong.push(format!("{rule}, {case}: silent while it is {state}"));
+            }
         }
         fx.rec_mut(&us(device))["state"] = json!("not_fitted");
         for f in findings_of(&fx.build(), rule) {

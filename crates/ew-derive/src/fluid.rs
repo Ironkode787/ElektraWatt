@@ -443,11 +443,22 @@ pub fn parent_chain(q: &Q, device: Id<Device>) -> Vec<Id<Device>> {
 /// sensor mounted on a cylinder is not held by it: it keeps its own state.
 pub fn is_fitted(q: &Q, device: Id<Device>) -> bool {
     let devices = q.devices();
-    let fits = |d: &Id<Device>| devices.get(*d).is_none_or(|x| x.state != DeviceState::NotFitted);
-    let strip = |d: &Device| d.aspects.terminal.as_ref().map(|t| t.strip);
+    let fits = |d: Id<Device>| {
+        let set = |d: &Id<Device>| devices.get(*d).is_some_and(|x| x.state == DeviceState::NotFitted);
+        !parent_chain(q, d).iter().any(set)
+    };
     devices
         .get(device)
-        .is_some_and(|d| parent_chain(q, device).iter().all(fits) && strip(d).as_ref().is_none_or(fits))
+        .is_some_and(|d| fits(device) && d.aspects.terminal.as_ref().is_none_or(|t| fits(t.strip)))
+}
+
+/// The state a device counts in: Not fitted for one that does not count as fitted ([`is_fitted`]), else its own. Every
+/// list, view and rule that asks for a state asks this; `Device::state` is what a person set, to be shown and edited.
+pub fn counted_state(q: &Q, device: Id<Device>) -> DeviceState {
+    match q.devices().get(device) {
+        Some(d) if is_fitted(q, device) => d.state.clone(),
+        _ => DeviceState::NotFitted,
+    }
 }
 
 /// Whether a function is a passive in-line component: no valve, but a switching model (a throttle, a check valve, a

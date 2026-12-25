@@ -84,9 +84,9 @@ pub(crate) fn gland_part(q: &Q, g: &ew_derive::layout::CableGland) -> (String, O
 /// part (its part gives no outer diameter, no gland of the stock seals it, or it is pre-assembled), one that stays inside its cabinet, one
 /// with an end open or on a device without a location, one with no end in a cabinet; and of a gland chosen for it that
 /// does not clamp it ([`ew_derive::layout::CableGland::misfit`]), both sizes. `None` for a cable with a gland that
-/// does, a device that is no cable, and a project without a cabinet.
+/// does or that is not fitted, a device that is no cable, and a project without a cabinet.
 pub(crate) fn no_gland_why(q: &Q, d: Id<Device>) -> Option<crate::Text> {
-    q.devices().get(d)?.aspects.cable.as_ref()?;
+    (q.devices().get(d)?.aspects.cable.as_ref()).filter(|_| ew_derive::is_fitted(q, d))?;
     let tag = ew_derive::short_tag(q, d);
     if let Some(g) = cable_gland(q, d) {
         let mm = |n: ew_units::Nm| crate::output::layout_edit::mm_text(q, i128::from(n.0));

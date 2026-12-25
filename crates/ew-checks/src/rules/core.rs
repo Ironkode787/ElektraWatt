@@ -88,9 +88,9 @@ pub const DEVICE_NOT_IN_SCHEMATIC: RuleMeta = RuleMeta {
 /// EW-CORE-047: a device with functions none of which has a representation on any page (FR-REV-007). A terminal or a
 /// strip is left out (terminal diagrams and strip segments show them, not a schematic symbol); a device without
 /// functions has nothing to draw. A cable is judged by its cores alone (doc 08 §7.8): one that connects nothing
-/// (`cable_connects`) is reported, drawn or not, since the lists still count it. A device with a part says
-/// that the parts list still counts it (the G-PP run's phantom `-?G1`: a device left behind after its only
-/// representation was deleted). Target: the device; no discriminator.
+/// (`cable_connects`) is reported, drawn or not, since the lists still count it; one that is not fitted is on no list.
+/// A device with a part says that the parts list still counts it (the G-PP run's phantom `-?G1`: a device left behind
+/// after its only representation was deleted). Target: the device; no discriminator.
 #[derive(Clone, Copy, Debug)]
 pub struct DeviceNotInSchematic;
 
@@ -110,7 +110,7 @@ impl Rule for DeviceNotInSchematic {
             return Vec::new();
         }
         if d.aspects.cable.is_some() {
-            if ew_derive::cable_connects(q, device) {
+            if ew_derive::cable_connects(q, device) || !ew_derive::is_fitted(q, device) {
                 return Vec::new();
             }
             let tag = full_tag(q, device, text!("word-cable"));

@@ -1932,8 +1932,8 @@ impl Query for ChannelStates {
                 } else if c.address == AddrSpec::Tbd {
                     EffectiveState::Tbd
                 } else if let Some(dev) = target.and_then(|t| t.device).and_then(|d| devices.get(d)) {
-                    match dev.state {
-                        _ if !crate::is_fitted(q, dev.id) => EffectiveState::Deactivated,
+                    match crate::counted_state(q, dev.id) {
+                        DeviceState::NotFitted => EffectiveState::Deactivated,
                         DeviceState::Spare => EffectiveState::Spare,
                         DeviceState::Reserved => EffectiveState::Reserved,
                         _ => EffectiveState::Used,

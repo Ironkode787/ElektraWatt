@@ -13,7 +13,7 @@ use ew_checks::Severity;
 use serde_json::{Value, json};
 
 pub(crate) const TERMINAL: u128 = 0x1100;
-const MODULE: u128 = 0x1101;
+pub(crate) const MODULE: u128 = 0x1101;
 const MODULE_2: u128 = 0x1102;
 const VALVE_DEF: u128 = 0x530;
 const VALVE_SYM: u128 = 0x531;
@@ -155,7 +155,7 @@ fn messages(fx: &Fx, rule: &str) -> Vec<(Severity, String)> {
 
 pub(crate) const V1: u128 = 0x7001;
 const V2: u128 = 0x7002;
-const V3: u128 = 0x7003;
+pub(crate) const V3: u128 = 0x7003;
 const V4: u128 = 0x7004;
 
 /// EW-FL-001 (FL-9's rule): the open working ports of each placed valve, plugged ports and connected ones left out.

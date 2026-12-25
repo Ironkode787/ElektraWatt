@@ -983,7 +983,10 @@ fn closed_door(q: &Q) -> (Vec<Finding>, Vec<DoorVerdict>) {
         let mut unjudged: Vec<(Id<Device>, Option<PartLack>)> = Vec::new();
         let mut plate: Vec<OnPlate> = Vec::new();
         for s in of_kind(SurfaceKind::Plate) {
-            for (id, pl) in placements.iter() {
+            for (id, pl) in placements
+                .iter()
+                .filter(|(_, p)| ew_derive::is_fitted(q, p.device))
+            {
                 let Some(g) = q.get::<PlacementGeometry>(id).as_ref().clone() else {
                     continue;
                 };
@@ -1044,7 +1047,10 @@ fn closed_door(q: &Q) -> (Vec<Finding>, Vec<DoorVerdict>) {
         }
         let mut met: BTreeSet<(Vec<Target>, Id<Placement>)> = BTreeSet::new();
         for door in doors.iter().copied() {
-            for (id, pl) in placements.iter() {
+            for (id, pl) in placements
+                .iter()
+                .filter(|(_, p)| ew_derive::is_fitted(q, p.device))
+            {
                 let Some(g) = q.get::<PlacementGeometry>(id).as_ref().clone() else {
                     continue;
                 };
@@ -1611,7 +1617,8 @@ impl Rule for AssemblyOrder {
             if c.kind != CarrierKind::Rail {
                 continue;
             }
-            let occ = q.get::<RailOccupancy>(cid);
+            let mut occ = q.get::<RailOccupancy>(cid).as_ref().clone();
+            occ.retain(|o| ew_derive::is_fitted(q, o.device));
             // group root → (member key, index along the rail)
             let mut groups: BTreeMap<Id<Device>, Vec<(MemberKey, usize)>> = BTreeMap::new();
             for (i, o) in occ.iter().enumerate() {

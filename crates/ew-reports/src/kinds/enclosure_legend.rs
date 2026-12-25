@@ -180,8 +180,8 @@ fn legend_rows(q: &Q, surface: Id<MountingSurface>, set: &mut RowSet) {
     }
 }
 
-/// Summary cells for a placed terminal strip (which holds no single part of its own): distinct terminal part
-/// numbers and a localized strip summary (`"Terminal strip, N terminals"` / `"Klemmenstrook, N klemmen"`).
+/// Summary cells for a placed terminal strip (which holds no single part of its own): of its terminals that are fitted
+/// the distinct part numbers and a localized strip summary (`"Terminal strip, N terminals"` / `"Klemmenstrook, N klemmen"`).
 fn strip_summary(q: &Q, device: Option<Id<ew_schema::Device>>) -> Option<(Cell, Cell, Cell, OrderUnit)> {
     let dev_id = device?;
     let devices = q.devices();
@@ -189,6 +189,7 @@ fn strip_summary(q: &Q, device: Option<Id<ew_schema::Device>>) -> Option<(Cell, 
     let mut terminals: Vec<(u32, Id<ew_schema::Device>, &ew_schema::Device)> = q
         .idx()
         .terminals_of_strip(dev_id)
+        .filter(|t| ew_derive::is_fitted(q, *t))
         .filter_map(|t| {
             let d = devices.get(t)?;
             Some((d.aspects.terminal.as_ref()?.seq, t, d.as_ref()))

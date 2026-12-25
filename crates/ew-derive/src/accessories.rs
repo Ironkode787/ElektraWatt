@@ -25,7 +25,7 @@ use ew_schema::{
 use ew_units::Dec3;
 
 use crate::Q;
-use crate::layout::{GroupAccessories, strip_terminals};
+use crate::layout::GroupAccessories;
 use crate::query::{Policy, Query};
 
 /// One accessory of a device ([`PartAccessories`]).
@@ -151,6 +151,13 @@ pub fn carrier_accessories(q: &Q, device: &Device, carriers: &[Id<Carrier>]) -> 
             }
         }
     }
+    out
+}
+
+/// The terminals of a strip that are fitted, in strip order: those whose parts name what the strip is bought with.
+fn strip_terminals(q: &Q, strip: Id<Device>) -> Vec<Arc<Device>> {
+    let mut out = crate::layout::strip_terminals(q, strip);
+    out.retain(|t| crate::is_fitted(q, t.id));
     out
 }
 

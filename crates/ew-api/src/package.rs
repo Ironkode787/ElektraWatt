@@ -874,7 +874,7 @@ impl Session {
                 let strips = q
                     .devices()
                     .iter()
-                    .filter(|(_, d)| d.aspects.strip.is_some())
+                    .filter(|(id, d)| d.aspects.strip.is_some() && ew_derive::is_fitted(q, *id))
                     .count();
                 let rails = q
                     .table::<ew_schema::Carrier>()

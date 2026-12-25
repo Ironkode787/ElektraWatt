@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What a list that keeps a device set Not fitted prints of it (doc 03 §4.2): "not fitted" where its part goes, in the
-//! list's language, on the sample.
+//! What a list that keeps a device set Not fitted prints of it (doc 03 §4.2), on the sample: "not fitted" where its part
+//! or its state goes, whether the device itself is set or what holds it, and no part of it among those that are there.
 
 use crate::names_in_lists::{device, model, printed, record, sample};
 
@@ -12,22 +12,69 @@ use ew_reports::render::RenderOptions;
 use ew_schema::ReportBlock;
 use serde_json::json;
 
-/// Per list the device set Not fitted and the column that says it: that of its part, of a terminal its note.
-const CASES: [(&str, &str, &str); 5] = [
-    ("device_list", "-101F1", "parts"),
-    ("structure_overview", "-101F1", "part"),
-    ("cable_overview_diagrams", "-103W1", "part"),
-    ("part_data", "-101F1", "part_number"),
-    ("assembly_list", "-X1031:U", "note"),
+/// Per list the device set Not fitted, the column that says it, the words and how many rows say them.
+const CASES: [(&str, &str, &str, &str, usize); 18] = [
+    ("device_list", "-101F1", "parts", "not fitted", 1),
+    ("structure_overview", "-101F1", "part", "not fitted", 1),
+    ("cable_overview_diagrams", "-103W1", "part", "not fitted", 1),
+    // A sensor plugged in, whose row stands for its cable.
+    ("cable_overview_diagrams", "-201B3", "part", "not fitted", 1),
+    ("bus_cable_list", "-105W1", "part", "not fitted", 1),
+    ("part_data", "-101F1", "part_number", "not fitted", 1),
+    ("assembly_list", "-X1031:U", "note", "not fitted", 1),
+    // One terminal of a strip, and the strip with its five.
+    ("terminal_diagram", "-X1031:U", "state", "not fitted", 1),
+    ("terminal_diagram", "-X1031", "state", "not fitted", 5),
+    ("terminal_overview", "-X1031", "parts", "not fitted", 1),
+    ("terminal_overview", "-X1031", "other", "5", 1),
+    // The one terminal of its part.
+    (
+        "enclosure_legend",
+        "-X1011:N",
+        "part_number",
+        "EW-GEN-TRM-1, EW-GEN-TRM-2",
+        1,
+    ),
+    (
+        "enclosure_legend",
+        "-X1011:N",
+        "description",
+        "Terminal strip, 4 terminals",
+        1,
+    ),
+    // A valve, and the terminal that holds it with three more.
+    (
+        "valve_terminal_config",
+        "-201K1-Q1",
+        "valve_part",
+        "not fitted",
+        1,
+    ),
+    (
+        "valve_terminal_config",
+        "-201K1",
+        "occupancy",
+        "valve, not fitted",
+        4,
+    ),
+    (
+        "valve_terminal_config",
+        "-201K1-K1",
+        "module_part",
+        "not fitted",
+        1,
+    ),
+    ("actuator_list", "-201M1", "part", "not fitted", 1),
+    ("air_consumption", "-201X1", "part", "not fitted", 1),
 ];
 
 #[test]
-fn a_list_that_keeps_a_device_not_fitted_says_so_where_its_part_goes() {
+fn a_list_that_keeps_a_device_not_fitted_says_so() {
     let mut wrong = Vec::new();
-    for (kind, tag, column) in CASES {
+    for (kind, tag, column, says, rows) in CASES {
         let mut records = sample();
         let id = device(&model(&records), tag);
-        for (state, want) in [("used", 0), ("not_fitted", 1)] {
+        let mut count = |state: &str| {
             record(&mut records, &id)["state"] = json!(state);
             let m = model(&records);
             let q = Q::new(&m);
@@ -35,12 +82,17 @@ fn a_list_that_keeps_a_device_not_fitted_says_so_where_its_part_goes() {
                 "source": {"kind": kind}, "form": ew_ids::Uuid::from_u128(0x51), "manual": {"include": [id]}}))
             .expect("a block");
             let set = (Registry::builtin().by_name(kind).expect("a list")).rows(&q, &block);
-            let notes = (printed(&q, &set, &RenderOptions::default()).into_iter())
+            (printed(&q, &set, &RenderOptions::default()).into_iter())
                 .flat_map(|(_, cells)| cells)
-                .filter(|(c, text)| c == column && text == "not fitted")
-                .count();
-            if notes != want {
-                wrong.push(format!("{kind} of {tag}, {state}: {notes} cells say it"));
+                .filter(|(c, text)| c == column && text == says)
+                .count()
+        };
+        // A row of another device may say the same: what counts is what the state adds.
+        let used = count("used");
+        for (state, want) in [("reserved", 0), ("not_fitted", rows)] {
+            let more = count(state) - used;
+            if more != want {
+                wrong.push(format!("{kind} of {tag}, {state}: {more} rows say {says:?}"));
             }
         }
     }

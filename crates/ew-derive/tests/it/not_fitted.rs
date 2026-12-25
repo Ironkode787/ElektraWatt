@@ -58,6 +58,11 @@ const MODULE: u128 = 0xb2a;
 const VALVE: u128 = 0xb2b;
 const CYLINDER: u128 = 0xb2c;
 const SENSOR: u128 = 0xb2d;
+const LAST: u128 = 0xb2e; // a strip by itself, and its only terminal
+const LAST_1: u128 = 0xb2f;
+const P_LAST: u128 = 0xb1a;
+const P_END_PLATE: u128 = 0xb1b;
+const P_CLAMP: u128 = 0xb1c;
 
 fn project() -> Fx {
     let mut fx = Fx::new();
@@ -158,6 +163,34 @@ fn project() -> Fx {
         fx.function(n + 0x1000, Some(n), FN, true);
     }
 
+    // A strip away from both, whose terminal's part names an end plate and an end bracket.
+    let mut brings = Vec::new();
+    for (n, number, kind, w, per, is) in [
+        (P_END_PLATE, "EPL-1", "accessory", 2, "strip", "end_plate"),
+        (P_CLAMP, "CLP-1", "end_bracket", 8, "rail_group", "end_clamp"),
+    ] {
+        part(&mut fx, n, number, kind, json!({"mech": mech(w, "ts35x7_5")}));
+        let item = ew_ids::Uuid::from_u128(n + 0x1_0000);
+        let copy = ew_ids::v5::lib_copy_id::<ew_schema::Part>(ew_ids::Uuid::from_u128(LIBRARY), item);
+        fx.lib.last_mut().expect("the part")["id"] = json!(copy.to_string());
+        let part = json!({"library": uid(LIBRARY), "item": item.to_string(), "version_req": "^1"});
+        brings.push(json!({"part": part, "qty": "1", "per": per, "kind": is}));
+    }
+    let terminal = json!({"mech": mech(5, "ts35x7_5"), "accessories": brings});
+    part(&mut fx, P_LAST, "TRM-6", "terminal", terminal);
+    fx.device(LAST, "X", Some(3))
+        .with("tag", tag("X", 3))
+        .with("structure", json!({"location": uid(HOME)}))
+        .with("strip", json!({}));
+    place(&mut fx, LAST, rail(RAIL_2), pose(300 * MM, 0, 0));
+    fx.device(LAST_1, "X", None)
+        .with(
+            "terminal",
+            json!({"strip": uid(LAST), "seq": 10, "designation": "1"}),
+        )
+        .with("parts", json!([{"part": {"copy": uid(P_LAST)}, "qty": "1"}]));
+    fx.function(LAST_1 + 0x1000, Some(LAST_1), FN, true);
+
     // A cable of 5 m from a breaker to a motor in the field, its gland in the bottom.
     fx.push(
         json!({"$k": "mounting_surface", "id": uid(WALL), "enclosure": uid(ENCLOSURE), "kind": "bottom",
@@ -250,7 +283,7 @@ fn lists(q: &Q) -> BTreeMap<&'static str, Vec<String>> {
     for (d, ..) in on_parents(q, id(SPACE)) {
         add("mounted", tag(d));
     }
-    for s in [STRIP, NEXT] {
+    for s in [STRIP, NEXT, LAST] {
         if let Some(block) = ew_derive::assembly_rows(q, id(s)) {
             add("blocks", tag(id(s)));
             (0..block.brackets).for_each(|_| add("blocks", format!("bracket {}", tag(id(s)))));
@@ -396,6 +429,16 @@ const CASES: &[Case] = &[
         goes_in: "AddTerminal X1:2",
     },
     Case {
+        case: "the only terminal of a strip takes the end plate and the brackets its part names",
+        device: LAST_1,
+        state: NOT_FITTED,
+        lost: "parts: TRM-6, parts: EPL-1, parts: CLP-1, parts: CLP-1, labels: X3:1, blocks: bracket X3, \
+               blocks: bracket X3",
+        // The strip is measured from its first bracket, so it starts further along the rail without one.
+        comes_out: "RemoveTerminal X3:1, ChangeParts X3, Slide ?",
+        goes_in: "AddTerminal X3:1, ChangeParts X3, Slide ?",
+    },
+    Case {
         case: "one terminal of two levels: both its markers, one row",
         device: T + 4,
         state: NOT_FITTED,
@@ -480,5 +523,13 @@ fn a_device_not_fitted_is_in_no_list_of_what_is_there() {
     let (before, now) = (before.build(), now.build());
     let case = "a lamp drawn since the release and not fitted";
     check(case, "rework", rows(&Q::new(&before), &Q::new(&now)), "");
+    // What holds a strip holds its terminals.
+    let mut held = project();
+    held.record(LAST)["parent"] = json!(uid(LAMP_3));
+    held.record(LAMP_3)["state"] = json!(NOT_FITTED);
+    let held = held.build();
+    if ew_derive::is_fitted(&Q::new(&held), id(LAST_1)) {
+        wrong.push("the terminal of a strip on a device that is not fitted counts as fitted".to_owned());
+    }
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
 }
