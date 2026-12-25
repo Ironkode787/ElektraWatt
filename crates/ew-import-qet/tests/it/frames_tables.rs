@@ -13,7 +13,8 @@ use ew_schema::{
 };
 use ew_units::{Grid, Nm};
 
-fn import(xml: &str) -> ImportBatch {
+/// The batch of the project `xml`.
+pub(crate) fn import(xml: &str) -> ImportBatch {
     let input = ImportInput::new("x.qet", xml.as_bytes().to_vec()).unwrap();
     QetProjectImporter::new()
         .import(&input, &mut new_project_context())
