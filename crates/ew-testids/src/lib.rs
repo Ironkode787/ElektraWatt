@@ -83,6 +83,13 @@ mod tests {
         let mut g = V7Generator::new(SeededSource::new(0));
         let ids: Vec<String> = (0..2).map(|_| g.next::<Rec>().to_string()).collect();
         assert_eq!(ids, SEEDED_VECTORS);
+        // The boxed source a session takes is the same stream.
+        let (mut boxed, mut plain) = ([0; 8], [0; 8]);
+        seeded_ids(7).fill(&mut boxed).unwrap();
+        SeededSource::new(7).fill(&mut plain).unwrap();
+        assert_eq!(boxed, plain);
+        let other = V7Generator::new(SeededSource::new(1)).next::<Rec>().to_string();
+        assert_ne!(other, ids[0], "another seed, another stream");
     }
 
     const SEEDED_VECTORS: [&str; 2] = [

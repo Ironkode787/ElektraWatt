@@ -304,21 +304,73 @@ fn no_shipped_record_names_a_vendor_file() {
     }
 }
 
-/// The audit sees what it reads: a part without a licence is named with its file.
+/// The audit names what it finds: a folder with one document per rule, each breaking that rule alone, under the
+/// repository's own licence map. A row: the file, the document after its kind, the failure (none: the file's path says it).
 #[test]
-fn a_part_without_a_licence_is_reported() {
+fn the_audit_names_each_failure() {
+    let named = r#""description":{"en":"Part","nl":"Deel"}"#;
+    let licensed = r#""licence":"CC0-1.0","sources":["ew.original"]"#;
+    let parts = "content/libraries/ew-starter-parts.ewlib/parts";
+    let rows = [
+        (
+            "content/forms/fx.json".to_owned(),
+            format!(r#"{{"$k":"form","meta":{{"key":"FX",{licensed}}}}}"#),
+            "the licence CC0-1.0 is not allowed here (CC-BY-SA-4.0)",
+        ),
+        (
+            format!("{parts}/01.1.jsonl"),
+            format!(r#"{{"$k":"part","meta":{{"key":"FX","sources":["ew.original"]}},{named}}}"#),
+            "no licence",
+        ),
+        (
+            format!("{parts}/02.1.jsonl"),
+            format!(r#"{{"$k":"part","meta":{{"key":"FX","licence":"CC0-1.0"}},{named}}}"#),
+            "no source",
+        ),
+        (
+            format!("{parts}/03.1.jsonl"),
+            format!(r#"{{"$k":"part","meta":{{"key":"FX",{licensed}}},"description":{{"en":"Part"}}}}"#),
+            "no description in `nl`",
+        ),
+        (
+            format!("{parts}/04.1.jsonl"),
+            format!(r#"{{"$k":"part","meta":{{"key":"FX",{licensed}}},{named},"sections":{{"plc":{{"bit_of":"n-1"}}}}}}"#),
+            "bit_of = \"n-1\" is no map expression: `{n-1}` is not an expression in n (`n`, `2n`, `n+1`, `2n+1`)",
+        ),
+        (
+            format!("{parts}/05.1.jsonl"),
+            format!(r#"{{"$k":"part","meta":{{"key":"FX",{licensed}}},{named},"sections":{{"plc":{{"pin_of":"X2:{{n+1"}}}}}}"#),
+            "pin_of = \"X2:{n+1\" is no map expression: a `{` is not closed",
+        ),
+        // Licensed as its kind wants, in a folder whose row of the licence map allows another licence.
+        (
+            "content/symbols/fx.json".to_owned(),
+            format!(r#"{{"$k":"part","meta":{{"key":"FX",{licensed}}},{named}}}"#),
+            "the licence CC0-1.0 is not allowed here (CC-BY-SA-4.0)",
+        ),
+    ];
     let root = ew_testdir::Tmp::new("content-audit");
-    let file = "content/libraries/ew-starter-parts.ewlib/parts/01.1.jsonl";
-    let part = r#"{"$k":"part","meta":{"key":"FX-1","sources":["ew.original"]},"description":{"en":"Part","nl":"Deel"}}"#;
-    for (path, text) in [
-        (file, part),
-        ("content/README.md", "| `content/libraries/ew-starter-parts.ewlib` |"),
-    ] {
+    let write = |path: &str, text: &str| {
         let path = root.dir().join(path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();
+    };
+    for path in ["ci/licence-map.toml", "content/README.md"] {
+        write(path, &std::fs::read_to_string(repo().join(path)).unwrap());
     }
-    assert_eq!(audit(root.dir()), [format!("{file}: FX-1: no licence")]);
+    write("content/unlisted/README.md", "");
+    write("content/unlisted/fx.json", "{\"$k\":\"form\",\"meta\":{\"key\":\"FX\",\"licence\":\"CC-BY-SA-4.0\",\"sources\":[\"x\"]}}");
+    let mut want: Vec<String> = Vec::new();
+    for (path, doc, failure) in &rows {
+        write(path, doc);
+        want.push(format!("{path}: FX: {failure}"));
+    }
+    want.push("content/unlisted: not listed in content/README.md".to_owned());
+    let found = audit(root.dir());
+    for line in &want {
+        assert!(found.contains(line), "not reported: {line}\n{found:#?}");
+    }
+    assert_eq!(found.len(), want.len(), "{found:#?}");
 }
 
 /// The starter terminal symbols put CP 0 (Side 1) at the top (y < 0, leaving up) and CP 1 (Side 2) at the bottom

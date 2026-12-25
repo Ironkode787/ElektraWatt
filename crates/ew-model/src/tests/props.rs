@@ -862,6 +862,11 @@ fn generator_exercises_every_action() {
         }
     }
     eprintln!("applied: {applied:?}\ndropped: {dropped:?}");
+    let cascades = |i| action_ops(&start, Action::DeleteViaPlan(i), &mut 0).0.len() > 1;
+    assert!(
+        (0..table_keys(&start).len() as u32).any(cascades),
+        "no delete cascades"
+    );
     for name in [
         "DeleteViaPlan",
         "AddStructureNode",

@@ -7,8 +7,8 @@ use std::fmt::Write as _;
 
 use ew_dl::{DisplayList, ImageFormat, ItemKind, PathEl};
 use ew_scene::forms::{
-    AssetRef, BindingFinding, BoundValue, CellOwner, CellRef, FormFinding, OverflowKind,
-    PageBindings, SheetMap, lower_form,
+    AssetRef, BindingFinding, BoundValue, CellOwner, CellRef, FormFinding, OverflowKind, PageBindings,
+    SheetMap, lower_form,
 };
 use ew_schema::{Date, FormDef, LibDocument};
 use ew_text::{builtin, bundled};
@@ -173,6 +173,16 @@ fn grid_frame_layer() {
         "Next: 102",
     ] {
         assert!(texts.contains(&want), "missing {want:?} in {texts:?}");
+    }
+    // The bands run from edge to edge, and a label stands in the middle of its column or row.
+    let drawn = summary(&out.display_list);
+    for (what, line) in [
+        ("the header band", "path w264583 0,5291667 275166667,5291667"),
+        ("the row band", "path w264583 5291667,0 5291667,174625000"),
+        ("column 1", r#"text "1" at 28196117,3779308 "#),
+        ("row A", r#"text "A" at 1631421,17008475 "#),
+    ] {
+        assert!(drawn.contains(line), "{what}: no {line} in\n{drawn}");
     }
     // Every glyph run lies inside the frame's outer rectangle.
     let outer = out.display_list.items[0].clone();

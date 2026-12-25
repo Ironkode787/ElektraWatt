@@ -8,6 +8,7 @@
 use std::path::Path;
 
 use ew_ids::Uuid;
+use ew_scene::forms::{BindingFinding, FormFinding, PageBindings, lower_form};
 use ew_schema::{FormDef, FormKind, LibCopy, LibDocument, Overflow, Primitive, Sha256, parse_value, starter};
 use ew_units::{Grid, Nm, Rect};
 use serde_json::{Value, json};
@@ -80,7 +81,15 @@ fn identities_hash_and_meta() {
 #[test]
 fn frames_share_geometry_and_name_the_title_block() {
     let documents = documents();
-    let shipped = |key: &str| form(&documents.iter().find(|(k, _)| k == key).expect("a shipped form").1);
+    let shipped = |key: &str| {
+        form(
+            &documents
+                .iter()
+                .find(|(k, _)| k == key)
+                .expect("a shipped form")
+                .1,
+        )
+    };
     let title_block = shipped("ew.titleblock.qet-a4").id;
     for (key, show_grid, estimated) in [
         ("ew.frame.qet-a4-landscape-grid", None, None),
@@ -143,7 +152,10 @@ fn drawn_edges(item: &FormDef) -> Vec<Rect> {
                 let (min, max) = (r.rect.0.min(), r.rect.0.max());
                 let corner = |x, y| ew_units::Pt2::new(x, y);
                 let (left, right) = (corner(min.x, max.y), corner(max.x, min.y));
-                out.extend([(min, left), (min, right), (left, max), (right, max)].map(|(a, b)| Rect::from_points(a, b)));
+                out.extend(
+                    [(min, left), (min, right), (left, max), (right, max)]
+                        .map(|(a, b)| Rect::from_points(a, b)),
+                );
             }
             other => panic!("a form's graphics are lines and rectangles: {other:?}"),
         }
@@ -152,21 +164,53 @@ fn drawn_edges(item: &FormDef) -> Vec<Rect> {
 }
 
 /// In every form: a cell stands inside the sheet, on no other cell, and no line runs through it; its style is one the
-/// program has; its label reads in English and in Dutch; its braces are balanced; and what the job fills in is cut
-/// inside the cell.
+/// program has; its label reads in English and in Dutch; its placeholders are ones the program fills; what the job
+/// fills in is cut inside the cell; and the shop's notice runs over several lines.
 #[test]
 fn the_cells_of_every_form_stand_apart_and_read_in_both_languages() {
     let crosses = |a: &Rect, b: &Rect| {
         a.min().x < b.max().x && b.min().x < a.max().x && a.min().y < b.max().y && b.min().y < a.max().y
     };
+    let filled = &ew_derive::shipped_profiles()
+        .last()
+        .expect("a profile")
+        .title_block
+        .paths;
     for (key, text) in documents() {
         let item = form(&text).item;
+        // on an empty page every placeholder asks for its value: one the program fills
+        let empty = lower_form(
+            &item,
+            None,
+            &PageBindings::new(),
+            ew_text::bundled(),
+            ew_text::builtin(),
+        );
+        for finding in empty.findings {
+            let asked = match &finding {
+                FormFinding::TitleBlockMissing => continue,
+                FormFinding::Binding {
+                    finding: BindingFinding::Unresolved { placeholder },
+                    ..
+                } => placeholder
+                    .trim_matches(['{', '}'])
+                    .split('|')
+                    .next()
+                    .unwrap()
+                    .trim(),
+                _ => panic!("{key}: {finding:?}"),
+            };
+            assert!(filled.iter().any(|p| p == asked), "{key}: nothing fills {asked}");
+        }
         let edges = drawn_edges(&item);
         for (n, cell) in item.cells.iter().enumerate() {
             let value = cell.value.as_deref().unwrap_or_default();
             let who = format!("{key}, cell {n} ({value})");
             let rect = cell.rect.0;
-            assert!(rect.min().x >= Nm::ZERO && rect.min().y >= Nm::ZERO, "{who}: off the sheet");
+            assert!(
+                rect.min().x >= Nm::ZERO && rect.min().y >= Nm::ZERO,
+                "{who}: off the sheet"
+            );
             assert!(
                 rect.max().x <= item.sheet.width && rect.max().y <= item.sheet.height,
                 "{who}: off the sheet"
@@ -188,9 +232,16 @@ fn the_cells_of_every_form_stand_apart_and_read_in_both_languages() {
                     assert!(label[lang].is_string(), "{who}: its label {label} has no {lang}");
                 }
             }
-            assert_eq!(value.matches('{').count(), value.matches('}').count(), "{who}: braces");
             if JOB_VALUES.contains(&value) {
-                assert_eq!(cell.overflow, Overflow::Ellipsis, "{who}: runs over the next cell");
+                assert_eq!(
+                    cell.overflow,
+                    Overflow::Ellipsis,
+                    "{who}: runs over the next cell"
+                );
+            }
+            if value == "{project.notice}" {
+                let lines = cell.extra.get("ew.cell.max_lines").and_then(Value::as_i64);
+                assert!(lines > Some(1), "{who}: a notice cut after its first line");
             }
         }
     }

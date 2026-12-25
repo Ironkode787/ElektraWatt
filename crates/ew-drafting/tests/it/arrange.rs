@@ -85,6 +85,12 @@ fn routed_by_hand(hand: &DraftPage) -> DraftPage {
 fn every_fixture_untidy_comes_out_tidy() {
     for f in fixtures() {
         let untidy = f.untidy();
+        // The page starts untidy: no wire has a route, most parts are off their place, those of the wrong side among them.
+        assert_eq!(measure(&untidy).unrouted, f.hand.wires.len(), "{}", f.name);
+        let at = |page: &DraftPage, id| page.parts.iter().find(|p| p.id == id).map(|p| p.at);
+        let moved = |id| at(&untidy, id) != at(&f.hand, id);
+        assert!(f.wrong_side.iter().all(|(id, _)| moved(*id)), "{}", f.name);
+        assert!(f.hand.parts.iter().filter(|p| moved(p.id)).count() > f.hand.parts.len() / 2, "{}", f.name);
         let (_, done) = run(&untidy, &[]);
         let q = measure(&done);
         assert_eq!(q.faults, 0, "{}: {:?}", f.name, q.findings);
