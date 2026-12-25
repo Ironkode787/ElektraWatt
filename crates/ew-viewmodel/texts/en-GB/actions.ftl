@@ -222,6 +222,7 @@ action-part-edit-card = Edit part…
 action-tool-wire = Wire
 action-canvas-activate-alt = Click with Alt at the grid cursor
 action-tool-next-proposal = Next autoconnect proposal
+action-paste-other-strip = Paste on the strip or on a new one
 action-tool-connect-on-move = Connect while moving
 action-layout-route = Route
 tooltip-layout-route = Route the wires of the selection, or of the page. Symbols stay where they are.

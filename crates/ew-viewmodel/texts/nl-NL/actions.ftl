@@ -266,6 +266,7 @@ action-part-edit-card = Artikel bewerken…
 action-tool-wire = Draad
 action-canvas-activate-alt = Klikken met Alt op de rastercursor
 action-tool-next-proposal = Volgend voorstel voor automatisch verbinden
+action-paste-other-strip = Op de strook of op een nieuwe plakken
 action-tool-connect-on-move = Verbinden tijdens verplaatsen
 action-layout-route = Routeren
 tooltip-layout-route = Routeer de draden van de selectie, of van de pagina. De symbolen blijven waar ze staan.

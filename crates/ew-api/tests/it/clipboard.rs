@@ -661,6 +661,19 @@ fn every_rejection_at_its_pointer() {
         pointer(s.preview(&paste_cmd(title, at, &frag)).unwrap_err()),
         "/page"
     );
+    // A strip to go on with: a device that is no strip, one the project does not hold, a strip the copy does not hold.
+    let strip = device(&s, terminal_l1(&s).device.unwrap()).aspects.terminal.unwrap().strip;
+    let device_102f1 = frag["records"][0]["id"].clone();
+    for (row, at_pointer) in [
+        (json!({"strip": strip, "to": device_102f1}), "/strips/0/to"),
+        (json!({"strip": strip, "to": Uuid::from_u128(9)}), "/strips/0/to"),
+        (json!({"strip": strip, "to": strip}), "/strips/0/strip"),
+        (json!({"strip": device_102f1, "to": strip}), "/strips/0/strip"),
+    ] {
+        let params = json!({"page": page, "at": at, "fragment": frag, "strips": [row]});
+        let refused = s.preview(&AnyCommand::named::<ew_commands::commands::PasteFragment>(params));
+        assert_eq!(pointer(refused.unwrap_err()), at_pointer);
+    }
 }
 
 /// The printed tag of device `id` as the page shows it.

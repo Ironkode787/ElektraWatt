@@ -578,3 +578,30 @@ fn a_hidden_function_text_stays_hidden() {
         "{lamp}: {printed:?}"
     );
 }
+
+/// A copied terminal can go on with its strip (doc 08 §6.11), proposed where the page draws a terminal of it; a copy
+/// that holds the strip's segment makes a new strip, and one of another project does.
+#[test]
+fn a_copied_segment_and_a_copy_of_another_project_take_a_new_strip() {
+    let mut g = Sample::new();
+    let segments = g.add_x1031_segments([(10, 10), (20, 10)]);
+    let alone = rep_ids(&mut g, &["-X1031:U"]);
+    let pages = [103, 104].map(|n| g.page(n).as_uuid());
+    let s = g.session();
+    let copied = |ids: &[Uuid]| {
+        let text = s.copy_fragment(ids).expect("a copy").text;
+        ew_api::window::parse_fragment(&text).expect("a fragment").params
+    };
+    let terminal = copied(&alone);
+    let on = |page: Uuid| {
+        let on = s.strips_to_go_on(&terminal, page).expect("its strip");
+        (on.here, on.words)
+    };
+    assert_eq!(on(pages[0]), (true, "-X1031:1".to_owned()), "U is taken there");
+    assert!(!on(pages[1]).0, "none of its terminals is drawn on 104");
+    let both = copied(&[alone[0], segments[0]]);
+    assert_eq!(s.strips_to_go_on(&both, pages[0]), None);
+    let mut other = terminal.clone();
+    other["project"] = serde_json::json!(Uuid::from_u128(1));
+    assert_eq!(s.strips_to_go_on(&other, pages[0]), None);
+}

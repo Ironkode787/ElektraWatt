@@ -125,3 +125,56 @@ fn move_to_strip_asks_which() {
     assert_eq!(form.fields[0].options.last().map(|(v, _)| v.as_str()), Some("new"));
     assert!(matches!(s.dialog(), Some(Dialog::Form(_))));
 }
+
+/// A copy goes on with the strip its page draws, and takes a new one on another page; S changes either before the
+/// click, and the line at the pointer says which.
+#[test]
+fn a_pasted_copy_goes_on_with_its_strip_or_takes_a_new_one() {
+    // (the page pasted on, S pressed, the terminals the paste adds, what the pointer says of them)
+    let cases: [(&str, bool, &[&str], &str); 4] = [
+        (
+            "102",
+            false,
+            &["-X1021:9", "-X1021:10"],
+            "goes on as -X1021:9, 10 · S: new strip",
+        ),
+        (
+            "102",
+            true,
+            &["-X1022:1", "-X1022:2"],
+            "new strip · S: goes on as -X1021:9, 10",
+        ),
+        (
+            "103",
+            false,
+            &["-X1032:1", "-X1032:2"],
+            "new strip · S: goes on as -X1021:9, 10",
+        ),
+        (
+            "103",
+            true,
+            &["-X1021:9", "-X1021:10"],
+            "goes on as -X1021:9, 10 · S: new strip",
+        ),
+    ];
+    for (folio, other, now, said) in cases {
+        let tmp = Tmp::new("paste-on-strip");
+        let mut s = tmp.sample_in(Mode::Headless, true, "102");
+        select(&mut s, &["-X1021:1", "-X1021:2"]);
+        done(&mut s, "edit.copy", json!({}));
+        done(&mut s, "pages.open", json!({ "folio": folio }));
+        let was = on_page(&s);
+        done(&mut s, "edit.paste_clip", json!({}));
+        if other {
+            done(&mut s, "paste.other_strip", json!({}));
+        }
+        let ghost = ew_viewmodel::describe::describe(&s);
+        assert!(ghost.contains(said), "{folio} {other}");
+        done(&mut s, "canvas.activate", json!({}));
+        let after: BTreeSet<String> = on_page(&s).difference(&was).cloned().collect();
+        let now: BTreeSet<String> = now.iter().map(|t| (*t).to_owned()).collect();
+        assert_eq!(after, now, "{folio} {other}");
+        done(&mut s, "edit.undo", json!({}));
+        assert_eq!(on_page(&s), was, "one undo step");
+    }
+}

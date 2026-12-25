@@ -227,6 +227,8 @@ pub enum ToolKey {
     ToggleDirection,
     /// The interruption point's star toggle (part 3).
     ToggleStar,
+    /// S while a block is pasted: its terminals go on with their strip, or take a new one.
+    OtherStrip,
     /// `.` while a wire is drawn: the joint it makes on a wire is a dot instead of the bevel.
     Dot,
     /// Shift+Enter or a double click: finish the gesture.

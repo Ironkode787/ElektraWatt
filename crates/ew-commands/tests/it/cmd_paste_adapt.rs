@@ -68,6 +68,7 @@ fn paste(pasted: &LibCopy<Part>, adapt: &[Id<()>]) -> PasteFragment {
         at: ew_units::Pt2::new(ew_units::Nm(0), ew_units::Nm(0)),
         fragment: serde_json::from_value(fragment).expect("a fragment"),
         adapt: adapt.to_vec(),
+        strips: Vec::new(),
     }
 }
 

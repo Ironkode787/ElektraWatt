@@ -23,6 +23,7 @@ use serde_json::Value;
 use super::device::{allowed_rep_types, step_axis, step_route, steps_nm};
 use super::library::check_copy;
 use super::library_update::{ChangeClass, classify_update};
+use super::terminal::{move_to_strip, strip_order};
 use crate::command::{Command, Outcome};
 use crate::commands::edit::BULK_ABOVE;
 use crate::error::CmdError;
@@ -238,7 +239,8 @@ pub struct Fragment {
 /// the cut left of them goes in the same transaction: the fragment's wires and junctions the project still holds (they
 /// are pasted anew) and a wire drawn on another page than the target that ends at such a device, which a notice per
 /// page counts. A wire on the target page that ends at such a device follows its new pin as a drag's wires do
-/// (`rep.move`, `geometry::follow_end`).
+/// (`rep.move`, `geometry::follow_end`). (9) The copied terminals of a strip of `strips` go on with a strip of the
+/// project, numbered and placed as `terminal.move` brings them there, and no new strip is left; refused as it refuses.
 ///
 /// Cost: `Bulk` above 500 records. Outcome: the first pasted representation; the notices name every cleared
 /// reference and unmatched structure node.
@@ -260,6 +262,58 @@ pub struct PasteFragment {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schemars(with = "Vec<UuidS>")]
     pub adapt: Vec<Id<()>>,
+    /// The strips of the fragment whose copied terminals go on with a strip of the project (doc 08 §6.11); a strip not
+    /// named makes a new one, as each does where this is left out.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub strips: Vec<StripGoesOn>,
+}
+
+/// A strip of a fragment and the strip of the project its copied terminals come to.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct StripGoesOn {
+    /// The strip's ID in the fragment.
+    #[schemars(with = "UuidS")]
+    pub strip: Id<Device>,
+    /// The project's strip.
+    #[schemars(with = "UuidS")]
+    pub to: Id<Device>,
+}
+
+impl PasteFragment {
+    /// The copied terminals of each strip of [`PasteFragment::strips`] come to the strip it goes on with, by the one
+    /// function by which a terminal changes its strip; the copied strip goes. A strip a cut left unplaced came back
+    /// itself (effect 8), so nothing of it changes.
+    fn go_on(&self, tx: &mut TxBuilder<'_>, members: &[(Uuid, Uuid)]) -> Result<(), CmdError> {
+        for (i, s) in self.strips.iter().enumerate() {
+            let bad = |member: &str| {
+                CmdError::invalid_params(
+                    Self::NAME,
+                    format!("/strips/{i}/{member}"),
+                    text!("refusal-terminal-not-strip"),
+                )
+            };
+            let is_strip = |tx: &TxBuilder<'_>, d| {
+                tx.get::<Device>(d).is_some_and(|d: std::sync::Arc<Device>| d.aspects.strip.is_some())
+            };
+            if !is_strip(tx, s.to) {
+                return Err(bad("to"));
+            }
+            let Some((_, copy)) = members.iter().find(|(old, _)| *old == s.strip.as_uuid()) else {
+                if self.fragment.records.iter().any(|r| r["id"] == s.strip.to_string()) {
+                    continue;
+                }
+                return Err(bad("strip"));
+            };
+            let copy: Id<Device> = Id::from_uuid(*copy);
+            if !is_strip(tx, copy) {
+                return Err(bad("strip"));
+            }
+            let terminals: Vec<_> = strip_order(tx, copy).into_iter().map(|(_, t)| t).collect();
+            move_to_strip(tx, Self::NAME, &terminals, s.to, None, &BTreeMap::new())?;
+        }
+        Ok(())
+    }
 }
 
 impl Command for PasteFragment {
@@ -304,6 +358,7 @@ impl Command for PasteFragment {
             bounded: true,
         };
         let out = insertion.run(tx)?;
+        self.go_on(tx, &out.members)?;
         Ok(Outcome {
             primary: out.first_rep,
             counts: None,

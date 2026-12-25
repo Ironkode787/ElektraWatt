@@ -161,12 +161,7 @@ fn levels_now(tx: &TxBuilder<'_>, parts: &[PartUse]) -> u8 {
 pub(crate) fn used_on_strip(tx: &TxBuilder<'_>, strip: Id<Device>) -> Vec<String> {
     (tx.terminals_of_strip(strip).into_iter())
         .filter_map(|t| tx.get::<Device>(t)?.aspects.terminal.clone())
-        .flat_map(|a| {
-            let levels: Vec<String> = (a.levels.iter())
-                .filter_map(|l| l.designation.as_ref().map(|d| d.as_str().to_owned()))
-                .collect();
-            std::iter::once(a.designation.as_str().to_owned()).chain(levels)
-        })
+        .flat_map(|a| a.designations().map(|d| d.as_str().to_owned()).collect::<Vec<_>>())
         .collect()
 }
 

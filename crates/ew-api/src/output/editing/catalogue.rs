@@ -1233,8 +1233,7 @@ fn strips_of(q: &Q, page: Id<Page>) -> Vec<CatalogueStrip> {
         if let Some(t) = &d.aspects.terminal {
             let e = used.entry(t.strip).or_default();
             // A block's levels' own numbers are the strip's too (doc 08 §6.3): the next terminal does not take one.
-            let levels = t.levels.iter().filter_map(|l| l.designation.as_ref());
-            for designation in std::iter::once(t.designation.as_str()).chain(levels.map(|d| d.as_str())) {
+            for designation in t.designations().map(|d| d.as_str()) {
                 if !designation.is_empty()
                     && designation.bytes().all(|b| b.is_ascii_digit())
                     && let Ok(n) = designation.parse::<u64>()

@@ -750,6 +750,15 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
         None,
         |s, _| s.send_proposal_key(),
     )))),
+    keeps_banner(hidden(in_canvas(act(
+        "paste.other_strip",
+        View,
+        Menu::Edit,
+        &["S"],
+        editable_page,
+        None,
+        |s, _| s.act_paste_other_strip(),
+    )))),
     // Placing on a panel page (doc 12 §12.4). Tab, R, X and the arrows keep their bindings:
     // on a panel page the shell maps them to these hidden actions (`Whole::shortcut_action`); Shift+Tab is
     // `layout.previous`'s own canvas binding.

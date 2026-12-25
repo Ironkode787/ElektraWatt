@@ -346,7 +346,7 @@ fn designation_of(tx: &TxBuilder<'_>, t: Id<Device>) -> String {
 }
 
 /// The terminals of `strip` in its order (`seq`, ID).
-fn strip_order(tx: &TxBuilder<'_>, strip: Id<Device>) -> Vec<(u32, Id<Device>)> {
+pub(crate) fn strip_order(tx: &TxBuilder<'_>, strip: Id<Device>) -> Vec<(u32, Id<Device>)> {
     let mut order: Vec<(u32, Id<Device>)> = tx
         .terminals_of_strip(strip)
         .into_iter()
@@ -815,7 +815,10 @@ pub(crate) fn move_to_strip(
         if let Some(d) = given.get(t)
             && let Some((_, holder)) = strip_order(tx, strip)
                 .into_iter()
-                .find(|(_, h)| terminal_names(tx, *h).any(|n| n == d.as_str()))
+                .find(|(_, h)| {
+                    (tx.get::<Device>(*h).and_then(|h| h.aspects.terminal.clone()))
+                        .is_some_and(|h| h.designations().any(|n| n == d))
+                })
         {
             return tx.reject(text!(
                 "refusal-terminal-strip-number-used",
@@ -857,33 +860,14 @@ pub(crate) fn move_to_strip(
     Ok(())
 }
 
-/// The designations of a terminal and of its levels.
-fn terminal_names(tx: &TxBuilder<'_>, terminal: Id<Device>) -> impl Iterator<Item = String> + use<> {
-    let aspect = tx
-        .get::<Device>(terminal)
-        .and_then(|d| d.aspects.terminal.clone());
-    aspect.into_iter().flat_map(|t| {
-        let levels = t.levels.into_iter().filter_map(|l| l.designation);
-        std::iter::once(t.designation)
-            .chain(levels)
-            .map(|d| d.as_str().to_owned())
-            .collect::<Vec<_>>()
-    })
-}
-
 /// The numbers the terminals `coming` (in order) have on a strip whose terminals and levels hold `used`: theirs, where
 /// the strip has none of them; where one of their whole numbers is taken, all of them count on from the strip's highest,
 /// so that a block of three reads 4, 5, 6. A name that is no number (PE) stays where it is free and takes the next
 /// number where it is not. A level's own number follows the same rule. With `all` off (the terminals' numbers are
 /// typed) only a taken one, a level's, gives way.
-fn numbers_there(used: &[String], coming: &mut [Terminal], all: bool) {
+pub fn numbers_there(used: &[String], coming: &mut [Terminal], all: bool) {
     let whole = |d: &str| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit());
-    let names = |t: &Terminal| -> BTreeSet<String> {
-        (std::iter::once(&t.designation))
-            .chain(t.levels.iter().filter_map(|l| l.designation.as_ref()))
-            .map(|d| d.as_str().to_owned())
-            .collect()
-    };
+    let names = |t: &Terminal| -> BTreeSet<String> { t.designations().map(|d| d.as_str().to_owned()).collect() };
     let mut held: BTreeSet<String> = used.iter().cloned().collect();
     let mut met = held.clone();
     let mut taken = false;
@@ -1002,17 +986,18 @@ fn drop_emptied_strip(tx: &mut TxBuilder<'_>, strip: Id<Device>) -> Result<(), C
     };
     let carries = (device.aspects.strip.as_ref()).is_some_and(|s| !s.accessories.is_empty());
     let drawn = (tx.functions_of_device(strip).into_iter()).any(|f| !tx.reps_of_function(f).is_empty());
-    if carries
+    // A strip this same step made (a paste's copy) goes whatever it carries: its accessories are the first strip's.
+    let key = (Kind::Device, strip.cast());
+    let made = tx.inserted().contains(&key);
+    if (!made && (carries || !device.parts.is_empty()))
         || drawn
-        || !device.parts.is_empty()
         || !tx.terminals_of_strip(strip).is_empty()
         || !tx.placements_of_device(strip).is_empty()
         || tx.iter::<Device>().iter().any(|d| d.parent == Some(strip))
     {
         return Ok(());
     }
-    let key = (Kind::Device, strip.cast());
-    if !tx.inserted().contains(&key) {
+    if !made {
         tx.notice(text!("notice-strip-gone", crate::words::device(tx, strip)));
     }
     tx.delete(key)

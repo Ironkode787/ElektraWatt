@@ -694,6 +694,11 @@ pub struct Terminal {
 }
 
 impl Terminal {
+    /// Every name the terminal has on its strip: its designation and its levels' own.
+    pub fn designations(&self) -> impl Iterator<Item = &Ident> {
+        std::iter::once(&self.designation).chain(self.levels.iter().filter_map(|l| l.designation.as_ref()))
+    }
+
     /// The designation of level `level` (doc 08 §6.3): the level's own, else the terminal's, which is also that of a
     /// connection point without a level and of a level the terminal does not list.
     pub fn level_designation(&self, level: Option<u8>) -> &Ident {

@@ -152,6 +152,7 @@ fn a_pasted_wire_to_a_fluid_port_fails_the_fluid_invariant() {
         at: ew_units::Pt2::new(ew_units::Nm(0), ew_units::Nm(0)),
         fragment: serde_json::from_value(fragment).expect("a fragment"),
         adapt: Vec::new(),
+        strips: Vec::new(),
     };
     match e.execute(&cmd) {
         Err(CmdError::Model(ew_model::ModelError::Invariant { id, .. }, _)) => {

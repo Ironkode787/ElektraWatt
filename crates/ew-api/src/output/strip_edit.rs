@@ -24,12 +24,12 @@
 //! `fields.set` when every target gets the same (kind, path, value), else one `fields.set_many` with one entry per
 //! (kind, path, value) in the order of first appearance. Every order is named (NFR-REL-07).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{MainFunction, Q, short_tag};
 use ew_ids::Id;
 use ew_mltext::MlText;
-use ew_schema::{AccessoryKind, AnyId, Device, FnDef, LibDocument, Part, PartKind, TerminalGroup};
+use ew_schema::{AccessoryKind, AnyId, Device, FnDef, LibDocument, Part, PartKind, Terminal, TerminalGroup};
 use serde_json::{Value, json};
 
 use super::fields::{FieldChoice, ParseCx, PartCopyText, PartMiss, find_part, part_order};
@@ -40,6 +40,7 @@ use crate::commands::{
     TerminalDesignation,
 };
 use crate::{AnyCommand, CmdError, DynCommand, Session};
+use ew_commands::commands::numbers_there;
 
 /// The strip-editor columns whose cells compile through [`Session::strip_edit`].
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -50,6 +51,19 @@ pub enum StripCell {
     BridgePart,
     /// An accessory's part; a terminal's variant (its part's own number or a variant's).
     AccessoryPart,
+}
+
+/// The strips a pasted copy's terminals can go on with ([`Session::strips_to_go_on`]).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct GoesOn {
+    /// The strips, each the fragment's and the project's.
+    pub strips: Vec<Uuid>,
+    /// Whether they have a terminal on the page, so that a paste proposes them.
+    pub here: bool,
+    /// What the copied terminals are called there (`-X1021:4`).
+    pub terminals: Vec<String>,
+    /// The same with each strip named once: `-X1021:4, 5, 6`.
+    pub words: String,
 }
 
 /// One strip gesture.
@@ -416,6 +430,65 @@ impl Session {
             format!("{}:{}", short_tag(&q, strip), numbers.join(", "))
         };
         strips.into_iter().map(of).collect::<Vec<_>>().join(", ")
+    }
+
+    /// The strips of `fragment` (`ParsedFragment::params`) that its copied terminals can go on with when it is pasted
+    /// on `page` (doc 08 §6.11): those the project still has, unless the copy holds the strip's segment, which makes a
+    /// new strip, or draws only what a cut took away, which comes back itself. Those with a terminal drawn on `page`
+    /// alone where there are any ([`GoesOn::here`]), else every one; `None` for none.
+    pub fn strips_to_go_on(&self, fragment: &Value, page: Uuid) -> Option<GoesOn> {
+        let q = self.query();
+        if fragment["project"] != q.project().id.to_string() {
+            return None;
+        }
+        let records = fragment["records"].as_array()?;
+        let of_kind = |kind: &'static str| records.iter().filter(move |r| r["$k"] == kind);
+        let drawn_on = |d: Id<Device>| -> Vec<Uuid> {
+            (q.idx().functions_of_device(d))
+                .flat_map(|f| q.idx().reps_of_function(f).collect::<Vec<_>>())
+                .filter_map(|r| Some(q.reps().get(r)?.page.as_uuid()))
+                .collect()
+        };
+        let mut copied: BTreeMap<Id<Device>, Vec<(u32, Id<Device>, Terminal)>> = BTreeMap::new();
+        for r in of_kind("device") {
+            let id = r["id"].as_str().and_then(|i| i.parse::<Id<Device>>().ok());
+            let terminal = serde_json::from_value::<Terminal>(r["terminal"].clone()).ok();
+            if let (Some(id), Some(t)) = (id, terminal) {
+                copied.entry(t.strip).or_default().push((t.seq, id, t));
+            }
+        }
+        copied.retain(|strip, terminals| {
+            q.devices().get(*strip).is_some_and(|d| d.aspects.strip.is_some())
+                && !of_kind("function").any(|f| f["device"] == strip.to_string())
+                && terminals.iter().any(|(_, t, _)| !drawn_on(*t).is_empty())
+        });
+        let is_here = |strip: Id<Device>| {
+            (q.idx().terminals_of_strip(strip)).any(|t| drawn_on(t).contains(&page))
+        };
+        let here = copied.keys().any(|s| is_here(*s));
+        let mut out = GoesOn {
+            strips: Vec::new(),
+            here,
+            terminals: Vec::new(),
+            words: String::new(),
+        };
+        let mut words = Vec::new();
+        for (strip, mut terminals) in copied.into_iter().filter(|(s, _)| !here || is_here(*s)) {
+            let used: Vec<String> = (q.idx().terminals_of_strip(strip))
+                .filter_map(|t| q.devices().get(t)?.aspects.terminal.clone())
+                .flat_map(|t| t.designations().map(|d| d.as_str().to_owned()).collect::<Vec<_>>())
+                .collect();
+            terminals.sort_by_key(|(seq, id, _)| (*seq, *id));
+            let mut coming: Vec<Terminal> = terminals.into_iter().map(|(.., t)| t).collect();
+            numbers_there(&used, &mut coming, true);
+            let tag = short_tag(&q, strip);
+            let numbers: Vec<&str> = coming.iter().map(|t| t.designation.as_str()).collect();
+            words.push(format!("{tag}:{}", numbers.join(", ")));
+            out.terminals.extend(numbers.iter().map(|n| format!("{tag}:{n}")));
+            out.strips.push(strip.as_uuid());
+        }
+        out.words = words.join(", ");
+        (!out.strips.is_empty()).then_some(out)
     }
 
     /// The command of a terminal's tag typed as its strip and its number (`-X1021:4`, doc 08 §6.11): it goes to that

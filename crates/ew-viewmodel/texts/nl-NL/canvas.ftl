@@ -307,6 +307,8 @@ marker-recovered = { $p0 ->
     }
 label-paste-outside = deels buiten het tekengebied
 label-paste-retag = { $p0 } wordt { $p1 }: een kenmerk volgt de pagina waarop zijn apparaat getekend staat
+label-paste-goes-on = gaat door als { $p0 } · { $p1 }: nieuwe strook
+label-paste-new-strip = nieuwe strook · { $p1 }: gaat door als { $p0 }
 label-paste = { $p0 } plakken
 label-paste-and = { $p0 } en { $p1 }
 label-paste-list = { $p0 }, { $p1 }

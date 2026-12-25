@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use ew_api::window::{CopiedFragment, FragmentError, parse_fragment};
+use ew_api::window::{CopiedFragment, FragmentError, ParsedFragment, parse_fragment};
 use ew_dl::EntityRef;
 use ew_units::{Grid, Nm};
 use serde_json::{Map, Value};
@@ -279,6 +279,24 @@ impl Whole {
         self.arm_paste(text, dropped, &[])
     }
 
+    /// The paste tool floating `f`, with the strips its terminals can go on with on the page shown.
+    fn paste_tool(&self, f: ParsedFragment, dropped: usize) -> PasteTool {
+        let page = self.canvas().map(|c| c.page().tables.page);
+        let goes_on = (self.project.as_ref().zip(page))
+            .and_then(|(p, page)| p.session.strips_to_go_on(&f.params, page));
+        let key = crate::command_bar::key_name(self, "paste.other_strip");
+        PasteTool::new(Arc::new(f), dropped).on_strips(goes_on, key)
+    }
+
+    /// `paste.other_strip` (S) while a block is on the pointer: its terminals go on with the strip they were copied
+    /// from, or take a new one.
+    pub(crate) fn act_paste_other_strip(&mut self) -> Outcome {
+        if self.tools.tool.name() != "paste" {
+            return Outcome::refused(key!("reason-paste-only"));
+        }
+        self.send_tool(&crate::tools::CanvasEvent::Key(crate::tools::ToolKey::OtherStrip))
+    }
+
     /// Parses `text` (one `parse_fragment`) and arms the paste tool, with `adapt`. A fragment that
     /// carries another version of a held library copy that `adapt` does not name opens the paste choice card instead
     /// (one `Session::paste_versions`) and is refused with `reason-paste-versions` and the copies in the status bar; the
@@ -308,9 +326,8 @@ impl Whole {
         if !conflicts.is_empty() {
             return self.open_paste_choice(text, dropped, &conflicts);
         }
-        self.activate_tool(Box::new(
-            PasteTool::new(Arc::new(f), dropped).adapting(adapt.to_vec()),
-        ));
+        let tool = self.paste_tool(f, dropped).adapting(adapt.to_vec());
+        self.activate_tool(Box::new(tool));
         // The block hangs on the pointer at once, else in the middle of the view (no ghost showed until the
         // pointer moved, and the click set the block down where the person did not expect it).
         let at = self.canvas().map(|c| {
@@ -534,7 +551,8 @@ impl Whole {
             let y = g.at(g.snap(Nm(anchor.1)).checked_add(2)?)?;
             Some((x.0, y.0))
         });
-        self.activate_tool(Box::new(PasteTool::new(Arc::new(f), copied.dropped_connections)));
+        let tool = self.paste_tool(f, copied.dropped_connections);
+        self.activate_tool(Box::new(tool));
         if let Some(start) = start {
             let out = self
                 .with_tool(|t, cx| {

@@ -16,7 +16,8 @@
 //! `Preview(edit.paste {page, at, fragment})` (the semantic ghost: the derived diff's tags); `Press` or `Activate` →
 //! `Commit`, after which the host returns to Select with the pasted representations selected; `Escape` answers
 //! nothing, so the Escape chain ends the tool (the revision is unchanged). The tool reads no `Session`: the fragment was
-//! parsed once by the action that armed it.
+//! parsed once by the action that armed it, which also gives the strips its terminals can go on with
+//! ([`PasteTool::on_strips`]); `Key(OtherStrip)` (S) → `Transient`: they go on with them or take a new one.
 
 use std::sync::Arc;
 
@@ -26,11 +27,12 @@ use serde_json::json;
 
 use super::{
     Anchor, Button, CanvasEvent, DynCommand, Ghost, Overlay, OverlayItem, PREVIEW_DWELL_MS, PreviewInfo,
-    Tool, ToolCx, ToolOutput, rect_of,
+    Tool, ToolCx, ToolKey, ToolOutput, rect_of,
 };
 use crate::key;
 use crate::strings;
 use ew_api::commands::PasteFragment;
+use ew_api::output::GoesOn;
 
 /// The paste tool.
 pub struct PasteTool {
@@ -52,6 +54,12 @@ pub struct PasteTool {
     last: Overlay,
     /// The held copies of another version the paste uses as the project holds them (`edit.paste`'s `adapt`); empty for a plain paste.
     adapt: Vec<ew_api::output::Uuid>,
+    /// The strips the block's terminals can go on with (doc 08 §6.11); `None` where they always take a new one.
+    goes_on: Option<GoesOn>,
+    /// Whether they go on with them: proposed where the page draws a terminal of theirs, and changed with S.
+    going_on: bool,
+    /// The key that changes it, as the person has it.
+    strip_key: String,
 }
 
 impl PasteTool {
@@ -66,7 +74,19 @@ impl PasteTool {
             put_down: None,
             last: Overlay::default(),
             adapt: Vec::new(),
+            goes_on: None,
+            going_on: false,
+            strip_key: String::new(),
         }
+    }
+
+    /// The tool with the strips the block's terminals can go on with, as the page proposes it.
+    #[must_use]
+    pub fn on_strips(mut self, goes_on: Option<GoesOn>, key: String) -> PasteTool {
+        self.going_on = goes_on.as_ref().is_some_and(|g| g.here);
+        self.goes_on = goes_on;
+        self.strip_key = key;
+        self
     }
 
     /// The tool pasting with `adapt` (Use the project's copy).
@@ -229,8 +249,20 @@ impl PasteTool {
                 self.dropped,
             ));
         }
-        if !self.tags.is_empty() {
-            text.push_str(&format!(": {}", self.tags.join(", ")));
+        let named = |t: &&String| {
+            !(self.goes_on.as_ref()).is_some_and(|g| self.going_on && g.terminals.contains(*t))
+        };
+        let tags: Vec<&str> = self.tags.iter().filter(named).map(String::as_str).collect();
+        if !tags.is_empty() {
+            text.push_str(&format!(": {}", tags.join(", ")));
+        }
+        if let Some(g) = &self.goes_on {
+            let words = if self.going_on {
+                key!("label-paste-goes-on")
+            } else {
+                key!("label-paste-new-strip")
+            };
+            text.push_str(&format!("; {}", strings::format(words, &[&g.words, &self.strip_key])));
         }
         for n in &self.notices {
             text.push_str(&format!("; {n}"));
@@ -238,7 +270,7 @@ impl PasteTool {
         text
     }
 
-    /// `edit.paste {page, at, fragment, adapt?}` at the anchor; `None` before the first move or without a page.
+    /// `edit.paste {page, at, fragment, adapt?, strips?}` at the anchor; `None` before the first move or without a page.
     fn command(&self, cx: &ToolCx<'_>) -> Option<Box<dyn DynCommand>> {
         let (_, at) = self.at?;
         let page = cx.page.tables.page;
@@ -249,6 +281,10 @@ impl PasteTool {
             json!({"page": page.to_string(), "at": [at.0, at.1], "fragment": self.fragment.params});
         if !self.adapt.is_empty() {
             params["adapt"] = json!(self.adapt.iter().map(ToString::to_string).collect::<Vec<_>>());
+        }
+        if let Some(g) = self.goes_on.as_ref().filter(|_| self.going_on) {
+            let on = |s: &ew_api::output::Uuid| json!({"strip": s.to_string(), "to": s.to_string()});
+            params["strips"] = g.strips.iter().map(on).collect();
         }
         Some(Box::new(AnyCommand::named::<PasteFragment>(params)))
     }
@@ -283,6 +319,13 @@ impl Tool for PasteTool {
             }
             CanvasEvent::Activate if self.outside(cx) => ToolOutput::Refused(key!("reason-paste-outside")),
             CanvasEvent::Activate => self.command(cx).map_or(ToolOutput::None, ToolOutput::Commit),
+            CanvasEvent::Key(ToolKey::OtherStrip) if self.goes_on.is_some() => {
+                self.going_on = !self.going_on;
+                self.tags.clear();
+                self.last = self.overlay(cx);
+                ToolOutput::Transient(self.last.clone())
+            }
+            CanvasEvent::Key(ToolKey::OtherStrip) => ToolOutput::Refused(key!("reason-paste-no-strip")),
             _ => ToolOutput::None,
         }
     }
