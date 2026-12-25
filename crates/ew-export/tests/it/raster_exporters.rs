@@ -12,16 +12,16 @@ use ew_dl::ImageFormat::{self, Jpeg, Png};
 
 use crate::pdf::{contains, fonts, image, mm, options, page};
 
-/// The real-exporter raster corpus, in the table order of `SOURCES.md`.
-const CORPUS: &[(&str, ImageFormat)] = &[
-    ("jpeg-progressive-gimp-icc.jpg", Jpeg),
-    ("jpeg-progressive-photoshop.jpg", Jpeg),
-    ("jpeg-illustrator-export.jpg", Jpeg),
-    ("png-rgba-inkscape-export.png", Png),
-    ("png-rgba-translucent.png", Png),
-    ("png-rgba-gama.png", Png),
-    ("png-palette-trns.png", Png),
-    ("png-grey-gama.png", Png),
+/// The real-exporter raster corpus with each picture's size in pixels, in the table order of `SOURCES.md`.
+const CORPUS: &[(&str, ImageFormat, (u32, u32))] = &[
+    ("jpeg-progressive-gimp-icc.jpg", Jpeg, (945, 945)),
+    ("jpeg-progressive-photoshop.jpg", Jpeg, (600, 362)),
+    ("jpeg-illustrator-export.jpg", Jpeg, (2560, 1707)),
+    ("png-rgba-inkscape-export.png", Png, (10, 10)),
+    ("png-rgba-translucent.png", Png, (803, 770)),
+    ("png-rgba-gama.png", Png, (1100, 550)),
+    ("png-palette-trns.png", Png, (1056, 107)),
+    ("png-grey-gama.png", Png, (257, 257)),
 ];
 
 #[test]
@@ -32,7 +32,7 @@ fn every_raster_file_prints_in_a_pdf_a() {
         std::fs::create_dir_all(out_dir).unwrap();
     }
     let mut mismatches = Vec::new();
-    for &(name, format) in CORPUS {
+    for &(name, format, (width, height)) in CORPUS {
         let bytes = std::fs::read(dir.join(name)).unwrap();
         let pages = [page(
             1,
@@ -59,6 +59,12 @@ fn every_raster_file_prints_in_a_pdf_a() {
         let b = &out.bytes;
         if !contains(b, "/Subtype/Image") {
             mismatches.push(format!("{name}: the PDF has no /Subtype/Image"));
+        }
+        // The whole picture is in it, whatever the size on the paper.
+        for size in [format!("/Width {width}"), format!("/Height {height}")] {
+            if !contains(b, &size) {
+                mismatches.push(format!("{name}: the picture in the PDF has not {size}"));
+            }
         }
         // The JPEGs are RGB or grey: each stands in the PDF as it is.
         if format == Jpeg {

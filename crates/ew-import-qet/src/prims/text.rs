@@ -837,10 +837,13 @@ mod tests {
         r.unwrap();
         assert!(entries.is_empty());
         assert_eq!(text_of(&out).style, Some(ident("qet.9")));
-        let (r, out, entries) = run(r#"<text x="0" y="0" text="a" size="-2"/>"#, static_text);
-        r.unwrap();
-        assert_eq!(text_of(&out).style, None);
-        assert_eq!(entries.len(), 1);
+        for size in ["-2", "x"] {
+            let xml = format!(r#"<text x="0" y="0" text="a" size="{size}"/>"#);
+            let (r, out, entries) = run(&xml, static_text);
+            r.unwrap();
+            assert_eq!(text_of(&out).style, None, "{size}");
+            assert_eq!(entries.len(), 1, "{size}");
+        }
     }
 
     #[test]
