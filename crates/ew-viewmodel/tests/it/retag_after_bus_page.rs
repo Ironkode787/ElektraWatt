@@ -5,7 +5,9 @@
 //! that page's, as a device's tag names the page that draws its main function. The tag changes, and the toast
 //! says so with both tags and why.
 
-use crate::common::{Tmp, cursor, done, grid_point, new_project, tables, toast};
+use crate::common::{self, Tmp, cursor, done, grid_point, new_project, tables, toast};
+use ew_viewmodel::navigators::NavKind;
+use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
 
 /// Two corners of a box at grid indices `a` and `b` of the page shown.
@@ -137,4 +139,38 @@ fn a_station_on_a_bus_page_is_offered_when_its_part_is_placed_on_a_schematic_pag
     browse(&mut s);
     assert!(s.dialog().is_none(), "{:?}", s.dialog());
     assert_eq!(s.tool().name(), "black_box");
+}
+
+/// A relay whose contact was drawn first takes the tag of the page its coil is placed on, and the placement says the new
+/// tag. The relay's own row, dropped
+/// on a page, says which row to drag instead of naming a station.
+#[test]
+fn placing_a_coil_says_the_tag_its_relay_takes() {
+    let tmp = Tmp::new("coil-retag");
+    let mut s = tmp.new_project_in(
+        Mode::Headless,
+        &[("101", "multi_line", "multi_line"), ("102", "multi_line", "multi_line")],
+    );
+    let place = |s: &mut ShellModel, folio: &str, params: serde_json::Value| {
+        done(s, "page.goto", json!({ "folio": folio }));
+        done(s, "place.pick", params);
+        let at = common::grid_point(s, (30, 20));
+        common::cursor(s, at);
+        done(s, "canvas.activate_alt", json!({}));
+        done(s, "tool.select", json!({}));
+    };
+    place(&mut s, "101", json!({"part": "EW-GEN-RLY-1", "template": 1}));
+    assert!(!common::toast(&s).contains("is now"), "a new device's tag did not change");
+    done(&mut s, "navigator.show", json!({"kind": "devices"}));
+    let t = s.nav(NavKind::Devices).and_then(|n| n.table()).expect("Devices").clone();
+    let coil = t.nodes.iter().find_map(ew_viewmodel::navigators::undrawn_function);
+    let relay = common::tables(&s).reps[0].device.expect("the relay").to_string();
+    let message = common::failed(&mut s, "bus.put_station", json!({ "station": relay }));
+    assert!(message.starts_with("The row of -101K1 is the whole device"), "{message}");
+    place(&mut s, "102", json!({ "function": coil.expect("the coil").to_string() }));
+    let said = common::toast(&s);
+    assert!(
+        said.contains("-101K1 is now -102K1: a tag follows the page its device is drawn on."),
+        "{said}"
+    );
 }

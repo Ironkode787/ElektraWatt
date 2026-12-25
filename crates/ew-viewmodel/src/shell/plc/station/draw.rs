@@ -12,7 +12,7 @@
 //! Not here: what the view shows is in `shell/plc/station.rs`; the rack's edits in `station/rack.rs`.
 
 use ew_api::AnyCommand;
-use ew_api::commands::{Command as _, DrawStation, PasteFragment, PlaceBlackBox, StationBox};
+use ew_api::commands::{Command as _, DrawStation, PasteFragment, PlaceBlackBox, PlaceSymbol, StationBox};
 use ew_api::output::{Id, Uuid};
 use serde_json::{Map, Value, json};
 
@@ -1256,16 +1256,21 @@ impl Area<State> {
     }
 
     /// The devices that the box placement `command` draws again, each with its tag now: a station's or a card's box
-    /// (`plc.draw_station`), an unplaced black-box function's (`box.black` of `existing_function`) or a new function
+    /// (`plc.draw_station`), an existing function drawn as a box or by a symbol (`existing_function`) or a new function
     /// of a device's (`join_device`), or what a paste brings back. Empty for any other command.
     pub(in crate::shell) fn redrawn_tags(&self, command: &AnyCommand) -> Vec<(Uuid, String)> {
         let Some(session) = self.project_session() else {
             return Vec::new();
         };
+        let placed = match (command.parse::<PlaceBlackBox>(), command.parse::<PlaceSymbol>()) {
+            (Ok(Some(black)), _) => Some(black.target),
+            (_, Ok(Some(symbol))) => Some(symbol.target),
+            _ => None,
+        };
         let devices: Vec<Uuid> = if let Ok(Some(station)) = command.parse::<DrawStation>() {
             station.boxes.iter().map(|b| b.device.as_uuid()).collect()
-        } else if let Ok(Some(black)) = command.parse::<PlaceBlackBox>() {
-            match black.target {
+        } else if let Some(target) = placed {
+            match target {
                 ew_api::commands::PlaceTarget::ExistingFunction { function } => {
                     let q = session.query();
                     q.functions()
@@ -1325,6 +1330,8 @@ impl Area<State> {
             .collect();
         let why = if name == PasteFragment::NAME {
             key!("toast-paste-retagged")
+        } else if name == PlaceSymbol::NAME {
+            key!("toast-place-retagged")
         } else {
             key!("toast-retagged")
         };
@@ -1411,6 +1418,14 @@ impl Area<State> {
         }
         // In words, as a failure: a row dropped on another page says why (the window shows a failure in its banner).
         if kind != Some(ew_api::PageType::BusTopology) {
+            // Every device's row in Devices drops so: one with no bus is drawn by its functions' own rows.
+            if let Some(tag) = (self.join_device_ref(&station).ok())
+                .zip(self.project_session())
+                .filter(|(d, s)| !s.has_bus_interfaces(*d))
+                .and_then(|(d, s)| s.device_tag(d))
+            {
+                return failed(key!("reason-drop-its-function"), &[&tag]);
+            }
             return Outcome::Failed {
                 message: strings::text(key!("reason-put-station-bus-page")).to_owned(),
             };

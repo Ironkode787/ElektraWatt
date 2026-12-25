@@ -148,3 +148,4 @@ change here.
 - behaviour-change: A row dropped on a page takes the keyboard with it, so that R turns what was dropped; the filter it was found with kept the keys.
 - behaviour-change: In Properties a valve's solenoid and a valve terminal's plug that say "not drawn: draw itâ€¦" draw it on a click and on F, and every other row that names a place goes there; only a row naming a device did.
 - behaviour-change: The Interruption point tool stays when another page shows, with its name, so that the other point of a pair is placed there; it ended, and said to choose it again.
+- behaviour-change: Placing a coil whose contact is drawn already says the tag its device takes from the coil's page ("-101K2 is now -102K2"); a device's own row dropped on a page says which row to drag instead of speaking of a station.

@@ -350,6 +350,8 @@ pub enum ResultNote {
         into: bool,
         /// The far autoconnect hits it did not join (`Ghost::Place::far`), the first offered by the toast.
         far: Vec<((i64, i64), String, ew_api::output::Uuid, u16)>,
+        /// The tags it changed, in words: a device's follows the page its main function is drawn on.
+        retagged: Option<String>,
     },
     /// The IP tool's `connection.draw_to_ip` from the pin under the point's CP: its committed name and the pin in
     /// words, which says where it stands.

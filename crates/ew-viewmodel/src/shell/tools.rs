@@ -947,7 +947,8 @@ impl Whole {
                     .collect();
                 self.notify(parts.join(" "), true);
             }
-            _ if done => self.say_retagged(cmd, any.as_ref(), &follows, &retag, &moved_back),
+            // A placement says them in its result line.
+            _ if done && follows.placed.is_none() => self.say_retagged(cmd, any.as_ref(), &follows, &retag, &moved_back),
             _ => {}
         }
         // A refused interruption point keeps its ghost where it was and says why.
@@ -964,7 +965,8 @@ impl Whole {
             self.offer_tip(super::Tip::LineOnCp, Vec::new());
         }
         if done && let (Some(placed), Some(any)) = (follows.placed, &any) {
-            self.note_placement(any, placed, connects, into, far);
+            let retagged = self.retagged_words(cmd.name(), &retag);
+            self.note_placement(any, placed, connects, into, far, retagged);
         }
         if let Some(ip) = follows.ip.clone() {
             self.note_ip(done, ip, any.as_ref());
@@ -1211,6 +1213,7 @@ impl Frame {
         connects: Option<(bool, Vec<(String, String)>)>,
         into: bool,
         far: Vec<((i64, i64), String, ew_api::output::Uuid, u16)>,
+        retagged: Option<String>,
     ) {
         let pos = match (any.parse::<PlaceSymbol>(), any.parse::<PlaceBlackBox>()) {
             (Ok(Some(p)), _) => p.pos,
@@ -1237,6 +1240,7 @@ impl Frame {
             moved: placed.moved,
             into,
             far,
+            retagged,
         });
     }
 }

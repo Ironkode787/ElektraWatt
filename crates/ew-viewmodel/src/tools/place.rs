@@ -1223,6 +1223,8 @@ impl Tool for PlaceTool {
                 moved: self.proposal_note(),
                 autoconnect: true,
             }),
+            // The coil of a contact drawn already gives its device the tag of its own page.
+            retag: true,
             // What a placement made is the selection, replacing it; the tool stays armed.
             select_placed: true,
             ..super::Follows::default()

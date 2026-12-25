@@ -373,7 +373,8 @@ impl Area<State> {
                 moved,
                 into,
                 far,
-            } => self.say_placed(before, now, pos, wires, moved, into, far),
+                retagged,
+            } => self.say_placed(before, now, pos, wires, moved, into, far, retagged),
             // An interruption point dropped on a pin says where it stands, what it connects to and the way
             // to place it free (the key from the keymap).
             ResultNote::IpConnected {
@@ -415,6 +416,7 @@ impl Area<State> {
         moved: Option<String>,
         into: bool,
         far: Vec<((i64, i64), String, Uuid, u16)>,
+        retagged: Option<String>,
     ) {
         // The representation the placement added at its insertion point (the lowest ID if several), else the one
         // it added elsewhere (a valve placed in a terminal's cell stands at the cell's point).
@@ -549,6 +551,7 @@ impl Area<State> {
         };
         // A valve dropped into a valve terminal's box says where it sits now.
         let mut sentences: Vec<String> = std::iter::once(text)
+            .chain(retagged)
             .chain(joints)
             .chain(rep.device.filter(|_| into).and_then(|d| self.seat_words(d)))
             .collect();
