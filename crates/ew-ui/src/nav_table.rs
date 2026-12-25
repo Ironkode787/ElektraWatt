@@ -69,8 +69,9 @@ pub(crate) struct TableUi {
     chooser_active: usize,
     /// The grid's width last frame (a resize re-fills the capped columns).
     pane_width: Option<f32>,
-    /// The columns on show last frame: one shown or hidden shares the room out again, as a resize does.
-    shown: Vec<usize>,
+    /// The headings on show last frame: a column shown or hidden, and another language, share the room out again, as a
+    /// resize does.
+    headings: Vec<String>,
     /// The key of the column the rows were sorted by last frame: a new sort column re-sizes it and the old one, so that
     /// a header keeps its whole word beside its sort icon.
     sorted_by: Option<String>,
@@ -184,9 +185,10 @@ impl TableUi {
         let area = ui.available_rect_before_wrap();
         // A resize of the grid re-sizes the capped columns (the Pages Title, the Libraries Name) to the
         // new room, and a column's range scales with the grid: `size.table_column.max` or the grid's width.
-        let chosen = std::mem::replace(&mut self.shown, shown.clone());
-        let resized = self.pane_width.is_some_and(|w| (w - area.width()).abs() > 0.5)
-            || !(chosen.is_empty() || chosen == shown);
+        let headings: Vec<String> = shown.iter().map(|c| table.columns[*c].label.clone()).collect();
+        let reheaded = !self.headings.is_empty() && self.headings != headings;
+        self.headings = headings;
+        let resized = self.pane_width.is_some_and(|w| (w - area.width()).abs() > 0.5) || reheaded;
         // A table without a filling column shares the room its columns leave among them, so a resize
         // sizes every column again.
         let shares = !shown.iter().any(|c| capped(kind, &table.columns[*c].key));

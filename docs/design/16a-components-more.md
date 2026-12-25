@@ -112,8 +112,8 @@ text column what its texts need, [11](11-air-force.md) §5.7); a table with a fi
 column the room the others leave, and every other table shares that room evenly among its columns, less a scroll bar's
 room. **A text gives way before a value goes out of view:** where the columns do not fit, the filling column, or the
 Actuator table's Function text, shortens, its whole text in the tooltip; no value column is off when a table opens for
-want of room. A resize of the grid, and a column shown or hidden, sizes the columns again (a width dragged by hand
-gives way to it).
+want of room. A resize of the grid, a column shown or hidden, and another language size the columns again (a width
+dragged by hand gives way to it).
 
 | State | Drawing |
 |---|---|
