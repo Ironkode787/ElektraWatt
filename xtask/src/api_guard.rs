@@ -1417,8 +1417,19 @@ mod tests {
     #[test]
     fn what_a_later_release_added_is_guarded_too() {
         type Edit = fn(&Scratch, &mut Value);
+        fn drop_cable(s: &Scratch) {
+            s.remove_file("schemas/0.1/cable.schema.json");
+            let mut idx: Value =
+                serde_json::from_str(&std::fs::read_to_string(s.dir.join("schemas/0.1/index.json")).unwrap())
+                    .unwrap();
+            idx["kinds"]
+                .as_array_mut()
+                .unwrap()
+                .retain(|k| k["kind"] != "cable");
+            s.write_json("schemas/0.1/index.json", &idx);
+        }
         let gone = "- format-removed: device extra: read and left out";
-        let rows: [(&str, &str, &str, Edit, &[&str]); 19] = [
+        let rows: [(&str, &str, &str, Edit, &[&str]); 20] = [
             ("kept", "0.4.0", "", |_, _| {}, &[]),
             (
                 "member-removed",
@@ -1460,6 +1471,15 @@ mod tests {
                 ],
             ),
             (
+                "def-removed",
+                "0.4.0",
+                "",
+                |_, d| {
+                    d["$defs"].as_object_mut().unwrap().remove("Grade");
+                },
+                &["device Grade: removed since v0.2.0"],
+            ),
+            (
                 "value-removed",
                 "0.4.0",
                 "",
@@ -1473,9 +1493,12 @@ mod tests {
                 "0.4.0",
                 "",
                 |s, _| {
-                    s.remove_file("schemas/0.1/cable.schema.json");
+                    drop_cable(s);
                 },
-                &["cable: removed since v0.2.0"],
+                &[
+                    "cable: removed since v0.2.0",
+                    "cable: removed from index.json since v0.2.0",
+                ],
             ),
             (
                 "member-to-union",
@@ -1572,7 +1595,7 @@ mod tests {
                 "0.1.1",
                 "",
                 |s, d| {
-                    s.remove_file("schemas/0.1/cable.schema.json");
+                    drop_cable(s);
                     *d = device_schema(|_| {});
                 },
                 &[],
@@ -1593,6 +1616,14 @@ mod tests {
             });
             s.write_json("schemas/0.1/device.schema.json", &schema);
             s.write_json("schemas/0.1/cable.schema.json", &json!({"type": "object"}));
+            let mut idx: Value =
+                serde_json::from_str(&std::fs::read_to_string(s.dir.join("schemas/0.1/index.json")).unwrap())
+                    .unwrap();
+            idx["kinds"].as_array_mut().unwrap().push(json!({
+                "file": "cables.jsonl", "kind": "cable", "rank": 32, "schema": "cable.schema.json",
+                "status": "implemented", "v": 1
+            }));
+            s.write_json("schemas/0.1/index.json", &idx);
             s.commit("0.2.0");
             s.git(&["tag", "v0.2.0"]);
             s.write("README.md", "later\n");
