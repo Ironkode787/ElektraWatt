@@ -809,8 +809,9 @@ pub fn electrical_place(q: &Q, sensor: Id<Device>) -> Option<String> {
 
 /// The socket of a channel a sensor is plugged into (doc 11 §8.4 rule 16): its module and the pin the module's part gives
 /// the channel ([`crate::channel_pin`]), else the channel's designation: "-201K1-K1:X1"; the module alone where neither
-/// names one. The one name of it on the page, in Properties, in the actuator list and in the cable overview.
-pub fn socket_text(q: &Q, channel: Id<Channel>) -> String {
+/// names one. The one name of it on the page, in Properties, in the actuator list and, beside the sensor `other` at the
+/// line's other end ([`crate::end_tag`]), in the cable overview.
+pub fn socket_text(q: &Q, channel: Id<Channel>, other: Option<Id<Device>>) -> String {
     let Some(c) = q.table::<Channel>().get(channel).cloned() else {
         return String::new();
     };
@@ -820,7 +821,7 @@ pub fn socket_text(q: &Q, channel: Id<Channel>) -> String {
             let texts = q.get::<crate::ChannelTexts>(c.module);
             texts.iter().find(|(id, _)| *id == channel)?.1.designation.clone()
         });
-    let module = short_tag(q, c.module);
+    let module = crate::end_tag(q, c.module, other);
     match pin {
         Some(pin) => format!("{module}:{pin}"),
         None => module,
@@ -887,7 +888,11 @@ pub fn input_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> Ml
     };
     let address = channel_address_text(q, input.channel).unwrap_or_else(|| "?".to_owned());
     let t = match input.way {
-        SensorWay::Plugged => text!("sensor-input-plugged", address, socket_text(q, input.channel)),
+        SensorWay::Plugged => text!(
+            "sensor-input-plugged",
+            address,
+            socket_text(q, input.channel, None)
+        ),
         SensorWay::Wired => match electrical_place(q, sensor) {
             Some(place) => text!("sensor-input-wired", address, place),
             None => return crate::langs(&address, &address),
@@ -906,7 +911,7 @@ pub fn through_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> 
     };
     let t = match input.way {
         SensorWay::Plugged => {
-            let socket = socket_text(q, input.channel);
+            let socket = socket_text(q, input.channel, None);
             let cables = connecting_cables(q, sensor);
             if cables.is_empty() {
                 text!("sensor-through-plugged", socket)

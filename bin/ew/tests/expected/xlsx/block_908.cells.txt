@@ -40,7 +40,7 @@ rev	0
 generation	2
 locale	neutral
 ew	<version>
-column	module	Module	Ident	false
+column	module	Module	Tag	false
 column	part	Part	Ident	false
 column	address	Address	Address	false
 column	channel	Channel	Number	false

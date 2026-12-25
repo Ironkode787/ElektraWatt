@@ -193,7 +193,7 @@ pub use items::{
     effective_marker_text, free_text, group_marker, grouped_connections, live_connections, marker_mode,
     outline_area2, outline_contains, shows_marker, strips_named_on,
 };
-pub use joins::{JoinWiring, cp_label, cp_pin, cp_tag_from, wire_join};
+pub use joins::{JoinWiring, cp_label, cp_label_from, cp_pin, cp_tag_from, wire_join};
 pub use links::{
     BondPathsQ, DeclaredLink, FunctionLinksOf, RailBondsQ, RailLocation, RailTerminalOf, device_location,
     joined_points, own_locations,
@@ -330,8 +330,8 @@ pub use supply::{
 };
 pub use tag::{
     DeviceTag, DisplayedTag, FormatIssue, MainFunction, MainRep, MainRepRows, Tag, TagSource, cable_connects,
-    cable_core_page, format_issue, level_short_tag, main_rep_with, numbering_format, part_levels, rep_level,
-    rule_product, short_tag, tag_against,
+    cable_core_page, end_tag, format_issue, level_short_tag, main_rep_with, numbering_format, part_levels,
+    rep_level, rule_product, short_tag, tag_against,
 };
 pub use terminal_side::{StripSides, asked_side, field_side, strip_sides, told_side};
 // How a value of the domain is printed.

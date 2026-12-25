@@ -234,7 +234,7 @@ fn cut_row(q: &Q, columns: &[ColumnDef], group: CutGroup, r: &CutRow) -> Row {
     }
     let what_for = match &r.what_for {
         CutFor::Carrier(c) => ew_derive::text::carrier_on_page(q, *c).map_or(Cell::Empty, |t| words_cell(&t)),
-        CutFor::Cable(c) => Cell::ident(&short_tag(q, *c)),
+        CutFor::Cable(c) => Cell::Tag(*c),
         CutFor::Wire(number) => Cell::ident(number),
         CutFor::Tube(name) => words_cell(&Text::bare(name.clone())),
         CutFor::Order(order) => return order_row(columns, cells, r, order),

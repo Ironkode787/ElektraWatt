@@ -349,6 +349,30 @@ pub fn tag_against(q: &Q, device: Id<Device>, context: Id<Device>) -> String {
     }
 }
 
+/// The tag of `device` as a list names one end of a cable or a line whose other end is on `other`: the rule of a wire's
+/// ends ([`crate::cp_tag_from`]) for a device or a strip without its pin. Empty for a device without a tag.
+pub fn end_tag(q: &Q, device: Id<Device>, other: Option<Id<Device>>) -> String {
+    match q.get::<DeviceTag>(device).as_ref() {
+        Some(tag) => beside(q, tag, other),
+        None => String::new(),
+    }
+}
+
+/// `tag`, of one end, without the structure it shares with the device `other` at the other end; its location only where
+/// that one has a location of its own. Without a tag at the other end, without structure.
+pub(crate) fn beside(q: &Q, tag: &Tag, other: Option<Id<Device>>) -> String {
+    let Some(far) = other.and_then(|d| q.get::<DeviceTag>(d).as_ref().clone()) else {
+        return tag.short();
+    };
+    let mut against = far.structure;
+    if against.node(Aspect::Location).is_none()
+        && let Some(own) = tag.structure.slots.get(&Aspect::Location)
+    {
+        against.slots.insert(Aspect::Location, own.clone());
+    }
+    tag.displayed(&against)
+}
+
 /// The short tag of the terminal `device` at a connection point of level `level` (doc 08 §6.3): its strip and the
 /// level's designation (`-X1:11`, the second level of the block `-X1:10`); [`short_tag`] for a device that is no
 /// terminal, for a level designated by its terminal's designation and for a tag without one (a frozen tag).

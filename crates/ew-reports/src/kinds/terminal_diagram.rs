@@ -311,7 +311,7 @@ fn served_text(q: &Q, rec: &WireRecord, at: CpRef) -> MlText {
         .unwrap_or_default()
 }
 
-/// What the wire `rec` ending at `at` leads to: the far end, an external point with where it comes from ("ext. L1
+/// What the wire `rec` ending at `at` leads to: the far end, with its location where that is not the terminal's, an external point with where it comes from ("ext. L1
 /// (+Supply / -X0)"), and the cable and core when it is a core.
 fn target_text(q: &Q, rec: &WireRecord, at: CpRef) -> MlText {
     let far = rec
@@ -321,13 +321,14 @@ fn target_text(q: &Q, rec: &WireRecord, at: CpRef) -> MlText {
         .find(|e| e.cp != at)
         .or_else(|| rec.wire.ends.first());
     let mut text = far
-        .map(|e| end_mltext(q, e))
+        .map(|e| end_mltext(q, e, at))
         .unwrap_or_else(|| MlText::neutral(""));
     if let Some(from) = far.and_then(|e| external_of(q, e.cp.function)) {
         text = ew_derive::map_ml(&text, |s| format!("{s} ({from})"));
     }
     if let Some(core) = rec.wire.core.and_then(|c| q.conductors().get(c)) {
-        let via = format!(" via {} {}", short_tag(q, core.cable), core.core.as_str());
+        let cable = ew_derive::end_tag(q, core.cable, device_of(q, at.function));
+        let via = format!(" via {cable} {}", core.core.as_str());
         ew_derive::map_ml(&text, |s| format!("{s}{via}"))
     } else {
         text

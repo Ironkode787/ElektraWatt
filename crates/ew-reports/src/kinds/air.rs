@@ -6,9 +6,7 @@
 //! `air_rows()`'s, rounded once here where it is printed (rule 15): Nl per cycle to three decimals, Nl/min to one, a
 //! force to whole N, a share to whole per cent, a flow need to whole Nl/min.
 
-use ew_derive::{
-    ActuatorAir, AirRows, AirRowsV, NotCounted, Q, Supply, auto_function_text, litres, newtons, short_tag,
-};
+use ew_derive::{ActuatorAir, AirRows, AirRowsV, NotCounted, Q, Supply, auto_function_text, litres, newtons};
 use ew_l10n::{Text, TextArg};
 use ew_schema::{Device, Medium, ReportBlock, ReportKind};
 use ew_units::Dec3;
@@ -168,7 +166,7 @@ impl ReportKindDef for AirConsumption {
     /// at one size. The texts wrap in their cells, the headings do not.
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
-            ColumnDef::new("consumer", CellType::Ident, text!("column-consumer")).weighted(20),
+            ColumnDef::new("consumer", CellType::Tag, text!("column-consumer")).weighted(20),
             ColumnDef::new("function", CellType::Text, text!("column-function-text"))
                 .weighted(22)
                 .offered(),
@@ -428,12 +426,7 @@ fn supply_rows(q: &Q, set: &mut RowSet, air: &AirRowsV, s: &Supply) {
     }
     for u in &s.units {
         let mut cells = vec![Cell::Empty; columns.len()];
-        put(
-            &columns,
-            &mut cells,
-            "consumer",
-            Cell::ident(&short_tag(q, u.device)),
-        );
+        put(&columns, &mut cells, "consumer", Cell::Tag(u.device));
         put(
             &columns,
             &mut cells,
@@ -467,12 +460,7 @@ fn supply_rows(q: &Q, set: &mut RowSet, air: &AirRowsV, s: &Supply) {
 /// and why it is not counted.
 fn actuator_row(q: &Q, columns: &[ColumnDef], a: &ActuatorAir) -> Row {
     let mut cells = vec![Cell::Empty; columns.len()];
-    put(
-        columns,
-        &mut cells,
-        "consumer",
-        Cell::ident(&short_tag(q, a.device)),
-    );
+    put(columns, &mut cells, "consumer", Cell::Tag(a.device));
     put(
         columns,
         &mut cells,

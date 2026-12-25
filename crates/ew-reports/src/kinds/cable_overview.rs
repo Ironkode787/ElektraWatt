@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use ew_derive::{DevicePartLines, Q, WireRecord, short_tag};
 use ew_ids::Id;
 use ew_mltext::{MlText, NaturalKey, natural_key};
-use ew_schema::{Conductor, Csa, Device, Function, LengthSource, ReportBlock, ReportKind};
+use ew_schema::{Channel, Conductor, Csa, Device, Function, LengthSource, ReportBlock, ReportKind};
 
 use super::conn::{Wires, colour_cell, csa_cell, end_mltext, text_cell, text_cell_ml, words_cell};
 use crate::kind::ReportKindDef;
@@ -133,7 +133,7 @@ impl ReportKindDef for CableOverview {
 /// The rows of the sensors plugged into an input, in natural order of their tags: each stands for the cable it is plugged
 /// in with, which has no device of its own.
 fn plugged_rows(q: &Q) -> Vec<Row> {
-    let mut sensors: Vec<(NaturalKey, Id<Device>, String)> = (q.devices().ids())
+    let mut sensors: Vec<(NaturalKey, Id<Device>, Option<Id<Device>>, String)> = (q.devices().ids())
         .filter(|d| ew_derive::mark_function(q, *d).is_some())
         .filter_map(|d| {
             let input = ew_derive::sensor_input(q, d)?;
@@ -141,7 +141,8 @@ fn plugged_rows(q: &Q) -> Vec<Row> {
                 (
                     natural_key(&short_tag(q, d)),
                     d,
-                    ew_derive::socket_text(q, input.channel),
+                    q.table::<Channel>().get(input.channel).map(|c| c.module),
+                    ew_derive::socket_text(q, input.channel, Some(d)),
                 )
             })
         })
@@ -149,7 +150,7 @@ fn plugged_rows(q: &Q) -> Vec<Row> {
     sensors.sort();
     sensors
         .into_iter()
-        .map(|(_, sensor, socket)| {
+        .map(|(_, sensor, module, socket)| {
             let cables = ew_derive::connecting_cables(q, sensor);
             let mut r = Row::data(
                 RowId::entity(sensor),
@@ -163,7 +164,7 @@ fn plugged_rows(q: &Q) -> Vec<Row> {
                     Cell::Empty,
                     Cell::Empty,
                     Cell::Empty,
-                    text_cell(short_tag(q, sensor)),
+                    text_cell(ew_derive::end_tag(q, sensor, module)),
                     text_cell(socket),
                     Cell::Empty,
                 ],
@@ -193,7 +194,8 @@ fn heading(width: usize, key: &str, text: MlText) -> Row {
 /// What a list prints for the part of a cable that comes with a device ([`ew_derive::comes_with`]: "comes with -201B1");
 /// `None` for every other device.
 pub(super) fn comes_with(q: &Q, cable: Id<Device>) -> Option<MlText> {
-    ew_derive::comes_with(q, cable).map(|d| ew_derive::text::comes_with(&ew_derive::short_tag(q, d)))
+    ew_derive::comes_with(q, cable)
+        .map(|d| ew_derive::text::comes_with(&ew_derive::end_tag(q, d, Some(cable))))
 }
 
 fn part_number(q: &Q, cable: Id<Device>) -> String {
@@ -247,17 +249,18 @@ pub fn cable_length_words(text: &str) -> Option<LengthSource> {
     }
 }
 
-/// The text of a set of devices: their short tags in natural order, without repeats.
-fn device_set(q: &Q, devices: impl IntoIterator<Item = Id<Device>>) -> String {
-    let mut tags: Vec<(NaturalKey, String)> = devices
-        .into_iter()
-        .map(|d| short_tag(q, d))
+/// The text of the devices at one end of a cable: their tags in natural order, without repeats.
+fn device_set(names: &EndNames) -> String {
+    let mut tags: Vec<(NaturalKey, &String)> = (names.values())
         .filter(|t| !t.is_empty())
-        .map(|t| (natural_key(&t), t))
+        .map(|t| (natural_key(t), t))
         .collect();
     tags.sort();
     tags.dedup();
-    tags.into_iter().map(|(_, t)| t).collect::<Vec<_>>().join(", ")
+    tags.into_iter()
+        .map(|(_, t)| t.as_str())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// The functions at the two ends of the bus line a cable carries (`ew_derive::cable_bus_line`), end a first.
@@ -265,12 +268,15 @@ fn bus_line_ports(q: &Q, cable: Id<Device>) -> [Option<Id<Function>>; 2] {
     ew_derive::cable_bus_line(q, cable).map_or([None, None], |l| [l.a.function(), l.b.function()])
 }
 
+/// The devices at one end of a cable, each by its tag beside the other end ([`ew_derive::end_tag`]): with its location
+/// where one of the cable's wires leads to another.
+type EndNames = BTreeMap<Id<Device>, String>;
+
 /// The two ends of a cable, From (`a`) and To (`b`), as its cores' wires run (all one way, `ew_derive::WireRecordSet`):
 /// what its overview row prints.
 struct CableEnds {
     /// The devices at each end, a terminal standing for its strip.
-    a: Vec<Id<Device>>,
-    b: Vec<Id<Device>>,
+    names: [EndNames; 2],
     /// What lies at each end that is no device, each once: where an external point comes from, else the end as its core
     /// row names it.
     points: [Vec<MlText>; 2],
@@ -282,18 +288,28 @@ impl CableEnds {
         let ports = bus_line_ports(q, cable);
         let [pa, pb] = ports.map(|f| f.and_then(|f| super::conn::device_of(q, f)));
         let mut out = CableEnds {
-            a: pa.into_iter().collect(),
-            b: pb.into_iter().collect(),
+            names: [EndNames::new(), EndNames::new()],
             // An end of no device (an external point) is named as the core rows name it.
             points: ports.map(|f| {
                 f.filter(|f| super::conn::device_of(q, *f).is_none())
-                    .map(|f| ew_derive::bus_end_label(q, f))
+                    .map(|f| ew_derive::bus_end_label(q, f, None))
                     .filter(|t| !t.is_empty())
                     .map(|t| MlText::neutral(&t))
                     .into_iter()
                     .collect()
             }),
         };
+        let mut name = |ends: [Option<Id<Device>>; 2]| {
+            for (i, device) in ends.into_iter().enumerate() {
+                let Some(device) = device else { continue };
+                let tag = ew_derive::end_tag(q, device, ends[1 - i]);
+                let held = out.names[i].entry(device).or_default();
+                if tag.len() > held.len() {
+                    *held = tag;
+                }
+            }
+        };
+        name([pa, pb]);
         for w in (q.idx().conductors_of_cable(cable)).flat_map(|c| by_core.get(&c).into_iter().flatten()) {
             // A terminal end is its strip: end A of -106W1 is `-X1031, -X1032`, not the single terminals.
             let dev = |i: usize| {
@@ -304,12 +320,11 @@ impl CableEnds {
                         .unwrap_or(d)
                 })
             };
-            out.a.extend(dev(0));
-            out.b.extend(dev(1));
+            name([dev(0), dev(1)]);
             for (i, end) in w.wire.ends.iter().enumerate() {
                 if super::conn::device_of(q, end.cp.function).is_none() {
                     let point = super::conn::external_of(q, end.cp.function)
-                        .map_or_else(|| end_mltext(q, end), |from| MlText::neutral(&from));
+                        .map_or_else(|| end_mltext(q, end, end.cp), |from| MlText::neutral(&from));
                     if !out.points[i].contains(&point) {
                         out.points[i].push(point);
                     }
@@ -362,13 +377,13 @@ fn cable_row(
     by_core: &BTreeMap<Id<Conductor>, Vec<&WireRecord>>,
 ) -> Row {
     // The devices of an end, then what is no device.
-    let end = |devices: &[Id<Device>], points: &[MlText]| {
-        let devices = Some(device_set(q, devices.iter().copied())).filter(|t| !t.is_empty());
+    let end = |i: usize| {
+        let devices = Some(device_set(&ends.names[i])).filter(|t| !t.is_empty());
         text_cell_ml(
             (devices
                 .map(|t| MlText::neutral(&t))
                 .into_iter()
-                .chain(points.iter().cloned()))
+                .chain(ends.points[i].iter().cloned()))
             .collect(),
         )
     };
@@ -385,8 +400,8 @@ fn cable_row(
             cores,
             Cell::Empty,
             csa,
-            end(&ends.a, &ends.points[0]),
-            end(&ends.b, &ends.points[1]),
+            end(0),
+            end(1),
             // Under the heading Length m: the metres as a number.
             match length_cell(q, cable) {
                 Cell::Qty(m, _) => Cell::Qty(m, crate::rowset::QtyUnit::None),
@@ -437,7 +452,7 @@ fn one_core_row(
         [None, None]
     };
     let end = |i: usize| match wire {
-        Some(w) => Cell::Text(end_mltext(q, &w.wire.ends[i])),
+        Some(w) => Cell::Text(end_mltext(q, &w.wire.ends[i], w.wire.ends[1 - i].cp)),
         None => text_cell(bus[i].clone().unwrap_or_default()),
     };
     // A core that no wire and no bus line uses is a spare core of the cable: its From cell says so.

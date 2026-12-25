@@ -344,7 +344,7 @@ fn a_cable_s_cores_run_one_way_in_the_order_of_their_terminals() {
     let is_core = |r: &&Vec<(String, String)>| !get(r, "Core").contains('×');
     // The place in its strip of the terminal an end names, `None` for another end.
     let terminal = |end: &str| {
-        let (_, clamp) = end.split_once(':').filter(|(d, _)| d.starts_with("-X"))?;
+        let (_, clamp) = end.split_once(':').filter(|(d, _)| d.contains("-X"))?;
         clamp.split('/').next()?.parse::<u32>().ok()
     };
     let (mut against, mut by_terminal) = (0, 0);
@@ -363,7 +363,7 @@ fn a_cable_s_cores_run_one_way_in_the_order_of_their_terminals() {
             for end in ["From", "To"] {
                 let (at, of_cable) = (get(core, end), get(head, end));
                 // An external point stands in the overview by where it comes from.
-                let Some((device, _)) = at.split_once(':').filter(|(d, _)| d.starts_with('-')) else {
+                let Some((device, _)) = at.split_once(':').filter(|(d, _)| d.starts_with(['-', '+'])) else {
                     continue;
                 };
                 assert!(
@@ -407,6 +407,28 @@ fn list(s: &Session, kind: &str) -> Vec<Vec<(String, String)>> {
         kind => RowExport::Kind(kind.into()),
     };
     rows(&row_export(&s.query(), &list, None).expect(kind).csv)
+}
+
+/// A device in another location than the strip or the cable's other end prints with its location in the terminal
+/// diagram and the cable list, as in the wire list; one in the strip's own location prints without.
+#[test]
+fn a_device_in_another_location_prints_it_in_the_terminal_diagram_and_the_cable_list() {
+    let s = crate::common::sample();
+    let diagram = list(&s, "terminal_diagram");
+    let sides: Vec<&str> = (diagram.iter().flatten())
+        .filter(|(column, _)| column.starts_with("Side"))
+        .map(|(_, text)| text.as_str())
+        .collect();
+    let at_motor: Vec<&&str> = sides.iter().filter(|t| t.contains("-103M1:")).collect();
+    assert!(!at_motor.is_empty(), "{sides:?}");
+    assert!(at_motor.iter().all(|t| t.starts_with("+FLD-103M1:")), "{at_motor:?}");
+    assert!(sides.iter().all(|t| !t.contains("+CAB")), "{sides:?}");
+    for row in list(&s, "cable_overview_diagrams") {
+        if get(&row, "Cable") == "-103W1" && !get(&row, "To").is_empty() {
+            assert!(get(&row, "From").starts_with("+CAB-X1031"), "{row:?}");
+            assert!(get(&row, "To").starts_with("+FLD-103M1"), "{row:?}");
+        }
+    }
 }
 
 /// A signal nobody named reads by its channel's address in every list, the one the PLC overview prints, and by the name

@@ -576,8 +576,8 @@ fn run_sizes(items: &[Item]) -> BTreeSet<i64> {
 }
 
 /// A cable whose cores run either way (the sample's field cable -104W1: the feed to the switch -104B1 on its brown core,
-/// the switch's return on its black one) names each of its ends once in the cable overview: from -X1041 to -104B1, not
-/// both at each end.
+/// the switch's return on its black one) names each of its ends once in the cable overview: from +CAB-X1041 to
+/// +FLD-104B1, each with its location since the cable leaves the cabinet, not both at each end.
 #[test]
 fn a_cable_whose_cores_run_either_way_names_each_end_once() {
     let s = common::sample();
@@ -589,7 +589,7 @@ fn a_cable_whose_cores_run_either_way_names_each_end_once() {
         .expect("the field cable's row");
     assert_eq!(
         (row[6].as_str(), row[7].as_str()),
-        ("-X1041", "-104B1"),
+        ("+CAB-X1041", "+FLD-104B1"),
         "{row:?}"
     );
 }

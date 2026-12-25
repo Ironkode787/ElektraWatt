@@ -3,7 +3,7 @@
 
 //! `io_list`: the I/O assignment list, one row per channel of each station's modules (FR-PLC-023; doc 10 §5).
 
-use ew_derive::{EffectiveState, FunctionCps, PlcRow, PlcRows, Q, short_tag};
+use ew_derive::{EffectiveState, FunctionCps, PlcRow, PlcRows, Q};
 use ew_ids::Id;
 use ew_schema::{AddrValue, Channel, Device, PlcConfigProject, ReportBlock, ReportKind};
 
@@ -57,11 +57,11 @@ impl ReportKindDef for IoList {
                 text!("column-configuration-project"),
             )
             .weighted(269),
-            ColumnDef::new("cpu", CellType::Ident, text!("column-cpu")).weighted(66),
-            ColumnDef::new("station", CellType::Ident, text!("column-station")).weighted(101),
+            ColumnDef::new("cpu", CellType::Tag, text!("column-cpu")).weighted(66),
+            ColumnDef::new("station", CellType::Tag, text!("column-station")).weighted(101),
             ColumnDef::new("bus_address", CellType::Ident, text!("column-bus-address")).weighted(161),
             ColumnDef::new("slot", CellType::Ident, text!("column-slot")).weighted(61),
-            ColumnDef::new("module", CellType::Ident, text!("column-module")).weighted(106),
+            ColumnDef::new("module", CellType::Tag, text!("column-module")).weighted(106),
             ColumnDef::new("part", CellType::Ident, text!("column-part")).weighted(103),
             ColumnDef::new("channel", CellType::Number, text!("column-channel")).weighted(114),
             ColumnDef::new("designation", CellType::Ident, text!("column-designation")).weighted(159),
@@ -143,11 +143,11 @@ impl Station {
         let cpu = cfg
             .as_ref()
             .and_then(|c| c.cpu)
-            .map_or(Cell::Empty, |d| Cell::ident(&short_tag(q, d)));
+            .map_or(Cell::Empty, |d| Cell::Tag(d));
         Station {
             config_project,
             cpu,
-            station: Cell::ident(&short_tag(q, station)),
+            station: Cell::Tag(station),
             bus_address: bus_address(q, station),
         }
     }
@@ -172,12 +172,7 @@ fn io_row(q: &Q, columns: &[ColumnDef], head: &Station, r: &PlcRow) -> Row {
     if let Some(slot) = ew_derive::slot_text(r.slot) {
         put(columns, &mut cells, "slot", Cell::Ident(slot));
     }
-    put(
-        columns,
-        &mut cells,
-        "module",
-        Cell::ident(&short_tag(q, r.module)),
-    );
+    put(columns, &mut cells, "module", Cell::Tag(r.module));
     let section = ew_derive::module_part(q, r.module);
     if let Some((copy, _)) = &section {
         put(

@@ -802,7 +802,7 @@ pub(crate) fn cables(s: &Source<'_>) -> Vec<Row> {
                 // An end of no device (an external point) by its name, after the devices, as the cable overview has it.
                 let point = |f: Option<Id<ew_schema::Function>>| {
                     f.filter(|f| device_of(q, *f).is_none())
-                        .map(|f| ew_derive::bus_end_label(q, f))
+                        .map(|f| ew_derive::bus_end_label(q, f, None))
                         .filter(|t| !t.is_empty())
                 };
                 (point_a, point_b) = (point(line.a.function()), point(line.b.function()));

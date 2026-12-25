@@ -105,7 +105,7 @@ fn render_with(q: &Q, cell: &Cell, opts: &RenderOptions, paginate: bool) -> Stri
         }
         Cell::Colour(c) => ew_derive::colour_text(c),
         Cell::Date(d) => q.project().settings.formatting.date_format().format(*d),
-        Cell::Range(ds) => compress_range(q, ds),
+        Cell::Range(ds) => compress_range(q, ds, &|d| tag(q, d, opts)),
         Cell::Tbd => match &opts.tbd {
             Some(own) => own.clone(),
             None => words(&text!("cell-tbd"), opts),
@@ -341,14 +341,14 @@ impl Query for TagClassMembers {
 
 /// The compressed tag list of a [`Cell::Range`] (FR-REP-046, doc 09 §3.6).
 ///
-/// Tags print in displayed form without structure. The class of a tag is its device's letter code plus
+/// Each tag prints as `name` says, as the page prints a [`Cell::Tag`]. The class of a tag is its device's letter code plus
 /// its assembly root (a terminal: its strip). Within a class the devices are ordered by the natural order
 /// of the short tag (ties by device ID); a maximal run of the given devices that is consecutive in that
-/// order, with no other device of the class between, prints "first … last" from three devices on
+/// order, with no other device of the class between and none printed with another structure, prints "first … last" from three devices on
 /// ("…" is U+2026 with spaces) and as a ", " list below that. A terminal run drops the strip prefix of its
 /// last element ("-X1031:1 … 20"). Runs of several classes are ordered by the natural order of their first
 /// tag.
-pub fn compress_range(q: &Q, devices: &[Id<Device>]) -> String {
+pub fn compress_range(q: &Q, devices: &[Id<Device>], name: &dyn Fn(Id<Device>) -> String) -> String {
     let given: BTreeSet<Id<Device>> = devices.iter().copied().collect();
     let mut classes: BTreeSet<Class> = BTreeSet::new();
     for d in &given {
@@ -363,6 +363,8 @@ pub fn compress_range(q: &Q, devices: &[Id<Device>]) -> String {
     }
     // Every tagged device of those classes, ordered per class (memoised for the whole project).
     let all = q.get::<TagClassMembers>(());
+    // What the page prints before the short tag: the devices of one run stand in one location.
+    let place = |e: &ClassMember| name(e.1).strip_suffix(e.2.as_str()).map(str::to_owned);
     let mut runs: Vec<(NaturalKey, Id<Device>, String)> = Vec::new();
     for class in &classes {
         let Some(list) = all.get(class) else { continue };
@@ -373,11 +375,12 @@ pub fn compress_range(q: &Q, devices: &[Id<Device>]) -> String {
                 continue;
             }
             let mut j = i;
-            while j + 1 < list.len() && given.contains(&list[j + 1].1) {
+            let first = place(&list[i]);
+            while j + 1 < list.len() && given.contains(&list[j + 1].1) && place(&list[j + 1]) == first {
                 j += 1;
             }
             let text = if j - i + 1 >= 3 {
-                let (first, last) = (&list[i].2, &list[j].2);
+                let (first, last) = (&name(list[i].1), &name(list[j].1));
                 let tail = match (first.split_once(':'), last.split_once(':')) {
                     (Some((a, _)), Some((b, t))) if a == b => t,
                     _ => last.as_str(),
@@ -386,7 +389,7 @@ pub fn compress_range(q: &Q, devices: &[Id<Device>]) -> String {
             } else {
                 list[i..=j]
                     .iter()
-                    .map(|e| e.2.as_str())
+                    .map(|e| name(e.1))
                     .collect::<Vec<_>>()
                     .join(", ")
             };
@@ -456,7 +459,10 @@ mod tests {
     fn a_run_of_three_terminals_compresses_and_a_gap_breaks_it() {
         let m = model();
         let q = Q::new(&m);
-        let t = |ns: &[u128]| compress_range(&q, &ns.iter().map(|n| dev(*n)).collect::<Vec<_>>());
+        let t = |ns: &[u128]| {
+            let devices = ns.iter().map(|n| dev(*n)).collect::<Vec<_>>();
+            compress_range(&q, &devices, &|d| short_tag(&q, d).unwrap_or_default())
+        };
         assert_eq!(t(&[0x11, 0x12, 0x13]), "-X1:1 … 3");
         assert_eq!(t(&[0x13, 0x11, 0x12, 0x14]), "-X1:1 … 4");
         assert_eq!(t(&[0x11, 0x12]), "-X1:1, -X1:2");
@@ -475,10 +481,14 @@ mod tests {
         let mut q = Q::with_recorder(&m, Rc::clone(&rec));
         for _ in 0..5 {
             assert_eq!(
-                compress_range(&q, &[dev(0x11), dev(0x12), dev(0x13)]),
+                compress_range(&q, &[dev(0x11), dev(0x12), dev(0x13)], &|d| short_tag(&q, d)
+                    .unwrap_or_default()),
                 "-X1:1 … 3"
             );
-            assert_eq!(compress_range(&q, &[dev(0x21)]), "-X2:1");
+            assert_eq!(
+                compress_range(&q, &[dev(0x21)], &|d| short_tag(&q, d).unwrap_or_default()),
+                "-X2:1"
+            );
         }
         assert_eq!(q.diagnostics().cached("tag_class_members"), 1);
         let evaluated = rec.evaluated();

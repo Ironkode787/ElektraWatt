@@ -37,11 +37,11 @@ generation	2
 locale	neutral
 ew	<version>
 column	config_project	Configuration project	Ident	false
-column	cpu	CPU	Ident	false
-column	station	Station	Ident	false
+column	cpu	CPU	Tag	false
+column	station	Station	Tag	false
 column	bus_address	Bus address	Ident	false
 column	slot	Slot	Ident	false
-column	module	Module	Ident	false
+column	module	Module	Tag	false
 column	part	Part	Ident	false
 column	channel	Channel	Number	false
 column	designation	Designation	Ident	true

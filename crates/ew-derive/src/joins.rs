@@ -23,7 +23,6 @@
 
 use ew_ids::Id;
 use ew_model::EndpointKey;
-use ew_rds::Aspect;
 use ew_schema::{ConnectionKind, Junction, JunctionStyle, JunctionWiring, Page};
 
 use crate::nets::{CpRef, ends};
@@ -198,8 +197,15 @@ fn daisy_ends(q: &Q, w: &PhysicalWire) -> Vec<CpRef> {
 /// that designation in index order), a terminal `strip:terminal/clamp` (`-X1031:1/b`, the designation that of the CP's
 /// level, `level_short_tag`) with `#n` where the
 /// function's clamps of one level repeat a letter (a third-party FnDef: `-X1:1/a#2`), an interruption
-/// point its name; empty for an unknown function.
+/// point its name; empty for an unknown function. The tag prints without structure: a list names a wire's end by
+/// [`cp_label_from`].
 pub fn cp_label(q: &Q, cp: CpRef) -> String {
+    cp_label_from(q, cp, None)
+}
+
+/// [`cp_label`] as a list names the end of a wire or a cable whose other end is at `other`: its tag as [`cp_tag_from`]
+/// prints it, so that an end in another location carries its location (`+FLD-103M1:U`).
+pub fn cp_label_from(q: &Q, cp: CpRef, other: Option<CpRef>) -> String {
     let Some(f) = q.functions().get(cp.function) else {
         return String::new();
     };
@@ -209,7 +215,7 @@ pub fn cp_label(q: &Q, cp: CpRef) -> String {
             _ => String::new(),
         };
     }
-    let short = cp_tag_from(q, cp, None);
+    let short = cp_tag_from(q, cp, other);
     match cp_pin_parts(q, cp) {
         Some(Pin::Clamp(clamp)) => format!("{short}/{clamp}"),
         Some(Pin::Designation(pin)) if !pin.is_empty() => {
@@ -254,21 +260,7 @@ pub fn cp_tag_from(q: &Q, cp: CpRef, other: Option<CpRef>) -> String {
     let Some(tag) = crate::tag::level_tag(q, device, level) else {
         return String::new();
     };
-    match other
-        .and_then(device_at)
-        .and_then(|d| q.get::<crate::DeviceTag>(d).as_ref().clone())
-    {
-        Some(far) => {
-            let mut against = far.structure;
-            if against.node(Aspect::Location).is_none()
-                && let Some(own) = tag.structure.slots.get(&Aspect::Location)
-            {
-                against.slots.insert(Aspect::Location, own.clone());
-            }
-            tag.displayed(&against)
-        }
-        None => tag.short(),
-    }
+    crate::tag::beside(q, &tag, other.and_then(device_at))
 }
 
 /// The pin part of a CP's label (see [`cp_label`], [`cp_pin`]).

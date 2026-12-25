@@ -9,7 +9,7 @@ use crate::common;
 use ew_derive::{BomMode, BomRow, BomRows, PageOrder, PageRef, Q};
 use ew_mltext::{LangTag, MlText};
 use ew_model::Rev;
-use ew_reports::render::{RenderOptions, TagForm, compress_range, decimal, render};
+use ew_reports::render::{RenderOptions, TagForm, decimal, render};
 use ew_reports::{Cell, MissingReason, QtyUnit};
 use ew_schema::{Date, Unit};
 use ew_units::Dec3;
@@ -42,9 +42,9 @@ fn tag_ranges_compress_runs_and_list_the_rest() {
         ("EW-GEN-CYL-3", "-201M1, -201M2"),
     ] {
         let row = bom_row(&q, part_number);
-        assert_eq!(compress_range(&q, &row.devices), want, "row {part_number}");
+        assert_eq!(render(&q, &Cell::Range(row.devices.clone()), &RenderOptions::default()), want, "row {part_number}");
     }
-    assert_eq!(compress_range(&q, &[]), "");
+    assert_eq!(render(&q, &Cell::Range(vec![]), &RenderOptions::default()), "");
 }
 
 /// The feed-through terminals stand on 101 to 104: a range; the earth terminals on 101 and 103: a list.

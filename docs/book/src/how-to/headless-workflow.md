@@ -130,9 +130,9 @@ Open `out/cables.csv` in a text editor or a spreadsheet. It starts like this:
 row,Cable,Cable type,Core,Colour,mm²,From,To,Length m
 heading,Cable overview,,,,,,,
 data,-101W1,EW-GEN-CBL-17,5 ×,,2.5,+UP / -Q0,-X1011,10
-data,-103W1,EW-GEN-CBL-25,4 ×,,2.5,-X1031,-103M1,5
-data,-104W1,EW-GEN-CBL-6,4 ×,,0.75,-X1041,-104B1,6
-data,-104W2,comes with -201B1,3 ×,,0.25,-X1041,-201B1,2
+data,-103W1,EW-GEN-CBL-25,4 ×,,2.5,+CAB-X1031,+FLD-103M1,5
+data,-104W1,EW-GEN-CBL-6,4 ×,,0.75,+CAB-X1041,+FLD-104B1,6
+data,-104W2,comes with -201B1,3 ×,,0.25,+CAB-X1041,+FLD-201B1,2
 ```
 
 The supply cable `-101W1` comes in from outside the cabinet: its From end is the supply it comes from, `-Q0` at `+UP`; the motor cable `-103W1` runs from

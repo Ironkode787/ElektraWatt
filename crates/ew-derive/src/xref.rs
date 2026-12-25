@@ -746,7 +746,7 @@ impl Query for XrefTextOf {
         {
             return Arc::new(XrefText {
                 links: Vec::new(),
-                text: crate::socket_text(q, input.channel),
+                text: crate::socket_text(q, input.channel, None),
                 before_name: false,
             });
         }

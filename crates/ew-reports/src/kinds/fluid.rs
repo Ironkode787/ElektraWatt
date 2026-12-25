@@ -7,7 +7,7 @@
 
 use ew_derive::{
     ActuatorRow, ActuatorRows, MediumRows, PageRef, Q, SensorCell, TubeEnd, TubePlace, TubeRow, TubeRows,
-    ValveTerminalRows, VtSlot, langs, line_kind_text, medium_text, part_number, port_role_text, short_tag,
+    ValveTerminalRows, VtSlot, langs, line_kind_text, medium_text, part_number, port_role_text,
     tube_spec_text,
 };
 use ew_ids::Id;
@@ -162,7 +162,8 @@ pub fn tube_notes(q: &Q) -> Vec<Text> {
     let named = |joints: Vec<ew_derive::Joint>| {
         let words: Vec<TextArg> = (joints.into_iter())
             .filter_map(|j| {
-                let tag = short_tag(q, ew_derive::port_device(q, j.end)?);
+                let device = ew_derive::port_device(q, j.end)?;
+                let tag = ew_derive::end_tag(q, device, ew_derive::port_device(q, j.port));
                 Some(text!("tube-note-mounted-one", tag, ew_derive::cp_label(q, j.port)).into())
             })
             .collect();
@@ -294,7 +295,7 @@ impl ReportKindDef for ValveTerminalConfig {
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
             ColumnDef::new("module_position", CellType::Number, text!("column-slot")).weighted(5),
-            ColumnDef::new("module", CellType::Ident, text!("column-module")).weighted(10),
+            ColumnDef::new("module", CellType::Tag, text!("column-module")).weighted(10),
             ColumnDef::new("module_part", CellType::Ident, text!("column-module-part")).weighted(10),
             ColumnDef::new("order_code", CellType::Ident, text!("column-order-code")).weighted(10),
             ColumnDef::new("position", CellType::Number, text!("column-position")).weighted(6),
@@ -317,7 +318,7 @@ impl ReportKindDef for ValveTerminalConfig {
             if let Some(p) = r.module_position {
                 put(c, &mut cells, "module_position", Cell::Number(i64::from(p)));
             }
-            put(c, &mut cells, "module", Cell::ident(&short_tag(q, r.module)));
+            put(c, &mut cells, "module", Cell::Tag(r.module));
             put(
                 c,
                 &mut cells,
@@ -344,7 +345,7 @@ impl ReportKindDef for ValveTerminalConfig {
                 put(c, &mut cells, "occupancy", ml_cell(occupancy));
             }
             if let Some(d) = r.device {
-                put(c, &mut cells, "valve", Cell::ident(&short_tag(q, d)));
+                put(c, &mut cells, "valve", Cell::Tag(d));
                 put(c, &mut cells, "valve_part", Cell::ident(&part_number(q, d)));
             }
             put(c, &mut cells, "solenoids", Cell::ident(&r.solenoids.join(", ")));

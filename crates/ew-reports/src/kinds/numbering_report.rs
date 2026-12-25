@@ -4,7 +4,7 @@
 //! `numbering_report`: frozen tags with their rule-derived values and the wires' numbers of their own with the
 //! wires' ends (FR-REP-022, FR-NUM-022, doc 08 §5.5, doc 09 §2.4).
 
-use ew_derive::{Q, WireRecordSet, cp_label, rule_product};
+use ew_derive::{Q, WireRecordSet, cp_label_from, rule_product};
 use ew_ids::Id;
 use ew_l10n::Text;
 use ew_mltext::NaturalKey;
@@ -78,8 +78,8 @@ impl ReportKindDef for NumberingReport {
             };
             let ends = format!(
                 "{} – {}",
-                cp_label(q, r.wire.ends[0].cp),
-                cp_label(q, r.wire.ends[1].cp)
+                cp_label_from(q, r.wire.ends[0].cp, Some(r.wire.ends[1].cp)),
+                cp_label_from(q, r.wire.ends[1].cp, Some(r.wire.ends[0].cp))
             );
             set.rows.push(Row::data(
                 RowId::entity(r.wire.id),

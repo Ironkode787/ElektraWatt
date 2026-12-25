@@ -44,7 +44,7 @@ impl ReportKindDef for PlcOverview {
 
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
-            ColumnDef::new("module", CellType::Ident, text!("column-module")).weighted(9),
+            ColumnDef::new("module", CellType::Tag, text!("column-module")).weighted(9),
             ColumnDef::new("part", CellType::Ident, text!("column-part")).weighted(8),
             ColumnDef::new("address", CellType::Address, text!("column-address")).weighted(8),
             ColumnDef::new("channel", CellType::Number, text!("column-channel")).weighted(7),
@@ -189,7 +189,7 @@ fn ident(text: Option<&str>) -> Cell {
 
 fn plc_row(q: &Q, columns: &[ColumnDef], r: &PlcRow) -> Row {
     let mut cells = vec![Cell::Empty; columns.len()];
-    put(columns, &mut cells, "module", Cell::Ident(short_tag(q, r.module)));
+    put(columns, &mut cells, "module", Cell::Tag(r.module));
     if let Some((part, _)) = ew_derive::module_part(q, r.module) {
         put(
             columns,
@@ -232,7 +232,10 @@ fn plc_row(q: &Q, columns: &[ColumnDef], r: &PlcRow) -> Row {
     );
     // The terminals on the way, each once: the trace names both clamps it passes.
     let mut passed: Vec<String> = (r.passed.iter())
-        .filter_map(|cp| Some(short_tag(q, super::conn::device_of(q, cp.function)?)))
+        .filter_map(|cp| {
+            let terminal = super::conn::device_of(q, cp.function)?;
+            Some(ew_derive::end_tag(q, terminal, Some(r.module)))
+        })
         .collect();
     passed.dedup();
     put(columns, &mut cells, "terminal", Cell::ident(&passed.join(", ")));

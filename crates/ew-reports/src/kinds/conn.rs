@@ -16,7 +16,7 @@ use std::sync::Arc;
 use ew_derive::{
     CpRef, DeviceTag, EndKind, FunctionCps, PageRef, Partition, PhysicalWire, PotentialId, PotentialNameOf,
     PotentialNames, PotentialPartition, PropSource, Q, WireEnd, WireRecord, WireRecordSet, bridge_groups,
-    cp_label, cp_pin, cp_tag_from,
+    cp_label_from, cp_pin, cp_tag_from,
 };
 use ew_ids::Id;
 use ew_l10n::Text;
@@ -214,11 +214,12 @@ pub(super) fn end_cells(q: &Q, end: &WireEnd, other: &WireEnd) -> (Cell, Cell) {
     }
 }
 
-/// A wire end as multi-language text: `-101F1:2`, a repeated pin `-101G1:+#1`, a terminal `-X1031:1/b`
-/// (`ew_derive::cp_label`), or localized `ext. <name>` / `open <name>`.
-pub(super) fn end_mltext(q: &Q, end: &WireEnd) -> MlText {
+/// A wire end as multi-language text, read against the wire's other end at `other` as [`end_cells`] reads it:
+/// `-101F1:2`, in another location `+FLD-103M1:U`, a repeated pin `-101G1:+#1`, a terminal `-X1031:1/b`
+/// (`ew_derive::cp_label_from`), or localized `ext. <name>` / `open <name>`.
+pub(super) fn end_mltext(q: &Q, end: &WireEnd, other: CpRef) -> MlText {
     match end.kind {
-        EndKind::Device => MlText::neutral(&cp_label(q, end.cp)),
+        EndKind::Device => MlText::neutral(&cp_label_from(q, end.cp, Some(other))),
         EndKind::External => {
             crate::words::in_languages(&text!("cell-end-external", ip_name(q, end.cp.function)))
         }
