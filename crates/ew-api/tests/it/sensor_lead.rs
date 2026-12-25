@@ -885,7 +885,7 @@ fn a_lead_from_the_reel_is_proposed_the_cable_of_the_pins_colours_and_the_next_o
     };
     let first = uuids(&wires(&s, b1));
     assert_eq!(s.cable_form(&first).type_text, "EW-GEN-CBL-29");
-    let size = "0.75";
+    let size = "2.5";
     own(&mut s, "OWN-SENS-A", 60, size);
     own(&mut s, "OWN-SENS-B", 61, size);
     assert_eq!(s.cable_form(&first).type_text, "OWN-SENS-A");
@@ -1442,16 +1442,30 @@ fn starter_sensor_cable_prints_its_own_size_and_ferrule_on_lists_and_consumables
         );
     }
     let cons_csv = csv("consumables");
+    let fer_075 = |c: &str| -> u64 {
+        c.lines()
+            .find(|l| l.starts_with("data,EW-GEN-FER-0.75,"))
+            .and_then(|l| l.split(",pc,").next())
+            .and_then(|head| head.rsplit(',').next())
+            .and_then(|n| n.parse().ok())
+            .unwrap_or_else(|| panic!("EW-GEN-FER-0.75 row in:\n{c}"))
+    };
+    let sample_cons = ew_api::output::row_export(
+        &common::sample().query(),
+        &ew_api::output::RowExport::Kind("consumables".to_owned()),
+        None,
+    )
+    .expect("sample consumables")
+    .csv;
     assert!(
         cons_csv
             .lines()
             .any(|l| l.starts_with("data,EW-GEN-FER-0.25,") && l.contains(",6,pc,")),
         "consumables must count 6 of 0.25 ferrule:\n{cons_csv}"
     );
-    assert!(
-        cons_csv
-            .lines()
-            .any(|l| l.starts_with("data,EW-GEN-FER-0.75,") && l.contains(",24,pc,")),
+    assert_eq!(
+        fer_075(&cons_csv),
+        fer_075(&sample_cons),
         "consumables must not add sensor cores to 0.75 ferrule:\n{cons_csv}"
     );
 }
@@ -1463,6 +1477,24 @@ fn starter_sensor_cable_prints_its_own_size_and_ferrule_on_lists_and_consumables
 #[test]
 fn a_cable_without_cross_section_prints_no_rule_size_counts_no_ferrule_and_keeps_hand_size() {
     let mut s = common::sample();
+    let csv = |s: &Session, kind: &str| -> String {
+        ew_api::output::row_export(
+            &s.query(),
+            &ew_api::output::RowExport::Kind(kind.to_owned()),
+            None,
+        )
+        .unwrap_or_else(|e| panic!("{kind}: {e}"))
+        .csv
+    };
+    let fer_075 = |c: &str| -> u64 {
+        c.lines()
+            .find(|l| l.starts_with("data,EW-GEN-FER-0.75,"))
+            .and_then(|l| l.split(",pc,").next())
+            .and_then(|head| head.rsplit(',').next())
+            .and_then(|n| n.parse().ok())
+            .unwrap_or_else(|| panic!("EW-GEN-FER-0.75 row in:\n{c}"))
+    };
+    let before_075 = fer_075(&csv(&s, "consumables"));
     let old_cable = device(&s, "-104W1");
     let ws: Vec<ew_ids::Uuid> = s
         .cable_wires(old_cable.as_uuid())
@@ -1482,16 +1514,6 @@ fn a_cable_without_cross_section_prints_no_rule_size_counts_no_ferrule_and_keeps
     s.execute(&cmd).expect("execute");
     let cable_id = s.cable_of_wire(ws[0]).expect("new cable");
     let cable_tag = tag(&s, Id::from_uuid(cable_id));
-
-    let csv = |s: &Session, kind: &str| -> String {
-        ew_api::output::row_export(
-            &s.query(),
-            &ew_api::output::RowExport::Kind(kind.to_owned()),
-            None,
-        )
-        .unwrap_or_else(|e| panic!("{kind}: {e}"))
-        .csv
-    };
 
     // Page 906: cable overview row says "no cross-section" and empty mm²; cores print no size.
     let cable_csv = csv(&s, "cable_overview_diagrams");
@@ -1530,14 +1552,13 @@ fn a_cable_without_cross_section_prints_no_rule_size_counts_no_ferrule_and_keeps
         );
     }
 
-    // Consumables: the 2 cabinet ends of the replaced cable are no longer counted as 0.75 ferrules (24 -> 22) and
+    // Consumables: the 2 cabinet ends of the replaced cable are no longer counted as 0.75 ferrules and
     // no "no ferrule found" row is created.
     let cons_csv = csv(&s, "consumables");
-    assert!(
-        cons_csv
-            .lines()
-            .any(|l| l.starts_with("data,EW-GEN-FER-0.75,") && l.contains(",22,pc,")),
-        "0.75 ferrules must drop from 24 to 22:\n{cons_csv}"
+    assert_eq!(
+        fer_075(&cons_csv),
+        before_075 - 2,
+        "0.75 ferrules must drop by 2 from {before_075}:\n{cons_csv}"
     );
     assert!(
         !cons_csv.contains("no ferrule found"),

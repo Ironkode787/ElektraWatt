@@ -436,7 +436,7 @@ fn sensor_lead_proposes_starter_sensor_cable_or_last_sensor_cable() {
     assert_eq!(s.submit_form(), Outcome::Done);
 }
 
-/// Added rule 7: a device with pins BN, BK, BU where a person gave one wire 1.5 mm² by hand follows rules 1 to 5,
+/// Added rule 7: a device with pins BN, BK, BU where a person gave one wire 4 mm² by hand follows rules 1 to 5,
 /// so the thinner sensor cable EW-GEN-CBL-29 is not proposed.
 #[test]
 fn sensor_lead_with_hand_size_follows_rules_1_to_5_and_does_not_propose_sensor_cable() {
@@ -444,17 +444,17 @@ fn sensor_lead_with_hand_size_follows_rules_1_to_5_and_does_not_propose_sensor_c
     let mut s = tmp.sample_in(Mode::Gui, true, "104");
     let _b2 = sensor_wires(&mut s, &tmp, "-201B2");
     let b1 = sensor_wires(&mut s, &tmp, "-201B1");
-    set_wire_csa(&mut s, &b1[0], "1.5");
+    set_wire_csa(&mut s, &b1[0], "4");
     select_ids(&mut s, &b1);
     done(&mut s, "cable.from_wires", json!({}));
     let f = form(&s);
     assert_ne!(
         value(&f, "part"),
         "EW-GEN-CBL-29",
-        "thinner sensor cable must not be proposed when a wire was set to 1.5 mm² by hand"
+        "thinner sensor cable must not be proposed when a wire was set to 4 mm² by hand"
     );
-    assert_eq!(value(&f, "part"), "EW-GEN-CBL-11");
-    assert_eq!(value(&f, "type"), "EW-GEN-CBL-11");
+    assert_eq!(value(&f, "part"), "EW-GEN-CBL-18");
+    assert_eq!(value(&f, "type"), "EW-GEN-CBL-18");
 }
 
 /// Row 4: the sample's motor with the wire from `-X1031:SH` to its PE proposes EW-GEN-CBL-25 (4G2.5 shielded) with
