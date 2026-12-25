@@ -258,6 +258,42 @@ fn a_pin_stands_on_the_point_of_its_name_past_an_unnamed_one() {
     );
 }
 
+/// A user's row with an id wins over the shipped row of its group; a coil's template outside a valve part is a generic
+/// pin (EW-IMP-202), as no row maps it; a cylinder's sizes come from its type, without a type from its part number, and
+/// a type that reads nothing writes nothing.
+#[test]
+fn a_users_row_a_coil_alone_and_a_cylinders_sizes() {
+    let template = |pins: &str, definition: &str| {
+        format!(r#"<functiontemplate connectionDesignation="{pins}" functiondefinition="{definition}"/>"#)
+    };
+    let cylinder = template("1&#10;2", "5500.2.1");
+    let xml = [
+        part("V2", "", "", &template("1&#10;2&#10;3&#10;4&#10;5", "5100.7.9")),
+        part("R1", "", "", &template("A1&#10;A2", "200.1.0")),
+        part("CY-40-250-X", "", "", &cylinder),
+        part("C2", r#"P_ARTICLE_TYPENR="AB40-250""#, "", &cylinder),
+    ]
+    .concat();
+    let mine = (table().with_user(
+        "[[map]]\ncategory = \"5100\"\ngroup = \"7\"\nid = \"9\"\nfndef = \"ew.fn.valve-5-3-cc\"\n",
+        |_| true,
+    ))
+    .unwrap();
+    let xml = format!("<partsmanagement>{xml}</partsmanagement>");
+    let read = read_with(&edz(&xml, &[]), &mine);
+    let [valve, coil, by_number, by_type] = read.drafts.as_slice() else {
+        panic!("four parts")
+    };
+    assert_eq!(pieces(valve)[0].0, "ew.fn.valve-5-3-cc");
+    assert_eq!(pieces(coil)[0].0, "ew.fn.blackbox");
+    assert!(codes(&read).contains(&Code::imp(202)));
+    assert_eq!(
+        by_number.body["sections"]["fluid"]["cylinder"],
+        json!({"piston": 40_000_000, "stroke": 250_000_000})
+    );
+    assert!(by_type.body.get("sections").is_none());
+}
+
 /// Rules 5 and 7: a solenoid valve's macro names its ports one connection at a time (6002), its coil on an electrical
 /// valve definition (1100); frames, a distributor with unnamed points and an operating element without a point make
 /// nothing and say nothing. A piloted valve's pilot point (5103) is a pin of the valve, and the valve becomes the

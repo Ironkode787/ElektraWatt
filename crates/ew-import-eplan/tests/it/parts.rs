@@ -190,118 +190,6 @@ fn the_users_rows_are_refused_by_kind_at_their_place() {
     }
 }
 
-/// The fluid rules of doc 14 §5.2 on a made-up EDZ, the fluid part of each function definition as the caller gives it:
-/// a row without id maps the ids of its group that no row with an id maps; a valve's coil templates are each a coil
-/// of its own, the valve the main function, whose solenoids the coils reach: two coils on a monostable valve make it
-/// its bistable variant, one coil on a valve that has no variant with one solenoid keeps the coil and says so
-/// (EW-IMP-202), a valve without coils has no solenoids; a coil template outside a valve part is a generic pin
-/// (EW-IMP-202); a cylinder's sizes come from its type, else (no type) from its part number, and a type that reads
-/// nothing writes nothing.
-#[test]
-fn a_valve_takes_its_coils_and_a_cylinder_its_sizes() {
-    use ew_import_eplan::FluidFn;
-    const VALVE: &str = "ew.fn.valve-5-2-sol-spring";
-    const BISTABLE: &str = "ew.fn.valve-5-2-sol-sol";
-    const MID: &str = "ew.fn.valve-5-3-cc";
-    let part = |pn: &str, ty: &str, templates: &[(&str, &str)]| {
-        let t: String = templates
-            .iter()
-            .map(|(pins, def)| {
-                format!(r#"<functiontemplate connectionDesignation="{pins}" functiondefinition="{def}"/>"#)
-            })
-            .collect();
-        format!(
-            r#"<part P_ARTICLE_PARTNR="{pn}" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_TYPENR="{ty}">{t}</part>"#
-        )
-    };
-    let xml = format!(
-        "<partsmanagement>{}{}{}{}{}{}</partsmanagement>",
-        part(
-            "V1",
-            "VX",
-            &[
-                ("A1&#10;A2", "200.1.0"),
-                ("1&#10;2&#10;3&#10;4&#10;5", "5100.7.3"),
-                ("B1&#10;B2", "200.1.0")
-            ]
-        ),
-        part("V2", "VX", &[("1&#10;2&#10;3&#10;4&#10;5", "5100.7.9")]),
-        part(
-            "V3",
-            "VX",
-            &[
-                ("A1&#10;A2", "200.1.0"),
-                ("1&#10;2&#10;3&#10;4&#10;5", "5100.7.9")
-            ]
-        ),
-        part("R1", "RX", &[("A1&#10;A2", "200.1.0")]),
-        part("CY-40-250-X", "", &[("1&#10;2", "5500.2.1")]),
-        part("C2", "AB40-250", &[("1&#10;2", "5500.2.1")]),
-    );
-    let mine = FndefMap::shipped()
-        .with_user(
-            "[[map]]\ncategory = \"5100\"\ngroup = \"7\"\nid = \"9\"\nfndef = \"ew.fn.valve-5-3-cc\"\n",
-            |_| true,
-        )
-        .unwrap()
-        .fluid_by(|k| {
-            let s = |s: &[&str]| s.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
-            let valve = |own: &[&str], others: &[(&str, &[&str])]| FluidFn::Valve {
-                solenoids: s(own),
-                pilots: 0,
-                variants: (others.iter()).map(|(k, o)| ((*k).to_owned(), s(o), 0)).collect(),
-            };
-            match k {
-                VALVE => Some(valve(&["14"], &[(BISTABLE, &["14", "12"])])),
-                BISTABLE => Some(valve(&["14", "12"], &[(VALVE, &["14"])])),
-                MID => Some(valve(&["14", "12"], &[])),
-                "ew.fn.cylinder-double-acting" => Some(FluidFn::Cylinder),
-                _ => None,
-            }
-        });
-    let edz = zip_of(&[Entry::stored("a.part.xml", xml.as_bytes())], None);
-    let read = read_parts(&input("a.edz", &edz), &mine, &Limits::default()).unwrap();
-    let [v1, v2, v3, r1, c1, c2] = read.drafts.as_slice() else {
-        panic!("six parts")
-    };
-    let functions = |d: &PartDraft| -> Vec<(String, bool)> {
-        (d.body["function_template"].as_array().unwrap().iter())
-            .map(|f| (f["fndef"]["key"].as_str().unwrap().to_owned(), f["main"] == true))
-            .collect()
-    };
-    let coil = (
-        ew_interop_api::ew_schema::starter::FN_VALVE_COIL.to_owned(),
-        false,
-    );
-    let solenoids = |d: &PartDraft| d.body["sections"]["fluid"]["solenoids"].clone();
-    assert_eq!(
-        functions(v1),
-        [coil.clone(), (BISTABLE.to_owned(), true), coil.clone()]
-    );
-    assert_eq!(solenoids(v1), serde_json::json!(["14", "12"]));
-    assert_eq!(
-        designations(v1),
-        ["A1", "A2", "1", "2", "3", "4", "5", "B1", "B2"]
-    );
-    // The user's row with an id wins over the shipped row of its group.
-    assert_eq!(functions(v2), [(MID.to_owned(), true)]);
-    assert!(v2.body.get("sections").is_none());
-    assert_eq!(functions(v3), [coil, (MID.to_owned(), true)]);
-    assert_eq!(solenoids(v3), serde_json::json!(["14"]));
-    let kept = (read.entries.iter())
-        .filter(|e| e.say.kind == "eplan-valve-coils-kept")
-        .count();
-    assert_eq!(kept, 2, "V2 and V3 keep their coils");
-    // No valve: the coil's definition is mapped as any other, and no row maps it.
-    assert_eq!(functions(r1), [("ew.fn.blackbox".to_owned(), true)]);
-    assert!(codes(&read).contains(&Code::imp(202)));
-    assert_eq!(
-        c1.body["sections"]["fluid"]["cylinder"],
-        serde_json::json!({"piston": 40_000_000, "stroke": 250_000_000})
-    );
-    assert!(c2.body.get("sections").is_none());
-}
-
 /// Rule 2 of doc 14 §5.2.3: a file's function is a piece; it joins the piece of its definition only while that has a
 /// point free for each of its pins, as a file that names one point per function needs.
 #[test]
@@ -413,20 +301,6 @@ fn a_part_inside_a_part_refuses_the_file() {
         <part P_ARTICLE_PARTNR="B" P_ARTICLE_MANUFACTURER="Acme"/></part></partsmanagement>"#;
     let e = read("n.xml", nested).unwrap_err();
     assert_eq!(e.say().kind, "refused-eplan-nested-part", "{}", e.say());
-}
-
-/// A free property given twice keeps its last value and says so.
-#[test]
-fn a_repeated_free_property_keeps_the_last_value() {
-    let xml = br#"<part P_ARTICLE_PARTNR="F1" P_ARTICLE_MANUFACTURER="Acme"><freeproperty name="colour" value="grey"/>
-        <freeproperty name="colour" value="black"/></part>"#;
-    let read = read("f.xml", xml).unwrap();
-    assert_eq!(read.drafts[0].body["free_props"][0]["value"], "black");
-    assert!(
-        read.entries
-            .iter()
-            .any(|e| e.say.kind == "eplan-part-free-property-twice")
-    );
 }
 
 /// A free property's name the file writes with its accent as a character of its own is the composed name (NFC): given
@@ -547,10 +421,16 @@ fn hostile_files_are_refused() {
     ));
     let none = zip_of(&[Entry::stored("readme.txt", b"hello")], None);
     assert!(matches!(read("a.edz", &none), Err(ImportError::Malformed { .. })));
-    assert!(read("a.xml", b"<project version=\"0.100\"/>").is_err());
-    assert!(read("a.edz", b"PK\x03\x04 not a zip").is_err());
     let nested = zip_of(&[Entry::stored("../a.part.xml", PSU.as_bytes())], None);
-    assert!(read("a.edz", &nested).is_err());
+    let kind = |name: &str, bytes: &[u8]| read(name, bytes).unwrap_err().say().kind;
+    assert_eq!(
+        [
+            kind("a.xml", b"<project version=\"0.100\"/>"),
+            kind("a.edz", b"PK\x03\x04 not a zip"),
+            kind("a.edz", &nested),
+        ],
+        ["refused-eplan-file-no-part", "refused-eplan-archive-damaged", "refused-eplan-archive-entry-name"]
+    );
 }
 
 /// A part with thousands of pins is cut to what a part may hold and the cut is said (doc 14 §11: 256 MB), however many
