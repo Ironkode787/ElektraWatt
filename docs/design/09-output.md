@@ -513,8 +513,9 @@ an earlier set is replaced only after a question, since its files may hold a per
 (doc 16a §6.12: "Replace the DXF set in <folder>?", the count of the files that go, Cancel the Primary and Replace the
 danger button); a script says `"confirm": true`, and without it the step fails in words. The command line's `ew export
 dxf|png|svg` replaces its own earlier set without a question, as its help says. Its end says "Exported the DXF set,
-one file per page, to <the folder's whole path>: <pages>, <size> KiB." with Open (the folder); a cancel before the
-folder is replaced writes nothing. A PDF's or a table's end names the file and the folder it is in ("Exported set.pdf:
+one file per page, to <the folder's whole path>: <pages>, <size> KiB." with Open (the folder), and a warning of its own
+under it, once an export, names the pages with shapes drawn whole ("What it does not do"): the toast the first six, the
+notifications' list every one; a cancel before the folder is replaced writes nothing. A PDF's or a table's end names the file and the folder it is in ("Exported set.pdf:
 <pages>, <size> KiB, in <folder>.") with Open (the file) and Show in folder. Every export that writes a file a person
 looks at says so in one rule: the package, a list's file, the rework list, the parts table, the drawings for drilling
 (Open the first template), the label files, the PLC exchange file and the `.ewz` offer Open beside Show in folder

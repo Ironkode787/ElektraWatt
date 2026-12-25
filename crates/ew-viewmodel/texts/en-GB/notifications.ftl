@@ -128,6 +128,11 @@ announce-end-point = a connection point
 announce-end-unknown = an end of a newer format
 job-kind-dxf = DXF export
 toast-export-dxf = Exported the DXF set, one file per page, to { $p0 }: { $p1 }, { $p2 } KiB.
+# With it, where pages have such shapes: $p1 their numbers.
+toast-export-dxf-whole = { $p0 ->
+        [one] Page { $p1 } has shapes that a DXF cannot clip or make transparent. They are drawn whole and opaque
+       *[other] Pages { $p1 } have shapes that a DXF cannot clip or make transparent. They are drawn whole and opaque
+    }.
 
 banner-gpu-init = The GPU canvas could not start ({ $p0 }); the canvas draws on the CPU.
 banner-gpu-lost = The GPU canvas stopped ({ $p0 }); the canvas draws on the CPU for the rest of this session.

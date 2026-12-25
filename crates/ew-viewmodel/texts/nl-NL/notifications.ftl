@@ -112,6 +112,10 @@ announce-end-point = een aansluitpunt
 announce-end-unknown = een uiteinde van een nieuwere indeling
 job-kind-dxf = DXF-export
 toast-export-dxf = DXF-set geëxporteerd, één bestand per pagina, naar { $p0 }: { $p1 }, { $p2 } KiB.
+toast-export-dxf-whole = { $p0 ->
+        [one] Pagina { $p1 } heeft vormen die een DXF niet kan afsnijden of doorzichtig maken. Ze zijn heel en dekkend getekend
+       *[other] Pagina's { $p1 } hebben vormen die een DXF niet kan afsnijden of doorzichtig maken. Ze zijn heel en dekkend getekend
+    }.
 
 banner-gpu-init = Het GPU-tekenvlak kon niet starten ({ $p0 }); het tekenvlak tekent op de CPU.
 banner-gpu-lost = Het GPU-tekenvlak is gestopt ({ $p0 }); het tekenvlak tekent de rest van deze sessie op de CPU.

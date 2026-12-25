@@ -778,7 +778,7 @@ pub enum PageFinding {
     /// An image item the export job could not draw: its bytes are not held, or its SVG is refused (the
     /// job adds these after resolving the sheet list, `crate::images::resolve_images`).
     Image(crate::images::ImageIssue),
-    /// Parts of the page that the DXF export draws whole and opaque: a DXF has no clip and no opacity (the job adds it,
+    /// Shapes of the page that the DXF export draws whole and opaque: a DXF has no clip and no opacity (the job adds it,
     /// once a page).
     DrawnWhole,
 }

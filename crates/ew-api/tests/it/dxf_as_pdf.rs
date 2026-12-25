@@ -614,7 +614,7 @@ fn the_holes_of_a_logos_letters_stay_open() {
 /// box and is opaque says nothing, and what is wholly transparent is not drawn.
 #[test]
 fn a_page_whose_logo_a_dxf_cannot_clip_or_fade_says_so_once() {
-    let said = "1 page with parts a DXF cannot clip or make transparent, drawn whole and opaque";
+    let said = "1 page with shapes a DXF cannot clip or make transparent, drawn whole and opaque";
     let rows = [
         // What the logo holds, its body, whether the page says so, how often its shape is drawn (the cover has two logos).
         (

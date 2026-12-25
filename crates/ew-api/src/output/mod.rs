@@ -130,7 +130,7 @@ use ew_derive::{PageEntry, PageOrder, PageOrderV, PageTitle, Q, TableView};
 use ew_dl::{DisplayList, FontKey};
 use ew_export::{PdfError, PdfOptions, PdfPage, SvgError, SvgFace, SvgOptions, par_map};
 use ew_render_cpu::FontBytes;
-use ew_scene::page::PageFinding;
+pub use ew_scene::page::PageFinding;
 use ew_schema::Section;
 use sha2::{Digest, Sha256};
 
@@ -765,8 +765,8 @@ pub fn page_findings_summary(findings: &[PageFindingAt]) -> Option<String> {
             }
             PageFinding::Image(_) => ("image not drawn", "images not drawn"),
             PageFinding::DrawnWhole => (
-                "page with parts a DXF cannot clip or make transparent, drawn whole and opaque",
-                "pages with parts a DXF cannot clip or make transparent, drawn whole and opaque",
+                "page with shapes a DXF cannot clip or make transparent, drawn whole and opaque",
+                "pages with shapes a DXF cannot clip or make transparent, drawn whole and opaque",
             ),
         };
         match kinds.iter_mut().find(|(k, _)| *k == kind) {
@@ -890,7 +890,7 @@ pub struct DxfExport {
     pub files: Vec<ew_export::DxfFile>,
     /// The picture files the pages name, to be written beside them.
     pub pictures: Vec<ew_export::DxfPicture>,
-    /// The findings of the page scenes, the images that cannot be drawn, and the pages with parts drawn whole
+    /// The findings of the page scenes, the images that cannot be drawn, and the pages with shapes drawn whole
     /// ([`PageFinding::DrawnWhole`]).
     pub findings: Vec<PageFindingAt>,
     /// The drawing pages and the section divider pages among them.
