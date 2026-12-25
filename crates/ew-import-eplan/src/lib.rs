@@ -213,6 +213,8 @@ fn text(data: &[u8]) -> Result<std::borrow::Cow<'_, str>, String> {
     }
 }
 
+/// The distance between connection points the file gives no place of their own, in nm.
+pub(crate) const PIN_STEP: i64 = 4_000_000;
 /// The most graphics, and the most connection points, of one imported symbol.
 const SYMBOL_ITEMS: usize = 4096;
 /// The most graphics and connection points of one read, all its symbols together (M25-p2#2), as many as the SLK
@@ -264,7 +266,10 @@ fn parts(
             .unwrap_or("Imported part")
             .to_owned();
         let mut pins = Vec::new();
-        for template in part.descendants().filter(|n| n.has_tag_name("functiontemplate")) {
+        // The first variant gives the pins, as the parts import has it.
+        let variant = part.descendants().find(|n| n.has_tag_name("variant"));
+        for template in (variant.unwrap_or(part).descendants()).filter(|n| n.has_tag_name("functiontemplate"))
+        {
             for designation in template
                 .attribute("connectionDesignation")
                 .unwrap_or("")
@@ -277,7 +282,7 @@ fn parts(
                 budget.item(pins.len())?;
                 pins.push(Pin {
                     designation: designation.into(),
-                    position: [0, (pins.len() as i64 + 1) * 4_000_000],
+                    position: [0, (pins.len() as i64 + 1) * PIN_STEP],
                     direction: Some("left".into()),
                 });
             }
@@ -287,7 +292,7 @@ fn parts(
         }
         budget.symbol()?;
         budget.item(0)?;
-        let height = (pins.len() as i64 + 1) * 4_000_000;
+        let height = (pins.len() as i64 + 1) * PIN_STEP;
         let mut graphics =
             vec![json!({"rect":{"rect":[[4_000_000,0],[24_000_000,height]],"stroke":{"pen":"p026"}}})];
         for pin in &pins {

@@ -165,3 +165,4 @@ change here.
 - behaviour-change: A header that an EPLAN report repeats on each printed page is passed over; it became a device or a strip named as the header.
 - behaviour-change: An instrument list is read by Dutch column names too (Omschrijving, Signaaltype, Bereik, Veldlocatie, Voorkeursstation): its descriptions were left out without a word. A column Signal type goes before one called Type.
 - behaviour-change: An EPLAN report in which a column of the mapping stands twice is refused, naming the column; the first of the two was read.
+- behaviour-change: A symbol imported from an EPLAN macro has a pin for each connection point its function names (A1 and A2), below one another for you to move; it had one pin called "A1;A2". Of a parts file with variants the symbol takes the pins of the first, as the part does.

@@ -303,6 +303,27 @@ fn eplan_draft_needs_terms_review_and_reliable_connections() {
     );
 }
 
+/// The pins of an EPLAN symbol are those its part gets from the same file: a function of a macro names each of its
+/// points, those without a name none, at places of their own; of a part with two variants the first gives them.
+#[test]
+fn an_eplan_symbol_has_the_pins_of_its_part() {
+    let pins = |data: &[u8], file: &str| -> (Vec<String>, usize) {
+        let drafts = symbols::import_eplan(data, file, "example.import").unwrap();
+        assert_eq!(drafts.len(), 1);
+        let d = &drafts[0];
+        let names = (d.function.cps.as_slice().iter())
+            .map(|c| c.designation.to_string())
+            .collect();
+        let places: std::collections::BTreeSet<_> = d.symbol.cps.as_slice().iter().map(|c| (c.pos.x, c.pos.y)).collect();
+        (names, places.len())
+    };
+    let names = |of: &[&str]| -> (Vec<String>, usize) { (of.iter().map(|n| (*n).to_owned()).collect(), of.len()) };
+    let part = br#"<partsmanagement><part P_ARTICLE_PARTNR="Example"><variant P_ARTICLE_VARIANT="1"><functiontemplate connectionDesignation="1&#10;2"/></variant><variant P_ARTICLE_VARIANT="2"><functiontemplate connectionDesignation="1&#10;2&#10;3"/></variant></part></partsmanagement>"#;
+    assert_eq!(pins(part, "parts.xml"), names(&["1", "2"]));
+    let coil = br#"<EplanPxfRoot PxfVersion="1.23"><MacroVariant><O31 A531="0/0" A532="4/0"/><O17 A185="A1;A2"><S40x1201 A762="0/0"/></O17><O17 A185=";14"><S40x1201 A762="20/0"/></O17><O17 A185=";"><S40x1201 A762="40/0"/></O17></MacroVariant></EplanPxfRoot>"#;
+    assert_eq!(pins(coil, "coil.ems"), names(&["A1", "A2", "14"]));
+}
+
 #[test]
 fn duplicate_json_mapping_and_unsafe_geometry_refuse() {
     assert!(SymbolDraft::parse(br#"{"format":"ew.symbol/1","format":"ew.symbol/1"}"#).is_err());
