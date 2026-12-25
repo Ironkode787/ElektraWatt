@@ -70,12 +70,17 @@ fn held(s: &ShellModel, number: &str) -> Value {
 
 /// The part `number` placed on page 201 by one click: the terminal of that box of positions.
 fn place(s: &mut ShellModel, number: &str) -> Uuid {
-    done(s, "page.goto", json!({"folio": "201"}));
+    place_on(s, number, "201")
+}
+
+/// As [`place`], on page `folio`.
+fn place_on(s: &mut ShellModel, number: &str, folio: &str) -> Uuid {
+    done(s, "page.goto", json!({"folio": folio}));
     done(s, "place.pick", json!({"part": number, "template": 0}));
     let at = grid_point(s, (10, 10));
     cursor(s, at);
     done(s, "canvas.activate", json!({}));
-    done(s, "page.goto", json!({"folio": "201"}));
+    done(s, "page.goto", json!({"folio": folio}));
     let drawn = tables(s);
     (drawn.reps.iter())
         .find(|r| r.black_box.as_ref().is_some_and(|b| !b.cells.is_empty()))
@@ -316,6 +321,58 @@ fn the_picker_names_a_valve_terminals_positions_and_inputs_without_arrange() {
             Some("4–24 posities · 0 ingangen (tot 2 modules)".to_owned()),
             false
         )
+    );
+    s.shutdown();
+}
+
+/// A valve of one's own with a symbol of one's own beside the starter's valve of the same function: each is drawn in its
+/// cell with its own part's symbol, whichever symbols the project holds. On a page of another grid than his symbol's
+/// the valve stands on its position undrawn, and the outcome says why.
+#[test]
+fn a_valve_is_drawn_in_its_cell_with_its_own_parts_symbol() {
+    let tmp = Tmp::new("own-valve-symbol");
+    let mut s = project(&tmp);
+    let grid = json!({"num": 4_000_000, "den": 1});
+    let page = json!({"number": 202, "title": "Valves", "kind": "fluid", "grid": grid});
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "page.create", "params": page}),
+    );
+    done(&mut s, "parts.new", json!({"start": "terminal_valve"}));
+    set(&mut s, "manufacturer", "Example");
+    set(&mut s, "part_number", "OWN-VLV");
+    done(&mut s, "parts.draw", json!({"piece": 0, "from": "change"}));
+    let his = s.symbol_editor().expect("its drawing").draft.key.clone();
+    save(&mut s);
+    save(&mut s);
+    done(&mut s, "parts.back", json!({}));
+    let fill = |s: &mut ShellModel, terminal: Uuid, position: u32, number: &str| {
+        let cell =
+            json!({"terminal": terminal.to_string(), "module": terminal.to_string(), "position": position});
+        done(s, "fluid.cell_fill", cell);
+        done(s, "picker.filter", json!({"text": number}));
+        done(s, "picker.choose", json!({}));
+    };
+    let valves = |s: &ShellModel| -> Vec<String> {
+        (tables(s).reps.iter())
+            .map(|r| r.symbol_key.clone())
+            .filter(|k| *k == his || k.starts_with("ew.iso.valve-5-2"))
+            .collect()
+    };
+    let terminal = place_on(&mut s, "EW-GEN-VTM-1", "202");
+    fill(&mut s, terminal, 1, "OWN-VLV");
+    fill(&mut s, terminal, 2, "EW-GEN-VLV-3");
+    let mut drawn = valves(&s);
+    drawn.sort();
+    assert_eq!(drawn, ["ew.iso.valve-5-2-sol-spring", his.as_str()]);
+    let terminal = place_on(&mut s, "EW-GEN-VTM-1", "201");
+    fill(&mut s, terminal, 1, "OWN-VLV");
+    assert_eq!(valves(&s), Vec::<String>::new(), "{}", toast(&s));
+    assert!(
+        toast(&s).contains("its own symbol is drawn on another connection grid"),
+        "{}",
+        toast(&s)
     );
     s.shutdown();
 }

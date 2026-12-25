@@ -57,6 +57,7 @@ notice-valve-manual-address = het met de hand getypte adres { $p0 }
 notice-valve-function-text = de functietekst “{ $p0 }”
 notice-valve-manual-target = het met de hand gekozen doel { $p0 }
 notice-valve-not-in-cell = { $p0 } is niet in zijn cel getekend: het project bevat er geen symbool voor. De ventielen in het ventieleiland tekenen tekent hem
+notice-own-symbol-other-grid = { $p0 } is niet getekend: zijn eigen symbool is op een ander verbindingsraster getekend dan de pagina. Plaats hem op de pagina vanuit Apparaten
 words-valve-empty = leeg
 words-valve-blank = blindplaat
 words-valve-plate-at = een blindplaat op { $p0 }

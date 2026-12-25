@@ -583,8 +583,9 @@ impl Area<State> {
         let Some(session) = self.parts_session() else {
             return Vec::new();
         };
-        // The symbol by its library address where it has one (a starter's key names none: its function finds them).
-        let symbol = address.as_deref().and_then(address_ref);
+        // The symbol by its library address, a starter's by the one its key names.
+        let symbol = (address.as_deref())
+            .and_then(|a| address_ref(a).or_else(|| address_ref(&session.library_symbol_address(a)?)));
         let fndef = match symbol.as_ref().map(|s| session.libraries().resolve(s)) {
             Some(Ok(schema::LibDocument::Symbol(s))) => s.item.fndef,
             _ => editor.draft.symbol.fndef.clone(),

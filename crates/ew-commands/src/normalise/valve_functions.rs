@@ -311,7 +311,7 @@ fn replace_valve(
         };
         let grid = tx.require::<Page>(rep.page)?.grid;
         let symbol = (rep.functions.len() == 1)
-            .then(|| symbol_for(tx, entry, def, &rep.rep_type, grid))
+            .then(|| symbol_for(tx, Some(entry), def, &rep.rep_type, grid))
             .flatten();
         let before = rep_cps(tx, &rep);
         drawn.push((rep, symbol, before));

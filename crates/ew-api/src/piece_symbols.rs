@@ -92,12 +92,15 @@ impl Session {
     }
 
     /// The parts a page draws with symbol `symbol` (Parts drawn with it, doc 07 §5.6): those with a piece that names
-    /// it, and those with a piece of its function that names no symbol of its own, which a page draws with the
-    /// function's symbols.
+    /// it, and those with a piece of its function that names none, which the starter's symbol draws; a function the
+    /// starter library has no symbol for is drawn by whichever there is.
     pub fn parts_drawn_with(&self, symbol: Option<&LibRef>, fndef: &LibRef) -> Vec<DrawnPart> {
+        let def = ew_ids::v5::lib_copy_id(fndef.library.as_uuid(), fndef.item.as_uuid());
+        let unnamed = symbol.is_some_and(|s| s.library.as_uuid() == ew_schema::starter::LIBRARY)
+            || crate::output::starter_symbol_name(def, "en").is_none();
         self.parts_drawing(&|t| match &t.symbol {
             Some(s) => symbol.is_some_and(|x| same(s, x)),
-            None => same(&t.fndef, fndef),
+            None => unnamed && same(&t.fndef, fndef),
         })
     }
 

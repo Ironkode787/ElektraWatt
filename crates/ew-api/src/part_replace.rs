@@ -717,42 +717,19 @@ impl Session {
         })
     }
 
-    /// The symbol part `p` is drawn with, by its name ([`crate::part_pieces::symbol_words`]): its main entry's own
-    /// symbol (the project's copy, else the library's), else the project's first symbol by key that draws a piece of the
-    /// entry's function ([`RepType::PIECE`](ew_schema::RepType::PIECE)), else the starter's; a part none of whose symbols has a name, by its function in
-    /// words ([`Session::drawn_as`]).
+    /// The symbol part `p` is drawn with, by its name ([`crate::part_pieces::symbol_words`]): the one that draws its main
+    /// entry on no page in particular ([`ew_derive::placed_symbol`]); where that has no name (the format leaves it
+    /// optional) or there is none, the part by its function in words ([`Session::drawn_as`]).
     fn drawn_with(&self, q: &ew_derive::Q, p: &ew_schema::Part) -> Option<crate::Text> {
         let entry = (p.function_template.iter())
             .find(|t| t.main)
             .or(p.function_template.first())?;
         let def: Id<ew_schema::FnDef> =
             ew_ids::v5::lib_copy_id(entry.fndef.library.as_uuid(), entry.fndef.item.as_uuid());
-        let own = entry.symbol.as_ref().and_then(|r| {
-            let copy: Id<ew_schema::SymbolDef> =
-                ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
-            q.symbols()
-                .get(copy)
-                .map(|c| c.item.name.clone())
-                .or_else(|| match self.libraries().resolve(r) {
-                    Ok(ew_schema::LibDocument::Symbol(c)) => Some(c.item.name),
-                    _ => None,
-                })
-        });
-        let held = |rep: &ew_schema::RepType| {
-            (q.symbols().iter())
-                .filter(|(_, s)| {
-                    s.item.rep_type == *rep
-                        && ew_ids::v5::lib_copy_id::<ew_schema::FnDef>(
-                            s.item.fndef.library.as_uuid(),
-                            s.item.fndef.item.as_uuid(),
-                        ) == def
-                })
-                .min_by(|(a, x), (b, y)| (&x.item.meta.key, a).cmp(&(&y.item.meta.key, b)))
-                .map(|(_, s)| s.item.name.clone())
-        };
-        // A part whose symbol has no name (the format leaves it optional), or whose function of one's own no held
-        // symbol draws yet, is named by its function in words.
-        own.or_else(|| ew_schema::RepType::PIECE.iter().find_map(held))
+        let symbols = self.symbols_at_hand(q);
+        let kinds = Some(&ew_schema::RepType::PIECE[..]);
+        ew_derive::placed_symbol(Some(entry), def, kinds, None, symbols.iter().map(AsRef::as_ref))
+            .map(|s| s.item.name.clone())
             .or_else(|| crate::output::starter_function_name(def))
             .filter(|n| !n.is_empty())
             .map(|n| crate::part_pieces::symbol_words(&n))

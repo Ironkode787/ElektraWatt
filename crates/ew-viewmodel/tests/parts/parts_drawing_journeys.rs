@@ -747,6 +747,49 @@ fn a_part_drawn_with_a_symbol_of_his_own_is_placed_on_a_page_of_another_grid() {
         "{:?}",
         on_page(&s).0
     );
+    // His part takes the place of another whose main piece is another function, his symbol of it drawn on 4 mm: a
+    // command makes no copy on the page's grid, so the device keeps its drawing and the outcome says so.
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    for (field, value) in [("manufacturer", "Example"), ("part_number", "MY-NC-1")] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.row", json!({"table": "pieces"}));
+    for (field, value) in [
+        ("pieces[0].what", "ew.fn.contact-nc"),
+        ("pieces[0].pins", "A1, A2"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.draw", json!({"piece": 0, "from": "change"}));
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    crate::common::select_ids(&mut s, &[reps[0].id.to_string()]);
+    crate::common::give_part(&mut s, "MY-NC-1");
+    assert!(
+        on_page(&s).0.iter().all(|r| r.symbol_key == his),
+        "the drawing stays"
+    );
+    // A colleague without his library places his part on a page of that grid: with his symbol too.
+    done(&mut s, "file.save", json!({}));
+    s.shutdown();
+    let theirs = LibraryTiers::under(
+        &tmp.0.join("their-data"),
+        &tmp.0.join("their-cache"),
+        Vec::new(),
+        Vec::new(),
+    );
+    let mut s = ShellModel::new(Mode::Headless, tmp.config().with_libraries(Some(theirs)));
+    done(&mut s, "file.open", json!({"dir": tmp.0.join("p.ew")}));
+    done(&mut s, "page.goto", json!({"folio": "102"}));
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", json!({"part": "MY-CON-7"}));
+    click(&mut s, (60, 20));
+    let placed = on_page(&s).0;
+    assert!(
+        placed.len() == 3 && placed.iter().all(|r| r.symbol_key == his),
+        "{placed:?}"
+    );
 }
 
 /// A terminal symbol he drew himself on 4 mm goes on a strip of a page of the 2.65 mm grid: on one chosen in the strip

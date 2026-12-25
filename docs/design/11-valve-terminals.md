@@ -106,9 +106,11 @@ its cell and the terminal's supply in the supply end: a terminal without a suppl
 own (an auxiliary function on the supply FnDef, `ew_derive::is_supply_def`, drawn with the symbol's `ports`
 arrangement, so the tag is printed once), whose ports 1, 3 and 5 feed the galleries (`galleries`, `terminal_supply`)
 and take a tube; EW-FL-010 then points at a port that exists. `valve.add` seats as the other position commands do;
-emptying a position deletes the valve with its symbols. A symbol is drawn only when the project embeds one for the
-page's grid (`cell_symbol`): the window sends the starter symbols with every command that fills a position or draws the
-box (`Session::cell_copies`). A valve drawn on another page stays there; its cell prints its tag and the place of its
+emptying a position deletes the valve with its symbols. The symbol in a cell is the one that draws the valve's part
+([07](07-concepts.md) §2.5), so a valve of a person's own has his symbol and never lends it to another part. It is drawn
+only when the project embeds it for the page's grid (`cell_symbol`): the window sends it with every command that fills a
+position or draws the box (`Session::cell_copies`). A valve whose own symbol stands on another grid is not drawn in its
+cell, a notice says so, and it is placed the ordinary way. A valve drawn on another page stays there; its cell prints its tag and the place of its
 symbol (`(202-B3)`), a jump to it. A project made before: `valve_terminal.draw_valves {terminal, copies?}` (Draw its
 valves in the terminal: the terminal's menu, its station view's To do, and the quick fix of EW-CORE-047 for a valve of
 a terminal drawn as its positions) draws what is missing and moves valves an earlier build seated lower;

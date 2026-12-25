@@ -30,14 +30,13 @@
 //! - **An added part that leaves** the device (its number gone from `parts`, by `fields.set`, `part.assign`
 //!   `replace_all` or Remove part) takes its functions along where none is drawn or wired; one that is, refuses the step
 //!   in words. Its placements go with it, each with a notice. Each representation of the
-//!   function takes the entry's own symbol where it names one the project holds, else the held symbol that draws the
-//!   FnDef with the representation's type on its page's grid (the first by key, then by ID), variant 0, no pin map,
+//!   function takes the symbol that draws the entry (`ew_derive::placed_symbol`), variant 0, no pin map,
 //!   and the text overrides of the slots the new symbol still has; the wires at a CP the new drawing moves follow it
 //!   (`follow_moved_cps`).
 //! - **Kept, with a notice** that says why the device is still drawn as before: a replaced part's function with
 //!   something attached at a pin whose designation the new part lacks (the part dialog offers such a part as one that
-//!   cannot stand there, doc 07 §4.3); a function with a representation no held symbol can draw, or one that draws
-//!   several functions.
+//!   cannot stand there, doc 07 §4.3); a function with a representation no held symbol can draw on its page's grid
+//!   (the entry's own symbol stands on another), or one that draws several functions.
 //! - **Refused**: a changed copy whose new drawing lacks a pin with something attached, in the words of
 //!   `library.update` (an update is one step over every device that uses the copy; `library.update` and
 //!   `part.edit_copy` refuse it already, by [`lacking`], before anything moves); a replacement by a part that follows
@@ -1198,7 +1197,7 @@ fn follow(
         };
         let page = tx.require::<Page>(rep.page)?;
         let symbol = (rep.functions.len() == 1)
-            .then(|| symbol_for(tx, entry, def, &rep.rep_type, page.grid))
+            .then(|| symbol_for(tx, Some(entry), def, &rep.rep_type, page.grid))
             .flatten();
         let Some(symbol) = symbol else {
             tx.notice(text!(
@@ -1299,44 +1298,42 @@ pub(crate) fn redraw(
     Ok(())
 }
 
-/// The symbol a representation of type `rep_type` on a page of grid `grid` of a function following `entry` (FnDef
-/// `def`) is drawn with: the entry's own symbol where the project holds it, else the held symbol of `def` with that
-/// type on that grid, the first by key, then by ID; `None` where there is none. Normaliser N-FL-6 draws a sensor's mark
-/// with it too.
+/// The symbol a command draws a function of FnDef `def`, following `entry` (`None`: none), with as `rep_type` on a page
+/// of grid `grid`: of the project's symbols the one that draws the piece (`ew_derive::placed_symbol`); `None` where there
+/// is none, and where the piece's own symbol stands on another grid, as a command makes no copy on the page's.
 pub(crate) fn symbol_for(
     tx: &TxBuilder<'_>,
-    entry: &TemplateFn,
+    entry: Option<&TemplateFn>,
     def: Id<FnDef>,
     rep_type: &RepType,
     grid: Grid,
 ) -> Option<Id<SymbolDef>> {
-    if let Some(r) = &entry.symbol {
-        let own: Id<SymbolDef> = ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
-        if tx.exists::<LibCopy<SymbolDef>>(own) {
-            return Some(own);
-        }
-    }
     let held: Vec<Arc<LibCopy<SymbolDef>>> = tx.iter::<LibCopy<SymbolDef>>();
-    drawing_symbol(held.iter().map(AsRef::as_ref), def, rep_type, grid).map(|s| s.id)
+    let kinds = std::slice::from_ref(rep_type);
+    ew_derive::placed_symbol(
+        entry,
+        def,
+        Some(kinds),
+        Some(grid),
+        held.iter().map(AsRef::as_ref),
+    )
+    .filter(|s| s.item.grid == grid)
+    .map(|s| s.id)
 }
 
-/// The symbol among `symbols` that draws FnDef `def` as a representation of type `rep_type` on a page of grid `grid`:
-/// the first by key, then by ID; `None` where none does. The one rule: the normaliser chooses among the project's
-/// symbols with it, and `ew-api` among the libraries' where the project holds none, so that a part's command carries
-/// the symbol the normaliser then draws with.
-pub fn drawing_symbol<'a>(
-    symbols: impl IntoIterator<Item = &'a LibCopy<SymbolDef>>,
-    def: Id<FnDef>,
-    rep_type: &RepType,
+/// Says that `device` is not drawn on a page of grid `grid` because its piece's own symbol stands on another, where that
+/// is so: [`symbol_for`] gave none.
+pub(crate) fn says_other_grid(
+    tx: &mut TxBuilder<'_>,
+    device: Id<Device>,
+    entry: Option<&TemplateFn>,
     grid: Grid,
-) -> Option<&'a LibCopy<SymbolDef>> {
-    let key = |s: &LibCopy<SymbolDef>| s.item.meta.key.as_ref().map(|k| k.as_str().to_owned());
-    symbols
-        .into_iter()
-        .filter(|s| {
-            let draws: Id<FnDef> =
-                ew_ids::v5::lib_copy_id(s.item.fndef.library.as_uuid(), s.item.fndef.item.as_uuid());
-            draws == def && s.item.rep_type == *rep_type && s.item.grid == grid
-        })
-        .min_by(|a, b| key(a).cmp(&key(b)).then_with(|| a.id.cmp(&b.id)))
+) -> bool {
+    let own = (entry.and_then(ew_derive::piece_symbol_copy))
+        .and_then(|c| tx.get::<LibCopy<SymbolDef>>(Id::from_uuid(c)));
+    let other = own.is_some_and(|s| s.item.grid != grid);
+    if other {
+        tx.notice_naming(device, |tag| text!("notice-own-symbol-other-grid", tag));
+    }
+    other
 }

@@ -7,8 +7,9 @@
 //! - **A new mount.** For a `senses` link new in the transaction whose sensor's mark (the representation of its main
 //!   function) is drawn on no page, or on other pages only than its actuator's main representation, it makes the mark
 //!   there, or moves its first one there, at the derived place ([`ew_derive::sensor_mark_place`]). A new mark is drawn
-//!   with the symbol of the sensor's part's main entry, else the project's symbol of the mark FnDef for a fluid page on
-//!   the page's grid, in its arrangement `mark`; without either the mark stays undrawn.
+//!   with the symbol that draws the sensor's part's main entry on the page's grid (`ew_derive::placed_symbol`), in its
+//!   arrangement `mark`; without one the mark stays undrawn, and where its own stands on another grid a notice says
+//!   so.
 //! - **A moved actuator.** For an actuator whose main representation the transaction changed, the marks of its
 //!   sensors on the page it stood on that the transaction did not change go by the same distance when the
 //!   representation was only moved on its page, else to their derived place on its page (turned, mirrored, exchanged,
@@ -24,11 +25,12 @@ use ew_ids::Id;
 use ew_model::AnyRow;
 use ew_schema::{
     DeviceLink, DeviceLinkKind, Extra, Function, Kind, LibCopy, Part, RepType, Representation, SymbolDef,
+    TemplateFn,
 };
 use ew_units::{Nm, Pt2};
 
 use crate::error::CmdError;
-use crate::normalise::Normaliser;
+use crate::normalise::{Normaliser, part_functions};
 use crate::tx::TxBuilder;
 
 /// Normaliser N-FL-6.
@@ -45,30 +47,11 @@ enum Step {
     Shift(Id<Representation>, Pt2),
 }
 
-/// The symbol a new mark of `sensor` (its mark function `mark`) is drawn with on a page of `grid`: its part's main
-/// entry's own symbol, else the project's symbol of the mark FnDef for a fluid page on that grid.
-fn mark_symbol(
-    tx: &TxBuilder<'_>,
-    q: &Q,
-    sensor: Id<ew_schema::Device>,
-    mark: Id<Function>,
-    grid: ew_units::Grid,
-) -> Option<Id<SymbolDef>> {
-    let def = q.functions().get(mark)?.def;
-    let part = q
-        .devices()
-        .get(sensor)
-        .and_then(|d| d.own_part().and_then(|u| tx.get::<LibCopy<Part>>(u.part.copy)));
-    let main = part
-        .as_ref()
-        .and_then(|p| p.item.function_template.iter().find(|e| e.main).cloned());
-    match main {
-        Some(entry) => super::part_functions::symbol_for(tx, &entry, def, &RepType::Fluid, grid),
-        None => {
-            let held: Vec<_> = tx.iter::<LibCopy<SymbolDef>>();
-            super::drawing_symbol(held.iter().map(AsRef::as_ref), def, &RepType::Fluid, grid).map(|s| s.id)
-        }
-    }
+/// The template entry of `sensor`'s part that its mark follows: the main one.
+fn mark_entry(tx: &TxBuilder<'_>, q: &Q, sensor: Id<ew_schema::Device>) -> Option<TemplateFn> {
+    let own = q.devices().get(sensor)?.own_part()?.part.copy;
+    let part = tx.get::<LibCopy<Part>>(own)?;
+    part.item.function_template.iter().find(|e| e.main).cloned()
 }
 
 impl Normaliser for SensorMarks {
@@ -142,7 +125,12 @@ impl Normaliser for SensorMarks {
                 }
                 None => {
                     let grid = ew_derive::page_grid(&q, page);
-                    let Some(symbol) = mark_symbol(tx, &q, l.from, mark, grid) else {
+                    let entry = mark_entry(tx, &q, l.from);
+                    let symbol = (q.functions().get(mark)).and_then(|f| {
+                        part_functions::symbol_for(tx, entry.as_ref(), f.def, &RepType::Fluid, grid)
+                    });
+                    let Some(symbol) = symbol else {
+                        part_functions::says_other_grid(tx, l.from, entry.as_ref(), grid);
                         continue;
                     };
                     let place = q

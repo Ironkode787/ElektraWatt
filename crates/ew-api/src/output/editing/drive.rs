@@ -17,15 +17,16 @@ use ew_derive::{PageStructure, Q, StructureOf};
 use ew_ids::{Id, Uuid};
 use ew_rds::Aspect;
 use ew_schema::{
-    Connection, ConnectionKind, Device, DeviceState, FnDef, Kind, LibDocument, LibRef, Page, Part,
-    Representation,
+    Connection, ConnectionKind, Device, DeviceState, FnDef, Kind, LibDocument, LibRef, Page, Part, RepType,
+    Representation, TemplateFn,
 };
 use ew_units::{Pt2, Rect};
 use serde_json::Value;
 
-use super::catalogue::{box_symbol, fndef_of};
+use super::catalogue::fndef_of;
 use super::shape::shape_of;
 use crate::commands::DriveValve;
+use crate::library_ops::symbol_to_bring;
 use crate::{AnyCommand, Session};
 
 /// What a part offered for a column is (rule 15), by its main function's category.
@@ -261,9 +262,9 @@ pub fn crossed_outlines(ghost: &DriveGhost) -> Vec<Vec<(i64, i64)>> {
 }
 
 impl Session {
-    /// The main template entry's FnDef of part copy `part`, held by the project or a library's: the embedded copy, else
-    /// the starter's, else the library's.
-    fn drive_part_def(&self, q: &Q, part: Uuid) -> Option<(Id<FnDef>, FnDef)> {
+    /// The main template entry of part copy `part`, held by the project or a library's, with its FnDef: the embedded
+    /// copy, else the starter's, else the library's.
+    fn drive_part_def(&self, q: &Q, part: Uuid) -> Option<(TemplateFn, Id<FnDef>, FnDef)> {
         let item = q
             .parts()
             .get(Id::from_uuid(part))
@@ -273,7 +274,8 @@ impl Session {
                 _ => None,
             })?;
         let entry = item.function_template.iter().find(|e| e.main)?;
-        self.fndef_by(q, &entry.fndef)
+        let (id, def) = self.fndef_by(q, &entry.fndef)?;
+        Some((entry.clone(), id, def))
     }
 
     /// A FnDef by its reference: the embedded copy, else the starter's, else the library's.
@@ -389,13 +391,14 @@ impl Session {
                 page.map(|p| p.as_uuid()),
             ));
         }
+        let symbols = self.symbols_at_hand(&q);
         for part in [cmd.actuator, cmd.speed_part, cmd.sensor_part]
             .into_iter()
             .flatten()
         {
-            if let (Some(g), Some((def, _))) = (grid, self.drive_part_def(&q, part.as_uuid()))
-                && let Some((symbol, true)) = box_symbol(&q, def, Some(g))
-                && let Ok(v) = serde_json::to_value(LibDocument::Symbol(symbol))
+            if let (Some(g), Some((entry, def, _))) = (grid, self.drive_part_def(&q, part.as_uuid()))
+                && let Some(symbol) = symbol_to_bring(&q, &symbols, (Some(&entry), def), &RepType::Fluid, g)
+                && let Ok(v) = serde_json::to_value(LibDocument::Symbol(symbol.clone()))
             {
                 add(vec![v]);
             }

@@ -494,10 +494,15 @@ A cable part carries what the features read: its cores, each with its own cross-
   and makes one of the person's own only where none fits. A main pole and an auxiliary contact are the same kind of
   piece, a contact, told apart by their pins: the record holds no mark for a main contact, and the window asks for
   none. **A piece may name its symbol** (`TemplateFn.symbol`, an optional
-  reference to a symbol): a device of the part is then drawn with that symbol where the page's grid has it or can
-  take it by the picker's rule (§5.12), else, and when it names none, with a symbol of the piece's function as the
-  browser offers them. So "this part draws like that" is said on the part, for the part; the embed closure of a
-  part includes the symbols its pieces name.
+  reference to a symbol). One function answers which symbol draws a piece, `ew_derive::placed_symbol`: its own, where
+  that draws the piece's function as the kind of symbol the page takes, whatever grid it stands on; else, and when it
+  names none, the starter's of that function on the page's grid, whatever else the project or a library holds; else,
+  for a function the starter has no symbol for, the first on that grid by its key. Placing a part, its picture and its
+  words in Parts, Parts drawn with it, a part that takes another's place, a valve terminal's cells and Drive a cylinder
+  ask it. A symbol of another grid is placed as a copy on the page's grid by the picker's rule (§5.12); a command makes
+  no copy, so there the device keeps the drawing it has and the outcome says so. A device already drawn keeps its
+  symbol. So "this part draws like that" is said on the part, for the part; the embed closure of a part includes the
+  symbols its pieces name.
 - *A terminal* is drawn as a terminal with its levels: its pins carry `level`, `side` and `clamp`, one terminal
   function over them, each level passing through on its own ([08](08-connections-terminals-cables.md) §6).
 - *A box.* **The device box.** A part whose main piece is a box is drawn as a rectangle with its pins on the

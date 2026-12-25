@@ -7,6 +7,7 @@
 //! Also the library status of the held copies and the update plan the card shows.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use ew_commands::commands::{
     AssignModeParam, AssignPart, ChangeClass, EmbedLibraryCopies, FieldChange, UpdateLibraryCopies,
@@ -371,6 +372,23 @@ fn named_items(doc: &LibDocument) -> Vec<Uuid> {
         .into_iter()
         .map(|(l, i, _)| ew_ids::v5::lib_copy_id::<()>(l, i).as_uuid())
         .collect()
+}
+
+/// The symbol a command draws FnDef copy `def`, following `entry`, with as `kind` on a page of grid `grid`, of `symbols`
+/// ([`Session::symbols_at_hand`]), where project `q` does not hold it: what the command brings, to then make the same
+/// choice among the project's symbols ([`ew_derive::placed_symbol`]). `None` too where the piece's own symbol stands on
+/// another grid: a command draws none there.
+pub(crate) fn symbol_to_bring<'a>(
+    q: &Q,
+    symbols: &'a [Arc<LibCopy<ew_schema::SymbolDef>>],
+    (entry, def): (Option<&ew_schema::TemplateFn>, Id<ew_schema::FnDef>),
+    kind: &ew_schema::RepType,
+    grid: ew_units::Grid,
+) -> Option<&'a LibCopy<ew_schema::SymbolDef>> {
+    let kinds = std::slice::from_ref(kind);
+    let symbols = symbols.iter().map(AsRef::as_ref);
+    ew_derive::placed_symbol(entry, def, Some(kinds), Some(grid), symbols)
+        .filter(|s| s.item.grid == grid && !q.symbols().contains(s.id))
 }
 
 /// A library document's printed name for the paste choice card: a part's `<part number> (<manufacturer>)` (the
@@ -796,24 +814,32 @@ impl Session {
             .collect()
     }
 
+    /// Every symbol a piece of a part can be drawn with ([`ew_derive::placed_symbol`]): the project's, then those of the
+    /// installed libraries, the starter's among them, that it does not hold.
+    pub(crate) fn symbols_at_hand(&self, q: &Q) -> Vec<Arc<LibCopy<ew_schema::SymbolDef>>> {
+        let reg = self.libraries();
+        let library = (reg.libraries().into_iter())
+            .flat_map(|l| reg.documents(l.id, Kind::Symbol))
+            .filter_map(|d| match d {
+                LibDocument::Symbol(s) if !q.symbols().contains(s.id) => Some(Arc::new(s)),
+                _ => None,
+            });
+        (q.symbols().iter())
+            .map(|(_, s)| s.clone())
+            .chain(library)
+            .collect()
+    }
+
     /// The symbols the normaliser `part_functions` draws the functions of `devices` with once their part draws as `part`
     /// does (doc 07 §5.11), where the project holds none: for each normal function, the entry of `part` it would follow
     /// (`ew_derive::part_lay::entry_after`; `of` is the copy `part` is a new version of, else its maker and number
     /// tell) where that entry names another FnDef; its own symbol where it names one
-    /// and a library holds it, else for each representation of the function the one symbol of the libraries that
-    /// `ew_commands::normalise::drawing_symbol` chooses for the entry's FnDef, the representation's type and its page's
-    /// grid, where it chooses none among the project's. A part's command carries them (`part.assign`, `library.update`,
+    /// and a library holds it, and for each representation of the function the symbol that draws the entry as its type
+    /// on its page's grid ([`symbol_to_bring`]). A part's command carries them (`part.assign`, `library.update`,
     /// `part.edit_copy`).
     pub(crate) fn drawing_docs(&self, part: &Part, of: Option<Uuid>, devices: &[Uuid]) -> Vec<LibDocument> {
         let q = self.query();
-        let reg = self.libraries();
-        let library: Vec<LibCopy<ew_schema::SymbolDef>> = (reg.libraries().into_iter())
-            .flat_map(|l| reg.documents(l.id, Kind::Symbol))
-            .filter_map(|d| match d {
-                LibDocument::Symbol(s) => Some(s),
-                _ => None,
-            })
-            .collect();
+        let symbols = self.symbols_at_hand(&q);
         let template = &part.function_template;
         let entry_def = |t: &ew_schema::TemplateFn| -> Id<ew_schema::FnDef> {
             ew_ids::v5::lib_copy_id(t.fndef.library.as_uuid(), t.fndef.item.as_uuid())
@@ -867,16 +893,13 @@ impl Session {
                     continue;
                 };
                 let entry = &template[n];
-                if let Some(r) = &entry.symbol {
-                    let own: Id<ew_schema::SymbolDef> =
-                        ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
-                    if q.symbols().contains(own) {
-                        continue;
-                    }
-                    if let Ok(doc) = reg.resolve(r) {
-                        take(doc, &mut out);
-                        continue;
-                    }
+                // Its own symbol goes along whatever grid it stands on, as in the closure of the part.
+                if let Some(doc) = entry
+                    .symbol
+                    .as_ref()
+                    .and_then(|r| self.libraries().resolve(r).ok())
+                {
+                    take(doc, &mut out);
                 }
                 let def = entry_def(entry);
                 for r in q.idx().reps_of_function(f) {
@@ -884,12 +907,8 @@ impl Session {
                     else {
                         continue;
                     };
-                    let held = (q.symbols().iter()).map(|(_, s)| &**s);
-                    if ew_commands::normalise::drawing_symbol(held, def, &rep.rep_type, page.grid).is_some() {
-                        continue;
-                    }
                     if let Some(s) =
-                        ew_commands::normalise::drawing_symbol(&library, def, &rep.rep_type, page.grid)
+                        symbol_to_bring(&q, &symbols, (Some(entry), def), &rep.rep_type, page.grid)
                     {
                         take(LibDocument::Symbol(s.clone()), &mut out);
                     }

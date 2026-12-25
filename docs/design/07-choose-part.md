@@ -93,7 +93,8 @@ lists last:
    every wire on a pin of the same name staying there: the normaliser `part_functions`), and a line says so, each
    symbol by its name as Parts shows it ("Miniature circuit breaker, 3 poles"), never its file's key. Where it
    cannot be (a wired pin the new part lacks, no symbol of the project or of a library that draws it on the page's grid
-   as the representation's type; the command carries the one the normaliser takes, `drawing_symbol`), the line says that the pages
+   as the representation's type, the new part's own symbol on another grid; the command carries the one the normaliser
+   takes, `ew_derive::placed_symbol`), the line says that the pages
    still draw it as before, why, and how to draw it anew. Both are read from the preview the command makes; the toast
    after Replace says it again. **One rule for both ways a part comes to draw otherwise:** a device is drawn as its
    part draws it, whether another part took the place of its part (here) or the part it keeps changed (Save of a part

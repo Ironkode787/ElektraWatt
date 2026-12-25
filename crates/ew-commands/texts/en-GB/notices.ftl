@@ -57,6 +57,7 @@ notice-valve-manual-address = the address { $p0 } typed by hand
 notice-valve-function-text = the function text “{ $p0 }”
 notice-valve-manual-target = the target { $p0 } chosen by hand
 notice-valve-not-in-cell = { $p0 } is not drawn in its cell: the project holds no symbol for it. Draw its valves in the valve terminal draws it
+notice-own-symbol-other-grid = { $p0 } is not drawn: its own symbol is drawn on another connection grid than the page. Place it on the page from Devices
 words-valve-empty = empty
 words-valve-blank = blanking plate
 words-valve-plate-at = a blanking plate at { $p0 }

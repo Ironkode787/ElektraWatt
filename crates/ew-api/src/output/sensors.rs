@@ -12,10 +12,11 @@ use std::collections::BTreeSet;
 
 use ew_derive::{Q, SensorWay};
 use ew_ids::{Id, Uuid};
-use ew_schema::{Device, FnDef, LibDocument, Part, SensorPosition};
+use ew_schema::{Device, FnDef, LibDocument, Part, RepType, SensorPosition};
 use serde_json::Value;
 
 use crate::commands::{AddSensors, ConnectSensors, SensorPlug};
+use crate::library_ops::symbol_to_bring;
 use crate::{AnyCommand, Session};
 
 /// What [`Session::plug_terminal`] gives: the command, the pairs it makes ("-201B1", "I4.0") and the tags of the
@@ -380,13 +381,9 @@ impl Session {
                     _ => None,
                 }
             });
-        let mark: Option<Id<FnDef>> = item.as_ref().and_then(|p| {
-            let e = p.function_template.iter().find(|e| e.main)?;
-            Some(ew_ids::v5::lib_copy_id(
-                e.fndef.library.as_uuid(),
-                e.fndef.item.as_uuid(),
-            ))
-        });
+        let mark = item
+            .as_ref()
+            .and_then(|p| p.function_template.iter().find(|e| e.main));
         let mut grids: Vec<ew_units::Grid> = Vec::new();
         for a in actuators {
             let grid = (*q.get::<ew_derive::MainRep>(Id::from_uuid(*a)))
@@ -399,11 +396,14 @@ impl Session {
                 grids.push(g);
             }
         }
-        if let Some(def) = mark {
+        if let Some(entry) = mark {
+            let def: Id<FnDef> =
+                ew_ids::v5::lib_copy_id(entry.fndef.library.as_uuid(), entry.fndef.item.as_uuid());
+            let symbols = self.symbols_at_hand(&q);
             for g in grids {
-                if let Some((symbol, true)) = crate::output::editing::box_symbol(&q, def, Some(g))
+                if let Some(symbol) = symbol_to_bring(&q, &symbols, (Some(entry), def), &RepType::Fluid, g)
                     && !copies.iter().any(|c| c["id"] == symbol.id.as_uuid().to_string())
-                    && let Ok(v) = serde_json::to_value(LibDocument::Symbol(symbol))
+                    && let Ok(v) = serde_json::to_value(LibDocument::Symbol(symbol.clone()))
                 {
                     copies.push(v);
                 }

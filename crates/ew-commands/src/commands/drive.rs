@@ -180,9 +180,16 @@ pub(super) fn main_def(tx: &TxBuilder<'_>, part: Id<Part>) -> Result<MainDef, Cm
     Ok((template, tx.get::<LibCopy<FnDef>>(id)))
 }
 
-/// The symbol that draws `def` on `page`, with its item.
-fn page_symbol(tx: &TxBuilder<'_>, def: Id<FnDef>, page: Id<Page>) -> Option<(Id<SymbolDef>, SymbolDef)> {
-    let id = crate::commands::assembly::cell_symbol(tx, def, page)?;
+/// The symbol that draws entry `template` of `part`, of FnDef `def`, on `page`, with its item.
+fn page_symbol(
+    tx: &TxBuilder<'_>,
+    (part, template): (Id<Part>, u16),
+    def: Id<FnDef>,
+    page: Id<Page>,
+) -> Option<(Id<SymbolDef>, SymbolDef)> {
+    let part = tx.get::<LibCopy<Part>>(part)?;
+    let entry = part.item.function_template.get(usize::from(template));
+    let id = crate::commands::assembly::cell_symbol(tx, entry, def, page)?;
     Some((id, tx.get::<LibCopy<SymbolDef>>(id)?.item.clone()))
 }
 
@@ -274,7 +281,7 @@ impl DriveValve {
                 ports.len().to_string()
             ));
         }
-        let Some((symbol, item)) = page_symbol(tx, def.id, page) else {
+        let Some((symbol, item)) = page_symbol(tx, (part, template), def.id, page) else {
             return tx.reject(text!("refusal-drive-no-symbol", words::part(tx, part)));
         };
         let copy = tx.require::<LibCopy<Part>>(part)?;
@@ -315,7 +322,7 @@ impl DriveValve {
                 text!("refusal-drive-not-flow-control", named)
             });
         };
-        let Some((symbol, item)) = page_symbol(tx, def.id, page) else {
+        let Some((symbol, item)) = page_symbol(tx, (part, template), def.id, page) else {
             return tx.reject(text!("refusal-drive-no-symbol", words::part(tx, part)));
         };
         let copy = tx.require::<LibCopy<Part>>(part)?;

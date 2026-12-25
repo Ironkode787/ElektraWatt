@@ -106,8 +106,9 @@ impl Area<State> {
         let valve = session.valve_at(module, position);
         let tag = valve.and_then(|v| session.device_tag(v)).unwrap_or_default();
         let module_tag = session.device_tag(module).unwrap_or_default();
-        // On a terminal drawn as its positions the valve stands in its cell already: nothing goes on the pointer.
-        let seated = session.drawn_as_positions(module);
+        // On a terminal drawn as its positions the valve stands in its cell already: nothing goes on the pointer. One
+        // whose own symbol stands on another grid than the page does not.
+        let seated = valve.is_some_and(|v| session.valve_in_cell(v));
         let said = if seated {
             key!("toast-valve-seated")
         } else {
@@ -273,7 +274,12 @@ impl Area<State> {
         if !copies.is_empty() {
             params["copies"] = Value::Array(copies);
         }
-        self.run_logged(&AnyCommand::named::<SetPositions>(params))
+        let out = self.run_logged(&AnyCommand::named::<SetPositions>(params));
+        if out == Outcome::Done && !self.tools.commit_notices.is_empty() {
+            let said = self.tools.commit_notices.join("; ");
+            self.notify(strings::sentence_start(&said).into_owned(), true);
+        }
+        out
     }
 
     /// `fluid.draw_solenoid {function, page?}`: a valve's Draw solenoid 14 on this page… or on an
