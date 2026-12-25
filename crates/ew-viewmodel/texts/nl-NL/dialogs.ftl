@@ -385,6 +385,8 @@ package-stood-raised = { $p0 ->
     }.
 package-check-note = De vrijgavecontrole: de vrijgave voert dezelfde controle uit. Een fout houdt een vrijgavepakket tegen; een waarschuwing of een melding wordt getoond en houdt niets tegen.
 package-stops = houdt een vrijgave tegen
+package-not-in-project = niet bij Project controleren
+package-less-in-project = minder ernstig bij Project controleren
 package-revision = Revisie
 package-chip-draft = Concept
 package-chip-released = Vrijgegeven

@@ -213,9 +213,8 @@ wide as the print pre-dialog (`size.dialog.preview`: 1248 px at 1920, [16a](16a-
   line). Each is the sentence `ew_derive::part_fields` declares for its reader, and Contents lists them all.
 - **Right, Before it goes to the workshop**: the check's line, "Ready: nothing stands in the way." or "3 things: 1
   stops a release, 2 are warnings.", then what of it Check project, which asks less, says otherwise ("Check project does
-  not show 2 of them. Check project shows 1 of them as less serious."), and under it every finding of the check, those
-  that stop a release first, each
-  with its rule's message, **Show** (its wires or devices listed under it, by their numbers and tags) and its fix as a
+  not show 2 of them. Check project shows 1 of them as less serious."; each of these says it beside its rule), and
+  under it every finding of the check, those that stop a release first, each with its rule's message, **Show** (its wires or devices listed under it, by their numbers and tags) and its fix as a
   button (Route for a way or a length, Mark not used, as in Messages), which runs the fix: a fix with a card of its
   own (Mark not used) stands in front of the dialog, and once the card is applied or cancelled the dialog is back,
   read again, the finding mended no longer offering its fix and the choices made kept; a fix that leads elsewhere

@@ -13,6 +13,7 @@ use common::{Tmp, done, refused};
 use ew_viewmodel::shell::Dialog;
 use ew_viewmodel::shell::Mode;
 use ew_viewmodel::shell::outputs::package::PackageDialog;
+use ew_viewmodel::strings;
 use serde_json::json;
 
 fn package(s: &ew_viewmodel::shell::ShellModel) -> &PackageDialog {
@@ -83,7 +84,7 @@ fn a_member_that_fails_says_why_in_the_windows_language() {
 }
 
 /// The release check asks more than Check project, so the box says of how many of its findings Check project shows
-/// nothing, and of how many it thinks less.
+/// nothing, and of how many it thinks less, and each of them says so.
 #[test]
 fn the_dialog_says_what_check_project_does_not_show() {
     let tmp = Tmp::new("package-two-checks");
@@ -91,18 +92,23 @@ fn the_dialog_says_what_check_project_does_not_show() {
     let line = |s: &mut ew_viewmodel::shell::ShellModel| {
         done(s, "package.export", json!({}));
         let line = package(s).ready.clone();
+        let marked: Vec<_> = (package(s).findings.iter())
+            .filter_map(|f| Some((f.rule, strings::text(f.otherwise?).to_owned())))
+            .collect();
         done(s, "ui.dismiss", json!({}));
-        line
+        (line, marked)
     };
-    let before = line(&mut s);
-    assert!(!before.contains("Check project"), "{before}");
+    let (before, none) = line(&mut s);
+    assert!(!before.contains("Check project") && none.is_empty(), "{before}");
     // A part of his own whose description repeats its rating: a finding of the release check alone.
     common::import_parts(
         &mut s,
         &tmp,
         "OWN-1,Generic,OWN-1,device,,Breaker 16 A,piece,,,,,,,,,,,\n",
     );
-    let alone = line(&mut s);
+    let (alone, marked) = line(&mut s);
+    let not_there = ("EW-CORE-065", "not in Check project".to_owned());
+    assert_eq!(marked, [not_there.clone()]);
     assert!(
         alone.ends_with(". Check project does not show 1 of them."),
         "{alone}"
@@ -114,7 +120,9 @@ fn the_dialog_says_what_check_project_does_not_show() {
         "props.set",
         json!({"row": "project/master.drawing_id", "value": ""}),
     );
-    let both = line(&mut s);
+    let (both, mut marked) = line(&mut s);
+    marked.retain(|m| *m != not_there);
+    assert_eq!(marked, [("EW-CORE-028", "less serious in Check project".to_owned())]);
     assert!(
         both.ends_with(
             " Check project does not show 1 of them. Check project shows 1 of them as less serious."

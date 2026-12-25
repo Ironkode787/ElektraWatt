@@ -261,7 +261,8 @@ fn before(ui: &mut Ui, t: &Tokens, d: &PackageDialog, events: &mut Vec<Event>) {
     );
 }
 
-/// One finding: its rule, its message, whether it stops a release; Show with its records and its fix.
+/// One finding: its rule, whether it stops a release, what Check project says otherwise of it and its message; Show
+/// with its records and its fix.
 fn finding(ui: &mut Ui, t: &Tokens, f: &PackageFinding, events: &mut Vec<Event>) {
     let error = f.severity == ew_viewmodel::ew_api::checks::Severity::Error;
     let fill = if error { t.error_subtle } else { t.surface_sunken };
@@ -275,6 +276,9 @@ fn finding(ui: &mut Ui, t: &Tokens, f: &PackageFinding, events: &mut Vec<Event>)
                     &t.type_small,
                     t.error,
                 ));
+            }
+            if let Some(otherwise) = f.otherwise {
+                ui.label(components::small_secondary(t, strings::text(otherwise)));
             }
         });
         ui.add(egui::Label::new(components::body(t, f.message())).wrap());

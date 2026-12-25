@@ -391,6 +391,8 @@ package-stood-raised = { $p0 ->
     }.
 package-check-note = The release check, which the release runs too. An error stops a release package; a warning or an info is shown and stops nothing.
 package-stops = stops a release
+package-not-in-project = not in Check project
+package-less-in-project = less serious in Check project
 package-revision = Revision
 package-chip-draft = Draft
 package-chip-released = Released
