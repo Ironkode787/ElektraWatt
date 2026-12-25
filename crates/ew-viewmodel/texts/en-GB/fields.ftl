@@ -678,6 +678,7 @@ field-word-output = Output
 field-word-overrides = Overrides
 field-word-packs = Packs
 field-word-page = Page
+field-word-page-digest-recipe = Recipe of the page digests
 field-word-page-digests = Page digests
 field-word-page-notes = Page notes
 field-word-parent = Parent

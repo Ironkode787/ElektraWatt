@@ -267,15 +267,18 @@ pub fn page_digests(q: &Q, parallelism: Parallelism) -> BTreeMap<Id<Page>, Diges
         .collect()
 }
 
+/// The digest of each page of a release by its ID.
+type Digests = BTreeMap<Id<Page>, Digest128>;
+
 /// The page digests of `r_last` and the recipe that made them, when it carries them: the digest branch of doc 15 §5.6.
-fn last_digests(q: &Q) -> Option<(BTreeMap<Id<Page>, Digest128>, Option<u32>)> {
+fn last_digests(q: &Q) -> Option<(Digests, Option<u32>)> {
     let release = ew_derive::last_released_revision(q)?.release.clone()?;
     Some((release.page_digests?, release.page_digest_recipe))
 }
 
 /// Whether `page` prints as the release whose digests `digests` the first recipe made ([`first_recipe`]): at its place
 /// among the release's pages, of which the ones that are gone may have stood before it.
-fn as_by_first_recipe(q: &Q, page: PageRef, digests: &BTreeMap<Id<Page>, Digest128>) -> bool {
+fn as_by_first_recipe(q: &Q, page: PageRef, digests: &Digests) -> bool {
     let order = q.get::<PageOrder>(());
     let id = |e: &PageEntry| Id::from_uuid(page_uuid(e.page));
     let kept = |e: &&PageEntry| digests.contains_key(&id(e));
@@ -299,7 +302,7 @@ pub fn changed_now(q: &Q, page: PageRef) -> bool {
         Some((digests, recipe)) => {
             open.page_notes.iter().any(|n| n.page == id) || is_revision_overview(q, page) || {
                 let now = page_digest(q, page);
-                let of_release = |d: &BTreeMap<Id<Page>, Digest128>| d.get(&id).copied() == now;
+                let of_release = |d: &Digests| d.get(&id).copied() == now;
                 // Another digest than the release's: the page changed, or an older version of the program placed its
                 // texts otherwise, and the release's archive printed by this one tells which.
                 let as_stored = match recipe {

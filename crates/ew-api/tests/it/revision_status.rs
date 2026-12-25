@@ -140,11 +140,13 @@ fn history() -> Session {
 /// The binding of a page's "Changed in".
 const CHANGED_IN: &str = "{page.last_changed_in}";
 
+type Digests = BTreeMap<Id<Page>, Digest128>;
+
 /// [`history`] with its title block's "Revision:" cell bound to `cell`, when given (a fixture title block), and V1.0
 /// released with these page digests of this recipe, when given (a digest-based release).
 fn history_variant(
     cell: Option<&str>,
-    digests: Option<(BTreeMap<Id<Page>, Digest128>, Option<u32>)>,
+    digests: Option<(Digests, Option<u32>)>,
 ) -> Session {
     let pages: BTreeMap<String, String> = common::sample()
         .page_rows()

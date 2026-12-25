@@ -670,6 +670,7 @@ field-word-output = Uitgang
 field-word-overrides = Overschrijvingen
 field-word-packs = Pakketten
 field-word-page = Pagina
+field-word-page-digest-recipe = Recept van de paginahashes
 field-word-page-digests = Paginahashes
 field-word-page-notes = Paginanotities
 field-word-parent = Bovenliggend
