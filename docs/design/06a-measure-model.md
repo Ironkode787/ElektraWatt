@@ -161,7 +161,7 @@ Source: a rule number of the research, or **E** for a rule measured on the pilot
 | An incoming potential's mark | at the left of the sheet; an outgoing one at the right; marks of one stack 2 steps apart | E |
 | Parts of one chain | in line, their facing pins 5 steps apart or more (a turned wire number fits), never less than 2 | E |
 | Protective earth | not a trunk: each device's earth wire goes by a short hook to an earth symbol beside it, so it crosses no path | E, research §2.3 |
-| A label | within one step of what it names, nearer to it than to anything else of its kind, at 0° or 90° | D-16, D-17, R-11 |
+| A label | within one step of what it names, nearer to it than to anything else of its kind, at 0° or 90°; a wire's number at most two steps, past its pins' numbers, where every other wire is twice as far | D-16, D-17, R-11 |
 | A label and anything it does not belong to | at least 1/8 step apart (0.5 mm on a native page) | R-11 |
 | Where each kind of label stands | §5.2: the tag at the upper left of its symbol, make and type under it, pin numbers right of the pins, wire numbers along the wire | E against the "left, centred" of D-17 |
 

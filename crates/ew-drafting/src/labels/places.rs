@@ -613,8 +613,9 @@ fn along_wire(
 
 /// The level places of a wire's number beside the stretches of its route too short to hold it, longest first (§5.2):
 /// centred on the stretch's middle, on the primary side and then the other, at [`LABEL_CLEAR`], one step and two steps
-/// from the line, past the numbers of the pins that a short wire joins.
-fn beside_wire(route: &[Pt], (w, h): (Tick, Tick)) -> Vec<Rect> {
+/// from the line, past the numbers of the pins that a short wire joins. Only where every stretch of the page's other
+/// wires (`others`) stands at least twice as far from the text as the line does, so that it reads as this wire's.
+fn beside_wire(route: &[Pt], (w, h): (Tick, Tick), others: &[Seg]) -> Vec<Rect> {
     let mut short: Vec<Seg> = geom::runs(&geom::clean(route))
         .into_iter()
         .filter(|(a, b)| a != b && (a.x == b.x || a.y == b.y))
@@ -625,11 +626,13 @@ fn beside_wire(route: &[Pt], (w, h): (Tick, Tick)) -> Vec<Rect> {
     for (a, b) in short {
         let c = geom::seg_box((a, b)).centre();
         for off in [LABEL_CLEAR, TICKS_PER_STEP, 2 * TICKS_PER_STEP] {
-            out.extend(if a.x == b.x {
+            let sides = if a.x == b.x {
                 [a.x + off, a.x - off - w].map(|x| bx(x, c.y - half(h), (w, h)))
             } else {
                 [a.y - off - h, a.y + off].map(|y| bx(c.x - half(w), y, (w, h)))
-            });
+            };
+            let alone = |r: &Rect| !others.iter().any(|o| geom::crosses(*o, r.grown(2 * off)));
+            out.extend(sides.into_iter().filter(alone));
         }
     }
     out
@@ -716,6 +719,17 @@ pub(super) fn candidates(
     {
         list.push((first.moved(Pt::new(0, first.h() + LABEL_CLEAR)), false));
     }
+    // The wire a number stands along, with the runs of every other wire of the page.
+    let along = match unit.owner {
+        Owner::Wire(w) if unit.along => ground.page.wires.iter().find(|x| x.id == w).map(|wire| {
+            let others: Vec<Seg> = (ground.page.wires.iter())
+                .filter(|x| x.id != w)
+                .flat_map(|x| geom::runs(&geom::clean(&x.route)))
+                .collect();
+            (wire, others)
+        }),
+        _ => None,
+    };
     match unit.owner {
         Owner::Part(p) => {
             if let Some(part) = ground.parts.get(&p) {
@@ -728,19 +742,11 @@ pub(super) fn candidates(
             }
         }
         Owner::Mark(m) => list.extend(mark_places(ground, unit, m).into_iter().map(|r| (r, false))),
-        Owner::Wire(w) if unit.along => {
-            if let Some(wire) = ground.page.wires.iter().find(|x| x.id == w) {
-                let others: Vec<Seg> = ground
-                    .page
-                    .wires
-                    .iter()
-                    .filter(|x| x.id != w)
-                    .flat_map(|x| geom::runs(&geom::clean(&x.route)))
-                    .collect();
-                list.extend(along_wire(&wire.route, unit.size, numbers, &others));
+        Owner::Wire(_) => {
+            if let Some((wire, others)) = &along {
+                list.extend(along_wire(&wire.route, unit.size, numbers, others));
             }
         }
-        Owner::Wire(_) => {}
     }
     // Where every place leaves the drawing area, each moved in by the least distance, onto its own part's body too: a
     // text never stands outside the area (§5.3).
@@ -753,12 +759,9 @@ pub(super) fn candidates(
         list.extend(inward);
     }
     // Last of all, and never moved in, which would take it from its line: a short wire's number level beside it.
-    if let Owner::Wire(w) = unit.owner
-        && unit.along
-        && let Some(wire) = ground.page.wires.iter().find(|x| x.id == w)
-    {
+    if let Some((wire, others)) = &along {
         list.extend(
-            beside_wire(&wire.route, unit.size)
+            beside_wire(&wire.route, unit.size, others)
                 .into_iter()
                 .map(|r| (r, false)),
         );

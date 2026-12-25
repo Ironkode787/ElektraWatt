@@ -6,7 +6,8 @@
 use crate::kit::{Page, SHORT, TAG, find, fixed, id, p, s, tag_of};
 use ew_drafting::consts::LABEL_CLEAR;
 use ew_drafting::{
-    DraftPage, FixedText, LabelId, LabelKind, Owner, PartId, Places, Pt, Rect, Settled, Side, settle_labels,
+    DraftPage, FixedText, LabelId, LabelKind, Owner, PartId, Places, Pt, Rect, Settled, Side,
+    TextRef, settle_labels,
 };
 
 /// Whether no two settled labels come nearer than [`LABEL_CLEAR`].
@@ -1075,4 +1076,86 @@ fn a_marks_name_with_no_place_over_or_under_it_stands_beside_its_body() {
         name.x0 >= body.x1 || name.x1 <= body.x0,
         "{name:?} beside {body:?}"
     );
+}
+
+/// Three upright wires `length` steps long, `pitch` steps apart, between a part of three poles and the one under it, as
+/// a breaker prints: each pin's number right of its lead, inside the part's height; a number `width` ticks wide on each.
+fn pole_row(pitch: i32, length: i32, width: i32) -> (Page, Vec<LabelId>) {
+    let mut b = Page::new(60, 60);
+    let pins = [
+        ("1", p(0, 0), Side::Up),
+        ("3", p(pitch, 0), Side::Up),
+        ("5", p(2 * pitch, 0), Side::Up),
+        ("2", p(0, 4), Side::Down),
+        ("4", p(pitch, 4), Side::Down),
+        ("6", p(2 * pitch, 4), Side::Down),
+    ];
+    for (name, y) in [("F1", 10), ("F2", 14 + length)] {
+        let part = b.part(name, p(20, y), (p(0, 0), p(2 * pitch, 4)), &pins);
+        let set = b.page.parts.last_mut().expect("the part");
+        set.body = Rect::new(Pt::new(-8, 0), Pt::new(s(2 * pitch) + 4, s(4)));
+        for (n, (pin, at, side)) in pins.iter().enumerate() {
+            let up = if *side == Side::Up { 0 } else { -16 };
+            b.label(
+                Owner::Part(part),
+                n as u32 + 1,
+                LabelKind::PinNumber(b.pin_id(name, pin)),
+                (7, 16),
+                Places::At(vec![at.plus(Pt::new(4, up))]),
+            );
+        }
+    }
+    let numbers = [("2", "1"), ("4", "3"), ("6", "5")]
+        .map(|(up, down)| {
+            let w = b.run(&format!("w{up}"), b.pin("F1", up), b.pin("F2", down), &[]);
+            b.label(Owner::Wire(w), 0, LabelKind::WireNumber, (width, 16), Places::AlongWire)
+        })
+        .to_vec();
+    (b, numbers)
+}
+
+/// Where each number of [`pole_row`] stands, wire by wire: turned along its line (`T`), level against it (`L`), or level
+/// off it (`O`). A number that is clear reads as its own wire's: every other wire stands at least twice as far from it.
+/// In the rows marked `false` the middle one has no such place and is reported, never set where it reads as a
+/// neighbour's.
+#[test]
+fn the_numbers_of_a_three_pole_row_read_as_their_own_wires() {
+    for (pitch, length, width, stands, clear) in [
+        // The outer two may stand off their line: outside the row no other wire is near them.
+        (3, 1, 30, "OTO", false),
+        (3, 1, 36, "OTO", false),
+        (3, 2, 30, "LLL", true),
+        (3, 2, 36, "LLL", true),
+        (2, 3, 30, "TTT", true),
+        (2, 3, 36, "TTT", true),
+        (3, 2, 48, "LTL", false),
+        (3, 5, 66, "TTT", true),
+    ] {
+        let case = format!("{pitch} steps apart, {length} long, {width} wide");
+        let (b, numbers) = pole_row(pitch, length, width);
+        let settled = settle_labels(&b.page);
+        let found = ew_drafting::measure(&b.page).findings;
+        let mut seen = String::new();
+        for (k, number) in (0..3).zip(&numbers) {
+            let at = find(&settled, *number);
+            let from = |wire: i32| {
+                let x = s(20 + pitch * wire);
+                (at.rect.x0 - x).max(x - at.rect.x1).max(0)
+            };
+            let own = from(k);
+            seen.push(match (at.turned, own == LABEL_CLEAR) {
+                (true, _) => 'T',
+                (false, true) => 'L',
+                (false, false) => 'O',
+            });
+            let reported = found.texts_on_parts.iter().any(|(l, _)| l == number)
+                || (found.texts_on_texts.iter()).any(|(a, b)| [a, b].contains(&&TextRef::Label(*number)));
+            assert_eq!(reported, !clear && k == 1, "{case}, wire {k}: {at:?}");
+            assert!(
+                (0..3).filter(|j| *j != k).all(|j| from(j) >= 2 * own),
+                "{case}, wire {k}: nearer to another wire: {at:?}"
+            );
+        }
+        assert_eq!(seen, stands, "{case}");
+    }
 }
