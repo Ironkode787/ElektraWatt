@@ -276,7 +276,7 @@ impl Session {
             &|library, item| {
                 crate::item_accessory_kind(&self.libraries, self.library_tiers.as_ref(), library, item)
             },
-            &crate::output::starter_function,
+            &crate::output::starter_fndef_by_key,
         );
         self.engine.reload(stepped.0);
         if let Some(memo) = &mut self.memo {

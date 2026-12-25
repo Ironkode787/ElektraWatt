@@ -279,10 +279,8 @@ fn paired(def: &FnDef, function: &FnDef) -> Vec<Option<u16>> {
 /// links, and each point what its pin is (side, level, clamp, role). `pins` gives the pin (its index in `function`) of
 /// each point in order, as a person says it; absent, they pair by name, else in order ([`pins_of`]). A point keeps its
 /// index, so that no wire moves, and the name the element gives it; one without a name takes its pin's, and so does one a
-/// person gives a pin of another name, by which a part is matched to it. What an element is does not say which conductor
-/// a point carries: unless a person or the point's own name says the pin, the point gets no potential role of it, and one
-/// without a name is numbered where its pin has such a role (a heater's 1 and 2, never L and N). A point without a pin
-/// keeps its inner links; a function without pins (the box) leaves the points and their inner links as they are.
+/// person gives a pin of another name, by which a part is matched to it. A point without a pin keeps its inner links; a
+/// function without pins (the box) leaves the points and their inner links as they are.
 pub fn filled(def: &FnDef, function: &FnDef, pins: Option<&[Option<u16>]>) -> FnDef {
     let mut out = def.clone();
     out.category = function.category.clone();
@@ -302,20 +300,16 @@ pub fn filled(def: &FnDef, function: &FnDef, pins: Option<&[Option<u16>]>) -> Fn
                 let (own, pin) = (cp.designation.as_str(), p.designation.as_str());
                 own.eq_ignore_ascii_case(pin) || is_contact(&function.contact_kind) && figure(own, pin)
             };
-            let nameless = unnamed(&cp);
-            let conductor = pin.filter(|p| said || !nameless && tells(p));
-            if nameless || said && pin.is_some_and(|p| !tells(p)) {
+            if unnamed(&cp) || said && pin.is_some_and(|p| !tells(p)) {
                 let number = || Ident::from_input(&(k + 1).to_string()).ok();
-                let name = pin.filter(|p| said || p.potential_role.is_none());
-                if let Some(name) = name.map(|p| p.designation.clone()).or_else(number) {
+                if let Some(name) = pin.map(|p| p.designation.clone()).or_else(number) {
                     cp.designation = name;
                 }
             }
             CpDef {
-                potential_role: conductor
+                potential_role: pin
                     .and_then(|p| p.potential_role.clone())
-                    .or_else(|| told_role(def))
-                    .or_else(|| cp.potential_role.clone()),
+                    .or_else(|| told_role(def)),
                 source_output: pin.is_some_and(|p| p.source_output),
                 optional: pin.is_some_and(|p| p.optional),
                 level: pin.and_then(|p| p.level),

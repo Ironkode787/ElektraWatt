@@ -9,15 +9,13 @@ use crate::common;
 use crate::joined_contacts::{CONTACT, doubled, drawn, join, place};
 use crate::qet_bound::{def, diagram, placed, wire};
 use crate::qet_elements::{
-    choose, drawn_pins, found, functions, imported, kind, offer, older, own_box, own_part, own_relay, run,
-    strs, tagged, wires,
+    choose, drawn_pins, found, functions, imported, kind, offer, own_box, own_part, own_relay, run, strs,
+    tagged, wires,
 };
 
 use ew_api::output::NavKind;
 use ew_api::{AnyCommand, AssignMode, PartTarget, Session};
-use ew_derive::{PotentialPartition, WirePropsOf};
 use ew_ids::Id;
-use ew_model::EndpointKey;
 use ew_schema::{Device, Function};
 use serde_json::json;
 
@@ -39,7 +37,7 @@ fn numbered(name: &str, link: &str, kind: &str, n: u32, points: &[(i32, i32, &st
 }
 
 /// A file with `defs` (numbered from 1), a box of five points a to e (definition 9, element 9), `elements` and `wires`.
-fn file(defs: &[String], elements: &[String], wires: &[String]) -> String {
+pub(crate) fn file(defs: &[String], elements: &[String], wires: &[String]) -> String {
     let points = [
         (-20, -10, "n", "a"),
         (-10, -10, "n", "b"),
@@ -96,7 +94,7 @@ fn ends(v: &[(&str, &str)]) -> Vec<(String, String)> {
 }
 
 /// A wire on the first page from pin `idx` of `a` to pin `to` of `b`.
-fn connect(s: &mut Session, (a, idx): (Id<Function>, u16), (b, to): (Id<Function>, u16)) {
+pub(crate) fn connect(s: &mut Session, (a, idx): (Id<Function>, u16), (b, to): (Id<Function>, u16)) {
     let page = common::first_page(s).to_string();
     let draw = json!({
         "a": {"cp": [a.to_string(), idx]}, "b": {"cp": [b.to_string(), to]}, "page": page,
@@ -105,13 +103,13 @@ fn connect(s: &mut Session, (a, idx): (Id<Function>, u16), (b, to): (Id<Function
 }
 
 /// The device of the project that is not among `known`.
-fn newest(s: &Session, known: &[Id<Device>]) -> Id<Device> {
+pub(crate) fn newest(s: &Session, known: &[Id<Device>]) -> Id<Device> {
     let q = s.query();
     let new = q.devices().iter().map(|(d, _)| d).find(|d| !known.contains(d));
     new.expect("a new device")
 }
 
-fn devices(s: &Session) -> Vec<Id<Device>> {
+pub(crate) fn devices(s: &Session) -> Vec<Id<Device>> {
     s.query().devices().iter().map(|(d, _)| d).collect()
 }
 
@@ -151,7 +149,7 @@ fn relay_prints(s: &Session, k: Id<Device>) -> (Vec<Vec<String>>, Vec<String>) {
 }
 
 /// Whether the part `number` can stand at `device`, else the reason.
-fn stands(s: &Session, device: Id<Device>, number: &str) -> Result<(), String> {
+pub(crate) fn stands(s: &Session, device: Id<Device>, number: &str) -> Result<(), String> {
     let o = offer(s, device, number);
     if o.stands {
         Ok(())
@@ -634,105 +632,6 @@ fn a_drawn_box_takes_the_pins_of_its_part_by_name() {
         .filter_map(|c| cps.iter().find(|p| p.idx == c.idx).map(|p| p.designation.clone()))
         .collect();
     assert_eq!(on_page, ["X", "Y", "Z"]);
-}
-
-/// The colour and the cross-section of every wire, in order.
-fn looks(s: &Session) -> Vec<(String, String)> {
-    let q = s.query();
-    let partition = q.get::<PotentialPartition>(());
-    let mut out: Vec<(String, String)> = (q.connections().iter())
-        .filter_map(|(id, c)| {
-            let ew_schema::Endpoint::Cp(f, idx) = &c.a else {
-                return None;
-            };
-            let potential = partition.potential_at(EndpointKey::Cp(*f, *idx))?;
-            let props = q.get::<WirePropsOf>(potential.id);
-            let p = props.wires.get(&id)?;
-            let colour = (p.colour.as_ref()).map(|c| format!("{:?}", c.value));
-            let csa = p.csa.as_ref().and_then(|c| c.value.area_mm2());
-            Some((
-                colour.unwrap_or_default(),
-                csa.map(|c| c.to_string()).unwrap_or_default(),
-            ))
-        })
-        .collect();
-    out.sort();
-    out
-}
-
-/// Three heaters of QElectroTech's own kind in delta behind three terminals; their points are `named`.
-fn delta(named: [&str; 2]) -> String {
-    let ends = |a, b| [(0, -10, "n", a), (0, 10, "s", b)];
-    let generic = kind(&[("type", "generic")]);
-    let defs = [
-        def(
-            "50_heatings",
-            "element",
-            "simple",
-            "",
-            1,
-            &ends(named[0], named[1]),
-        ),
-        def("", "terminal", "terminal", &generic, 2, &ends("", "")),
-    ];
-    let at = |i: u32| (100 + 100 * i, ["U", "V", "W"][i as usize]);
-    let elements: Vec<String> = (0..3)
-        .flat_map(|i| {
-            let (x, phase) = at(i);
-            let (terminal, heater) = (format!("X1:{phase}"), format!("-R{}", i + 1));
-            [
-                placed("terminal.elmt", 1 + i, (x, 100), 2, &terminal, true, "", &[]),
-                placed(
-                    "50_heatings/element.elmt",
-                    4 + i,
-                    (x, 300),
-                    2,
-                    &heater,
-                    true,
-                    "",
-                    &[],
-                ),
-            ]
-        })
-        .collect();
-    let wires: Vec<String> = (0..3)
-        .flat_map(|i| {
-            [
-                wire(1 + i, 2, 1, 4 + i, 1, 0, &[]),
-                wire(4 + i, 1, 1, 4 + (i + 1) % 3, 1, 0, &[]),
-            ]
-        })
-        .collect();
-    file(&defs, &elements, &wires)
-}
-
-/// The import says what an element is, never which conductor a point carries that its file does not call so: heaters in
-/// delta stay on phase wires, in a project imported now and in one an earlier version imported.
-#[test]
-fn a_heater_in_delta_stays_on_phase_wires() {
-    for named in [["", ""], ["1", "2"]] {
-        for (when, s) in [
-            ("imported now", imported("delta", &delta(named))),
-            ("an older project", older(&delta(named))),
-        ] {
-            let (heater, pins, _) = functions(&s, tagged(&s, "-R1"))[0].clone();
-            assert_eq!(
-                s.imported_element(heater.as_uuid()).map(|e| e.function),
-                Some("ew.fn.heater")
-            );
-            assert_eq!(pins, ["1", "2"], "{when}");
-            let looks = looks(&s);
-            assert_eq!(looks.len(), 6);
-            assert!(
-                (looks.iter()).all(|(colour, csa)| colour.contains("Bk") && csa == "0.75"),
-                "{when}: {looks:?}"
-            );
-            assert_eq!(found(&s, "EW-POT-001").len(), 0, "{when}");
-        }
-    }
-    // Its own names say it.
-    let s = imported("delta-named", &delta(["L", "N"]));
-    assert!(!found(&s, "EW-POT-001").is_empty());
 }
 
 /// An element that keeps the drawing it came with can show numbers the lists do not print: Check project says so as long
