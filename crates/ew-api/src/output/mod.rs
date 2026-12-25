@@ -232,7 +232,6 @@ pub use panel::{
 pub(crate) use potential_edit::volts_text;
 pub use potential_edit::{DefineAt, WireLook};
 pub use potential_offer::PotentialOffer;
-pub(crate) use potential_offer::said_type;
 pub use preview::PreviewEntity;
 pub use project_diff::textconv;
 pub use properties::{

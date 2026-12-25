@@ -17,7 +17,8 @@
 //! A potential that feeds and has a voltage (doc 08 §14.6 rule 1) is offered only a name of that voltage: a potential of
 //! another voltage is another one.
 //!
-//! A potential without a type whose name is a conductor's (`N`, `PE`, `L1-EXT`, `24V`, `0V`; [`said_type`]) counts as of
+//! A potential without a type whose name is a conductor's (`N`, `PE`, `L1-EXT`, `24V`, `0V`;
+//! [`ew_derive::said_type`]) counts as of
 //! that type, for a coil's feed and for the names of the type. Such a potential is itself offered its type (`Type L1?`),
 //! which gives its wires their colour and cross-section.
 
@@ -25,7 +26,7 @@ use std::collections::BTreeSet;
 
 use ew_derive::{
     CpRef, FunctionCps, NameSource, PotentialAttrsOf, PotentialFlow, PotentialNameOf, PotentialPartition, Q,
-    conductor_of_name, cp_label, name_of_conductor,
+    conductor_of_name, cp_label, name_of_conductor, said_type,
 };
 use ew_ids::{Id, Uuid};
 use ew_model::EndpointKey;
@@ -58,20 +59,6 @@ pub(crate) fn free_name(q: &Q, word: &str) -> String {
         .chain((2..).map(|n| format!("{word}-{n}")))
         .find(|n| ew_derive::potential_named(q, n).is_none())
         .unwrap_or_default()
-}
-
-/// The type of potential `id`: its own (a definition's or a member's role), else the type its name says when a
-/// definition, a source point or the supply gives the name and the name is a conductor's
-/// ([`ew_derive::conductor_of_name`]).
-pub(crate) fn said_type(q: &Q, id: ew_derive::PotentialId) -> Option<PotentialType> {
-    if let Some(t) = q.get::<PotentialAttrsOf>(id).ptype.as_ref() {
-        return Some(t.value.clone());
-    }
-    let name = q.get::<PotentialNameOf>(id).name.clone();
-    if fallback(&name.source) {
-        return None;
-    }
-    conductor_of_name(&name.text).map(|(t, _)| t)
 }
 
 /// Whether `name` is only the fallback name of a potential.

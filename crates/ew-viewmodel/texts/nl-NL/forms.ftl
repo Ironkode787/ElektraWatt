@@ -243,7 +243,9 @@ form-cable-shielded = afgeschermd
 form-cable-thinner = dunner dan de draden
 form-cable-no-csa = geen doorsnede
 form-cable-none-fits = Geen enkel kabelartikel hier past bij { $p0 }. Typ { $p0 } voor een kabel zonder artikel, of kies er een uit de lijst.
-form-cable-heading-fit = Passend ({ $p0 }) · { $p1 } andere hieronder niet bruikbaar
+form-cable-none-fits-wires = Geen enkel kabelartikel hier past bij deze draden. Kies er een uit de lijst en geef elke draad zijn ader, of maak er een met Nieuw kabeltype….
+form-cable-heading-fit = Passend ({ $p0 })
+form-cable-heading-other = Wel te kiezen, maar past niet ({ $p0 })
 form-cable-heading-unfit = Hier niet bruikbaar ({ $p0 })
 
 # A bus line's cable and plugs made in the window

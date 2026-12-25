@@ -1254,9 +1254,11 @@ impl Command for AddConductors {
 
 /// A cable given a cable part takes its cores from the part: their number, designations, cross-sections and
 /// colours. A conductor whose core the part names keeps it; the other conductors that carry wires take the part's
-/// other cores in core order, a shield a shield ([`ew_derive::cable_room`]); the conductors left without a core of the
-/// part and without wires go, and the part's cores no conductor took are added. Nothing happens for a device without a cable aspect or
-/// a part that is no cable part with cores. Rejected: more conductors carry wires than the part has cores.
+/// other cores by their kind (`CorePlace`: shield to shield, PE to green-yellow, others to non-PE cores;
+/// [`ew_derive::core_needs`], [`ew_derive::cable_room`]); the conductors left without a core of the part and without
+/// wires go, and the part's cores no conductor took are added. Nothing happens for a device without a cable aspect or
+/// a part that is no cable part with cores. Rejected when any wired conductor has no place in the part (`room.short`),
+/// with the same reason as the part dialog.
 pub(crate) fn cores_from_part(
     tx: &mut TxBuilder<'_>,
     cable: Id<Device>,
@@ -1278,31 +1280,28 @@ pub(crate) fn cores_from_part(
         .filter_map(|c| tx.get::<Conductor>(c))
         .collect();
     conductors.sort_by(|a, b| a.core.natural_cmp(&b.core));
-    let wired: BTreeSet<Id<Conductor>> = tx
-        .iter::<Connection>()
-        .iter()
-        .filter_map(|c| match c.kind {
-            ConnectionKind::Core(k) => Some(k),
-            _ => None,
-        })
-        .collect();
-    let (in_use, spare): (Vec<_>, Vec<_>) = conductors.iter().partition(|c| wired.contains(&c.id));
-    let used: Vec<(&str, bool)> = in_use.iter().map(|c| (c.core.as_str(), c.shield)).collect();
-    let room = ew_derive::cable_room(cores, &used);
-    if room.cores.0 > room.cores.1 {
-        return tx.reject(text!(
-            "refusal-cable-part-cores",
-            crate::words::device(tx, cable),
-            room.cores.0.to_string(),
-            copy.item.part_number.as_str(),
-            room.cores.1.to_string()
-        ));
+    let mut wired_by_cond: BTreeMap<Id<Conductor>, Vec<Id<Connection>>> = BTreeMap::new();
+    for c in tx.iter::<Connection>() {
+        if let ConnectionKind::Core(k) = c.kind {
+            wired_by_cond.entry(k).or_default().push(c.id);
+        }
     }
-    if room.shields.0 > room.shields.1 {
+    let (in_use, spare): (Vec<_>, Vec<_>) =
+        conductors.iter().partition(|c| wired_by_cond.contains_key(&c.id));
+    let entries: Vec<(&[Id<Connection>], Option<&str>)> = in_use
+        .iter()
+        .map(|c| (wired_by_cond[&c.id].as_slice(), Some(c.core.as_str())))
+        .collect();
+    let model = tx.planning_model()?;
+    let q = ew_derive::Q::new(model);
+    let needs = ew_derive::core_needs(&q, &entries);
+    let room = ew_derive::cable_room(cores, &needs);
+    if let Some(short) = room.short {
         return tx.reject(text!(
-            "refusal-cable-part-shield",
+            "refusal-cable-part-misfit",
             crate::words::device(tx, cable),
-            copy.item.part_number.as_str()
+            copy.item.part_number.as_str(),
+            short.text()
         ));
     }
     let mut taken = vec![false; cores.len()];

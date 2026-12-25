@@ -223,52 +223,230 @@ pub fn part_name(part: &Part) -> Option<&str> {
         .or_else(|| (!part.is_placeholder()).then(|| part.part_number.as_str()))
 }
 
-/// How the cores of a cable part take the conductors of a cable that carry wires ([`cable_room`]).
-#[derive(Clone, PartialEq, Eq, Debug)]
-pub struct CableRoom {
-    /// The part's core each conductor takes, by its index; `None` where none is left for it.
-    pub given: Vec<Option<usize>>,
-    /// The conductors that need a core, and the part's cores.
-    pub cores: (usize, usize),
-    /// The conductors that need a shield, and the part's shields.
-    pub shields: (usize, usize),
+/// What a wire needs: the core it was given or has, and the place it needs where the part has no core of that name
+/// (doc 08 §7.2.1).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct CoreNeed<'a> {
+    /// The core name the wire already has or was given, if any.
+    pub core: Option<&'a str>,
+    /// The kind of place the wire needs when the part does not name `core`.
+    pub place: CorePlace,
 }
 
-/// How the cores `cores` of a cable part take the conductors `used` of a cable that carry wires, each its core's
-/// designation and whether it is a shield (doc 08 §7): a conductor whose core the part names keeps it, the others take
-/// the part's other cores in order. A shield is no core: a conductor on a core takes a core and one on a shield a
-/// shield, so each kind is counted by itself.
-pub fn cable_room(cores: &[ew_schema::CableCore], used: &[(&str, bool)]) -> CableRoom {
-    let mut taken = vec![false; cores.len()];
-    let mut given: Vec<Option<usize>> = Vec::with_capacity(used.len());
-    for (core, _) in used {
-        let named = (0..cores.len()).find(|&i| !taken[i] && cores[i].core.as_str() == *core);
-        if let Some(i) = named {
-            taken[i] = true;
-        }
-        given.push(named);
-    }
-    let has = |shield: bool| cores.iter().filter(|k| k.shield == shield).count();
-    let mut needs = (0, 0);
-    for ((_, shield), at) in used.iter().zip(given.iter_mut()) {
-        let shield = at.map_or(*shield, |i| cores[i].shield);
-        if at.is_none() {
-            *at = (0..cores.len()).find(|&i| !taken[i] && cores[i].shield == shield);
-            if let Some(i) = *at {
-                taken[i] = true;
+/// Which kind of conductor a wire needs when the part has no core of the name it already has (doc 08 §7.2.1).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CorePlace {
+    /// Any non-shield, non-green-yellow core.
+    Core,
+    /// A green-yellow protective conductor core.
+    GreenYellow,
+    /// A cable shield conductor.
+    Shield,
+}
+
+/// Why a cable part has no place for every wire ([`cable_room`], doc 08 §7.2.1).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CableShort {
+    /// One or more wires are left without a place, and the part has at least as many shields free.
+    ShieldFree,
+    /// A PE wire has no green-yellow core left.
+    GreenYellow,
+    /// More non-PE, non-shield wires need a core than the part has non-PE cores.
+    Cores {
+        /// Non-PE, non-shield cores on the part.
+        have: usize,
+        /// Wires needing such a core.
+        need: usize,
+    },
+    /// A shield's wire has no shield left.
+    Shields,
+}
+
+impl CableShort {
+    /// The one wording of this shortage, shared by the Cable form, the part dialog and `part.assign`
+    /// (doc 08 §7.2.1).
+    pub fn text(&self) -> ew_l10n::Text {
+        match *self {
+            Self::ShieldFree => text!("cable-short-shield-free"),
+            Self::GreenYellow => text!("cable-short-green-yellow"),
+            Self::Cores { have, need } => {
+                text!("cable-short-cores", have.to_string(), need.to_string())
             }
+            Self::Shields => text!("cable-short-shields"),
         }
-        if shield {
-            needs.1 += 1;
+    }
+}
+
+/// The core of the part each wire takes, and what is short, if anything ([`cable_room`], doc 08 §7.2.1).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct CableRoom {
+    /// The part's core each wire takes, by its index; `None` where none is left for it.
+    pub given: Vec<Option<usize>>,
+    /// What is short, if any wire was left without a place.
+    pub short: Option<CableShort>,
+}
+
+/// Whether a pin or terminal name identifies a shield's wire (doc 08 §7.2.1 rule 8): `SH` (with or without a number)
+/// or `SHIELD`. No other place reads that name.
+fn is_shield_name(name: &str) -> bool {
+    let s = name.trim();
+    if s.eq_ignore_ascii_case("SHIELD") {
+        return true;
+    }
+    s.len() >= 2
+        && s.as_bytes()[..2].eq_ignore_ascii_case(b"SH")
+        && s[2..].bytes().all(|b| b.is_ascii_digit())
+}
+
+/// Whether `conn` ends at a pin or a terminal named `SH` (with or without a number) or `SHIELD` (doc 08 §7.2.1
+/// rule 8).
+fn has_shield_end(q: &Q, conn: &ew_schema::Connection) -> bool {
+    for end in [&conn.a, &conn.b] {
+        let ew_schema::Endpoint::Cp(f, idx) = end else {
+            continue;
+        };
+        if q.get::<crate::FunctionCps>(*f)
+            .iter()
+            .any(|cp| cp.idx == *idx && is_shield_name(&cp.designation))
+        {
+            return true;
+        }
+        let term = q
+            .functions()
+            .get(*f)
+            .and_then(|func| func.device)
+            .and_then(|dev| q.devices().get(dev))
+            .and_then(|dev| dev.aspects.terminal.as_ref());
+        if term.is_some_and(|t| is_shield_name(t.designation.as_str())) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Whether `c` is a green-yellow protective conductor core (not a shield).
+fn is_green_yellow_core(c: &ew_schema::CableCore) -> bool {
+    !c.shield
+        && c.colour
+            == Some(ew_schema::ColourSpec::two(
+                ew_schema::ColourCode::Iec(ew_schema::IecColour::Gn),
+                ew_schema::ColourCode::Iec(ew_schema::IecColour::Ye),
+            ))
+}
+
+/// One need per core: its wires, several where a cable's core runs on over pages, and the name of the core they were
+/// given or have. The one answer to which wire is a PE's and which the shield's (doc 08 §7.2.1 rule 8).
+pub fn core_needs<'a>(q: &Q, cores: &[(&[Id<ew_schema::Connection>], Option<&'a str>)]) -> Vec<CoreNeed<'a>> {
+    let partition = q.get::<crate::PotentialPartition>(());
+    let connections = q.connections();
+    let conductors = q.conductors();
+    cores
+        .iter()
+        .map(|(wires, core)| {
+            let core = core.map(str::trim).filter(|s| !s.is_empty());
+            let mut has_core = false;
+            let mut is_shield_core = false;
+            let mut has_sh_end = false;
+            let mut is_pe = false;
+            for w in *wires {
+                let Some(conn) = connections.get(*w) else {
+                    continue;
+                };
+                if let ew_schema::ConnectionKind::Core(k) = conn.kind {
+                    has_core = true;
+                    if conductors.get(k).is_some_and(|c| c.shield) {
+                        is_shield_core = true;
+                    }
+                } else if has_shield_end(q, conn) {
+                    has_sh_end = true;
+                }
+                let ptype = ew_model::EndpointKey::of(&conn.a)
+                    .or_else(|| ew_model::EndpointKey::of(&conn.b))
+                    .and_then(|ep| partition.potential_at(ep))
+                    .and_then(|p| crate::said_type(q, p.id));
+                if ptype == Some(ew_schema::PotentialType::Pe) {
+                    is_pe = true;
+                }
+            }
+            let place = if is_shield_core || (!has_core && has_sh_end) {
+                CorePlace::Shield
+            } else if is_pe {
+                CorePlace::GreenYellow
+            } else {
+                CorePlace::Core
+            };
+            CoreNeed { core, place }
+        })
+        .collect()
+}
+
+/// The core of `cores` each wire in `wires` takes, and what is short, if anything (doc 08 §7.2.1): a core that was
+/// given or that the wire has, and that the part names, goes first, whatever its colour; of the rest each wire takes
+/// a place of its own kind (no wire but a PE's takes a green-yellow core, and none but the shield's a shield).
+/// `CableShort::ShieldFree` when wires are left without a place and the part has at least as many shields free.
+pub fn cable_room(cores: &[ew_schema::CableCore], wires: &[CoreNeed<'_>]) -> CableRoom {
+    let mut taken = vec![false; cores.len()];
+    let mut given: Vec<Option<usize>> = vec![None; wires.len()];
+    for (idx, need) in wires.iter().enumerate() {
+        let Some(name) = need.core else {
+            continue;
+        };
+        if let Some(i) = (0..cores.len()).find(|&i| !taken[i] && cores[i].core.as_str() == name) {
+            taken[i] = true;
+            given[idx] = Some(i);
+        }
+    }
+    for (idx, need) in wires.iter().enumerate() {
+        if given[idx].is_some() {
+            continue;
+        }
+        let at = (0..cores.len()).find(|&i| {
+            !taken[i]
+                && match need.place {
+                    CorePlace::Shield => cores[i].shield,
+                    CorePlace::GreenYellow => is_green_yellow_core(&cores[i]),
+                    CorePlace::Core => !cores[i].shield && !is_green_yellow_core(&cores[i]),
+                }
+        });
+        if let Some(i) = at {
+            taken[i] = true;
+            given[idx] = Some(i);
+        }
+    }
+    let unmatched: Vec<usize> = given
+        .iter()
+        .enumerate()
+        .filter_map(|(i, g)| g.is_none().then_some(i))
+        .collect();
+    let short = if unmatched.is_empty() {
+        None
+    } else {
+        let free_shields = (0..cores.len()).filter(|&i| !taken[i] && cores[i].shield).count();
+        if free_shields >= unmatched.len() {
+            Some(CableShort::ShieldFree)
+        } else if unmatched.iter().any(|&i| wires[i].place == CorePlace::Shield) {
+            Some(CableShort::Shields)
+        } else if unmatched
+            .iter()
+            .any(|&i| wires[i].place == CorePlace::GreenYellow)
+        {
+            Some(CableShort::GreenYellow)
         } else {
-            needs.0 += 1;
+            let have = cores
+                .iter()
+                .filter(|c| !c.shield && !is_green_yellow_core(c))
+                .count();
+            let unmatched_core = unmatched
+                .iter()
+                .filter(|&&i| wires[i].place == CorePlace::Core)
+                .count();
+            Some(CableShort::Cores {
+                have,
+                need: have + unmatched_core,
+            })
         }
-    }
-    CableRoom {
-        given,
-        cores: (needs.0, has(false)),
-        shields: (needs.1, has(true)),
-    }
+    };
+    CableRoom { given, short }
 }
 
 /// A cable's type in writing, the one wording of every place that shows it (the Cable form's type and its list of parts,

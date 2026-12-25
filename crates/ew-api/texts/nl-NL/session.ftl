@@ -575,8 +575,6 @@ error-cable-type = “{ $p0 }” is geen kabeltype. Schrijf het als 3G1.5 of 4x0
 error-cable-core-unknown = De kabel heeft geen ader { $p0 }: zijn aders zijn { $p1 }.
 error-cable-core-twice = Ader { $p0 } is aan twee draden gegeven: geef elke draad een eigen ader.
 error-cable-core-not-in-type = Ader { $p0 } heeft nog een draad, maar { $p1 } heeft die ader niet: geef die draad een ader van het type ({ $p2 }) of geen.
-form-cable-skip-no-pe = geen groen-gele ader voor PE
-form-cable-skip-few-cores = { $p0 } aders beschikbaar, { $p1 } nodig
 symbol-items-limit = Het symbool heeft meer dan { $p0 } tekenelementen of aansluitpunten, het meeste dat een symbool mag hebben.
 symbol-input-version = Dit formaat voor symboolontwerp wordt niet ondersteund.
 symbol-invalid-key = Gebruik een sleutel met letters, cijfers, punten, koppeltekens of onderstrepingstekens: { $p0 }.
@@ -645,9 +643,6 @@ error-cable-row-no-size = { $p0 } aders hebben een doorsnede nodig: geef die in 
 error-cable-section-csa = “{ $p0 }” is geen doorsnede: typ de vierkante millimeters, zoals 1,5, of een maat zoals AWG20 of 250 kcmil
 error-cable-section-core = Ader { $p0 } heeft een eigen naam nodig (“{ $p1 }”), zoals 1 of BN
 error-cable-section-colour = Ader { $p0 }: “{ $p1 }” is geen kleurcode; typ er een zoals BK, BN of GNYE, of laat het leeg
-part-misfit-cores = { $p0 } aders, te weinig voor zijn { $p1 } draden
-part-misfit-pe = geen beschermingsleiding voor zijn PE-draad
-part-misfit-shield = geen afscherming voor de draad op zijn afscherming
 part-use-glands = { $count ->
         [one] 1 kabelwartel
        *[many] { $n } kabelwartels

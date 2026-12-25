@@ -417,49 +417,50 @@ pub(in crate::shell) fn retype(
             *cell = core;
         }
     }
-    // A new cable (its form asks for a part) says at once why a cable part cannot take these wires (the same
-    // sentence as the greyed row and Apply), or which wire a written type leaves without a core.
+    // A new cable (its form asks for a part) names the first wire left without a core by rule 7's sentence.
     if form.fields.iter().any(|f| f.name == "part") {
-        let typed = form
-            .fields
+        let places = session.core_places(wires);
+        let rows: Vec<(String, String, ew_api::window::CorePlace)> = table
+            .rows
             .iter()
-            .find(|f| f.name == "type")
-            .map_or("", |f| f.value.as_str());
-        if let Some(skip) = session.cable_part_skip(wires, typed) {
-            let refused = skip.refused();
-            let args: Vec<ew_api::TextArg> = refused.args.into_iter().map(Into::into).collect();
-            form.error = Some(strings::keyed(Key::run_time(refused.key), args).into());
-        } else {
-            let rows: Vec<(String, String)> = table
-                .rows
-                .iter()
-                .map(|r| (r.key.clone(), r.cells.first().cloned().unwrap_or_default()))
-                .collect();
-            if let Some(message) = coreless(&cores, &rows) {
-                form.error = Some(message.into());
-            }
+            .zip(places)
+            .map(|(r, place)| (r.key.clone(), r.cells.first().cloned().unwrap_or_default(), place))
+            .collect();
+        if let Some(message) = coreless(&cores, &rows) {
+            form.error = Some(message.into());
         }
     }
 }
 
-/// Why the first of `rows` (a wire in words, its core) has no core of the type `cores`, in a sentence: the type's
-/// only free cores are green-yellow, kept for a protective conductor, or it has none free; `None` when every row has
-/// a core.
+/// Why the first of `rows` (a wire in words, its core, its [`ew_api::window::CorePlace`]) has no core of the type
+/// `cores`, in the one sentence of doc 08 §7.2.1 rule 7; `None` when every row has a core.
 pub(in crate::shell) fn coreless(
     cores: &[ew_api::window::TypeCore],
-    rows: &[(String, String)],
+    rows: &[(String, String, ew_api::window::CorePlace)],
 ) -> Option<ew_api::Text> {
-    let (wire, _) = rows.iter().find(|(_, core)| core.trim().is_empty())?;
+    use ew_api::window::CorePlace;
+    let (wire, _, place) = rows.iter().find(|(_, core, _)| core.trim().is_empty())?;
+    let used = |core: &str| rows.iter().any(|(_, c, _)| c.trim() == core);
+    let free_shield = cores.iter().find(|c| c.shield && !used(&c.core));
     let free_green_yellow = cores
         .iter()
-        .filter(|c| !rows.iter().any(|(_, core)| core.trim() == c.core))
-        .any(ew_api::window::TypeCore::green_yellow);
-    Some(if free_green_yellow {
+        .any(|c| !c.shield && c.green_yellow() && !used(&c.core));
+    let non_shield_count = cores.iter().filter(|c| !c.shield).count();
+    Some(if *place == CorePlace::Shield && free_shield.is_none() {
+        strings::keyed(key!("error-cable-wire-no-core-shield"), vec![wire.clone().into()])
+    } else if let Some(sh) = free_shield {
+        strings::keyed(
+            key!("error-cable-wire-no-core-shield-free"),
+            vec![wire.clone().into(), sh.core.clone().into()],
+        )
+    } else if *place == CorePlace::GreenYellow && !free_green_yellow {
+        strings::keyed(key!("error-cable-wire-no-core-no-pe"), vec![wire.clone().into()])
+    } else if free_green_yellow {
         strings::keyed(key!("error-cable-wire-no-core-pe"), vec![wire.clone().into()])
     } else {
         strings::keyed(
             key!("error-cable-wire-no-core"),
-            vec![wire.clone().into(), cores.len().to_string().into()],
+            vec![wire.clone().into(), non_shield_count.to_string().into()],
         )
     })
 }
@@ -489,40 +490,17 @@ impl Frame {
     pub fn form_option_disabled(&self, form: &FormDialog, field: &str, choice: &str) -> bool {
         form.action == CABLE_FROM_WIRES && field == "part" && choice.starts_with(SKIPPED_CABLE_PREFIX)
     }
+}
 
+impl Whole {
     /// The heading a form's list shows over its option `choice` where the option starts a group: Report block…'s
     /// kinds and the lists of New page…'s types under the headings of the lists
     /// ([`super::creation::report_kind_heading`]), New page…'s page types under Pages, Add accessory's parts that say
-    /// no kind under Kind not said, Cable…'s fitting and unchoosable cable types; `None` for an option of the group
-    /// of the option before it and for every other list.
+    /// no kind under Kind not said, Cable…'s fitting, other choosable and unchoosable cable types; `None` for an
+    /// option of the group of the option before it and for every other list.
     pub fn form_option_heading(&self, form: &FormDialog, field: &str, choice: &str) -> Option<String> {
         if form.action == CABLE_FROM_WIRES && field == "part" {
-            let options = &form.fields.iter().find(|f| f.name == field)?.options;
-            let is_fit =
-                |v: &str| !v.is_empty() && v != NEW_CABLE_TYPE && !v.starts_with(SKIPPED_CABLE_PREFIX);
-            let fit_count = options.iter().filter(|(v, _)| is_fit(v)).count();
-            let skip_count = options
-                .iter()
-                .filter(|(v, _)| v.starts_with(SKIPPED_CABLE_PREFIX))
-                .count();
-            let first_fit = options.iter().find(|(v, _)| is_fit(v)).map(|(v, _)| v.as_str());
-            let first_skip = options
-                .iter()
-                .find(|(v, _)| v.starts_with(SKIPPED_CABLE_PREFIX))
-                .map(|(v, _)| v.as_str());
-            if first_fit == Some(choice) && skip_count > 0 {
-                return Some(strings::format(
-                    key!("form-cable-heading-fit"),
-                    &[&fit_count.to_string(), &skip_count.to_string()],
-                ));
-            }
-            if first_skip == Some(choice) {
-                return Some(strings::format(
-                    key!("form-cable-heading-unfit"),
-                    &[&skip_count.to_string()],
-                ));
-            }
-            return None;
+            return self.cable_option_heading(form, choice);
         }
         // Add accessory's Part: Kind not said over the parts that say no kind.
         if let Some(session) = self.project_session()

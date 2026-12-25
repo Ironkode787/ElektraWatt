@@ -180,12 +180,14 @@ fn every_selected_wire_becomes_a_core_or_the_form_says_which_cannot() {
     match d.shell_mut().dialog().cloned() {
         Some(Dialog::Form(f)) => {
             let part = &f.fields[0];
-            let choosable_3g = part.options.iter().any(|o| {
-                !d.shell_mut().form_option_disabled(&f, &part.name, &o.0) && o.1.contains(" \u{b7} 3G")
+            let choosable_unshielded_3g = part.options.iter().any(|o| {
+                !d.shell_mut().form_option_disabled(&f, &part.name, &o.0)
+                    && o.1.contains(" \u{b7} 3G")
+                    && !o.1.contains("shielded")
             });
             assert!(
-                !choosable_3g,
-                "a 3G cable is not choosable for three non-PE wires: {:?}",
+                !choosable_unshielded_3g,
+                "an unshielded 3G cable is not choosable for three non-PE wires: {:?}",
                 part.options
             );
             assert!(
@@ -241,7 +243,7 @@ fn every_selected_wire_becomes_a_core_or_the_form_says_which_cannot() {
         .dispatch("part.pick", &json!({"part": "EW-GEN-CBL-4"}));
     match out {
         Outcome::Failed { message } => {
-            assert!(message.contains("has only 2 cores"), "{message}");
+            assert!(message.contains("2 cores available, 3 needed"), "{message}");
         }
         other => panic!("not refused: {other:?}"),
     }

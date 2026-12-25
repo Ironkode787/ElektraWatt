@@ -722,3 +722,10 @@ part-member-report-from = From
 part-member-report-to = To
 part-member-report-from-level = From level
 part-member-report-to-level = To level
+
+## Cable part room shortages (`ew_derive::CableShort`, doc 08 §7.2.1)
+
+cable-short-shield-free = one wire left for its shield
+cable-short-green-yellow = no green-yellow core left for PE
+cable-short-cores = { $p0 } cores available, { $p1 } needed
+cable-short-shields = no shield left for a shield's wire

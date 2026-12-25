@@ -243,6 +243,7 @@ fn a_cable_without_a_part_offers_its_cable_types_the_misfits_greyed() {
     assert_eq!(offer.label, "Choose a cable type…");
     assert_eq!(d.shell_mut().dispatch(offer.id, &offer.params), Outcome::Done);
     let misfit_row;
+    let first_reason;
     match d.shell_mut().dialog() {
         Some(Dialog::Parts(PartsDialog::PartChoose(c))) => {
             assert!(c.offers.iter().all(|o| o.kind == "cable"), "cable parts only");
@@ -257,9 +258,13 @@ fn a_cable_without_a_part_offers_its_cable_types_the_misfits_greyed() {
                 c.misfits[first_misfit..].iter().all(Option::is_some),
                 "then the others"
             );
-            assert_eq!(
-                c.misfit(first_misfit).as_deref(),
-                Some("no protective conductor for its PE wire")
+            first_reason = c.misfit(first_misfit).expect("first misfit reason");
+            assert!(
+                c.misfits
+                    .iter()
+                    .enumerate()
+                    .any(|(i, _)| c.misfit(i).as_deref() == Some("no green-yellow core left for PE")),
+                "an unshielded cable without GNYE says no green-yellow core left for PE"
             );
         }
         other => panic!("no part dialog: {other:?}"),
@@ -274,7 +279,7 @@ fn a_cable_without_a_part_offers_its_cable_types_the_misfits_greyed() {
     for _ in 0..=misfit_row {
         d.input(&key("down"));
     }
-    let said = "It cannot stand there. no protective conductor for its PE wire";
+    let said = format!("It cannot stand there. {first_reason}");
     let seen = d.texts().iter().filter(|t| t.as_str() == said).count();
     assert!(
         seen >= 2,
@@ -575,18 +580,20 @@ fn sensor_lead_offers_sensor_cable_reopens_on_second_sensor_and_refuses_too_few_
     shown(&mut d2);
     match d2.shell_mut().dialog() {
         Some(Dialog::Form(f)) => {
-            assert_eq!(
-                f.error
-                    .as_ref()
-                    .and_then(ew_viewmodel::strings::Kept::words)
-                    .as_deref(),
-                Some("2 cores available, 3 needed"),
-                "Apply must refuse with the exact same sentence as the greyed row"
+            let err = f
+                .error
+                .as_ref()
+                .and_then(ew_viewmodel::strings::Kept::words)
+                .unwrap_or_default();
+            assert!(
+                err.contains("gets no core") && err.contains("green-yellow"),
+                "Apply must refuse with rule 7's sentence naming the wire: {err}"
             );
         }
         other => panic!("Apply should have refused EW-GEN-CBL-1: {other:?}"),
     }
-    // An own cable with too few cores made via New cable type… follows the same rule: greyed and refused identically.
+    // An own cable with too few cores made via New cable type… follows the same rule: greyed in the list and refused
+    // by rule 7's sentence at typing and Apply.
     let new_entry2 = match d2.shell_mut().dialog() {
         Some(Dialog::Form(f)) => f.fields[0].options[1].0.clone(),
         other => panic!("not the Cable form: {other:?}"),
@@ -614,12 +621,14 @@ fn sensor_lead_offers_sensor_cable_reopens_on_second_sensor_and_refuses_too_few_
                 "unfit own cable must stay greyed: {}",
                 part.value
             );
-            assert_eq!(
-                f.error
-                    .as_ref()
-                    .and_then(ew_viewmodel::strings::Kept::words)
-                    .as_deref(),
-                Some("2 cores available, 3 needed")
+            let err = f
+                .error
+                .as_ref()
+                .and_then(ew_viewmodel::strings::Kept::words)
+                .unwrap_or_default();
+            assert!(
+                err.contains("gets no core") && err.contains("2 cores are all taken"),
+                "typing must show rule 7's sentence: {err}"
             );
         }
         other => panic!("not the Cable form after Save: {other:?}"),
@@ -628,12 +637,14 @@ fn sensor_lead_offers_sensor_cable_reopens_on_second_sensor_and_refuses_too_few_
     shown(&mut d2);
     match d2.shell_mut().dialog() {
         Some(Dialog::Form(f)) => {
-            assert_eq!(
-                f.error
-                    .as_ref()
-                    .and_then(ew_viewmodel::strings::Kept::words)
-                    .as_deref(),
-                Some("2 cores available, 3 needed")
+            let err = f
+                .error
+                .as_ref()
+                .and_then(ew_viewmodel::strings::Kept::words)
+                .unwrap_or_default();
+            assert!(
+                err.contains("gets no core") && err.contains("2 cores are all taken"),
+                "Apply must refuse with rule 7's sentence: {err}"
             );
         }
         other => panic!("Apply should have refused OWN-2C-UNFIT: {other:?}"),

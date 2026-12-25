@@ -92,6 +92,14 @@ impl Whole {
     pub(in crate::shell) fn cable_size_note(&self, form: &crate::shell::FormDialog) -> Option<String> {
         self.lens::<schematic::State>().cable_size_note(form)
     }
+    /// schematic's `cable_option_heading`.
+    pub(in crate::shell) fn cable_option_heading(
+        &self,
+        form: &crate::shell::FormDialog,
+        choice: &str,
+    ) -> Option<String> {
+        self.lens::<schematic::State>().cable_option_heading(form, choice)
+    }
     /// schematic's `cable_tick_set`.
     pub(in crate::shell) fn cable_tick_set(&self) -> bool {
         self.lens::<schematic::State>().cable_tick_set()

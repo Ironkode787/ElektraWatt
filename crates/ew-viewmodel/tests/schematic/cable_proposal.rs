@@ -53,8 +53,8 @@ fn set_wire_csa(s: &mut ShellModel, wire: &str, csa: &str) {
     );
 }
 
-/// Deletes `-103W1` on page 103 and returns the four motor wires `(u1, v1, w1, pe)` in that order.
-fn motor_wires(s: &mut ShellModel, tmp: &Tmp) -> [String; 4] {
+/// Deletes `-103W1` on page 103 and returns the five motor wires `(u1, v1, w1, pe, sh)` in that order.
+fn motor_five_wires(s: &mut ShellModel, tmp: &Tmp) -> [String; 5] {
     done(
         s,
         "command.run",
@@ -62,7 +62,7 @@ fn motor_wires(s: &mut ShellModel, tmp: &Tmp) -> [String; 4] {
     );
     done(s, "file.save", json!({}));
     let (session, _) = Session::open_read_only(&tmp.sample_copy(), "test").expect("saved copy");
-    let find = |pin: &str| -> String {
+    let find = |needle: &str| -> String {
         tables(s)
             .connections
             .iter()
@@ -70,12 +70,57 @@ fn motor_wires(s: &mut ShellModel, tmp: &Tmp) -> [String; 4] {
             .find(|w| {
                 session
                     .connection_words("103", *w)
-                    .is_some_and(|t| t.english().contains(&format!("-103M1:{pin}")))
+                    .is_some_and(|t| t.english().contains(needle) && t.english().contains("-103M1:"))
             })
-            .unwrap_or_else(|| panic!("no motor wire for -103M1:{pin}"))
+            .unwrap_or_else(|| panic!("no motor wire matching {needle}"))
             .to_string()
     };
-    [find("U1"), find("V1"), find("W1"), find("PE")]
+    [
+        find("-103M1:U1"),
+        find("-103M1:V1"),
+        find("-103M1:W1"),
+        find("-X1031:PE"),
+        find("-X1031:SH"),
+    ]
+}
+
+/// Deletes `-103W1` on page 103 and returns the four motor wires `(u1, v1, w1, pe)` in that order.
+fn motor_wires(s: &mut ShellModel, tmp: &Tmp) -> [String; 4] {
+    let [u1, v1, w1, pe, _] = motor_five_wires(s, tmp);
+    [u1, v1, w1, pe]
+}
+
+fn form_cores(f: &FormDialog) -> Vec<String> {
+    f.table
+        .as_ref()
+        .expect("cores table")
+        .rows
+        .iter()
+        .map(|r| r.cells.first().cloned().unwrap_or_default())
+        .collect()
+}
+
+fn form_error(f: &FormDialog) -> String {
+    f.error
+        .as_ref()
+        .and_then(ew_viewmodel::strings::Kept::words)
+        .unwrap_or_default()
+}
+
+fn rename_terminal(s: &mut ShellModel, tag: &str, to: &str) {
+    done(
+        s,
+        "command.run",
+        json!({
+            "cmd": "fields.set",
+            "params": {
+                "kind": "device",
+                "targets": [{"ref": format!("tag:{tag}")}],
+                "path": "terminal.designation",
+                "value": to
+            }
+        }),
+    );
 }
 
 /// Returns `count` plain 0.75 mm² non-PE wires on page 104.
@@ -410,4 +455,389 @@ fn sensor_lead_with_hand_size_follows_rules_1_to_5_and_does_not_propose_sensor_c
     );
     assert_eq!(value(&f, "part"), "EW-GEN-CBL-11");
     assert_eq!(value(&f, "type"), "EW-GEN-CBL-11");
+}
+
+/// Row 4: the sample's motor with the wire from `-X1031:SH` to its PE proposes EW-GEN-CBL-25 (4G2.5 shielded) with
+/// BN, BK, GY, GNYE, and SHIELD on the SH wire regardless of selection order, greys unshielded parts with
+/// "no shield left for a shield's wire", and makes the cable on Enter or via EW-CORE-034's fix.
+#[test]
+fn motor_with_shield_wire_proposes_4g25_shielded_and_works_via_fix() {
+    let tmp = Tmp::new("proposal-motor-shield");
+    let mut s = tmp.sample_in(Mode::Gui, true, "103");
+    let [u1, v1, w1, pe, sh] = motor_five_wires(&mut s, &tmp);
+
+    // Select in reversed order: SH and PE before the three phases.
+    select_ids(
+        &mut s,
+        &[sh.clone(), pe.clone(), w1.clone(), v1.clone(), u1.clone()],
+    );
+    done(&mut s, "cable.from_wires", json!({}));
+    let f = form(&s);
+    assert_eq!(value(&f, "part"), "EW-GEN-CBL-25");
+    assert_eq!(value(&f, "type"), "EW-GEN-CBL-25");
+    let row_core = |needle: &str| -> String {
+        f.table
+            .as_ref()
+            .expect("cores table")
+            .rows
+            .iter()
+            .find(|r| r.key.contains(needle))
+            .unwrap_or_else(|| panic!("no row matching {needle}"))
+            .cells[0]
+            .clone()
+    };
+    assert_eq!(row_core("-X1031:SH"), "SHIELD");
+    assert_eq!(row_core("-X1031:PE"), "GNYE");
+    assert_eq!(row_core("-103M1:U1"), "BN");
+    assert_eq!(row_core("-103M1:V1"), "BK");
+    assert_eq!(row_core("-103M1:W1"), "GY");
+    // Three list headings: Fitting, Can be chosen but do not fit, Cannot be chosen here.
+    let part = f.fields.iter().find(|x| x.name == "part").expect("part");
+    let headings: Vec<String> = part
+        .options
+        .iter()
+        .filter_map(|(v, _)| s.form_option_heading(&f, "part", v))
+        .collect();
+    assert!(
+        headings.iter().any(|h| h.starts_with("Fitting (")),
+        "missing Fitting heading: {headings:?}"
+    );
+    assert!(
+        headings
+            .iter()
+            .any(|h| h.starts_with("Can be chosen, but do not fit (")),
+        "missing Can be chosen heading: {headings:?}"
+    );
+    assert!(
+        headings.iter().any(|h| h.starts_with("Cannot be chosen here (")),
+        "missing Cannot be chosen heading: {headings:?}"
+    );
+    let (c16_val, c16_words) = option_words(&f, "EW-GEN-CBL-16").expect("EW-GEN-CBL-16");
+    assert!(
+        s.form_option_disabled(&f, "part", &c16_val),
+        "unshielded part must be greyed: {c16_words}"
+    );
+    assert!(
+        c16_words.contains("no shield left for a shield's wire"),
+        "unshielded reason: {c16_words}"
+    );
+    assert_eq!(s.submit_form(), Outcome::Done);
+    assert!(s.dialog().is_none(), "Enter makes the shielded motor cable");
+
+    // Undo and drive the same five wires through EW-CORE-034's quick fix.
+    done(&mut s, "edit.undo", json!({}));
+    done(&mut s, "messages.show", json!({"on": true}));
+    done(
+        &mut s,
+        "navigator.filter",
+        json!({"kind": "messages", "text": "EW-CORE-034"}),
+    );
+    done(&mut s, "messages.next", json!({}));
+    done(&mut s, "messages.fix", json!({}));
+    let f = form(&s);
+    assert_eq!(value(&f, "part"), "EW-GEN-CBL-25");
+    assert_eq!(value(&f, "type"), "EW-GEN-CBL-25");
+    assert!(
+        form_cores(&f).iter().any(|c| c == "SHIELD"),
+        "fix must assign SHIELD: {:?}",
+        form_cores(&f)
+    );
+    assert_eq!(s.submit_form(), Outcome::Done);
+}
+
+/// Row 5: the sample's motor five wires with EW-GEN-CBL-25 typed and BN BK GY GNYE SHIELD given by hand is made.
+#[test]
+fn motor_with_shield_wire_and_hand_cores_is_made() {
+    let tmp = Tmp::new("proposal-motor-shield-hand");
+    let mut s = tmp.sample_in(Mode::Gui, true, "103");
+    let [u1, v1, w1, pe, sh] = motor_five_wires(&mut s, &tmp);
+    select_ids(&mut s, &[u1, v1, w1, pe, sh]);
+    done(&mut s, "cable.from_wires", json!({}));
+    s.set_form_field("type", "EW-GEN-CBL-25");
+    for (row, core) in ["BN", "BK", "GY", "GNYE", "SHIELD"].iter().enumerate() {
+        s.set_form_table_cell(row, Some(0), core);
+    }
+    assert_eq!(s.submit_form(), Outcome::Done);
+    assert!(s.dialog().is_none(), "hand-given cores must apply");
+}
+
+/// Row 6: the sample's motor where the shield terminal is renamed to S1 (not SH) proposes EW-GEN-CBL-25 as
+/// ShieldFree, leaves both PE wires empty with rule 7's free-shield sentence, refuses Enter until GNYE and SHIELD are
+/// given, and then makes the cable.
+#[test]
+fn motor_with_clamp_s1_proposes_shielded_leaves_pe_wires_empty_until_named() {
+    let tmp = Tmp::new("proposal-motor-s1");
+    let mut s = tmp.sample_in(Mode::Gui, true, "103");
+    let [u1, v1, w1, pe, sh] = motor_five_wires(&mut s, &tmp);
+    rename_terminal(&mut s, "-X1031:SH", "S1");
+    select_ids(&mut s, &[u1, v1, w1, pe, sh]);
+    done(&mut s, "cable.from_wires", json!({}));
+    let f = form(&s);
+    assert_eq!(value(&f, "part"), "EW-GEN-CBL-25");
+    assert_eq!(value(&f, "type"), "EW-GEN-CBL-25");
+    assert_eq!(form_cores(&f), ["BN", "BK", "GY", "", ""]);
+    let err = form_error(&f);
+    assert!(
+        err.contains("gets no core") && err.contains("SHIELD"),
+        "rule 7 free-shield sentence expected: {err}"
+    );
+    let out = s.submit_form();
+    assert!(
+        matches!(out, Outcome::Failed { .. }),
+        "Enter must make nothing before PE and shield are named: {out:?}"
+    );
+    s.set_form_table_cell(3, Some(0), "GNYE");
+    s.set_form_table_cell(4, Some(0), "SHIELD");
+    assert_eq!(s.submit_form(), Outcome::Done);
+    assert!(s.dialog().is_none(), "cable made once GNYE and SHIELD given");
+}
+
+/// Row 7: two wires of 0.75 mm² and one from a terminal SH propose EW-GEN-CBL-22 (2X0.75 shielded) with BN, BU,
+/// SHIELD, made by Enter and also with the cores given by hand.
+#[test]
+fn two_075_wires_and_sh_propose_2x075_shielded() {
+    let tmp = Tmp::new("proposal-2x075-sh");
+    let mut s = tmp.sample_in(Mode::Gui, true, "104");
+    // Two plain 0.75 mm² non-PE wires on page 104, plus one wire from a terminal renamed to SH.
+    let plain = control_wires_104(&mut s, &tmp, 2);
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "cable.delete", "params": {"cable": {"ref": "tag:-104W2"}}}),
+    );
+    done(&mut s, "file.save", json!({}));
+    let (session, _) = Session::open_read_only(&tmp.sample_copy(), "test").expect("saved copy");
+    let (sh_wire, sh_term) = tables(&s)
+        .connections
+        .iter()
+        .filter(|c| c.kind == "wire" && !plain.contains(&c.id.to_string()))
+        .find_map(|c| {
+            let w = session.connection_words("104", c.id)?.english();
+            let term = w
+                .split_whitespace()
+                .find(|tok| tok.starts_with("-X1041:") && tok.ends_with("/b"))
+                .map(|tok| tok.split('/').next().unwrap().to_owned())?;
+            // Ensure neither of the two plain wires touches this terminal.
+            let touches_plain = plain.iter().any(|pw| {
+                pw.parse::<Uuid>()
+                    .ok()
+                    .and_then(|u| session.connection_words("104", u))
+                    .is_some_and(|pw| pw.english().contains(&format!("{term}/")))
+            });
+            (!touches_plain).then_some((c.id.to_string(), term))
+        })
+        .expect("a -X1041/b wire distinct from the two plain wires");
+    rename_terminal(&mut s, &sh_term, "SH");
+
+    let sel = [plain[0].clone(), plain[1].clone(), sh_wire];
+    select_ids(&mut s, &sel);
+    done(&mut s, "cable.from_wires", json!({}));
+    let f = form(&s);
+    assert_eq!(value(&f, "part"), "EW-GEN-CBL-22");
+    assert_eq!(value(&f, "type"), "EW-GEN-CBL-22");
+    assert_eq!(form_cores(&f), ["BN", "BU", "SHIELD"]);
+    assert_eq!(s.submit_form(), Outcome::Done);
+
+    // Undo and apply again with the cores given by hand.
+    done(&mut s, "edit.undo", json!({}));
+    select_ids(&mut s, &sel);
+    done(&mut s, "cable.from_wires", json!({}));
+    s.set_form_field("type", "EW-GEN-CBL-22");
+    for (row, core) in ["BN", "BU", "SHIELD"].iter().enumerate() {
+        s.set_form_table_cell(row, Some(0), core);
+    }
+    assert_eq!(s.submit_form(), Outcome::Done);
+}
+
+/// Row 9: choosing the shielded EW-GEN-CBL-25 for a motor without a shield's wire makes the cable with its shield
+/// unconnected, and EW-CORE-037 reports it.
+#[test]
+fn shielded_cable_without_shield_wire_applies_and_triggers_ew_core_037() {
+    let tmp = Tmp::new("proposal-unused-shield");
+    let mut s = tmp.sample_in(Mode::Gui, true, "103");
+    let [u1, v1, w1, pe] = motor_wires(&mut s, &tmp);
+    select_ids(&mut s, &[u1, v1, w1, pe]);
+    done(&mut s, "cable.from_wires", json!({}));
+    s.set_form_field("part", "EW-GEN-CBL-25");
+    let f = form(&s);
+    assert_eq!(form_cores(&f), ["BN", "BK", "GY", "GNYE"]);
+    assert_eq!(s.submit_form(), Outcome::Done);
+    done(&mut s, "messages.show", json!({"on": true}));
+    let has_037 = s.nav(NavKind::Messages).and_then(|n| n.table()).is_some_and(|t| {
+        t.nodes
+            .iter()
+            .any(|n| n.cells.get(1).is_some_and(|c| c == "EW-CORE-037"))
+    });
+    assert!(has_037, "EW-CORE-037 must report the unconnected shield");
+}
+
+/// Row 10: typing EW-GEN-CBL-17 (5G2.5, no shield) for the motor with its shield names the shield's wire ("no shield
+/// left for it"); giving it BU by hand makes the cable.
+#[test]
+fn unshielded_5g25_typed_for_motor_with_shield_names_shield_wire_and_accepts_hand_bu() {
+    let tmp = Tmp::new("proposal-5g25-hand-bu");
+    let mut s = tmp.sample_in(Mode::Gui, true, "103");
+    let [u1, v1, w1, pe, sh] = motor_five_wires(&mut s, &tmp);
+    select_ids(&mut s, &[u1, v1, w1, pe, sh]);
+    done(&mut s, "cable.from_wires", json!({}));
+    s.set_form_field("type", "EW-GEN-CBL-17");
+    let f = form(&s);
+    assert_eq!(form_cores(&f), ["BN", "BK", "GY", "GNYE", ""]);
+    let err = form_error(&f);
+    assert!(
+        err.contains("gets no core") && err.contains("no shield left"),
+        "rule 7 shield-wire sentence expected: {err}"
+    );
+    s.set_form_table_cell(4, Some(0), "BU");
+    assert_eq!(s.submit_form(), Outcome::Done);
+    assert!(s.dialog().is_none(), "hand-given BU must apply");
+}
+
+/// Row 11: two wires from SH1 and SH2 on a part with one shield grey it with "no shield left for a shield's wire";
+/// typing it names the second wire, and giving SHIELD twice is refused.
+#[test]
+fn two_shield_wires_grey_single_shield_part_and_refuse_duplicate_shield() {
+    let tmp = Tmp::new("proposal-two-shields");
+    let mut s = tmp.sample_in(Mode::Gui, true, "103");
+    let [u1, v1, _, _, _] = motor_five_wires(&mut s, &tmp);
+    rename_terminal(&mut s, "-X1031:U", "SH1");
+    rename_terminal(&mut s, "-X1031:V", "SH2");
+    select_ids(&mut s, &[u1, v1]);
+    done(&mut s, "cable.from_wires", json!({}));
+    let f = form(&s);
+    assert_eq!(value(&f, "part"), "");
+    assert_eq!(value(&f, "type"), "");
+    let note = s.form_note(&f, "type").unwrap_or_default();
+    assert!(
+        note.contains("No cable part here fits these wires."),
+        "rule 5 second sentence expected: {note}"
+    );
+    let (c22_val, c22_words) = option_words(&f, "EW-GEN-CBL-22").expect("EW-GEN-CBL-22");
+    assert!(
+        s.form_option_disabled(&f, "part", &c22_val),
+        "greyed: {c22_words}"
+    );
+    assert!(
+        c22_words.contains("no shield left for a shield's wire"),
+        "reason: {c22_words}"
+    );
+    s.set_form_field("type", "EW-GEN-CBL-22");
+    let f = form(&s);
+    assert_eq!(form_cores(&f), ["SHIELD", ""]);
+    let err = form_error(&f);
+    assert!(
+        err.contains("gets no core") && err.contains("no shield left"),
+        "second shield wire named: {err}"
+    );
+    s.set_form_table_cell(1, Some(0), "SHIELD");
+    let out = s.submit_form();
+    assert!(
+        matches!(out, Outcome::Failed { .. }),
+        "duplicate SHIELD must be refused: {out:?}"
+    );
+}
+
+/// Row 12: an own part 4G2.5 with Shielded ticked fits the sample's five wires as the starter's does; after making
+/// one with it, the own part comes first on the next opening.
+#[test]
+fn own_shielded_4g25_fits_motor_and_comes_first_after_use() {
+    let tmp = Tmp::new("proposal-own-4g25-sh");
+    let mut s = tmp.sample_in(Mode::Gui, true, "103");
+    let [u1, v1, w1, pe, sh] = motor_five_wires(&mut s, &tmp);
+    let sel = [u1, v1, w1, pe, sh];
+    select_ids(&mut s, &sel);
+    done(&mut s, "cable.from_wires", json!({}));
+    s.set_form_field("part", "<new cable type>");
+    for (field, text) in [
+        ("manufacturer", "Example"),
+        ("part_number", "OWN-4G2.5-SH"),
+        ("cable.cores", "4"),
+        ("cable.pe", "true"),
+        ("cable.csa", "2.5"),
+        ("cable.shield", "true"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": text}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    let f = form(&s);
+    assert_eq!(value(&f, "part"), "OWN-4G2.5-SH");
+    assert_eq!(form_cores(&f), ["BN", "BK", "GY", "GNYE", "SHIELD"]);
+    assert_eq!(s.submit_form(), Outcome::Done);
+
+    // On another selection (delete the cable we made, keep the part — wait: make another cable using another set or
+    // keep one cable with OWN-4G2.5-SH and open on a second cable: here we check OWN-4G2.5-SH is ranked first while
+    // a cable of that part exists in the project).
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "cable.create", "params": {"parts": [], "conductors": []}}),
+    );
+    // Undo-safe check: make a second shielded cable of OWN-4G2.5-SH on the sample's wires after duplicating via
+    // opening the form on the five wires while a cable already holds OWN-4G2.5-SH.
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "fields.set", "params": {"kind": "connection", "targets": sel, "path": "kind", "value": "wire"}}),
+    );
+    select_ids(&mut s, &sel);
+    done(&mut s, "cable.from_wires", json!({}));
+    let f = form(&s);
+    assert_eq!(
+        value(&f, "part"),
+        "OWN-4G2.5-SH",
+        "own shielded part used last must come first"
+    );
+}
+
+/// Row 13: another part without a shield for a cable whose shield carries a wire (`-103W1`) is greyed in the part
+/// dialog and refused by `part.assign`, with the same reason ("no shield left for a shield's wire").
+#[test]
+fn unshielded_part_for_shielded_cable_is_greyed_and_refused_with_same_reason() {
+    let tmp = Tmp::new("proposal-part-assign-shield");
+    let mut s = tmp.sample_in(Mode::Gui, true, "103");
+    // Open the part dialog on -103W1 (whose shield carries -X1031:SH -> -103M1:PE).
+    done(&mut s, "select.set", json!({"refs": ["tag:-103W1"]}));
+    done(&mut s, "part.choose", json!({}));
+    let dialog_reason = match s.dialog() {
+        Some(Dialog::Parts(ew_viewmodel::shell::parts::dialogs::PartsDialog::PartChoose(c))) => {
+            let idx = c
+                .offers
+                .iter()
+                .position(|o| o.part_number == "EW-GEN-CBL-16")
+                .expect("EW-GEN-CBL-16 in part dialog");
+            assert!(!c.offers[idx].stands, "EW-GEN-CBL-16 must be greyed");
+            c.misfit(idx).expect("misfit reason for EW-GEN-CBL-16")
+        }
+        other => panic!("expected part chooser: {other:?}"),
+    };
+    assert_eq!(dialog_reason, "no shield left for a shield's wire");
+    done(&mut s, "ui.dismiss", json!({}));
+
+    // Assign EW-GEN-CBL-16 to -103W1 via script (`part.assign`): refused with the same reason.
+    done(&mut s, "file.save", json!({}));
+    let (session, _) = Session::open_read_only(&tmp.sample_copy(), "test").expect("saved copy");
+    let cbl16 = session
+        .layout_part_offers("cable")
+        .into_iter()
+        .find(|o| o.number == "EW-GEN-CBL-16")
+        .expect("EW-GEN-CBL-16 offer");
+    let out = s.dispatch(
+        "command.run",
+        &json!({
+            "cmd": "part.assign",
+            "params": {
+                "devices": [{"ref": "tag:-103W1"}],
+                "part": cbl16.part.to_string(),
+                "copies": cbl16.copies,
+                "mode": "replace"
+            }
+        }),
+    );
+    match out {
+        Outcome::Failed { message } => assert!(
+            message.contains(&dialog_reason),
+            "script refusal must contain the same reason `{dialog_reason}`: {message}"
+        ),
+        other => panic!("expected refusal from part.assign: {other:?}"),
+    }
 }

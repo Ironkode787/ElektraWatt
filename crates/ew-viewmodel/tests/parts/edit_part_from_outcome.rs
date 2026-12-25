@@ -549,7 +549,8 @@ fn his_own_of_a_shielded_cable_takes_the_wire_on_the_shield() {
         panic!("{refused:?}");
     };
     assert!(
-        message.contains("has a wire on its shield, but the part") && message.contains("has no shield"),
+        message.contains("cannot take EW-GEN-CBL-9")
+            && message.contains("no shield left for a shield's wire"),
         "{message}"
     );
 }

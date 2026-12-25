@@ -974,3 +974,17 @@ pub fn potential_named(q: &Q, name: &str) -> Option<PotentialId> {
         .map(|p| p.id)
         .find(|id| q.get::<PotentialNameOf>(*id).name.text == name)
 }
+
+/// The type of potential `id`: its own (a definition's or a member's role), else the type its name says when a
+/// definition, a source point or the supply gives the name and the name is a conductor's
+/// ([`crate::conductor_of_name`]).
+pub fn said_type(q: &Q, id: PotentialId) -> Option<PotentialType> {
+    if let Some(t) = q.get::<PotentialAttrsOf>(id).ptype.as_ref() {
+        return Some(t.value.clone());
+    }
+    let name = q.get::<PotentialNameOf>(id).name.clone();
+    if matches!(name.source, NameSource::Fallback(_)) {
+        return None;
+    }
+    crate::conductor_of_name(&name.text).map(|(t, _)| t)
+}

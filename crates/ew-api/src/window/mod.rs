@@ -23,12 +23,13 @@ mod plc_bind;
 mod typed;
 
 pub use bus_cable::{BusCableForm, BusLineEnd, BusPartOffer, PlugChoice};
-pub use cable_form::{CableFit, CableForm, CableRefused, CableSkip, CableTypeOffer, TypeCore};
+pub use cable_form::{CableFit, CableForm, CableRefused, CableTypeOffer, TypeCore};
 pub(crate) use cable_form::{numbered_cores, written_cores};
 pub use clipboard::{
     CopiedFragment, CopyError, FRAGMENT_HEADER, FragmentError, ParsedFragment, parse_fragment,
     parse_fragment_with, paste_counts,
 };
+pub use ew_derive::{CableShort, CorePlace};
 pub use find::{FindError, FindField, FindHit, FindQuery, FindResults};
 pub use history::{ARRANGE_STEP, DRAWING_STEP, FIELD_STEP, HistoryRow, HistoryView, SETTINGS_STEP};
 pub use part_card::{PartCard, PartSize};

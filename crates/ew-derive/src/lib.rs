@@ -244,7 +244,7 @@ pub use fluid_rows::{
 };
 pub use names::{
     AttrConflict, DefAttr, PotentialAttrsOf, PotentialAttrsV, PotentialNameOf, PotentialNames, VoltageSide,
-    cp_text, is_near, potential_named, ranked_defs, role_compatible, voltages_meet,
+    cp_text, is_near, potential_named, ranked_defs, role_compatible, said_type, voltages_meet,
 };
 pub use nets::{CpRef, NetId, PageIpNets, PageLocalNets, ZeroVoltIps};
 pub use note::{DeriveNote, NoteFact, SchemeIssue};
@@ -258,9 +258,10 @@ pub use pages::{
     print_language, printed_tag, printed_text, section_ranks, text_in,
 };
 pub use part_text::{
-    CableRoom, cable_room, cable_type_text, coil_voltage, lacks_part, main_part, manufacturer_copy,
-    manufacturer_name, part_confidence, part_contacts, part_data_text, part_name, part_values,
-    printed_number, printed_part, tech_data_text, tech_data_with_value, tech_value,
+    CableRoom, CableShort, CoreNeed, CorePlace, cable_room, cable_type_text, coil_voltage, core_needs,
+    lacks_part, main_part, manufacturer_copy, manufacturer_name, part_confidence, part_contacts,
+    part_data_text, part_name, part_values, printed_number, printed_part, tech_data_text,
+    tech_data_with_value, tech_value,
 };
 pub use pattern::{PatternError, expand_pattern};
 pub use plc::{

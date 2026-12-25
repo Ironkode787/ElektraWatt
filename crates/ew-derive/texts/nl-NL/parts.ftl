@@ -717,3 +717,10 @@ part-member-report-from = Van
 part-member-report-to = Naar
 part-member-report-from-level = Etage van
 part-member-report-to-level = Etage naar
+
+## Tekort aan aders of afscherming van een kabelartikel (`ew_derive::CableShort`, doc 08 §7.2.1)
+
+cable-short-shield-free = één draad over voor zijn afscherming
+cable-short-green-yellow = geen groen-gele ader vrij voor PE
+cable-short-cores = { $p0 } aders beschikbaar, { $p1 } nodig
+cable-short-shields = geen afscherming vrij voor een afschermdraad

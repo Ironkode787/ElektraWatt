@@ -38,4 +38,7 @@ pub(crate) struct State {
     pub(in crate::shell::schematic) picked_at: Option<(Uuid, Uuid, u16)>,
     /// The type the open Cable form proposed for a new cable, and why it has that size, said under it while it stands.
     pub(in crate::shell::schematic) size_from: Option<(String, String)>,
+    /// Part numbers of the open Cable form's list that can be chosen but do not fit (`ShieldFree`, `Thinner`,
+    /// `NoSize`), so `form_option_heading` separates "Fitting (n)" from "Can be chosen, but do not fit (n)".
+    pub(in crate::shell::schematic) cable_other: BTreeSet<String>,
 }

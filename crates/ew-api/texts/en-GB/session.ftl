@@ -594,8 +594,6 @@ error-cable-type = “{ $p0 }” is not a cable type. Write it as 3G1.5 or 4x0.7
 error-cable-core-unknown = The cable has no core { $p0 }: its cores are { $p1 }.
 error-cable-core-twice = Core { $p0 } is given to two wires: give each wire its own core.
 error-cable-core-not-in-type = Core { $p0 } still has a wire, but { $p1 } has no such core: give that wire one of the type's cores ({ $p2 }) or none.
-form-cable-skip-no-pe = no green-yellow core for PE
-form-cable-skip-few-cores = { $p0 } cores available, { $p1 } needed
 symbol-items-limit = The symbol has more than { $p0 } graphics or connection points, the most a symbol may have.
 symbol-input-version = This symbol authoring format is not supported.
 symbol-invalid-key = Use a key with letters, numbers, dots, hyphens or underscores: { $p0 }.
@@ -665,9 +663,6 @@ error-cable-row-no-size = { $p0 } cores need a size: give it in the column that 
 error-cable-section-csa = “{ $p0 }” is no cross-section: type the square millimetres, such as 1.5, or a size such as AWG20 or 250 kcmil
 error-cable-section-core = Core { $p0 } needs a name of its own (“{ $p1 }”), such as 1 or BN
 error-cable-section-colour = Core { $p0 }: “{ $p1 }” is no colour code; type one such as BK, BN or GNYE, or leave it empty
-part-misfit-cores = { $p0 } cores, too few for its { $p1 } wires
-part-misfit-pe = no protective conductor for its PE wire
-part-misfit-shield = no shield for the wire on its shield
 part-use-glands = { $count ->
         [one] 1 cable gland
        *[many] { $n } cable glands
