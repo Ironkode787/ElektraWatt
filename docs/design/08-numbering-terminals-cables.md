@@ -317,7 +317,8 @@ pub enum CableFit { Fits, Thinner, NoSize, Skip(CableSkip) }
 7. **A device's lead** keeps its own proposal (`lead_proposal`, by the pins' colours), and rules 1 to 5 do not bind it:
    the lead is as thick as its maker made it, and the size its wires have before is only the cabinet's wire rule. Its last
    step takes the first offer with the pins' colours that is `Fits` or `Thinner`; where nothing is known, the written
-   size in the pins' colours stays proposed.
+   size in the pins' colours stays proposed. Where a person gave one of the device's wires a size by hand, rules 1 to 5
+   bind the lead too, so a `Thinner` offer is not proposed.
 
 | Place today | Becomes |
 |---|---|

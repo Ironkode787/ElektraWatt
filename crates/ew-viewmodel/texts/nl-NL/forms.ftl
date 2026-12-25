@@ -240,7 +240,9 @@ form-template-use = Nieuwe projecten beginnen ermee
 form-hint-project-save-as-template-folder = De bedrijfsstandaard komt in een nieuwe map met deze naam daarin.
 form-cable-type-new = Nieuw kabeltype…
 form-cable-shielded = afgeschermd
+form-cable-thinner = dunner dan de draden
 form-cable-no-csa = geen doorsnede
+form-cable-none-fits = Geen enkel kabelartikel hier past bij { $p0 }. Typ { $p0 } voor een kabel zonder artikel, of kies er een uit de lijst.
 form-cable-heading-fit = Passend ({ $p0 }) · { $p1 } andere hieronder niet bruikbaar
 form-cable-heading-unfit = Hier niet bruikbaar ({ $p0 })
 

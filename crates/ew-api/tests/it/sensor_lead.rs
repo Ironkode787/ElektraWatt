@@ -886,7 +886,6 @@ fn a_lead_from_the_reel_is_proposed_the_cable_of_the_pins_colours_and_the_next_o
     let first = uuids(&wires(&s, b1));
     assert_eq!(s.cable_form(&first).type_text, "EW-GEN-CBL-29");
     let size = "0.75";
-    let bare = format!("3X{size}");
     own(&mut s, "OWN-SENS-A", 60, size);
     own(&mut s, "OWN-SENS-B", 61, size);
     assert_eq!(s.cable_form(&first).type_text, "OWN-SENS-A");
@@ -908,8 +907,8 @@ fn a_lead_from_the_reel_is_proposed_the_cable_of_the_pins_colours_and_the_next_o
         ("OWN-SENS-B", "", false)
     );
     // Of the parts that fit alike, the one of the cable made last leads the list.
-    let listed = s.cable_parts_for(&next, &bare);
-    assert_eq!(listed[0].0, "OWN-SENS-B", "{listed:?}");
+    let listed = s.cable_type_offers(&next);
+    assert_eq!(listed[0].number, "OWN-SENS-B", "{listed:?}");
     let other = own_part_with(&mut s, "EW-GEN-CYS-1", "OWN-CYS-2", 62, |_| {});
     run_cmd(
         &mut s,
@@ -1199,8 +1198,13 @@ fn every_place_that_shows_a_cable_s_type_names_the_part_its_cores_say_nothing_of
     });
     let lead = uuids(&wires(&s, b1));
     // The Cable form's list of parts.
-    let listed = s.cable_parts_for(&lead, "3X0.34");
-    let words = |number: &str| listed.iter().find(|(n, _)| n == number).map(|(_, w)| w.as_str());
+    let listed = s.cable_type_offers(&lead);
+    let words = |number: &str| {
+        listed
+            .iter()
+            .find(|o| o.number == number)
+            .map(|o| o.words.as_str())
+    };
     assert_eq!(
         words("OWN-CBL-MIX"),
         Some("OWN-CBL-MIX \u{b7} MIX 3 \u{b7} BN BK BU")
@@ -1379,15 +1383,17 @@ fn starter_sensor_cable_prints_its_own_size_and_ferrule_on_lists_and_consumables
     for sensor in [b1, b2] {
         let ws = uuids(&wires(&s, sensor));
         let form = s.cable_form(&ws);
-        let offers = s.cable_type_offers(&ws, &form.type_text);
+        let offers = s.cable_type_offers(&ws);
         let c29 = offers
             .iter()
             .find(|o| o.number == "EW-GEN-CBL-29")
             .expect("EW-GEN-CBL-29 offered");
-        assert!(c29.skip.is_none(), "EW-GEN-CBL-29 must fit: {c29:?}");
         assert!(
-            !c29.missing_csa,
-            "EW-GEN-CBL-29 must state its cross-section: {c29:?}"
+            matches!(
+                c29.fit,
+                ew_api::window::CableFit::Fits | ew_api::window::CableFit::Thinner
+            ),
+            "EW-GEN-CBL-29 must state its cross-section and fit the cores: {c29:?}"
         );
         let (cores, _) = s.cable_type(None, &ws, "EW-GEN-CBL-29").expect("type");
         let rows = s.assign_cores(&cores, &form.rows);

@@ -656,7 +656,12 @@ fn cable_apply_preserves_shield_and_pair_conductors_on_new_cable() {
 
     let wire = s.query().connections().ids().next().unwrap().as_uuid();
     // The form's type list offers it, its size in AWG.
-    let offered = s.cable_parts_for(&[wire], "1X1.5");
+    let offered: Vec<(String, String)> = s
+        .cable_type_offers(&[wire])
+        .into_iter()
+        .filter(|o| !matches!(o.fit, ew_api::window::CableFit::Skip(_)))
+        .map(|o| (o.number, o.words))
+        .collect();
     assert!(
         offered.contains(&(
             "SHIELD-2X2X0.5".to_owned(),

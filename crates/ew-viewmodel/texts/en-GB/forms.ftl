@@ -245,7 +245,9 @@ form-template-use = New projects start from it
 form-hint-project-save-as-template-folder = The company standard is made in a new folder of this name inside it.
 form-cable-type-new = New cable type…
 form-cable-shielded = shielded
+form-cable-thinner = thinner than the wires
 form-cable-no-csa = no cross-section
+form-cable-none-fits = No cable part here fits { $p0 }. Type { $p0 } for a cable without a part, or choose one from the list.
 form-cable-heading-fit = Fitting ({ $p0 }) · { $p1 } others below cannot be chosen
 form-cable-heading-unfit = Cannot be chosen here ({ $p0 })
 
