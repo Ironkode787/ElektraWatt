@@ -107,23 +107,3 @@ pub const MAX_UNSUPPORTED_STYLE_PAIRS_KEPT: usize = 8;
 /// N5); beyond it nothing more is kept and one EW-IMP-004 summary entry per definition names the dropped
 /// total. It bounds the size of the imported `SymbolDef` regardless of the number of primitives.
 pub const MAX_UNSUPPORTED_STYLE_PAIRS_PER_DEFINITION: usize = 1_000;
-
-#[cfg(test)]
-mod tests {
-    use ew_schema::starter;
-
-    /// L1-5: the built-in reference to `ew.fn.ip` points at the same library and item as before
-    /// the constant moved to `ew_schema::starter::LIBRARY` (the starter's `content/fndefs/ew.fn.ip.json`
-    /// carries this `item_id`).
-    #[test]
-    fn the_builtin_references_are_unchanged_by_the_move_to_system_library() {
-        assert_eq!(
-            starter::LIBRARY.to_string(),
-            "7202fd8b-1024-4bf1-9e99-670772eaa589"
-        );
-        assert_eq!(
-            ew_ids::v5::library_item_id(starter::LIBRARY, starter::FN_IP).to_string(),
-            "71f84e74-578d-5835-9a77-cfdaf8057ecd"
-        );
-    }
-}

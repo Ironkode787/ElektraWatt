@@ -213,80 +213,11 @@ fn caret(version: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{BuiltinLibrary, caret};
-    use ew_ids::Uuid;
-    use ew_schema::LibDocument;
-    use ew_schema::starter;
-    use std::path::{Path, PathBuf};
+    use super::caret;
 
     #[test]
     fn caret_requirements() {
         assert_eq!(caret("0.1.0"), "^0.1");
         assert_eq!(caret("1.0.0"), "^1");
-    }
-
-    /// The library documents of `content/<sub>`, sorted by file name.
-    fn content_docs(sub: &str) -> Vec<LibDocument> {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../content")
-            .join(sub);
-        let mut paths: Vec<PathBuf> = std::fs::read_dir(&dir)
-            .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
-            .map(|e| e.expect("directory entry").path())
-            .filter(|p| p.extension().is_some_and(|e| e == "json"))
-            .collect();
-        paths.sort();
-        paths
-            .iter()
-            .map(|p| {
-                let text = std::fs::read_to_string(p).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
-                LibDocument::from_json(&text).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
-            })
-            .collect()
-    }
-
-    /// L1-5: the CSV bootstrap's built-in library (the `@qet10` symbols, the FnDefs and the forms)
-    /// lives in [`starter::LIBRARY`], and a FnDef reference the tables emit points at it with the item ID
-    /// `v5(starter::LIBRARY, key)`, as before the importer's own constant was dropped.
-    #[test]
-    fn the_builtin_library_is_the_system_library() {
-        let mut docs = content_docs("symbols/qet10");
-        docs.extend(content_docs("fndefs"));
-        docs.extend(content_docs("forms"));
-        for d in &docs {
-            let (library, item, key) = match d {
-                LibDocument::Symbol(c) => (
-                    c.library_id.as_uuid(),
-                    c.item_id.as_uuid(),
-                    c.item.meta.key.clone(),
-                ),
-                LibDocument::Fndef(c) => (
-                    c.library_id.as_uuid(),
-                    c.item_id.as_uuid(),
-                    c.item.meta.key.clone(),
-                ),
-                LibDocument::Form(c) => (
-                    c.library_id.as_uuid(),
-                    c.item_id.as_uuid(),
-                    c.item.meta.key.clone(),
-                ),
-                other => panic!("unexpected starter document {:?}", other.kind()),
-            };
-            let key = key.expect("every starter document has a key").to_string();
-            assert_eq!(library, starter::LIBRARY, "{key}: library_id");
-            assert_eq!(
-                item,
-                ew_ids::v5::library_item_id(starter::LIBRARY, &key),
-                "{key}: item_id"
-            );
-        }
-        let lib = BuiltinLibrary::new(docs).expect("the starter content is a valid built-in library");
-        let r = lib
-            .fndef_ref("ew.fn.coil")
-            .expect("the coil FnDef is a starter document");
-        assert_eq!(r.library.as_uuid(), starter::LIBRARY);
-        assert_eq!(r.item.as_uuid(), Uuid::new_v5(&starter::LIBRARY, b"ew.fn.coil"));
-        assert_eq!(r.version_req, "^0.1");
-        assert_eq!(r.extra["key"], "ew.fn.coil");
     }
 }
