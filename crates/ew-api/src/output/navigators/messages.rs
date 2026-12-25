@@ -151,9 +151,10 @@ impl Session {
     }
 
     /// The message panel's tree: severity groups (Error, Warning, Info; an empty one left out) → rule
-    /// groups in rule-ID order (label `<rule ID> <title>`, badge the number of its findings) → the findings in the
-    /// report's order (label `<subject>: <message>`, key `finding:<fingerprint>`), from the online scheme's run. A
-    /// node's first natural key is its rank in this order, so that the default label sort shows the provider's order.
+    /// groups in rule-ID order, in the migration report the EW-IMP rules first (label `<rule ID> <title>`, badge the
+    /// number of its findings) → the findings in the report's order (label `<subject>: <message>`, key
+    /// `finding:<fingerprint>`), from the online scheme's run. A node's first natural key is its rank in this order, so
+    /// that the default label sort shows the provider's order.
     pub(super) fn messages_table(
         &self,
         q: &Q,
@@ -184,9 +185,13 @@ impl Session {
                 key_text(label),
             );
             rank(b, snode);
-            let rules: std::collections::BTreeSet<&'static str> =
-                of_severity.iter().map(|f| f.rule).collect();
-            for rule in rules {
+            // In the migration report what the import itself found goes before the project's own findings, which may be
+            // one line per terminal.
+            let after_import =
+                |rule: &str| scheme.name == checks::MIGRATION.name && !rule.starts_with("EW-IMP-");
+            let rules: std::collections::BTreeSet<(bool, &'static str)> =
+                (of_severity.iter().map(|f| (after_import(f.rule), f.rule))).collect();
+            for (_, rule) in rules {
                 let findings: Vec<&checks::Finding> =
                     of_severity.iter().copied().filter(|f| f.rule == rule).collect();
                 let meta = checks::rule(rule).map(|r| r.meta());

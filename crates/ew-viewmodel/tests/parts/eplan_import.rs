@@ -119,7 +119,22 @@ fn a_report_with_findings_opens_on_them() {
             .nodes
             .iter()
             .find(|n| n.cells.iter().any(|c| c.contains(finding)));
-        assert!(row.is_some(), "{locale}: {:?}", table.nodes);
+        let key = row
+            .unwrap_or_else(|| panic!("{locale}: {:?}", table.nodes))
+            .key
+            .clone();
+        // What the import found goes before the lines the project's terminals have, one each.
+        let first = table.nodes.iter().find(|n| n.key.contains("rule:"));
+        assert!(
+            first.is_some_and(|n| n.key.contains("rule:EW-IMP-")),
+            "{first:?}"
+        );
+        // The project has no pages, and the finding is chosen all the same, for its details beside the list.
+        done(
+            &mut s,
+            "navigator.select",
+            json!({"kind": "messages", "keys": [key]}),
+        );
     }
     assert!(strings::set_locale("en"));
     s.shutdown();
