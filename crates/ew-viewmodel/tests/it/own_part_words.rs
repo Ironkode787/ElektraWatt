@@ -169,10 +169,10 @@ fn a_variant_of_an_own_terminal_prints_his_words_and_its_name() {
     for kind in ["parts_list", "order_list"] {
         for (tag, name) in [("en-GB", "Blue"), ("nl-NL", "Blauw")] {
             let list = list_in(&mut s, &tmp, kind, tag);
-            for n in 0..WAYS.len() {
+            for (n, way) in WAYS.iter().enumerate() {
                 let row = row(&list, &format!("WALK-T{n}-BU"));
                 let words = format!("Terminal {n}, 10 mm², {name}");
-                assert!(row.contains(&words), "{} in {kind}, {tag}: {row}", WAYS[n]);
+                assert!(row.contains(&words), "{way} in {kind}, {tag}: {row}");
             }
         }
     }

@@ -429,9 +429,7 @@ impl Area<State> {
                 };
                 let mut texts = crate::tools::part_texts(p);
                 texts.push(gives);
-                if ew_api::found(&tab.filter, texts).is_none() {
-                    return None;
-                }
+                ew_api::found(&tab.filter, texts)?;
                 let valve = group == ew_api::output::PlcGroup::Valve;
                 let unfit = match tab.cursor {
                     _ if undrawable => Some(strings::text(key!("rack-part-no-functions")).to_owned()),
