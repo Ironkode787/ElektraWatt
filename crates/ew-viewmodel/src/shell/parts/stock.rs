@@ -47,6 +47,14 @@ pub fn stock_rule(kind: &str) -> Option<&'static str> {
     }))
 }
 
+/// What Add the generic stock adds, in words, its wires by their sizes.
+pub fn generic_stock_words() -> String {
+    let sizes: Vec<String> = (ew_api::generic_wire_sizes().iter())
+        .map(|s| strings::measured(s))
+        .collect();
+    strings::format(key!("parts-stock-generic"), &[&strings::and_list(&sizes)])
+}
+
 /// How many parts of kind `kind` (as the file spells it) the project's workshop stock holds.
 fn stock_kind_count(session: &ew_api::Session, kind: &str) -> usize {
     session
@@ -80,6 +88,11 @@ impl Area<State> {
                 of: stock_kind_count(&project.session, open.sheet.text("kind")),
             },
         })
+    }
+
+    /// Whether the open project's workshop stock holds nothing.
+    pub fn stock_is_empty(&self) -> bool {
+        self.project.as_ref().is_some_and(|p| p.session.stock().is_empty())
     }
 
     /// Where the project's copy `copy` stands in the workshop stock, read from the stock itself and never from the rows

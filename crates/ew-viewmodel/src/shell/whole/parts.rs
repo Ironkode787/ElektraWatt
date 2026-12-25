@@ -205,6 +205,10 @@ impl Whole {
     pub fn stock_offers(&self, kind: &str) -> Vec<PartFound> {
         self.lens::<parts::State>().stock_offers(kind)
     }
+    /// parts' `stock_is_empty`.
+    pub fn stock_is_empty(&self) -> bool {
+        self.lens::<parts::State>().stock_is_empty()
+    }
     /// parts' `stock_place_of`.
     pub fn stock_place_of(&self, copy: ew_api::output::Uuid) -> Option<(usize, usize)> {
         self.lens::<parts::State>().stock_place_of(copy)

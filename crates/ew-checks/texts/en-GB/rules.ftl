@@ -1278,7 +1278,7 @@ rule-ew-mfg-023 = The workshop stock has no wire of { DECIMAL($kinds) }{ $more -
        *[many] { $n } wires
     }.
     .title = No wire part for a wire
-    .hint = Add the generic stock adds the usual sizes and colours after your own. For another size or colour, add a wire part to the stock under Edit stock…, or give the wire a part in its Properties.
+    .hint = Where Add the generic stock is offered here, it has a wire of one of these sizes and colours. For any other, add a wire part to the stock under Edit stock…, or give the wire a part in its Properties.
 
 rule-ew-pot-004 = Wire { $wire } is green-yellow but carries { $potential }{ $typed ->
         [yes] {" "}({ $type })

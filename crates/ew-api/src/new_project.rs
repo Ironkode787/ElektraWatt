@@ -385,6 +385,12 @@ fn generic_wires() -> &'static [(Id<ew_schema::Part>, ew_schema::WireSection)] {
     })
 }
 
+/// The sizes in mm² of the wires of the generic stock, the thinnest first, each once.
+pub fn generic_wire_sizes() -> Vec<String> {
+    let sizes: std::collections::BTreeSet<ew_units::Dec3> = generic_wires().iter().map(|(_, w)| w.csa).collect();
+    sizes.iter().map(ToString::to_string).collect()
+}
+
 /// The finding of the wires without a part (EW-MFG-023) with Add the generic stock as its mend where that adds the
 /// part of one of them; else its own, the stock to edit, stays.
 pub(crate) fn offer_generic_stock(q: &ew_derive::Q, report: &mut crate::checks::CheckReport) {

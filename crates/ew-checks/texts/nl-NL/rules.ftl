@@ -1265,7 +1265,7 @@ rule-ew-mfg-023 = De werkplaatsvoorraad heeft geen draad van { DECIMAL($kinds) }
        *[many] { $n } draden
     }.
     .title = Geen draadartikel voor een draad
-    .hint = Algemene voorraad toevoegen zet de gangbare doorsneden en kleuren achter de uwe. Voeg voor een andere doorsnede of kleur een draadartikel aan de voorraad toe onder Voorraad bewerken…, of geef de draad een artikel in zijn Eigenschappen.
+    .hint = Waar Algemene voorraad toevoegen hier wordt aangeboden, heeft die een draad van een van deze doorsneden en kleuren. Voeg voor elke andere een draadartikel aan de voorraad toe onder Voorraad bewerken…, of geef de draad een artikel in zijn Eigenschappen.
 
 rule-ew-pot-004 = Draad { $wire } is groen-geel maar voert { $potential }{ $typed ->
         [yes] {" "}({ $type })

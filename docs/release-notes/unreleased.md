@@ -115,3 +115,4 @@ change here.
 behaviour-change: Another cable in the part dialog says under Wires which cores take another size ("2.5 mm² becomes 6 mm² on cores BN and BU of -101W1"); it said "No wire changes".
 behaviour-change: Save and use for stands on a part's sheet only where the devices can take the part: an end plate made for a terminal, or a rail, offers Save alone.
 The drawing of a part on its sheet keeps room at its sides, so that the last of five or six pieces does not look cut off.
+behaviour-change: Add the generic stock says which wire sizes it adds, and stands over the list of an empty Workshop stock; the hint of EW-MFG-023 no longer promises "the usual sizes".

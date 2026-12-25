@@ -743,7 +743,8 @@ Take out at its right, and under each kind **Add…**, a picker of his parts and
 stock does not hold, his own first (`Whole::stock_offers`, of the kinds `PartKind::in_stock` names). A part added
 stands first of its kind: a shop adds a part because it prefers it. A row is dragged to another place among its kind,
 and a click on it opens its part; while none is open the middle says that the stock is changed in the list. The card
-beside it holds Add the generic stock and **Use this stock for new projects**. The sheet of a wire, a ferrule, a marker
+beside it holds Add the generic stock, whose tooltip names the sizes of the wires it adds, and **Use this stock for new
+projects**; over an empty stock's list stands Add the generic stock too, with those words. The sheet of a wire, a ferrule, a marker
 or a gland says whether it is in the stock and where, with Up, Down and Take out, or where Add to the stock puts it
 ("first of its kind, before the 10 there"). Each change is `parts.stock {op, part?}`, one `workshop.stock`, one undo
 step, and its toast, with Undo, says what followed from it in the project (`Session::stock_follows`): the cables whose
