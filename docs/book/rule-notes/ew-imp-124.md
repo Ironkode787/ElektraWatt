@@ -26,7 +26,7 @@ contact has the pins 9, 1 and 5.
 ## How to fix
 
 Right-click the symbol, choose Change symbol… and take a symbol that prints the pins of its part. The wires stay on
-their pins. There is no quick fix.
+their pins. If the wires then cross in the symbol, mirror it top to bottom. There is no quick fix.
 
 ## Waiving
 

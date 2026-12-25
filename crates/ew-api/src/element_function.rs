@@ -120,7 +120,7 @@ impl Session {
             crate::output::starter_function(key).is_some_and(|d| JoinClass::of(&d) == JoinClass::Contact);
         let points: Vec<&str> = element.points.iter().map(String::as_str).collect();
         let names: Vec<&str> = pins.iter().map(|(_, n)| n.as_str()).collect();
-        (starter::pins_of(&points, &names, contact).into_iter())
+        (starter::pins_of(&points, &names, &[], contact).into_iter())
             .map(|k| k.and_then(|k| pins.get(k)).map(|(idx, _)| *idx))
             .collect()
     }

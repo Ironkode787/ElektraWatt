@@ -262,6 +262,139 @@ fn a_coil_and_a_lamp_whose_points_stand_the_other_way_round_are_wired_by_name() 
     );
 }
 
+/// The file of -K1, an element of the starter function `what` whose two points are called `points` in the file's order and
+/// drawn so, a wire at each; a contact is linked to the coil of a relay.
+fn two_points(what: &str, points: [&str; 2]) -> String {
+    let ends = [(0, -10, "n", points[0]), (0, 10, "s", points[1])];
+    let contact = |state| kind(&[("type", "simple"), ("state", state)]);
+    let coil = kind(&[("type", "coil")]);
+    let (name, link, kind) = match what {
+        NO => ("contact", "slave", contact("NO")),
+        "ew.fn.contact-nc" => ("contact", "slave", contact("NC")),
+        "ew.fn.coil" => ("relay", "master", coil.clone()),
+        "ew.fn.lamp" => ("lamp", "simple", String::new()),
+        "ew.fn.mcb-1p" => ("breaker", "simple", String::new()),
+        other => panic!("{other}"),
+    };
+    let mut defs = vec![numbered(name, link, &kind, 1, &ends)];
+    let path = format!("{name}.elmt");
+    let elements = if link == "slave" {
+        let ends = [(0, -10, "n", "A1"), (0, 10, "s", "A2")];
+        defs.push(def("", "coil", "master", &coil, 2, &ends));
+        vec![
+            placed("coil.elmt", 2, (100, 100), 2, "-K1", true, "", &[1]),
+            placed(&path, 1, (300, 100), 2, "", false, "", &[2]),
+        ]
+    } else {
+        vec![placed(&path, 1, (300, 100), 2, "-K1", true, "", &[])]
+    };
+    file(
+        &defs,
+        &elements,
+        &[wire(1, 1, 0, 9, 9, 0, &[]), wire(1, 1, 1, 9, 9, 1, &[])],
+    )
+}
+
+/// The names of all points together say which pins they are: the function's names, then the part's, then a contact's last
+/// figures; where none tells them all, each goes by its name and the rest by place. What a point is called and the part
+/// prints is never listed at another pin; where the lists print another name, What follows and Check project say it.
+#[test]
+fn a_point_called_as_the_part_prints_it_is_that_pin() {
+    const NC: &str = "ew.fn.contact-nc";
+    // What it is, its points in the file's order, the part's pins, what the lists print at the points, and the drawn
+    // numbers with what is printed for them.
+    type Case<'a> = (
+        &'a str,
+        [&'a str; 2],
+        [&'a str; 2],
+        [&'a str; 2],
+        Option<[&'a str; 2]>,
+    );
+    let cases: [Case<'_>; 12] = [
+        (NO, ["1", "3"], ["1", "3"], ["1", "3"], None),
+        (NC, ["96", "95"], ["95", "96"], ["96", "95"], None),
+        (NO, ["18", "17"], ["17", "18"], ["18", "17"], None),
+        ("ew.fn.lamp", ["-", "+"], ["+", "-"], ["-", "+"], None),
+        ("ew.fn.coil", ["14", "13"], ["13", "14"], ["14", "13"], None),
+        ("ew.fn.coil", ["A2-", "A1+"], ["A1+", "A2-"], ["A2-", "A1+"], None),
+        (
+            "ew.fn.mcb-1p",
+            ["2/T1", "1/L1"],
+            ["1/L1", "2/T1"],
+            ["2/T1", "1/L1"],
+            None,
+        ),
+        (NO, ["14", "11"], ["11", "14"], ["14", "11"], None),
+        (
+            NO,
+            ["24", "23"],
+            ["9", "5"],
+            ["5", "9"],
+            Some(["24 and 23", "5 and 9"]),
+        ),
+        (
+            NO,
+            ["1", "3"],
+            ["9", "5"],
+            ["9", "5"],
+            Some(["1 and 3", "9 and 5"]),
+        ),
+        (
+            NC,
+            ["96", "95"],
+            ["11", "12"],
+            ["11", "12"],
+            Some(["96 and 95", "11 and 12"]),
+        ),
+        (
+            "ew.fn.coil",
+            ["+", "A2"],
+            ["A1", "A2"],
+            ["A1", "A2"],
+            Some(["+", "A1"]),
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (what, points, pins, prints, said) in cases {
+        let case = format!("{what} {points:?} with {pins:?}");
+        let mut s = imported("two-points", &two_points(what, points));
+        let k = tagged(&s, "-K1");
+        let piece: (&str, &[&str]) = (what, &pins);
+        let pieces = [COIL, piece];
+        let of_a_relay = matches!(what, NO | NC);
+        own_part(&mut s, "OWN-1", if of_a_relay { &pieces } else { &pieces[1..] });
+        if let Err(why) = stands(&s, k, "OWN-1") {
+            wrong.push(format!("{case}: {why}"));
+            continue;
+        }
+        let target = PartTarget::Devices {
+            devices: vec![k.as_uuid()],
+            mode: AssignMode::Own,
+        };
+        let pick = offer(&s, k, "OWN-1").pick;
+        let plan = s
+            .replace_plan(&target, &pick, false, &Default::default())
+            .expect("a plan");
+        let told = plan.drawn.is_some_and(|d| d.numbers.is_some());
+        choose(&mut s, k, "OWN-1");
+        let listed = wires(&s);
+        let finding: Vec<String> = (found(&s, "EW-IMP-124").iter())
+            .map(|f| f.message().to_string())
+            .collect();
+        let says = said.map(|[drawn, printed]| {
+            format!("-K1 is drawn with {drawn}, and the lists print the pins of its part there: {printed}.")
+        });
+        let right = match &says {
+            Some(says) => told && finding.len() == 1 && finding[0].starts_with(says.as_str()),
+            None => !told && finding.is_empty(),
+        };
+        if listed != ends(&[(prints[0], "a"), (prints[1], "b")]) || !right {
+            wrong.push(format!("{case}: {listed:?}, told: {told}, {finding:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 #[test]
 fn contacts_placed_onto_a_relay_take_the_pins_of_the_part_chosen_after() {
     for wired in [false, true] {

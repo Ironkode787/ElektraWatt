@@ -1688,7 +1688,7 @@ rule-ew-imp-122 =
 
 rule-ew-imp-124 = { $device } is drawn with { $drawn }, and the lists print the pins of its part there: { $printed }. Change symbol… draws it as its part
     .title = Drawing prints other pins than the part
-    .hint = The element keeps the drawing it was imported with. Choose Change symbol… in the symbol's menu and take one that prints the part's pins, or leave the drawing as it is.
+    .hint = The element keeps the drawing it was imported with. Choose Change symbol… in the symbol's menu and take one that prints the part's pins. If the wires then cross in the symbol, mirror it top to bottom. Or leave the drawing as it is.
 
 rule-ew-imp-102 =
     .title = Structure-code spelling variants

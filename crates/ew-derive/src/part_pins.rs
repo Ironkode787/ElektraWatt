@@ -4,7 +4,7 @@
 //! Which pin of a part each point of a device is (doc 07 §3.3.1): [`part_pins`], the one answer of the fit
 //! ([`crate::fit_report`]) and of the normaliser that gives a device its part's functions (`ew-commands`'
 //! `part_functions`), so that a part that can stand there prints what the fit judged. A point means a pin of its
-//! function; the part says what is printed there. It reads and writes nothing.
+//! function, by its name there or the one the part prints; the part says what is printed. It reads and writes nothing.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -83,8 +83,8 @@ pub fn own_function(q: &Q, f: Id<Function>, piece: Option<usize>) -> Option<OwnF
 /// 1. **The piece**, of its category and contact kind, each taken once: first each function gets the piece that prints
 ///    what it prints, then the rest the first left; the main function before the others, and the part's main entry
 ///    before its others.
-/// 2. **The pin**: each point's own name against the names of the pins of the piece's *function*
-///    ([`starter::pins_of`]); what the part prints is not asked. A box without points of its own has no pins but the
+/// 2. **The pin**: the names of all its points together, against those of the pins of the piece's *function*, then those
+///    the part prints there ([`starter::pins_of`]). A box without points of its own has no pins but the
 ///    part's, so its points go by the part's names, by name alone.
 /// 3. **What is printed**: that pin's place in the piece ([`ends`]).
 ///
@@ -157,15 +157,16 @@ fn stand(f: &OwnFunction, part: &Part, n: usize, def: &FnDef) -> TakenPiece {
     } else {
         let own: Vec<&str> = f.points.iter().map(|(_, own, _)| own.as_str()).collect();
         let pins: Vec<&str> = def.cps.iter().map(|c| c.designation.as_str()).collect();
+        let at = |pin: u16| ends.iter().find(|e| e.def == Some(pin));
+        let printed: Vec<&str> = (def.cps.iter())
+            .map(|c| at(c.idx).map_or("", |e| e.name.as_str()))
+            .collect();
         let contact = matches!(
             def.contact_kind,
             ContactKind::No | ContactKind::Nc | ContactKind::Co
         );
-        (starter::pins_of(&own, &pins, contact).into_iter())
-            .map(|k| {
-                let pin = def.cps.as_slice().get(k?)?.idx;
-                ends.iter().find(|e| e.def == Some(pin))
-            })
+        (starter::pins_of(&own, &pins, &printed, contact).into_iter())
+            .map(|k| at(def.cps.as_slice().get(k?)?.idx))
             .collect()
     };
     let pins: Vec<_> = (f.points.iter().zip(at))

@@ -1660,7 +1660,7 @@ rule-ew-imp-122 =
 
 rule-ew-imp-124 = { $device } is getekend met { $drawn }, en de lijsten drukken daar de pennen van zijn artikel af: { $printed }. Symbool wisselen… tekent het als zijn artikel
     .title = Tekening drukt andere pennen af dan het artikel
-    .hint = Het element houdt de tekening waarmee het is geïmporteerd. Kies Symbool wisselen… in het menu van het symbool en neem er een dat de pennen van het artikel afdrukt, of laat de tekening zoals ze is.
+    .hint = Het element houdt de tekening waarmee het is geïmporteerd. Kies Symbool wisselen… in het menu van het symbool en neem er een dat de pennen van het artikel afdrukt. Kruisen de draden dan in het symbool, spiegel het dan boven-onder. Of laat de tekening zoals ze is.
 
 rule-ew-imp-102 =
     .title = Spellingsvarianten van een structuurcode

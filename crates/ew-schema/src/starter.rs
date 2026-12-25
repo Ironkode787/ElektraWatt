@@ -211,26 +211,32 @@ pub fn stands_for(def: &FnDef) -> Option<&'static str> {
     (word("type").is_none() || key != FN_COIL).then_some(key)
 }
 
-/// Which pin of a function each connection point is, by their names (doc 14 §4.18): the pin of its name; else, of a
-/// contact, the one of its last figure (23 is 13's pin); the points left take the pins left, in order. `None` for a
-/// point beyond the function's pins.
-pub fn pins_of(points: &[&str], pins: &[&str], contact: bool) -> Vec<Option<usize>> {
-    let mut out: Vec<Option<usize>> = vec![None; points.len()];
-    let fits = |pass: usize, a: &str, b: &str| match pass {
-        0 => a.eq_ignore_ascii_case(b),
-        1 => contact && figure(a, b),
-        _ => true,
-    };
-    let mut free = vec![true; pins.len()];
-    for pass in 0..3 {
-        for (point, at) in points.iter().zip(&mut out).filter(|(_, at)| at.is_none()) {
-            *at = (0..pins.len()).find(|k| free[*k] && fits(pass, point, pins[*k]));
-            if let Some(k) = *at {
-                free[k] = false;
+/// Which pin of a function each connection point is, by their names (doc 07 §3.3.1). `printed` is what a part prints at
+/// each of `pins`; empty where no part is known. The names of all points together decide, by the first of these that
+/// tells every one of them another pin: they are the function's pins; they are what the part prints there; of a contact,
+/// they end in the last figures of its pins (23 is 13's pin). Where none does, each point goes by its own name, the
+/// function's and then the part's, and the points left take the pins left, in order. `None` for a point beyond the pins.
+pub fn pins_of(points: &[&str], pins: &[&str], printed: &[&str], contact: bool) -> Vec<Option<usize>> {
+    /// Whether a name tells the pin at an index.
+    type Tells<'a> = &'a dyn Fn(&str, usize) -> bool;
+    let own = |point: &str, k: usize| point.eq_ignore_ascii_case(pins[k]);
+    let part = |point: &str, k: usize| printed.get(k).is_some_and(|p| point.eq_ignore_ascii_case(p));
+    let last = |point: &str, k: usize| contact && figure(point, pins[k]);
+    let place = |_: &str, _: usize| true;
+    // The pins of the points `out` leaves, by `tells`, each taken once.
+    let take = |mut out: Vec<Option<usize>>, tells: Tells<'_>| {
+        for (n, point) in points.iter().enumerate() {
+            if out[n].is_none() {
+                out[n] = (0..pins.len()).find(|k| !out.contains(&Some(*k)) && tells(point, *k));
             }
         }
-    }
-    out
+        out
+    };
+    let none = vec![None; points.len()];
+    let readings: [Tells<'_>; 3] = [&own, &part, &last];
+    (readings.into_iter().map(|tells| take(none.clone(), tells)))
+        .find(|all| all.iter().all(Option::is_some))
+        .unwrap_or_else(|| take(take(take(none.clone(), &own), &part), &place))
 }
 
 /// Whether contact pins `a` and `b` have one last figure, which tells the pin of a contact (23 is 13's pin).
@@ -263,7 +269,7 @@ fn paired(def: &FnDef, function: &FnDef) -> Vec<Option<u16>> {
         .map(|c| if unnamed(c) { "" } else { c.designation.as_str() })
         .collect();
     let pins: Vec<&str> = function.cps.iter().map(|c| c.designation.as_str()).collect();
-    (pins_of(&points, &pins, is_contact(&function.contact_kind)).into_iter())
+    (pins_of(&points, &pins, &[], is_contact(&function.contact_kind)).into_iter())
         .map(|k| k.and_then(|k| function.cps.as_slice().get(k)).map(|c| c.idx))
         .collect()
 }
@@ -567,16 +573,28 @@ mod tests {
         assert_eq!(as_own(&said, |_| Some(said.clone())), None);
     }
 
-    /// The points pair with the pins by name, a contact's by its last figure, the rest in order.
+    /// The points pair with the pins by what tells them all: the function's names, a part's, a contact's last figures;
+    /// else each by its name and the rest in order.
     #[test]
     fn points_pair_with_pins_by_name_then_in_order() {
-        assert_eq!(pins_of(&["A2", "a1"], &["A1", "A2"], false), [Some(1), Some(0)]);
-        assert_eq!(pins_of(&["24", "23"], &["13", "14"], true), [Some(1), Some(0)]);
-        assert_eq!(pins_of(&["", ""], &["X1", "X2"], false), [Some(0), Some(1)]);
+        let pair = |points: &[&str], pins: &[&str], printed: &[&str], contact| {
+            pins_of(points, pins, printed, contact)
+        };
+        let turned = [Some(1), Some(0)];
+        let in_order = [Some(0), Some(1)];
+        assert_eq!(pair(&["A2", "a1"], &["A1", "A2"], &[], false), turned);
+        assert_eq!(pair(&["24", "23"], &["13", "14"], &[], true), turned);
+        assert_eq!(pair(&["", ""], &["X1", "X2"], &[], false), in_order);
         assert_eq!(
-            pins_of(&["9", "N", "7", "8"], &["L", "N", "PE"], false),
+            pair(&["9", "N", "7", "8"], &["L", "N", "PE"], &[], false),
             [Some(0), Some(1), Some(2), None]
         );
+        // 3 alone reads as 13; with 1 beside it, it is no last figure.
+        assert_eq!(pair(&["1", "3"], &["13", "14"], &[], true), in_order);
+        assert_eq!(pair(&["1", "3"], &["13", "14"], &["3", "1"], true), turned);
+        // The function's names come before the part's.
+        assert_eq!(pair(&["14", "13"], &["13", "14"], &["14", "13"], true), turned);
+        assert_eq!(pair(&["+", "A2"], &["A2", "A1"], &["A1", "A2"], false), turned);
     }
 
     /// The filling keeps a point's index and name, gives an unnamed point its pin's, and keeps the inner link of a point
