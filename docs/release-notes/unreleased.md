@@ -41,7 +41,7 @@ change here.
 - behaviour-change: A power supply, a battery or a transformer protects the wires it feeds by its Output current, a field of Parts and of the device's Properties. The check names the wires of one that does not state it (EW-POT-025), and Protected by names it where it does.
 - behaviour-change: The first value typed for the supply in Project properties starts from what is drawn: a project of 24 V DC alone got 230 V AC, and its Upstream rating then counted for nothing.
 - behaviour-change: A second supply no longer becomes the origin of the project's supply while the first one stands in the drawing.
-- behaviour-change: The check warns where a device's clamp carries the protective earth on to another device (EW-POT-026), and says where to join instead. A wire drawn onto a protective conductor puts the device last in the chain, or starts both devices from the terminal.
+- behaviour-change: The check warns where a device's clamp carries the protective earth on to another device (EW-POT-026), and says where to join instead. A wire drawn onto a protective conductor puts the device last in the chain, or starts both devices from the terminal; an order set in Junction sequence… stays.
 - behaviour-change: The two earth screws of one device count as one earth: what is wired to the second is no PE island.
 - behaviour-change: The arrows of a supply that stands free have the spacing of a strip's terminals, so a strip drawn beside them meets every arrow. A terminal placed alone steps off its neighbour by the same spacing.
 - behaviour-change: The Page column of the PLC overview and the I/O list is the place of a channel's target. A spare channel leaves it empty, unless its card is drawn over several pages; it gave its card's own place.

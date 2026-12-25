@@ -97,34 +97,44 @@ fn two_earth_screws_of_a_device_are_one_earth() {
 }
 
 /// A wire drawn onto the wire between a terminal and a device: to a second terminal the device comes last in the
-/// chain, and to a second device both start from the terminal, as a dot.
+/// chain, and to a second device both start from the terminal, as a dot. A device tapped off the wire between two
+/// terminals, a branch between the feed and the rest of its line, comes last too.
 #[test]
 fn a_junction_of_an_earth_leads_through_no_device() {
-    let tmp = Tmp::new("earth-junction");
-    for to_terminal in [true, false] {
+    for (line_to_terminal, tap_from_terminal) in [(false, true), (false, false), (true, false)] {
+        let tmp = Tmp::new(&format!("earth-junction-{line_to_terminal}-{tap_from_terminal}"));
         let (mut s, [first, second], [one, two]) = drawn(&tmp);
-        wire(&mut s, &[&first, &format!("{one}:PE1")]);
-        let from = if to_terminal { second } else { format!("{two}:PE1") };
+        let to = if line_to_terminal {
+            second.clone()
+        } else {
+            format!("{one}:PE1")
+        };
+        wire(&mut s, &[&first, &to]);
+        let from = if tap_from_terminal {
+            second
+        } else {
+            format!("{two}:PE1")
+        };
         let on = longest(&s, |_| true);
         tap(&mut s, &from, on);
         assert_eq!(tables(&s).junctions.len(), 1, "a junction");
         assert_eq!(
             found(&tmp, &mut s, "EW-POT-026"),
             Vec::<String>::new(),
-            "{to_terminal}"
+            "{line_to_terminal} {tap_from_terminal}"
         );
         s.shutdown();
-        std::fs::remove_dir_all(tmp.0.join("new.ew")).expect("the project goes");
     }
 }
 
 /// Devices tapped one after another off one earth wire, from a terminal to the first of them, each onto the stretch that
-/// ends at the first device: none of the junctions leads the earth through a device, also after the fourth.
+/// ends at the first device: none of the junctions leads the earth through a device, also after the fourth. One that a
+/// person ordered by hand keeps that order when the next is tapped.
 #[test]
 fn an_earth_trunk_with_a_tap_for_each_device_leads_through_none() {
     let tmp = Tmp::new("earth-trunk");
     let (mut s, [first, _], [one, two]) = drawn(&tmp);
-    let more = [64, 76].map(|x| place(&mut s, "MOTOR", (x, 36)));
+    let more = [64, 76, 88].map(|x| place(&mut s, "MOTOR", (x, 36)));
     let clamp = format!("{one}:PE1");
     wire(&mut s, &[&first, &clamp]);
     let end = |s: &ShellModel| {
@@ -144,6 +154,35 @@ fn an_earth_trunk_with_a_tap_for_each_device_leads_through_none() {
         assert_eq!(found(&tmp, &mut s, "EW-POT-011"), Vec::<String>::new(), "{tag}");
         assert_eq!(found(&tmp, &mut s, "EW-POT-008"), Vec::<String>::new(), "{tag}");
     }
+    let terminal = tables(&s)
+        .cps
+        .iter()
+        .find(|c| c.label == first)
+        .expect("the terminal")
+        .at;
+    let nearest = |s: &ShellModel| {
+        let t = tables(s);
+        let ends = |line: &[(i64, i64)]| [line[0], line[line.len() - 1]];
+        let feed = (t.connections.iter())
+            .find(|c| c.polyline.len() > 1 && ends(&c.polyline).contains(&terminal))
+            .expect("the wire at the terminal");
+        let j = (t.junctions.iter())
+            .find(|j| ends(&feed.polyline).contains(&j.at))
+            .expect("the junction next to the terminal");
+        (j.id, j.sequence.clone())
+    };
+    let (junction, mut by_hand) = nearest(&s);
+    by_hand.rotate_left(1);
+    let order = json!({"junction": junction, "sequence": by_hand});
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "junction.edit", "params": order}),
+    );
+    let at = end(&s);
+    let on = longest(&s, |line| line.first() == Some(&at) || line.last() == Some(&at));
+    tap(&mut s, &format!("{}:PE1", more[2]), on);
+    assert_eq!(nearest(&s), (junction, by_hand), "the order set by hand");
     s.shutdown();
 }
 

@@ -23,6 +23,7 @@ use serde_json::Value;
 use crate::command::{Command, Outcome};
 use crate::commands::assign::embed_closure;
 use crate::commands::common::EndpointParam;
+use crate::commands::junction_order::settle_junctions;
 use crate::error::CmdError;
 use crate::geometry::{require_on_grid, require_route, require_split_point};
 use crate::meta::CommandMeta;
@@ -67,7 +68,7 @@ fn resolve_end(
 
 /// A new wire `new_wire` ending on a point `at` of `connection` (docs/design/06a-drafting.md §7.6): a new junction
 /// there, of the bevel form unless `dot` asks for the dot, the connection split at it, the junction's sequence
-/// `[W′, W″, new wire]` until the new wire has its route ([`settle_joins`]). The junction.
+/// `[W′, W″, new wire]` until the new wire has its route ([`settle_junctions`]). The junction.
 pub(crate) fn split_at(
     tx: &mut TxBuilder<'_>,
     connection: Id<Connection>,
@@ -126,8 +127,7 @@ pub(crate) fn split_at(
 }
 
 /// The unit step connection `c` leaves junction `j` by, as its route is drawn; `None` for an unrouted one.
-fn arm_step(tx: &TxBuilder<'_>, j: &Junction, c: &Id<Connection>) -> Option<(i64, i64)> {
-    let c = tx.get::<Connection>(*c)?;
+pub(super) fn arm_step(j: &Junction, c: &Connection) -> Option<(i64, i64)> {
     let r = &c.route;
     let next = if r.first() == Some(&j.at) {
         r.iter().find(|p| **p != j.at)?
@@ -145,7 +145,7 @@ fn arm_step(tx: &TxBuilder<'_>, j: &Junction, c: &Id<Connection>) -> Option<(i64
 }
 
 /// Whether two arms stand square to each other.
-fn square(a: (i64, i64), b: (i64, i64)) -> bool {
+pub(super) fn square(a: (i64, i64), b: (i64, i64)) -> bool {
     a.0 * b.0 + a.1 * b.1 == 0
 }
 
@@ -154,7 +154,9 @@ fn square(a: (i64, i64), b: (i64, i64)) -> bool {
 /// where the two stand square, else the third's; `None` where the routes give no such pair (an unrouted arm, arms in
 /// one line).
 pub(crate) fn bevel_orient(tx: &TxBuilder<'_>, j: &Junction) -> Option<Orient2> {
-    let arms: Vec<Option<(i64, i64)>> = j.sequence.iter().map(|c| arm_step(tx, j, c)).collect();
+    let arms: Vec<Option<(i64, i64)>> = (j.sequence.iter())
+        .map(|c| arm_step(j, &*tx.get::<Connection>(*c)?))
+        .collect();
     let b = (*arms.get(1)?)?;
     let other = arms
         .first()
@@ -171,31 +173,6 @@ pub(crate) fn bevel_orient(tx: &TxBuilder<'_>, j: &Junction) -> Option<Orient2> 
         ];
         pair.contains(&b) && pair.contains(&other)
     })
-}
-
-/// Settles the junctions this command made once their wires have their routes. The wiring order is the drawn order
-/// (doc 08 §3.2): a branch that leaves the line between the feed and the rest of the line comes before that rest, so that
-/// taps along one line are wired in the order they stand on it. Then each bevel points as its routes ask
-/// ([`point_bevels`]).
-pub(crate) fn settle_joins(tx: &mut TxBuilder<'_>, made: &[Id<Junction>]) -> Result<(), CmdError> {
-    for id in made {
-        let Some(j) = tx.get::<Junction>(*id) else {
-            continue;
-        };
-        let [feed, rest, branch] = j.sequence[..] else {
-            continue;
-        };
-        if let (Some(f), Some(r), Some(b)) = (
-            arm_step(tx, &j, &feed),
-            arm_step(tx, &j, &rest),
-            arm_step(tx, &j, &branch),
-        ) && !square(f, r)
-            && square(f, b)
-        {
-            tx.update::<Junction>(*id, |j| j.sequence = vec![feed, branch, rest])?;
-        }
-    }
-    point_bevels(tx, made)
 }
 
 /// Sets the way each bevel junction of `junctions` points from the routes that meet at it ([`bevel_orient`]).
@@ -481,8 +458,7 @@ impl Connect {
         line.kind = kind;
         let ends = [line.a.clone(), line.b.clone()];
         tx.insert(line)?;
-        settle_joins(tx, &made)?;
-        super::earth_order::order_earth(tx, &ends)?;
+        settle_junctions(tx, &made, &ends)?;
         Ok((new_id, joint))
     }
 }
@@ -1492,8 +1468,7 @@ impl Command for DrawToIp {
             computed: false,
             extra: Extra::new(),
         })?;
-        settle_joins(tx, &made)?;
-        super::earth_order::order_earth(tx, &[start])?;
+        settle_junctions(tx, &made, &[start])?;
         Ok(Outcome::primary(key))
     }
 }
