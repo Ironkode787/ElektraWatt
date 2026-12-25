@@ -196,6 +196,17 @@
 {"action":"cursor.set","params":{"x_mm":72.417,"y_mm":129.824}}
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
+{"action":"canvas.press","params":{"x_mm":72.417,"y_mm":129.824}}
+{"action":"canvas.release","params":{"x_mm":72.417,"y_mm":129.824}}
+{"action":"junction.open","params":{}}
+{"action":"junction.member","params":{"from":1,"to":2}}
+{"action":"ui.dismiss","params":{}}
+{"action":"page.goto","params":{"folio":"1"}}
+{"action":"canvas.press","params":{"x_mm":44.222,"y_mm":132.666}}
+{"action":"canvas.release","params":{"x_mm":44.222,"y_mm":132.666}}
+{"action":"junction.open","params":{}}
+{"action":"junction.member","params":{"from":2,"to":0}}
+{"action":"ui.dismiss","params":{}}
 {"action":"select.set","params":{"refs":["tag:S1"]}}
 {"action":"props.set","params":{"row":"device/function_text","value":"Pump on"}}
 {"action":"select.set","params":{"refs":["tag:K1"]}}
