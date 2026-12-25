@@ -8,8 +8,8 @@
 //! the command as `own_values` does (`wiring_change`, `ew_derive::wire_changes`), and stores each wire's number on its
 //! carrier, whatever the command was:
 //!
-//! - a wire with the same two clamps as a wire before, or whose ends only changed clamp on their terminals (Swap
-//!   sides), keeps that wire's number;
+//! - a wire with the same two clamps as a wire before, a clamp the command moved with all that stands at it (Swap
+//!   sides, a part whose pins stand at other indices) taken where it is now, keeps that wire's number;
 //! - a wire made from wires before (cut in two, two joined, an end put on another pin) keeps a number of one's own
 //!   if one of them had one, else the lowest number: each wire before gives its number to the wire that holds its
 //!   From end, else to the wire that keeps its ID, else to the one that holds its To end;
@@ -35,7 +35,7 @@ use ew_schema::{AssignedNumber, Connection, ConnectionKind, Kind, NumberSpec, Pa
 
 use crate::error::CmdError;
 use crate::normalise::Normaliser;
-use crate::normalise::own_values::{clamps, same_wire, wiring_change};
+use crate::normalise::own_values::{Before, clamps, wiring_change};
 use crate::tx::TxBuilder;
 
 /// Normaliser #12.
@@ -110,7 +110,7 @@ struct Brought {
 /// The number each connection of the wires after the command should hold (see the module documentation).
 fn plan(
     qb: &Q,
-    before: &[PhysicalWire],
+    before: &Before,
     qa: &Q,
     after: &[PhysicalWire],
 ) -> Vec<(Id<Connection>, NumberSpec)> {
@@ -184,7 +184,8 @@ fn plan(
 }
 
 /// What each wire after the command brings (module documentation), in the drawing order.
-fn brought(qb: &Q, before: &[PhysicalWire], qa: &Q, after: &[PhysicalWire]) -> Vec<(DrawnWire, Brought)> {
+fn brought(qb: &Q, before: &Before, qa: &Q, after: &[PhysicalWire]) -> Vec<(DrawnWire, Brought)> {
+    let Before { was, now: before } = before;
     let at = |list: &[PhysicalWire], w: &PhysicalWire| list.iter().position(|x| x.id == w.id);
     let mut same: BTreeMap<usize, usize> = BTreeMap::new();
     let mut by_id: BTreeMap<usize, usize> = BTreeMap::new();
@@ -192,7 +193,7 @@ fn brought(qb: &Q, before: &[PhysicalWire], qa: &Q, after: &[PhysicalWire]) -> V
         if let (Some(b), Some(a)) = (pair.before, pair.after)
             && let (Some(ib), Some(ia)) = (at(before, b), at(after, a))
         {
-            if same_wire(qb, b, a) {
+            if clamps(b) == clamps(a) {
                 same.insert(ia, ib);
             } else {
                 by_id.insert(ib, ia);
@@ -204,8 +205,11 @@ fn brought(qb: &Q, before: &[PhysicalWire], qa: &Q, after: &[PhysicalWire]) -> V
     // else the one that keeps its ID, else the one that holds its To end.
     let mut given: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
     for (ib, b) in before.iter().enumerate().filter(|(ib, _)| !kept.contains(ib)) {
-        let mut oriented = b.clone();
-        orient_wire(qb, &mut oriented);
+        let [from, to] = if orient_wire(qb, &mut was[ib].clone()) {
+            [1, 0]
+        } else {
+            [0, 1]
+        };
         let candidates: Vec<usize> = (0..after.len())
             .filter(|ia| !same.contains_key(ia))
             .filter(|ia| {
@@ -218,9 +222,9 @@ fn brought(qb: &Q, before: &[PhysicalWire], qa: &Q, after: &[PhysicalWire]) -> V
                 .copied()
                 .find(|ia| clamps(&after[*ia]).contains(&cp))
         };
-        let to = holding(oriented.ends[0].cp)
+        let to = holding(b.ends[from].cp)
             .or_else(|| by_id.get(&ib).copied().filter(|ia| candidates.contains(ia)))
-            .or_else(|| holding(oriented.ends[1].cp));
+            .or_else(|| holding(b.ends[to].cp));
         if let Some(ia) = to {
             given.entry(ia).or_default().push(ib);
         }
@@ -236,7 +240,7 @@ fn brought(qb: &Q, before: &[PhysicalWire], qa: &Q, after: &[PhysicalWire]) -> V
                     .connections()
                     .get(before[ib].id)
                     .map_or(NumberSpec::Unassigned, |c| c.number.clone());
-                (number, wire_page(qb, &before[ib]) != page)
+                (number, wire_page(qb, &was[ib]) != page)
             };
             let (number, moved) = if let Some(&ib) = same.get(&ia) {
                 from_before(ib)

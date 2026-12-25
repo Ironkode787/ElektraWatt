@@ -15,8 +15,9 @@
 //! a wire to earth such a bond), over the potentials that holds, after `connection_split` and `junction_cleanup`,
 //! whose results it reads. Each wire after the command wants ([`want`]):
 //!
-//! - a wire with the same two clamps as a wire before (`ew_derive::wire_changes`), or whose ends only changed clamp on
-//!   their terminals (Swap sides, [`same_wire`]): that wire's values, each end the one of its clamp;
+//! - a wire with the same two clamps as a wire before (`ew_derive::wire_changes`), a clamp the command moved with all
+//!   that stands at it (Swap sides, a part whose pins stand at other indices) taken where it is now ([`Before::now`]):
+//!   that wire's values, each end the one of its clamp;
 //! - a wire whose clamps changed (a device placed on a wire cuts it in two, a deleted arm joins two wires, a junction
 //!   turned from a chain into a star): what divides of the wires it is made from (the wires before that lost a clamp
 //!   it ends at; the one whose ID it keeps first, the others filling what that one leaves unset), each end from the
@@ -174,35 +175,30 @@ pub(super) fn clamps(w: &PhysicalWire) -> [CpRef; 2] {
     c
 }
 
-/// Whether `after` is the wire `before` still, not one made from it: it ends at the same two clamps, or it keeps the ID
-/// and each end that changed is on another clamp of the same terminal (`terminal.swap_sides`, whose wires exchange
-/// clamps, so that the clamps alone would take one for the other).
-pub(super) fn same_wire(qb: &Q, before: &PhysicalWire, after: &PhysicalWire) -> bool {
-    let terminal = |c: CpRef| {
-        (qb.functions().get(c.function))
-            .and_then(|f| qb.devices().get(f.device?))
-            .is_some_and(|d| d.aspects.terminal.is_some())
-    };
-    clamps(before) == clamps(after)
-        || (before.id == after.id
-            && (clamps(before).iter().zip(clamps(after)))
-                .all(|(b, a)| *b == a || (b.function == a.function && terminal(a))))
+/// The wires before the transaction.
+pub(super) struct Before {
+    /// Each as it stood.
+    pub(super) was: Vec<PhysicalWire>,
+    /// The same wires in the same order, each end at the clamp where what stood at its clamp is now
+    /// ([`TxBuilder::moved_cp`]): what the wires after are compared with. A clamp alone would take one wire for another
+    /// where two clamps change places.
+    pub(super) now: Vec<PhysicalWire>,
 }
 
 /// What each wire of `after` wants (see the module), from the wires of `before`.
-fn want(qb: &Q, before: &[PhysicalWire], qa: &Q, after: &[PhysicalWire]) -> Vec<Want> {
-    let had: Vec<Want> = before
-        .iter()
-        .map(|w| {
+fn want(qb: &Q, before: &Before, qa: &Q, after: &[PhysicalWire]) -> Vec<Want> {
+    let had: Vec<Want> = (before.was.iter().zip(&before.now))
+        .map(|(w, now)| {
             let v = wire_values(qb, w);
             Want {
                 members: v.members,
                 ends: (0..2)
-                    .filter_map(|i| v.ends[i].clone().map(|e| (w.ends[i].cp, e)))
+                    .filter_map(|i| v.ends[i].clone().map(|e| (now.ends[i].cp, e)))
                     .collect(),
             }
         })
         .collect();
+    let before = &before.now;
     let at = |list: &[PhysicalWire], w: &PhysicalWire| list.iter().position(|x| x.id == w.id);
     let mut same: BTreeMap<usize, usize> = BTreeMap::new();
     let mut by_id: BTreeMap<usize, usize> = BTreeMap::new();
@@ -210,7 +206,7 @@ fn want(qb: &Q, before: &[PhysicalWire], qa: &Q, after: &[PhysicalWire]) -> Vec<
         if let (Some(b), Some(a)) = (pair.before, pair.after)
             && let (Some(ib), Some(ia)) = (at(before, b), at(after, a))
         {
-            if same_wire(qb, b, a) {
+            if clamps(b) == clamps(a) {
                 same.insert(ia, ib);
             } else {
                 by_id.insert(ia, ib);
@@ -223,14 +219,7 @@ fn want(qb: &Q, before: &[PhysicalWire], qa: &Q, after: &[PhysicalWire]) -> Vec<
         .enumerate()
         .map(|(ia, a)| {
             if let Some(ib) = same.get(&ia) {
-                let mut out = had[*ib].clone();
-                if clamps(&before[*ib]) != clamps(a) {
-                    // An end set by hand goes with its end to the terminal's other clamp.
-                    out.ends = (clamps(&before[*ib]).iter().zip(clamps(a)))
-                        .filter_map(|(was, now)| Some((now, had[*ib].ends.get(was)?.clone())))
-                        .collect();
-                }
-                return out;
+                return had[*ib].clone();
             }
             // The wires it is made from: the one whose ID it keeps first, then in order.
             let mut from: Vec<usize> = by_id.get(&ia).copied().into_iter().collect();
@@ -457,7 +446,7 @@ fn store(qa: &Q, wires: &[PhysicalWire], wants: &[Want]) -> Result<Vec<(Id<Conne
 pub(super) fn wiring_change<R>(
     tx: &mut TxBuilder<'_>,
     also: BTreeSet<EndpointKey>,
-    f: impl FnOnce(&Q, &[PhysicalWire], &Q, &[PhysicalWire]) -> R,
+    f: impl FnOnce(&Q, &Before, &Q, &[PhysicalWire]) -> R,
 ) -> Result<Option<R>, CmdError> {
     let (mut keys, ips) = touched(tx);
     keys.extend(also);
@@ -480,8 +469,19 @@ pub(super) fn wiring_change<R>(
     };
     let first = wires_of(&qb, &keys, &ips);
     let after = wires_of(&qa, &around(&qa, &first), &ips);
-    let before = wires_of(&qb, &around(&qb, &after), &ips);
-    Ok(Some(f(&qb, &before, &qa, &after)))
+    let was = wires_of(&qb, &around(&qb, &after), &ips);
+    let moved = |w: &PhysicalWire| {
+        let mut now = w.clone();
+        // A wire between two clamps that change places is put back as it was (`terminal.face_card`).
+        if !after.iter().any(|a| a.id == w.id && clamps(a) == clamps(w)) {
+            for e in &mut now.ends {
+                (e.cp.function, e.cp.idx) = tx.moved_cp(e.cp.function, e.cp.idx);
+            }
+        }
+        now
+    };
+    let now = was.iter().map(moved).collect();
+    Ok(Some(f(&qb, &Before { was, now }, &qa, &after)))
 }
 
 /// The wires with the same two clamps before and after whose carrier connection is another one now: its ID before and
@@ -543,7 +543,7 @@ impl Normaliser for OwnValues {
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<bool, CmdError> {
         let changes = wiring_change(tx, BTreeSet::new(), |qb, before, qa, after| {
             let wants = want(qb, before, qa, after);
-            (store(qa, after, &wants), renamed(before, after))
+            (store(qa, after, &wants), renamed(&before.now, after))
         })?;
         let Some((changes, renamed)) = changes else {
             return Ok(false);

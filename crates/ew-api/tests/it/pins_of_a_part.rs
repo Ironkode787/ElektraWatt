@@ -16,7 +16,7 @@ use crate::qet_elements::{
 use ew_api::output::NavKind;
 use ew_api::{AnyCommand, AssignMode, PartTarget, Session};
 use ew_ids::Id;
-use ew_schema::{Device, Function};
+use ew_schema::{Connection, Device, Function, NumberSpec, WireOverrides};
 use serde_json::json;
 
 const NO: &str = "ew.fn.contact-no";
@@ -82,6 +82,11 @@ fn change_over() -> String {
             wire(2, 2, 2, 9, 9, 2, &[]),
         ],
     )
+}
+
+/// A wire numbered `number` from point `at` of element `element` to point `to` of the box.
+fn numbered_wire(element: u32, at: u32, to: u32, number: &str) -> String {
+    wire(element, element, at, 9, 9, to, &[]).replace(r#"num="""#, &format!(r#"num="{number}""#))
 }
 
 /// The wires' ends, `(this end, that end)`, as [`wires`] lists them.
@@ -215,6 +220,17 @@ fn a_point_is_the_pin_of_its_function_whatever_the_part_prints_there() {
     assert_eq!(wires(&s), ends(&[("9", "X1"), ("1", "X2")]));
 }
 
+/// What each wire holds: its number, and what a person set on it.
+fn held(s: &Session) -> Vec<(Id<Connection>, NumberSpec, WireOverrides)> {
+    let q = s.query();
+    let wires = q.connections().iter();
+    wires
+        .map(|(id, c)| (id, c.number.clone(), c.overrides.clone()))
+        .collect()
+}
+
+/// Its two wires at a device change index with the part's pins, by the choice and by Save in Parts: each keeps its number,
+/// its colour, its length and its end.
 #[test]
 fn a_coil_and_a_lamp_whose_points_stand_the_other_way_round_are_wired_by_name() {
     let coil = def(
@@ -240,13 +256,24 @@ fn a_coil_and_a_lamp_whose_points_stand_the_other_way_round_are_wired_by_name() 
             placed("40_signaling/lamp.elmt", 2, (300, 100), 2, "-P1", true, "", &[]),
         ],
         &[
-            wire(1, 1, 0, 9, 9, 0, &[]),
-            wire(1, 1, 1, 9, 9, 1, &[]),
-            wire(2, 2, 0, 9, 9, 2, &[]),
-            wire(2, 2, 1, 9, 9, 3, &[]),
+            numbered_wire(1, 0, 0, "5"),
+            numbered_wire(1, 1, 1, "6"),
+            numbered_wire(2, 0, 2, "7"),
+            numbered_wire(2, 1, 3, "8"),
         ],
     );
     let mut s = imported("turned", &text);
+    for ((i, colour), (wire, ..)) in (1..).zip(["BU", "RD", "BK", "WH"]).zip(held(&s)) {
+        for (path, value) in [
+            ("overrides.length", json!(i * 100_000_000_i64)),
+            ("overrides.colour", json!([colour])),
+            ("overrides.end_a", json!({"treatment": if i % 2 == 0 { "bare" } else { "ring_lug" }})),
+        ] {
+            let set = json!({"kind": "connection", "targets": [wire.to_string()], "path": path, "value": value});
+            common::run_cmd(&mut s, "fields.set", set);
+        }
+    }
+    let was = held(&s);
     let (k, p) = (tagged(&s, "-K1"), tagged(&s, "-P1"));
     own_part(&mut s, "K-1314", &[("ew.fn.coil", &["13", "14"])]);
     own_part(&mut s, "P-PM", &[("ew.fn.lamp", &["+", "-"])]);
@@ -258,6 +285,19 @@ fn a_coil_and_a_lamp_whose_points_stand_the_other_way_round_are_wired_by_name() 
         wires(&s),
         ends(&[("14", "a"), ("13", "b"), ("-", "c"), ("+", "d")])
     );
+    assert_eq!(held(&s), was);
+
+    // The names of the part's two pins, corrected in Parts.
+    let copy = (s.query().parts().iter())
+        .find(|(_, c)| c.item.part_number.as_str() == "K-1314")
+        .map(|(id, _)| id.as_uuid());
+    let mut d = s.part_draft(copy.expect("the part")).expect("its sheet");
+    for (field, pin) in [("pieces[0].pins[0]", "14"), ("pieces[0].pins[1]", "13")] {
+        s.set_draft_field(&mut d, field, pin).expect(field);
+    }
+    let save = s.part_edit_command(&d).expect("Save");
+    run(&mut s, &save);
+    assert_eq!(held(&s), was);
 }
 
 /// The file of -K1, an element of the starter function `what` whose two points are called `points` in the file's order and

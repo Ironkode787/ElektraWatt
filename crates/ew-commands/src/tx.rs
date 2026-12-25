@@ -269,6 +269,9 @@ pub struct TxBuilder<'a> {
     /// The connections reported by moves and pastes ([`TxBuilder::wire_moved`]), with the displacement of a wire whose
     /// two ends moved together (`None` when pulled along, cut or pasted).
     moved_wires: BTreeMap<Id<Connection>, Option<ew_units::Pt2>>,
+    /// Where what stood at a connection point of the base stands now ([`TxBuilder::move_cps`]); a point nothing was
+    /// moved from is left out.
+    moved_cps: BTreeMap<(Id<Function>, u16), (Id<Function>, u16)>,
 }
 
 impl std::fmt::Debug for TxBuilder<'_> {
@@ -300,6 +303,7 @@ impl<'a> TxBuilder<'a> {
             moved_pages: BTreeSet::new(),
             points: Vec::new(),
             moved_wires: BTreeMap::new(),
+            moved_cps: BTreeMap::new(),
         }
     }
 
@@ -838,6 +842,8 @@ impl<'a> TxBuilder<'a> {
     /// ([`ew_model::LINKS`]) finds at a CP, and in each the points are found by their form (`{"cp": [function, idx]}`),
     /// so a new kind of record at a connection point follows without a word here. A representation's pin map and a
     /// function's own CP data say what a point is, not that something is at it: they stay the caller's.
+    ///
+    /// [`Self::moved_cp`] then tells where a point's records went, by which a wire is known after its clamp moved.
     pub(crate) fn move_cps(
         &mut self,
         functions: &BTreeSet<Id<Function>>,
@@ -850,20 +856,39 @@ impl<'a> TxBuilder<'a> {
             .filter(|(link, _)| link.field.ends_with("cp[0]"))
             .map(|(_, key)| key)
             .collect();
+        let asked = RefCell::new(BTreeMap::new());
+        let noted = |f, i| {
+            let there = to(f, i);
+            asked.borrow_mut().insert((f, i), there);
+            there
+        };
         for key in at {
             let Some(row) = self.row(&key) else { continue };
             let wrong =
                 |e: &dyn std::fmt::Display| CmdError::internal(format!("the record at a moved CP: {e}"));
             let record = row.to_record().ok_or_else(|| wrong(&"no record"))?;
             let mut json = serde_json::to_value(&record).map_err(|e| wrong(&e))?;
-            move_cps_in(&mut json, functions, to);
+            move_cps_in(&mut json, functions, &noted);
             let moved = serde_json::from_value(json).map_err(|e| wrong(&e))?;
             let moved = AnyRow::from_record(moved).map_err(|_| wrong(&"a kind without a table"))?;
             if !moved.same(&row) {
                 self.put_row(moved);
             }
         }
+        let asked = asked.into_inner();
+        let before = self.moved_cps.clone();
+        for there in self.moved_cps.values_mut() {
+            *there = asked.get(there).copied().unwrap_or(*there);
+        }
+        self.moved_cps
+            .extend(asked.into_iter().filter(|(from, _)| !before.contains_key(from)));
         Ok(())
+    }
+
+    /// Where what stood at the connection point `(function, idx)` of the base stands now ([`Self::move_cps`]).
+    pub(crate) fn moved_cp(&self, function: Id<Function>, idx: u16) -> (Id<Function>, u16) {
+        let there = self.moved_cps.get(&(function, idx));
+        there.copied().unwrap_or((function, idx))
     }
 
     /// Removes a row without consulting the delete policies. The caller guarantees that nothing still

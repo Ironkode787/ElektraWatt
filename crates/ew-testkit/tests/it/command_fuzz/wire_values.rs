@@ -9,8 +9,9 @@
 //! list reads them (`ew_derive::wire_values`), never how the normaliser stores them:
 //!
 //! - a wire of before and after with the same two clamps (matched by `ew_derive::wire_changes`) that has a connection
-//!   of its own has the same values, each end the one of its clamp; so has a wire that keeps its ID and only changed
-//!   clamp on its terminals (Swap sides, doc 08 §6.3), each end the one it had at the terminal's other clamp;
+//!   of its own has the same values, each end the one of its clamp; so has a wire of the same connections whose
+//!   clamps moved with all that stands at them (Swap sides, doc 08 §6.3, a part whose pins stand at other indices, a
+//!   function joined to another), each end the one it had at the clamp before;
 //! - a wire that is new or whose clamps changed, with a clamp of a function that existed before, has no typed length;
 //!   of the other members only what a wire it was made from had (one that lost a clamp it ends at); with one such
 //!   wire, all of them (what divides); and each end set by hand the one a wire it was made from had at that clamp;
@@ -21,7 +22,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{
-    DeriveNote, PhysicalWire, PhysicalWiresOf, PotentialId, PotentialPartition, Q, WireValues, wire_changes,
+    CpRef, DeriveNote, PhysicalWire, PhysicalWiresOf, PotentialId, PotentialPartition, Q, WireValues, wire_changes,
     wire_values,
 };
 use ew_ids::Id;
@@ -48,18 +49,21 @@ pub fn clamps(w: &PhysicalWire) -> [ew_derive::CpRef; 2] {
     c
 }
 
-/// Whether `a` is the wire `b` still: the same two clamps, or the same ID with each changed end on another clamp of the
-/// same terminal (see the module).
-fn same_wire(before: &Q, b: &PhysicalWire, a: &PhysicalWire) -> bool {
-    let terminal = |f| {
-        (before.functions().get(f))
-            .and_then(|f| before.devices().get(f.device?))
-            .is_some_and(|d| d.aspects.terminal.is_some())
+/// Each clamp of the wire `b` with the one it is now, where `a` is that wire still: the same two clamps, or the same
+/// connections with each changed end on another clamp of its function, or on the function that took the place of its own
+/// (see the module).
+fn same_wire(after: &Q, b: &PhysicalWire, a: &PhysicalWire) -> Option<[(CpRef, CpRef); 2]> {
+    let ([x, y], [p, q]) = (clamps(b), clamps(a));
+    if [x, y] == [p, q] {
+        return Some([(x, p), (y, q)]);
+    }
+    let lines = |w: &PhysicalWire| w.constituents.iter().copied().collect::<BTreeSet<_>>();
+    let moved = |(was, now): &(CpRef, CpRef)| {
+        was.function == now.function || after.functions().get(was.function).is_none()
     };
-    let kept = |(b, a): (ew_derive::CpRef, ew_derive::CpRef)| {
-        b == a || (b.function == a.function && terminal(b.function))
-    };
-    clamps(b) == clamps(a) || (b.id == a.id && clamps(b).into_iter().zip(clamps(a)).all(kept))
+    [[(x, p), (y, q)], [(x, q), (y, p)]]
+        .into_iter()
+        .find(|ends| b.id == a.id && lines(b) == lines(a) && ends.iter().all(moved))
 }
 
 /// The ends set by hand of a wire, by clamp.
@@ -124,7 +128,7 @@ pub fn check(before: &Q, after: &Q) -> Result<(), String> {
     let same: BTreeMap<usize, usize> = pairs
         .iter()
         .filter_map(|p| match (p.before, p.after) {
-            (Some(b), Some(a)) if same_wire(before, b, a) => Some((index(&wa, a)?, index(&wb, b)?)),
+            (Some(b), Some(a)) if same_wire(after, b, a).is_some() => Some((index(&wa, a)?, index(&wb, b)?)),
             _ => None,
         })
         .collect();
@@ -147,8 +151,8 @@ pub fn check(before: &Q, after: &Q) -> Result<(), String> {
             }
             // Each end of before at the clamp it has now.
             let mut had = ends_by_clamp(b, &vb[ib]);
-            let ends: BTreeMap<_, _> = (clamps(b).iter().zip(clamps(a)))
-                .filter_map(|(was, now)| Some((now, had.remove(was)?)))
+            let ends: BTreeMap<_, _> = (same_wire(after, b, a).into_iter().flatten())
+                .filter_map(|(was, now)| Some((now, had.remove(&was)?)))
                 .collect();
             if ends_by_clamp(a, &va[ia]) != ends {
                 return Err(format!(
