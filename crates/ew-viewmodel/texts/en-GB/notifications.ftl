@@ -18,6 +18,7 @@ toast-tool-ended-page = { $p0 } ended as another page showed; choose it again to
 note-wire-number-hidden = Not shown on the pages.
 toast-first-wire = Wire { $p0 } is this project's first. Its number is not shown on the pages: wire numbers are off in this project.
 note-action-show-wire-numbers = Show wire numbers
+note-import-numbers = In this file the wires of one potential share its number. Number the wires by potential to keep those numbers; otherwise each wire needs a number of its own.
 toast-box-pin-part = The pins of a part's box are the part's: they are arranged in Parts, opened now.
 toast-box-pin-not-yours = The pins of this box are its part's, and the part is not yours: Make my own from it, then Arrange… to change them.
 toast-box-pin-side-full = This side of the box has no free point for another pin; make the box larger or add the pin on another side.

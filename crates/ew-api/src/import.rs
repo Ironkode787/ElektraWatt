@@ -1349,6 +1349,12 @@ pub struct MigrationKind {
     pub count: usize,
 }
 
+/// Whether wires of one potential share its number in `session`, as QElectroTech numbers them, so that numbering the
+/// wires by potential is worth proposing after an import (doc 08 §5.2).
+pub fn numbers_by_potential(session: &Session) -> bool {
+    !ew_checks::rules::pot::numbers_by_potential(&session.query()).is_empty()
+}
+
 /// The open findings of a project's migration report by rule: errors first, then warnings, then infos, and within a
 /// severity the rule with the most findings first, ties by the rule's identifier. The import card groups them.
 pub fn migration_kinds(session: &Session) -> Vec<MigrationKind> {

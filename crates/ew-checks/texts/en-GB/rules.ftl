@@ -1384,7 +1384,7 @@ rule-ew-pot-014 = { $form ->
 
 rule-ew-pot-015 = Wire number { $number } is printed on { $count } wires that are not one conductor
     .title = Wire-number conflict
-    .hint = Give each wire its own number, or join the wires if they are one conductor.
+    .hint = Give each wire its own number, or join the wires if they are one conductor. Where the wires of a potential share its number on purpose, choose Number wires by potential (Draw ▸ Connect ▸ Wire numbers).
 
 rule-ew-pot-016 = Wire { $wire } has { $member ->
         [csa] its cross-section { DECIMAL($value) }
@@ -1745,6 +1745,7 @@ fix-turn-round = Turn it round
 fix-screw-in = Screw it in
 fix-take-fitting-off = Take the fitting off
 fix-number-tubes-anew = Number the others anew
+fix-number-by-potential = Number wires by potential
 fix-take-tube-number-off = Take the number off the others
 terminal-parts-no-folio = ; the section has no free page number after { $p0 }
 fix-plug-open-ports = Plug the open ports

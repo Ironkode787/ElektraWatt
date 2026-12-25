@@ -34,6 +34,26 @@ fn placed(name: &str, id: usize, x: u32, label: &str) -> String {
 
 /// The window on a file with three elements of one symbol no one knows, with five points, and two terminals.
 fn window(tmp: &Tmp) -> ShellModel {
+    let mut s = card(tmp, "", "");
+    done(&mut s, "file.import_qet_apply", json!({ "confirm": true }));
+    assert!(s.wait_jobs().is_empty());
+    done(&mut s, "page.goto", json!({ "folio": "1" }));
+    s
+}
+
+/// A wire numbered 1 from the first point of the unknown element `a` to that of the next one.
+fn wire(a: usize) -> String {
+    let element = |i: usize| format!("{{00000000-0000-4000-a000-00000000000{i}}}");
+    let point = "{00000000-0000-4000-9000-000000010000}";
+    format!(
+        r#"<conductor element1="{}" terminal1="{point}" element2="{}" terminal2="{point}" num="1" type="multi"/>"#,
+        element(a),
+        element(a + 1)
+    )
+}
+
+/// The import card of that file, with `more` among its elements and the wires `wires`.
+fn card(tmp: &Tmp, more: &str, wires: &str) -> ShellModel {
     let things: String = (1..=3)
         .map(|i| placed("thing", i, 100 * i as u32, &format!("-G{i}")))
         .collect();
@@ -50,7 +70,7 @@ fn window(tmp: &Tmp) -> ShellModel {
     let known = definition("thing", "simple", 1, &points)
         + &definition("terminal", "terminal", 2, &[(0, true, ""), (0, false, "")]);
     let file = format!(
-        r#"<project version="0.80" title="Unknown"><diagram order="1" folio="1" title="Supply" cols="17" colsize="60" rows="8" rowsize="80" height="660" displaycols="true" displayrows="true"><elements>{things}{terminals}</elements><conductors/></diagram><collection><category name="import">{known}</category></collection></project>"#
+        r#"<project version="0.80" title="Unknown"><diagram order="1" folio="1" title="Supply" cols="17" colsize="60" rows="8" rowsize="80" height="660" displaycols="true" displayrows="true"><elements>{things}{terminals}{more}</elements><conductors>{wires}</conductors></diagram><collection><category name="import">{known}</category></collection></project>"#
     );
     let qet = tmp.0.join("drawn.qet");
     std::fs::write(&qet, file).expect("the file");
@@ -59,9 +79,6 @@ fn window(tmp: &Tmp) -> ShellModel {
     let mut s = tmp.empty_shell(Mode::Gui);
     done(&mut s, "file.import_qet", json!({ "file": text(&qet), "dir": text(&dir) }));
     assert!(s.wait_jobs().is_empty());
-    done(&mut s, "file.import_qet_apply", json!({ "confirm": true }));
-    assert!(s.wait_jobs().is_empty());
-    done(&mut s, "page.goto", json!({ "folio": "1" }));
     s
 }
 
@@ -196,4 +213,26 @@ fn a_supply_comes_in_at_imported_terminals() {
         .filter(|r| r.ip.as_ref().is_some_and(|ip| ip.external))
         .count();
     assert_eq!(marks, 2, "a mark at each terminal");
+}
+
+/// Create project proposes Number wires by potential for a file whose wires of one potential share its number: one click
+/// and the numbers stay. A file whose wires do not is not asked.
+#[test]
+fn the_import_proposes_to_number_wires_by_potential() {
+    let tmp = Tmp::new("qet-numbers");
+    let mut s = card(&tmp, "", &(wire(1) + &wire(2)));
+    done(&mut s, "file.import_qet_apply", json!({ "confirm": true }));
+    let offer = |s: &ShellModel| {
+        (s.notifications().entries())
+            .find(|n| n.actions().contains(&"number_by_potential"))
+            .map(|n| n.serial)
+    };
+    let entry = offer(&s).expect("the proposal");
+    assert!(!s.wire_numbering_per_potential());
+    let run = json!({ "entry": entry, "action": "number_by_potential" });
+    done(&mut s, "notifications.run", run);
+    assert!(s.wire_numbering_per_potential());
+
+    let tmp = Tmp::new("qet-no-numbers");
+    assert!(offer(&window(&tmp)).is_none());
 }

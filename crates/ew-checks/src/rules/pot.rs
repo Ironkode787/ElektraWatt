@@ -1184,7 +1184,7 @@ fn project_has_n(q: &Q) -> bool {
 // ---------------------------------------------------------------------------------------------------------
 // EW-POT-009
 
-/// EW-POT-009 "Unconnected CP" (doc 15 §4.3): completeness, o r, warning (unused: info), page.
+/// EW-POT-009 "Connection point without a wire" (doc 15 §4.3): completeness, o r, warning (unused: info), page.
 pub const UNCONNECTED_CP: RuleMeta = RuleMeta {
     id: "EW-POT-009",
     message: key!("rule-ew-pot-009"),
@@ -1830,7 +1830,20 @@ impl Rule for WireNumberConflict {
             .iter()
             .filter_map(|w| w.number.as_ref().map(|n| (n.label.clone(), w)));
         if !q.get::<ew_derive::DrawingSettingsQ>(()).per_potential {
-            return duplicate_numbers(printed.map(|(label, w)| (label, w.wire)));
+            let of_a_potential = numbers_by_potential(q);
+            return (duplicate_numbers(printed.map(|(label, w)| (label, w.wire))).into_iter())
+                .map(|f| match of_a_potential.contains(f.subject_english().as_str()) {
+                    true => f.with_fix(QuickFix {
+                        label: text!("fix-number-by-potential"),
+                        command: "project.settings.set".to_owned(),
+                        params: serde_json::json!({
+                            "member": "drawing",
+                            "value": { "wire_numbering": "per_potential" },
+                        }),
+                    }),
+                    false => f,
+                })
+                .collect();
         }
         // Per potential the unit is the potential: its wires print one code, so one wire stands for each (label,
         // potential).
@@ -1840,6 +1853,25 @@ impl Rule for WireNumberConflict {
         }
         duplicate_numbers(units.into_iter().map(|((label, _), wire)| (label, wire)))
     }
+}
+
+/// The numbers that two or more wires print, all of one potential, as QElectroTech numbers: the scheme by potential
+/// takes them as they are (doc 08 §5.2), so EW-POT-015 and an import offer it. None under that scheme.
+pub fn numbers_by_potential(q: &Q) -> BTreeSet<String> {
+    if q.get::<ew_derive::DrawingSettingsQ>(()).per_potential {
+        return BTreeSet::new();
+    }
+    let numbers = q.get::<WireNumbers>(());
+    let mut of: BTreeMap<&str, Vec<&[ew_derive::PotentialId]>> = BTreeMap::new();
+    for w in &numbers.wires {
+        if let Some(n) = &w.number {
+            of.entry(&n.label).or_default().push(&w.potentials);
+        }
+    }
+    of.into_iter()
+        .filter(|(_, on)| on.len() > 1 && !on[0].is_empty() && on.iter().all(|p| *p == on[0]))
+        .map(|(label, _)| label.to_owned())
+        .collect()
 }
 
 /// The EW-POT-015 findings of `(label, wire)` pairs: one per label on two or more wires, in label order.

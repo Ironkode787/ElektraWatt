@@ -732,6 +732,20 @@ impl Area<State> {
             on.insert("on".into(), Value::from(true));
             let _ = self.act_messages_show(&on);
             let _ = self.act_messages_migration(&on);
+            // QElectroTech's wires of one potential share its number: the switch that keeps it, offered.
+            if self
+                .project_session()
+                .is_some_and(ew_api::import::numbers_by_potential)
+            {
+                let number = self.session_offer(
+                    "number_by_potential",
+                    key!("action-project-wire-numbering"),
+                    vec![("project.wire_numbering", serde_json::json!({ "on": true }))],
+                );
+                let said = strings::text(key!("note-import-numbers")).to_owned();
+                self.notes
+                    .push(crate::notifications::Note::of("import_numbers", vec![said]).offering([number]));
+            }
         }
         outcome
     }

@@ -16,6 +16,7 @@ toast-wire-numbering-own = Elke draad krijgt nu weer een eigen nummer, in het he
 toast-tool-ended-page = { $p0 } is gestopt omdat een andere pagina opende; kies het opnieuw om daar verder te gaan.
 note-wire-number-hidden = Niet op de pagina's getoond.
 toast-first-wire = Draad { $p0 } is de eerste van dit project. Zijn nummer staat niet op de pagina's: draadnummers staan uit in dit project.
+note-import-numbers = In dit bestand delen de draden van één potentiaal hun nummer. Nummer de draden per potentiaal om die nummers te houden; anders heeft elke draad een eigen nummer nodig.
 note-action-show-wire-numbers = Draadnummers tonen
 toast-box-pin-part = De aansluitingen van de kast van een artikel zijn die van het artikel: ze worden geschikt in Artikelen, dat nu opengaat.
 toast-box-pin-not-yours = De aansluitingen van deze kast zijn die van zijn artikel, en het artikel is niet van u: Mijn eigen ervan maken, dan Schikken… om ze te wijzigen.

@@ -1366,7 +1366,7 @@ rule-ew-pot-014 = { $form ->
 
 rule-ew-pot-015 = Draadnummer { $number } staat op { $count } draden die niet één geleider zijn
     .title = Draadnummerconflict
-    .hint = Geef elke draad een eigen nummer, of verbind de draden als ze één geleider zijn.
+    .hint = Geef elke draad een eigen nummer, of verbind de draden als ze één geleider zijn. Delen de draden van een potentiaal met opzet hun nummer, kies dan Draden nummeren per potentiaal (Tekenen ▸ Verbinden ▸ Draadnummers).
 
 rule-ew-pot-016 = Draad { $wire } heeft { $member ->
         [csa] zijn doorsnede { DECIMAL($value) }
@@ -1712,6 +1712,7 @@ fix-field-side = De veldzijde van { $p1 } op zijde { $p0 } zetten
 fix-drop-lost-choices = De keuzes zonder gat laten vallen
 fix-draw-valves = De ventielen in het ventieleiland tekenen
 fix-continue-drawing = De tekening voortzetten
+fix-number-by-potential = Draden nummeren per potentiaal
 fix-turn-round = Omdraaien
 fix-screw-in = Inschroeven
 fix-take-fitting-off = Koppeling weghalen

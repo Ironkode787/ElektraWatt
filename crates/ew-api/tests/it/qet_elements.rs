@@ -395,3 +395,53 @@ fn a_part_of_ones_own_is_added_to_an_imported_device() {
     // The part's coil and its four contacts.
     assert_eq!(functions(&s, k1).len(), before + 5);
 }
+
+/// Three lamps in a row, each wired from the top of the one before it and numbered `numbers`.
+fn lamps(numbers: [&str; 2]) -> String {
+    let ends = [(0, -10, "n", "X1"), (0, 10, "s", "X2")];
+    let defs = def("40_signaling", "lamp", "simple", "", 1, &ends);
+    let place = |id: u32| {
+        let tag = format!("-P{id}");
+        placed("40_signaling/lamp.elmt", id, (100 * id, 100), 2, &tag, true, "", &[])
+    };
+    let numbered = |a: u32, n: &str| {
+        wire(a, 1, 0, a + 1, 1, 0, &[]).replace(r#"num="""#, &format!(r#"num="{n}""#))
+    };
+    let f = diagram(
+        1,
+        &[place(1), place(2), place(3)],
+        &[numbered(1, numbers[0]), numbered(2, numbers[1])],
+    );
+    format!(
+        r#"<project version="0.80" title="Lamps">{f}<collection><category name="import">{defs}</category></collection></project>"#
+    )
+}
+
+/// The findings of rule `rule`.
+fn found(s: &Session, rule: &str) -> Vec<ew_checks::Finding> {
+    let report = ew_checks::run(&s.query(), &ew_checks::FULL, ew_checks::CheckMode::Release);
+    report.findings.into_iter().filter(|f| f.rule == rule).collect()
+}
+
+/// QElectroTech's wires of one potential share a number: the finding offers Number wires by potential, which takes it
+/// away and keeps the numbers; a number on two potentials is one the switch does not mend, so it is not offered.
+#[test]
+fn wires_that_share_the_number_of_their_potential_are_numbered_by_potential() {
+    let mut s = imported("numbered", &lamps(["1", "1"]));
+    let conflict = found(&s, "EW-POT-015");
+    assert_eq!(conflict.len(), 1, "{conflict:#?}");
+    assert!(ew_api::import::numbers_by_potential(&s));
+    let fix = conflict[0].fix.clone().expect("the switch");
+    assert_eq!(fix.label.english(), "Number wires by potential");
+    run(
+        &mut s,
+        &AnyCommand {
+            name: fix.command,
+            params: fix.params,
+        },
+    );
+    assert!(found(&s, "EW-POT-015").is_empty());
+
+    // One number each: nothing to propose.
+    assert!(!ew_api::import::numbers_by_potential(&imported("numbered-own", &lamps(["1", "2"]))));
+}

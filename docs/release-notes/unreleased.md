@@ -77,3 +77,4 @@ change here.
 - api-add: The command `symbol.set_function` says which starter function an imported element is.
 - behaviour-change: + Add part… gives an imported device a part of one's own with its functions; it was refused with an English sentence about a definition the project did not hold.
 - behaviour-change: A device placed from a part gets the letter of what the part is, which EW-RDS-003 asks of it: the coil of a valve placed first makes -Q1, not -M1 with a warning.
+- behaviour-change: Wires that share the number of their potential (EW-POT-015), as QElectroTech numbers them, offer Number wires by potential, and Create project of an import proposes it for such a file; an error per number asked for a number of its own on each wire.
