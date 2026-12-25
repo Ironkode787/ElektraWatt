@@ -416,11 +416,13 @@ start, properties, cabinet, plc, outputs, fluid) with its `State` (§9.1). The *
   banner among its places): an area opens a card and says an outcome through them. A dialog's spec and describe
   lines are reads of its area's lens that the whole's match calls; its help topic is a method of the area's enum, as
   `help::dialog_topic` has no model to make a lens from.
-- The rule holds every area: its folder holds only `impl Area<State>`, its own items without `self` and the
-  `impl`s of its own types, and names no `ShellModel` and no other area's module (no glob of the shell); its face
-  holds forwards alone; no file but its own and the whole's names its module; no method name stands both on an
-  area and on the frame or the whole; `run_handler` is called only through its macro; and no file but `shell.rs`
-  has an `impl ShellModel` (`shell/whole.rs` holds its `Deref`).
+- An area's folder holds only `impl Area<State>`, its own items without `self` and the `impl`s of its own types, and
+  its face holds forwards alone. The rule finds the crossings that are written by name: an area's file that names
+  `ShellModel` or another area's module, or has an `impl` of the frame, of the whole or of every lens; a file but the
+  area's own and the whole's that names its module or reads its state; a forward whose `#[cfg(debug_assertions)]` is
+  not its function's; a method name that stands both on an area and on the frame or the whole, but for a forward;
+  `run_handler` called past its macro; and an `impl ShellModel` in a file but `shell.rs` (`shell/whole.rs` holds its
+  `Deref`). A glob, a re-export or an alias that hides a crossing is the reviewer's to see.
 
 ---
 
