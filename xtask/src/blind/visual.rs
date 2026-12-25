@@ -895,6 +895,10 @@ mod tests {
             assert!(parse_inputs_in(&good.to_string(), large).is_ok(), "{good}");
             let said = parse_inputs_in(&bad.to_string(), large).unwrap_err();
             assert!(said.contains(refusal), "{bad}: {said}");
+            let mut foreign = good.clone();
+            foreign["z"] = json!(2);
+            let said = parse_inputs_in(&foreign.to_string(), large).unwrap_err();
+            assert!(said.contains("unknown member `z`"), "{foreign}: {said}");
         }
         let words = |line: &str| line.split(' ').map(str::to_owned).collect::<Vec<_>>();
         let zoom = |line: &str, g| parse_zoom_in(&words(line), g).is_ok();
