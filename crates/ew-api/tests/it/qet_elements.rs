@@ -376,3 +376,22 @@ fn a_box_takes_a_part_with_its_pins() {
     choose(&mut s, k1, "K-22");
     assert_eq!(s.imported_element(coil), None, "drawn as its part says now");
 }
+
+/// A part added to an imported device (+ Add part…, doc 07 §4.4) that a person made himself: its functions come with
+/// it, though the project held none of their definitions.
+#[test]
+fn a_part_of_ones_own_is_added_to_an_imported_device() {
+    let mut s = imported("added", &relay());
+    own_relay(&mut s, "AUX-1", TWO_AND_TWO);
+    let k1 = tagged(&s, "-K1");
+    let before = functions(&s, k1).len();
+    let target = PartTarget::Devices {
+        devices: vec![k1.as_uuid()],
+        mode: AssignMode::Append,
+    };
+    let pick = offer(&s, k1, "AUX-1").pick;
+    let cmd = s.part_pick_command(&target, &pick).expect("the pick's command");
+    run(&mut s, &cmd);
+    // The part's coil and its four contacts.
+    assert_eq!(functions(&s, k1).len(), before + 5);
+}

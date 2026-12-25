@@ -926,16 +926,15 @@ impl Session {
             }
             (PartTarget::Devices { devices, mode }, PartPick::Held(copy)) => {
                 let (mode, from, added) = mode.params();
-                // A part that takes another's place gives its devices its functions and may draw them anew, with
+                // A part gives its devices its functions, and one that takes another's place may draw them anew, with
                 // function definitions and symbols the project may lack.
-                let docs = match (mode, q.parts().get(Id::from_uuid(*copy))) {
-                    (AssignModeParam::Append, _) | (_, None) => Vec::new(),
-                    (_, Some(c)) => {
-                        let mut docs = self.function_docs(&c.item);
+                let docs = q.parts().get(Id::from_uuid(*copy)).map_or_else(Vec::new, |c| {
+                    let mut docs = self.function_docs(&c.item);
+                    if mode != AssignModeParam::Append {
                         docs.extend(self.drawing_docs(&c.item, None, devices));
-                        docs
                     }
-                };
+                    docs
+                });
                 let copies = (docs.iter())
                     .map(|d| serde_json::to_value(d).expect("a library document has a JSON form"))
                     .collect();
