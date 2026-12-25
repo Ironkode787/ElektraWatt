@@ -76,3 +76,4 @@ change here.
 - behaviour-change: What it is… in the Properties, the right-click menu and the part dialog of an element imported from QElectroTech says which function it is where the import could not tell, and which pin each of its points is: every element drawn with that symbol follows, and the parts of that kind can stand there. It stayed a box that took no such part.
 - api-add: The command `symbol.set_function` says which starter function an imported element is.
 - behaviour-change: + Add part… gives an imported device a part of one's own with its functions; it was refused with an English sentence about a definition the project did not hold.
+- behaviour-change: A device placed from a part gets the letter of what the part is, which EW-RDS-003 asks of it: the coil of a valve placed first makes -Q1, not -M1 with a warning.

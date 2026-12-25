@@ -229,7 +229,7 @@ impl Area<State> {
         let mut box_cps: Option<Vec<(u16, String)>> = None;
         let part_row = chosen.as_ref().map(|(pi, _)| &cat.parts[*pi]);
         let part_copy = part_row.map(|r| r.copy);
-        // The letter of the part's own function category, which a black box placed from it takes.
+        // The letter of where the part is listed, which a device placed from it takes, as EW-RDS-003 asks.
         let part_letter = part_row.and_then(|r| words(r.letter.as_ref()));
         let mut part_cps: Vec<(u16, String)> = Vec::new();
         let mut part_outputs: Vec<u16> = Vec::new();
@@ -375,7 +375,11 @@ impl Area<State> {
                 slots: j.slots,
             },
             (_, Some((choice, entry))) if !terminal => {
-                let Some(letter) = letter_param.or_else(|| words(row.letter.as_ref())) else {
+                // Its symbol's function may be another than its main one: a valve's coil is no actuator.
+                let Some(letter) = letter_param
+                    .or(part_letter)
+                    .or_else(|| words(row.letter.as_ref()))
+                else {
                     return Outcome::refused(key!("reason-letter-needed"));
                 };
                 PlaceTarget::Part {
