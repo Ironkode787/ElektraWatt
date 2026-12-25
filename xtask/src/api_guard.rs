@@ -52,7 +52,7 @@ const RELEASE_NOTES_DIR: &str = "docs/release-notes";
 const SCHEMAS_DIR: &str = "schemas";
 /// The frozen copies of each released format's projects (ADR-0011 amendment 6).
 const FIXTURES_DIR: &str = "fixtures/format";
-/// The sixth surface's name.
+/// The guarded surface's name.
 const FORMAT_SURFACE: &str = "format";
 /// What the guard says of a schema file, a property or a definition that is gone.
 const REMOVED: &str = "removed";
@@ -264,7 +264,7 @@ fn parent(path: &str) -> &str {
 /// The guard's lines and failures of the `format` surface.
 #[derive(Default)]
 struct FormatReport {
-    /// One classified change per item, as the other surfaces'.
+    /// One classified change per item.
     changes: Vec<Change>,
     /// A format that is not released: "nothing to compare".
     notes: Vec<String>,
@@ -782,7 +782,7 @@ fn renamed_defs(before: &Value, after: &Value) -> Value {
 }
 
 /// The nodes of a format schema by property path (`a.b`, `a[]`, from the top level `""` and from each `$defs` entry
-/// by its name), as the other surfaces name them.
+/// by its name).
 fn format_nodes(schema: &Value) -> BTreeMap<String, FormatNode> {
     let mut nodes = BTreeMap::new();
     format_walk(schema, "", &mut nodes, 0);
