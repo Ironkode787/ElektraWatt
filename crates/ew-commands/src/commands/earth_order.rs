@@ -7,11 +7,11 @@
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use ew_derive::Q;
 use ew_derive::layout::carries_earth;
+use ew_derive::{PotentialPartition, Q};
 use ew_ids::Id;
 use ew_model::EndpointKey;
-use ew_schema::{Connection, Endpoint, FunctionKind, Junction, JunctionStyle, PotentialType};
+use ew_schema::{Connection, Endpoint, FunctionKind, IpDirection, Junction, JunctionStyle, PotentialType};
 
 use crate::error::CmdError;
 use crate::tx::TxBuilder;
@@ -83,16 +83,40 @@ fn ordered(arms: &Arms, feed: Option<Id<Connection>>, dot: bool) -> Option<(Vec<
     Some((rest.into_iter().map(|(_, c)| c).collect(), star))
 }
 
+/// The interruption-point arm of `junction` that brings the earth from another page, if any: whether it is an incoming
+/// target IP, whether it already leads `sequence`, and its connection ID.
+fn ip_entry(q: &Q, junction: Id<Junction>, arms: &Arms) -> Option<(bool, bool, Id<Connection>)> {
+    let near = Endpoint::Junction(junction);
+    arms.iter()
+        .enumerate()
+        .filter_map(|(i, (end, c, _))| {
+            if *end != End::Elsewhere {
+                return None;
+            }
+            let wire = q.connections().get(*c)?;
+            let far = if wire.a == near { &wire.b } else { &wire.a };
+            let Endpoint::Cp(f, _) = *far else { return None };
+            let FunctionKind::Ip(ip) = &q.functions().get(f)?.kind else {
+                return None;
+            };
+            Some((ip.direction == IpDirection::Target, i == 0, *c))
+        })
+        .min_by_key(|(target, first, c)| (!*target, !*first, *c))
+}
+
 /// Orders the wires at each junction of a protective conductor that one of `ends` is or is joined to by wires alone, once
-/// a wire was drawn to it, from a terminal or a bar outward: the one device last, or, where a chain would leave two, a
-/// star, drawn as a dot. A junction that no terminal or bar is joined to, or with a wiring a person chose, stays as it is.
+/// a wire was drawn to it, from a terminal or a bar outward (or from an interruption point bringing the earth from a
+/// terminal or a bar on another page): the one device last, or, where a chain would leave two, a star, drawn as a dot.
+/// A junction on a protective conductor without a terminal, bar or earth symbol, or with a wiring a person chose, stays
+/// as it is.
 pub(crate) fn order_earth(tx: &mut TxBuilder<'_>, ends: &[Endpoint]) -> Result<(), CmdError> {
     for end in ends {
         let Endpoint::Junction(drawn) = *end else { continue };
         let q = Q::new(tx.planning_model()?);
-        let earth = ew_derive::potential_id_at(&q, EndpointKey::Junction(drawn))
-            .and_then(|p| ew_derive::final_type(&q, p));
-        if earth != Some(PotentialType::Pe) {
+        let Some(pot) = ew_derive::potential_id_at(&q, EndpointKey::Junction(drawn)) else {
+            continue;
+        };
+        if ew_derive::final_type(&q, pot) != Some(PotentialType::Pe) {
             continue;
         }
         // The junctions joined to the one drawn at.
@@ -103,14 +127,30 @@ pub(crate) fn order_earth(tx: &mut TxBuilder<'_>, ends: &[Endpoint]) -> Result<(
                 at.extend(new.insert(arms_of(&q, id)).iter().filter_map(|a| a.2));
             }
         }
-        // The earth comes in where a terminal feeds a junction already, else at the first that has one.
+        // The earth comes in where a terminal feeds a junction already, else at the first that has one, else at an
+        // interruption point that brings it from a terminal, bar or earth symbol on another page.
         let holds = |arms: &Arms| arms.iter().any(|a| a.0 == End::Holder);
         let feeds = |arms: &Arms| arms.first().is_some_and(|a| a.0 == End::Holder);
-        let root =
-            (joined.iter().filter(|(_, arms)| holds(arms))).min_by_key(|(id, arms)| (!feeds(arms), **id));
-        let Some((root, _)) = root else { continue };
-        let mut outward = VecDeque::from([(*root, None)]);
-        let mut reached = BTreeSet::from([*root]);
+        let root = (joined.iter().filter(|(_, arms)| holds(arms)))
+            .min_by_key(|(id, arms)| (!feeds(arms), **id))
+            .map(|(id, _)| (*id, None))
+            .or_else(|| {
+                let has_holder = q
+                    .get::<PotentialPartition>(())
+                    .get(pot)
+                    .is_some_and(|p| p.cps.iter().any(|cp| carries_earth(&q, cp.function)));
+                if !has_holder {
+                    return None;
+                }
+                joined
+                    .iter()
+                    .filter_map(|(id, arms)| ip_entry(&q, *id, arms).map(|(t, f, c)| (*id, t, f, c)))
+                    .min_by_key(|(id, t, f, _)| (!*t, !*f, *id))
+                    .map(|(id, _, _, c)| (id, Some(c)))
+            });
+        let Some((root, root_feed)) = root else { continue };
+        let mut outward = VecDeque::from([(root, root_feed)]);
+        let mut reached = BTreeSet::from([root]);
         let mut made: Vec<(Id<Junction>, Vec<Id<Connection>>, bool)> = Vec::new();
         while let Some((id, feed)) = outward.pop_front() {
             let arms = &joined[&id];

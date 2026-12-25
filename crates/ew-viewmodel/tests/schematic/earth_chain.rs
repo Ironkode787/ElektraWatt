@@ -170,3 +170,68 @@ fn an_earth_brought_last_orders_the_junctions_before_it() {
     assert_eq!(found(&tmp, &mut s, "EW-POT-026"), Vec::<String>::new());
     s.shutdown();
 }
+
+/// Protective earth brought onto a second page over an interruption point from a PE terminal on the first: devices
+/// tapped one after another off that earth wire lead the earth through no device.
+#[test]
+fn an_earth_tapped_after_an_interruption_point_leads_through_no_device() {
+    let tmp = Tmp::new("earth-xpage");
+    let (mut s, [first, _], _) = drawn(&tmp);
+    let at_k = |s: &ShellModel, k: (i64, i64)| {
+        let page = std::sync::Arc::clone(s.canvas().unwrap().page());
+        (page.snapper.page_of_index(k.0), page.snapper.page_of_index(k.1))
+    };
+    // Place the arriving target IP on page 102 first so page 101's IP tool pairs with it automatically.
+    done(
+        &mut s,
+        "page.new",
+        json!({"folio": "102", "type": "multi_line", "title": "Field"}),
+    );
+    done(&mut s, "tool.ip", json!({}));
+    done(&mut s, "tool.ip_direction", json!({"direction": "target"}));
+    let p2_ip = at_k(&s, (16, 14));
+    cursor(&mut s, p2_ip);
+    done(&mut s, "canvas.activate", json!({}));
+    done(&mut s, "tool.select", json!({}));
+
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    done(&mut s, "tool.ip", json!({}));
+    let p1_ip = at_k(&s, (40, 14));
+    cursor(&mut s, p1_ip);
+    done(&mut s, "canvas.activate", json!({}));
+    done(&mut s, "tool.select", json!({}));
+    done(&mut s, "tool.wire", json!({}));
+    done(&mut s, "cursor.set", json!({"pin": first}));
+    done(&mut s, "canvas.activate", json!({}));
+    cursor(&mut s, p1_ip);
+    done(&mut s, "canvas.activate", json!({}));
+    done(&mut s, "tool.select", json!({}));
+
+    done(&mut s, "page.goto", json!({"folio": "102"}));
+    let motors = [16, 40, 64].map(|x| place(&mut s, "MOTOR", (x, 36)));
+    let clamp = format!("{}:PE1", motors[0]);
+    done(&mut s, "tool.wire", json!({}));
+    cursor(&mut s, p2_ip);
+    done(&mut s, "canvas.activate", json!({}));
+    done(&mut s, "cursor.set", json!({"pin": clamp}));
+    done(&mut s, "canvas.activate", json!({}));
+    done(&mut s, "tool.select", json!({}));
+    let end = |s: &ShellModel| {
+        tables(s)
+            .cps
+            .iter()
+            .find(|c| c.label == clamp)
+            .expect("the clamp")
+            .at
+    };
+    for (n, tag) in [&motors[1], &motors[2]].into_iter().enumerate() {
+        let at = end(&s);
+        let on = longest(&s, |line| line.first() == Some(&at) || line.last() == Some(&at));
+        tap(&mut s, &format!("{tag}:PE1"), on);
+        assert_eq!(tables(&s).junctions.len(), n + 1, "a junction for each");
+        assert_eq!(found(&tmp, &mut s, "EW-POT-026"), Vec::<String>::new(), "{tag}");
+        assert_eq!(found(&tmp, &mut s, "EW-POT-011"), Vec::<String>::new(), "{tag}");
+        assert_eq!(found(&tmp, &mut s, "EW-POT-008"), Vec::<String>::new(), "{tag}");
+    }
+    s.shutdown();
+}
