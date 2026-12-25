@@ -625,3 +625,36 @@ fn a_mixed_page_opened_from_disk_shows_its_cabinet() {
     assert_eq!(w.printed(), (tags("", "+FIELD"), located("+CAB1")));
     assert!(!w.s.is_dirty(), "opening writes nothing");
 }
+
+/// Create enclosure's note naming locations with an enclosure leaves out supply locations, as its proposal does.
+#[test]
+fn create_enclosure_names_no_supply_location_among_enclosures() {
+    let mut w = Walk::new("loc-supply-encl");
+    done(&mut w.s, "tool.ip", json!({}));
+    done(&mut w.s, "ip.name", json!({"text": "L1"}));
+    let p = common::grid_point(&w.s, (90, 40));
+    common::click_at(&mut w.s, p);
+    done(&mut w.s, "tool.select", json!({}));
+    let point = (common::tables(&w.s).reps.iter())
+        .find(|r| r.ip.is_some())
+        .map(|r| r.id.to_string());
+    common::select_ids(&mut w.s, &[point.expect("the point")]);
+    done(
+        &mut w.s,
+        "ip.supply_in",
+        json!({"location": "Supply", "device": "-X0"}),
+    );
+    w.go("101");
+    done(&mut w.s, "layout.enclosure_new", json!({}));
+    w.choose("+Supply", "");
+    w.press();
+    w.enclosure("CAB1");
+    w.enclosure("CAB2");
+    w.go("101");
+    done(&mut w.s, "layout.enclosure_new", json!({}));
+    let note = w.s.form_note(&common::form(&w.s), "location");
+    assert_eq!(
+        note.as_deref(),
+        Some("Choose a location. These have an enclosure: +CAB1, +CAB2.")
+    );
+}

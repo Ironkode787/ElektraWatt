@@ -301,7 +301,9 @@ impl Area<State> {
         {
             let laid = session.layout_spaces();
             let codes: Vec<String> = (session.layout_locations().into_iter())
-                .filter(|(id, _)| laid.iter().any(|(_, _, at)| *at == Some(*id)))
+                .filter(|(id, _)| {
+                    !session.is_supply_location(*id) && laid.iter().any(|(_, _, at)| *at == Some(*id))
+                })
                 .map(|(_, code)| code)
                 .collect();
             if codes.len() > 1 {
