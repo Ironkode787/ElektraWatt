@@ -422,6 +422,7 @@ import-eplan-part-pins-limit = artikel “{ $part }” heeft meer pinnen dan é�
 import-eplan-part-ident-not-valid = het { $ident } “{ $value }” van artikel “{ $part }” is geen geldige identificatie: weggelaten
 import-eplan-part-description-language = “{ $value }” in de omschrijving van artikel “{ $part }” is geen taal en tekst: weggelaten
 import-eplan-part-length-bad = de { $dimension } “{ $value }” van artikel “{ $part }” is geen lengte: weggelaten
+import-eplan-tube-colour = de kleur “{ $value }” van de slang “{ $part }” is geen kleurcode van het programma: weggelaten; kies de kleur bij het artikel
 import-eplan-part-free-property-name = de vrije eigenschap “{ $name }” van artikel “{ $part }” heeft geen bruikbare naam: weggelaten
 import-eplan-part-free-property-twice = de vrije eigenschap “{ $name }” van artikel “{ $part }” is twee keer gegeven: de laatste waarde blijft
 import-eplan-part-variants = artikel “{ $part }” heeft { $count } varianten: de eerste geeft de pinnen, de andere blijven als tekst onder `eplan.variants`

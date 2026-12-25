@@ -1610,6 +1610,8 @@ says! {
         PartDescriptionLanguage { value, part } = "eplan-part-description-language",
         /// A part's length (`dimension`: `width`, `height` ...) is not a length and is left out.
         PartLengthBad { dimension: Dimension, value, part } = "eplan-part-length-bad",
+        /// A tube's colour is no colour code of the program and is left out.
+        TubeColour { value, part } = "eplan-tube-colour",
         /// A free property of a part has no usable name.
         PartFreePropertyName { name, part } = "eplan-part-free-property-name",
         /// A free property of a part is given twice.

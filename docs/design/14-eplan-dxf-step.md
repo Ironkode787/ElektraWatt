@@ -75,7 +75,8 @@ is a second format, read as narrowly as the part file: a few attributes of one v
 
    Such a part reads no function, neither its templates nor its macro: it has no piece and no pin. A tube part's
    template on a connection (EPLAN's category 4, whose designation is the connection's colour or number) gives its
-   colour, `fluid.tube.colour`, where the designation is a colour code as EW writes one (BU, BK, GNYE), else nothing.
+   colour, `fluid.tube.colour`, where the designation is a colour code of EW (BU, BK, GNYE) in any letter case; another
+   word is said and left out (EW-IMP-002), a number says nothing.
    Every other part's kind follows its pieces (doc 07 §5.14 rule 3): a product group names no valve's way and no
    cylinder's acting, and the import takes no piece from one.
 2. **Where the functions come from.** A part's function templates; a part with none, the functions of its schematic

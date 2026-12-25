@@ -542,8 +542,18 @@ fn a_tube_and_a_fitting_come_in_by_their_subgroup() {
         read.drafts[0].body["sections"]["fluid"]["tube"]["colour"],
         json!(["GN", "YE"])
     );
-    let read = self::read(&tube("7"), &[]);
-    assert!(read.drafts[0].body.get("sections").is_none());
+    // A code in small letters is that code, as a person may type it.
+    let read = self::read(&tube("bu"), &[]);
+    assert_eq!(
+        read.drafts[0].body["sections"]["fluid"]["tube"]["colour"],
+        json!(["BU"])
+    );
+    // A word that is no code of the program is said; a connection's number is no colour.
+    for (word, notes) in [("BL", vec!["eplan-tube-colour"]), ("7", vec![])] {
+        let read = self::read(&tube(word), &[]);
+        assert!(read.drafts[0].body.get("sections").is_none(), "{word}");
+        assert_eq!(said(&read, 2), notes, "{word}");
+    }
     let fitting = part(
         "EXA.600",
         r#"P_ARTICLE_PRODUCTSUBGROUP="126" P_ARTICLE_GROUPSYMBOLMACRO="$(MD_MACROS)\F.ems""#,

@@ -31,7 +31,7 @@ use crate::archive;
 pub const IMPORTER_ID: &str = "eplan";
 
 /// The importer's version, recorded in the report; bumped on every mapping change.
-pub const IMPORTER_VERSION: &str = "4";
+pub const IMPORTER_VERSION: &str = "5";
 
 /// The most report entries one read lists; the rest are counted (EW-IMP-001 in the stats, doc 14 §11).
 const MAX_ENTRIES: usize = 1_000;
@@ -1149,9 +1149,10 @@ fn cp(idx: usize, designation: String, extra: Map<String, Value>) -> Value {
     Value::Object(cp)
 }
 
-/// A tube's colour from a connection's designation, where it is a colour code as EW writes one (BU, GNYE).
+/// A tube's colour from a connection's designation, where it is a colour code of EW (BU, GNYE), in any letter case.
 fn colour(text: &str) -> Option<Value> {
     use ew_interop_api::ew_schema::IecColour;
+    let text = &text.to_ascii_uppercase();
     let iec = |s: &str| s.parse::<IecColour>().is_ok().then(|| s.to_owned());
     match text.len() {
         _ if !text.is_ascii() => None,
@@ -1344,12 +1345,24 @@ fn draft(
         // A tube and a fitting by their product subgroup: no piece, no pin (doc 14 §5.2.1 rule 1).
         "82" | "217" => {
             body.insert("kind".into(), json!("tube"));
-            let colour = (own.iter())
+            let named: Vec<&String> = (own.iter())
                 .filter(|t| t.key.as_ref().is_some_and(|k| k.0 == "4"))
                 .flat_map(|t| &t.designations)
-                .find_map(|d| colour(d));
-            if let Some(c) = colour {
+                .collect();
+            if let Some(c) = named.iter().find_map(|d| colour(d)) {
                 body.insert("sections".into(), json!({"fluid": {"tube": {"colour": c}}}));
+            } else if let Some(word) = named.iter().find(|d| d.contains(char::is_alphabetic)) {
+                // A connection's number is no colour; a word is one that EW does not know.
+                notes.push(
+                    Code::MALFORMED_ITEM,
+                    Severity::Warning,
+                    EplanSay::TubeColour {
+                        value: ew_interop_api::Datum::from_file(word.as_str()),
+                        part: ew_interop_api::Datum::from_file(pn),
+                    },
+                    Some(member),
+                    at,
+                );
             }
         }
         "126" => {

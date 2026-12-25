@@ -421,6 +421,7 @@ import-eplan-part-pins-limit = part “{ $part }” has more pins than one part 
 import-eplan-part-ident-not-valid = the { $ident } “{ $value }” of part “{ $part }” is not a valid identifier: left out
 import-eplan-part-description-language = “{ $value }” in the description of part “{ $part }” is not a language and a text: left out
 import-eplan-part-length-bad = the { $dimension } “{ $value }” of part “{ $part }” is not a length: left out
+import-eplan-tube-colour = the colour “{ $value }” of the tube “{ $part }” is not one of the program's colour codes: left out; choose it on the part
 import-eplan-part-free-property-name = the free property “{ $name }” of part “{ $part }” has no usable name: left out
 import-eplan-part-free-property-twice = the free property “{ $name }” of part “{ $part }” is given twice: the last value is kept
 import-eplan-part-variants = part “{ $part }” has { $count } variants: the first gives the pins, the others are kept as text under `eplan.variants`
