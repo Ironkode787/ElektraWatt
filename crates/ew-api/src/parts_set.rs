@@ -330,6 +330,18 @@ impl PartialEq for PartsSet {
 }
 
 impl PartsSet {
+    /// How many findings of the file its report does not list, in a sentence of `lang`; `None` where it lists all.
+    pub fn not_listed_said(&self, lang: &str) -> Option<String> {
+        (self.import.report.entries.iter())
+            .find(|e| {
+                e.code == crate::import::Code::LIMIT
+                    && e.location
+                        .as_ref()
+                        .is_none_or(|l| l.line.is_none() && l.member.is_none())
+            })
+            .map(|e| crate::import::said(&e.say, lang))
+    }
+
     /// How many rows are new, changed, the same (repeats counted with them) and refused.
     pub fn counts(&self) -> (usize, usize, usize, usize) {
         let mut c = (0, 0, 0, 0);

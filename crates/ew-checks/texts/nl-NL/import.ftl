@@ -440,6 +440,7 @@ import-eplan-multi-level-terminal = “{ $terminal }” is één etageklem met d
 import-eplan-connection-end-not-terminal = “{ $from }” naar “{ $to }”: een uiteinde is geen klem van deze lijst (de aansluitpunten van een apparaat hebben zijn artikel nodig): verbinding weggelaten
 import-eplan-connection-to-itself = “{ $value }” naar zichzelf: weggelaten
 import-eplan-connection-sides-assumed = een verbinding verbindt de eerste kant van zijn eerste klem met de tweede kant van zijn andere: de kanten staan niet in de lijst
+import-eplan-findings-capped = { $count } verdere bevindingen niet vermeld (hoogstens { $limit } per bestand)
 
 ## Artikelen uit een tabel
 

@@ -1646,6 +1646,8 @@ says! {
         ConnectionToItself { value } = "eplan-connection-to-itself",
         /// The sides a connection joins are assumed.
         ConnectionSidesAssumed = "eplan-connection-sides-assumed",
+        /// Findings beyond the report's cap are counted, not listed.
+        FindingsCapped { count, limit } = "eplan-findings-capped",
     }
 
     /// The findings of the parts import from a table (`ew-import-catalog`), which the EPLAN parts readers share.

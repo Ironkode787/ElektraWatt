@@ -27,6 +27,9 @@ pub use report::{
     REPORT_IMPORTER_ID, REPORT_IMPORTER_VERSION, ReportMap, ReportTable, ReportTarget, read_report,
     report_presets,
 };
+use std::collections::BTreeMap;
+
+use ew_interop_api::{Code, EplanSay, ReportEntry, Severity, SourceLocation};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -36,6 +39,31 @@ pub const MAX_INPUT: u64 = 32 * 1024 * 1024;
 pub const MAX_FILE: u64 = 4 * 1024 * 1024;
 /// Maximum total unpacked archive bytes.
 pub const MAX_TOTAL: u64 = 64 * 1024 * 1024;
+
+/// The most findings one read lists (doc 14 §11 "Report volume").
+pub(crate) const MAX_ENTRIES: usize = 1_000;
+
+/// The findings `entries` of `file`, ended by one EW-IMP-001 entry that counts those left out beyond [`MAX_ENTRIES`].
+pub(crate) fn with_not_listed(
+    mut entries: Vec<ReportEntry>,
+    suppressed: &BTreeMap<Code, u32>,
+    file: &str,
+) -> Vec<ReportEntry> {
+    let count: u32 = suppressed.values().sum();
+    if count > 0 {
+        let say = EplanSay::FindingsCapped {
+            count: count.into(),
+            limit: MAX_ENTRIES.into(),
+        };
+        entries.push(
+            ReportEntry::new(Code::LIMIT, Severity::Error, say).at(SourceLocation {
+                file: file.to_owned(),
+                ..SourceLocation::default()
+            }),
+        );
+    }
+    entries
+}
 
 /// The refusal keys of the reader's bounds, one per limit; [`limit_of`] names each with its value.
 pub(crate) const OVER_INPUT: &str = "eplan-limit-input";

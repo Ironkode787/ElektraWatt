@@ -124,6 +124,40 @@ fn an_eplan_report_says_what_it_left_out_in_both_languages() {
     );
 }
 
+/// An EPLAN file with more findings than its report lists ends with how many are left out: a report, and a file of
+/// parts, of which one's tube names a colour that is no code.
+#[test]
+fn an_eplan_file_says_how_many_findings_it_does_not_list() {
+    let (en, nl) = (
+        "5 further findings not listed (at most 1000 per file)",
+        "5 verdere bevindingen niet vermeld (hoogstens 1000 per bestand)",
+    );
+    let rows: String = (1..=1004).map(|n| format!("-X1;{n};x\n")).collect();
+    let map = eplan::report_presets()
+        .remove("terminals-en")
+        .expect("a shipped preset");
+    let diagram = format!("Terminal strip;Terminal;Level\n{rows}");
+    let input = ImportInput::new("terminals.csv", diagram.into_bytes()).unwrap();
+    let batch = eplan::report_batch(&input, &map, "terminals-en").unwrap();
+    reads(&batch.report.entries, "EW-IMP-001", en, nl);
+
+    let tube = r#"<part P_ARTICLE_PARTNR="TUB-1" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_PRODUCTSUBGROUP="82">
+        <functiontemplate connectionDesignation="BL" functiondefinition="4.1.15"/></part>"#;
+    let parts: String = (1..=1004)
+        .map(|n| format!(r#"<part P_ARTICLE_PARTNR="P-{n}" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_WIDTH="wide"/>"#))
+        .collect();
+    let xml = format!("<partsmanagement>{tube}{parts}</partsmanagement>");
+    let input = ImportInput::new("parts.xml", xml.into_bytes()).unwrap();
+    let read = ew_import_eplan::read_parts(&input, &eplan::FndefMap::shipped(), &Default::default()).unwrap();
+    reads(
+        &read.entries,
+        "EW-IMP-002",
+        "the colour “BL” of the tube “TUB-1” is not one of the program's colour codes: left out; choose it on the part",
+        "de kleur “BL” van de slang “TUB-1” is geen kleurcode van het programma: weggelaten; kies de kleur bij het artikel",
+    );
+    reads(&read.entries, "EW-IMP-001", en, nl);
+}
+
 /// A DXF drawing without a unit read in the unit its user chose: the unit is a word of the program, the file's name is
 /// not.
 #[test]

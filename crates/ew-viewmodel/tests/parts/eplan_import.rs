@@ -285,6 +285,29 @@ fn what_was_read_says_the_files_notes_on_its_part() {
     s.shutdown();
 }
 
+/// What was read ends with how many of an EPLAN file's notes it does not list.
+#[test]
+fn what_was_read_says_how_many_notes_it_leaves_out() {
+    let tmp = Tmp::new("eplan-notes-capped");
+    let mut s = on_sample(&tmp);
+    let file = tmp.0.join("many.xml");
+    // Each piece without a language is a note of the part.
+    let descr = format!("en_US@Box;{}", "x;".repeat(1005));
+    std::fs::write(
+        &file,
+        format!(r#"<part P_ARTICLE_PARTNR="P-1" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_DESCR1="{descr}"/>"#),
+    )
+    .unwrap();
+    done(&mut s, "parts.import", json!({"path": file.to_string_lossy()}));
+    s.wait_jobs();
+    let text = ew_viewmodel::describe::describe(&s);
+    assert!(
+        text.contains("5 further findings not listed (at most 1000 per file)"),
+        "{text}"
+    );
+    s.shutdown();
+}
+
 /// Doc 07 §5.14.5 rule 1: the list for an imported sensor's waiting wires begins with the function that has points of
 /// the wires' names, then the other sensors', then the contacts; a coil comes after them.
 #[test]

@@ -33,9 +33,6 @@ pub const IMPORTER_ID: &str = "eplan";
 /// The importer's version, recorded in the report; bumped on every mapping change.
 pub const IMPORTER_VERSION: &str = "5";
 
-/// The most report entries one read lists; the rest are counted (EW-IMP-001 in the stats, doc 14 §11).
-const MAX_ENTRIES: usize = 1_000;
-
 /// The most pins of one part, and of one file (a part's pins are JSON for the library: a hostile list of millions would
 /// not fit the 256 MB of doc 14 §11).
 const MAX_PINS: usize = 4_096;
@@ -668,7 +665,7 @@ fn ml_text(field: &str) -> (BTreeMap<String, String>, Option<String>, Vec<String
     (langs, None, bad)
 }
 
-/// The report of one read, with the cap of [`MAX_ENTRIES`].
+/// The report of one read, with the cap of [`crate::MAX_ENTRIES`].
 struct Notes {
     file: String,
     /// The pins kept so far, all parts together.
@@ -686,7 +683,7 @@ impl Notes {
         member: Option<&str>,
         line: Option<u32>,
     ) {
-        if self.entries.len() >= MAX_ENTRIES {
+        if self.entries.len() >= crate::MAX_ENTRIES {
             *self.suppressed.entry(code).or_default() += 1;
             return;
         }
@@ -1541,7 +1538,8 @@ pub struct PartsRead {
     pub format: &'static str,
     /// One draft per part, in file order.
     pub drafts: Vec<PartDraft>,
-    /// What the read found (EW-IMP-202 to -205 and the parts' own notes), at most 1,000.
+    /// What the read found (EW-IMP-202 to -205 and the parts' own notes), at most 1,000 and the line that counts the
+    /// rest.
     pub entries: Vec<ReportEntry>,
     /// The findings the cap left out, per code.
     pub suppressed: BTreeMap<Code, u32>,
@@ -1767,7 +1765,7 @@ pub fn read_parts(input: &ImportInput, fndefs: &FndefMap, limits: &Limits) -> Re
     Ok(PartsRead {
         format,
         drafts,
-        entries: notes.entries,
+        entries: crate::with_not_listed(notes.entries, &notes.suppressed, input.name()),
         suppressed: notes.suppressed,
     })
 }

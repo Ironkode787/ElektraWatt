@@ -43,9 +43,6 @@ pub const REPORT_IMPORTER_VERSION: &str = "1";
 /// The key of the project record a report import creates.
 const PROJECT_KEY: &str = "eplan:project";
 
-/// The most findings one report import lists (doc 14 §11 "Report volume").
-const MAX_ENTRIES: usize = 1_000;
-
 /// What a report spreadsheet lists.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -186,7 +183,7 @@ struct Notes {
 
 impl Notes {
     fn push(&mut self, code: Code, severity: Severity, line: usize, say: EplanSay) {
-        if self.entries.len() >= MAX_ENTRIES {
+        if self.entries.len() >= crate::MAX_ENTRIES {
             *self.suppressed.entry(code).or_default() += 1;
             return;
         }
@@ -911,7 +908,7 @@ pub fn read_report(
     }
     report.stats.dropped = dropped;
     report.stats.inferred = folded;
-    report.entries = notes.entries;
+    report.entries = crate::with_not_listed(notes.entries, &notes.suppressed, file);
     report.stats.suppressed = notes.suppressed;
     Ok(ImportBatch {
         records,

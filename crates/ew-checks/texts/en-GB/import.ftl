@@ -439,6 +439,7 @@ import-eplan-multi-level-terminal = “{ $terminal }” is one multi-level termi
 import-eplan-connection-end-not-terminal = “{ $from }” to “{ $to }”: an end is no terminal of this list (a device's connection points need its part): connection dropped
 import-eplan-connection-to-itself = “{ $value }” to itself: dropped
 import-eplan-connection-sides-assumed = a connection joins the first side of its first terminal and the second side of its other: the sides are not in the list
+import-eplan-findings-capped = { $count } further findings not listed (at most { $limit } per file)
 
 ## Parts from a table
 

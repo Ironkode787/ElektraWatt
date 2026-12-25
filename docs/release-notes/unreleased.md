@@ -161,6 +161,7 @@ change here.
 - behaviour-change: An EPLAN report no longer ticks Rail bonded on its PE terminals, as it does not say how they are mounted: EW-POT-008 names the earth of two strips that no wire joins, and you tick Rail bonded where the terminal stands on a bonded rail. Projects imported earlier keep the tick: look at their PE terminals.
 - behaviour-change: A terminal that an EPLAN report calls PE1, PE.2 or PE-3 comes in as a PE terminal, so its wires are green-yellow; they were black. A terminal called PEN stays an ordinary one, and the import says so.
 - behaviour-change: A project made from an EPLAN report opens with what the import found in the Messages pane, and its message counts the findings; a QElectroTech re-import shows its findings there too. They stood behind the switch to the migration report without a word.
+- An EPLAN file with more than 1,000 findings says how many are not listed.
 - behaviour-change: The colour of a tube in an EPLAN parts file is read in small letters too (bu); a colour that is no code of ElektraWatt (BL) is named in What was read, where the tube came in without a colour and without a word.
 - behaviour-change: A device or a strip that an EPLAN report calls -A1-K1 keeps that whole tag; it printed -K1 without a word.
 - behaviour-change: A station or module that a file of the PLC software brings and you create unplaced keeps its whole name or designation as its tag: PLC-1 became -1, and -A1-K1 became -K1.
