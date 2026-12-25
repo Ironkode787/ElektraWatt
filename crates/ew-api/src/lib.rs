@@ -345,8 +345,8 @@ pub use labels::{
     LabelError, LabelFile, LabelProfile, LabelScope, LabelWhy, label_column_words, label_set_text,
 };
 pub use new_project::{
-    generic_wire_sizes,     NewJob, NewProjectKind, ProjectTemplate, SaveAsBasicError, TemplateSummary, plain_frame, shipped_frames,
-    template_summary,
+    NewJob, NewProjectKind, ProjectTemplate, SaveAsBasicError, TemplateSummary, generic_wire_sizes,
+    plain_frame, shipped_frames, template_summary,
 };
 pub use package::{
     NoLength, NoLengthWhy, Package, PackageAsk, PackageError, PackageJob, PackageLack, PackageMember,

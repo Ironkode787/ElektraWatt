@@ -237,7 +237,7 @@ parts-stock-add-none = Every part of this kind is in the stock already.
 # The middle of the Workshop stock while no part is open.
 parts-stock-none-open = The stock is changed in the list on the left: Add… under a kind, a row's arrows and its cross. A click on a row opens its part.
 # What Add the generic stock adds: $p0 is the sizes of its wires ("0.75, 1.5 and 2.5").
-parts-stock-generic = It adds the starter's wires of { $p0 } mm², its ferrules, lugs, markers and glands, after your own.
+parts-stock-generic = It adds the starter's wires of { $p0 } mm², its ferrules and lugs, markers and glands, after your own.
 parts-stock-empty = The stock is empty: the lists name no wire, ferrule, marker or gland. Add your own under a kind, or add the generic stock. { $p0 }
 parts-stock-default = Use this stock for new projects
 parts-stock-cut = Cut to (the length a piece is rounded up to) is a setting of the project: Project properties ▸ Workshop.

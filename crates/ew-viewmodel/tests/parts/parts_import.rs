@@ -509,9 +509,15 @@ fn a_column_of_the_part_a_row_is_like_goes_to_like() {
             "parts.import",
             json!({"path": file.to_string_lossy()}),
         );
-        let map = shell.parts_map().or(shell.import_set().and_then(|s| s.map.as_ref()));
+        let map = shell
+            .parts_map()
+            .or(shell.import_set().and_then(|s| s.map.as_ref()));
         let map = map.expect("the column map");
-        let like = map.columns.iter().find(|c| c.header == header).expect("the column");
+        let like = map
+            .columns
+            .iter()
+            .find(|c| c.header == header)
+            .expect("the column");
         assert_eq!(like.member.as_deref(), Some("like"), "{header}");
         assert_eq!(map.choices_found(header, "")[0].0, "like");
         let sizes = map.choices_found(header, "cable cross");

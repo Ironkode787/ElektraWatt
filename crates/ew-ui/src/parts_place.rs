@@ -217,16 +217,7 @@ pub(crate) fn toolbar(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) 
             if id == "parts.keep" && shell.parts_without_project() {
                 continue;
             }
-            if place_command(
-                ui,
-                id,
-                words,
-                icon,
-                CommandSize::Large,
-                refusal(shell, id),
-            )
-            .clicked()
-            {
+            if place_command(ui, id, words, icon, CommandSize::Large, refusal(shell, id)).clicked() {
                 push(events, id);
             }
         }

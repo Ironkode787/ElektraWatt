@@ -400,10 +400,17 @@ Example;CB-4;cable;EW-GEN-CBL-17;7;4
     };
     let read = set(false);
     let cores = |set: &ew_api::parts_set::PartsSet, i: usize| -> Vec<(String, String)> {
-        let part = set.rows[i].part.clone().unwrap_or_else(|| panic!("{:?}", set.rows[i]));
+        let part = set.rows[i]
+            .part
+            .clone()
+            .unwrap_or_else(|| panic!("{:?}", set.rows[i]));
         (part.sections.cable_cores.iter())
             .map(|c| {
-                let size = c.csa.as_ref().and_then(ew_derive::csa_with_unit).unwrap_or_default();
+                let size = c
+                    .csa
+                    .as_ref()
+                    .and_then(ew_derive::csa_with_unit)
+                    .unwrap_or_default();
                 (c.core.as_str().to_owned(), size)
             })
             .collect()
@@ -413,7 +420,10 @@ Example;CB-4;cable;EW-GEN-CBL-17;7;4
     let seven = cores(&read, 1);
     assert_eq!(seven.len(), 7);
     assert!(seven.iter().all(|(_, size)| size == "2.5 mm²"), "{seven:?}");
-    assert!(cores(&set(true), 3).iter().all(|(_, size)| size == "4 mm²"), "its own column wins");
+    assert!(
+        cores(&set(true), 3).iter().all(|(_, size)| size == "4 mm²"),
+        "its own column wins"
+    );
     let refused = |set: &ew_api::parts_set::PartsSet| match &set.rows[2].status {
         SetStatus::Refused(SetRefusal::Field { column, why }) => match why.as_ref() {
             ew_api::PartDraftError::Field(m) => (column.clone(), m.text.english()),
@@ -423,7 +433,10 @@ Example;CB-4;cable;EW-GEN-CBL-17;7;4
     };
     let (column, why) = refused(&read);
     assert_eq!(column.as_deref(), Some("Cores"));
-    assert!(why.contains("the column that goes to Cable ▸ Cross-section"), "{why}");
+    assert!(
+        why.contains("the column that goes to Cable ▸ Cross-section"),
+        "{why}"
+    );
     assert_eq!(refused(&set(true)).0.as_deref(), Some("Core mm"));
 }
 

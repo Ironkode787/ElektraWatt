@@ -368,7 +368,8 @@ fn pins_8_mm_apart_stand_under_the_poles_of_a_starter_breaker() {
     done(&mut s, "parts.save", json!({}));
     done(&mut s, "parts.save", json!({}));
     done(&mut s, "parts.back", json!({}));
-    let fine = json!({"number": 160, "title": "Boxes", "kind": "multi_line", "grid": {"num": 7_937_500, "den": 3}});
+    let fine =
+        json!({"number": 160, "title": "Boxes", "kind": "multi_line", "grid": {"num": 7_937_500, "den": 3}});
     let page = json!({"cmd": "page.create", "params": fine});
     done(&mut s, "command.run", page);
     done(&mut s, "page.goto", json!({"folio": "160"}));
@@ -391,7 +392,12 @@ fn an_edge_chosen_and_a_pin_added_leave_the_other_pins_where_they_stand() {
     new_box_part(&mut s, "PSU-9", &["L", "N", "PE", "+"]);
     done(&mut s, "parts.draw", json!({"what": "box"}));
     done(&mut s, "part.box_size", json!({"width": 40, "height": 20}));
-    for (pin, side, at) in [(0, "top", "4 mm"), (1, "top", "20"), (2, "bottom", "12"), (3, "bottom", "28")] {
+    for (pin, side, at) in [
+        (0, "top", "4 mm"),
+        (1, "top", "20"),
+        (2, "bottom", "12"),
+        (3, "bottom", "28"),
+    ] {
         done(&mut s, "part.pin", json!({"pin": pin, "side": side, "at": at}));
     }
     done(&mut s, "part.pin", json!({"pin": 2, "side": "top"}));

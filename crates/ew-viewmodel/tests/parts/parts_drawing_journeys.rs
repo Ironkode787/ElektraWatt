@@ -671,7 +671,8 @@ fn a_part_drawn_with_a_symbol_of_his_own_is_placed_on_a_page_of_another_grid() {
     done(&mut s, "parts.save", json!({}));
     done(&mut s, "parts.save", json!({}));
     done(&mut s, "parts.back", json!({}));
-    let fine = json!({"number": 102, "title": "Fine", "kind": "multi_line", "grid": {"num": 7_937_500, "den": 3}});
+    let fine =
+        json!({"number": 102, "title": "Fine", "kind": "multi_line", "grid": {"num": 7_937_500, "den": 3}});
     let page = json!({"cmd": "page.create", "params": fine});
     done(&mut s, "command.run", page);
     done(&mut s, "page.goto", json!({"folio": "102"}));
@@ -690,32 +691,56 @@ fn a_part_drawn_with_a_symbol_of_his_own_is_placed_on_a_page_of_another_grid() {
             let n = ew_viewmodel::ew_api::symbols::units::Nm(v);
             grid.at(grid.snap(n)).is_some_and(|g| (g.0 - v).abs() <= 1)
         };
-        assert!(tables.cps.iter().all(|c| near(c.at.0) && near(c.at.1)), "{:?}", tables.cps);
+        assert!(
+            tables.cps.iter().all(|c| near(c.at.0) && near(c.at.1)),
+            "{:?}",
+            tables.cps
+        );
         let labels: Vec<String> = tables.cps.iter().map(|c| c.label.clone()).collect();
         (tables.reps.clone(), labels)
     };
     let (reps, labels) = on_page(&s);
     assert_eq!(reps.len(), 1, "his part's coil");
-    assert!(labels[0].ends_with(":A1") && labels[1].ends_with(":A2"), "{labels:?}");
+    assert!(
+        labels[0].ends_with(":A1") && labels[1].ends_with(":A2"),
+        "{labels:?}"
+    );
     let his = reps[0].symbol_key.clone();
-    assert_ne!(his, "ew.iec.coil@qet10", "drawn with his symbol, not the starter's");
+    assert_ne!(
+        his, "ew.iec.coil@qet10",
+        "drawn with his symbol, not the starter's"
+    );
     // A coil of the starter set, changed for his.
     done(&mut s, "tool.place", json!({}));
-    done(&mut s, "place.pick", json!({"symbol": "ew.iec.coil@qet10", "letter": "K"}));
+    done(
+        &mut s,
+        "place.pick",
+        json!({"symbol": "ew.iec.coil@qet10", "letter": "K"}),
+    );
     click(&mut s, (40, 20));
     done(&mut s, "tool.select", json!({}));
     let placed = on_page(&s).0;
-    let coil = placed.iter().find(|r| r.symbol_key != his).expect("the starter's coil");
+    let coil = placed
+        .iter()
+        .find(|r| r.symbol_key != his)
+        .expect("the starter's coil");
     crate::common::select_ids(&mut s, &[coil.id.to_string()]);
     done(&mut s, "rep.exchange", json!({}));
     done(&mut s, "picker.filter", json!({"text": "MY-CON-7"}));
     done(&mut s, "picker.choose", json!({}));
-    let centre = ((coil.body[0] + coil.body[2]) / 2, (coil.body[1] + coil.body[3]) / 2);
+    let centre = (
+        (coil.body[0] + coil.body[2]) / 2,
+        (coil.body[1] + coil.body[3]) / 2,
+    );
     let at = s.canvas().unwrap().page().snapper.page_to_sheet(centre);
     cursor(&mut s, at);
     done(&mut s, "canvas.activate", json!({}));
     done(&mut s, "ui.dismiss", json!({}));
-    assert!(on_page(&s).0.iter().all(|r| r.symbol_key == his), "{:?}", on_page(&s).0);
+    assert!(
+        on_page(&s).0.iter().all(|r| r.symbol_key == his),
+        "{:?}",
+        on_page(&s).0
+    );
 }
 
 /// What the drawing's context menu greys says what the action itself says when it is refused (`Whole::symbol_refusal`):

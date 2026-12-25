@@ -613,7 +613,11 @@ impl Session {
             let (cores, size) = (Member::field(CABLE_CORES[0]), Member::field(CABLE_CORES[1]));
             // Neither the row nor the part it is like gives them a size: the column that would is named.
             if csa.is_none() && sheet.text("cable.csa").trim().is_empty() {
-                let column = if headers.contains_key(&size) { &size } else { &cores };
+                let column = if headers.contains_key(&size) {
+                    &size
+                } else {
+                    &cores
+                };
                 let member = ew_derive::part_fields::member_text(&size.name(), "");
                 return Err(refused(
                     column,

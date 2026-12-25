@@ -294,7 +294,10 @@ fn insert_device_opens_a_part_in_parts() {
     press(&mut d, "Open in Parts");
     let shell = d.shell_mut();
     assert!(shell.symbol_editor().is_none(), "no drawing");
-    let sheet = shell.parts_place().and_then(|p| p.sheet.as_ref()).expect("a sheet");
+    let sheet = shell
+        .parts_place()
+        .and_then(|p| p.sheet.as_ref())
+        .expect("a sheet");
     assert_eq!(sheet.sheet.text("part_number"), "EW-GEN-SEL-1");
     d.shell_mut().shutdown();
 }

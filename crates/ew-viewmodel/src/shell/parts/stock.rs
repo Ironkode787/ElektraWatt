@@ -92,7 +92,9 @@ impl Area<State> {
 
     /// Whether the open project's workshop stock holds nothing.
     pub fn stock_is_empty(&self) -> bool {
-        self.project.as_ref().is_some_and(|p| p.session.stock().is_empty())
+        self.project
+            .as_ref()
+            .is_some_and(|p| p.session.stock().is_empty())
     }
 
     /// Where the project's copy `copy` stands in the workshop stock, read from the stock itself and never from the rows

@@ -79,7 +79,10 @@ fn a_variant_without_a_description_prints_the_parts_words_and_its_name() {
     let both = serde_json::json!({"en": "Terminal 10 mm², Blue", "nl": "Terminal 10 mm², Blauw"});
     assert_eq!(said, both);
     p.description = MlText::new();
-    assert_eq!(p.with_variant(Some("BU")).description, p.variants.as_slice()[0].name);
+    assert_eq!(
+        p.with_variant(Some("BU")).description,
+        p.variants.as_slice()[0].name
+    );
 }
 
 /// The sections of the parts a wire consumes are typed after `fluid`, each in its member order.

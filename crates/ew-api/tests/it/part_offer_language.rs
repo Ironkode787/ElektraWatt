@@ -74,5 +74,8 @@ fn a_held_part_and_a_library_part_are_found_by_one_rule() {
     }
     let buttons = offers("button");
     let at = |start: &str| buttons.iter().position(|(n, _)| n.starts_with(start));
-    assert!(at("EW-GEN-VLV") < at("EW-GEN-PB"), "a word's start first: {buttons:?}");
+    assert!(
+        at("EW-GEN-VLV") < at("EW-GEN-PB"),
+        "a word's start first: {buttons:?}"
+    );
 }

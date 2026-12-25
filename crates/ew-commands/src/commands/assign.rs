@@ -704,7 +704,11 @@ pub(crate) fn restyled_wires(tx: &mut TxBuilder<'_>, by_part: bool) -> Result<Ve
         let mut cores: BTreeMap<(Id<Device>, String, String), Vec<String>> = BTreeMap::new();
         for core in tx.iter::<ew_schema::Conductor>() {
             let size = |c: &ew_schema::Conductor| c.csa.as_ref().and_then(ew_derive::text::csa_with_unit);
-            let Some(was) = base.table::<ew_schema::Conductor>().get(core.id).and_then(|c| size(c)) else {
+            let Some(was) = base
+                .table::<ew_schema::Conductor>()
+                .get(core.id)
+                .and_then(|c| size(c))
+            else {
                 continue;
             };
             if let Some(now) = size(&core).filter(|now| *now != was) {
@@ -712,7 +716,13 @@ pub(crate) fn restyled_wires(tx: &mut TxBuilder<'_>, by_part: bool) -> Result<Ve
             }
         }
         out.extend(cores.into_iter().map(|((cable, was, now), cores)| {
-            text!("notice-part-cores", named(cores), was, now, crate::words::device(tx, cable))
+            text!(
+                "notice-part-cores",
+                named(cores),
+                was,
+                now,
+                crate::words::device(tx, cable)
+            )
         }));
     }
     Ok(out)

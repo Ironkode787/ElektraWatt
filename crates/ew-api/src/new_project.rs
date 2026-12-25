@@ -387,7 +387,8 @@ fn generic_wires() -> &'static [(Id<ew_schema::Part>, ew_schema::WireSection)] {
 
 /// The sizes in mm² of the wires of the generic stock, the thinnest first, each once.
 pub fn generic_wire_sizes() -> Vec<String> {
-    let sizes: std::collections::BTreeSet<ew_units::Dec3> = generic_wires().iter().map(|(_, w)| w.csa).collect();
+    let sizes: std::collections::BTreeSet<ew_units::Dec3> =
+        generic_wires().iter().map(|(_, w)| w.csa).collect();
     sizes.iter().map(ToString::to_string).collect()
 }
 

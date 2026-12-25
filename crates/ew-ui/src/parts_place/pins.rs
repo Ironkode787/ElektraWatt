@@ -349,7 +349,12 @@ pub(super) fn connections_table(
     let taken: Vec<String> = (d.taken_over.iter())
         .filter_map(|n| {
             let row = table.keys.iter().position(|k| k == n)?;
-            let read = |g: &ConnGroup| Some((g.of.clone(), g.names.get(g.rows.iter().position(|r| *r == row)?)?.clone()));
+            let read = |g: &ConnGroup| {
+                Some((
+                    g.of.clone(),
+                    g.names.get(g.rows.iter().position(|r| *r == row)?)?.clone(),
+                ))
+            };
             Some(match groups.iter().find_map(read) {
                 Some((ConnOf::Level(level), letter)) => format!("{level}/{letter}"),
                 _ => n.clone(),

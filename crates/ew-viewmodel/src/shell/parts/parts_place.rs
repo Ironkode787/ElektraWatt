@@ -2228,7 +2228,9 @@ impl Area<State> {
                 }
                 Outcome::Done
             }
-            Origin::Project | Origin::Finding { .. } if for_devices && open.taken && open.instead.is_some() => {
+            Origin::Project | Origin::Finding { .. }
+                if for_devices && open.taken && open.instead.is_some() =>
+            {
                 // Save and use for: what uses the part it was made from gets it.
                 self.parts_place = None;
                 match (open.instead, self.saved_copy(item)) {

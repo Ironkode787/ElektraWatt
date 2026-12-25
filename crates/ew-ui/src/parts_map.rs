@@ -340,7 +340,10 @@ fn members(ui: &mut egui::Ui, map: &PartsMap, c: &MapColumn) -> Option<String> {
             }
         });
     if picked.is_none() && edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-        picked = found.first().filter(|_| !typed.is_empty()).map(|(m, _)| m.clone());
+        picked = found
+            .first()
+            .filter(|_| !typed.is_empty())
+            .map(|(m, _)| m.clone());
     }
     ui.data_mut(|d| d.insert_temp(slot, (pass, typed)));
     picked
