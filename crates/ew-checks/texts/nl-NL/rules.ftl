@@ -1619,8 +1619,8 @@ rule-ew-imp-101 =
     .hint = Gebruik het berekende kenmerk, of behoud het opgeslagen label als vastgezet kenmerk.
 
 rule-ew-imp-103 =
-    .title = Label als vastgezet kenmerk behouden
-    .hint = Zet het kenmerk om naar het schema waar het past, of laat het vastgezet.
+    .title = Label gehouden zoals de tekening het had
+    .hint = Houd het, of laat de nummering het kenmerk geven met de snelle oplossing.
 
 rule-ew-imp-104 =
     .title = Conflict in een titelblokwaarde per folio

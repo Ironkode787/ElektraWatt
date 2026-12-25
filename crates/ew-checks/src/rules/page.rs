@@ -866,7 +866,7 @@ impl Rule for UnstyledTextSize {
 // ---------------------------------------------------------------------------------------------------------
 // EW-CORE-071
 
-/// EW-CORE-071 "Graphic line on a CP" (doc 15 §4.2): hygiene, o, info, page.
+/// EW-CORE-071 "Graphic line on a connection point" (doc 15 §4.2): hygiene, o, info, page.
 pub const GRAPHIC_LINE_ON_CP: RuleMeta = RuleMeta {
     id: "EW-CORE-071",
     message: key!("rule-ew-core-071"),

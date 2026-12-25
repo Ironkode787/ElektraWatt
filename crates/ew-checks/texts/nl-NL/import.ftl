@@ -277,9 +277,9 @@ import-qet-item-text-lines = item overgeslagen: tekst: te veel regels
 import-qet-item-text-line-range = item overgeslagen: tekst: een regel ligt buiten het bereik
 import-qet-item-text-from-bad = item overgeslagen: text_from “{ $value }” niet begrepen
 import-qet-item-composite-bad = item overgeslagen: qet.composite: { $ident_why }
-import-qet-label-shared = label “{ $label }” hoort bij meerdere elementen; bewaard als vastgezet kenmerk, zodat elk het laat zien net als QET
-import-qet-label-off-rule = label “{ $label }” past niet bij de paginaregel {"{"}page{"}"}{"{"}letter{"}"}{"{"}counter{"}"}; bewaard als vastgezet kenmerk
-import-qet-label-not-ident = label “{ $label }” is geen identificatie; bewaard als tekst, tag niet genummerd
+import-qet-label-shared = label “{ $label }” hoort bij meerdere elementen; elk houdt het als eigen kenmerk, zodat het staat zoals in QET
+import-qet-label-off-rule = label “{ $label }” past niet bij de paginaregel {"{"}page{"}"}{"{"}letter{"}"}{"{"}counter{"}"}; bewaard als eigen kenmerk, dat de nummering laat staan
+import-qet-label-not-ident = label “{ $label }” is geen identificatie; bewaard als tekst, kenmerk niet genummerd
 import-qet-slave-without-master = slave-element zonder gekoppelde master: eigen apparaat, functie tot hoofdfunctie gemaakt
 import-qet-elements-unlabelled =
     { $count ->

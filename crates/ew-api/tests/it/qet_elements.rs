@@ -445,3 +445,17 @@ fn wires_that_share_the_number_of_their_potential_are_numbered_by_potential() {
     // One number each: nothing to propose.
     assert!(!ew_api::import::numbers_by_potential(&imported("numbered-own", &lamps(["1", "2"]))));
 }
+
+/// The migration report names the device by its tag, not by the ID it had in the file, and the pin numbers of an
+/// imported project are high enough to read, as those of a new project are.
+#[test]
+fn the_report_names_a_device_by_its_tag_and_its_pins_can_be_read() {
+    let s = imported("report", &relay().replace("-P1", "-P01"));
+    let kept = found(&s, "EW-IMP-103");
+    assert!(!kept.is_empty(), "the labels fit no rule");
+    for f in &kept {
+        let subject = f.subject_english();
+        assert!(subject.ends_with(" -P01") || subject.ends_with(" -K1"), "{subject}");
+    }
+    assert!(found(&s, "EW-CORE-061").is_empty());
+}

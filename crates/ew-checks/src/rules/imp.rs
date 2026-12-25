@@ -17,6 +17,7 @@ use ew_l10n::Text;
 use ew_schema::{ImportLineage, ImportRun, Kind, RunSeverity};
 
 use crate::finding::{Finding, QuickFix, Severity, Target};
+use crate::rules::term::full_tag;
 use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 
 /// The metadata of `EW-IMP-<n>` with its code `160<n>`.
@@ -108,17 +109,25 @@ fn runs(q: &Q) -> Vec<std::sync::Arc<ImportRun>> {
         .collect()
 }
 
-/// A run entry's source location in words: its folio, cell and item, else its file.
-fn place(location: Option<&ew_schema::RunLocation>) -> ew_l10n::TextArg {
+/// A run entry's source location in words: its folio, cell and item, else its file. An item the source knows by an ID
+/// alone is named by the tag of the device it became (the first of `targets`), or not at all.
+fn place(q: &Q, location: Option<&ew_schema::RunLocation>, targets: &[Target]) -> ew_l10n::TextArg {
     let Some(l) = location else {
         return String::new().into();
+    };
+    let is_id = |item: &str| ew_ids::Uuid::parse_str(item.trim_matches(['{', '}'])).is_ok();
+    let item: Option<ew_l10n::TextArg> = match &l.item {
+        Some(item) if is_id(item) => (targets.iter())
+            .find(|t| t.kind == Kind::Device)
+            .map(|t| full_tag(q, t.id.cast(), ew_derive::text::record_name(Kind::Device)).into()),
+        item => item.clone().map(Into::into),
     };
     let parts: Vec<ew_l10n::TextArg> = [
         l.folio
             .as_ref()
             .map(|f| text!("word-scope-folio", f.to_string()).into()),
         l.cell.clone().map(Into::into),
-        l.item.clone().map(Into::into),
+        item,
     ]
     .into_iter()
     .flatten()
@@ -337,12 +346,15 @@ impl Rule for ImportEntries {
                 .enumerate()
                 .filter(|(_, e)| e.code == self.0.id)
             {
-                let targets = e.targets.iter().filter_map(|t| {
-                    Some(Target {
-                        kind: Kind::from_name(&t.kind)?,
-                        id: t.id,
+                let targets: Vec<Target> = (e.targets.iter())
+                    .filter_map(|t| {
+                        Some(Target {
+                            kind: Kind::from_name(&t.kind)?,
+                            id: t.id,
+                        })
                     })
-                });
+                    .collect();
+                let place = place(q, e.location.as_ref(), &targets);
                 let severity = match e.severity {
                     RunSeverity::Error => Severity::Error,
                     RunSeverity::Warning => Severity::Warning,
@@ -352,7 +364,7 @@ impl Rule for ImportEntries {
                     self.0,
                     targets,
                     format!("{}#{i}", run.id),
-                    place(e.location.as_ref()),
+                    place,
                 );
                 // A re-import's entry is worded by its rule's pattern from the record and the file it names; every
                 // other entry by the message kind it stores, an older run's by the sentence it stored.

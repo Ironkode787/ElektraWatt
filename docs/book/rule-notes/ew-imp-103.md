@@ -1,6 +1,6 @@
 ## What it checks
 
-A label that does not fit the numbering rule the importer inferred, kept as a frozen tag.
+A label that does not fit the numbering rule the importer inferred, kept as a tag of its own (a frozen tag).
 
 It is an import finding: the importer recorded it in the project's import run, and it appears in that import's
 migration report, which the `migration` and `full` schemes show; `pre-delivery` leaves it out. Where a live rule

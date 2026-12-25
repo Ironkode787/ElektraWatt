@@ -415,7 +415,7 @@ fn tutorial_1_a_first_schematic_page_runs_as_its_page_says() {
             "row level 1 potential \"24VAC\" expanded",
             "row level 2 rule \"EW-CORE-041 Device without part\" badge \"3\" expanded",
             "row level 2 rule \"EW-MFG-023 No wire part for a wire\" badge \"1\" expanded",
-            "row level 2 rule \"EW-POT-009 Unconnected CP\" badge \"2\" badge \"fix all\" expanded",
+            "row level 2 rule \"EW-POT-009 Connection point without a wire\" badge \"2\" badge \"fix all\" expanded",
             "row level 2 rule \"EW-POT-023 No supply\" badge \"1\" expanded",
         ]
     );
@@ -624,7 +624,7 @@ fn tutorial_6_importing_a_qelectrotech_project_runs_as_its_page_says() {
             "label \"The file was imported. 8 points are worth a look, and none stops you from working.\"",
             "group \"Worth a look\"",
             "kind \"4 × Device without part\"",
-            "kind \"2 × Unconnected CP\"",
+            "kind \"2 × Connection point without a wire\"",
             "kind \"1 × Element without function semantics\"",
             "kind \"1 × No wire part for a wire\"",
             "group \"For your information\"",
@@ -643,7 +643,7 @@ fn tutorial_6_importing_a_qelectrotech_project_runs_as_its_page_says() {
             "row level 2 rule \"EW-CORE-041 Device without part\" badge \"4\" expanded",
             "row level 2 rule \"EW-IMP-119 Element without function semantics\" badge \"1\" expanded",
             "row level 2 rule \"EW-MFG-023 No wire part for a wire\" badge \"1\" expanded",
-            "row level 2 rule \"EW-POT-009 Unconnected CP\" badge \"2\" badge \"fix all\" expanded",
+            "row level 2 rule \"EW-POT-009 Connection point without a wire\" badge \"2\" badge \"fix all\" expanded",
             "row level 2 rule \"EW-IMP-006 Font substituted\" badge \"1\" expanded",
             "row level 2 rule \"EW-IMP-103 Label kept as a frozen tag\" badge \"2\" badge \"fix all\" expanded",
             "row level 2 rule \"EW-IMP-117 Default folio-index formula\" badge \"1\" expanded",

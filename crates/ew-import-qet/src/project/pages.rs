@@ -603,7 +603,10 @@ pub fn map(
         control_voltage: None,
         rated_consumption: None,
         settings: ew_schema::ProjectSettings {
-            text_styles: frames::styles(&frames.sizes),
+            // As a new project's: the pin numbers are high enough to read.
+            text_styles: (ew_schema::new_project_text_styles().into_iter())
+                .chain(frames::styles(&frames.sizes))
+                .collect(),
             extra: settings_extra,
             ..Default::default()
         },

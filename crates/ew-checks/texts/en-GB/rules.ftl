@@ -361,7 +361,7 @@ rule-ew-core-070 = { $line ->
     .hint = Select the wire and use Route, or move the text.
 
 rule-ew-core-071 = a graphic line ends on { $cp }, which joins nothing electrically; draw a connection instead
-    .title = Graphic line on a CP
+    .title = Graphic line on a connection point
     .hint = Replace the graphic line by a connection, so that it takes part in the connectivity.
 
 rule-ew-core-072 = { $place ->
@@ -1326,7 +1326,7 @@ rule-ew-pot-009 = { $cp_shared ->
            *[no] . Draw one to it, or right-click it and choose Mark not used.
         }
     }
-    .title = Unconnected CP
+    .title = Connection point without a wire
     .hint = Open the message: its page opens with the device selected. Draw a wire to the connection point, or right-click it and choose Mark not used when it stays free on purpose.
 
 rule-ew-pot-010 = { $form ->
@@ -1644,11 +1644,11 @@ rule-ew-imp-011 = { $record } was changed both in { $file } and here; this proje
 
 rule-ew-imp-101 =
     .title = Stored label differs from the formula result
-    .hint = Use the computed tag, or keep the stored label as a frozen tag.
+    .hint = Use the computed tag, or keep the stored label as a tag of its own (Frozen tag in Properties).
 
 rule-ew-imp-103 =
-    .title = Label kept as a frozen tag
-    .hint = Convert the tag to the scheme where it conforms, or keep it frozen.
+    .title = Label kept as the drawing had it
+    .hint = Keep it, or let the numbering give the tag with the quick fix.
 
 rule-ew-imp-104 =
     .title = Per-folio title-block value conflict

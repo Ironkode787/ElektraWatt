@@ -647,11 +647,14 @@ impl Area<State> {
             ],
         );
         // The verdict: what the findings as a whole ask of the reader.
-        let points = |n: usize| count(crate::count_key!("import-card-points"), n);
         let verdict = if errors > 0 {
-            strings::keyed(key!("import-card-verdict-errors"), vec![points(errors)])
+            strings::counted(crate::count_key!("import-card-verdict-errors"), errors, Vec::new())
         } else if warnings > 0 {
-            strings::keyed(key!("import-card-verdict-warnings"), vec![points(warnings)])
+            strings::counted(
+                crate::count_key!("import-card-verdict-warnings"),
+                warnings,
+                Vec::new(),
+            )
         } else {
             key!("import-card-verdict-clean").into()
         };

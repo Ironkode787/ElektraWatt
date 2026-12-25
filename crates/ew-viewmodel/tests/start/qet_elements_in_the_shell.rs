@@ -215,6 +215,22 @@ fn a_supply_comes_in_at_imported_terminals() {
     assert_eq!(marks, 2, "a mark at each terminal");
 }
 
+/// The card says of one point that it needs a fix, of more that they need one.
+#[test]
+fn the_card_counts_one_point_as_one() {
+    use ew_viewmodel::shell::start::dialogs::StartDialog;
+    for (gone, says) in [(1, "1 point needs a fix"), (2, "2 points need a fix")] {
+        let tmp = Tmp::new("qet-one-point");
+        let more: String = (0..gone).map(|i| placed("gone", 6 + i, 700, "-U1")).collect();
+        let s = card(&tmp, &more, "");
+        let Some(Dialog::Start(StartDialog::ImportQet { verdict, .. })) = s.dialog() else {
+            panic!("the import card");
+        };
+        let verdict = ew_viewmodel::strings::render(verdict);
+        assert!(verdict.contains(says), "{verdict}");
+    }
+}
+
 /// Create project proposes Number wires by potential for a file whose wires of one potential share its number: one click
 /// and the numbers stay. A file whose wires do not is not asked.
 #[test]

@@ -132,11 +132,13 @@ external-side = { $p0 }: { $p1 }
 import-card-title = Import { $p0 }
 import-card-does = Create project makes a new project in the folder { $p0 }, with { $p1 }, { $p2 } and { $p3 }.
 import-card-verdict-clean = Everything in the file was imported.
-import-card-verdict-warnings = The file was imported. { $p0 } are worth a look, and none stops you from working.
-import-card-verdict-errors = The file was imported, but { $p0 } need a fix before the drawings are right.
-import-card-points = { $p0 ->
-        [one] 1 point
-       *[other] { $p0 } points
+import-card-verdict-warnings = { $p0 ->
+        [one] The file was imported. 1 point is worth a look; it does not stop you from working.
+       *[other] The file was imported. { $p0 } points are worth a look, and none stops you from working.
+    }
+import-card-verdict-errors = { $p0 ->
+        [one] The file was imported, but 1 point needs a fix before the drawings are right.
+       *[other] The file was imported, but { $p0 } points need a fix before the drawings are right.
     }
 import-card-group-errors = Needs a fix
 import-card-group-warnings = Worth a look
