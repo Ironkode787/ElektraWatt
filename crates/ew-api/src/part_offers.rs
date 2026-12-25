@@ -710,13 +710,17 @@ impl Session {
             }
         }
         if compat.is_some() && !devices.is_empty() {
+            let def_of = |r: &ew_schema::LibRef| match self.libraries().resolve(r) {
+                Ok(LibDocument::Fndef(c)) => Some(c.item),
+                _ => None,
+            };
             for (k, o) in &mut rows {
                 let Some(part) = self.offer_part(&o.pick) else {
                     continue;
                 };
                 let reports: Vec<(Id<Device>, FitReport)> = devices
                     .iter()
-                    .map(|d| (*d, ew_derive::fit_report(&query, *d, &part, o.fit != Fit::Other)))
+                    .map(|d| (*d, ew_derive::fit_report(&query, *d, &part, o.fit != Fit::Other, &def_of)))
                     .collect();
                 let misfits: Vec<(Id<Device>, ew_derive::Misfit)> = reports
                     .iter()

@@ -77,7 +77,11 @@ fn card(tmp: &Tmp, more: &str, wires: &str) -> ShellModel {
     let dir = tmp.0.join("imported.ew");
     let text = |p: &std::path::Path| p.to_string_lossy().into_owned();
     let mut s = tmp.empty_shell(Mode::Gui);
-    done(&mut s, "file.import_qet", json!({ "file": text(&qet), "dir": text(&dir) }));
+    done(
+        &mut s,
+        "file.import_qet",
+        json!({ "file": text(&qet), "dir": text(&dir) }),
+    );
     assert!(s.wait_jobs().is_empty());
     s
 }
@@ -142,11 +146,19 @@ fn what_it_is_is_said_in_properties_for_every_element_of_the_symbol() {
 
     let open = form(&s);
     assert!(open.table.is_none(), "a box has points of its own");
-    let applies = open.fields.iter().find(|f| f.name == "element").expect("the line");
+    let applies = open
+        .fields
+        .iter()
+        .find(|f| f.name == "element")
+        .expect("the line");
     assert!(applies.fixed().expect("a line").contains('3'));
 
     s.set_form_field("function", SUPPLY);
-    assert_eq!(pins(&s), ["L", "N", "PE", "+ (1)", "+ (2)"], "as the function has them");
+    assert_eq!(
+        pins(&s),
+        ["L", "N", "PE", "+ (1)", "+ (2)"],
+        "as the function has them"
+    );
     give(&mut s, 4, "- (1)");
     give(&mut s, 0, "N");
     let _ = s.submit_form();
@@ -186,6 +198,35 @@ fn the_part_dialog_leads_to_what_it_is_where_no_part_of_its_kind_stands() {
     assert!(s.part_element_link().is_none(), "supplies are of its kind");
 }
 
+/// A supply part stands at an imported supply that is wired at its +, which the part, with two of them, names +1; the
+/// part chosen, another can stand there still.
+#[test]
+fn a_supply_part_stands_at_an_imported_supply_with_wires_on_it() {
+    let tmp = Tmp::new("qet-wired-supply");
+    let mut s = card(&tmp, "", &wire(1));
+    done(&mut s, "file.import_qet_apply", json!({ "confirm": true }));
+    assert!(s.wait_jobs().is_empty());
+    done(&mut s, "page.goto", json!({ "folio": "1" }));
+    let things = symbols(&s, false);
+    select_ids(&mut s, &things[..1]);
+    done(&mut s, SAY, json!({}));
+    s.set_form_field("function", SUPPLY);
+    give(&mut s, 4, "- (1)");
+    give(&mut s, 3, "L");
+    give(&mut s, 0, "+ (1)");
+    assert_eq!(s.submit_form(), Outcome::Done);
+    for thing in &things {
+        select_ids(&mut s, std::slice::from_ref(thing));
+        done(&mut s, "part.choose", json!({}));
+        assert!(supply_stands(&mut s));
+        done(&mut s, "part.pick", json!({ "part": "EW-GEN-PSU-1" }));
+        assert_eq!(printed(&s, thing)[0], "+");
+        done(&mut s, "part.choose", json!({}));
+        assert!(supply_stands(&mut s));
+        done(&mut s, "ui.dismiss", json!({}));
+    }
+}
+
 /// Imported terminals are terminals: Supply comes in here… opens on them, they take a terminal's part and keep their
 /// numbers. What it is… is not theirs.
 #[test]
@@ -197,9 +238,7 @@ fn a_supply_comes_in_at_imported_terminals() {
     select_ids(&mut s, &terminals);
     assert!(s.element_link().is_none());
     refused(&mut s, SAY, json!({}));
-    let numbers = |s: &ShellModel| -> Vec<Vec<String>> {
-        terminals.iter().map(|t| printed(s, t)).collect()
-    };
+    let numbers = |s: &ShellModel| -> Vec<Vec<String>> { terminals.iter().map(|t| printed(s, t)).collect() };
     let before = numbers(&s);
     done(&mut s, "part.choose", json!({}));
     done(&mut s, "part.pick", json!({ "part": "EW-GEN-TRM-1" }));

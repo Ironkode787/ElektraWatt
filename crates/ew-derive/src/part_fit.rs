@@ -10,7 +10,7 @@ use ew_ids::Id;
 use ew_mltext::natural_key;
 use ew_model::EndpointKey;
 use ew_schema::{
-    Connection, Csa, Device, Enclosure, FnRole, Function, LibRef, MountingSurface, Part, PartKind,
+    Connection, CpData, Csa, Device, Enclosure, FnDef, FnRole, Function, LibRef, MountingSurface, Part, PartKind,
     SurfaceKind,
 };
 use ew_units::Dec3;
@@ -48,13 +48,39 @@ pub enum Misfit {
 }
 
 /// `part_fit(device, part)`: `None` when `part` fits `device`, else the first reason it does not ([`Misfit`]): its
-/// function (`function_fits` false), a pin the device has wired that the part's pattern lacks (designations compared
-/// natural-normalised), a clamp of the pattern with a cross-section range that a wire on it lies outside of (its
+/// function (`function_fits` false), a pin the device has wired that the part's pattern lacks ([`pin_of`]), a clamp of the pattern with a cross-section range that a wire on it lies outside of (its
 /// effective cross-section, doc 08 §4). A part without a CP pattern has its pins from its functions and is not judged
 /// by pins; a clamp without a range takes any wire. A function whose pins no pattern describes is not judged
 /// ([`beside_the_pattern`]).
 pub fn part_fit(q: &Q, device: Id<Device>, part: &Part, function_fits: bool) -> Option<Misfit> {
-    fit_report(q, device, part, function_fits).0
+    let held = |r: &LibRef| {
+        let copy = ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
+        q.fndefs().get(copy).map(|c| c.item.clone())
+    };
+    fit_report(q, device, part, function_fits, &held).0
+}
+
+/// The pin of `part` that is connection point `cp` of a device: the one of its name (natural-normalised); for a point
+/// that has its name from no part yet, else the one whose function, given by `def_of`, names it so (a power supply's +
+/// is the +1 of a part with two).
+fn pin_of<'p>(part: &'p Part, cp: &crate::Cp, def_of: &dyn Fn(&LibRef) -> Option<FnDef>) -> Option<&'p CpData> {
+    let key = natural_key(&cp.designation);
+    let mut pins = part.cp_pattern.iter();
+    if let Some(named) = pins.find(|d| natural_key(d.designation.as_str()) == key) {
+        return Some(named);
+    }
+    if cp.pin.is_some() {
+        return None;
+    }
+    let pattern: Vec<u16> = part.cp_pattern.iter().map(|d| d.idx).collect();
+    let idx = part.function_template.iter().find_map(|t| {
+        let def = def_of(&t.fndef)?;
+        let named = |i: u16| (def.cps.iter()).any(|c| c.idx == i && natural_key(c.designation.as_str()) == key);
+        (t.function_cps(&pattern, Some(&def)).into_iter())
+            .find(|p| p.def.is_some_and(named))
+            .map(|p| p.pattern)
+    })?;
+    part.cp_pattern.iter().find(|d| d.idx == idx)
 }
 
 /// Why `part` cannot be the own part of `device`, a thing its records make one kind (doc 12 §3.1): the device a cabinet
@@ -119,8 +145,15 @@ fn beside_the_pattern(q: &Q, f: Id<Function>) -> bool {
 }
 
 /// [`part_fit`], and whether a clamp the device has wired has no cross-section range in the part (doc 07 §4.3: such a
-/// clamp takes any wire, and the offer says that its clamp sizes are not given).
-pub fn fit_report(q: &Q, device: Id<Device>, part: &Part, function_fits: bool) -> (Option<Misfit>, bool) {
+/// clamp takes any wire, and the offer says that its clamp sizes are not given). `def_of` gives the definition an entry
+/// of the part's template names, which the project may not hold.
+pub fn fit_report(
+    q: &Q,
+    device: Id<Device>,
+    part: &Part,
+    function_fits: bool,
+    def_of: &dyn Fn(&LibRef) -> Option<FnDef>,
+) -> (Option<Misfit>, bool) {
     if !function_fits {
         let main = part
             .function_template
@@ -149,12 +182,7 @@ pub fn fit_report(q: &Q, device: Id<Device>, part: &Part, function_fits: bool) -
             let Some(cp) = cps.iter().find(|c| c.idx == idx) else {
                 continue;
             };
-            let key = natural_key(&cp.designation);
-            let Some(data) = part
-                .cp_pattern
-                .iter()
-                .find(|d| natural_key(d.designation.as_str()) == key)
-            else {
+            let Some(data) = pin_of(part, cp, def_of) else {
                 return (
                     Some(Misfit::MissingPin {
                         pin: cp.designation.clone(),

@@ -133,7 +133,9 @@ part gets new data and no list of synonyms is kept.
 
 **What fits** (FR-PRT-015, FR-DEV-033). When a part is chosen for a device, an offer fits when its template has a
 function that its main function can become (the same FnDef, else the same first two category levels and contact
-kind), with every connection point the device has wired (its designation, natural-normalised), and each such clamp
+kind), with every connection point the device has wired (its designation, natural-normalised; a point that has its name
+from no part yet may also have the name the part's function gives the pin: the + of a supply is the +1 of a part with
+two), and each such clamp
 takes the wires on it: their effective cross-sections ([08](08-connections-terminals-cables.md) §4) lie in its
 `csa_min` … `csa_max`. A clamp without a range takes any wire, and the offer says that its clamp sizes are not
 given (its row's badge "clamp sizes not given", `PartOffer::clamps_unsized` from `ew_derive::fit_report`). An offer

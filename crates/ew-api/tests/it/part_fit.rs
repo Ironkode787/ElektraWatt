@@ -38,13 +38,13 @@ fn the_reasons_a_part_does_not_fit_102f1() {
         .expect("the breaker");
     assert_eq!(part_fit(&q, id, &own, true), None, "its own breaker fits");
     // Its clamps have sizes; the same breaker without them fits, and says that its clamp sizes are not given.
-    assert_eq!(ew_derive::fit_report(&q, id, &own, true), (None, false));
+    assert_eq!(ew_derive::fit_report(&q, id, &own, true, &|_| None), (None, false));
     let mut bare = own.clone();
     bare.cp_pattern = pattern(&own, |cp| {
         cp.csa_min = None;
         cp.csa_max = None;
     });
-    assert_eq!(ew_derive::fit_report(&q, id, &bare, true), (None, true));
+    assert_eq!(ew_derive::fit_report(&q, id, &bare, true, &|_| None), (None, true));
     // A part of another kind names both kinds.
     let contactor: Part = q
         .parts()
@@ -64,7 +64,7 @@ fn the_reasons_a_part_does_not_fit_102f1() {
         cp.csa_max = Some("0.2".parse().unwrap());
     });
     assert!(
-        !ew_derive::fit_report(&q, id, &small, true).1,
+        !ew_derive::fit_report(&q, id, &small, true, &|_| None).1,
         "its clamps have sizes"
     );
     let Some(m @ Misfit::ClampTooSmall { .. }) = part_fit(&q, id, &small, true) else {
