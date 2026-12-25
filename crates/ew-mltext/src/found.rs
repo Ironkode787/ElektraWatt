@@ -15,18 +15,25 @@ pub enum Found {
     Inside,
 }
 
-/// A text without case and accents, every run of signs in it a blank and one before it: ` ew gen mcb 1`.
+/// A text without case and accents, the signs inside a word of it one hyphen, those round a word gone and a blank before
+/// it: ` ew-gen-mcb-1`, ` contact normally open`.
 fn folded(text: &str) -> String {
     let bare: String = text.nfd().filter(|c| !is_combining_mark(*c)).collect();
     let bare = bare.to_lowercase();
-    let words = bare
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| !w.is_empty());
-    words.flat_map(|w| [" ", w]).collect()
+    let mut out = String::new();
+    for word in bare.split_whitespace() {
+        let parts = word.split(|c: char| !c.is_alphanumeric());
+        for (i, part) in parts.filter(|w| !w.is_empty()).enumerate() {
+            out.push(if i == 0 { ' ' } else { '-' });
+            out.push_str(part);
+        }
+    }
+    out
 }
 
 /// How the texts `texts` are found by `typed`: every word typed stands in one of them, at the start of a word before
-/// inside one, without regard to case, accents and signs (`2,5` finds `2.5 mm²`, `ew-gen-mcb-1` that number alone).
+/// inside one, without regard to case, accents and which sign it is (`2,5` finds `2.5 mm²`, `ew-gen-mcb-1` that number
+/// alone, `contact-no` that key and not `Contact, normally closed`).
 /// `None` when a word is in none of them, or when signs alone are typed; nothing typed finds everything.
 ///
 /// ```
@@ -34,6 +41,8 @@ fn folded(text: &str) -> String {
 ///
 /// assert_eq!(found("motor 400", ["Three-phase motor", "400 V"]), Some(Found::Start));
 /// assert_eq!(found("button", ["Pushbutton"]), Some(Found::Inside));
+/// assert_eq!(found("contact-no", ["Contact, normally closed"]), None);
+/// assert_eq!(found("2,5", ["0.75 to 2.5 mm²"]), Some(Found::Start));
 /// assert_eq!(found("motor 230", ["Three-phase motor", "400 V"]), None);
 /// ```
 pub fn found<'a>(typed: &str, texts: impl IntoIterator<Item = &'a str>) -> Option<Found> {
@@ -44,9 +53,11 @@ pub fn found<'a>(typed: &str, texts: impl IntoIterator<Item = &'a str>) -> Optio
     let texts: Vec<String> = texts.into_iter().map(folded).collect();
     let mut stands = None;
     for word in typed {
-        let one = if texts.iter().any(|t| t.contains(&word)) {
+        let word = &word[1..];
+        let starts = |t: &String| t.match_indices(word).any(|(i, _)| t[..i].ends_with([' ', '-']));
+        let one = if texts.iter().any(starts) {
             Found::Start
-        } else if texts.iter().any(|t| t.contains(&word[1..])) {
+        } else if texts.iter().any(|t| t.contains(word)) {
             Found::Inside
         } else {
             return None;
