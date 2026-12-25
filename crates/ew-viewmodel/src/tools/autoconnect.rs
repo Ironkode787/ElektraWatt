@@ -27,7 +27,7 @@
 //!
 //! **Pin on pin.** A ray starts one grid step before its CP, since a wire has a length: a ghost CP that stands on a
 //! CP of the page ([`pins_met`]) is joined to nothing there. The Place tool therefore steps the symbol, or the whole row
-//! of terminals, one grid step back, where the ray hits that CP; where it cannot, the ghost says which pins stand so.
+//! of terminals, three grid steps back, where the ray hits that CP; where it cannot, the ghost says which pins stand so.
 //!
 //! **Far hits.** A first hit more than [`SHORT_RUN`] grid steps away, or one whose run crosses a wire, is no proposal:
 //! the placement does not join it, its toast offers it with Connect. A far hit that Tab chose is a proposal.

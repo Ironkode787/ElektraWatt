@@ -22,8 +22,8 @@ breaker's lower pin.
 
 ## How to fix
 
-Drag one of the symbols to a free place, or into the frame. Of two pins on one point, move one symbol one grid step off
-and draw the wire between them. There is no quick fix.
+Drag one of the symbols to a free place, or into the frame. Of two pins on one point, move one symbol three grid steps
+off and draw the wire between them. There is no quick fix.
 
 ## Waiving
 

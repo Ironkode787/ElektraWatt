@@ -19,7 +19,8 @@ Place a lamp so close beside a contact that the contact's tag can stand nowhere 
 ## How to fix
 
 Drag the text to a free place, or move the symbol it lies on. A wire's number and a cable's texts cannot be dragged: move
-the symbol or the wire. There is no quick fix.
+the symbol or the wire. A wire's number needs a wire longer than itself: move the parts further apart, or use Arrange and
+route. There is no quick fix.
 
 ## Waiving
 
