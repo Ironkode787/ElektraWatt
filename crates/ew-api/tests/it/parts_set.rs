@@ -382,7 +382,7 @@ fn a_cable_row_like_another_keeps_what_its_columns_do_not_give() {
     let table = "Maker;Article;Kind;Works like;Cores;Core mm
 Example;CB-1;cable;EW-GEN-CBL-29;3;
 Example;CB-2;cable;EW-GEN-CBL-17;7;
-Example;CB-3;cable;EW-GEN-CBL-29;5;
+Example;CB-3;cable;EW-GEN-CBL-27;5;
 Example;CB-4;cable;EW-GEN-CBL-17;7;4
 ";
     let input = ImportInput::new("cables.csv", table.as_bytes().to_vec()).expect("an input");

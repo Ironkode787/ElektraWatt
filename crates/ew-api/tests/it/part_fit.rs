@@ -173,7 +173,7 @@ fn an_offer_for_several_devices_is_judged_on_each() {
         let offer = offers.iter().find(|o| o.part_number == number).expect(number);
         s.own_kind_text(&target, &offer.pick).map(|t| t.english())
     };
-    let few = "3 cores, too few for its 5 wires";
+    let few = "2 cores available, 4 needed";
     for devices in [&cables[..1], &cables[..]] {
         assert_eq!(why(devices, "EW-GEN-CBL-15").as_deref(), Some(few), "{devices:?}");
     }

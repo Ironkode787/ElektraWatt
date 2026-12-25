@@ -5,7 +5,7 @@ data,-103W1,EW-GEN-CBL-25,4 ×,,2.5,+CAB-X1031,+FLD-103M1,5
 data,-104W1,EW-GEN-CBL-6,4 ×,,0.75,+CAB-X1041,+FLD-104B1,6
 data,-104W2,comes with +FLD-201B1,3 ×,,0.25,+CAB-X1041,+FLD-201B1,2
 data,-104W3,comes with +FLD-201B2,3 ×,,0.25,+CAB-X1041,+FLD-201B2,2
-data,-105W1,EW-GEN-CBL-2,2 ×,,,+CAB-104A1,+CAB-201K1,0.8
+data,-105W1,EW-GEN-CBL-2 · no cross-section,2 ×,,,+CAB-104A1,+CAB-201K1,0.8
 data,,"plugged in, its part names no cable",,,,+FLD-201B3,+CAB-201K1-K1:X1,
 data,,"plugged in, its part names no cable",,,,+FLD-201B4,+CAB-201K1-K1:X2,
 heading,-101W1 EW-GEN-CBL-17,,,,,,,
