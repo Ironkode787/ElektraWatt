@@ -280,7 +280,9 @@ A row prints the part number and description (or the wire's size and colour, the
 For, the one piece it is for by its name, printed whole (the carrier by its label and its surface, "Rail 1 ·
 Mounting plate, page 902", as the assembly list heads it, since each surface counts its rails from 1; the cable by its tag; the
 wire by its number; the tube by its name as its markers name it, the line tag, else the two ends "-201K1:3 →
--201X2:1": one rule for a piece that is one thing on the drawing), Pieces (1, but for a duct cut into several of one length), the
+-201X2:1": one rule for a piece that is one thing on the drawing), From and To, where a wire, a cable or a tube
+runs, named as the wire list, the cable list and the tube list name its ends, so that the wire is laid from this list
+(a rail and a duct leave them empty), Pieces (1, but for a duct cut into several of one length), the
 piece length in millimetres and the total in metres. No cell names more than one thing, so a name never shrinks or is cut off on the page or in the Excel
 file, however many pieces share a part and a length. A piece without a length prints
 "length missing"; a field wire or a tube made on site (`site_ends`, [13](13-manufacturing-outputs.md) §2.1) is

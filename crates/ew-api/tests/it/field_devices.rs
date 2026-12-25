@@ -1115,21 +1115,28 @@ fn the_shops_lists_tell_one_story_of_two_locations() {
             out.dedup();
             out
         };
-        // The door, and a compartment in the door: the lists of the sample, to the letter.
+        // The door, and a compartment in the door: the lists of the sample, to the letter; the cut list's From and To
+        // name the lamp's new place, so of it the heads and the pieces count.
+        let told = |s: &Session| {
+            let mut heads = lines(s, "cut_list");
+            heads.retain(|l| l.starts_with("heading,"));
+            let bought = ["consumables", "order_list"].map(|k| lines(s, k));
+            (heads, ew_derive::cut_rows(&s.query()), bought)
+        };
         let mut s = fresh();
-        let before = ["cut_list", "consumables", "order_list"].map(|k| lines(&s, k));
+        let before = told(&s);
         let door = nested(&mut s, Some("+CAB"), "DOOR", false);
         let lit = device(&s, lamp);
         move_to(&mut s, &[lit], &door);
         assert_eq!(
-            ["cut_list", "consumables", "order_list"].map(|k| lines(&s, k)),
+            told(&s),
             before,
             "{drawn}"
         );
         let deeper = nested(&mut s, Some(&door), "LID", false);
         move_to(&mut s, &[lit], &deeper);
         assert_eq!(
-            ["cut_list", "consumables", "order_list"].map(|k| lines(&s, k)),
+            told(&s),
             before,
             "{drawn}"
         );

@@ -1049,6 +1049,28 @@ fn every_sample_list_page_fits_and_wraps_without_ellipsis() {
     }
 }
 
+/// The cut list with its From and To stands on one line per piece at the list's one size, in English and in Dutch.
+#[test]
+fn the_cut_list_prints_each_piece_on_one_line_in_both_languages() {
+    let mut s = common::sample();
+    for dutch in [false, true] {
+        if dutch {
+            common::run_cmd(
+                &mut s,
+                "project.settings.set",
+                json!({"member": "languages", "value": {"source": "nl-NL", "date": "dd_mm_yyyy",
+                    "translations": ["en-GB"]}}),
+            );
+        }
+        for page in pages_of(&s, 913) {
+            let table = table(&s, page);
+            assert!(table.columns.iter().any(|c| c.header == if dutch { "Van" } else { "From" }));
+            let broken: Vec<_> = table.rows.iter().filter(|r| r.kind.is_continuation()).collect();
+            assert!(broken.is_empty(), "{broken:?}");
+        }
+    }
+}
+
 fn fits_and_wraps(s: &Session) {
     let q = s.query();
     let order = q.get::<PageOrder>(());

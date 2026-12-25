@@ -63,12 +63,7 @@ impl ReportKindDef for CableOverview {
     fn rows(&self, q: &Q, _block: &ReportBlock) -> RowSet {
         let columns = self.columns();
         let wires = Wires::of(q);
-        let mut by_core: BTreeMap<Id<Conductor>, Vec<&WireRecord>> = BTreeMap::new();
-        for w in wires.wires.iter() {
-            if let Some(c) = w.wire.core {
-                by_core.entry(c).or_default().push(w);
-            }
-        }
+        let by_core = wires_by_core(&wires.wires);
 
         let mut cables: Vec<(NaturalKey, Id<Device>)> = q
             .devices()
@@ -128,6 +123,26 @@ impl ReportKindDef for CableOverview {
         }
         set
     }
+}
+
+/// The wires over each cable's core.
+fn wires_by_core(wires: &[WireRecord]) -> BTreeMap<Id<Conductor>, Vec<&WireRecord>> {
+    let mut by_core: BTreeMap<Id<Conductor>, Vec<&WireRecord>> = BTreeMap::new();
+    for w in wires {
+        if let Some(c) = w.wire.core {
+            by_core.entry(c).or_default().push(w);
+        }
+    }
+    by_core
+}
+
+/// The From and To cells of every cable, as its overview row prints them, for a list that names a cable.
+pub(super) fn cable_end_cells(q: &Q, wires: &[WireRecord]) -> Vec<(Id<Device>, [Cell; 2])> {
+    let by_core = wires_by_core(wires);
+    (q.devices().iter())
+        .filter(|(_, d)| d.aspects.cable.is_some())
+        .map(|(id, _)| (id, CableEnds::of(q, id, &by_core).cells()))
+        .collect()
 }
 
 /// The rows of the sensors plugged into an input, in natural order of their tags: each stands for the cable it is plugged
@@ -333,6 +348,20 @@ impl CableEnds {
         }
         out
     }
+
+    /// The From and To cells: the devices of an end, then what is no device.
+    fn cells(&self) -> [Cell; 2] {
+        [0, 1].map(|i| {
+            let devices = Some(device_set(&self.names[i])).filter(|t| !t.is_empty());
+            text_cell_ml(
+                (devices
+                    .map(|t| MlText::neutral(&t))
+                    .into_iter()
+                    .chain(self.points[i].iter().cloned()))
+                .collect(),
+            )
+        })
+    }
 }
 
 /// The terminal the wire `w` of a core lands on, for the order of the cores: at the cable's From end, else at its To
@@ -376,17 +405,7 @@ fn cable_row(
     ends: &CableEnds,
     by_core: &BTreeMap<Id<Conductor>, Vec<&WireRecord>>,
 ) -> Row {
-    // The devices of an end, then what is no device.
-    let end = |i: usize| {
-        let devices = Some(device_set(&ends.names[i])).filter(|t| !t.is_empty());
-        text_cell_ml(
-            (devices
-                .map(|t| MlText::neutral(&t))
-                .into_iter()
-                .chain(ends.points[i].iter().cloned()))
-            .collect(),
-        )
-    };
+    let [from, to] = ends.cells();
     let (cores, csa) = cores_of(q, cable, by_core);
     let part = part_number(q, cable);
     let mut r = Row::data(
@@ -400,8 +419,8 @@ fn cable_row(
             cores,
             Cell::Empty,
             csa,
-            end(0),
-            end(1),
+            from,
+            to,
             // Under the heading Length m: the metres as a number.
             match length_cell(q, cable) {
                 Cell::Qty(m, _) => Cell::Qty(m, crate::rowset::QtyUnit::None),

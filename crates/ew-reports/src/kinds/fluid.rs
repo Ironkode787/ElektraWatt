@@ -22,7 +22,7 @@ use crate::rowset::{Cell, CellType, ColumnDef, QtyUnit, Row, RowId, RowKey, RowK
 use crate::words::in_languages;
 
 /// A tube end: its `DT:port`, or "tee" in the reader's language for a junction.
-fn end_cell(end: &TubeEnd) -> Cell {
+pub(super) fn end_cell(end: &TubeEnd) -> Cell {
     if matches!(end.at, EndpointKey::Junction(_)) {
         ml_cell(end.words())
     } else {

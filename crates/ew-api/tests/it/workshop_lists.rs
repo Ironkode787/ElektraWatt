@@ -188,7 +188,7 @@ fn the_cut_increment_rounds_each_piece_once() {
         2,
         "{cut:#?}"
     );
-    assert!(cut.iter().any(|l| l.contains(",103.8,1,800,0.8")), "{cut:#?}");
+    assert!(cut.iter().any(|l| l.contains(",103.8,") && l.contains(",1,800,0.8")), "{cut:#?}");
     assert!(
         lines(&s, "assembly_list")
             .iter()
@@ -872,7 +872,7 @@ fn a_cable_with_a_length_is_cut_up_once() {
     let cut = lines(&s, "cut_list");
     assert!(
         cut.iter()
-            .any(|l| l.starts_with("data,EW-GEN-CBL-17,") && l.ends_with(",-101W1,1,10005,10.005,")),
+            .any(|l| l.starts_with("data,EW-GEN-CBL-17,") && l.contains(",-101W1,") && l.ends_with(",1,10005,10.005,")),
         "{cut:#?}"
     );
 }

@@ -431,6 +431,36 @@ fn a_device_in_another_location_prints_it_in_the_terminal_diagram_and_the_cable_
     }
 }
 
+/// The cut list says from where to where each piece runs, so that the fitter need not look its number up: a wire as the
+/// wire list names its ends, a cable as the cable list; a rail and a duct run from nowhere.
+#[test]
+fn the_cut_list_says_from_where_to_where_a_piece_runs() {
+    let s = crate::common::sample();
+    let cut = list(&s, "cut_list");
+    let mut named = 0;
+    for wire in list(&s, "wire_list") {
+        let no = get(&wire, "No.");
+        for piece in cut.iter().filter(|r| !no.is_empty() && get(r, "For") == no) {
+            for end in ["From", "To"] {
+                let (device, pin) = get(piece, end).rsplit_once(':').expect("a device's pin");
+                assert!(get(&wire, end).contains(device), "{no}: {end} {device}:{pin}, {wire:?}");
+            }
+            named += 1;
+        }
+    }
+    assert!(named > 0, "a wire in both lists");
+    for cable in list(&s, "cable_overview_diagrams") {
+        if get(&cable, "Core").contains('×') {
+            for piece in cut.iter().filter(|r| get(r, "For") == get(&cable, "Cable")) {
+                assert_eq!(get(piece, "From"), get(&cable, "From"), "{piece:?}");
+                assert_eq!(get(piece, "To"), get(&cable, "To"), "{piece:?}");
+            }
+        }
+    }
+    let rail = cut.iter().find(|r| get(r, "For").starts_with("Rail ")).expect("a rail");
+    assert_eq!((get(rail, "From"), get(rail, "To")), ("", ""));
+}
+
 /// A signal nobody named reads by its channel's address in every list, the one the PLC overview prints, and by the name
 /// a person gives it once he does.
 #[test]

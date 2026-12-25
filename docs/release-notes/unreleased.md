@@ -97,3 +97,4 @@ change here.
 - behaviour-change: The import's finding for an element QElectroTech says too little of names the element's file, and points to What it is…; the import tutorial says what its supply and its earth are before it chooses their parts.
 - behaviour-change: A page added to or taken from a project no longer marks every page as changed: only the pages that print something else are, among them the contents and the pages before and after it.
 - behaviour-change: The terminal diagram, the cable list, the bus cable list and the numbering report name a device in another location with its location (+FLD-103M1), as the wire list does; so do the Devices column of the parts list and the station and module columns of the I/O list, the PLC overview and the bus lists.
+- behaviour-change: The cut list says from where to where a wire, a cable or a tube runs, in the columns From and To, beside its number.
