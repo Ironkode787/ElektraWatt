@@ -37,6 +37,10 @@
 {"action":"command.run","params":{"cmd":"project.settings.set","params":{"member":"supply.origin.upstream_rating","value":"16"}}}
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
+{"action":"command.run","params":{"cmd":"rep.move","params":{"reps":["019b76da-a80d-7000-8000-00000000000d"],"steps":[0,-1]}}}
+{"action":"command.run","params":{"cmd":"rep.move","params":{"reps":["019b76da-a80f-7000-8000-00000000000f"],"steps":[0,-2]}}}
+{"action":"command.run","params":{"cmd":"rep.move","params":{"reps":["019b76da-a811-7000-8000-000000000011"],"steps":[0,-3]}}}
+{"action":"command.run","params":{"cmd":"rep.move","params":{"reps":["019b76da-a813-7000-8000-000000000013"],"steps":[0,-4]}}}
 {"action":"strip.new","params":{"letter":"X"}}
 {"action":"cursor.set","params":{"x_mm":54.152,"y_mm":46.324}}
 {"action":"tool.place","params":{}}

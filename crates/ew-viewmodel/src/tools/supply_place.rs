@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The Supply tool (the Draw tab's Supply): the supply marks of what comes in (L1, L2, L3, N, PE; 24V, 0V; …) float
-//! as one group under the pointer or the grid cursor, one under the other two grid steps apart,
-//! each drawn with the target form of an interruption point and its name.
+//! as one group under the pointer or the grid cursor, one under the other with the
+//! spacing of a terminal row, so that a strip drawn beside them meets every arrow, each drawn with the target form of an interruption point and its name.
 //!
 //! State `floating` (not sticky). `PointerMove` or `CursorMove` → `Transient`; `Press` or `Activate` → the host step
 //! [`HostStep::SupplyPlace`]: the host places the points with their origin and their potentials in one undo step.
@@ -37,9 +37,6 @@ use super::ip::{DropOn, box_side, drop_on_cp};
 use super::overlay::{Style, Token};
 use super::wire::PageGridMap;
 use crate::canvas::CanvasPage;
-
-/// The marks' spacing in grid steps.
-pub const SUPPLY_STEPS: i64 = 2;
 
 /// Where a mark stands, and what it joins.
 #[derive(Clone, Debug)]
@@ -212,6 +209,8 @@ pub struct SupplyTool {
     outline: Arc<[Vec<(i64, i64)>]>,
     /// The snapped anchor of the first mark: (sheet nm, page nm), `None` before the first move.
     at: Option<((i64, i64), (i64, i64))>,
+    /// The spacing of marks that stand free, in grid steps: that of the next terminal row.
+    spacing: i64,
     /// The library documents of the interruption-point forms the first command carries.
     copies: Vec<serde_json::Value>,
     /// The terminals' free sides the marks stand at, while the pointer is on one.
@@ -223,14 +222,21 @@ pub struct SupplyTool {
 }
 
 impl SupplyTool {
-    /// A tool floating the marks `names`, drawn with `shape`; `copies` go with the first command.
-    pub fn new(names: Vec<String>, shape: Arc<SymbolShape>, copies: Vec<serde_json::Value>) -> SupplyTool {
+    /// A tool floating the marks `names`, drawn with `shape`, `spacing` grid steps apart; `copies` go with
+    /// the first command.
+    pub fn new(
+        names: Vec<String>,
+        shape: Arc<SymbolShape>,
+        spacing: u32,
+        copies: Vec<serde_json::Value>,
+    ) -> SupplyTool {
         let outline: Arc<[Vec<(i64, i64)>]> = shape.outline.clone().into();
         SupplyTool {
             names,
             shape,
             outline,
             at: None,
+            spacing: i64::from(spacing),
             copies,
             pins: Vec::new(),
             free: false,
@@ -253,13 +259,13 @@ impl SupplyTool {
         &self.shape
     }
 
-    /// The page points of the marks with the first at `first` (page nm), [`SUPPLY_STEPS`] grid steps apart, each on
+    /// The page points of the marks with the first at `first` (page nm), at their spacing, each on
     /// the grid (a step of a QET grid is no whole number of nm).
     pub fn positions(&self, first: (i64, i64), cx: &ToolCx<'_>) -> Vec<(i64, i64)> {
         let step = grid_step(cx);
         (0..self.names.len())
             .map(|i| {
-                let p = (first.0, first.1 + i as i64 * SUPPLY_STEPS * step);
+                let p = (first.0, first.1 + i as i64 * self.spacing * step);
                 cx.snapper.snap_grid(cx.snapper.page_to_sheet(p)).page_nm
             })
             .collect()
@@ -379,7 +385,7 @@ impl SupplyTool {
         }
         if let (true, false, Some(c)) = (pointer, alt, self.shape.cps.first()) {
             let p = cx.snapper.sheet_to_page(at);
-            let step = SUPPLY_STEPS * grid_step(cx);
+            let step = self.spacing * grid_step(cx);
             let caught = (0..self.names.len() as i64).find_map(|i| {
                 let cp = (p.0 + c.at.0, p.1 + i * step + c.at.1);
                 let pin = cx

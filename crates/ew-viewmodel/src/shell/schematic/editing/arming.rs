@@ -457,7 +457,7 @@ impl Area<State> {
             .and_then(Value::as_u64)
             .and_then(|s| u32::try_from(s).ok())
             .or(pitch)
-            .unwrap_or(crate::shell::TERMINAL_PICK_STEPS)
+            .unwrap_or_else(|| self.terminal_spacing())
             .clamp(1, TERMINAL_SPACING_MAX);
         self.activate_tool(Box::new(
             PlaceTool::new(shape, target)

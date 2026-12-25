@@ -770,10 +770,6 @@ struct Project {
 /// terminals' numbers and the strip's designation stand clear of the neighbours' leads.
 const TERMINAL_SPACING_DEFAULT: u32 = 3;
 
-/// How far a single picked terminal steps off a terminal of its strip it would stand on, in grid steps, where the page
-/// shows no pitch of that strip: the sample's cells hold their terminals two steps apart.
-const TERMINAL_PICK_STEPS: u32 = 2;
-
 /// All state of the application shell: the frame, which every area uses, and the state of each area (ADR-0035
 /// amendment 5). It derefs to [`Whole`](whole::Whole), the shell as the whole sees it, which derefs to [`Frame`].
 pub struct ShellModel {

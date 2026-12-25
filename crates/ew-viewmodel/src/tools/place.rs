@@ -20,7 +20,7 @@
 //! page (even-odd, the boundary inside; the innermost by area, ties by ID) becomes `join_device {device: the box's
 //! device, role: aux}` (doc 06 §2.7), but a valve inside a valve terminal's box stays a new device (the host seats it
 //! on the terminal). A `new_terminal` target advances its designation after each commit when it is
-//! decimal digits, and lands on the next free point two grid steps to the right while a terminal of the same strip
+//! decimal digits, and lands on the next free point its spacing to the right while a terminal of the same strip
 //! sits on its point (the proposals are then not sent). With a row ([`PlaceTool::with_row`]) every terminal of it floats at
 //! the point it lands on, each with its own proposals, and the click makes them all. A join target ([`PlaceTarget::Join`]) sends `existing_function` with the device's
 //! next unplaced slot of the symbol's FnDef, else `join_device {device, role: aux}`; its label reads `join -K1`.

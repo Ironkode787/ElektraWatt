@@ -40,6 +40,7 @@ change here.
 - behaviour-change: The wires from the supply to the first breaker take their size from the Upstream rating of the supply in Project properties. Where that is empty, the check names them (EW-POT-025), and so does the step that raises the rating of a breaker they are too thin for.
 - behaviour-change: A second supply no longer becomes the origin of the project's supply while the first one stands in the drawing.
 - behaviour-change: The two earth screws of one device count as one earth: what is wired to the second is no PE island.
+- behaviour-change: The arrows of a supply that stands free have the spacing of a strip's terminals, so a strip drawn beside them meets every arrow. A terminal placed alone steps off its neighbour by the same spacing.
 - behaviour-change: The Page column of the PLC overview and the I/O list is the place of a channel's target. A spare channel leaves it empty, unless its card is drawn over several pages; it gave its card's own place.
 - behaviour-change: The tube list prints 13 columns, so that its texts are larger: Role at From, Role at To, Line and Source are ticked in List columns…, and its file has them all.
 - behaviour-change: Export PDF names the file of a part of the pages by those pages ("SAMPLE-E V1.0 pages 101-103.pdf"); it proposed the name of the whole set.

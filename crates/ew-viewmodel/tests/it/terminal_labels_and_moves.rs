@@ -177,7 +177,7 @@ fn rep_positions(s: &ShellModel) -> Vec<(EntityRef, (i64, i64))> {
 fn a_terminal_stacked_on_another_moves_off_it_by_keyboard_and_by_drag() {
     let tmp = Tmp::new("bd16-3b");
     let mut s = new_project_with_strip(&tmp);
-    // The drafter's stack: two terminals on one point. The Place tool puts the second two grid steps to the
+    // The drafter's stack: two terminals on one point. The Place tool puts the second three grid steps to the
     // right of the first, so it is moved back onto it (a stack of an older project, or of a move).
     place_terminal(&mut s, "101-D2", json!({}), json!({}));
     place_terminal(&mut s, "101-D2", json!({}), json!({}));
@@ -192,7 +192,7 @@ fn a_terminal_stacked_on_another_moves_off_it_by_keyboard_and_by_drag() {
     done(
         &mut s,
         "command.run",
-        json!({"cmd": "rep.move", "params": {"reps": [right.0.to_string()], "steps": [-2, 0]}}),
+        json!({"cmd": "rep.move", "params": {"reps": [right.0.to_string()], "steps": [-3, 0]}}),
     );
     let before = rep_positions(&s);
     let at = |e: EntityRef| before.iter().find(|(r, _)| *r == e).unwrap().1;

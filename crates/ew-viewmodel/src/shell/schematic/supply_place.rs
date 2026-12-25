@@ -45,7 +45,13 @@ impl Area<State> {
             Err(out) => return out,
         };
         self.dialog = None;
-        self.activate_tool(Box::new(SupplyTool::new(names, target.unwrap_or(shape), copies)));
+        let spacing = self.terminal_spacing();
+        self.activate_tool(Box::new(SupplyTool::new(
+            names,
+            target.unwrap_or(shape),
+            spacing,
+            copies,
+        )));
         self.state_mut().floating_supply = Some(form);
         Outcome::Done
     }

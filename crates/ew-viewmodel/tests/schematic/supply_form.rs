@@ -62,6 +62,12 @@ fn strip_tagged(
     done(s, "tool.select", json!({}));
 }
 
+/// The next row of terminals, and with it the arrows of a supply, `steps` grid steps apart.
+pub(crate) fn spaced(s: &mut ShellModel, steps: &str) {
+    done(s, "tool.place_terminal", json!({"strip": "new", "spacing": steps}));
+    done(s, "tool.select", json!({}));
+}
+
 /// Wires the pins `pins`, each with the next.
 pub(crate) fn wire(s: &mut ShellModel, pins: &[&str]) {
     done(s, "tool.wire", json!({}));
@@ -754,6 +760,7 @@ fn two_marks_never_join_one_terminal() {
     };
     let three = [["L1"], ["L2"], ["L3"]];
     let left = "N and PE are not placed: there is no free terminal for them.";
+    spaced(&mut s, "2");
     select_ids(&mut s, &[]);
     done(&mut s, "supply.place", json!({"system": "supply_3p"}));
     let first = free_side(&s, ":1");
@@ -763,7 +770,8 @@ fn two_marks_never_join_one_terminal() {
     at_each.sort();
     assert_eq!(at_each, three);
     assert!(marks(&s).len() == 3 && toast(&s).contains(left), "{}", toast(&s));
-    // Again at the wired side: the first mark on it would leave the second the other side of that terminal.
+    // Again at the wired side: the first mark on it would leave the second the other side of that terminal, two grid
+    // steps on.
     done(&mut s, "supply.place", json!({"system": "supply_3p"}));
     let rev = s.revision();
     let wired = free_side(&s, ":1");

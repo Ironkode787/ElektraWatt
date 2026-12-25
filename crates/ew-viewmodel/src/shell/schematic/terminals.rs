@@ -592,7 +592,7 @@ impl Area<State> {
 
     /// The spacing of the next terminal row in grid steps: the one last chosen, in this session or an earlier one
     /// (the user setting `terminal_spacing`), else the default.
-    fn terminal_spacing(&self) -> u32 {
+    pub(in crate::shell) fn terminal_spacing(&self) -> u32 {
         self.settings
             .terminal_spacing
             .unwrap_or(crate::shell::TERMINAL_SPACING_DEFAULT)

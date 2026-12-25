@@ -894,7 +894,7 @@ fn a_supply_mark_on_a_mark_is_refused_as_the_ip_tool_refuses_it() {
     assert_eq!(toast(&s), words);
 }
 
-/// The marks stand one under the other: set two marks' spacing above the mark L, the clicked point is free and the
+/// The marks stand one under the other: set one spacing, three grid steps, above the mark L, the clicked point is free and the
 /// mark N falls on L. The refusal names N, the mark that is in the way (a click on a breaker's input put a lower mark
 /// on the point at its output, and the words read as if that point stood where the click was).
 #[test]
@@ -919,7 +919,7 @@ fn a_lower_supply_mark_on_a_mark_is_named() {
         let step = sn.sheet_of_index(1, 0) - sn.sheet_of_index(0, 0);
         (sn.page_to_sheet(l.pos), step)
     };
-    let above = (on.0, on.1 - 2 * step);
+    let above = (on.0, on.1 - 3 * step);
     done(&mut s, "canvas.pointer", at(above, json!({"alt": true})));
     let rev = s.revision();
     assert_eq!(

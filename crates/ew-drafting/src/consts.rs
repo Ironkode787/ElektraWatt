@@ -163,7 +163,6 @@ pub const CABLE_TEXT_GAP: Nm = Nm(500_000);
 /// names have room: 6 mm. A preference of the placing that [`CABLE_TICK`] and [`CABLE_TEXT_GAP`] do not give.
 pub const CABLE_MARK_ROOM: Nm = Nm(6_000_000);
 /// The commands: how far above or below a supply point another point of its group may stand: 20 mm, the spacing of
-/// a column of supply points drawn one under the other (the window places them about 16 mm apart, an imported
-/// drawing 4 mm). The window spaces such a column by grid steps (`ew_viewmodel::tools::supply_place::SUPPLY_STEPS`),
-/// which no length in nm equals on every grid.
+/// a column of supply points drawn one under the other (an imported drawing's stand 4 mm apart). The window spaces such a
+/// column by grid steps, as a row of terminals, which no length in nm equals on every grid.
 pub const SUPPLY_GROUP_REACH: Nm = Nm(20_000_000);
