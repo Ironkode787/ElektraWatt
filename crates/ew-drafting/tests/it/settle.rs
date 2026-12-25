@@ -3,7 +3,7 @@
 
 //! The text placer (docs/design/06a-drafting.md §5) on small pages.
 
-use crate::kit::{Page, TAG, find, fixed, id, p, s, tag_of};
+use crate::kit::{Page, SHORT, TAG, find, fixed, id, p, s, tag_of};
 use ew_drafting::consts::LABEL_CLEAR;
 use ew_drafting::{
     DraftPage, FixedText, LabelId, LabelKind, Owner, PartId, Places, Pt, Rect, Settled, Side, settle_labels,
@@ -552,6 +552,39 @@ fn wire_label_slides_on_short_segment_and_tries_secondary_stretch() {
     assert!(
         placed.turned,
         "placed vertically on secondary stretch: {placed:?}"
+    );
+}
+
+/// The number of a wire too short to hold it along the line stands level beside the line's middle, past the numbers of
+/// the two pins it joins, and on none of them: a contact one step under a contact.
+#[test]
+fn the_number_of_a_short_wire_stands_level_past_its_pins_numbers() {
+    let mut b = Page::new(40, 30);
+    b.device("K1", p(10, 6));
+    b.device("K2", p(10, 11));
+    for (k, pin) in [("K1", "2"), ("K2", "1")] {
+        let part = PartId(id(k));
+        let at = b.at(b.pin(k, pin));
+        // Right of the pin's line at the pin's outer end.
+        let up = if pin == "1" { -10 - LABEL_CLEAR } else { LABEL_CLEAR };
+        let rel = at.minus(b.page.parts.iter().find(|q| q.id == part).expect("the part").at);
+        b.label(
+            Owner::Part(part),
+            1,
+            LabelKind::PinNumber(b.pin_id(k, pin)),
+            SHORT,
+            Places::At(vec![rel.plus(Pt::new(LABEL_CLEAR, up))]),
+        );
+    }
+    let w = b.run("w", b.pin("K1", "2"), b.pin("K2", "1"), &[]);
+    let number = b.label(Owner::Wire(w), 0, LabelKind::WireNumber, (46, 10), Places::AlongWire);
+    let settled = settle_labels(&b.page);
+    let placed = find(&settled, number);
+    assert!(!placed.turned, "level: {placed:?}");
+    assert_eq!(placed.rect.centre().y, s(10) + 8, "at the line's middle: {placed:?}");
+    assert!(
+        settled.iter().all(|o| o.id == number || !o.rect.overlaps(placed.rect)),
+        "on no other text: {settled:?}"
     );
 }
 

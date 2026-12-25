@@ -611,6 +611,30 @@ fn along_wire(
     out
 }
 
+/// The level places of a wire's number beside the stretches of its route too short to hold it, longest first (§5.2):
+/// centred on the stretch's middle, on the primary side and then the other, at [`LABEL_CLEAR`], one step and two steps
+/// from the line, past the numbers of the pins that a short wire joins.
+fn beside_wire(route: &[Pt], (w, h): (Tick, Tick)) -> Vec<Rect> {
+    let mut short: Vec<Seg> = geom::runs(&geom::clean(route))
+        .into_iter()
+        .filter(|(a, b)| a != b && (a.x == b.x || a.y == b.y))
+        .filter(|s| geom::length(*s) < i64::from(w) + i64::from(NUMBER_ROOM))
+        .collect();
+    short.sort_by_key(|s| -geom::length(*s));
+    let mut out = Vec::new();
+    for (a, b) in short {
+        let c = geom::seg_box((a, b)).centre();
+        for off in [LABEL_CLEAR, TICKS_PER_STEP, 2 * TICKS_PER_STEP] {
+            out.extend(if a.x == b.x {
+                [a.x + off, a.x - off - w].map(|x| bx(x, c.y - half(h), (w, h)))
+            } else {
+                [a.y - off - h, a.y + off].map(|y| bx(c.x - half(w), y, (w, h)))
+            });
+        }
+    }
+    out
+}
+
 /// The parts of the straight stretch `s` that none of `others` runs along, in order along `s`: `s` itself when
 /// none does.
 fn alone_parts(s: Seg, others: &[Seg]) -> Vec<Seg> {
@@ -727,6 +751,17 @@ pub(super) fn candidates(
             .map(|(r, turned)| (into(*r), *turned))
             .collect();
         list.extend(inward);
+    }
+    // Last of all, and never moved in, which would take it from its line: a short wire's number level beside it.
+    if let Owner::Wire(w) = unit.owner
+        && unit.along
+        && let Some(wire) = ground.page.wires.iter().find(|x| x.id == w)
+    {
+        list.extend(
+            beside_wire(&wire.route, unit.size)
+                .into_iter()
+                .map(|r| (r, false)),
+        );
     }
     let mut seen: BTreeSet<(Rect, bool)> = BTreeSet::new();
     list.retain(|c| seen.insert(*c));
