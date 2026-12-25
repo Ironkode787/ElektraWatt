@@ -23,7 +23,7 @@ The items on file for 0.1.0 stand ([its dossier](../0.1.0/README.md) §1).
 
 | Candidate | Cut from | Checklist | State |
 |---|---|---|---|
-| `v0.5.0-rc.1` | `release/0.5`, the commit the tag names | [`checklist-rc.1.md`](checklist-rc.1.md) | Cut on 2026-12-25; the result of its release build is open |
+| `v0.5.0-rc.1` | `release/0.5`, the commit the tag names | [`checklist-rc.1.md`](checklist-rc.1.md) | Cut on 2026-12-25; its release build passed (verify, the guide, Windows x86_64, Linux x86_64, the sums, the draft prerelease) |
 
 Before the cut the whole check with the deep run passed on the PC and the whole check on the build machine, and the
 release compile passed on both; the checklist has the numbers, a red deep run before them, and what was not run.
