@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Incremental saves equal full saves (NFR-REL-16, FR-COL-002): random edit sequences over the sample
-//! project, each step saved from its dirty key set, with the disk compared to a from-scratch rendering.
+//! project, each step saved from its dirty key set, with the disk compared to a from-scratch rendering. The layout's
+//! edits run through the same check (`layout_incremental`).
 
 use crate::common;
 
@@ -12,7 +13,7 @@ use std::sync::Arc;
 use common::{apply, device_with_text, mem_project, options, page_copy, project_files, root, unused_folio};
 use ew_model::{AnyKey, AnyRow, Model, Op};
 use ew_schema::{Connection, Device, Function, FunctionKind, Kind, Page, Representation};
-use ew_store::mem::DirSync;
+use ew_store::mem::{DirSync, MemVfs};
 use ew_store::{Changes, OpenMode, Store};
 use proptest::prelude::*;
 
@@ -20,9 +21,9 @@ use proptest::prelude::*;
 type Files = BTreeMap<String, Vec<u8>>;
 
 /// One random edit: a kind and two random numbers, resolved modulo the sizes of the tables.
-type Edit = (u8, u32, u32);
+pub type Edit = (u8, u32, u32);
 
-fn pick<T: Clone>(items: &[T], n: u32) -> Option<T> {
+pub fn pick<T: Clone>(items: &[T], n: u32) -> Option<T> {
     (!items.is_empty()).then(|| items[n as usize % items.len()].clone())
 }
 
@@ -105,34 +106,44 @@ fn ops_of(model: &Model, (kind, a, b): Edit, fresh: &mut u64, step: usize) -> Op
     }
 }
 
-fn writer_files(vfs: &ew_store::mem::MemVfs, store: &Store, model: &Model) -> Result<(Files, Files), String> {
+/// The disk against a from-scratch rendering of `model`.
+pub fn compare(vfs: &MemVfs, store: &Store, model: &Model, what: &str) -> Result<(), String> {
     let mut disk = project_files(vfs, &root());
     disk.remove("manifest.json");
-    let full = store
+    let full: Files = store
         .render_all(model)
-        .map_err(|e| format!("render_all: {e}"))?
+        .map_err(|e| format!("{what}: render_all: {e}"))?
         .into_iter()
         .map(|(p, b)| (p.as_str().to_owned(), b))
         .collect();
-    Ok((disk, full))
+    if disk == full {
+        return Ok(());
+    }
+    let only_disk: Vec<_> = disk.keys().filter(|k| !full.contains_key(*k)).collect();
+    let only_full: Vec<_> = full.keys().filter(|k| !disk.contains_key(*k)).collect();
+    let differ: Vec<_> = disk
+        .iter()
+        .filter(|(k, v)| full.get(*k).is_some_and(|w| w != *v))
+        .map(|(k, _)| k)
+        .collect();
+    Err(format!(
+        "{what}: disk differs from a full rendering; only on disk {only_disk:?}, only rendered {only_full:?}, differing {differ:?}"
+    ))
 }
 
-fn run(steps: &[Vec<Edit>]) -> Result<(), String> {
-    let (vfs, root) = mem_project(DirSync::Explicit);
-    let ew_store::Opened {
-        mut store,
-        model,
-        report,
-    } = Store::open(&root, options(&vfs, 1)).map_err(|e| format!("open: {e}"))?;
-    if !report.findings.is_empty() {
-        return Err(format!("the fixture opens with findings: {:?}", report.findings));
-    }
-    let mut model = model;
-    let mut fresh = 0u64;
+/// Saves `steps` of edits, each from its own keys. After every step the disk is a full rendering and a second save
+/// writes nothing; after the last a read-only open gives the live model without a finding.
+pub fn steps_save_as_a_full_save(
+    vfs: &Arc<MemVfs>,
+    mut store: Store,
+    mut model: Model,
+    steps: &[Vec<Edit>],
+    mut ops_of: impl FnMut(&Model, Edit, usize) -> Option<Vec<Op>>,
+) -> Result<(), String> {
     for (si, step) in steps.iter().enumerate() {
         let mut keys: BTreeSet<AnyKey> = BTreeSet::new();
         for &edit in step {
-            let Some(ops) = ops_of(&model, edit, &mut fresh, si) else {
+            let Some(ops) = ops_of(&model, edit, si) else {
                 continue;
             };
             let mut k = BTreeSet::new();
@@ -145,67 +156,64 @@ fn run(steps: &[Vec<Edit>]) -> Result<(), String> {
         store
             .save(&model, Changes::Keys(&keys))
             .map_err(|e| format!("step {si}: save: {e}"))?;
-        // (i) incremental = full.
-        let (disk, full) = writer_files(&vfs, &store, &model)?;
-        if disk != full {
-            let only_disk: Vec<_> = disk.keys().filter(|k| !full.contains_key(*k)).collect();
-            let only_full: Vec<_> = full.keys().filter(|k| !disk.contains_key(*k)).collect();
-            let differ: Vec<_> = disk
-                .iter()
-                .filter(|(k, v)| full.get(*k).is_some_and(|w| w != *v))
-                .map(|(k, _)| k)
-                .collect();
-            return Err(format!(
-                "step {si}: disk differs from a full rendering; only on disk {only_disk:?}, only rendered {only_full:?}, differing {differ:?}"
-            ));
-        }
-        // (ii) a second save writes nothing.
-        let none = BTreeSet::new();
+        compare(vfs, &store, &model, &format!("step {si}"))?;
         let again = store
-            .save(&model, Changes::Keys(&none))
+            .save(&model, Changes::Keys(&BTreeSet::new()))
             .map_err(|e| format!("step {si}: empty save: {e}"))?;
         if !again.written.is_empty() || !again.removed.is_empty() || again.manifest_written {
             return Err(format!("step {si}: an empty save wrote {again:?}"));
         }
-        // (iii) after the last step, a read-only open of the directory is the live model (once per case: a
-        // full open of the fixture dominates the run time in debug builds).
-        if si + 1 < steps.len() {
-            continue;
-        }
-        let mut o = options(&vfs, 9);
-        o.mode = OpenMode::ReadOnly;
-        let opened = Store::open(&root, o).map_err(|e| format!("step {si}: read-only open: {e}"))?;
-        if !opened.report.findings.is_empty() {
-            return Err(format!(
-                "step {si}: findings on reopen: {:?}",
-                opened.report.findings
-            ));
-        }
-        if !opened.model.content_eq(&model) {
-            return Err(format!("step {si}: the reopened model differs from the live one"));
-        }
+    }
+    // Once per case: a full open of the fixture dominates the run time in debug builds.
+    let mut o = options(vfs, 9);
+    o.mode = OpenMode::ReadOnly;
+    let opened = Store::open(&root(), o).map_err(|e| format!("read-only open: {e}"))?;
+    if !opened.report.findings.is_empty() {
+        return Err(format!("findings on reopen: {:?}", opened.report.findings));
+    }
+    if !opened.model.content_eq(&model) {
+        return Err("the reopened model differs from the live one".to_owned());
     }
     Ok(())
 }
 
-#[test]
-fn incremental_save_equals_full_save() {
-    // A runner of its own rather than `proptest!`, whose PROPTEST_CASES has no ceiling. At most 2,000 cases
-    // whatever PROPTEST_CASES asks, so that the deep nightly's 20,000 stay within its proptest step's 600 s bound per
-    // test.
+/// Runs `run` over random steps of up to `per_step` edits of `kinds` kinds, `cases` times. A runner of its own rather
+/// than `proptest!`, whose PROPTEST_CASES has no ceiling: at most 2,000 cases whatever PROPTEST_CASES asks, so that
+/// the deep nightly's 20,000 stay within its proptest step's 600 s bound per test.
+pub fn for_random_steps(
+    file: &'static str,
+    cases: u32,
+    kinds: u8,
+    per_step: usize,
+    steps: usize,
+    run: impl Fn(&[Vec<Edit>]) -> Result<(), String>,
+) {
     let mut config = proptest::test_runner::contextualize_config(ProptestConfig {
-        cases: 16,
-        source_file: Some(file!()),
+        cases,
+        source_file: Some(file),
         ..ProptestConfig::default()
     });
     config.cases = config.cases.min(2_000);
-    let steps = prop::collection::vec(
-        prop::collection::vec((0u8..6, any::<u32>(), any::<u32>()), 1..=3),
-        1..=5,
-    );
+    let edit = (0..kinds, any::<u32>(), any::<u32>());
+    let steps = prop::collection::vec(prop::collection::vec(edit, 1..=per_step), 1..=steps);
     proptest::test_runner::TestRunner::new(config)
         .run(&steps, |steps| run(&steps).map_err(TestCaseError::fail))
         .unwrap_or_else(|e| panic!("{e}"));
+}
+
+#[test]
+fn incremental_save_equals_full_save() {
+    for_random_steps(file!(), 16, 6, 3, 5, |steps| {
+        let (vfs, root) = mem_project(DirSync::Explicit);
+        let opened = Store::open(&root, options(&vfs, 1)).map_err(|e| format!("open: {e}"))?;
+        if !opened.report.findings.is_empty() {
+            return Err(format!("the fixture opens with findings: {:?}", opened.report.findings));
+        }
+        let mut fresh = 0;
+        steps_save_as_a_full_save(&vfs, opened.store, opened.model, steps, |model, edit, si| {
+            ops_of(model, edit, &mut fresh, si)
+        })
+    });
 }
 
 #[test]

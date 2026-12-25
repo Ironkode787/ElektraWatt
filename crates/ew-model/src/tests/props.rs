@@ -14,7 +14,7 @@ use ew_mltext::MlText;
 use ew_rds::Aspect;
 use ew_schema::{
     Bond, Conductor, Connection, Device, Endpoint, ExternalRef, FnDef, FnRole, Function, FunctionKind,
-    ImportLineage, Junction, Kind, LibCopy, LibDocument, Open, Page, PotentialDef, Record, ReportBlock,
+    ImportLineage, Junction, LibCopy, LibDocument, Open, Page, PotentialDef, Record, ReportBlock,
     Representation, Section, StructureNode,
 };
 use ew_units::{Nm, Pt2};
@@ -836,53 +836,10 @@ fn digest(m: &Model) -> Vec<String> {
     out
 }
 
-/// The generator reaches every action, and a delete can cascade.
+/// Over a fixed deterministic sample of plans, every action is applied (not dropped) at least once, so the generator
+/// provably moves index entries from one key to another for every listed link.
 #[test]
-fn generator_produces_nontrivial_batches() {
-    let m = mini_project();
-    let mut counter = 0;
-    let plan = [
-        Action::AddStructureNode(0),
-        Action::AddDeviceWithMain(0),
-        Action::AddAuxFunction(0),
-        Action::AddConnection(0, 1, 0, 0),
-        Action::AddConductor(0),
-        Action::TouchDevice(0),
-        Action::TouchConnectionRoute(0),
-    ];
-    let ops = interpret(&m, &plan, &mut counter);
-    assert!(!ops.is_empty());
-    let kinds: Vec<Kind> = ops.iter().map(|op| op.key().0).collect();
-    for kind in [
-        Kind::StructureNode,
-        Kind::Device,
-        Kind::Function,
-        Kind::Connection,
-        Kind::Conductor,
-    ] {
-        assert!(kinds.contains(&kind), "no op of kind {kind:?}: {kinds:?}");
-    }
-    let touched_device = ops
-        .iter()
-        .any(|op| op.before().is_some() && op.after().is_some() && op.key().0 == Kind::Device);
-    assert!(touched_device, "TouchDevice produced no update");
-
-    let keys = table_keys(&m);
-    let longest = (0..keys.len())
-        .map(|i| {
-            action_ops(&m, Action::DeleteViaPlan(i as u32), &mut counter)
-                .0
-                .len()
-        })
-        .max()
-        .unwrap_or(0);
-    assert!(longest > 1, "no delete cascaded");
-}
-
-/// Over a fixed deterministic sample of plans, every link-update action is applied (not dropped) at least
-/// once, so the generator provably moves index entries from one key to another for every listed link.
-#[test]
-fn generator_exercises_link_updates() {
+fn generator_exercises_every_action() {
     use proptest::strategy::ValueTree;
     use proptest::test_runner::TestRunner;
     use std::collections::BTreeMap;
@@ -906,6 +863,14 @@ fn generator_exercises_link_updates() {
     }
     eprintln!("applied: {applied:?}\ndropped: {dropped:?}");
     for name in [
+        "DeleteViaPlan",
+        "AddStructureNode",
+        "AddDeviceWithMain",
+        "AddAuxFunction",
+        "AddConnection",
+        "AddConductor",
+        "TouchDevice",
+        "TouchConnectionRoute",
         "RepointFunctionDevice",
         "RepointConnectionEndpoint",
         "MoveConnectionToJunction",

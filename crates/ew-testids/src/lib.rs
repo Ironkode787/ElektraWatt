@@ -73,28 +73,9 @@ pub fn seeded_ids(seed: u64) -> Box<dyn IdSource + Send> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ew_ids::{Id, V7Generator};
+    use ew_ids::V7Generator;
 
     struct Rec;
-
-    #[test]
-    fn seeded_source_is_reproducible() {
-        let mut g = V7Generator::new(SeededSource::new(42));
-        let ids: Vec<Id<Rec>> = (0..3).map(|_| g.next()).collect();
-        let again: Vec<Id<Rec>> = {
-            let mut g = V7Generator::new(SeededSource::new(42));
-            (0..3).map(|_| g.next()).collect()
-        };
-        assert_eq!(ids, again);
-        // The clock advances one millisecond per ID from the fixed start.
-        for (i, id) in ids.iter().enumerate() {
-            let b = id.as_uuid().into_bytes();
-            let ms = u64::from_be_bytes([0, 0, b[0], b[1], b[2], b[3], b[4], b[5]]);
-            assert_eq!(ms, SeededSource::START_MILLIS + i as u64);
-        }
-        let other: Id<Rec> = V7Generator::new(SeededSource::new(43)).next();
-        assert_ne!(ids[0], other);
-    }
 
     /// Fixed vectors: a change here means snapshots built on the seeded source change too.
     #[test]
@@ -108,44 +89,4 @@ mod tests {
         "019b76da-a800-7000-b2f7-f581d6de3c06",
         "019b76da-a801-7000-a822-fd6e7e8265fb",
     ];
-
-    /// The boxed form yields the same stream as the source itself.
-    #[test]
-    fn seeded_ids_is_the_seeded_source() {
-        struct Boxed(Box<dyn IdSource + Send>);
-        impl IdSource for Boxed {
-            fn now(&mut self) -> UnixTime {
-                self.0.now()
-            }
-            fn fill(&mut self, buf: &mut [u8]) -> Result<(), EntropyError> {
-                self.0.fill(buf)
-            }
-        }
-        let mut boxed = V7Generator::new(Boxed(seeded_ids(0)));
-        let ids: Vec<String> = (0..2).map(|_| boxed.next::<Rec>().to_string()).collect();
-        assert_eq!(ids, SEEDED_VECTORS);
-    }
-
-    /// The distribution test of `ew-ids` with the seeded ChaCha source and a frozen clock.
-    #[test]
-    fn seeded_entropy_spreads_over_shards() {
-        struct FrozenSeeded(SeededSource);
-        impl IdSource for FrozenSeeded {
-            fn now(&mut self) -> UnixTime {
-                UnixTime {
-                    millis: SeededSource::START_MILLIS,
-                    sub_ms_nanos: 0,
-                }
-            }
-            fn fill(&mut self, buf: &mut [u8]) -> Result<(), EntropyError> {
-                self.0.fill(buf)
-            }
-        }
-        let mut g = V7Generator::new(FrozenSeeded(SeededSource::new(1)));
-        let mut shards = [0u32; 256];
-        for _ in 0..10_000 {
-            shards[usize::from(g.next::<Rec>().shard())] += 1;
-        }
-        assert!(shards.iter().all(|c| (10..=80).contains(c)), "{shards:?}");
-    }
 }

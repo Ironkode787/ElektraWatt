@@ -450,51 +450,24 @@ mod tests {
         assert!(!dir.join("old").exists());
     }
 
-    /// A leftover directory of the same PID and number (a killed run's settings and project lock) is
-    /// skipped, not adopted, and left as it was.
+    /// A new directory is empty and stands in a parent that is made for it (`target/tmp` of a run from a nextest archive);
+    /// one a killed run of the same PID left (its settings, its project lock) is passed over and left as it was.
     #[test]
-    fn a_leftover_directory_of_the_same_pid_is_not_adopted() {
-        let parent = fresh_dir("ew-fresh-dir");
-        let pid = std::process::id();
-        let leftover = parent.join(format!("t-{pid}-0"));
-        std::fs::create_dir_all(leftover.join("g.ew")).unwrap();
-        std::fs::write(leftover.join("g.ew").join(".~ew.lock"), "{}\n").unwrap();
-        std::fs::write(leftover.join("settings.toml"), "canvas_backend = \"cpu\"\n").unwrap();
-        let counter = AtomicU32::new(0);
-        let dir = fresh_dir_in(&parent, "t", &counter);
-        assert_eq!(dir, parent.join(format!("t-{pid}-1")));
-        assert_eq!(
-            std::fs::read_dir(&dir).unwrap().count(),
-            0,
-            "a new, empty directory"
-        );
-        assert!(
-            leftover.join("g.ew").join(".~ew.lock").is_file(),
-            "the leftover is not touched"
-        );
-        assert_eq!(
-            fresh_dir_in(&parent, "t", &counter),
-            parent.join(format!("t-{pid}-2"))
-        );
-        std::fs::remove_dir_all(&parent).unwrap();
-    }
-
-    /// A parent that does not exist yet (`target/tmp` of a test run from a nextest archive on a fresh CI runner) is
-    /// created, and the result is a new, empty directory in it.
-    #[test]
-    fn a_missing_parent_is_created() {
-        let root = fresh_dir("ew-fresh-dir-parent");
+    fn a_fresh_directory_is_new_and_empty() {
+        let root = fresh_dir("ew-fresh-dir");
         let parent = root.join("target").join("tmp");
-        assert!(!parent.exists());
+        let empty = |dir: &std::path::Path| std::fs::read_dir(dir).unwrap().next().is_none();
+        let named = |n: u32| parent.join(format!("t-{}-{n}", std::process::id()));
+        let left = fresh_dir_in(&parent, "t", &AtomicU32::new(0));
+        assert_eq!(left, named(0));
+        assert!(empty(&left));
+        std::fs::write(left.join("settings.toml"), "canvas_backend = \"cpu\"\n").unwrap();
         let counter = AtomicU32::new(0);
         let dir = fresh_dir_in(&parent, "t", &counter);
-        assert_eq!(dir, parent.join(format!("t-{}-0", std::process::id())));
-        assert!(dir.is_dir());
-        assert_eq!(
-            std::fs::read_dir(&dir).unwrap().count(),
-            0,
-            "a new, empty directory"
-        );
+        assert_eq!(dir, named(1));
+        assert!(empty(&dir));
+        assert!(left.join("settings.toml").is_file());
+        assert_eq!(fresh_dir_in(&parent, "t", &counter), named(2));
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

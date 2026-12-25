@@ -12,25 +12,20 @@
 #![allow(clippy::disallowed_methods)]
 
 use crate::common;
+use crate::incremental::{Edit, compare, for_random_steps, pick, steps_save_as_a_full_save};
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use common::{apply, mem_project, options, project_files, root};
-use ew_model::{AnyKey, AnyRow, Model, Op};
+use ew_model::{AnyRow, Model, Op};
 use ew_schema::{
     AnyId, Carrier, CarrierRef, Device, Enclosure, Kind, LayoutSpace, MountingSurface, Placement, Record,
     StructureNode,
 };
 use ew_store::mem::{DirSync, MemVfs};
-use ew_store::{Changes, OpenMode, Store};
-use proptest::prelude::*;
+use ew_store::{Changes, Store};
 use serde_json::json;
-
-type Files = BTreeMap<String, Vec<u8>>;
-
-/// One random edit: a kind and two random numbers, resolved modulo the sizes of the tables.
-type Edit = (u8, u32, u32);
 
 const EDIT_KINDS: u8 = 12;
 
@@ -44,10 +39,6 @@ fn record(v: serde_json::Value) -> Record {
 
 fn rows<T: ew_model::Entity>(model: &Model) -> Vec<Arc<T>> {
     model.table::<T>().iter().map(|(_, r)| Arc::clone(r)).collect()
-}
-
-fn pick<T: Clone>(items: &[T], n: u32) -> Option<T> {
-    (!items.is_empty()).then(|| items[n as usize % items.len()].clone())
 }
 
 fn pose(s: u32, flip: bool) -> serde_json::Value {
@@ -266,30 +257,6 @@ fn ops_of(model: &Model, (kind, a, b): Edit, fresh: &mut u64) -> Option<Vec<Op>>
     }
 }
 
-fn compare(vfs: &MemVfs, store: &Store, model: &Model, what: &str) -> Result<(), String> {
-    let mut disk = project_files(vfs, &root());
-    disk.remove("manifest.json");
-    let full: Files = store
-        .render_all(model)
-        .map_err(|e| format!("{what}: render_all: {e}"))?
-        .into_iter()
-        .map(|(p, b)| (p.as_str().to_owned(), b))
-        .collect();
-    if disk == full {
-        return Ok(());
-    }
-    let only_disk: Vec<_> = disk.keys().filter(|k| !full.contains_key(*k)).collect();
-    let only_full: Vec<_> = full.keys().filter(|k| !disk.contains_key(*k)).collect();
-    let differ: Vec<_> = disk
-        .iter()
-        .filter(|(k, v)| full.get(*k).is_some_and(|w| w != *v))
-        .map(|(k, _)| k)
-        .collect();
-    Err(format!(
-        "{what}: disk differs from a full rendering; only on disk {only_disk:?}, only rendered {only_full:?}, differing {differ:?}"
-    ))
-}
-
 /// Opens the sample, applies and saves the seed; returns the store, the model and the ID counter.
 fn seeded() -> (Arc<MemVfs>, Store, Model, u64) {
     let (vfs, root) = mem_project(DirSync::Explicit);
@@ -304,62 +271,14 @@ fn seeded() -> (Arc<MemVfs>, Store, Model, u64) {
     (vfs, store, model, fresh)
 }
 
-fn run(steps: &[Vec<Edit>]) -> Result<(), String> {
-    let (vfs, mut store, mut model, mut fresh) = seeded();
-    for (si, step) in steps.iter().enumerate() {
-        let mut keys: BTreeSet<AnyKey> = BTreeSet::new();
-        for &edit in step {
-            let Some(ops) = ops_of(&model, edit, &mut fresh) else {
-                continue;
-            };
-            let mut k = BTreeSet::new();
-            // An edit the invariants refuse (a forbid link) is skipped.
-            if let Ok(next) = apply(&model, &ops, &mut k) {
-                model = next;
-                keys.extend(k);
-            }
-        }
-        store
-            .save(&model, Changes::Keys(&keys))
-            .map_err(|e| format!("step {si}: save: {e}"))?;
-        compare(&vfs, &store, &model, &format!("step {si}"))?;
-        let again = store
-            .save(&model, Changes::Keys(&BTreeSet::new()))
-            .map_err(|e| format!("step {si}: empty save: {e}"))?;
-        if !again.written.is_empty() || !again.removed.is_empty() || again.manifest_written {
-            return Err(format!("step {si}: an empty save wrote {again:?}"));
-        }
-    }
-    let mut o = options(&vfs, 9);
-    o.mode = OpenMode::ReadOnly;
-    let opened = Store::open(&root(), o).map_err(|e| format!("read-only open: {e}"))?;
-    if !opened.report.findings.is_empty() {
-        return Err(format!("findings on reopen: {:?}", opened.report.findings));
-    }
-    if !opened.model.content_eq(&model) {
-        return Err("the reopened model differs from the live one".to_owned());
-    }
-    Ok(())
-}
-
 #[test]
 fn incremental_layout_save_equals_full_save() {
-    // A runner of its own rather than `proptest!`, whose PROPTEST_CASES has no ceiling. At most 2,000 cases
-    // whatever PROPTEST_CASES asks, so that the deep nightly's 20,000 stay within its proptest step's 600 s bound per
-    // test.
-    let mut config = proptest::test_runner::contextualize_config(ProptestConfig {
-        cases: 8,
-        source_file: Some(file!()),
-        ..ProptestConfig::default()
+    for_random_steps(file!(), 8, EDIT_KINDS, 4, 6, |steps| {
+        let (vfs, store, model, mut fresh) = seeded();
+        steps_save_as_a_full_save(&vfs, store, model, steps, |model, edit, _| {
+            ops_of(model, edit, &mut fresh)
+        })
     });
-    config.cases = config.cases.min(2_000);
-    let steps = prop::collection::vec(
-        prop::collection::vec((0u8..EDIT_KINDS, any::<u32>(), any::<u32>()), 1..=4),
-        1..=6,
-    );
-    proptest::test_runner::TestRunner::new(config)
-        .run(&steps, |steps| run(&steps).map_err(TestCaseError::fail))
-        .unwrap_or_else(|e| panic!("{e}"));
 }
 
 /// Guards the property test against edit kinds that never apply: each applies on the seeded fixture, before or after
