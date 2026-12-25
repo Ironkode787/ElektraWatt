@@ -689,8 +689,8 @@ fn two_shield_wires_grey_single_shield_part_and_refuse_duplicate_shield() {
     assert_eq!(value(&f, "type"), "");
     let note = s.form_note(&f, "type").unwrap_or_default();
     assert!(
-        note.contains("No cable part here fits these wires."),
-        "rule 5 second sentence expected: {note}"
+        note.contains("No cable part here can take these wires. New cable type…"),
+        "every part is greyed, so none is to be chosen: {note}"
     );
     let (c22_val, c22_words) = option_words(&f, "EW-GEN-CBL-22").expect("EW-GEN-CBL-22");
     assert!(

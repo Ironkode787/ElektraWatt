@@ -249,6 +249,7 @@ form-cable-thinner = thinner than the wires
 form-cable-no-csa = no cross-section
 form-cable-none-fits = No cable part here fits { $p0 }. Type { $p0 } for a cable without a part, or choose one from the list.
 form-cable-none-fits-wires = No cable part here fits these wires. Choose one from the list and give each wire its core, or make one with New cable type….
+form-cable-none-takes-wires = No cable part here can take these wires. New cable type… makes one that can.
 form-cable-heading-fit = Fitting ({ $p0 })
 form-cable-heading-other = Can be chosen, but do not fit ({ $p0 })
 form-cable-heading-unfit = Cannot be chosen here ({ $p0 })

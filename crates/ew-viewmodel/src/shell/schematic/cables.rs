@@ -645,8 +645,10 @@ impl Area<State> {
                 let type_text = form.type_text.clone();
                 let pre_assembled = form.pre_assembled;
                 let mut cable_other = std::collections::BTreeSet::new();
+                let mut can_choose = true;
                 if form.cable.is_none() {
                     let offers = project.session.cable_type_offers(&wires);
+                    can_choose = (offers.iter()).any(|o| !matches!(o.fit, ew_api::window::CableFit::Skip(_)));
                     cable_other = non_fitting_choosable(&offers);
                     let options = from_wires_options(&offers);
                     // One lookup turns the form's proposed type into the list's choice, for leads and other wires alike.
@@ -711,10 +713,12 @@ impl Area<State> {
                         }
                         Some((String::new(), note))
                     } else {
-                        Some((
-                            String::new(),
-                            strings::text(key!("form-cable-none-fits-wires")).to_owned(),
-                        ))
+                        let note = if can_choose {
+                            key!("form-cable-none-fits-wires")
+                        } else {
+                            key!("form-cable-none-takes-wires")
+                        };
+                        Some((String::new(), strings::text(note).to_owned()))
                     }
                 } else {
                     why.map(|w| {

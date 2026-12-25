@@ -334,8 +334,9 @@ pub enum CableFit { Fits, ShieldFree, Thinner, NoSize, Skip(CableShort) }
 5. **None fits:** the part and the type are empty, and the form says "No cable part here fits 3X16. Type 3X16 for a cable
    without a part, or choose one from the list." Where the written type itself has no place for one of the wires (a
    shield's, a second PE), it says instead "No cable part here fits these wires. Choose one from the list and give each
-   wire its core, or make one with New cable type…." Enter makes nothing: the form asks for the size or part number, as
-   it does for any empty one.
+   wire its core, or make one with New cable type…."; where every part is greyed, "No cable part here can take these
+   wires. New cable type… makes one that can." Enter makes nothing: the form asks for the size or part number, as it does
+   for any empty one.
 6. **By hand** every part that is not greyed can be chosen, and every part can be typed. Apply looks at the rows alone:
    where each wire has a core of the part, or its shield, it takes them, whatever the count says. A row says what its
    part is: "thinner than the wires", "no cross-section", "one wire left for its shield".
