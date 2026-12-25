@@ -18,7 +18,7 @@ live here. The method is doc 18 §3.17.
 | `recordings/<name>/` | A blessed run: the replay inputs and the evidence, never the full transcript |
 | `ROUND.md` | The usability rounds' prompt (front matter `prompt`, `version`): the hint command and the proxy questionnaire; `compose` adds it after the task sheet of a brief whose `task.toml` names `rounds` |
 | `personas/eplan-designer.md`, `personas/eplan-maintainer.md`, `personas/qet-user.md` | The personas of the usability rounds: R0 runs `qet-veteran` and `qet-user`, R1 `eplan-designer`, `eplan-maintainer` and `qet-user` (T6 also `qet-veteran`); every persona is senses-independent, the run's prompt says how it acts |
-| `tasks/brief-ut-<t>-<name>/` | A usability task of doc 16 §19.4 as a brief: `task.toml` adds `task_id`, `rounds` and `start` (`sample`: the run starts on a copy of the sample project, `fixtures/sample/sample.ew`, which the prelude may change first, as T1 and T2 take away the 24 V breaker of folio 102), `acceptance.toml` may decide an item by `actions` done in order, and `hints.toml` holds one to three hints that `{blind} hint` gives one at a time |
+| `tasks/brief-ut-<t>-<name>/` | A usability task of doc 16 §19.4 as a brief: `task.toml` adds `task_id`, `rounds` and `start` (`sample`: the run starts on a copy of the sample project, `fixtures/sample/sample.ew`, which the prelude may change first), `acceptance.toml` may decide an item by `actions` done in order, and `hints.toml` holds one to three hints that `{blind} hint` gives one at a time |
 
 **A visual run's clock.** The visual driver runs the window on a frame clock: an input moves it a frame per event,
 a `wait` by its milliseconds, the pause before a double click by that pause. A click's or a drag's pointer arrives
@@ -43,8 +43,8 @@ navigator, pointing (`canvas.pointer`, `canvas.dwell`), the grid cursor, `tool.s
 
 1. Build: `cargo build -p xtask -p elektrawatt -p ew`, then run `cargo xtask docs-gen` (it writes the action list the harness reads, `target/reference/actions.txt`, never committed), then `mdbook build docs/book`
    (the guide, `target/book`; its reference pages are built, not committed).
-2. `cargo xtask blind start --kind brief --task brief-ut-t1-place --persona qet-user --run ut1-r1` starts a run in
-   `<temp>/ew-blind/ut1-r1/` (outside the repository; `--out` names another folder) with copies of the
+2. `cargo xtask blind start --kind brief --task brief-ut-t8-navigation --persona qet-user --run ut8-r1` starts a run in
+   `<temp>/ew-blind/ut8-r1/` (outside the repository; `--out` names another folder) with copies of the
    harness, the product binaries, the guide and the starter content, an empty sample folder, and a keeper (a loopback
    process of the copied harness; `--stateless` for agent shells that block loopback or kill detached processes). It
    prints the path of `prompt.md` and of the agent's command. Without the built guide (`target/book/index.html`) it
@@ -53,14 +53,14 @@ navigator, pointing (`canvas.pointer`, `canvas.dwell`), the grid cursor, `tool.s
    Permission rules **allow** only running `<run>/bin/xtask blind ...` and reading `<run>/prompt.md` and `<run>/book/**`,
    and **deny** everything else: the repository, `<run>/.harness/`, `<run>/work/`, `<run>/config/`, other runs, file
    writes, network tools. The harness does not write them; the orchestrator does.
-4. `cargo xtask blind stop ut1-r1`: the epilogue (a `page.describe` per folio, a save only if the project is dirty,
+4. `cargo xtask blind stop ut8-r1`: the epilogue (a `page.describe` per folio, a save only if the project is dirty,
    `app.quit`), the exports of the copied `ew` (PDF on 1 and 4 threads, the parts list, `ew check` as text and JSON),
    the score (`out/score.json`: a brief run's acceptance items decided mechanically, a free run's protocol) and
    `out/report.md`.
-5. `cargo xtask blind start --kind check --task brief-ut-t1-place --of ut1-r1 --run ut1-r1-check` for the checker (view
+5. `cargo xtask blind start --kind check --task brief-ut-t8-navigation --of ut8-r1 --run ut8-r1-check` for the checker (view
    actions only, on a copy of the project; the drafter's check report, parts list and score are copied into its
    `reports/` for `report <run> check|bom|score`, and its folios are the drafter's), then `stop` it.
-6. `cargo xtask blind replay ut1-r1 --twice` (R1 and R2 must hold), then `cargo xtask blind bless ut1-r1 --as ut1-1
+6. `cargo xtask blind replay ut8-r1 --twice` (R1 and R2 must hold), then `cargo xtask blind bless ut8-r1 --as ut8-1
    --replay check` (`--replay none` keeps a long recording as evidence only).
 7. An Opus lead reads `drafter.md`, `handback.md`, `checker.md`, `out/report.md` and the PDF, checks the agents' tool
    logs for any call outside the allowed commands (a violation voids the run, which is not blessed), and writes the

@@ -1,9 +1,0 @@
-{"$schema":"ew.uiscript/1","label":"brief-ut-t1-place reference solution"}
-{"action":"cursor.set","params":{"x_mm":38.495,"y_mm":36.105}}
-{"action":"tool.place","params":{}}
-{"action":"place.pick","params":{"part":"EW-GEN-MCB-1"}}
-{"action":"tool.rotate_cw","params":{}}
-{"action":"tool.mirror_x","params":{}}
-{"action":"canvas.activate","params":{"alt":true}}
-{"action":"ui.dismiss","params":{}}
-{"action":"file.save","params":{}}

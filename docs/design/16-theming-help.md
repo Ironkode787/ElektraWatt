@@ -361,10 +361,9 @@ any identity.
 
 - **Machine.** A BM-class Windows 11 laptop at 1920 × 1080 with an external mouse and the participant's keyboard
   layout ([02c](02c-nonfunctional-requirements.md) §1.4), offline.
-- **Fixture GP-UT.** The sample project without the 24 V breaker -102F1 and its two wires (the prelude of the
-  persona task `brief-ut-t1-place`), plus a basic project built with the shipped defaults (the pilot's own basic
-  project replaces it in pilot sessions, which keeps its logo and notice out of the repository). Each session starts
-  from a fresh copy.
+- **Fixture GP-UT.** The sample project without the 24 V breaker -102F1 and its two wires, plus a basic project
+  built with the shipped defaults (the pilot's own basic project replaces it in pilot sessions, which keeps its logo
+  and notice out of the repository). Each session starts from a fresh copy.
 - **Session.** 90 minutes: a moderator and a note-taker, think-aloud, screen and audio recording with written
   consent. In-app help (F1, tooltips, glossary) is allowed and counts as unassisted; the moderator intervenes only
   after 2 minutes without progress or on request, and that counts as an assist. T6 runs without documentation

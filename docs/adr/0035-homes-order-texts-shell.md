@@ -159,9 +159,7 @@ it is, for the reason given, until that reason goes:
    (2026-12-09, [16](../design/16-shell.md) §3.11) writes those a replay needs (a form's fields, its table and its
    submit, a dialog's answer, a banner's and a toast's close, a click on a disabled command) as event lines of its
    own, which the visual runner applies as the window applies the event; they stay events.
-10. The prelude of the persona brief on a timed circuit keeps its three embedded part copies: they are copies of
-    the sample parts library, and an action that embeds a library part by its number would exist for that one
-    prelude.
+10. (Gone with the persona brief on a timed circuit, 2026-12-25, whose embedded part copies it kept.)
 11. The table of settable members (`ew-commands/src/commands/fields.rs`, `SETTABLE`) stays: its line decides that
     a member may be set.
 12. The size ceiling of a source file is the one of `xtask/src/ceiling.rs`; at 2,000 lines thirty files would be

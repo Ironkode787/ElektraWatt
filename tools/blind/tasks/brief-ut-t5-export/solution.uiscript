@@ -1,4 +1,0 @@
-{"$schema":"ew.uiscript/1","label":"brief-ut-t5-export reference solution"}
-{"action":"file.export_pdf","params":{"path":"project.pdf","wait":true}}
-{"action":"page.goto","params":{"folio":"101"}}
-{"action":"nav.follow","params":{"x_mm":259.0,"y_mm":174.6}}
