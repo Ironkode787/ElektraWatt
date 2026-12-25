@@ -206,7 +206,11 @@ fn opening_columns_show_whole(kind: NavKind, width: f32, height: f32) {
             .map(|n| n.rect())
             .filter(|r| grid.contains_rect(*r))
             .fold(f32::MIN, |end, r| end.max(r.right()));
-        assert!(grid.right() - end < 40.0, "{kind:?} at {width}: {end} of {}", grid.right());
+        assert!(
+            grid.right() - end < 40.0,
+            "{kind:?} at {width}: {end} of {}",
+            grid.right()
+        );
         for label in &labels {
             let shown = whole.iter().any(|w| {
                 w.strip_prefix(label.as_str())

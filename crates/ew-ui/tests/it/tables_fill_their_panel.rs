@@ -42,7 +42,11 @@ fn the_devices_table_fills_its_panel_at_2560() {
     );
     // A column taken out and put back stands in view again: the others make room for it.
     for set in ["hide", "show"] {
-        dispatch(&mut h, "table.columns", json!({"kind": "devices", set: ["location"]}));
+        dispatch(
+            &mut h,
+            "table.columns",
+            json!({"kind": "devices", set: ["location"]}),
+        );
         settle(&mut h);
         settle(&mut h);
         let (cells, grid) = edges(&h, "Devices table");
