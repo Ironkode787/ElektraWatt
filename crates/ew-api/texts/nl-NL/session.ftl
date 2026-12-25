@@ -517,7 +517,6 @@ error-part-piece-symbol = “{ $p0 }” is geen van de symbolen van deze soort d
 error-part-terminal-kind = “{ $p0 }” is geen busknooppunt en geen multipol
 error-part-terminal-solenoids = “{ $p0 }” is geen aantal spoelen per positie: één of twee
 error-part-terminal-plug = Met { $p0 } posities vraagt spoel { $p1 } stekkerpen { $p2 }: een stekker heeft hoogstens { $p3 } pennen
-error-part-pin-role = “{ $p0 }” is geen van de rollen van een aansluiting
 error-part-field = Het blad van een artikel heeft geen veld { $p0 }
 macro-pages-copy = Een interne fout stopte de macro: de pagina’s konden niet worden gekopieerd
 macro-pages-none = Een paginamacro heeft minstens één pagina nodig
