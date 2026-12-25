@@ -720,7 +720,12 @@ impl Session {
                 };
                 let reports: Vec<(Id<Device>, FitReport)> = devices
                     .iter()
-                    .map(|d| (*d, ew_derive::fit_report(&query, *d, &part, o.fit != Fit::Other, &def_of)))
+                    .map(|d| {
+                        (
+                            *d,
+                            ew_derive::fit_report(&query, *d, &part, o.fit != Fit::Other, &def_of),
+                        )
+                    })
                     .collect();
                 let misfits: Vec<(Id<Device>, ew_derive::Misfit)> = reports
                     .iter()

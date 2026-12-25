@@ -10,8 +10,8 @@ use ew_ids::Id;
 use ew_mltext::natural_key;
 use ew_model::EndpointKey;
 use ew_schema::{
-    Connection, CpData, Csa, Device, Enclosure, FnDef, FnRole, Function, LibRef, MountingSurface, Part, PartKind,
-    SurfaceKind,
+    Connection, CpData, Csa, Device, Enclosure, FnDef, FnRole, Function, LibRef, MountingSurface, Part,
+    PartKind, SurfaceKind,
 };
 use ew_units::Dec3;
 
@@ -63,7 +63,11 @@ pub fn part_fit(q: &Q, device: Id<Device>, part: &Part, function_fits: bool) -> 
 /// The pin of `part` that is connection point `cp` of a device: the one of its name (natural-normalised); for a point
 /// that has its name from no part yet, else the one whose function, given by `def_of`, names it so (a power supply's +
 /// is the +1 of a part with two).
-fn pin_of<'p>(part: &'p Part, cp: &crate::Cp, def_of: &dyn Fn(&LibRef) -> Option<FnDef>) -> Option<&'p CpData> {
+fn pin_of<'p>(
+    part: &'p Part,
+    cp: &crate::Cp,
+    def_of: &dyn Fn(&LibRef) -> Option<FnDef>,
+) -> Option<&'p CpData> {
     let key = natural_key(&cp.designation);
     let mut pins = part.cp_pattern.iter();
     if let Some(named) = pins.find(|d| natural_key(d.designation.as_str()) == key) {
@@ -75,7 +79,8 @@ fn pin_of<'p>(part: &'p Part, cp: &crate::Cp, def_of: &dyn Fn(&LibRef) -> Option
     let pattern: Vec<u16> = part.cp_pattern.iter().map(|d| d.idx).collect();
     let idx = part.function_template.iter().find_map(|t| {
         let def = def_of(&t.fndef)?;
-        let named = |i: u16| (def.cps.iter()).any(|c| c.idx == i && natural_key(c.designation.as_str()) == key);
+        let named =
+            |i: u16| (def.cps.iter()).any(|c| c.idx == i && natural_key(c.designation.as_str()) == key);
         (t.function_cps(&pattern, Some(&def)).into_iter())
             .find(|p| p.def.is_some_and(named))
             .map(|p| p.pattern)
