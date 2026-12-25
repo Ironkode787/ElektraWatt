@@ -266,6 +266,34 @@ fn the_device_browsers_rows_stay_in_place_once_a_part_is_used() {
     d.shell_mut().shutdown();
 }
 
+/// The browser's card of a valve terminal says its positions, inputs and modules and offers no Arrange…; the card of an
+/// input module, drawn as a box too, offers it.
+#[test]
+fn a_valve_terminals_card_says_its_positions_and_offers_no_arrange() {
+    let tmp = Tmp::new();
+    let mut d = new_project(&tmp);
+    let page = json!({"folio": "201", "type": "fluid", "title": "Pneumatics"});
+    assert_eq!(d.shell_mut().dispatch("page.new", &page), Outcome::Done);
+    let _ = d.shell_mut().dispatch("page.goto", &json!({"folio": "201"}));
+    d.settle();
+    d.input(&click(d.find("Device").unwrap()));
+    d.settle();
+    d.input(&typed("valve terminal"));
+    d.settle();
+    let words = "4–24 positions · 0 inputs (up to 2 modules)";
+    for (name, says, arrange) in [
+        ("Valve terminal with PROFINET", true, false),
+        ("Input module for a valve terminal", false, true),
+    ] {
+        d.input(&click(starting_with(&d, name)));
+        d.settle();
+        let card = d.texts().iter().any(|t| t.contains(words));
+        assert_eq!(card, says, "{name}: the positions on its card");
+        assert_eq!(d.find("Arrange…").is_some(), arrange, "{name}: Arrange…");
+    }
+    d.shell_mut().shutdown();
+}
+
 /// A rack run: once a part was in the project the browser showed Edit part… above Place and pushed Place down,
 /// so a click on Place's remembered spot hit Edit part…. Place stands in one place for every part: a part of the
 /// project, one from the library, and one with a longer card; and one button opens the part, Open in Parts.
