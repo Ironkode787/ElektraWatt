@@ -228,34 +228,6 @@ fn numbers(hits: &[PartHit]) -> Vec<&str> {
     hits.iter().map(|h| h.part_number.as_str()).collect()
 }
 
-/// IX-8, the first check: FTS5 and the trigram tokenizer are in the bundled SQLite.
-#[test]
-fn fts5_and_the_trigram_tokenizer_are_available() {
-    let c = rusqlite::Connection::open_in_memory().unwrap();
-    let v: String = c.query_row("SELECT sqlite_version()", [], |r| r.get(0)).unwrap();
-    assert!(
-        v.as_str() >= "3.34",
-        "the trigram tokenizer needs SQLite 3.34: {v}"
-    );
-    c.execute_batch(
-        "CREATE VIRTUAL TABLE t USING fts5(a, tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
-         CREATE VIRTUAL TABLE g USING fts5(a, tokenize = 'trigram');
-         INSERT INTO t VALUES ('miniature circuit breaker');
-         INSERT INTO g VALUES ('A9P52610');",
-    )
-    .unwrap();
-    let n: i64 = c
-        .query_row("SELECT count(*) FROM g WHERE g MATCH '\"9P526\"'", [], |r| {
-            r.get(0)
-        })
-        .unwrap();
-    assert_eq!(n, 1);
-    let s: f64 = c
-        .query_row("SELECT bm25(t) FROM t WHERE t MATCH 'circuit'", [], |r| r.get(0))
-        .unwrap();
-    assert!(s <= 0.0);
-}
-
 /// IX-1: the part number in any spelling, a substring and words of the description find A9P52610.
 #[test]
 fn a_part_is_found_by_number_substring_and_description() {

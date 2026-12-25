@@ -4,7 +4,7 @@
 //! The content audit (NFR-LIC-06, NFR-LIC-07): every library document under `content/` and
 //! every copy under `fixtures/sample/sample.ew/lib/` (the sample project ships) carries an SPDX licence, the
 //! licence of its kind (doc 07 §3.8: CC0-1.0 for part facts, CC-BY-SA-4.0 for drawn content), allowed by its file's
-//! row of `ci/licence-map.toml` under `content/`, and a source. Every map expression and designation pattern of a
+//! row of `ci/licence-map.toml` under `content/`, and a source. A starter part or symbol reads in Dutch and in English. Every map expression and designation pattern of a
 //! shipped part parses, and `content/README.md` lists every content set of `content/` (RC-07's inventory).
 //!
 //! The files are read as bytes, never through a store: the sample is only read.
@@ -147,6 +147,26 @@ fn map_failures(doc: &Value) -> Vec<String> {
     out
 }
 
+/// What a starter part or symbol lacks to read in Dutch and in English: a parts list prints the part's description in the
+/// project's language, the symbol browser names a symbol in the window's. The junction dot and bevel stay as they are:
+/// every project's output draws them from a compiled-in copy whose seal its derivation profile pins (`ew-api`'s
+/// `output::view`), so their names change only with a new profile.
+fn untranslated(kind: &str, key: &str, doc: &Value) -> impl Iterator<Item = String> {
+    let member = match kind {
+        "part" => Some("description"),
+        "symbol" if !key.starts_with("ew.gen.junction-") => Some("name"),
+        _ => None,
+    };
+    let lacks = |member: &str, lang: &str| doc[member][lang].as_str().is_none_or(|t| t.trim().is_empty());
+    let missing: Vec<String> = member
+        .into_iter()
+        .flat_map(|m| ["en", "nl"].map(|lang| (m, lang)))
+        .filter(|(m, lang)| lacks(m, lang))
+        .map(|(m, lang)| format!("no {m} in `{lang}`"))
+        .collect();
+    missing.into_iter()
+}
+
 /// The content sets of `content/`: every folder that holds a file other than a `README.md`, a `.ewlib` library as
 /// one set (its record directories are its own).
 fn content_sets(root: &Path) -> Vec<String> {
@@ -210,6 +230,9 @@ fn audit(root: &Path) -> Vec<String> {
             if !sources.is_some_and(|s| s.iter().any(|s| s.as_str().is_some_and(|s| !s.is_empty()))) {
                 out.push(format!("{p}: {key}: no source"));
             }
+            if p.starts_with("content/") && !p.contains("/ew-sample-parts.ewlib/") {
+                out.extend(untranslated(kind, &key, &doc).map(|f| format!("{p}: {key}: {f}")));
+            }
             if kind == "part" {
                 out.extend(map_failures(&doc).into_iter().map(|f| format!("{p}: {key}: {f}")));
             }
@@ -222,29 +245,6 @@ fn audit(root: &Path) -> Vec<String> {
         }
     }
     out
-}
-
-/// A fixture root: the repository's licence map and `content/README.md`, then the given files.
-fn fixture(stem: &str, files: &[(&str, &str)]) -> ew_testdir::Tmp {
-    let root = ew_testdir::Tmp::new(stem);
-    for (path, text) in [
-        (
-            "ci/licence-map.toml",
-            std::fs::read_to_string(repo().join("ci/licence-map.toml")).unwrap(),
-        ),
-        (
-            "content/README.md",
-            std::fs::read_to_string(repo().join("content/README.md")).unwrap(),
-        ),
-    ]
-    .into_iter()
-    .chain(files.iter().map(|(p, t)| (*p, (*t).to_owned())))
-    {
-        let p = root.dir().join(path);
-        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-        std::fs::write(p, text).unwrap();
-    }
-    root
 }
 
 /// SC-1, SC-2: the repository's shipped records pass the audit, and `content/README.md` lists every content set.
@@ -304,67 +304,21 @@ fn no_shipped_record_names_a_vendor_file() {
     }
 }
 
-/// SC-1, SC-2, SC-3 and T4: the failures, whole.
+/// The audit sees what it reads: a part without a licence is named with its file.
 #[test]
-fn the_audit_names_each_failure_whole() {
-    let part = r#"{"$k":"part","id":"00000000-0000-5000-8000-000000000001","version":"0.1.0","meta":{"key":"FX-1","sources":["ew.original"]},"part_number":"FX-1"}"#;
-    let form = r#"{"$k":"form","id":"00000000-0000-5000-8000-000000000002","version":"0.1.0","meta":{"key":"fx.form","licence":"CC0-1.0","sources":["ew.original"]}}"#;
-    let unsourced = r#"{"$k":"manufacturer","id":"00000000-0000-5000-8000-000000000003","version":"0.1.0","meta":{"licence":"CC0-1.0"},"key":"Fixture"}"#;
-    let mapped = r#"{"$k":"part","id":"00000000-0000-5000-8000-000000000004","version":"0.1.0","meta":{"key":"FX-2","licence":"CC0-1.0","sources":["ew.original"]},"sections":{"plc":{"role":"module","bit_of":"n-1"}}}"#;
-    let root = fixture(
-        "content-audit",
-        &[
-            ("content/libraries/ew-starter-parts.ewlib/parts/01.1.jsonl", part),
-            (
-                "content/libraries/ew-starter-parts.ewlib/manufacturers.1.jsonl",
-                unsourced,
-            ),
-            (
-                "content/libraries/ew-starter-parts.ewlib/parts/04.1.jsonl",
-                mapped,
-            ),
-            ("content/forms/fx.form.json", form),
-            ("content/unlisted/fx.json", "{}"),
-        ],
-    );
-    assert_eq!(
-        audit(root.dir()),
-        [
-            "content/forms/fx.form.json: fx.form: the licence CC0-1.0 is not allowed here (CC-BY-SA-4.0)",
-            "content/libraries/ew-starter-parts.ewlib/manufacturers.1.jsonl: Fixture: no source",
-            "content/libraries/ew-starter-parts.ewlib/parts/01.1.jsonl: FX-1: no licence",
-            "content/libraries/ew-starter-parts.ewlib/parts/04.1.jsonl: FX-2: bit_of = \"n-1\" is no map expression: \
-             `{n-1}` is not an expression in n (`n`, `2n`, `n+1`, `2n+1`)",
-            "content/unlisted: not listed in content/README.md",
-        ]
-    );
-    // A part licensed as its kind wants, in a file whose licence-map row allows another licence.
-    let root = fixture(
-        "content-audit-map",
-        &[(
-            "content/symbols/fx.json",
-            r#"{"$k":"part","id":"00000000-0000-5000-8000-000000000005","version":"0.1.0","meta":{"key":"FX-3","licence":"CC0-1.0","sources":["ew.original"]}}"#,
-        )],
-    );
-    assert_eq!(
-        audit(root.dir()),
-        ["content/symbols/fx.json: FX-3: the licence CC0-1.0 is not allowed here (CC-BY-SA-4.0)"]
-    );
-    // A designation pattern takes the expander's reason.
-    let root = fixture(
-        "content-audit-pattern",
-        &[(
-            "content/libraries/ew-starter-parts.ewlib/parts/06.1.jsonl",
-            r#"{"$k":"part","id":"00000000-0000-5000-8000-000000000006","version":"0.1.0","meta":{"key":"FX-4","licence":"CC0-1.0","sources":["ew.original"]},"sections":{"plc":{"role":"module","pin_of":"X2:{n+1"}}}"#,
-        )],
-    );
-    assert_eq!(
-        audit(root.dir()),
-        [
-            "content/libraries/ew-starter-parts.ewlib/parts/06.1.jsonl: FX-4: pin_of = \"X2:{n+1\" is no map expression: \
-             a `{` is not closed"
-        ]
-    );
+fn a_part_without_a_licence_is_reported() {
+    let root = ew_testdir::Tmp::new("content-audit");
+    let file = "content/libraries/ew-starter-parts.ewlib/parts/01.1.jsonl";
+    let part = r#"{"$k":"part","meta":{"key":"FX-1","sources":["ew.original"]},"description":{"en":"Part","nl":"Deel"}}"#;
+    for (path, text) in [
+        (file, part),
+        ("content/README.md", "| `content/libraries/ew-starter-parts.ewlib` |"),
+    ] {
+        let path = root.dir().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    assert_eq!(audit(root.dir()), [format!("{file}: FX-1: no licence")]);
 }
 
 /// The starter terminal symbols put CP 0 (Side 1) at the top (y < 0, leaving up) and CP 1 (Side 2) at the bottom

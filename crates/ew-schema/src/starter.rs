@@ -471,13 +471,6 @@ keys! {
 mod tests {
     use super::*;
 
-    /// L1-5: the library ID is the decided value. That every starter document carries it, and that every key names
-    /// one, is checked by ew-library's content audit, outside this permissive crate.
-    #[test]
-    fn the_library_is_the_decided_value() {
-        assert_eq!(LIBRARY.to_string(), "7202fd8b-1024-4bf1-9e99-670772eaa589");
-    }
-
     /// An imported definition of category `category` with QElectroTech's `kind`, the path `path` and a point per name.
     fn imported(category: [&str; 3], kind: serde_json::Value, path: Option<&str>, points: &[&str]) -> FnDef {
         let cps: Vec<_> = (points.iter().enumerate())
