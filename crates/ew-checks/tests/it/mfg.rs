@@ -49,6 +49,27 @@ fn clamp_on(clamp: &Value, wires: u128, wire: &Value, sections: &Value) -> Model
     fx.build()
 }
 
+/// The clamp 1 of -A1, which takes one wire, and two other devices: their lines meet at one junction, whose first wire is
+/// the clamp's.
+fn met_at_a_junction() -> Model {
+    let mut fx = Fx::base();
+    fx.part(
+        PART,
+        "BOX-1",
+        &json!({"cp_pattern": [{"idx": 0, "designation": "1", "clamp_type": "screw", "max_conductors": 1}]}),
+    );
+    fx.device(BOX_DEVICE, "A", Some(1)).with_parts(BOX_DEVICE, &[PART]);
+    fx.drawn_function(BOX, BOX_DEVICE, P1, [0, 0]);
+    fx.rec_mut(&us(BOX))["kind"] = json!("black_box");
+    fx.func(0x1100, P1);
+    fx.func(0x1101, P1);
+    fx.conn(0x2001, P1, cp(0x1100), Ep::J(0x3001), &json!({}));
+    fx.conn(0x2002, P1, cp(BOX), Ep::J(0x3001), &json!({}));
+    fx.conn(0x2003, P1, cp(0x1101), Ep::J(0x3001), &json!({}));
+    fx.junction(0x3001, P1, &[0x2002, 0x2001, 0x2003]);
+    fx.build()
+}
+
 #[test]
 fn mfg008_reports_a_fine_stranded_wire_into_an_idc_clamp() {
     rule_table(
@@ -97,6 +118,13 @@ fn pot010_reports_more_conductors_than_the_clamp_takes() {
                     assert_worded(f);
                 },
             ),
+            Case::reports("two that meet at a junction", met_at_a_junction(), |c, f| {
+                assert_eq!(f.len(), 1, "case {c}: {f:#?}");
+                let fix = f[0].fix.as_ref().expect("its junction's order");
+                assert_eq!(fix.command, "junction.open");
+                assert_eq!(fix.params, json!({"junction": us(0x3001)}));
+                assert_worded(f);
+            }),
             Case::silent(
                 "one on one",
                 clamp(&json!({"clamp_type": "screw", "max_conductors": 1}), 1),
