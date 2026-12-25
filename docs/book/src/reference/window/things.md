@@ -50,7 +50,8 @@ on the page is the line across its wires, a slanted stroke on each core with the
 cable's tag with its type at the line's start.
 
 To make one: select the wires, then **Draw ▸ Connect ▸ Cable…**. Its form proposes the tag and lists the cores; its
-**Cable type** lists the cable parts that fit, and **New cable type…** makes a new one. The mark is placed at once
+**Cable type** lists the cable parts that fit first, then those that can be chosen but do not fit, then the others greyed
+with the reason, and **New cable type…** at its top makes a new one. The mark is placed at once
 ([A terminal strip and a cable](../../tutorials/terminal-strip-and-cable.md)).
 
 To change one: drag the mark along the wires, or select it and drag its tag. The cable's length, type and cores are

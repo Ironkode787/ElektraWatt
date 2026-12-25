@@ -30,9 +30,10 @@ cable in the Cables navigator. At the end you have a saved project whose checks 
    The terminal -1X1:1 carries 24VAC and -1X1:2 carries 0VAC to the lamp on the machine.
 6. Click the field wire of -1X1:1, then Shift+click the field wire of -1X1:2. Choose **Draw ▸ Connect ▸ Cable…**
    (**Cable** on the Draw tab). The form proposes the tag -1W1 and lists the two wires with the core each gets. Its
-   **Cable type** lists the cable parts that fit the wires, the closest first; here type `3G1.5` as the **Size or part
-   number** instead, a three-core cable of 1.5 mm² whose last core is green-yellow, without a part: the first wire gets the
-   core BN, the second BU. Leave **Length (m)** empty for now: Check project lists a cable without a length. Choose
+   **Cable type** lists the cable parts under headings, those that fit the wires first, the closest at the top; here type
+   `3G1.5` as the **Size or part number** instead, a three-core cable of 1.5 mm² whose last core is green-yellow, without
+   a part: the first wire gets the core BN, the second BU. Leave **Length (m)** empty for now: Check project lists a cable
+   without a length. Choose
    **Apply**.
    The toast says "Cable -1W1 made from 2 wires": the cable is made with its three cores and the
    two field wires are its cores, in one step that one Undo takes back. The cable takes its page number from its
@@ -63,7 +64,7 @@ cable in the Cables navigator. At the end you have a saved project whose checks 
   (`3G1.5`, `4X0.75`, or a cable part's number) gives the cores, and each wire's core can be changed before Apply.
   The same command on a cable's wire opens that cable, to add a wire or take one out. A cable without a drawn cable
   line takes its page number from its first core.
-- **New cable type…**, the last entry of the form's **Cable type** list, makes a cable part of your own in Parts: the maker, the type, the part number, the cores and their cross-section, with or without green-yellow, the
+- **New cable type…**, the first entry of the form's **Cable type** list, makes a cable part of your own in Parts: the maker, the type, the part number, the cores and their cross-section, with or without green-yellow, the
   cores' colours (HD 308), numbers or your own, a shield and the outer diameter. It reads the cable as it will show
   (`3G1.5 · BN BU GNYE`); **Save and add another size** keeps all but the part number and the size, and Save comes
   back to the Cable form with the new type chosen. A cable part opened in Parts shows the same group.
