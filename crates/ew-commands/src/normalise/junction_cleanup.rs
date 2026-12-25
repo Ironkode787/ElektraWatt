@@ -169,11 +169,9 @@ fn dissolve(
     tx.put(merged);
     // The kept member takes the place of the other in the order of the junction that one led to.
     if let Endpoint::Junction(far) = far_other {
-        tx.update::<Junction>(far, |f| {
-            match f.sequence.iter().position(|m| *m == gone) {
-                Some(at) => f.sequence[at] = keep,
-                None => f.sequence.push(keep),
-            }
+        tx.update::<Junction>(far, |f| match f.sequence.iter().position(|m| *m == gone) {
+            Some(at) => f.sequence[at] = keep,
+            None => f.sequence.push(keep),
         })?;
     }
     remove_connection(tx, gone, Some(keep))?;

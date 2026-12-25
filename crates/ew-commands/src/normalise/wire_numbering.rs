@@ -108,12 +108,7 @@ struct Brought {
 }
 
 /// The number each connection of the wires after the command should hold (see the module documentation).
-fn plan(
-    qb: &Q,
-    before: &Before,
-    qa: &Q,
-    after: &[PhysicalWire],
-) -> Vec<(Id<Connection>, NumberSpec)> {
+fn plan(qb: &Q, before: &Before, qa: &Q, after: &[PhysicalWire]) -> Vec<(Id<Connection>, NumberSpec)> {
     let brought = brought(qb, before, qa, after);
     let scope: BTreeSet<Id<Connection>> = after.iter().map(|w| w.id).collect();
     let mut out: Vec<(Id<Connection>, NumberSpec)> = Vec::new();

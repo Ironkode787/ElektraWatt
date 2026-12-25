@@ -22,8 +22,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_derive::{
-    CpRef, DeriveNote, PhysicalWire, PhysicalWiresOf, PotentialId, PotentialPartition, Q, WireValues, wire_changes,
-    wire_values,
+    CpRef, DeriveNote, PhysicalWire, PhysicalWiresOf, PotentialId, PotentialPartition, Q, WireValues,
+    wire_changes, wire_values,
 };
 use ew_ids::Id;
 use ew_model::{AnyRow, Model, Op};

@@ -267,9 +267,13 @@ fn a_coil_and_a_lamp_whose_points_stand_the_other_way_round_are_wired_by_name() 
         for (path, value) in [
             ("overrides.length", json!(i * 100_000_000_i64)),
             ("overrides.colour", json!([colour])),
-            ("overrides.end_a", json!({"treatment": if i % 2 == 0 { "bare" } else { "ring_lug" }})),
+            (
+                "overrides.end_a",
+                json!({"treatment": if i % 2 == 0 { "bare" } else { "ring_lug" }}),
+            ),
         ] {
-            let set = json!({"kind": "connection", "targets": [wire.to_string()], "path": path, "value": value});
+            let set =
+                json!({"kind": "connection", "targets": [wire.to_string()], "path": path, "value": value});
             common::run_cmd(&mut s, "fields.set", set);
         }
     }
