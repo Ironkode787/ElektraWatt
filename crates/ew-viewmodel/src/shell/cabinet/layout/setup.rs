@@ -1269,8 +1269,8 @@ impl Area<State> {
     /// not Properties for each): gives devices the location `location` (its `+` path or node ID; by
     /// default the cabinet's the page shows) in one step. `devices` are device IDs, or the rows of the window's table
     /// in its order (a ticked row's device); by default the devices drawn on the wiring pages without a location
-    /// (`Session::unlocated_drawn_devices`) but those behind terminals in the field. In the window without `devices`
-    /// the preview opens: the location, and those devices each with its tick, the field devices unticked, a device
+    /// (`Session::unlocated_drawn_devices`) but those outside the cabinet. In the window without `devices`
+    /// the preview opens: the location, and those devices each with its tick, those outside unticked, a device
     /// whose tag will then print that location in front saying so (`Session::would_print_location`, for the location
     /// the preview opened with). A toast says how many took the location and where they wait. A drawn tag stays as it
     /// was where the pages draw only the cabinet's devices and devices without a location (`PageDisplayStructure`).

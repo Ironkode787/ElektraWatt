@@ -117,6 +117,80 @@ fn create_enclosure_proposes_the_devices_location_and_never_a_supplys() {
     s.shutdown();
 }
 
+/// The part `part` placed free at the grid point `k` of page 101; the ID of its symbol.
+fn put(s: &mut ShellModel, part: &str, k: (i64, i64)) -> String {
+    let before: Vec<_> = common::tables(s).reps.iter().map(|r| r.id).collect();
+    done(s, "place.pick", json!({"part": part, "template": 0}));
+    let sn = &s.canvas().unwrap().page().snapper;
+    let p = sn.page_to_sheet((sn.page_of_index(k.0), sn.page_of_index(k.1)));
+    common::click(s, p, json!({"alt": true}));
+    done(s, "tool.select", json!({}));
+    let new = (common::tables(s).reps.iter())
+        .find(|r| !before.contains(&r.id))
+        .map(|r| r.id.to_string());
+    new.expect("placed")
+}
+
+/// Wires the pins `idx` of two symbols, pin to pin; in a cable where `cable`.
+fn wired(s: &mut ShellModel, a: (&str, &[u16]), b: (&str, &[u16]), cable: bool) {
+    let of = |s: &ShellModel, rep: &str, i: u16| {
+        let t = common::tables(s);
+        let cp = (t.cps.iter()).filter(|c| c.rep.to_string() == rep).nth(usize::from(i));
+        let cp = cp.unwrap_or_else(|| panic!("pin {i} of {rep}"));
+        json!({"cp": {"function": cp.function.to_string(), "idx": cp.idx}})
+    };
+    let before: Vec<_> = common::tables(s).connections.iter().map(|c| c.id).collect();
+    let page = common::page_id(s, "101");
+    for (i, k) in a.1.iter().zip(b.1) {
+        let (a, b) = (of(s, a.0, *i), of(s, b.0, *k));
+        let params = json!({"a": a, "b": b, "page": page});
+        done(s, "command.run", json!({"cmd": "connection.draw", "params": params}));
+    }
+    if cable {
+        let new: Vec<String> = (common::tables(s).connections.iter())
+            .filter(|c| !before.contains(&c.id))
+            .map(|c| c.id.to_string())
+            .collect();
+        common::select_ids(s, &new);
+        done(s, "cable.from_wires", json!({"type": "2x1.5", "cores": "BN BU"}));
+    }
+}
+
+/// The rows of the form of `action`, each with whether it starts ticked.
+fn ticks(s: &mut ShellModel, action: &str) -> Vec<(String, bool)> {
+    done(s, action, json!({}));
+    let rows = common::form(s).table.expect("the devices").rows;
+    done(s, "ui.dismiss", json!({}));
+    rows.into_iter()
+        .map(|r| (r.key, r.cells[0] == ew_viewmodel::shell::TICKED))
+        .collect()
+}
+
+/// A device that only a cable reaches from the cabinet stands outside it, as a motor does: Give location… leaves it
+/// unticked. The devices at the cable's other end, which have wires of their own, are ticked.
+#[test]
+fn a_device_at_the_far_end_of_a_cable_starts_unticked() {
+    let tmp = Tmp::new("cabinet-cable");
+    let mut s = project(&tmp);
+    let reps: Vec<String> = common::tables(&s).reps.iter().map(|r| r.id.to_string()).collect();
+    wired(&mut s, (&reps[0], &[1]), (&reps[1], &[0]), false);
+    let far = put(&mut s, "EW-GEN-SW-1", (20, 60));
+    wired(&mut s, (&reps[1], &[1, 0]), (&far, &[0, 1]), true);
+    let motor = put(&mut s, "EW-GEN-MOT-1", (60, 60));
+    wired(&mut s, (&reps[0], &[0, 1]), (&motor, &[0, 1]), true);
+    let enclosure = json!({"location": "new", "new_location": "CAB1", "part": "EW-GEN-ENC-1", "new_page": true});
+    done(&mut s, "layout.enclosure_new", enclosure);
+    let offered = |tag: &str, on: bool| (tag.to_owned(), on);
+    let want = [
+        offered("-101F1", true),
+        offered("-101M1", false),
+        offered("-101S1", true),
+        offered("-101S2", false),
+    ];
+    assert_eq!(ticks(&mut s, "layout.locate_devices"), want);
+    s.shutdown();
+}
+
 #[test]
 fn an_enclosure_made_elsewhere_is_drawn_on_the_layout_page_and_the_cabinet_is_filled() {
     let tmp = Tmp::new("cabinet-walk");

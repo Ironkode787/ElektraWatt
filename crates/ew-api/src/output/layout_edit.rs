@@ -1828,7 +1828,7 @@ impl Session {
             .collect()
     }
 
-    /// Of those, the devices drawn on a wiring page, each with whether it stands behind terminals in the field
+    /// Of those, the devices drawn on a wiring page, each with whether it stands outside the cabinet
     /// (`ew_derive::layout::unlocated_drawn`), by tag.
     pub fn unlocated_drawn_devices(&self) -> Vec<(Uuid, bool)> {
         ew_derive::layout::unlocated_drawn(&self.query())

@@ -666,9 +666,8 @@ pub fn unlocated(q: &Q) -> Vec<Id<Device>> {
 }
 
 /// The [`unlocated`] devices drawn on a wiring page (multi-line or single-line; a strip through its terminals), each
-/// with whether it stands behind terminals, in the field: a wire or core from it ends, past junctions, at a
-/// terminal's field side (its strip's `field_side`), and every one does. What a layout page's Give location offers the
-/// cabinet's location in one step, the field devices unticked.
+/// with whether it stands outside the cabinet ([`stands_outside`]). What a layout page's Give location offers the
+/// cabinet's location in one step, those outside unticked.
 pub fn unlocated_drawn(q: &Q) -> Vec<(Id<Device>, bool)> {
     unlocated(q)
         .into_iter()
@@ -677,7 +676,7 @@ pub fn unlocated_drawn(q: &Q) -> Vec<(Id<Device>, bool)> {
                 .chain(q.idx().terminals_of_strip(*d))
                 .any(|d| on_wiring_page(q, d))
         })
-        .map(|d| (d, behind_terminals(q, d)))
+        .map(|d| (d, stands_outside(q, d)))
         .collect()
 }
 
@@ -730,11 +729,42 @@ pub fn proposed_cabinet_location(
         .max_by_key(|l| count.get(l).copied().unwrap_or_default())
 }
 
-/// Whether every wire and core from `device` ends, past junctions and its own points, at a terminal's field side, and
-/// one does at least (see [`unlocated_drawn`]).
-fn behind_terminals(q: &Q, device: Id<Device>) -> bool {
+/// Whether `device`, which has no location, stands outside the cabinet as far as the drawing says: the one guess Give
+/// location and Auto-fill rail start from. It does when a function of it is field equipment by its category (the
+/// category table's `field` flag, `ew_rds::category_flags`: a sensor, a cylinder, a motor, a valve terminal), or when
+/// every wire and core from it, one at least, ends past junctions and its own points
+///
+/// - at a terminal's field side (its strip's `field_side`), or
+/// - as a cable's core at a device in the cabinet: one of a cabinet's location, or without a location with a wire of
+///   its own (a drive with its supply, whose motor hangs on the cable alone).
+fn stands_outside(q: &Q, device: Id<Device>) -> bool {
     use ew_model::EndpointKey;
     let (connections, functions, devices) = (q.connections(), q.functions(), q.devices());
+    let fndefs = q.fndefs();
+    let field = q.idx().functions_of_device(device).any(|f| {
+        (functions.get(f))
+            .and_then(|f| fndefs.get(f.def))
+            .is_some_and(|def| ew_rds::category_flags(def.item.category.0.as_str()).field)
+    });
+    if field {
+        return true;
+    }
+    let in_cabinet = |f: Id<ew_schema::Function>| {
+        let Some(d) = functions.get(f).and_then(|f| f.device) else {
+            return false;
+        };
+        match location_of(q, d) {
+            Some(l) => super::cabinet_of(q, l).is_some(),
+            None => q.idx().functions_of_device(d).any(|f| {
+                q.idx()
+                    .connected_cps_of_function(f)
+                    .into_iter()
+                    .flat_map(|(idx, _)| q.idx().connections_at_cp(f, idx).collect::<Vec<_>>())
+                    .filter_map(|c| connections.get(c))
+                    .any(|c| matches!(c.kind, ew_schema::ConnectionKind::Wire))
+            }),
+        }
+    };
     let own: std::collections::BTreeSet<Id<ew_schema::Function>> =
         q.idx().functions_of_device(device).collect();
     let mut stack: Vec<EndpointKey> = own
@@ -776,7 +806,8 @@ fn behind_terminals(q: &Q, device: Id<Device>) -> bool {
                                 .iter()
                                 .any(|c| c.idx == idx && c.side.as_ref() == Some(&side))
                         });
-                    if !field {
+                    let core = matches!(c.kind, ew_schema::ConnectionKind::Core(_));
+                    if !field && !(core && in_cabinet(f)) {
                         return false;
                     }
                     reached = true;
@@ -795,9 +826,7 @@ fn behind_terminals(q: &Q, device: Id<Device>) -> bool {
 /// 1. its primary part's mount kind: a rail profile goes on the rail, any other kind (screwed, in the door, on a
 ///    busbar) does not;
 /// 2. it has the space's location: it goes;
-/// 3. a function category of field equipment (the category table's `field` flag, `ew_rds::category_flags`: a sensor,
-///    a cylinder, a motor, a valve terminal), or
-///    it stands behind terminals in the field (every wire from it ends at a terminal's field side): it does not;
+/// 3. it stands outside the cabinet ([`stands_outside`]): it does not;
 /// 4. otherwise it goes.
 pub fn fill_candidates(q: &Q, space: Id<LayoutSpace>) -> Vec<(Id<Device>, bool)> {
     let located = q.get::<Unplaced>(space);
@@ -813,13 +842,7 @@ pub fn fill_candidates(q: &Q, space: Id<LayoutSpace>) -> Vec<(Id<Device>, bool)>
         if in_space {
             return true;
         }
-        let (fns, fndefs) = (q.functions(), q.fndefs());
-        let field = q.idx().functions_of_device(d).any(|f| {
-            fns.get(f)
-                .and_then(|f| fndefs.get(f.def))
-                .is_some_and(|def| ew_rds::category_flags(def.item.category.0.as_str()).field)
-        });
-        !field && !behind_terminals(q, d)
+        !stands_outside(q, d)
     };
     // A device that waits is offered for its primary part: a part use beside its place (a door coupling handle, an added
     // block) is not a fill's.

@@ -519,10 +519,10 @@ snap_on_rail(rail, device, cursor, mode):
   location takes the cabinet's location in the same undo step (a refused fill takes it back). The devices marked in
   Unplaced devices start ticked; without marks the **first guess** reads only what the model already holds of a
   device, first match wins: (1) its primary part's mount kind: a rail profile is ticked, any other kind (screwed, in a
-  cut-out, on a busbar) is not; (2) it has the cabinet's location: ticked; (3) a function whose FnDef category is field
-  equipment (`SensingPosition`, `SensingPressure`, `SensingTemperature`, `FluidSensor`, `CylinderFluid`,
-  `MotorRotary`, `ValveTerminal`, `ValveTerminalNode`, `ValveTerminalModule`), or it stands behind terminals in the
-  field (every wire from it ends at a terminal's field side, as Give location reads it): unticked; (4) otherwise
+  cut-out, on a busbar) is not; (2) it has the cabinet's location: ticked; (3) it stands outside the
+  cabinet, the one guess Give location shares (`stands_outside`): a sensor, a cylinder, a motor or a valve terminal by
+  its FnDef category, or every wire and core from it ends at a terminal's field side or, as a cable's core, at a
+  device in the cabinet: unticked; (4) otherwise
   ticked. No data is added to a device. A script names the devices (`devices`: IDs or tags of those offered; another
   is refused in words) or, leaving them out, takes the guess. Schematic order is (page order, row, column) of each
   device's main representation. **`Auto-fill rail` keeps `30 mm` (`30_000_000 nm`) clear at both ends of the rail**,
