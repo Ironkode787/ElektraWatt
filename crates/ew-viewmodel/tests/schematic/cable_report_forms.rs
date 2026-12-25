@@ -470,7 +470,11 @@ fn a_shielded_cable_is_marked_once_in_a_dutch_window() {
     done(&mut s, "view.language", json!({ "value": "nl" }));
     done(&mut s, "cable.new", json!({}));
     let marks = |w: &str| w.matches("shielded").count() + w.matches("afgeschermd").count();
-    let options: Vec<String> = form(&s).fields[0].options.iter().map(|(_, w)| w.clone()).collect();
+    let options: Vec<String> = form(&s).fields[0]
+        .options
+        .iter()
+        .map(|(_, w)| w.clone())
+        .collect();
     let twice: Vec<&String> = options.iter().filter(|w| marks(w) > 1).collect();
     assert!(twice.is_empty(), "{twice:?}");
     let of = |number: &str| options.iter().find(|w| w.starts_with(number)).expect("offered");
