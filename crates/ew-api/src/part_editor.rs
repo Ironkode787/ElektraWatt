@@ -143,8 +143,8 @@ pub struct PartSheet {
     /// §8.1): `top` or `bottom` as the first device of the part (by ID) is drawn, empty where no device draws it.
     /// Connections' Wired at shows it in place of an empty choice.
     pub drawn_faces: Vec<String>,
-    /// That symbol's function definition, the new part's main template entry.
-    pub(crate) fndef: Option<LibRef>,
+    /// The new part's main template entry: that symbol's function definition, drawn with that symbol.
+    pub(crate) drawn_piece: Option<ew_schema::TemplateFn>,
     /// The library and the item the part was opened from (the project's ID for a part only in this project); `None`
     /// for a new part.
     pub source: Option<(Uuid, Uuid)>,
@@ -1284,7 +1284,7 @@ impl Session {
             type_read: None,
             drawn_with: None,
             drawn_faces: drawn_faces(q, copy, p),
-            fndef: None,
+            drawn_piece: None,
             manufacturer: (p.manufacturer.clone(), Vec::new()),
             listed: self.listed_under(q, p),
             fndefs: self.part_fndefs(q, p),

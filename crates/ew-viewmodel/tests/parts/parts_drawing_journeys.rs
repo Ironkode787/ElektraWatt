@@ -1606,3 +1606,36 @@ fn make_my_own_bus_symbol_and_use_the_program_s_again() {
     done(&mut s, "parts.field", json!({"field": "bus_symbol", "value": ""}));
     assert!(!on_a_bus_page(&s).own, "the program's again");
 }
+
+/// A new coil symbol of his own that keeps the function's pin names, New part drawn with it…, saved and
+/// placed: the page draws his symbol, not the starter's of the same function.
+#[test]
+fn a_new_part_drawn_with_a_symbol_is_placed_with_that_symbol() {
+    let tmp = Tmp::new("journey-drawn-with");
+    let mut s = project(&tmp);
+    let key = own_coil(&mut s, "Coil, own");
+    let address = s.settings().symbols_recent.first().cloned().expect("saved");
+    done(&mut s, "parts.new", json!({"symbol": address}));
+    for (field, value) in [("manufacturer", "Example"), ("part_number", "RLY-OWN")] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", json!({"part": "RLY-OWN"}));
+    click(&mut s, (10, 10));
+    assert_eq!(placed(&s), [key]);
+}
+
+/// A coil symbol of his own, `name`, drawn from the page and saved: its key. It keeps the coil's pins.
+fn own_coil(s: &mut ShellModel, name: &str) -> String {
+    done(s, "parts.new_symbol", json!({}));
+    for (field, value) in [("symbol.name", name), ("symbol.what", "ew.fn.coil")] {
+        done(s, "parts.field", json!({"field": field, "value": value}));
+    }
+    draw_contact(s);
+    let key = s.symbol_editor().unwrap().draft.key.clone();
+    done(s, "parts.save", json!({}));
+    done(s, "ui.dismiss", json!({}));
+    key
+}

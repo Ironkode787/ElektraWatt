@@ -368,7 +368,8 @@ impl PartSheet {
             && self.terminal.kind != crate::part_terminal::MULTIPIN;
         if card || !self.plc.role.trim().is_empty() {
             Some(PinsFrom::Channels)
-        } else if self.fndef.is_some() || !(self.box_part || self.original.function_template.is_empty()) {
+        } else if self.drawn_piece.is_some() || !(self.box_part || self.original.function_template.is_empty())
+        {
             Some(PinsFrom::Symbol)
         } else {
             None
