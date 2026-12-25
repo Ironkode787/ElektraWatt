@@ -530,7 +530,7 @@ fn tutorial_4_reports_and_pdf_runs_as_its_page_says() {
         lines_of(&parts, &["toast"]),
         [
             "toast \"The tutorial's practice project is under Tutorials in your projects folder.\" show_folder",
-            "toast \"Added the report block Parts list from folio 916.\" undo",
+            "toast \"Added the report block Parts list from page 916.\" undo",
         ]
     );
     // The preview stands on the second of the project's pages.
@@ -789,7 +789,7 @@ fn tutorial_a_plc_with_its_modules_runs_as_its_page_says() {
     assert!(
         overview
             .lines()
-            .any(|l| l == "toast \"Added the report block PLC overview from folio 2.\" undo"),
+            .any(|l| l == "toast \"Added the report block PLC overview from page 2.\" undo"),
         "{overview}"
     );
     // Step 14: the export.

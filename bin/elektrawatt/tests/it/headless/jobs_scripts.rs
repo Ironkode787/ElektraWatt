@@ -147,18 +147,18 @@ pub(crate) fn jb4_the_export_script_is_byte_identical_twice_writes_the_cli_pdf_a
             d.contains(&format!("  job 2 pdf \"out.pdf\" done pages {pages} kib ")),
             "{d}"
         );
-        // P-2: the second export of the same file says that it replaced the first.
-        assert!(d.contains("It replaced what stood there under that name."), "{d}");
+        // P-2: the second export of the same file says first that it replaced the earlier one.
         assert!(
             d.contains(&format!(
-                "notification 2 \"Exported out.pdf: 11 drawing pages, 3 section divider pages and {} report \
-                 pages, ",
+                "notification 2 \"Earlier file of this name replaced. Exported out.pdf: 11 drawing pages, 3 section \
+                 divider pages and {} report pages, ",
                 pages - 14
             )),
             "{d}"
         );
         // The second export's toast replaced the first (one key).
-        assert_eq!(d.matches("\ntoast \"Exported out.pdf").count(), 1, "{d}");
+        let toasts = (d.lines()).filter(|l| l.starts_with("toast ") && l.contains("Exported out.pdf"));
+        assert_eq!(toasts.count(), 1, "{d}");
         // No path, no time.
         let all = String::from_utf8_lossy(&out.stdout);
         // As the JSON line spells it, too (its backslashes escaped): the toast's folder is written relative to the run.
