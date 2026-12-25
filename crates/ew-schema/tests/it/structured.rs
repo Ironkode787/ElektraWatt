@@ -374,221 +374,135 @@ fn library_documents_report_duplicates_too() {
 // ---------------------------------------------------------------------------------------------------------
 // Rule 4: unsorted and repeated sets and keyed lists
 
+/// Every set and keyed list of a file is refused out of order and with a key twice, at the place of the entry that is
+/// wrong. A row: the member, the reader's error for a list, the list out of order, the list with a key twice, the key.
 #[test]
-fn structure_node_aliases() {
-    let node = |aliases: &str| {
-        fill(&format!(
-            r#"{{"$k":"structure_node","id":"@LOC_JE2416","aspect":"location","code":"J-E-2416","aliases":{aliases}}}"#
-        ))
+fn every_sorted_list_refuses_disorder_and_a_key_twice_at_its_place() {
+    let node = |l: &str| {
+        record_err(&fill(&format!(
+            r#"{{"$k":"structure_node","id":"@LOC_JE2416","aspect":"location","code":"J-E-2416","aliases":{l}}}"#
+        )))
     };
-    expect_unsorted(record_err(&node(r#"["JE2416","J-E-2416"]"#)), "/aliases/1");
-    expect_duplicate_key(
-        record_err(&node(r#"["JE2416","JE2416"]"#)),
-        "/aliases/1",
-        r#""JE2416""#,
-    );
-}
-
-#[test]
-fn project_translations() {
-    let project = |t: &str| {
-        sub(
+    let translations = |l: &str| {
+        record_err(&sub(
             &golden(r#""$k":"project""#),
             r#""languages":{"source":"en-GB"}"#,
-            &format!(r#""languages":{{"source":"en-GB","translations":{t}}}"#),
-        )
-    };
-    expect_unsorted(
-        record_err(&project(r#"["nl-NL","de-DE"]"#)),
-        "/languages/translations/1",
-    );
-    expect_duplicate_key(
-        record_err(&project(r#"["nl-NL","nl-NL"]"#)),
-        "/languages/translations/1",
-        r#""nl-NL""#,
-    );
-}
-
-#[test]
-fn symbol_keywords() {
-    let symbol = |k: &str| {
-        sub(
-            &golden_lib(r#""$k":"symbol""#),
-            r#""anchor":{"slot":"tag"}"#,
-            &format!(r#""keywords":{k},"anchor":{{"slot":"tag"}}"#),
-        )
-    };
-    expect_unsorted(lib_err(&symbol(r#"["b","a"]"#)), "/keywords/1");
-    expect_duplicate_key(lib_err(&symbol(r#"["a","a"]"#)), "/keywords/1", r#""a""#);
-}
-
-#[test]
-fn function_cp_overrides() {
-    let function = |o: &str| {
-        fill(&format!(
-            r#"{{"$k":"function","id":"@FN_F2_102","device":"@DEV_G1","def":"@FNDEF_MCB","role":"aux","cp_overrides":{o}}}"#
+            &format!(r#""languages":{{"source":"en-GB","translations":{l}}}"#),
         ))
     };
-    expect_unsorted(
-        record_err(&function(r#"[{"idx":3,"alias":"B"},{"idx":0,"alias":"A"}]"#)),
-        "/cp_overrides/1",
-    );
-    expect_duplicate_key(
-        record_err(&function(r#"[{"idx":3,"alias":"A"},{"idx":3,"alias":"B"}]"#)),
-        "/cp_overrides/1",
-        "3",
-    );
-}
-
-#[test]
-fn device_tech_data() {
-    expect_unsorted(
-        record_err(&device_tech(
-            r#"[{"key":"i_rated","value":"C"},{"key":"curve","value":"C"}]"#,
-        )),
-        "/tech_data/1",
-    );
-    expect_duplicate_key(
-        record_err(&device_tech(
-            r#"[{"key":"curve","value":"C"},{"key":"curve","value":"D"}]"#,
-        )),
-        "/tech_data/1",
-        "curve",
-    );
-}
-
-#[test]
-fn part_tech_data_cp_pattern_and_free_props() {
+    let keywords = |l: &str| {
+        lib_err(&sub(
+            &golden_lib(r#""$k":"symbol""#),
+            r#""anchor":{"slot":"tag"}"#,
+            &format!(r#""keywords":{l},"anchor":{{"slot":"tag"}}"#),
+        ))
+    };
+    let cp_overrides = |l: &str| {
+        record_err(&fill(&format!(
+            r#"{{"$k":"function","id":"@FN_F2_102","device":"@DEV_G1","def":"@FNDEF_MCB","role":"aux","cp_overrides":{l}}}"#
+        )))
+    };
+    let device_tech = |l: &str| record_err(&device_tech(l));
     let nebu = golden_lib(r#""id":"@PART_NEBU""#);
-    let tech = r#"[{"key":"length","value":{"value":"2","unit":"m"}}]"#;
-    let props = r#"[{"key":"connector","value":"7/8 inch"}]"#;
-    let with_tech = |t: &str| sub(&nebu, tech, t);
-    let with_pattern = |p: &str| {
-        sub(
+    let part_tech = |l: &str| {
+        lib_err(&sub(&nebu, r#"[{"key":"length","value":{"value":"2","unit":"m"}}]"#, l))
+    };
+    let cp_pattern = |l: &str| {
+        lib_err(&sub(
             &nebu,
             r#""unit":"m","function_template""#,
-            &format!(r#""cp_pattern":{p},"unit":"m","function_template""#),
-        )
+            &format!(r#""cp_pattern":{l},"unit":"m","function_template""#),
+        ))
     };
-    let with_props = |p: &str| sub(&nebu, props, p);
-    expect_unsorted(
-        lib_err(&with_tech(r#"[{"key":"b","value":"C"},{"key":"a","value":"C"}]"#)),
-        "/tech_data/1",
-    );
-    expect_duplicate_key(
-        lib_err(&with_tech(r#"[{"key":"a","value":"C"},{"key":"a","value":"D"}]"#)),
-        "/tech_data/1",
-        "a",
-    );
-    expect_unsorted(
-        lib_err(&with_pattern(
-            r#"[{"idx":1,"designation":"2"},{"idx":0,"designation":"1"}]"#,
-        )),
-        "/cp_pattern/1",
-    );
-    expect_duplicate_key(
-        lib_err(&with_pattern(
-            r#"[{"idx":1,"designation":"2"},{"idx":1,"designation":"1"}]"#,
-        )),
-        "/cp_pattern/1",
-        "1",
-    );
-    expect_unsorted(
-        lib_err(&with_props(
-            r#"[{"key":"b","value":"x"},{"key":"a","value":"x"}]"#,
-        )),
-        "/free_props/1",
-    );
-    expect_duplicate_key(
-        lib_err(&with_props(
-            r#"[{"key":"a","value":"x"},{"key":"a","value":"y"}]"#,
-        )),
-        "/free_props/1",
-        "a",
-    );
-}
+    let free_props =
+        |l: &str| lib_err(&sub(&nebu, r#"[{"key":"connector","value":"7/8 inch"}]"#, l));
+    let symbol_cps = |l: &str| {
+        lib_err(&sub(
+            &golden_lib(r#""$k":"symbol""#),
+            r#"[{"idx":0,"fn_cp":0,"pos":[0,0],"dir":"up"},{"idx":1,"fn_cp":1,"pos":[0,8000000],"dir":"down"}]"#,
+            l,
+        ))
+    };
+    let fndef_cps = |l: &str| {
+        lib_err(&sub(
+            &golden_lib(r#""$k":"fndef""#),
+            r#"{"idx":0,"designation":"1"},{"idx":1,"designation":"2"}"#,
+            l.trim_matches(['[', ']']),
+        ))
+    };
+    let pin_map = |l: &str| record_err(&rep(l, &format!("[{TS_1},{TS_2}]")));
+    let text_slots = |l: &str| record_err(&rep(&format!("[{PIN_1},{PIN_2}]"), l));
+    let manual = |member: &'static str| move |l: &str| record_err(&report_block(&format!(r#"{{"{member}":{l}}}"#)));
+    let (include, exclude) = (manual("include"), manual("exclude"));
+    let g1 = fill("@DEV_G1");
+    let g1 = format!("\"{g1}\"");
 
-#[test]
-fn symbol_cps_and_fndef_cps() {
-    let symbol = golden_lib(r#""$k":"symbol""#);
-    let sym_cps = r#""cps":[{"idx":0,"fn_cp":0,"pos":[0,0],"dir":"up"},{"idx":1,"fn_cp":1,"pos":[0,8000000],"dir":"down"}]"#;
-    expect_unsorted(
-        lib_err(&sub(
-            &symbol,
-            sym_cps,
-            r#""cps":[{"idx":1,"fn_cp":1,"pos":[0,8000000],"dir":"down"},{"idx":0,"fn_cp":0,"pos":[0,0],"dir":"up"}]"#,
-        )),
-        "/cps/1",
-    );
-    expect_duplicate_key(
-        lib_err(&sub(
-            &symbol,
-            sym_cps,
-            r#""cps":[{"idx":0,"fn_cp":0,"pos":[0,0],"dir":"up"},{"idx":0,"fn_cp":1,"pos":[0,8000000],"dir":"down"}]"#,
-        )),
-        "/cps/1",
-        "0",
-    );
-    let fndef = golden_lib(r#""$k":"fndef""#);
-    let pair = r#"{"idx":0,"designation":"1"},{"idx":1,"designation":"2"}"#;
-    expect_unsorted(
-        lib_err(&sub(
-            &fndef,
-            pair,
+    type Reader<'a> = &'a dyn Fn(&str) -> SchemaError;
+    let rows: [(&str, Reader<'_>, &str, &str, &str); 14] = [
+        ("/aliases", &node, r#""JE2416","J-E-2416""#, r#""JE2416","JE2416""#, r#""JE2416""#),
+        ("/languages/translations", &translations, r#""nl-NL","de-DE""#, r#""nl-NL","nl-NL""#, r#""nl-NL""#),
+        ("/keywords", &keywords, r#""b","a""#, r#""a","a""#, r#""a""#),
+        (
+            "/cp_overrides",
+            &cp_overrides,
+            r#"{"idx":3,"alias":"B"},{"idx":0,"alias":"A"}"#,
+            r#"{"idx":3,"alias":"A"},{"idx":3,"alias":"B"}"#,
+            "3",
+        ),
+        (
+            "/tech_data",
+            &device_tech,
+            r#"{"key":"i_rated","value":"C"},{"key":"curve","value":"C"}"#,
+            r#"{"key":"curve","value":"C"},{"key":"curve","value":"D"}"#,
+            "curve",
+        ),
+        (
+            "/tech_data",
+            &part_tech,
+            r#"{"key":"b","value":"C"},{"key":"a","value":"C"}"#,
+            r#"{"key":"a","value":"C"},{"key":"a","value":"D"}"#,
+            "a",
+        ),
+        (
+            "/cp_pattern",
+            &cp_pattern,
             r#"{"idx":1,"designation":"2"},{"idx":0,"designation":"1"}"#,
-        )),
-        "/cps/1",
-    );
-    expect_duplicate_key(
-        lib_err(&sub(
-            &fndef,
-            pair,
+            r#"{"idx":1,"designation":"2"},{"idx":1,"designation":"1"}"#,
+            "1",
+        ),
+        (
+            "/free_props",
+            &free_props,
+            r#"{"key":"b","value":"x"},{"key":"a","value":"x"}"#,
+            r#"{"key":"a","value":"x"},{"key":"a","value":"y"}"#,
+            "a",
+        ),
+        (
+            "/cps",
+            &symbol_cps,
+            r#"{"idx":1,"fn_cp":1,"pos":[0,8000000],"dir":"down"},{"idx":0,"fn_cp":0,"pos":[0,0],"dir":"up"}"#,
+            r#"{"idx":0,"fn_cp":0,"pos":[0,0],"dir":"up"},{"idx":0,"fn_cp":1,"pos":[0,8000000],"dir":"down"}"#,
+            "0",
+        ),
+        (
+            "/cps",
+            &fndef_cps,
+            r#"{"idx":1,"designation":"2"},{"idx":0,"designation":"1"}"#,
             r#"{"idx":0,"designation":"1"},{"idx":0,"designation":"2"}"#,
-        )),
-        "/cps/1",
-        "0",
-    );
-}
-
-#[test]
-fn representation_pin_map_and_text_slots() {
-    let pins = format!("[{PIN_1},{PIN_2}]");
-    let slots = format!("[{TS_1},{TS_2}]");
-    expect_unsorted(
-        record_err(&rep(&format!("[{PIN_2},{PIN_1}]"), &slots)),
-        "/pin_map/1",
-    );
-    expect_duplicate_key(
-        record_err(&rep(&format!("[{PIN_1},{PIN_1}]"), &slots)),
-        "/pin_map/1",
-        "0",
-    );
-    expect_unsorted(
-        record_err(&rep(&pins, &format!("[{TS_2},{TS_1}]"))),
-        "/text_slots/1",
-    );
-    expect_duplicate_key(
-        record_err(&rep(&pins, &format!("[{TS_1},{TS_1}]"))),
-        "/text_slots/1",
-        "0",
-    );
-}
-
-#[test]
-fn report_block_manual_selection() {
-    let g1 = format!("\"{}\"", fill("@DEV_G1"));
-    for member in ["include", "exclude"] {
-        // `report_block` fills the tokens
-        let manual = |ids: &str| report_block(&format!(r#"{{"{member}":{ids}}}"#));
-        expect_unsorted(
-            record_err(&manual(r#"["@DEV_G1","@DEV_X1031"]"#)),
-            &format!("/manual/{member}/1"),
-        );
-        expect_duplicate_key(
-            record_err(&manual(&format!("[{g1},{g1}]"))),
-            &format!("/manual/{member}/1"),
-            &g1,
-        );
+            "0",
+        ),
+        ("/pin_map", &pin_map, &format!("{PIN_2},{PIN_1}"), &format!("{PIN_1},{PIN_1}"), "0"),
+        ("/text_slots", &text_slots, &format!("{TS_2},{TS_1}"), &format!("{TS_1},{TS_1}"), "0"),
+        ("/manual/include", &include, r#""@DEV_G1","@DEV_X1031""#, &format!("{g1},{g1}"), &g1),
+        ("/manual/exclude", &exclude, r#""@DEV_G1","@DEV_X1031""#, &format!("{g1},{g1}"), &g1),
+    ];
+    for (member, read, out_of_order, twice, key) in rows {
+        let path = format!("{member}/1");
+        let refused = read(&format!("[{out_of_order}]"));
+        assert_eq!(refused, SchemaError::UnsortedList { path: path.clone() }, "{member} out of order");
+        let refused = read(&format!("[{twice}]"));
+        let key = key.to_owned();
+        assert_eq!(refused, SchemaError::DuplicateKey { path, key }, "{member} with a key twice");
     }
 }
 
