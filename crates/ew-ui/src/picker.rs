@@ -775,7 +775,7 @@ fn detail(ui: &mut Ui, t: &Tokens, picker: &Picker, events: &mut Vec<Event>) {
     picture(ui, t, rect, picker.preview.as_deref());
     ui.spacing_mut().item_spacing.y = t.space_2;
     // The primary button stands right under the picture, in one place for every row (a rack run clicked the
-    // remembered spot of Place and hit the Edit part… a part in the project shows above it).
+    // remembered spot of Place and hit a button that one row showed above it).
     ui.add_space(t.space_2);
     let reason = picker.disabled_words(row);
     // A symbol on another connection grid: Place puts it here on the page's grid, and says so below.
@@ -844,7 +844,7 @@ fn detail(ui: &mut Ui, t: &Tokens, picker: &Picker, events: &mut Vec<Event>) {
         );
     }
     if let Some(view) = &picker.card {
-        crate::part_card::body(ui, t, view, false, events);
+        crate::part_card::body(ui, t, view, false);
     }
     // A part's variants (the one its placements take chosen here) and what it brings with it (doc 07 §5).
     if let Some(part) = picker.current_part().and_then(|p| picker.catalogue.parts.get(p)) {

@@ -268,7 +268,7 @@ fn the_device_browsers_rows_stay_in_place_once_a_part_is_used() {
 
 /// A rack run: once a part was in the project the browser showed Edit part… above Place and pushed Place down,
 /// so a click on Place's remembered spot hit Edit part…. Place stands in one place for every part: a part of the
-/// project with its Edit part…, one from the library without, and one with a longer card.
+/// project, one from the library, and one with a longer card; and one button opens the part, Open in Parts.
 #[test]
 fn place_stands_in_one_place_for_every_part() {
     let tmp = Tmp::new();
@@ -296,7 +296,6 @@ fn place_stands_in_one_place_for_every_part() {
     d.input(&click(starting_with(&d, cylinder)));
     d.settle();
     let from_library = place(&d).expect("Place");
-    assert!(d.find("Edit part…").is_none(), "a library part: no Edit part…");
     d.input(&click(from_library));
     d.settle();
     d.input(&Input::Hover { at: (900, 500) });
@@ -318,7 +317,10 @@ fn place_stands_in_one_place_for_every_part() {
     open(&mut d);
     d.input(&click(starting_with(&d, cylinder)));
     d.settle();
-    assert!(d.find("Edit part…").is_some(), "a part of the project");
+    assert!(
+        d.find("Edit part…").is_none() && d.find("Open in Parts").is_some(),
+        "a part of the project"
+    );
     assert_eq!(place(&d), Some(from_library));
     d.input(&click(starting_with(&d, "Rodless cylinder")));
     d.settle();

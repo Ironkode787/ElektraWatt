@@ -389,7 +389,8 @@ impl PropertiesPane {
                                             .stroke(crate::theme::stroke(t.border_width, t.border_subtle))
                                             .corner_radius(crate::theme::radius(t.radius_md))
                                             .show(ui, |ui| {
-                                                crate::part_card::body(ui, &t, view, true, events);
+                                                crate::part_card::body(ui, &t, view, true);
+                                                crate::part_card::edit_button(ui, view, events);
                                             });
                                     }
                                 }
