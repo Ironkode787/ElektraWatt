@@ -29,7 +29,8 @@ use crate::Session;
 pub struct DrillingSurface {
     /// The surface.
     pub surface: Uuid,
-    /// Its words ("Door"), in the window's language by the caller.
+    /// Its words ("Door", "-UC2 door" where the project has more than one enclosure), in the window's language by the
+    /// caller.
     pub words: crate::Text,
     /// The folio of its page; `None` without one.
     pub folio: Option<String>,
@@ -231,7 +232,7 @@ impl Session {
                     at.unwrap_or(usize::MAX),
                     DrillingSurface {
                         surface: id.as_uuid(),
-                        words: ew_derive::text::surface_word(&face.kind, face.door, face.doors),
+                        words: ew_derive::text::surface_heading(&q, id),
                         folio: at.map(|i| order[i].1.clone()),
                         holes,
                         sheets,

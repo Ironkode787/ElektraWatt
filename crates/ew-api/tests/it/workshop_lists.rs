@@ -646,6 +646,12 @@ fn the_shop_lists_name_the_enclosure_of_a_place_where_the_project_has_two() {
     assert_eq!(of(&two, "Rail 1 · -UC1 mounting plate, page 902"), 2, "{two:#?}");
     assert_eq!(of(&two, "Rail 1 · -UC2 mounting plate, page 920"), 2, "{two:#?}");
     assert_eq!(of(&two, "heading,\"-UC1 door, page "), 1, "{two:#?}");
+    // Drilling… offers its surfaces by the same words.
+    let offered: Vec<String> = (s.drilling_surfaces(ew_derive::layout::Paper::A4).iter())
+        .map(|o| ew_api::catalogue().text_for(&o.words, None))
+        .collect();
+    assert_eq!(of(&offered, "-UC1 door"), 1, "{offered:?}");
+    assert!(offered.iter().all(|o| o.starts_with("-UC")), "{offered:?}");
     let device = {
         let q = s.query();
         let enclosure = q
