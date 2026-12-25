@@ -188,6 +188,25 @@ fn a_blue_terminal_is_blue_on_a_new_strip_and_through_the_strip_chooser() {
     s.shutdown();
 }
 
+/// A project whose pages print Dutch names the variant in Dutch at the pointer, as its Properties and lists do.
+#[test]
+fn a_dutch_project_names_the_variant_chosen_in_dutch() {
+    let tmp = Tmp::new("variant-dutch");
+    let mut s = window(&tmp, "multi_line");
+    let params = json!({"member": "languages", "value": {"source": "nl-NL"}});
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "project.settings.set", "params": params}),
+    );
+    choose(&mut s, TERMINAL, "BU");
+    let at_pointer = label(&mut s, (20, 20));
+    assert!(at_pointer.ends_with(" \u{b7} Blauw"), "{at_pointer}");
+    click(&mut s, (20, 20));
+    done(&mut s, "tool.select", json!({}));
+    s.shutdown();
+}
+
 /// A part without a function template, placed by a terminal's symbol, is still the part placed after the strip chooser.
 #[test]
 fn a_part_placed_by_a_terminal_symbol_is_kept_through_the_strip_chooser() {

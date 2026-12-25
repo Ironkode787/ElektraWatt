@@ -786,6 +786,8 @@ fn catalogue_part(
         })
         .collect();
     let terminal_valve = ew_derive::part_fits_terminal(part, defs.iter().map(|d| &d.item));
+    // In the project's language, else English, else the first, as the lists print a text.
+    let language = q.project().languages.as_ref().map(|l| &l.source);
     Some(CataloguePart {
         copy,
         library,
@@ -796,12 +798,7 @@ fn catalogue_part(
             .as_ref()
             .map(|o| o.as_str().to_owned())
             .unwrap_or_default(),
-        // In the project's language, else English, else the first, as the lists print a text.
-        description: ew_derive::text_in(
-            &part.description,
-            q.project().languages.as_ref().map(|l| &l.source),
-        )
-        .to_owned(),
+        description: ew_derive::text_in(&part.description, language).to_owned(),
         manufacturer: String::new(),
         rating: rating_text(part),
         functions,
@@ -849,7 +846,10 @@ fn catalogue_part(
             .map(|v| {
                 (
                     v.key.as_str().to_owned(),
-                    v.name.neutral_or_first().unwrap_or(v.key.as_str()).to_owned(),
+                    match ew_derive::text_in(&v.name, language) {
+                        "" => v.key.as_str().to_owned(),
+                        name => name.to_owned(),
+                    },
                     part.with_variant(Some(v.key.as_str()))
                         .part_number
                         .as_str()
