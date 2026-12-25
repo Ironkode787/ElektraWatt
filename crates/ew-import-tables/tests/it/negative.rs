@@ -76,12 +76,16 @@ fn a_file_that_is_no_good_table_is_reported() {
             ),
             (
                 "an unknown table and a file that is no table",
-                &[("mystery.csv", "key\nx\n"), ("notes.txt", "hello")],
+                &[
+                    ("mystery.csv", "key\nx\n"),
+                    ("notes.txt", "hello"),
+                    ("connections.csv", "key,a,b\nW1,-1F1:1,-2F1:1\n"),
+                ],
                 &[
                     "warning 004 mystery tables-table-unknown",
                     "info 004 notes.txt tables-file-not-csv",
                 ],
-                &[],
+                &["connections|W1"],
             ),
         ],
     );

@@ -7,6 +7,7 @@
 
 #![allow(dead_code)]
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -132,7 +133,19 @@ pub fn run(files: &[(&str, &str)]) -> ImportBatch {
 pub fn run_in(ctx: &ImportContext, files: &[(&str, &str)]) -> ImportBatch {
     let base = BASE.iter().filter(|(b, _)| files.iter().all(|(n, _)| n != b));
     let all: Vec<_> = base.chain(files).copied().collect();
-    (TablesImporter::new(library()).import(&inputs(&all), ctx)).expect("the import succeeds")
+    let batch = (TablesImporter::new(library()).import(&inputs(&all), ctx)).expect("the import succeeds");
+    let mut ids = BTreeSet::new();
+    let parts = (batch.lib.iter()).filter_map(|d| match d {
+        LibDocument::Part(p) => Some(p.item_id.as_uuid()),
+        _ => None,
+    });
+    for id in batch.records.iter().filter_map(Record::id).chain(parts) {
+        assert!(
+            ids.insert(id),
+            "two records of one ID {id}, a repeated row among them"
+        );
+    }
+    batch
 }
 
 /// The whole report, one line per finding: `<code> <table>|<row> <text key and arguments>`; the severity stands in
