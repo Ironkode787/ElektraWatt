@@ -1070,12 +1070,21 @@ msgstr ""
 "op een ervan, zoals 903, om hem te bekijken."
 
 #: src/tutorials/reports-and-pdf.md:24
+#, fuzzy
+#| msgid ""
+#| "Choose **Output ▸ Report block…** (on the Page or the Output tab: "
+#| "**Report**). In the form, choose the report **Parts list**, type the first "
+#| "folio `916`, the first free one after the order list, type the title `Parts "
+#| "list`, and choose **Create**. The toast says \"Added the report block Parts "
+#| "list from folio 916\". The Pages navigator lists the new pages 916 to 916.2: "
+#| "the parts list device by device, where the Parts Summary on 901 sums the "
+#| "parts up."
 msgid ""
 "Choose **Output ▸ Report block…** (on the Page or the Output tab: "
 "**Report**). In the form, choose the report **Parts list**, type the first "
-"folio `916`, the first free one after the order list, type the title `Parts "
+"page `916`, the first free one after the order list, type the title `Parts "
 "list`, and choose **Create**. The toast says \"Added the report block Parts "
-"list from folio 916\". The Pages navigator lists the new pages 916 to 916.2: "
+"list from page 916\". The Pages navigator lists the new pages 916 to 916.2: "
 "the parts list device by device, where the Parts Summary on 901 sums the "
 "parts up."
 msgstr ""
@@ -1088,9 +1097,14 @@ msgstr ""
 "901 de artikelen optelt."
 
 #: src/tutorials/reports-and-pdf.md:29
+#, fuzzy
+#| msgid ""
+#| "Choose **Output ▸ Report block…** again, choose **Terminal overview**, the "
+#| "first folio `917` and the title `Terminal overview`, and choose **Create**. "
+#| "The page 917 lists every terminal strip of the project on one page."
 msgid ""
 "Choose **Output ▸ Report block…** again, choose **Terminal overview**, the "
-"first folio `917` and the title `Terminal overview`, and choose **Create**. "
+"first page `917` and the title `Terminal overview`, and choose **Create**. "
 "The page 917 lists every terminal strip of the project on one page."
 msgstr ""
 "Kies opnieuw **Uitvoer ▸ Rapportblok…**, kies **Klemmenoverzicht**, het "
@@ -1128,11 +1142,23 @@ msgstr ""
 "**Annuleren** om het venster te sluiten zonder af te drukken."
 
 #: src/tutorials/reports-and-pdf.md:45
+#, fuzzy
+#| msgid ""
+#| "A report block generates report pages from the project: a parts list, "
+#| "terminal diagrams, a cable list and more. **Output ▸ Report block…** (the "
+#| "Output tab's **Report**) adds one, from the first folio you give: every "
+#| "list, a tube list or a PLC card list too, is made this way, and **Page ▸ New "
+#| "page…** offers the same lists among its page types. Without a title of your "
+#| "own, its pages take the report's name (\"916 Tube list\"). A block with "
+#| "nothing to list yet shows its page in **Pages**, marked _not printed_, with "
+#| "a sentence that says what fills it, such as a valve terminal for the "
+#| "valve-terminal configuration; it prints once it has rows. To remove a block, "
+#| "right-click one of its pages in **Pages** and choose **Delete report block**."
 msgid ""
 "A report block generates report pages from the project: a parts list, "
 "terminal diagrams, a cable list and more. **Output ▸ Report block…** (the "
-"Output tab's **Report**) adds one, from the first folio you give: every "
-"list, a tube list or a PLC card list too, is made this way, and **Page ▸ New "
+"Output tab's **Report**) adds one, from the first page you give: every list, "
+"a tube list or a PLC card list too, is made this way, and **Page ▸ New "
 "page…** offers the same lists among its page types. Without a title of your "
 "own, its pages take the report's name (\"916 Tube list\"). A block with "
 "nothing to list yet shows its page in **Pages**, marked _not printed_, with "
@@ -1942,11 +1968,19 @@ msgstr ""
 "gebruikt."
 
 #: src/tutorials/plc-station.md:65
+#, fuzzy
+#| msgid ""
+#| "Choose **Output ▸ Report block…** (**Report** on the Page or the Output "
+#| "tab). Choose the report **PLC overview**, the first folio `2` and the title "
+#| "`PLC overview`, and choose **Create**. The toast says \"Added the report "
+#| "block PLC overview from folio 2\". Click page 2 in the Pages navigator: it "
+#| "lists every channel with its module, part, address and symbol, `Door_closed` "
+#| "at I0.0 and `Lamp_door` at Q0.0. EW keeps it up to date; you never draw it."
 msgid ""
 "Choose **Output ▸ Report block…** (**Report** on the Page or the Output "
-"tab). Choose the report **PLC overview**, the first folio `2` and the title "
+"tab). Choose the report **PLC overview**, the first page `2` and the title "
 "`PLC overview`, and choose **Create**. The toast says \"Added the report "
-"block PLC overview from folio 2\". Click page 2 in the Pages navigator: it "
+"block PLC overview from page 2\". Click page 2 in the Pages navigator: it "
 "lists every channel with its module, part, address and symbol, `Door_closed` "
 "at I0.0 and `Lamp_door` at Q0.0. EW keeps it up to date; you never draw it."
 msgstr ""
@@ -3376,7 +3410,7 @@ msgstr ""
 msgid ""
 "A section moves the same way: drag its header onto another header, or use "
 "Move up and Move down in its header's menu. A section takes the place it "
-"comes to, its number and folio range, and its pages keep their distance from "
+"comes to, its number and page range, and its pages keep their distance from "
 "the range's first folio: page 305 of 300–399 becomes 105 when the section "
 "takes 100–199. Every move first shows what changes, the sections' new places "
 "and the pages' new folios, and runs when you apply it; Undo takes it back in "
@@ -4715,10 +4749,10 @@ msgid ""
 "row,No.,From,CP at From,To,CP at To,Potential,Colour,mm²,Source,Via,Wire "
 "part,Pages,Length mm,Length from,From end,To end,From part,To part,From "
 "strip length mm,To strip length mm,From marker,To marker\n"
-"data,101.1,-X1011:L1,a,-101Q1,1,L1,BK,2.5,potential/rule,,EW-GEN-WIRE-2.5-BK,101,180,routed,\"ferrule "
+"data,101.1,+CAB-X1011:L1,a,+CAB-101Q1,1,L1,BK,2.5,potential/rule,,EW-GEN-WIRE-2.5-BK,101,180,routed,\"ferrule "
 "2.5, blue collar\",\"ferrule 2.5, blue "
 "collar\",EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:1,-X1011:L1\n"
-"data,101.2,-X1011:L2,a,-101Q1,3,L2,BK,2.5,potential/rule,,EW-GEN-WIRE-2.5-BK,101,190,routed,\"ferrule "
+"data,101.2,+CAB-X1011:L2,a,+CAB-101Q1,3,L2,BK,2.5,potential/rule,,EW-GEN-WIRE-2.5-BK,101,190,routed,\"ferrule "
 "2.5, blue collar\",\"ferrule 2.5, blue "
 "collar\",EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:3,-X1011:L2\n"
 "```"
@@ -6853,7 +6887,7 @@ msgstr ""
 "de ingang van de stekker van een sensor, en Andere ader nemen de ader die "
 "een draad verlaat en de ader waar hij naartoe gaat."
 
-#: src/how-to/workshop-lists.md:78
+#: src/how-to/workshop-lists.md:79
 msgid ""
 "The cabinet itself has its rows too. Make holes gives each new hole with its "
 "size and its place on the plate, the door or the side; Close hole names a "
@@ -6898,7 +6932,7 @@ msgstr ""
 "na. Een gat dat alleen een ander nummer kreeg, is geen werk en heeft geen "
 "rij."
 
-#: src/how-to/workshop-lists.md:91
+#: src/how-to/workshop-lists.md:92
 msgid ""
 "Work the list from top to bottom. Where something still stands on the spot, "
 "**Because** says what to take off first, such as \"-104E2 is still there: "
@@ -6908,7 +6942,7 @@ msgstr ""
 "zegt **Reden** wat er eerst weg moet, zoals \"-104E2 zit daar nog: haal dat "
 "eerst weg\"."
 
-#: src/how-to/workshop-lists.md:94
+#: src/how-to/workshop-lists.md:95
 msgid ""
 "The line under the rows, which the exports have too, says what the list does "
 "not compare: \"Not on this list, so see the drawings: …\". That includes a "
@@ -6924,7 +6958,7 @@ msgstr ""
 "welke kabelgoot hij ligt. De regel noemt ook een kast of een deur waarvan de "
 "vrijgave geen layout heeft: kijk daarvoor zelf op de pagina."
 
-#: src/how-to/workshop-lists.md:98
+#: src/how-to/workshop-lists.md:99
 msgid ""
 "**Export…** writes the rework list as an Excel file or a CSV; the Excel file "
 "prints landscape, one page wide. **Labels for these changes…** opens Labels… "
@@ -6945,11 +6979,11 @@ msgstr ""
 "geen vrijgegeven revisie: de wijzigingslijst vergelijkt met een vrijgave. "
 "Geef het vrij op het tabblad Controle, of kies een archiefbestand.\""
 
-#: src/how-to/workshop-lists.md:104
+#: src/how-to/workshop-lists.md:105
 msgid "Order what a job takes"
 msgstr ""
 
-#: src/how-to/workshop-lists.md:106
+#: src/how-to/workshop-lists.md:107
 msgid ""
 "Choose **Output ▸ Lists ▸ Open order list** (on the Output tab **Order "
 "list**, beside **Parts list**). A project without one opens **Report "
@@ -6963,14 +6997,14 @@ msgid ""
 "under, so that the rows sort and filter by it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:113
+#: src/how-to/workshop-lists.md:114
 msgid ""
 "**Counted from** says why a quantity is what it is, such as \"with "
 "EW-GEN-TRM-1, per rail group: 4 strips + 4 groups\" for the end brackets or "
 "\"2 rails, lengths summed\", so you need not open a part to trust a number."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:115
+#: src/how-to/workshop-lists.md:116
 msgid ""
 "A part's **Order number** is typed in Parts, under Identity. The generic "
 "starter parts have none: their cell stays empty and they are ordered by "
@@ -6980,7 +7014,7 @@ msgid ""
 "it."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:119
+#: src/how-to/workshop-lists.md:120
 msgid ""
 "The parts list and the consumables offer the same columns: open the list's "
 "page, choose **Output ▸ List columns…** and tick Order number, Type, GTIN or "
@@ -6989,11 +7023,11 @@ msgid ""
 "and the lists of a company standard give every new project theirs."
 msgstr ""
 
-#: src/how-to/workshop-lists.md:124
+#: src/how-to/workshop-lists.md:125
 msgid "Print the lists, or hand them over as files"
 msgstr "De lijsten afdrukken, of ze als bestanden overdragen"
 
-#: src/how-to/workshop-lists.md:126
+#: src/how-to/workshop-lists.md:127
 msgid ""
 "To print a list, choose **Output ▸ Print…**, set **Range** to **Pages** and "
 "type the list's folios, such as `907-907.5`; or open the list's page and "
@@ -7008,7 +7042,7 @@ msgstr ""
 "de huidige pagina, de pagina's die u in de paginalijst selecteerde, secties "
 "of de pagina's die u typt; **Exporteren…** vraagt daarna om het bestand."
 
-#: src/how-to/workshop-lists.md:130
+#: src/how-to/workshop-lists.md:131
 msgid ""
 "To hand one list over as a file, open its page and choose **Output ▸ "
 "Workshop ▸ Export list…** (also in the menu of the list's page). It writes "
@@ -7033,7 +7067,7 @@ msgstr ""
 "`ew export wires` en `ew export report` één lijst ([De opdrachtregel "
 "gebruiken op het voorbeeldproject](headless-workflow.md))."
 
-#: src/how-to/workshop-lists.md:139
+#: src/how-to/workshop-lists.md:140
 msgid ""
 "What each command does is in the [command bar "
 "reference](../reference/window/command-bar.md#output)."
@@ -8698,6 +8732,28 @@ msgstr ""
 "**Bestand ▸ Importeren…** gaat daarvoor ook naar Artikelen."
 
 #: src/how-to/own-parts.md:139
+#, fuzzy
+#| msgid ""
+#| "**A table** (CSV or Excel), such as a maker's list or a family of your own "
+#| "parts: Parts shows **Which column is what**, each column of the file with "
+#| "its first value and the field it **Goes to**, chosen from the fields by "
+#| "their words (**Identity ▸ Part number**, **Width**, **Technical data ▸ Rated "
+#| "current**). A column whose header names a field is mapped already; a column "
+#| "no field keeps stays **Not imported**. **Width**, **Height** and **Depth** "
+#| "go to the field of that name the row's kind has: a cabinet's outer size, a "
+#| "plate's size, a device's size in the cabinet. A column mapped to **Like** "
+#| "names a part by its number: a new row starts as that part (its pins, what it "
+#| "is drawn as, its clamps, what it comes with) and takes its own columns over "
+#| "it, so that a family is one part made on its sheet and a table of the "
+#| "others. A column mapped to **Cable ▸ Number of cores** (a column named Cores "
+#| "is mapped already) gives a cable that many numbered cores, of the "
+#| "cross-section a column mapped to **Cable ▸ Cross-section** gives; an empty "
+#| "cell leaves its cores as they are. Map a column to each value the lists need "
+#| "where the table has one: a terminal's or a device's **Width** for the "
+#| "assembly list, a ferrule's **Takes from** and **Takes up to** for the wire "
+#| "list, a wire's **Cross-section** and **Colour** for the stock. The map is "
+#| "saved under the name in **Saved as**, and the next table of that source is "
+#| "read the same way."
 msgid ""
 "**A table** (CSV or Excel), such as a maker's list or a family of your own "
 "parts: Parts shows **Which column is what**, each column of the file with "
