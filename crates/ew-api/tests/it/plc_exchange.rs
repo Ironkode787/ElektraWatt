@@ -924,6 +924,32 @@ fn an_instrument_list_reserves_spare_channels() {
     assert_eq!(preview.op_count(), 0, "the same list changes nothing");
 }
 
+/// The columns of an instrument list by their Dutch names as by the English ones; where two columns could be one, the
+/// more exact name wins, whichever stands first.
+#[test]
+fn an_instrument_list_is_read_by_dutch_column_names_and_the_more_exact_one() {
+    let s = exchange();
+    let row = |list: &str| {
+        let command = s
+            .instrument_list(None, "list.csv", list.as_bytes())
+            .expect("the list is read");
+        let r = command.rows[0].clone();
+        [r.description, r.signal.word().to_owned(), r.range, r.location, r.station]
+    };
+    assert_eq!(
+        row("Tag;Omschrijving;Type\nCV-V-40;Klep 40;DO\n"),
+        ["Klep 40", "DO", "", "", ""]
+    );
+    for list in [
+        "Tag;Type;Signaaltype;Omschrijving;Bereik;Locatie;Veldlocatie;Voorkeursstation\n\
+         CV-L-01;EX-100;AI;Niveau;4..20 mA;Kast;Hal 1;-104A1\n",
+        "Tag;Type;Signal type;Description;Range;Location;Field location;Preferred station\n\
+         CV-L-01;EX-100;AI;Niveau;4..20 mA;Kast;Hal 1;-104A1\n",
+    ] {
+        assert_eq!(row(list), ["Niveau", "AI", "4..20 mA", "Hal 1", "-104A1"]);
+    }
+}
+
 /// Doc 14 §11: what is no exchange file is refused in words, and the model stays as it was.
 #[test]
 fn a_file_that_is_no_exchange_file_is_refused() {

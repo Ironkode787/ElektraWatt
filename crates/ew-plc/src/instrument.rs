@@ -5,9 +5,10 @@
 //! preferred station, read from a table, and the spare channels they are given.
 //!
 //! [`read_rows`] takes a table's rows as texts (the header first; the host reads the CSV or the workbook) and finds
-//! the columns by their header, without regard to case: `tag`; `description`; `signal type`, `signal` or `type`;
-//! `range`; `field location` or `location`; `preferred station` or `station`. Only the tag and the signal type are
-//! required. A signal type is `DI`, `DO`, `AI` or `AO`.
+//! the columns by their header, without regard to case, in English or in Dutch: `tag`; `description` (`omschrijving`);
+//! `signal type`, `signal` or `type` (`signaaltype`, `signaal`); `range` (`bereik`); `field location` or `location`
+//! (`veldlocatie`, `locatie`); `preferred station` or `station` (`voorkeursstation`). Of two columns that could be one
+//! the more exact name wins. Only the tag and the signal type are required. A signal type is `DI`, `DO`, `AI` or `AO`.
 //!
 //! [`assign`] gives each row, in list order, the first spare channel of its kind: of the preferred station when the
 //! row names one by its tag, then of every station of the configuration project in allocation order, by slot and
@@ -113,18 +114,20 @@ pub fn read_rows(rows: &[Vec<String>]) -> Result<Vec<InstrumentRow>, InstrumentL
     let Some(header) = rows.first() else {
         return Err(InstrumentListError::Empty);
     };
+    // The first of `names`, the more exact first, that heads a column.
     let column = |names: &[&str]| {
-        header
+        names
             .iter()
-            .position(|h| names.iter().any(|n| h.trim().eq_ignore_ascii_case(n)))
+            .find_map(|n| header.iter().position(|h| h.trim().eq_ignore_ascii_case(n)))
     };
-    let (Some(tag), Some(signal)) = (column(&["tag"]), column(&["signal type", "signal", "type"])) else {
+    let signal = column(&["signal type", "signaaltype", "signal", "signaal", "type"]);
+    let (Some(tag), Some(signal)) = (column(&["tag"]), signal) else {
         return Err(InstrumentListError::MissingColumns);
     };
-    let description = column(&["description"]);
-    let range = column(&["range"]);
-    let location = column(&["field location", "location"]);
-    let station = column(&["preferred station", "station"]);
+    let description = column(&["description", "omschrijving"]);
+    let range = column(&["range", "bereik"]);
+    let location = column(&["field location", "veldlocatie", "location", "locatie"]);
+    let station = column(&["preferred station", "voorkeursstation", "station"]);
     let cell = |row: &[String], i: Option<usize>| -> String {
         i.and_then(|i| row.get(i))
             .map(|t| t.trim().to_owned())
