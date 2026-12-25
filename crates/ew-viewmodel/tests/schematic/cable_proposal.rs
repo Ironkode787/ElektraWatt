@@ -588,6 +588,14 @@ fn motor_with_clamp_s1_proposes_shielded_leaves_pe_wires_empty_until_named() {
     );
     s.set_form_table_cell(3, Some(0), "GNYE");
     s.set_form_table_cell(4, Some(0), "SHIELD");
+    let Outcome::Failed { message } = s.submit_form() else {
+        panic!("the PE wire has no core yet")
+    };
+    assert!(
+        message.contains("it is a protective conductor (PE). Type GNYE in its row."),
+        "{message}"
+    );
+    s.set_form_table_cell(3, Some(0), "GNYE");
     assert_eq!(s.submit_form(), Outcome::Done);
     assert!(s.dialog().is_none(), "cable made once GNYE and SHIELD given");
 }

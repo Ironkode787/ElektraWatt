@@ -689,6 +689,7 @@ error-no-cable = The project has no cable { $p0 }: choose one from the list.
 error-cable-ambiguous = { $p0 } is the tag of { $p1 } cables: choose one from the list.
 error-cable-wire-no-core-shield-free = { $p0 } gets no core: if it is the shield's wire, type { $p1 } in its row; else choose a type with more cores.
 error-cable-wire-no-core-shield = { $p0 } gets no core: the type has no shield left for it. Choose a shielded type, or give the wire a core in its row.
+error-cable-wire-no-core-pe-free = { $p0 } gets no core: it is a protective conductor (PE). Type { $p1 } in its row.
 error-cable-wire-no-core-no-pe = { $p0 } gets no core: the type has no green-yellow core left for it. Choose a type with a green-yellow core, or give the wire a core in its row.
 error-cable-wire-no-core-pe = { $p0 } gets no core: the type's free core is green-yellow, kept for a protective conductor (PE). Choose a type with more cores, or give the wire a core in its row.
 error-cable-wire-no-core = { $p0 } gets no core: the type's { $p1 } cores are all taken. Choose a type with more cores, or give the wire a core in its row.

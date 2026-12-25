@@ -651,6 +651,7 @@ error-no-cable = Het project heeft geen kabel { $p0 }: kies er een uit de lijst.
 error-cable-ambiguous = { $p0 } is het kenmerk van { $p1 } kabels: kies er een uit de lijst.
 error-cable-wire-no-core-shield-free = { $p0 } krijgt geen ader: als dit de draad van de afscherming is, typ dan { $p1 } in zijn rij; kies anders een type met meer aders.
 error-cable-wire-no-core-shield = { $p0 } krijgt geen ader: het type heeft geen afscherming meer vrij. Kies een afgeschermd type, of geef de draad een ader in zijn rij.
+error-cable-wire-no-core-pe-free = { $p0 } krijgt geen ader: dit is een beschermingsleiding (PE). Typ { $p1 } in zijn rij.
 error-cable-wire-no-core-no-pe = { $p0 } krijgt geen ader: het type heeft geen groen-gele ader meer vrij. Kies een type met een groen-gele ader, of geef de draad een ader in zijn rij.
 error-cable-wire-no-core-pe = { $p0 } krijgt geen ader: de vrije ader van het type is groen-geel, bewaard voor een beschermingsleiding (PE). Kies een type met meer aders, of geef de draad een ader in zijn rij.
 error-cable-wire-no-core = { $p0 } krijgt geen ader: de { $p1 } aders van het type zijn allemaal bezet. Kies een type met meer aders, of geef de draad een ader in zijn rij.

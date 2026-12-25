@@ -342,7 +342,8 @@ pub enum CableFit { Fits, ShieldFree, Thinner, NoSize, Skip(CableShort) }
 7. **A wire that gets nothing** is named, at typing and at Apply, by one sentence (`coreless`) that says what is so:
    - the shield is free: "103.5 gets no core: if it is the shield's wire, type SHIELD in its row; else choose a type with
      more cores.", with the name the part gives its shield;
-   - a PE wire: the type has no green-yellow core left for it; the shield's wire: it has no shield left for it;
+   - a PE wire: the type has no green-yellow core left for it, or, where one is free, "it is a protective conductor (PE).
+     Type GNYE in its row."; the shield's wire: it has no shield left for it;
    - any other: the cores are taken, or the free one is green-yellow, as before.
 
    Where more wires say PE than the type has green-yellow cores and a shield is free, none of them is given a core:

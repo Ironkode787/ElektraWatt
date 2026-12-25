@@ -442,9 +442,7 @@ pub(in crate::shell) fn coreless(
     let (wire, _, place) = rows.iter().find(|(_, core, _)| core.trim().is_empty())?;
     let used = |core: &str| rows.iter().any(|(_, c, _)| c.trim() == core);
     let free_shield = cores.iter().find(|c| c.shield && !used(&c.core));
-    let free_green_yellow = cores
-        .iter()
-        .any(|c| !c.shield && c.green_yellow() && !used(&c.core));
+    let free_green_yellow = cores.iter().find(|c| c.green_yellow() && !used(&c.core));
     let non_shield_count = cores.iter().filter(|c| !c.shield).count();
     Some(if *place == CorePlace::Shield && free_shield.is_none() {
         strings::keyed(key!("error-cable-wire-no-core-shield"), vec![wire.clone().into()])
@@ -453,9 +451,15 @@ pub(in crate::shell) fn coreless(
             key!("error-cable-wire-no-core-shield-free"),
             vec![wire.clone().into(), sh.core.clone().into()],
         )
-    } else if *place == CorePlace::GreenYellow && !free_green_yellow {
-        strings::keyed(key!("error-cable-wire-no-core-no-pe"), vec![wire.clone().into()])
-    } else if free_green_yellow {
+    } else if *place == CorePlace::GreenYellow {
+        match free_green_yellow {
+            Some(c) => strings::keyed(
+                key!("error-cable-wire-no-core-pe-free"),
+                vec![wire.clone().into(), c.core.clone().into()],
+            ),
+            None => strings::keyed(key!("error-cable-wire-no-core-no-pe"), vec![wire.clone().into()]),
+        }
+    } else if free_green_yellow.is_some() {
         strings::keyed(key!("error-cable-wire-no-core-pe"), vec![wire.clone().into()])
     } else {
         strings::keyed(
