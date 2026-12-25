@@ -6,17 +6,21 @@
 //! dialog (`ew-api`'s `part_offers`) asks it for every offer and words the first reason found. Whether the part's function is the device's is the caller's (it ranks the offers by it
 //! already) and comes in as `function_fits`. Nothing is stored.
 
+use std::collections::BTreeMap;
+
 use ew_ids::Id;
 use ew_mltext::natural_key;
 use ew_model::EndpointKey;
 use ew_schema::{
     Connection, CpData, Csa, Device, Enclosure, FnDef, FnRole, Function, LibRef, MountingSurface, Part,
-    PartKind, SurfaceKind,
+    PartKind, SurfaceKind, TemplateFn, template_entry_of_function,
 };
 use ew_units::Dec3;
 
 use crate::Q;
 use crate::cps::FunctionCps;
+use crate::part_lay;
+use crate::part_pins::{OwnFunction, TakenPiece, own_function, part_pins, piece_owners};
 use crate::potentials::PotentialPartition;
 use crate::wire_props::WirePropsOf;
 
@@ -48,7 +52,7 @@ pub enum Misfit {
 }
 
 /// `part_fit(device, part)`: `None` when `part` fits `device`, else the first reason it does not ([`Misfit`]): its
-/// function (`function_fits` false), a pin the device has wired that the part's pattern lacks ([`pin_of`]), a clamp of the pattern with a cross-section range that a wire on it lies outside of (its
+/// function (`function_fits` false), a pin the device's own functions have wired that the part lacks ([`part_pins`]), a clamp of the pattern with a cross-section range that a wire on it lies outside of (its
 /// effective cross-section, doc 08 §4). A part without a CP pattern has its pins from its functions and is not judged
 /// by pins; a clamp without a range takes any wire. A function whose pins no pattern describes is not judged
 /// ([`beside_the_pattern`]).
@@ -60,32 +64,111 @@ pub fn part_fit(q: &Q, device: Id<Device>, part: &Part, function_fits: bool) -> 
     fit_report(q, device, part, function_fits, &held).0
 }
 
-/// The pin of `part` that is connection point `cp` of a device: the one of its name (natural-normalised); for a point
-/// that has its name from no part yet, else the one whose function, given by `def_of`, names it so (a power supply's +
-/// is the +1 of a part with two).
-fn pin_of<'p>(
-    part: &'p Part,
-    cp: &crate::Cp,
+/// The pin of a part a connection point of a device is, once the part stands there.
+enum Judged<'p> {
+    /// That pin.
+    Pin(&'p CpData),
+    /// A point of a piece that names no pins, which prints its function's names: nothing to judge.
+    Unnamed,
+    /// The part has no such pin.
+    Missing,
+}
+
+/// The own functions of `device` as `part` would find them: `None` for one that has a piece of the part it replaces, or
+/// that is of a new version of it, whose pins are looked up by the name that part gives them, so that a rename on the
+/// device never blocks; else what [`part_pins`] gives it, the pieces of the others being theirs.
+fn pieces_of(
+    q: &Q,
+    device: &Device,
+    functions: &[Id<Function>],
+    part: &Part,
     def_of: &dyn Fn(&LibRef) -> Option<FnDef>,
-) -> Option<&'p CpData> {
-    let key = natural_key(&cp.designation);
-    let mut pins = part.cp_pattern.iter();
-    if let Some(named) = pins.find(|d| natural_key(d.designation.as_str()) == key) {
-        return Some(named);
+) -> BTreeMap<Id<Function>, Option<TakenPiece>> {
+    let names = |f: &Function, t: &TemplateFn| {
+        ew_ids::v5::lib_copy_id::<FnDef>(t.fndef.library.as_uuid(), t.fndef.item.as_uuid()) == f.def
+    };
+    let rows: Vec<(Id<Function>, &Function)> = (functions.iter())
+        .filter_map(|f| Some((*f, &**q.functions().get(*f)?)))
+        .collect();
+    let parts = q.parts();
+    let uses =
+        (device.parts.iter()).filter_map(|u| parts.get(u.part.copy).map(|p| (u.part.copy, u.added, &p.item)));
+    // The piece each follows now, of whichever part of the device.
+    let follows: BTreeMap<Id<Function>, (Id<Part>, usize)> = (rows.iter())
+        .filter_map(|(id, f)| {
+            let (copy, _, n) =
+                template_entry_of_function(uses.clone(), f.added, f.template_entry, |t| names(f, t))?;
+            Some((*id, (copy, n)))
+        })
+        .collect();
+    let old = device.own_part().map(|u| u.part.copy);
+    let had = piece_owners(rows.iter().filter_map(|(id, f)| {
+        let (_, n) = follows.get(id).filter(|(copy, _)| Some(*copy) == old)?;
+        Some((*id, *n, *f))
+    }));
+    let version = |old| {
+        parts
+            .get(old)
+            .is_some_and(|old| part_lay::is_version_of(old, part))
+    };
+    if !had.is_empty() && old.is_some_and(version) {
+        return BTreeMap::new();
     }
-    if cp.pin.is_some() {
-        return None;
+    // One that follows another part of the device stays with it.
+    let elsewhere = |id: &Id<Function>| follows.get(id).is_some_and(|(copy, _)| Some(*copy) != old);
+    let template = &part.function_template;
+    let takes = piece_owners(rows.iter().filter_map(|(id, f)| {
+        let own = f.template_entry.map(usize::from);
+        let named = own.filter(|n| template.get(*n).is_some_and(|t| names(f, t)));
+        let n = match had.get(id) {
+            Some(was) => (named.or_else(|| template.iter().position(|t| names(f, t))))
+                .or_else(|| part_lay::entry_after(template, None, *was, f.role == FnRole::Main, false))?,
+            None if had.is_empty() => named?,
+            None => return None,
+        };
+        Some((*id, n, *f))
+    }));
+    let own: Vec<(Id<Function>, OwnFunction)> = (functions.iter())
+        .filter(|f| !elsewhere(f))
+        .filter_map(|f| Some((*f, own_function(q, *f, takes.get(f).copied())?)))
+        .collect();
+    let (ids, own): (Vec<_>, Vec<_>) = own.into_iter().unzip();
+    (ids.into_iter().zip(part_pins(&own, part, def_of)))
+        .filter(|(f, _)| !had.contains_key(f))
+        .collect()
+}
+
+/// The pin of `part` that connection point `cp` of function `f` is, `piece` being what [`pieces_of`] says of `f`.
+fn judged<'p>(
+    q: &Q,
+    (f, cp): (Id<Function>, &crate::Cp),
+    part: &'p Part,
+    piece: Option<&Option<TakenPiece>>,
+) -> Judged<'p> {
+    let at = |pin: Option<u16>| match pin {
+        Some(pin) => (part.cp_pattern.iter().find(|d| d.idx == pin)).map_or(Judged::Missing, Judged::Pin),
+        None => Judged::Unnamed,
+    };
+    if let Some(to) = piece.and_then(Option::as_ref).and_then(|t| t.pin(cp.idx)) {
+        return to.map_or(Judged::Missing, |(_, pin)| at(pin));
     }
-    let pattern: Vec<u16> = part.cp_pattern.iter().map(|d| d.idx).collect();
-    let idx = part.function_template.iter().find_map(|t| {
-        let def = def_of(&t.fndef)?;
-        let named =
-            |i: u16| (def.cps.iter()).any(|c| c.idx == i && natural_key(c.designation.as_str()) == key);
-        (t.function_cps(&pattern, Some(&def)).into_iter())
-            .find(|p| p.def.is_some_and(named))
-            .map(|p| p.pattern)
-    })?;
-    part.cp_pattern.iter().find(|d| d.idx == idx)
+    let name = crate::base_cp_designation(q, f, cp.idx).unwrap_or_else(|| cp.designation.clone());
+    let key = natural_key(&name);
+    if let Some(named) = (part.cp_pattern.iter()).find(|d| natural_key(d.designation.as_str()) == key) {
+        return Judged::Pin(named);
+    }
+    // A name no part gave: the point stands where the part draws its function, as a contact beyond the part's does.
+    if cp.pin.is_none()
+        && let Some(func) = q.functions().get(f)
+        && let Some(def) = q.fndefs().get(func.def)
+        && let Some(n) = (part.function_template.iter()).position(|t| {
+            ew_ids::v5::lib_copy_id::<FnDef>(t.fndef.library.as_uuid(), t.fndef.item.as_uuid()) == func.def
+        })
+        && let Some(end) = (part_lay::ends(part, n, Some(&def.item)).iter()).find(|e| e.idx == cp.idx)
+    {
+        return at(end.pin);
+    }
+    Judged::Missing
 }
 
 /// Why `part` cannot be the own part of `device`, a thing its records make one kind (doc 12 §3.1): the device a cabinet
@@ -177,23 +260,36 @@ pub fn fit_report(
     }
     let mut no_size = false;
     let partition = q.get::<PotentialPartition>(());
+    let Some(dev) = q.devices().get(device) else {
+        return (None, false);
+    };
+    // A part added to the device keeps its own functions, whichever part takes the device's own part's place.
+    let added = |f: Id<Function>| {
+        let n = q.functions().get(f).and_then(|f| f.added);
+        n.is_some() && dev.parts.iter().any(|u| u.added == n)
+    };
     let mut functions: Vec<_> = (q.idx().functions_of_device(device))
-        .filter(|f| !beside_the_pattern(q, *f))
+        .filter(|f| !beside_the_pattern(q, *f) && !added(*f))
         .collect();
     functions.sort();
+    let pieces = pieces_of(q, dev, &functions, part, def_of);
     for f in functions {
         let cps = q.get::<FunctionCps>(f);
         for (idx, mut conns) in q.idx().connected_cps_of_function(f) {
             let Some(cp) = cps.iter().find(|c| c.idx == idx) else {
                 continue;
             };
-            let Some(data) = pin_of(part, cp, def_of) else {
-                return (
-                    Some(Misfit::MissingPin {
-                        pin: cp.designation.clone(),
-                    }),
-                    false,
-                );
+            let data = match judged(q, (f, cp), part, pieces.get(&f)) {
+                Judged::Pin(data) => data,
+                Judged::Unnamed => continue,
+                Judged::Missing => {
+                    return (
+                        Some(Misfit::MissingPin {
+                            pin: cp.designation.clone(),
+                        }),
+                        false,
+                    );
+                }
             };
             if crate::lead::moulded_pin(part, data) {
                 continue;

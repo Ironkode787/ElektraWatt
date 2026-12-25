@@ -97,6 +97,7 @@ mod pages;
 pub mod part_fields;
 mod part_fit;
 pub mod part_lay;
+mod part_pins;
 mod part_text;
 mod pattern;
 mod piece_symbol;
@@ -175,6 +176,7 @@ pub use drawn_path::{
     stored_path,
 };
 pub use part_fit::{Misfit, fit_report, kind_misfit, part_fit};
+pub use part_pins::{OwnFunction, PartPin, TakenPiece, own_function, part_pins, piece_owners};
 pub use piece_symbol::{piece_symbol_copy, placed_symbol};
 // The derived-index families of the connectivity (ARCH §6.3 rule 5) and the interruption-point
 // pairing split out of the stitch graph.

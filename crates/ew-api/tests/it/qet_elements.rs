@@ -26,7 +26,7 @@ pub(crate) fn run(s: &mut Session, cmd: &AnyCommand) {
 }
 
 /// `kindInformation`s, `type` first.
-fn kind(of: &[(&str, &str)]) -> String {
+pub(crate) fn kind(of: &[(&str, &str)]) -> String {
     of.iter()
         .map(|(n, v)| format!(r#"<kindInformation name="{n}">{v}</kindInformation>"#))
         .collect()
@@ -80,21 +80,23 @@ pub(crate) fn imported(name: &str, text: &str) -> Session {
 
 /// A relay of one's own, made on the sheet of Parts: a coil A1, A2 and a contact per row of `contacts`.
 pub(crate) fn own_relay(s: &mut Session, number: &str, contacts: &[(&str, [&str; 2])]) {
+    let coil: (&str, &[&str]) = ("ew.fn.coil", &["A1", "A2"]);
+    let contacts = contacts.iter().map(|(what, pins)| (*what, pins.as_slice()));
+    let pieces: Vec<_> = [coil].into_iter().chain(contacts).collect();
+    own_part(s, number, &pieces);
+}
+
+/// A part of one's own, made on the sheet of Parts: a piece per row of `pieces`, what it is and its pins.
+pub(crate) fn own_part(s: &mut Session, number: &str, pieces: &[(&str, &[&str])]) {
     let start = ew_api::parts::start_named("device").expect("a device");
     let mut d = s.start_sheet(start).expect("a sheet");
-    let pieces = [("ew.fn.coil", ["A1", "A2"])]
-        .into_iter()
-        .chain(contacts.iter().copied());
     for (f, v) in [("manufacturer", "Example"), ("part_number", number)] {
         s.set_draft_field(&mut d, f, v).expect(f);
     }
-    for (i, (what, pins)) in pieces.enumerate() {
+    for (i, (what, pins)) in pieces.iter().enumerate() {
         d.add_piece();
-        for (f, v) in [
-            (format!("pieces[{i}].what"), what),
-            (format!("pieces[{i}].pins[0]"), pins[0]),
-            (format!("pieces[{i}].pins[1]"), pins[1]),
-        ] {
+        let pins = (pins.iter().enumerate()).map(|(k, pin)| (format!("pieces[{i}].pins[{k}]"), *pin));
+        for (f, v) in [(format!("pieces[{i}].what"), *what)].into_iter().chain(pins) {
             s.set_draft_field(&mut d, &f, v)
                 .unwrap_or_else(|e| panic!("{f}: {e:?}"));
         }
@@ -144,7 +146,7 @@ pub(crate) fn drawn_pins(s: &Session, device: Id<Device>) -> Vec<Vec<String>> {
 }
 
 /// The offer of the part numbered `number` for `device`'s main function.
-fn offer(s: &Session, device: Id<Device>, number: &str) -> PartOffer {
+pub(crate) fn offer(s: &Session, device: Id<Device>, number: &str) -> PartOffer {
     s.part_offers(&PartOfferQuery {
         text: number.to_owned(),
         function: Some(functions(s, device)[0].0.as_uuid()),
@@ -166,7 +168,7 @@ pub(crate) fn choose(s: &mut Session, device: Id<Device>, number: &str) {
 }
 
 /// The wires' ends as `tag:pin` pairs.
-fn wires(s: &Session) -> Vec<(String, String)> {
+pub(crate) fn wires(s: &Session) -> Vec<(String, String)> {
     let q = s.query();
     let end = |e: &ew_schema::Endpoint| match e {
         ew_schema::Endpoint::Cp(f, idx) => {
@@ -183,7 +185,7 @@ fn wires(s: &Session) -> Vec<(String, String)> {
     out
 }
 
-fn strs(v: &[&[&str]]) -> Vec<Vec<String>> {
+pub(crate) fn strs(v: &[&[&str]]) -> Vec<Vec<String>> {
     v.iter()
         .map(|p| p.iter().map(|s| (*s).to_owned()).collect())
         .collect()
@@ -246,14 +248,11 @@ fn own_defs(s: &Session) -> Vec<ew_schema::LibCopy<FnDef>> {
         .collect()
 }
 
-/// A project an earlier version imported holds the elements in QElectroTech's words: it opens as what the importer
-/// writes today, once, and its lamp takes a lamp part.
-#[test]
-fn a_project_an_earlier_version_imported_opens_as_the_importer_writes_it() {
+/// The project an earlier version made of the QET file `text`, opened now.
+pub(crate) fn older(text: &str) -> Session {
     use ew_interop_api::ImportInput;
-    let today = imported("older-today", &relay());
     // The importer without the starter content leaves each element in QElectroTech's words, as 0.4.5 wrote it.
-    let input = ImportInput::new("drawn.qet", relay().into_bytes()).expect("an input");
+    let input = ImportInput::new("drawn.qet", text.to_owned().into_bytes()).expect("an input");
     let mut ctx = ew_import_qet::project::new_project_context();
     let batch = ew_import_qet::QetProjectImporter::new()
         .import(&input, &mut ctx)
@@ -272,8 +271,15 @@ fn a_project_an_earlier_version_imported_opens_as_the_importer_writes_it() {
         (batch.lib.iter()).any(|d| matches!(d, LibDocument::Fndef(c) if c.item.category.1.as_str() == "QET"));
     assert!(raw, "an element in QElectroTech's words");
     // The steps on open run where a session is made of records.
-    let older = Session::from_records(project, rows, batch.lib.clone(), SessionOptions::default())
-        .expect("a session");
+    Session::from_records(project, rows, batch.lib.clone(), SessionOptions::default()).expect("a session")
+}
+
+/// A project an earlier version imported holds the elements in QElectroTech's words: it opens as what the importer
+/// writes today, once, and its lamp takes a lamp part.
+#[test]
+fn a_project_an_earlier_version_imported_opens_as_the_importer_writes_it() {
+    let today = imported("older-today", &relay());
+    let older = older(&relay());
     let of = |s: &Session| -> Vec<_> { own_defs(s).into_iter().map(|c| (c.item, c.sha256)).collect() };
     assert_eq!(of(&older), of(&today), "what a re-import would write");
     assert!(offer(&older, tagged(&older, "-P1"), "EW-GEN-LMP-1").stands);
@@ -366,6 +372,9 @@ fn a_person_says_what_an_unknown_element_is() {
         "the form opens on what was said"
     );
     choose(&mut s, g1, "EW-GEN-PSU-1");
+    assert_eq!(s.imported_element(main), None, "it is what its part is");
+    let g2 = tagged(&s, "-G2");
+    let main = functions(&s, g2)[0].0.as_uuid();
 
     // The file again: nothing new, and what he said is kept.
     let library = ew_api::import::StarterLibrary::from_dir(
@@ -400,24 +409,26 @@ fn a_person_says_what_an_unknown_element_is() {
     assert_eq!(s.imported_element(main).map(|e| e.function), Some(FN_BLACKBOX));
 }
 
+/// A part of a person's own drawn as a box with the pins `pins`.
+pub(crate) fn own_box(s: &mut Session, number: &str, pins: &[&str]) {
+    let start = ew_api::parts::start_named("box").expect("a box");
+    let mut d = s.start_sheet(start).expect("a sheet");
+    for (f, v) in [("manufacturer", "Example"), ("part_number", number)] {
+        s.set_draft_field(&mut d, f, v).expect(f);
+    }
+    for pin in pins {
+        d.add_pin(Some(*pin));
+    }
+    let made = s.new_part_command(&d).expect("the part saves");
+    run(s, &made.command);
+}
+
 /// A box of a person's own, five pins and no kind, takes his own part drawn as a box with those pins; a part without a
 /// wired pin is refused by that pin. A terminal and a function drawn here have no What it is….
 #[test]
 fn a_box_takes_a_part_with_its_pins() {
     let mut s = imported("box", &unknown());
     let g1 = tagged(&s, "-G1");
-    let own_box = |s: &mut Session, number: &str, pins: &[&str]| {
-        let start = ew_api::parts::start_named("box").expect("a box");
-        let mut d = s.start_sheet(start).expect("a sheet");
-        for (f, v) in [("manufacturer", "Example"), ("part_number", number)] {
-            s.set_draft_field(&mut d, f, v).expect(f);
-        }
-        for pin in pins {
-            d.add_pin(Some(*pin));
-        }
-        let made = s.new_part_command(&d).expect("the part saves");
-        run(s, &made.command);
-    };
     own_box(&mut s, "BOX-5", &["1", "2", "3", "4", "5"]);
     own_box(&mut s, "BOX-4", &["2", "3", "4", "5"]);
     assert!(offer(&s, g1, "BOX-5").stands);
@@ -485,7 +496,7 @@ fn lamps(numbers: [&str; 2]) -> String {
 }
 
 /// The findings of rule `rule`.
-fn found(s: &Session, rule: &str) -> Vec<ew_checks::Finding> {
+pub(crate) fn found(s: &Session, rule: &str) -> Vec<ew_checks::Finding> {
     let report = ew_checks::run(&s.query(), &ew_checks::FULL, ew_checks::CheckMode::Release);
     report.findings.into_iter().filter(|f| f.rule == rule).collect()
 }

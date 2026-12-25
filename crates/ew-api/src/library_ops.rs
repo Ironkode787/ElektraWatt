@@ -798,7 +798,7 @@ impl Session {
 
     /// The symbols the normaliser `part_functions` draws the functions of `devices` with once their part draws as `part`
     /// does (doc 07 §5.11), where the project holds none: for each normal function, the entry of `part` it would follow
-    /// (`ew_commands::normalise::entry_after`; `of` is the copy `part` is a new version of, else its maker and number
+    /// (`ew_derive::part_lay::entry_after`; `of` is the copy `part` is a new version of, else its maker and number
     /// tell) where that entry names another FnDef; its own symbol where it names one
     /// and a library holds it, else for each representation of the function the one symbol of the libraries that
     /// `ew_commands::normalise::drawing_symbol` chooses for the entry's FnDef, the representation's type and its page's
@@ -861,9 +861,8 @@ impl Session {
                 let added = func
                     .added
                     .is_some_and(|n| device.parts.iter().any(|u| u.added == Some(n)));
-                let Some(n) =
-                    ew_commands::normalise::entry_after(template, pairs.as_deref(), was, main, added)
-                        .filter(|n| entry_def(&template[*n]) != func.def)
+                let Some(n) = ew_derive::part_lay::entry_after(template, pairs.as_deref(), was, main, added)
+                    .filter(|n| entry_def(&template[*n]) != func.def)
                 else {
                     continue;
                 };

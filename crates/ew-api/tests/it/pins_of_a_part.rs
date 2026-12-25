@@ -1,0 +1,623 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Which pin of a part a point of a device is (doc 07 §3.3.1), the way a person meets it: a device drawn here or
+//! imported from QElectroTech, its wires on it, and then the part he chooses for it. Each part is his own unless a test
+//! says otherwise.
+
+use crate::common;
+use crate::joined_contacts::{CONTACT, doubled, drawn, join, place};
+use crate::qet_bound::{def, diagram, placed, wire};
+use crate::qet_elements::{
+    choose, drawn_pins, found, functions, imported, kind, offer, older, own_box, own_part, own_relay, run,
+    strs, tagged, wires,
+};
+
+use ew_api::output::NavKind;
+use ew_api::{AnyCommand, AssignMode, PartTarget, Session};
+use ew_derive::{PotentialPartition, WirePropsOf};
+use ew_ids::Id;
+use ew_model::EndpointKey;
+use ew_schema::{Device, Function};
+use serde_json::json;
+
+const NO: &str = "ew.fn.contact-no";
+const CO: &str = "ew.fn.contact-co";
+const COIL: (&str, &[&str]) = ("ew.fn.coil", &["A1", "A2"]);
+const LAMP: &str = "ew.iec.lamp@qet10";
+
+/// A QElectroTech element with its points and, at each, its name drawn as a text.
+fn numbered(name: &str, link: &str, kind: &str, n: u32, points: &[(i32, i32, &str, &str)]) -> String {
+    let texts: String = (points.iter())
+        .map(|(x, y, _, t)| {
+            format!(
+                r##"<text x="{x}" y="{y}" text="{t}" font="Sans Serif,5,-1,5,50,0,0,0,0,0" rotation="0" color="#000000"/>"##
+            )
+        })
+        .collect();
+    def("", name, link, kind, n, points).replacen("<line ", &format!("{texts}<line "), 1)
+}
+
+/// A file with `defs` (numbered from 1), a box of five points a to e (definition 9, element 9), `elements` and `wires`.
+fn file(defs: &[String], elements: &[String], wires: &[String]) -> String {
+    let points = [
+        (-20, -10, "n", "a"),
+        (-10, -10, "n", "b"),
+        (0, -10, "n", "c"),
+        (10, -10, "n", "d"),
+        (20, -10, "n", "e"),
+    ];
+    let defs = defs.concat() + &def("", "thing", "simple", "", 9, &points);
+    let mut all = elements.to_vec();
+    all.push(placed("thing.elmt", 9, (500, 400), 5, "-A9", true, "", &[]));
+    let f = diagram(1, &all, wires);
+    format!(
+        r#"<project version="0.80" title="Pins">{f}<collection><category name="import">{defs}</category></collection></project>"#
+    )
+}
+
+/// The relay -K1 with the change-over contact 11, 12, 14 linked to its coil, a wire at each point of the contact.
+fn change_over() -> String {
+    let coil = numbered(
+        "coil",
+        "master",
+        &kind(&[("type", "coil")]),
+        1,
+        &[(0, -10, "n", "A1"), (0, 10, "s", "A2")],
+    );
+    let contact = numbered(
+        "contact",
+        "slave",
+        &kind(&[("type", "simple"), ("state", "SW")]),
+        2,
+        &[(0, -10, "n", "11"), (-10, 10, "s", "12"), (10, 10, "s", "14")],
+    );
+    file(
+        &[coil, contact],
+        &[
+            placed("coil.elmt", 1, (100, 100), 2, "-K1", true, "", &[2]),
+            placed("contact.elmt", 2, (300, 100), 3, "", false, "", &[1]),
+        ],
+        &[
+            wire(2, 2, 0, 9, 9, 0, &[]),
+            wire(2, 2, 1, 9, 9, 1, &[]),
+            wire(2, 2, 2, 9, 9, 2, &[]),
+        ],
+    )
+}
+
+/// The wires' ends, `(this end, that end)`, as [`wires`] lists them.
+fn ends(v: &[(&str, &str)]) -> Vec<(String, String)> {
+    let mut v: Vec<_> = (v.iter())
+        .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
+        .collect();
+    v.sort();
+    v
+}
+
+/// A wire on the first page from pin `idx` of `a` to pin `to` of `b`.
+fn connect(s: &mut Session, (a, idx): (Id<Function>, u16), (b, to): (Id<Function>, u16)) {
+    let page = common::first_page(s).to_string();
+    let draw = json!({
+        "a": {"cp": [a.to_string(), idx]}, "b": {"cp": [b.to_string(), to]}, "page": page,
+    });
+    common::run_cmd(s, "connection.draw", draw);
+}
+
+/// The device of the project that is not among `known`.
+fn newest(s: &Session, known: &[Id<Device>]) -> Id<Device> {
+    let q = s.query();
+    let new = q.devices().iter().map(|(d, _)| d).find(|d| !known.contains(d));
+    new.expect("a new device")
+}
+
+fn devices(s: &Session) -> Vec<Id<Device>> {
+    s.query().devices().iter().map(|(d, _)| d).collect()
+}
+
+/// A lamp of its own placed at column `col`; its function.
+fn lamp(s: &mut Session, col: i64) -> Id<Function> {
+    let known = devices(s);
+    place(s, LAMP, col, &json!({"new_device": {"letter": "P"}}));
+    functions(s, newest(s, &known))[0].0
+}
+
+/// A relay's coil drawn here with `contacts` contacts placed onto it, and, where `wired`, a wire at the second pin of
+/// each to a lamp.
+fn relay_here(contacts: i64, wired: bool) -> (Session, Id<Device>) {
+    let (mut s, k) = drawn();
+    for i in 0..contacts {
+        join(&mut s, k, 30 + 10 * i);
+    }
+    if wired {
+        wire_contacts(&mut s, k);
+    }
+    (s, k)
+}
+
+/// A wire from the second pin of each contact of `k` to a lamp of its own.
+fn wire_contacts(s: &mut Session, k: Id<Device>) {
+    for (i, (f, _, _)) in functions(s, k).into_iter().skip(1).enumerate() {
+        let lamp = lamp(s, 60 + 10 * i as i64);
+        connect(s, (f, 1), (lamp, 0));
+    }
+}
+
+/// The pins the drawn contacts and the coil print, then the contact's pin of each wire.
+fn relay_prints(s: &Session, k: Id<Device>) -> (Vec<Vec<String>>, Vec<String>) {
+    let mut at: Vec<String> = wires(s).into_iter().map(|(a, _)| a).collect();
+    at.sort();
+    (drawn_pins(s, k), at)
+}
+
+/// Whether the part `number` can stand at `device`, else the reason.
+fn stands(s: &Session, device: Id<Device>, number: &str) -> Result<(), String> {
+    let o = offer(s, device, number);
+    if o.stands {
+        Ok(())
+    } else {
+        Err(format!("{number}: {:?}", o.misfit))
+    }
+}
+
+/// The sentences What follows says of choosing the part `number` for `device`, beside those of the page, the layout
+/// and the lists.
+fn follows(s: &Session, device: Id<Device>, number: &str) -> Vec<String> {
+    let target = PartTarget::Devices {
+        devices: vec![device.as_uuid()],
+        mode: AssignMode::Own,
+    };
+    let plan = s
+        .replace_plan(
+            &target,
+            &offer(s, device, number).pick,
+            false,
+            &Default::default(),
+        )
+        .expect("a plan");
+    plan.wires.iter().map(ew_api::Text::english).collect()
+}
+
+/// Names the pins of `f` as a person does in Properties ▸ Connection points; an empty name is Reset.
+fn type_names(s: &mut Session, f: Id<Function>, names: &[&str]) {
+    for (idx, name) in (0..).zip(names) {
+        let cmd = s.cp_designation_command(f.as_uuid(), idx, name).expect("a name");
+        run(s, &cmd);
+    }
+}
+
+#[test]
+fn a_point_is_the_pin_of_its_function_whatever_the_part_prints_there() {
+    let relay: &[(&str, &[&str])] = &[COIL, (CO, &["9", "1", "5"])];
+    // Imported, its own drawing kept; and with the symbol map beside its file.
+    let map = "element,function,cps\ncontact.elmt,ew.fn.contact-co,11 12 14\n";
+    for map in ["", map] {
+        let folder = common::qet_folder("ew-pins-co", "drawn.qet", &change_over(), map);
+        let mut s = common::import_qet_file(&folder).session.expect("a session");
+        let k = tagged(&s, "-K1");
+        own_part(&mut s, "K-CO", relay);
+        assert_eq!(stands(&s, k, "K-CO"), Ok(()), "map: {map}");
+        choose(&mut s, k, "K-CO");
+        assert_eq!(
+            wires(&s),
+            ends(&[("9", "a"), ("1", "b"), ("5", "c")]),
+            "map: {map}"
+        );
+    }
+    // Drawn here.
+    let (mut s, k) = drawn();
+    let onto = json!({"join_device": {"device": k.to_string(), "role": "aux"}});
+    place(&mut s, "ew.iec.contact-co@qet10", 30, &onto);
+    let (contact, lamp) = (functions(&s, k)[1].0, lamp(&mut s, 50));
+    connect(&mut s, (contact, 0), (lamp, 0));
+    connect(&mut s, (contact, 1), (lamp, 1));
+    own_part(&mut s, "K-CO", relay);
+    assert_eq!(stands(&s, k, "K-CO"), Ok(()));
+    choose(&mut s, k, "K-CO");
+    assert_eq!(wires(&s), ends(&[("9", "X1"), ("1", "X2")]));
+}
+
+#[test]
+fn a_coil_and_a_lamp_whose_points_stand_the_other_way_round_are_wired_by_name() {
+    let coil = def(
+        "",
+        "coil",
+        "master",
+        &kind(&[("type", "coil")]),
+        1,
+        &[(0, -10, "n", "A2"), (0, 10, "s", "A1")],
+    );
+    let lamp = def(
+        "40_signaling",
+        "lamp",
+        "simple",
+        "",
+        2,
+        &[(0, -10, "n", "X2"), (0, 10, "s", "X1")],
+    );
+    let text = file(
+        &[coil, lamp],
+        &[
+            placed("coil.elmt", 1, (100, 100), 2, "-K1", true, "", &[]),
+            placed("40_signaling/lamp.elmt", 2, (300, 100), 2, "-P1", true, "", &[]),
+        ],
+        &[
+            wire(1, 1, 0, 9, 9, 0, &[]),
+            wire(1, 1, 1, 9, 9, 1, &[]),
+            wire(2, 2, 0, 9, 9, 2, &[]),
+            wire(2, 2, 1, 9, 9, 3, &[]),
+        ],
+    );
+    let mut s = imported("turned", &text);
+    let (k, p) = (tagged(&s, "-K1"), tagged(&s, "-P1"));
+    own_part(&mut s, "K-1314", &[("ew.fn.coil", &["13", "14"])]);
+    own_part(&mut s, "P-PM", &[("ew.fn.lamp", &["+", "-"])]);
+    assert_eq!(stands(&s, k, "K-1314"), Ok(()));
+    assert_eq!(stands(&s, p, "P-PM"), Ok(()));
+    choose(&mut s, k, "K-1314");
+    choose(&mut s, p, "P-PM");
+    assert_eq!(
+        wires(&s),
+        ends(&[("14", "a"), ("13", "b"), ("-", "c"), ("+", "d")])
+    );
+}
+
+#[test]
+fn contacts_placed_onto_a_relay_take_the_pins_of_the_part_chosen_after() {
+    for wired in [false, true] {
+        let at = |pins: [&str; 2]| -> Vec<String> {
+            let pins = pins.iter().map(|p| (*p).to_owned());
+            pins.filter(|_| wired).collect()
+        };
+        let (s, k) = relay_here(2, wired);
+        let before = strs(&[&["13", "14"], &["23", "24"], &["A1", "A2"]]);
+        assert_eq!(relay_prints(&s, k), (before, at(["14", "24"])));
+
+        for (number, pins) in [
+            ("K-13-43", [["13", "14"], ["43", "44"]]),
+            ("K-11-21", [["11", "14"], ["21", "24"]]),
+        ] {
+            let (mut s, k) = relay_here(2, wired);
+            own_relay(&mut s, number, &pins.map(|p| (NO, p)));
+            assert_eq!(stands(&s, k, number), Ok(()), "wired: {wired}");
+            choose(&mut s, k, number);
+            let drawn = strs(&[&pins[0], &pins[1], &["A1", "A2"]]);
+            assert_eq!(
+                relay_prints(&s, k),
+                (drawn, at([pins[0][1], pins[1][1]])),
+                "{number}"
+            );
+            assert!(s.unplaced_contacts(k.as_uuid()).is_empty(), "{number}");
+            // The Devices tree names them by the pins they print.
+            let tree = s.navigator_table(NavKind::Devices);
+            for pins in pins {
+                let label = format!("NO contact {}", pins.join("-"));
+                let named = tree.nodes.iter().filter(|n| n.label.as_str() == label).count();
+                assert_eq!(named, 1, "{label}");
+            }
+            assert_eq!(doubled(&s), Vec::<String>::new());
+        }
+    }
+}
+
+#[test]
+fn a_contact_more_than_the_relay_has_stays_and_takes_a_piece_of_the_next_relay() {
+    for (one, free) in [(["13", "14"], ["23", "24"]), (["11", "14"], ["21", "24"])] {
+        for wired in [false, true] {
+            let (mut s, k) = relay_here(2, wired);
+            own_relay(&mut s, "K-1NO", &[(NO, one)]);
+            assert_eq!(stands(&s, k, "K-1NO"), Ok(()), "{one:?}, wired: {wired}");
+            choose(&mut s, k, "K-1NO");
+            assert_eq!(drawn_pins(&s, k), strs(&[&one, &free, &["A1", "A2"]]));
+            let said = doubled(&s);
+            assert!(said.len() == 1 && said[0].contains("2 NO"), "{said:?}");
+
+            own_relay(&mut s, "K-13-43", &[(NO, ["13", "14"]), (NO, ["43", "44"])]);
+            assert_eq!(stands(&s, k, "K-13-43"), Ok(()), "{one:?}, wired: {wired}");
+            choose(&mut s, k, "K-13-43");
+            let (drawn, at) = relay_prints(&s, k);
+            assert_eq!(drawn, strs(&[&["13", "14"], &["43", "44"], &["A1", "A2"]]));
+            assert!(!wired || at == ["14", "44"], "{at:?}");
+            assert_eq!(doubled(&s), Vec::<String>::new());
+        }
+    }
+}
+
+#[test]
+fn a_typed_pin_name_stays_and_the_step_says_what_the_part_prints_there() {
+    for wired in [false, true] {
+        let (mut s, k) = relay_here(2, wired);
+        let second = functions(&s, k)[2].0;
+        type_names(&mut s, second, &["33", "34"]);
+        own_relay(&mut s, "K-2NO", &[(NO, ["13", "14"]), (NO, ["43", "44"])]);
+        assert_eq!(stands(&s, k, "K-2NO"), Ok(()), "wired: {wired}");
+        let tag = s.device_tag(k.as_uuid()).expect("a tag");
+        let says = format!("{tag} keeps the pin names you gave: 33 and 34, where K-2NO prints 43 and 44");
+        let said = follows(&s, k, "K-2NO");
+        assert_eq!(said.iter().filter(|t| **t == says).count(), 1, "{said:?}");
+        choose(&mut s, k, "K-2NO");
+        let print = |second: &[&str]| strs(&[&["13", "14"], second, &["A1", "A2"]]);
+        assert_eq!(drawn_pins(&s, k), print(&["33", "34"]));
+        // Reset gives the part's.
+        type_names(&mut s, second, &["", ""]);
+        assert_eq!(drawn_pins(&s, k), print(&["43", "44"]));
+    }
+}
+
+/// The representation of function `f`, by its ID text.
+fn rep(s: &Session, f: Id<Function>) -> String {
+    let q = s.query();
+    let rep = q.idx().reps_of_function(f).next();
+    rep.expect("drawn").to_string()
+}
+
+/// A contact drawn as a device of its own, joined to a relay (Join device…), is as one placed onto it.
+#[test]
+fn a_contact_joined_to_a_relay_takes_the_pins_of_the_part_chosen_after() {
+    for wired in [false, true] {
+        let (mut s, k) = relay_here(1, false);
+        let known = devices(&s);
+        place(&mut s, CONTACT, 45, &json!({"new_device": {"letter": "K"}}));
+        let contact = functions(&s, newest(&s, &known))[0].0;
+        let join = json!({"rep": rep(&s, contact), "device": k.to_string()});
+        common::run_cmd(&mut s, "rep.join_device", join);
+        assert_eq!(
+            drawn_pins(&s, k),
+            strs(&[&["13", "14"], &["23", "24"], &["A1", "A2"]])
+        );
+        if wired {
+            wire_contacts(&mut s, k);
+        }
+        own_relay(&mut s, "K-13-43", &[(NO, ["13", "14"]), (NO, ["43", "44"])]);
+        assert_eq!(stands(&s, k, "K-13-43"), Ok(()), "wired: {wired}");
+        choose(&mut s, k, "K-13-43");
+        assert_eq!(
+            drawn_pins(&s, k),
+            strs(&[&["13", "14"], &["43", "44"], &["A1", "A2"]])
+        );
+    }
+}
+
+/// An auxiliary block joined with its part (Join device…): its contact is named beside the contactor's; its block
+/// replaced, it prints the new block's. A part for the contactor itself is judged by the contactor's own pins, not by
+/// the block's, which is wired.
+#[test]
+fn a_joined_block_prints_its_part_and_never_judges_the_contactors() {
+    let (mut s, k) = drawn();
+    own_relay(&mut s, "K-13", &[(NO, ["13", "14"])]);
+    own_relay(&mut s, "K-53", &[(NO, ["53", "54"])]);
+    own_part(&mut s, "AUX-13", &[(NO, &["13", "14"])]);
+    own_part(&mut s, "AUX-53", &[(NO, &["53", "54"])]);
+    choose(&mut s, k, "K-13");
+    let known = devices(&s);
+    place(&mut s, CONTACT, 45, &json!({"new_device": {"letter": "K"}}));
+    let block = newest(&s, &known);
+    choose(&mut s, block, "AUX-13");
+    let contact = functions(&s, block)[0].0;
+    let join = json!({"rep": rep(&s, contact), "device": k.to_string()});
+    common::run_cmd(&mut s, "rep.join_device", join);
+    let prints = |s: &Session| -> Vec<String> {
+        (functions(s, k).into_iter())
+            .find(|f| f.0 == contact)
+            .expect("the block's")
+            .1
+    };
+    assert_eq!(prints(&s), ["23", "24"]);
+    let lamp = lamp(&mut s, 70);
+    connect(&mut s, (contact, 1), (lamp, 0));
+
+    assert_eq!(stands(&s, k, "K-53"), Ok(()));
+    choose(&mut s, k, "K-53");
+    assert_eq!(prints(&s), ["23", "24"], "a name that doubles nothing stays");
+
+    let (from, to) = (offer(&s, k, "AUX-13").pick.copy(), offer(&s, k, "AUX-53").pick);
+    let added = (s.query().devices().get(k)).and_then(|d| d.parts.iter().find_map(|u| u.added));
+    let target = PartTarget::Devices {
+        devices: vec![k.as_uuid()],
+        mode: AssignMode::Replace { from, added },
+    };
+    s.undo(&ew_api::Origin::Gui)
+        .expect("the contactor's own part again");
+    let cmd = s.part_pick_command(&target, &to).expect("the pick's command");
+    run(&mut s, &cmd);
+    assert_eq!(prints(&s), ["53", "54"]);
+}
+
+/// A supply with one + and one -, drawn here and wired, takes the starter's, which has two of each.
+#[test]
+fn a_supply_wired_at_its_plus_takes_one_that_prints_plus_one() {
+    let (mut s, _) = drawn();
+    let known = devices(&s);
+    let target = json!({"new_device": {"letter": "T"}});
+    place(&mut s, "ew.iec.psu-ac-dc@qet10", 45, &target);
+    let g = newest(&s, &known);
+    let supply = functions(&s, g)[0].0;
+    let pin = |s: &Session, name: &str| {
+        let q = s.query();
+        let cps = q.get::<ew_derive::FunctionCps>(supply);
+        cps.iter().find(|c| c.designation == name).expect("a pin").idx
+    };
+    let lamp = lamp(&mut s, 70);
+    let (plus, minus) = (pin(&s, "+"), pin(&s, "-"));
+    connect(&mut s, (supply, plus), (lamp, 0));
+    connect(&mut s, (supply, minus), (lamp, 1));
+    assert_eq!(stands(&s, g, "EW-GEN-PSU-1"), Ok(()));
+    choose(&mut s, g, "EW-GEN-PSU-1");
+    assert_eq!(wires(&s), ends(&[("+1", "X1"), ("-1", "X2")]));
+}
+
+/// A box drawn here has the pins he gave it, and a part's go by their names: the wire at Y stays at Y of a part that
+/// lists its pins in another order, on the page too.
+#[test]
+fn a_drawn_box_takes_the_pins_of_its_part_by_name() {
+    let grid = ew_units::Grid::QET_10PX;
+    // `n` steps from column or row 50, where the box stands.
+    let at = |n: i64| grid.at(50 + n).expect("on the page").0;
+    let step = |n: i64| at(n) - at(0);
+    let (mut s, _) = drawn();
+    let known = devices(&s);
+    let embed = s.starter_embed("ew.gen.blackbox@qet10").expect("the starter box");
+    common::run_cmd(&mut s, "library.embed", json!(embed));
+    let symbol = s
+        .starter_symbol_copy("ew.gen.blackbox@qet10")
+        .expect("the starter box");
+    let def = {
+        let q = s.query();
+        let is = |c: &ew_schema::LibCopy<ew_schema::FnDef>| {
+            c.item
+                .meta
+                .key
+                .as_ref()
+                .is_some_and(|k| k.as_str() == "ew.fn.blackbox")
+        };
+        let found = q.fndefs().iter().find(|(_, c)| is(c)).map(|(id, _)| id);
+        found.expect("its function")
+    };
+    // Nothing is on Q, which no pin of the part is.
+    let pins: Vec<_> = (["X", "Y", "Z", "Q"].iter().enumerate())
+        .map(|(i, name)| json!({"idx": i, "pos": [step(i as i64 + 1), 0], "dir": "up", "name": name}))
+        .collect();
+    let outline = [[0, 0], [step(5), 0], [step(5), step(4)], [0, step(4)]];
+    let page = common::first_page(&s).to_string();
+    let draw = json!({
+        "page": page, "symbol": symbol.to_string(), "pos": [at(0), at(0)],
+        "box": {"outline": outline, "cps": pins},
+        "target": {"new_device": {"letter": "A", "fndef": def.to_string()}},
+    });
+    common::run_cmd(&mut s, "box.black", draw);
+    let a = newest(&s, &known);
+    let thing = functions(&s, a)[0].0;
+    let lamp = lamp(&mut s, 70);
+    connect(&mut s, (thing, 1), (lamp, 0));
+    own_box(&mut s, "BOX-ZYX", &["Z", "X", "Y"]);
+    assert_eq!(stands(&s, a, "BOX-ZYX"), Ok(()));
+    choose(&mut s, a, "BOX-ZYX");
+    assert_eq!(wires(&s), ends(&[("Y", "X1")]));
+    let q = s.query();
+    let cps = q.get::<ew_derive::FunctionCps>(thing);
+    let on_page: Vec<String> = (q.reps().iter())
+        .filter(|(_, r)| r.functions.contains(&thing))
+        .flat_map(|(_, r)| r.box_.iter().flat_map(|b| b.cps.iter()))
+        .filter_map(|c| cps.iter().find(|p| p.idx == c.idx).map(|p| p.designation.clone()))
+        .collect();
+    assert_eq!(on_page, ["X", "Y", "Z"]);
+}
+
+/// The colour and the cross-section of every wire, in order.
+fn looks(s: &Session) -> Vec<(String, String)> {
+    let q = s.query();
+    let partition = q.get::<PotentialPartition>(());
+    let mut out: Vec<(String, String)> = (q.connections().iter())
+        .filter_map(|(id, c)| {
+            let ew_schema::Endpoint::Cp(f, idx) = &c.a else {
+                return None;
+            };
+            let potential = partition.potential_at(EndpointKey::Cp(*f, *idx))?;
+            let props = q.get::<WirePropsOf>(potential.id);
+            let p = props.wires.get(&id)?;
+            let colour = (p.colour.as_ref()).map(|c| format!("{:?}", c.value));
+            let csa = p.csa.as_ref().and_then(|c| c.value.area_mm2());
+            Some((
+                colour.unwrap_or_default(),
+                csa.map(|c| c.to_string()).unwrap_or_default(),
+            ))
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+/// Three heaters of QElectroTech's own kind in delta behind three terminals; their points are `named`.
+fn delta(named: [&str; 2]) -> String {
+    let ends = |a, b| [(0, -10, "n", a), (0, 10, "s", b)];
+    let generic = kind(&[("type", "generic")]);
+    let defs = [
+        def(
+            "50_heatings",
+            "element",
+            "simple",
+            "",
+            1,
+            &ends(named[0], named[1]),
+        ),
+        def("", "terminal", "terminal", &generic, 2, &ends("", "")),
+    ];
+    let at = |i: u32| (100 + 100 * i, ["U", "V", "W"][i as usize]);
+    let elements: Vec<String> = (0..3)
+        .flat_map(|i| {
+            let (x, phase) = at(i);
+            let (terminal, heater) = (format!("X1:{phase}"), format!("-R{}", i + 1));
+            [
+                placed("terminal.elmt", 1 + i, (x, 100), 2, &terminal, true, "", &[]),
+                placed(
+                    "50_heatings/element.elmt",
+                    4 + i,
+                    (x, 300),
+                    2,
+                    &heater,
+                    true,
+                    "",
+                    &[],
+                ),
+            ]
+        })
+        .collect();
+    let wires: Vec<String> = (0..3)
+        .flat_map(|i| {
+            [
+                wire(1 + i, 2, 1, 4 + i, 1, 0, &[]),
+                wire(4 + i, 1, 1, 4 + (i + 1) % 3, 1, 0, &[]),
+            ]
+        })
+        .collect();
+    file(&defs, &elements, &wires)
+}
+
+/// The import says what an element is, never which conductor a point carries that its file does not call so: heaters in
+/// delta stay on phase wires, in a project imported now and in one an earlier version imported.
+#[test]
+fn a_heater_in_delta_stays_on_phase_wires() {
+    for named in [["", ""], ["1", "2"]] {
+        for (when, s) in [
+            ("imported now", imported("delta", &delta(named))),
+            ("an older project", older(&delta(named))),
+        ] {
+            let (heater, pins, _) = functions(&s, tagged(&s, "-R1"))[0].clone();
+            assert_eq!(
+                s.imported_element(heater.as_uuid()).map(|e| e.function),
+                Some("ew.fn.heater")
+            );
+            assert_eq!(pins, ["1", "2"], "{when}");
+            let looks = looks(&s);
+            assert_eq!(looks.len(), 6);
+            assert!(
+                (looks.iter()).all(|(colour, csa)| colour.contains("Bk") && csa == "0.75"),
+                "{when}: {looks:?}"
+            );
+            assert_eq!(found(&s, "EW-POT-001").len(), 0, "{when}");
+        }
+    }
+    // Its own names say it.
+    let s = imported("delta-named", &delta(["L", "N"]));
+    assert!(!found(&s, "EW-POT-001").is_empty());
+}
+
+/// A name an older project holds says not who gave it: it stays, as a person's.
+#[test]
+fn a_name_without_the_mark_is_a_persons() {
+    let (mut s, k) = relay_here(2, true);
+    let second = functions(&s, k)[2].0;
+    let cmd = AnyCommand {
+        name: "fields.set".into(),
+        params: json!({"kind": "function", "targets": [second.to_string()], "path": "cp_overrides",
+            "value": [{"idx": 0, "designation": "23"}, {"idx": 1, "designation": "24"}]}),
+    };
+    run(&mut s, &cmd);
+    own_relay(&mut s, "K-13-43", &[(NO, ["13", "14"]), (NO, ["43", "44"])]);
+    assert_eq!(stands(&s, k, "K-13-43"), Ok(()));
+    choose(&mut s, k, "K-13-43");
+    assert_eq!(
+        drawn_pins(&s, k),
+        strs(&[&["13", "14"], &["23", "24"], &["A1", "A2"]])
+    );
+}

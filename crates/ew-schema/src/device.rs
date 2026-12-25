@@ -979,6 +979,11 @@ pub struct CpOverride {
     /// The closure of a fluid port: a plug, a silencer or a blanking (doc 03 §15, FR-FLU-028).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub closure: Option<PortClosure>,
+    /// The program gave [`designation`](Self::designation), so that two contacts of a device do not print the same pins
+    /// (doc 07 §3.3.1): it goes when a part names the pin; absent: a person typed it. An optional member, additive
+    /// within format 0.1 (ADR-0011 amendment 6): an older build keeps it and prints the same.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub by_program: bool,
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,

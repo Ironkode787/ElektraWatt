@@ -14,10 +14,10 @@ use ew_schema::Device;
 use serde_json::{Value, json};
 
 const COIL: &str = "ew.iec.coil@qet10";
-const CONTACT: &str = "ew.iec.contact-no@qet10";
+pub(crate) const CONTACT: &str = "ew.iec.contact-no@qet10";
 
 /// Places the starter symbol `key` on the first page at column `col` of row 40, for `target`.
-fn place(s: &mut Session, key: &str, col: i64, target: &Value) {
+pub(crate) fn place(s: &mut Session, key: &str, col: i64, target: &Value) {
     if let Some(embed) = s.starter_embed(key) {
         common::run_cmd(s, "library.embed", json!(embed));
     }
@@ -36,13 +36,13 @@ fn place(s: &mut Session, key: &str, col: i64, target: &Value) {
 }
 
 /// A contact from the symbol browser placed for `device`, as Join places it where the device has no free contact.
-fn join(s: &mut Session, device: Id<Device>, col: i64) {
+pub(crate) fn join(s: &mut Session, device: Id<Device>, col: i64) {
     let target = json!({"join_device": {"device": device.to_string(), "role": "aux"}});
     place(s, CONTACT, col, &target);
 }
 
 /// What EW-CORE-045 says of `s`.
-fn doubled(s: &Session) -> Vec<String> {
+pub(crate) fn doubled(s: &Session) -> Vec<String> {
     (ew_checks::run(&s.query(), &ew_checks::FULL, ew_checks::CheckMode::Online).findings)
         .into_iter()
         .filter(|f| f.rule == "EW-CORE-045")
@@ -51,7 +51,7 @@ fn doubled(s: &Session) -> Vec<String> {
 }
 
 /// A project with a relay's coil drawn here, and the relay.
-fn drawn() -> (Session, Id<Device>) {
+pub(crate) fn drawn() -> (Session, Id<Device>) {
     let mut s = Session::new_project(
         ProjectTemplate::Builtin,
         NewProjectKind::Schematic,

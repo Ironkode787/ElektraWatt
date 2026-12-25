@@ -24,7 +24,6 @@ use crate::commands::library::{check_copy, read_copy};
 use crate::error::CmdError;
 use crate::geometry::{RepCp, rep_cps, sub};
 use crate::meta::CommandMeta;
-use crate::normalise::entry_after;
 use crate::normalise::part_functions::{FollowedEnds, followed, followed_ends, piece_pairs};
 use crate::proxy::UuidS;
 use crate::tx::TxBuilder;
@@ -610,7 +609,7 @@ fn piece_moves(
         .added
         .is_some_and(|n| device.parts.iter().any(|u| u.added == Some(n)));
     let main = func.role == ew_schema::FnRole::Main;
-    let n = entry_after(&new.function_template, Some(pairs), was, main, added);
+    let n = ew_derive::part_lay::entry_after(&new.function_template, Some(pairs), was, main, added);
     let FollowedEnds {
         same,
         old,

@@ -14,7 +14,7 @@ use ew_mltext::{NaturalKey, natural_key};
 use ew_rds::Aspect;
 use ew_schema::{Device, DeviceState, FnRole, Function, Page, Representation};
 
-use super::function_kind::{fndef_name, function_kind_text};
+use super::function_kind::{fndef_name, function_kind_printed};
 use super::{
     Builder, Drawable, EARTH_CONNECTION, Keyed, NOT_DRAWN, NavRole, Ranked, drawable, drawn_as_members,
     folios, sorted, state_word,
@@ -247,12 +247,12 @@ fn device_node(
         pages.sort();
         pages.dedup();
         facets.extend(pages.into_iter().map(|p| ("page".to_owned(), p)));
-        // The function's kind in words (`Coil A1-A2`, `NO contact 13-14`), its FnDef key
+        // The function's kind in words with the pins it prints (`Coil A1-A2`, `NO contact 23-24`), its FnDef key
         // only for a FnDef without a category (doc 16a P2); the order stays the FnDef key's.
         let label = q
             .functions()
             .get(*f)
-            .map_or_else(|| plain(name.clone()), |x| function_kind_text(q, x));
+            .map_or_else(|| plain(name.clone()), |x| function_kind_printed(q, x));
         let fnode = b.push(
             Some(node),
             NavRole::Function,

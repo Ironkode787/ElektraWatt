@@ -575,6 +575,7 @@ pub(super) fn set_closures(
                     description: None,
                     unused: false,
                     closure,
+                    by_program: false,
                     extra: Extra::new(),
                 }),
                 None => {}

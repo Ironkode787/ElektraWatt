@@ -216,11 +216,61 @@ fn two_digits(s: &str) -> bool {
     s.len() == 2 && s.bytes().all(|b| b.is_ascii_digit())
 }
 
+/// Override `o` without a name the program gave (doc 07 §3.3.1); `None` where nothing is left of it.
+pub(crate) fn unmarked(mut o: CpOverride) -> Option<CpOverride> {
+    if o.by_program {
+        o.designation = None;
+        o.by_program = false;
+    }
+    let says = o.designation.is_some()
+        || o.alias.is_some()
+        || o.description.is_some()
+        || o.unused
+        || o.closure.is_some()
+        || !o.extra.is_empty();
+    says.then_some(o)
+}
+
+/// The names the program gave the pins of function `f` taken away; whether there was one.
+pub(crate) fn drop_marked_names(tx: &mut TxBuilder<'_>, f: Id<Function>) -> Result<bool, CmdError> {
+    let func = tx.require::<Function>(f)?;
+    if !func.cp_overrides.iter().any(|o| o.by_program) {
+        return Ok(false);
+    }
+    let kept = func.cp_overrides.iter().cloned().filter_map(unmarked).collect();
+    let kept =
+        KeyedList::from_vec(kept).map_err(|e| CmdError::internal(format!("the pin names of {f}: {e}")))?;
+    tx.update::<Function>(f, |func| func.cp_overrides = kept)?;
+    Ok(true)
+}
+
+/// The pin names the functions of `device` beside `group` print.
+fn printed_beside(q: &ew_derive::Q, device: Id<Device>, group: &[Id<Function>]) -> Vec<String> {
+    (q.idx().functions_of_device(device))
+        .filter(|f| !group.contains(f))
+        .flat_map(|f| printed(q, f))
+        .collect()
+}
+
+/// The pin names function `f` prints.
+fn printed(q: &ew_derive::Q, f: Id<Function>) -> Vec<String> {
+    let cps = q.get::<ew_derive::FunctionCps>(f);
+    cps.iter().map(|c| c.designation.clone()).collect()
+}
+
+/// Whether a pin name of `group` is printed on another function of `device` too.
+pub(crate) fn pins_double(q: &ew_derive::Q, device: Id<Device>, group: &[Id<Function>]) -> bool {
+    let others = printed_beside(q, device, group);
+    let doubles = |name: String| others.iter().any(|o| fold(o) == fold(&name));
+    group.iter().flat_map(|f| printed(q, *f)).any(doubles)
+}
+
 /// The default pin names of an arriving group on `device` (doc 03 §7 "pin names", rule of the default on attaching):
 /// `group` is the functions of one arriving part use, or the one function without a part, already on `device`. Where
 /// one of its printed names is printed on another function of `device` already (ASCII case-insensitive), every pin of
-/// the group without a name the person gave is renamed in the same step, stored as a rename (`cp_overrides`), so that
-/// a printed name does not change when another part is added later:
+/// the group without a name the person gave is renamed in the same step, stored as a rename (`cp_overrides`) that the
+/// program gave ([`CpOverride::by_program`]), so that a printed name does not change when another part is added later. A
+/// name the program gave before is none: it goes first, and the pin may be named again:
 ///
 /// - names that are all contact numbers of two digits move to the lowest free tens (13-14 becomes 23-24; a group of
 ///   several tens takes as many free tens, in order);
@@ -233,18 +283,12 @@ pub(crate) fn name_pins(
     device: Id<Device>,
     group: &[Id<Function>],
 ) -> Result<Option<Text>, CmdError> {
+    for f in group {
+        drop_marked_names(tx, *f)?;
+    }
     let (others, pins) = {
         let q = ew_derive::Q::new(tx.planning_model()?);
-        let mut others: Vec<String> = Vec::new();
-        for f in tx.functions_of_device(device) {
-            if !group.contains(&f) {
-                others.extend(
-                    q.get::<ew_derive::FunctionCps>(f)
-                        .iter()
-                        .map(|c| c.designation.to_string()),
-                );
-            }
-        }
+        let others = printed_beside(&q, device, group);
         // The group's pins without a name the person gave, each with its printed name.
         let mut pins: Vec<(Id<Function>, u16, String)> = Vec::new();
         for f in group {
@@ -285,7 +329,10 @@ pub(crate) fn name_pins(
         let func = tx.require::<Function>(*f)?;
         let mut overrides: Vec<CpOverride> = func.cp_overrides.iter().cloned().collect();
         match overrides.iter_mut().find(|o| o.idx == *idx) {
-            Some(o) => o.designation = Some(designation),
+            Some(o) => {
+                o.designation = Some(designation);
+                o.by_program = true;
+            }
             None => overrides.push(CpOverride {
                 idx: *idx,
                 designation: Some(designation),
@@ -293,6 +340,7 @@ pub(crate) fn name_pins(
                 description: None,
                 unused: false,
                 closure: None,
+                by_program: true,
                 extra: Extra::new(),
             }),
         }

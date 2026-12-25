@@ -1219,7 +1219,8 @@ pub(crate) fn device_cp_entries(q: &Q, device: Id<Device>) -> Vec<DeviceCpEntry>
 }
 
 /// Builds the `fields.set` command that sets or clears the designation override of CP `idx` on `function`,
-/// preserving all other override fields (`unused`, `alias`, `description`, `closure`, `extra`).
+/// preserving all other override fields (`unused`, `alias`, `description`, `closure`, `extra`). A name typed so is a
+/// person's: it takes the program's mark with it (`by_program`), and so does Reset.
 pub(crate) fn cp_designation_command(
     q: &Q,
     function: Id<ew_schema::Function>,
@@ -1254,7 +1255,10 @@ pub(crate) fn cp_designation_command(
     let mut list: Vec<ew_schema::CpOverride> = func.cp_overrides.iter().cloned().collect();
     let at = list.iter().position(|o| o.idx == idx);
     match (at, ident) {
-        (Some(i), Some(d)) => list[i].designation = Some(d),
+        (Some(i), Some(d)) => {
+            list[i].designation = Some(d);
+            list[i].by_program = false;
+        }
         (None, Some(d)) => {
             list.push(ew_schema::CpOverride {
                 idx,
@@ -1263,12 +1267,14 @@ pub(crate) fn cp_designation_command(
                 description: None,
                 unused: false,
                 closure: None,
+                by_program: false,
                 extra: Default::default(),
             });
             list.sort_by_key(|o| o.idx);
         }
         (Some(i), None) => {
             list[i].designation = None;
+            list[i].by_program = false;
             let o = &list[i];
             if o.alias.is_none()
                 && o.description.is_none()

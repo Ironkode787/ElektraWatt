@@ -275,6 +275,7 @@ fn follow_part(tx: &mut TxBuilder<'_>, dev: &Device, part: &LibCopy<Part>) -> Re
                 description: None,
                 unused: false,
                 closure: None,
+                by_program: false,
                 extra: Extra::new(),
             });
         }

@@ -302,7 +302,9 @@ pub fn part_pins(functions: &[OwnFunction], part: &Part, def_of: &dyn Fn(&LibRef
 /// definition's, or a drawn box's pin) and the name it prints.
 pub struct OwnFunction { pub main: bool, pub piece: Option<usize>, pub def: FnDef, pub points: Vec<(u16, String, String)> }
 /// The entry, and per point the function's connection point there and the part's pin; `None`: the piece has no such pin.
-pub struct TakenPiece { pub entry: usize, pub pins: Vec<(u16, Option<(u16, Option<u16>)>)> }
+/// `whole`: it takes the piece, which has a pin for every point.
+pub struct TakenPiece { pub entry: usize, pub pins: Vec<(u16, Option<PartPin>)>, pub whole: bool }
+pub type PartPin = (u16, Option<u16>);
 ```
 
 1. **The piece.** A piece of its category and contact kind, each taken once: first every function gets the piece that

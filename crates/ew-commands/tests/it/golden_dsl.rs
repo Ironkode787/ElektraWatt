@@ -591,7 +591,7 @@ fn expected_records(i: &Ids) -> Vec<Record> {
 fn with_pins(r: Record, names: &[&str]) -> Record {
     let mut v = serde_json::to_value(r).expect("a record");
     v["cp_overrides"] = (names.iter().enumerate())
-        .map(|(i, n)| serde_json::json!({"idx": i, "designation": n}))
+        .map(|(i, n)| serde_json::json!({"idx": i, "designation": n, "by_program": true}))
         .collect();
     serde_json::from_value(v).expect("a record")
 }

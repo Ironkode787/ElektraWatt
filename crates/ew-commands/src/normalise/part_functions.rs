@@ -46,16 +46,19 @@
 //!
 //! **The first part of a device** (doc 07 §3.3 rule 3, [`take_entries`]): a device drawn or imported before it had a
 //! part, or whose functions followed none of its old part's entries, gets one. Each of its own functions takes the entry
-//! of its category and contact kind whose pin names are its own, else the first left; what the part has more is made
+//! that `ew_derive::part_pins` finds for it, each of its points the pin found there; what the part has more is made
 //! undrawn, and so offered. Its drawing stays: a representation keeps its symbol, with a pin map where the indices
 //! differ. A valve is N-FL-1's; a terminal takes its entry and gets no further function, its levels being its part's.
+//! Where a part replaces another, a contact beyond the old part's takes a piece left in the same way ([`settle`]). A pin
+//! name the program gave goes with the old piece, and one a person typed stays, with a notice (doc 07 §3.3.1).
 //!
 //! Idempotent: a function that followed follows an entry of a part use of its device, so it is not taken again.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use ew_derive::part_lay;
+use ew_derive::part_lay::{self, entry_after};
+use ew_derive::{OwnFunction, TakenPiece};
 use ew_ids::Id;
 use ew_schema::{
     ContactKind, Device, FnDef, FnRole, Function, FunctionKind, KeyedList, Kind, LibCopy, Page, Part,
@@ -63,7 +66,9 @@ use ew_schema::{
 };
 use ew_units::{Grid, Pt2};
 
-use crate::commands::added_part::{HeldBy, Hold, function_hold};
+use crate::commands::added_part::{
+    HeldBy, Hold, drop_marked_names, function_hold, name_pins, pins_double, unmarked,
+};
 use crate::commands::connection::follow_moved_cps;
 use crate::commands::library_update::{apply_remap, attached};
 use crate::error::CmdError;
@@ -115,6 +120,9 @@ impl Normaliser for PartFunctions {
                     continue;
                 };
                 changed |= follow_device(tx, &dev, Change::Replaced(&old, &new, group))?;
+                if group.is_some() || followed_own(tx, &before) {
+                    changed |= settle(tx, &dev, (&old, &new), group)?;
+                }
             }
             let own = |d: &Device| d.own_part().map(|u| u.part.copy);
             if own(&dev).is_some() && own(&dev) != own(&before) && !followed_own(tx, &before) {
@@ -155,20 +163,66 @@ fn followed_own(tx: &TxBuilder<'_>, before: &Device) -> bool {
         .any(|f| followed(tx, &before.parts, f, None).is_some())
 }
 
-/// The names function `f` of definition `def` prints at its connection points before the transaction, each with its
-/// index; those of its definition where the transaction made it.
-fn printed(tx: &TxBuilder<'_>, f: &Function, def: &FnDef) -> Vec<(u16, String)> {
-    let q = ew_derive::Q::new(tx.base_model());
-    let before = q.get::<ew_derive::FunctionCps>(f.id);
-    if q.functions().contains(f.id) {
-        (before.iter())
-            .map(|c| (c.idx, c.designation.to_string()))
-            .collect()
-    } else {
-        (def.cps.iter())
-            .map(|c| (c.idx, c.designation.as_str().to_owned()))
-            .collect()
+/// A function of a device, with the piece of its part it has already.
+type Follower = (Arc<Function>, Option<usize>);
+
+/// Function `f` as `ew_derive::part_pins` reads it, with the names it prints before the transaction; one the transaction
+/// made prints its definition's. `None` where the project does not hold its definition: no piece can be found for it.
+fn own_function(tx: &TxBuilder<'_>, base: &ew_derive::Q, (f, piece): &Follower) -> Option<OwnFunction> {
+    if base.functions().contains(f.id) {
+        return ew_derive::own_function(base, f.id, *piece);
     }
+    let def = tx.get::<LibCopy<FnDef>>(f.def)?.item.clone();
+    let name = |c: &ew_schema::CpDef| c.designation.to_string();
+    Some(OwnFunction {
+        main: f.role == FnRole::Main,
+        piece: *piece,
+        points: def.cps.iter().map(|c| (c.idx, name(c), name(c))).collect(),
+        def,
+    })
+}
+
+/// What [`take_pieces`] did.
+struct Taken {
+    /// The entries of the part that have a function now.
+    entries: BTreeSet<usize>,
+    /// The functions that have none.
+    left: Vec<Id<Function>>,
+    /// Whether anything changed.
+    changed: bool,
+}
+
+/// Each of `functions` (in ID order) that has no piece given the one of `part` that `ew_derive::part_pins` finds for it,
+/// where that has a pin for each of its points ([`take_entry`]).
+fn take_pieces(
+    tx: &mut TxBuilder<'_>,
+    device: Id<Device>,
+    functions: &[Follower],
+    part: &Part,
+) -> Result<Taken, CmdError> {
+    let base = ew_derive::Q::new(tx.base_model());
+    let (functions, own): (Vec<&Follower>, Vec<OwnFunction>) = (functions.iter())
+        .filter_map(|f| Some((f, own_function(tx, &base, f)?)))
+        .unzip();
+    let pieces = ew_derive::part_pins(&own, part, &|r| {
+        let def: Id<FnDef> = ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
+        tx.get::<LibCopy<FnDef>>(def).map(|c| c.item.clone())
+    });
+    let mut out = Taken {
+        entries: functions.iter().filter_map(|(_, piece)| *piece).collect(),
+        left: Vec::new(),
+        changed: false,
+    };
+    for ((f, _), found) in (functions.into_iter().zip(pieces)).filter(|((_, piece), _)| piece.is_none()) {
+        match found.filter(|t| t.whole) {
+            Some(found) => {
+                out.entries.insert(found.entry);
+                out.changed |= take_entry(tx, device, f, part, &found)?;
+            }
+            None => out.left.push(f.id),
+        }
+    }
+    Ok(out)
 }
 
 /// Device `dev`'s own functions made those of its own part (doc 07 §3.3 rule 3; the module's *The first part of a
@@ -198,57 +252,26 @@ pub(crate) fn take_entries(tx: &mut TxBuilder<'_>, dev: &Device) -> Result<bool,
     if !functions.iter().any(|f| f.role == FnRole::Main) {
         return Ok(false);
     }
-    functions.sort_by_key(|f| (f.role != FnRole::Main, f.id));
-    let mut taken: BTreeSet<usize> = BTreeSet::new();
+    functions.sort_by_key(|f| f.id);
     // What names its entry already keeps it.
-    functions.retain(|f| {
-        let at = f.template_entry.map(usize::from);
-        let follows = at.filter(|n| template.get(*n).is_some_and(|t| entry_def(t) == f.def));
-        follows.is_none_or(|n| !taken.insert(n))
-    });
-    let mut changed = false;
-    for by_name in [true, false] {
-        let mut left = Vec::new();
-        for f in functions {
-            let Some(own) = tx.get::<LibCopy<FnDef>>(f.def) else {
-                continue;
-            };
-            let names = printed(tx, &f, &own.item);
-            let of_its_kind = |n: &usize| {
-                !taken.contains(n)
-                    && defs[*n].as_ref().is_some_and(|d| {
-                        let ((a, b, _), (x, y, _)) = (&d.item.category, &own.item.category);
-                        a == x && b == y && d.item.contact_kind == own.item.contact_kind
-                    })
-            };
-            let same_names = |n: &usize| {
-                let sorted = |v: Vec<(u16, String)>| -> Vec<String> {
-                    let mut v: Vec<String> = v.iter().map(|(_, s)| fold(s)).collect();
-                    v.sort();
-                    v
-                };
-                defs[*n]
-                    .as_ref()
-                    .is_some_and(|d| sorted(entry_cps(&part.item, *n, &d.item)) == sorted(names.clone()))
-            };
-            // The main function the part's main entry, where that is of its kind.
-            let mut entries: Vec<usize> = (0..template.len()).filter(of_its_kind).collect();
-            entries.sort_by_key(|n| (template[*n].main != (f.role == FnRole::Main), *n));
-            let entry = entries.into_iter().find(|n| !by_name || same_names(n));
-            match (entry, &entry.and_then(|n| defs[n].clone())) {
-                (Some(n), Some(def)) => {
-                    taken.insert(n);
-                    changed |= take_entry(tx, &f, &names, (&part.item, n), def)?;
-                }
-                _ => left.push(f),
-            }
-        }
-        functions = left;
-    }
+    let named = ew_derive::piece_owners(functions.iter().filter_map(|f| {
+        let n = f.template_entry.map(usize::from)?;
+        let names = template.get(n).is_some_and(|t| entry_def(t) == f.def);
+        names.then_some((f.id, n, &**f))
+    }));
+    let functions: Vec<Follower> = (functions.into_iter())
+        .map(|f| (f.clone(), named.get(&f.id).copied()))
+        .collect();
+    let taken = take_pieces(tx, dev.id, &functions, &part.item)?;
+    let mut changed = name_again(tx, dev, &functions, &taken.left)? || taken.changed;
     if dev.aspects.terminal.is_some() {
         return Ok(changed);
     }
-    for (n, def) in defs.iter().enumerate().filter(|(n, _)| !taken.contains(n)) {
+    for (n, def) in defs
+        .iter()
+        .enumerate()
+        .filter(|(n, _)| !taken.entries.contains(n))
+    {
         let Some(def) = def else { continue };
         // A function without a pin of its own (a mark) is drawn, never placed.
         if def.item.is_mark() {
@@ -259,70 +282,213 @@ pub(crate) fn take_entries(tx: &mut TxBuilder<'_>, dev: &Device) -> Result<bool,
     Ok(changed)
 }
 
-/// Function `f`, which prints `names`, made to follow entry `n` of `part` with the FnDef copy `def`: it takes the
-/// definition and the index, each connection point its pin of the entry ([`ew_schema::starter::pins_of`]) and what is
-/// attached there with it; a rename the entry's own name makes needless goes. A box keeps its definition, whose pins are
-/// its own, and so does a function with a point the entry has no pin for. Whether it changed.
+/// Function `f` of `device` made to follow the piece `piece` of `part`: it takes the piece's definition and index, and
+/// what is attached at each of its points goes to that point's pin there. A name the program gave it goes, and one a person
+/// typed stays on its pin; a name that is the part's own is none. A box keeps its definition, whose pins are its own.
+/// Whether it changed.
 fn take_entry(
     tx: &mut TxBuilder<'_>,
+    device: Id<Device>,
     f: &Function,
-    names: &[(u16, String)],
-    (part, n): (&Part, usize),
-    def: &LibCopy<FnDef>,
+    part: &Part,
+    piece: &TakenPiece,
 ) -> Result<bool, CmdError> {
-    let entry = u16::try_from(n).ok();
-    let pins = entry_cps(part, n, &def.item);
-    let to: BTreeMap<u16, (u16, String)> = if def.id == f.def {
-        pins.iter().map(|p| (p.0, p.clone())).collect()
-    } else if def.item.contact_kind == ContactKind::BlackBox {
+    let n = piece.entry;
+    let def = tx.require::<LibCopy<FnDef>>(entry_def(&part.function_template[n]))?;
+    if def.item.cps.is_empty() && def.id != f.def {
         return Ok(false);
-    } else {
-        let points: Vec<&str> = names.iter().map(|(_, s)| s.as_str()).collect();
-        let named: Vec<&str> = pins.iter().map(|(_, s)| s.as_str()).collect();
-        let contact = matches!(
-            def.item.contact_kind,
-            ContactKind::No | ContactKind::Nc | ContactKind::Co
-        );
-        let at = ew_schema::starter::pins_of(&points, &named, contact);
-        if at.contains(&None) {
-            return Ok(false);
-        }
-        (names.iter().zip(at))
-            .filter_map(|((i, _), k)| Some((*i, pins.get(k?)?.clone())))
-            .collect()
-    };
+    }
+    let to: BTreeMap<u16, u16> = (piece.pins.iter())
+        .filter_map(|(from, to)| Some((*from, (*to)?.0)))
+        .collect();
     let remap: BTreeMap<(Id<Function>, u16), u16> = (to.iter())
-        .filter(|(from, (to, _))| *from != to)
-        .map(|(from, (to, _))| ((f.id, *from), *to))
+        .filter(|(from, to)| from != to)
+        .map(|(from, to)| ((f.id, *from), *to))
+        .collect();
+    // A box draws the pins of its part: one without its name goes, where nothing is on it.
+    let gone: BTreeSet<u16> = (piece.pins.iter())
+        .filter(|(_, to)| to.is_none() && !part.cp_pattern.is_empty())
+        .map(|(from, _)| *from)
+        .filter(|from| attached(tx, f.id, *from).is_empty())
         .collect();
     for r in tx.reps_of_function(f.id) {
-        keep_drawing(tx, r, f.id, &|i| to.get(&i).map(|(t, _)| *t))?;
+        if tx.get::<Representation>(r).is_some_and(|x| x.box_.is_some()) && !gone.is_empty() {
+            tx.update::<Representation>(r, |x| {
+                (x.box_.iter_mut()).for_each(|b| b.cps.retain(|c| !gone.contains(&c.idx)));
+            })?;
+        }
+        keep_drawing(tx, r, f.id, &|i| to.get(&i).copied())?;
     }
     apply_remap(tx, &remap)?;
+    let names = entry_cps(part, n, &def.item);
     tx.update::<Function>(f.id, |x| {
         x.def = def.id;
-        x.template_entry = entry;
+        x.template_entry = u16::try_from(n).ok();
         let kept = (x.cp_overrides.iter().cloned()).filter_map(|mut o| {
-            let own = to.values().find(|(i, _)| *i == o.idx).map(|(_, name)| fold(name));
+            let own = names
+                .iter()
+                .find(|(i, _)| *i == o.idx)
+                .map(|(_, name)| fold(name));
             if o.designation.as_ref().map(|d| fold(d.as_str())) == own {
                 o.designation = None;
             }
-            let plain = ew_schema::CpOverride {
-                idx: o.idx,
-                designation: None,
-                alias: None,
-                description: None,
-                unused: false,
-                closure: None,
-                extra: ew_schema::Extra::new(),
-            };
-            (o != plain).then_some(o)
+            unmarked(o)
         });
         if let Ok(kept) = KeyedList::from_vec(kept.collect()) {
             x.cp_overrides = kept;
         }
     })?;
+    typed_names_stay(tx, device, f.id, part, &names);
     Ok(true)
+}
+
+/// Says that function `f` of `device` keeps the names a person typed at its pins, where its new piece of `part` prints
+/// `names` there.
+fn typed_names_stay(
+    tx: &mut TxBuilder<'_>,
+    device: Id<Device>,
+    f: Id<Function>,
+    part: &Part,
+    names: &[(u16, String)],
+) {
+    let typed: Vec<(String, String)> = (tx.get::<Function>(f).iter())
+        .flat_map(|x| x.cp_overrides.iter())
+        .filter(|o| !o.by_program)
+        .filter_map(|o| {
+            let (_, prints) = names.iter().find(|(i, _)| *i == o.idx)?;
+            let typed = o.designation.as_ref()?.to_string();
+            (fold(&typed) != fold(prints)).then(|| (typed, prints.clone()))
+        })
+        .collect();
+    if typed.is_empty() {
+        return;
+    }
+    let one = typed.len() == 1;
+    let (typed, prints): (Vec<_>, Vec<_>) = typed.into_iter().unzip();
+    let list = |v: Vec<String>| words::and_list(v.into_iter().map(ew_l10n::TextArg::Plain).collect());
+    let (device, number) = (words::device(tx, device), part.part_number.as_str());
+    tx.notice(if one {
+        text!(
+            "notice-pin-name-stays-one",
+            device,
+            list(typed),
+            number,
+            list(prints)
+        )
+    } else {
+        text!(
+            "notice-pin-name-stays-many",
+            device,
+            list(typed),
+            number,
+            list(prints)
+        )
+    });
+}
+
+/// The pin names of `dev` after a part of it became another (doc 07 §3.3.1): the names the program gave go from the
+/// part's functions `of_it`; then what still doubles is named again: a contact of `left`, those of them without a piece
+/// (never the main function), and the functions of each added part. What printed a name
+/// twice before the transaction, without the program having named it, does so still. Whether a name changed.
+fn name_again(
+    tx: &mut TxBuilder<'_>,
+    dev: &Device,
+    of_it: &[Follower],
+    left: &[Id<Function>],
+) -> Result<bool, CmdError> {
+    let mut functions = tx.functions_of_device(dev.id);
+    functions.sort();
+    let aux = |f: &&Id<Function>| tx.get::<Function>(**f).is_some_and(|x| x.role != FnRole::Main);
+    let mut arrive: Vec<Vec<Id<Function>>> = left.iter().filter(aux).map(|f| vec![*f]).collect();
+    for n in dev.parts.iter().filter_map(|u| u.added) {
+        let theirs = |f: &Id<Function>| tx.get::<Function>(*f).is_some_and(|x| x.added == Some(n));
+        arrive.push(functions.iter().copied().filter(theirs).collect());
+    }
+    let names = |tx: &TxBuilder<'_>, functions: &[Id<Function>]| -> Vec<KeyedList<ew_schema::CpOverride>> {
+        (functions.iter())
+            .filter_map(|f| tx.get::<Function>(*f).map(|x| x.cp_overrides.clone()))
+            .collect()
+    };
+    let start = names(tx, &functions);
+    let of_arriving: Vec<_> = arrive.iter().map(|a| names(tx, a)).collect();
+    for (f, _) in of_it {
+        drop_marked_names(tx, f.id)?;
+    }
+    for (group, before) in arrive.iter().zip(of_arriving) {
+        let by_program = before.iter().any(|o| o.iter().any(|o| o.by_program));
+        let doubled = pins_double(&ew_derive::Q::new(tx.base_model()), dev.id, group);
+        if doubled && !by_program || !pins_double(&ew_derive::Q::new(tx.planning_model()?), dev.id, group) {
+            continue;
+        }
+        let said = name_pins(tx, dev.id, group)?;
+        if names(tx, group) != before {
+            said.into_iter().for_each(|said| tx.notice(said));
+        }
+    }
+    Ok(names(tx, &functions) != start)
+}
+
+/// Another part `new` in the place of `old` among `dev`'s part uses `group`, its functions made to follow it
+/// ([`follow_device`]): an own contact beyond the old part's, whose piece another function had, takes a piece left; the
+/// names the program gave are given again, and one a person typed is said to stay. Whether anything changed.
+fn settle(
+    tx: &mut TxBuilder<'_>,
+    dev: &Device,
+    (old, new): (&LibCopy<Part>, &LibCopy<Part>),
+    group: Option<u16>,
+) -> Result<bool, CmdError> {
+    if new.item.function_template.is_empty()
+        || part_lay::is_version_of(old, &new.item)
+        || crate::normalise::valve_functions::valve_part(tx, dev).is_some()
+    {
+        return Ok(false);
+    }
+    let mut functions: Vec<Arc<Function>> = (tx.functions_of_device(dev.id).into_iter())
+        .filter_map(|f| tx.get::<Function>(f))
+        .filter(|f| {
+            group_of(f, &dev.parts) == group
+                && matches!(f.kind, FunctionKind::Normal | FunctionKind::BlackBox)
+        })
+        .collect();
+    functions.sort_by_key(|f| f.id);
+    let follows: Vec<Option<(Id<Part>, usize)>> = (functions.iter())
+        .map(|f| followed(tx, &dev.parts, f, None))
+        .collect();
+    let has = ew_derive::piece_owners((functions.iter().zip(&follows)).filter_map(|(f, now)| {
+        let (_, n) = now.filter(|(p, _)| *p == new.id)?;
+        Some((f.id, n, &**f))
+    }));
+    for (f, n) in &has {
+        let def = tx.require::<LibCopy<FnDef>>(entry_def(&new.item.function_template[*n]))?;
+        typed_names_stay(tx, dev.id, *f, &new.item, &entry_cps(&new.item, *n, &def.item));
+    }
+    if group.is_some() {
+        let functions: Vec<Follower> = functions.into_iter().map(|f| (f, None)).collect();
+        return name_again(tx, dev, &functions, &[]);
+    }
+    // One that had a piece of the old part and follows none of the new stays as it was: its pins decided that.
+    let base = (tx.base_row(&(Kind::Device, dev.id.cast()))).and_then(|r| r.get::<Device>().cloned());
+    let had: Vec<(Id<Function>, usize, Arc<Function>)> = (functions.iter())
+        .filter_map(|f| {
+            tx.base_row(&(Kind::Function, f.id.cast()))?
+                .get::<Function>()
+                .cloned()
+        })
+        .filter_map(|f| {
+            let (_, n) = followed(tx, &base.as_ref()?.parts, &f, None).filter(|(p, _)| *p == old.id)?;
+            Some((f.id, n, f))
+        })
+        .collect();
+    let had = ew_derive::piece_owners(had.iter().map(|(id, n, f)| (*id, *n, &**f)));
+    let functions: Vec<_> = (functions.into_iter().zip(follows))
+        .filter(|(f, now)| match now {
+            Some((p, _)) => *p == new.id,
+            None => !had.contains_key(&f.id),
+        })
+        .map(|(f, _)| (f.clone(), has.get(&f.id).copied()))
+        .collect();
+    let taken = take_pieces(tx, dev.id, &functions, &new.item)?;
+    Ok(name_again(tx, dev, &functions, &taken.left)? || taken.changed)
 }
 
 /// Representation `r` keeps its symbol while function `f` takes a definition whose connection points stand at other
@@ -361,8 +527,16 @@ pub(crate) fn keep_drawing(
     }
     let pins = KeyedList::from_vec(pins)
         .map_err(|e| CmdError::internal(format!("part_functions: the pin map of {r}: {e}")))?;
-    if pins != rep.pin_map {
-        tx.update::<Representation>(r, |x| x.pin_map = pins)?;
+    // A box draws its function's pins itself.
+    let mut drawn = rep.box_.clone().filter(|_| rep.functions.first() == Some(&f));
+    for c in drawn.iter_mut().flat_map(|b| &mut b.cps) {
+        c.idx = to(c.idx).unwrap_or(c.idx);
+    }
+    if pins != rep.pin_map || drawn.is_some() && drawn != rep.box_ {
+        tx.update::<Representation>(r, |x| {
+            x.pin_map = pins;
+            x.box_ = drawn.or_else(|| x.box_.take());
+        })?;
     }
     Ok(())
 }
@@ -565,38 +739,6 @@ fn base_names(tx: &TxBuilder<'_>, f: Id<Function>) -> Vec<(u16, String)> {
             (c.idx, base.unwrap_or_else(|| c.designation.to_string()))
         })
         .collect()
-}
-
-/// The entry a function follows once its part draws otherwise. Between two versions of a part (`pairs`, of
-/// `ew_derive::part_lay::pairs`) the one its piece `was` pairs with; else, where no piece pairs with it, by its place: a
-/// function of an added part (`added`) the entry at its own index whatever that entry's `main` flag; the main one for
-/// the main function, and for another the entry at its own index where that entry is no main entry. The one rule: the
-/// normaliser follows it, and `ew-api` reads it to know which symbols a part's command carries.
-pub fn entry_after(
-    template: &[TemplateFn],
-    pairs: Option<&[Option<usize>]>,
-    was: usize,
-    main: bool,
-    added: bool,
-) -> Option<usize> {
-    let pair = pairs.and_then(|p| p.get(was).copied().flatten());
-    pair.or_else(|| {
-        entry_for(template, main, Some(was), added).filter(|n| pairs.is_none_or(|p| !p.contains(&Some(*n))))
-    })
-}
-
-/// The entry of a function by its place ([`entry_after`]).
-fn entry_for(template: &[TemplateFn], main: bool, at: Option<usize>, added: bool) -> Option<usize> {
-    if added {
-        at.filter(|i| *i < template.len())
-    } else if main {
-        template
-            .iter()
-            .position(|t| t.main)
-            .or((!template.is_empty()).then_some(0))
-    } else {
-        at.filter(|i| template.get(*i).is_some_and(|t| !t.main))
-    }
 }
 
 /// The CPs of a function following entry `n` of part `new` with the FnDef copy `def`, each with its designation (the
@@ -838,7 +980,7 @@ fn follow(
     apply_remap(tx, &remap)?;
     // A rename goes only with its pin, which the outcome says.
     for o in func.cp_overrides.iter() {
-        if let (None, Some(renamed)) = (kept.get(&o.idx), &o.designation) {
+        if let (None, Some(renamed), false) = (kept.get(&o.idx), &o.designation, o.by_program) {
             let pin = before
                 .iter()
                 .find(|(i, _)| *i == o.idx)

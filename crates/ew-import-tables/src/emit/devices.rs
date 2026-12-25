@@ -616,6 +616,7 @@ pub(crate) fn emit_functions(cx: &mut Cx<'_>, table: Option<&Table>) {
                     description: None,
                     unused: false,
                     closure: None,
+                    by_program: false,
                     extra: Default::default(),
                 }),
                 _ => r.fail(TablesSay::CpAliasNoSingleCp {

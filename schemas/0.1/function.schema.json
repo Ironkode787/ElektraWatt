@@ -192,6 +192,10 @@
           ],
           "description": "Alias (\"1 / L1\")."
         },
+        "by_program": {
+          "description": "The program gave [`designation`](Self::designation), so that two contacts of a device do not print the same pins\n(doc 07 §3.3.1): it goes when a part names the pin; absent: a person typed it. An optional member, additive\nwithin format 0.1 (ADR-0011 amendment 6): an older build keeps it and prints the same.",
+          "type": "boolean"
+        },
         "closure": {
           "anyOf": [
             {

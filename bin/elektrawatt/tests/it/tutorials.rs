@@ -659,8 +659,10 @@ fn tutorial_6_importing_a_qelectrotech_project_runs_as_its_page_says() {
     assert_eq!(
         lines_of(&end, &report),
         [
-            "messages scheme \"Migration report\" errors 0 warnings 1 infos 7 waived 0 pending 0",
+            "messages scheme \"Migration report\" errors 0 warnings 6 infos 7 waived 0 pending 0",
             "row level 2 rule \"EW-IMP-119 Element that came in as a box\" badge \"1\" expanded",
+            "row level 2 rule \"EW-POT-009 Connection point without a wire\" badge \"4\" badge \"fix all\" expanded",
+            "row level 2 rule \"EW-POT-023 No supply\" badge \"1\" expanded",
             "row level 2 rule \"EW-IMP-006 Font substituted\" badge \"1\" expanded",
             "row level 2 rule \"EW-IMP-103 Label kept as the drawing had it\" badge \"2\" badge \"fix all\" expanded",
             "row level 2 rule \"EW-IMP-117 Default folio-index formula\" badge \"1\" expanded",
