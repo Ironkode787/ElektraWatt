@@ -9,8 +9,7 @@
 //! terminal's rack in the station view in `shell/plc/station.rs`.
 
 use ew_api::commands::{
-    Command as _, DrawSlots, FixCommand, OccupancyParam, PositionRow, ScrewIn, SetPositions,
-    SetValveOccupancy, TurnRound, ValveStateParam,
+    Command as _, DrawSlots, FixCommand, ScrewIn, SetPositions, SetValveOccupancy, TurnRound,
 };
 use ew_api::output::{Id, Uuid};
 use ew_api::symbols::MlText;
@@ -260,19 +259,18 @@ impl Area<State> {
             };
         }
         let copies = valve_copies(session, fill.module, choice.copy());
-        self.run_logged(&SetPositions {
-            terminal: Id::from_uuid(fill.terminal),
-            rows: vec![PositionRow {
-                module: Some(Id::from_uuid(fill.module)),
-                position: fill.position,
-                holds: OccupancyParam::Valve {
-                    state: ValveStateParam::Used,
-                    part: Some(Id::from_uuid(choice.copy())),
-                    part_variant: choice.variant().and_then(|v| v.parse().ok()),
-                },
+        let mut params = json!({
+            "terminal": fill.terminal.to_string(),
+            "rows": [{
+                "module": fill.module.to_string(),
+                "position": fill.position,
+                "holds": { "valve": choice.target(json!({ "state": "used" })) },
             }],
-            copies,
-        })
+        });
+        if !copies.is_empty() {
+            params["copies"] = Value::Array(copies);
+        }
+        self.run_logged(&AnyCommand::named::<SetPositions>(params))
     }
 
     /// `fluid.draw_solenoid {function, page?}`: a valve's Draw solenoid 14 on this page… or on an
