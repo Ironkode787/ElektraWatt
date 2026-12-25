@@ -198,3 +198,4 @@ change here.
 - behaviour-change: A bridge drawn between terminals of a part of your own ends on the clamp or the shaft that the part names; where the part's connection points stood in another order than its template's, it ended on another one.
 - behaviour-change: State ▸ Spare in the station view, in the cell, over a range and by Fill down, plugs the valve's open ports in the same step, as Set spare on the drawing does; the check asked for the plugs afterwards.
 - text-change: A potential typed for a pin of a part that no pin can carry is refused as that; the message spoke of the roles of a pin.
+- behaviour-change: A terminal symbol of your own, drawn on another connection grid than the page's, goes on the strip chosen for it; every strip answered that there was no such symbol.

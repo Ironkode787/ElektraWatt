@@ -293,6 +293,8 @@ impl Area<State> {
         if !row.allowed {
             return Outcome::refused(key!("reason-rep-type-not-allowed"));
         }
+        // The strip chooser asks for the terminal by the catalogue's key, not by the copy on the page's grid.
+        let listed = row.key.clone();
         let row = or_return!(self.row_on_page(row));
         // A black box (a black-box symbol, or a template function that is one) arms the black box tool;
         // `tool.black_box` arms nothing else.
@@ -380,7 +382,7 @@ impl Area<State> {
                     letter,
                 }
             }
-            (_, part) if terminal => match self.terminal_target(cat, &row, part, p) {
+            (_, part) if terminal => match self.terminal_target(cat, listed, part, p) {
                 Ok(target) => target,
                 Err(out) => return out,
             },
@@ -655,12 +657,13 @@ impl Area<State> {
     }
 
     /// The target of a terminal placement: its strip (a new one when the project has none and the picker chose it, or
-    /// the picker's strip chooser when none is named) and its designation; `Err` the outcome the placement ends with
+    /// the picker's strip chooser, for the catalogue's symbol `symbol`, when none is named) and its designation; `Err`
+    /// the outcome the placement ends with
     /// instead (a refusal, or the strip chooser opened).
     fn terminal_target(
         &mut self,
         cat: Arc<PlaceCatalogue>,
-        row: &CatalogueSymbol,
+        symbol: String,
         part: Option<(PartChoice, Option<u16>)>,
         p: &Map<String, Value>,
     ) -> Result<PlaceTarget, Outcome> {
@@ -695,7 +698,7 @@ impl Area<State> {
                 return Err(Outcome::refused(key!("reason-no-page")));
             };
             let pending = PendingTerminal {
-                symbol: row.key.clone(),
+                symbol,
                 params: p.clone(),
                 part,
             };

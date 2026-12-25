@@ -9,6 +9,7 @@
 use crate::common::{Tmp, cursor, done, grid_point, tables};
 use ew_viewmodel::ew_api::library::LibraryTiers;
 use ew_viewmodel::shell::{Mode, ShellModel};
+use ew_viewmodel::tools::{PickerMode, PickerRow};
 use serde_json::json;
 
 /// A shell on a new project from the built-in template with a schematic page 101 of the 4 mm grid on show, the
@@ -741,6 +742,72 @@ fn a_part_drawn_with_a_symbol_of_his_own_is_placed_on_a_page_of_another_grid() {
         "{:?}",
         on_page(&s).0
     );
+}
+
+/// A terminal symbol he drew himself on 4 mm goes on a strip of a page of the 2.65 mm grid: on one chosen in the strip
+/// chooser and on one made from there, picked alone and for a part without a function. The chooser knows his symbol as
+/// the catalogue does, not by the copy the page's grid takes.
+#[test]
+fn a_terminal_symbol_of_his_own_goes_on_the_strip_chosen_for_it_on_a_page_of_another_grid() {
+    let tmp = Tmp::new("drawing-own-terminal-grid");
+    let mut s = project(&tmp);
+    crate::common::new_drawing(&mut s, "Clamp of his own");
+    draw_contact(&mut s);
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "symbol.what", "value": "ew.fn.terminal"}),
+    );
+    done(&mut s, "parts.save", json!({}));
+    let key = s.symbol_editor().expect("the drawing").draft.key.clone();
+    while s.parts_place().is_some() {
+        done(&mut s, "parts.back", json!({}));
+    }
+    // A part without a function asks which symbol draws it.
+    done(&mut s, "parts.new", json!({"start": "accessory"}));
+    for (field, value) in [("manufacturer", "Example"), ("part_number", "BARE-1")] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    while s.parts_place().is_some() {
+        done(&mut s, "parts.back", json!({}));
+    }
+    let fine =
+        json!({"number": 102, "title": "Fine", "kind": "multi_line", "grid": {"num": 7_937_500, "den": 3}});
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "page.create", "params": fine}),
+    );
+    done(&mut s, "page.goto", json!({"folio": "102"}));
+    done(&mut s, "strip.new", json!({}));
+    for (i, (part, new_strip)) in [(false, false), (false, true), (true, false)]
+        .into_iter()
+        .enumerate()
+    {
+        if part {
+            done(&mut s, "tool.place_part", json!({}));
+            done(&mut s, "picker.filter", json!({"text": "BARE-1"}));
+            done(&mut s, "picker.choose", json!({}));
+            let p = s.picker().expect("its symbols");
+            let his = |r: &PickerRow| matches!(r, PickerRow::Symbol(i) if p.catalogue.symbols[*i].name.starts_with("Clamp of his own"));
+            let row = p.rows.iter().position(his).expect("his symbol");
+            done(&mut s, "picker.row", json!({ "to": row }));
+            done(&mut s, "picker.choose", json!({}));
+        } else {
+            done(&mut s, "place.pick", json!({ "symbol": key }));
+        }
+        assert_eq!(s.picker().map(|p| p.mode), Some(PickerMode::Strip), "which strip");
+        if new_strip {
+            done(&mut s, "strip.new", json!({}));
+        }
+        done(&mut s, "picker.choose", json!({}));
+        click(&mut s, (20 + 20 * i as i64, 20));
+        done(&mut s, "tool.select", json!({}));
+        let keys = placed(&s);
+        assert_eq!(keys.len(), i + 1, "{keys:?}");
+        assert!(keys.iter().all(|k| *k == keys[0]), "one copy of his symbol: {keys:?}");
+    }
 }
 
 /// What the drawing's context menu greys says what the action itself says when it is refused (`Whole::symbol_refusal`):
