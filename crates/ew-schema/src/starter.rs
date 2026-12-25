@@ -243,14 +243,17 @@ fn is_contact(kind: &ContactKind) -> bool {
     matches!(kind, ContactKind::No | ContactKind::Nc | ContactKind::Co)
 }
 
+/// How the source of an item begins that an import made of an element of another drawing program.
+pub const IMPORTED_SOURCE: &str = "qet.file:";
+
 /// Whether an import made `def` for an element of another drawing program: it says what that program says of it.
 pub fn imported(def: &FnDef) -> bool {
-    def.meta.sources.iter().any(|s| s.starts_with("qet.file:"))
+    def.meta.sources.iter().any(|s| s.starts_with(IMPORTED_SOURCE))
 }
 
 /// Whether QElectroTech gives connection point `cp` of an imported element no name that can be printed: its designation
 /// is then the program's.
-fn unnamed(cp: &CpDef) -> bool {
+pub fn unnamed(cp: &CpDef) -> bool {
     cp.extra.contains_key("qet.name")
 }
 

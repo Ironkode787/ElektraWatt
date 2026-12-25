@@ -77,6 +77,7 @@ mod fluid_media;
 mod fluid_printed;
 mod fluid_rows;
 mod index;
+mod imported_drawing;
 mod ip;
 mod items;
 mod joins;
@@ -175,6 +176,7 @@ pub use drawn_path::{
     dir_vertical, drawn_path, on_segment, oriented_dir, page_grid, read_connection, read_junction,
     stored_path,
 };
+pub use imported_drawing::{DrawnNumber, imported_numbers, keeps_imported_drawing, names_and};
 pub use part_fit::{Misfit, fit_report, kind_misfit, part_fit};
 pub use part_pins::{OwnFunction, PartPin, TakenPiece, own_function, part_pins, piece_owners};
 pub use piece_symbol::{piece_symbol_copy, placed_symbol};

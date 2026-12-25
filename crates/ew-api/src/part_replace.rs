@@ -50,6 +50,11 @@ pub struct DrawnChange {
     /// Whether the pages draw it so after the change (its function follows the new part, doc 07 §5.11); else they still
     /// draw it as now, and the command's notice says why.
     pub anew: bool,
+    /// Whether the pages keep the drawing an import brought (doc 07 §3.3.1).
+    pub keeps: bool,
+    /// Where that drawing's points are printed under other names than the file's: the names the lists print, then the
+    /// file's, each as a sentence lists them.
+    pub numbers: Option<(crate::TextArg, crate::TextArg)>,
 }
 
 /// The keys of `part.assign`'s notices that say why the rail cannot make room for a wider part (its end, a locked item).
@@ -622,11 +627,40 @@ impl Session {
         };
         let (was, now) = main(q)?;
         let (is, then) = main(after)?;
-        if was != is {
+        let main_rep = |q: &ew_derive::Q| {
+            let f = (*q.get::<ew_derive::MainFunction>(device))?;
+            q.idx().reps_of_function(f).find_map(|r| q.reps().get(r).cloned())
+        };
+        let (rep, still) = (main_rep(q), main_rep(after));
+        let stays = |r: &std::sync::Arc<ew_schema::Representation>| {
+            still.as_ref().is_some_and(|s| s.symbol == r.symbol)
+        };
+        let numbers = ew_derive::imported_numbers(after, device);
+        let new_part = was != is
+            && rep
+                .as_ref()
+                .is_some_and(|r| stays(r) && ew_derive::keeps_imported_drawing(after, r));
+        if new_part || !numbers.is_empty() && numbers != ew_derive::imported_numbers(q, device) {
+            return Some(DrawnChange {
+                now,
+                then,
+                anew: false,
+                keeps: true,
+                numbers: (!numbers.is_empty()).then(|| {
+                    (
+                        ew_derive::names_and(numbers.iter().map(|n| n.printed.as_str())),
+                        ew_derive::names_and(numbers.iter().map(|n| n.drawn.as_str())),
+                    )
+                }),
+            });
+        }
+        if was != is && !rep.as_ref().is_some_and(stays) {
             return Some(DrawnChange {
                 now,
                 then,
                 anew: true,
+                keeps: false,
+                numbers: None,
             });
         }
         if !ew_derive::terminal_parts(after, device).is_empty() {
@@ -640,6 +674,8 @@ impl Session {
             now,
             then,
             anew: false,
+            keeps: false,
+            numbers: None,
         })
     }
 

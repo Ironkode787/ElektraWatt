@@ -1658,6 +1658,10 @@ rule-ew-imp-122 =
     .title = Element zonder label, kenmerk gemaakt
     .hint = Geef het apparaat een label; zijn kenmerk drukt tot dan "?" af.
 
+rule-ew-imp-124 = { $device } is getekend met { $drawn }, en de lijsten drukken daar de pinnen van zijn artikel af: { $printed }. Symbool wisselen… tekent het als zijn artikel
+    .title = Tekening drukt andere pinnen af dan het artikel
+    .hint = Het element houdt de tekening waarmee het is geïmporteerd. Kies Symbool wisselen… in het menu van het symbool en neem er een dat de pinnen van het artikel afdrukt, of laat de tekening zoals ze is.
+
 rule-ew-imp-102 =
     .title = Spellingsvarianten van een structuurcode
     .hint = Voeg de varianten samen tot één structuurcode en behoud de andere als aliassen.

@@ -602,6 +602,56 @@ fn a_heater_in_delta_stays_on_phase_wires() {
     assert!(!found(&s, "EW-POT-001").is_empty());
 }
 
+/// An element that keeps the drawing it came with can show numbers the lists do not print: Check project says so as long
+/// as it is so, and of no other device.
+#[test]
+fn check_project_names_an_imported_drawing_whose_numbers_are_not_the_parts() {
+    const RULE: &str = "EW-IMP-124";
+    let relay = |s: &mut Session, number: &str, pins: &[&str]| own_part(s, number, &[COIL, (CO, pins)]);
+    let mut s = imported("drawn-numbers", &change_over());
+    let k = tagged(&s, "-K1");
+    relay(&mut s, "K-CO", &["9", "1", "5"]);
+    relay(&mut s, "K-11", &["11", "12", "14"]);
+    assert_eq!(found(&s, RULE).len(), 0, "without a part it prints its own");
+    choose(&mut s, k, "K-CO");
+    let said: Vec<String> = found(&s, RULE).iter().map(|f| f.message().to_string()).collect();
+    assert_eq!(said.len(), 1, "{said:?}");
+    for word in ["-K1", "11, 12 and 14", "9, 1 and 5", "Change symbol…"] {
+        assert!(said[0].contains(word), "{word}: {said:?}");
+    }
+    let project = s.check(&ew_api::checks::PRE_DELIVERY, ew_api::checks::CheckMode::Release);
+    let named = project.findings.iter().filter(|f| f.rule == RULE).count();
+    assert_eq!(named, 1, "Check project says it");
+    // The way out it names: a symbol of the program prints the part's pins, the wires on them.
+    let contact = functions(&s, k)
+        .into_iter()
+        .find(|f| f.1[0] == "9")
+        .expect("the contact")
+        .0;
+    let at = wires(&s);
+    if let Some(embed) = s.starter_embed("ew.iec.contact-co@qet10") {
+        common::run_cmd(&mut s, "library.embed", json!(embed));
+    }
+    let symbol = s
+        .starter_symbol_copy("ew.iec.contact-co@qet10")
+        .expect("a symbol");
+    let exchange = json!({"rep": rep(&s, contact), "symbol": symbol.to_string()});
+    common::run_cmd(&mut s, "rep.exchange_symbol", exchange);
+    assert_eq!(found(&s, RULE).len(), 0, "drawn as its part");
+    assert_eq!(wires(&s), at);
+    s.undo(&ew_api::Origin::Gui).expect("undone");
+    choose(&mut s, k, "K-11");
+    assert_eq!(found(&s, RULE).len(), 0, "drawing and part agree");
+
+    // Drawn here, the page prints the part's.
+    let (mut s, k) = drawn();
+    let onto = json!({"join_device": {"device": k.to_string(), "role": "aux"}});
+    place(&mut s, "ew.iec.contact-co@qet10", 30, &onto);
+    relay(&mut s, "K-CO", &["9", "1", "5"]);
+    choose(&mut s, k, "K-CO");
+    assert_eq!(found(&s, RULE).len(), 0);
+}
+
 /// A name an older project holds says not who gave it: it stays, as a person's.
 #[test]
 fn a_name_without_the_mark_is_a_persons() {

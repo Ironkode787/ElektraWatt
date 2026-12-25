@@ -394,6 +394,55 @@ impl Rule for ImportEntries {
     }
 }
 
+/// EW-IMP-124 "Drawing prints other pins than the part" (doc 14 §2.5): hygiene, o r, info, device.
+pub const DRAWN_NUMBERS: RuleMeta = RuleMeta {
+    modes: Modes::letters("or"),
+    scope: ScopeKind::Device,
+    ..imp("EW-IMP-124", key!("rule-ew-imp-124"), "160124", H, I)
+};
+
+/// EW-IMP-124: an imported element keeps the drawing it came with, and the numbers in it are not the pins its part
+/// prints in the lists ([`ew_derive::imported_numbers`], those the drawing shows). No fact of an import run: it is so
+/// from the choice of the part until the symbol is changed. One finding per device: target the device, discriminator
+/// `drawn`.
+#[derive(Clone, Copy, Debug)]
+pub struct DrawnNumbers;
+
+impl Rule for DrawnNumbers {
+    fn meta(&self) -> &'static RuleMeta {
+        &DRAWN_NUMBERS
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        let Scope::Device(device) = *scope else {
+            return Vec::new();
+        };
+        let mut numbers = ew_derive::imported_numbers(q, device);
+        numbers.retain(|n| n.shown);
+        if numbers.is_empty() {
+            return Vec::new();
+        }
+        let tag = full_tag(q, device, ew_derive::text::record_name(Kind::Device));
+        vec![
+            Finding::new(
+                &DRAWN_NUMBERS,
+                [Target::new(Kind::Device, device)],
+                "drawn",
+                tag.clone(),
+            )
+            .arg("device", tag)
+            .arg(
+                "drawn",
+                ew_derive::names_and(numbers.iter().map(|n| n.drawn.as_str())),
+            )
+            .arg(
+                "printed",
+                ew_derive::names_and(numbers.iter().map(|n| n.printed.as_str())),
+            ),
+        ]
+    }
+}
+
 /// The quick fix of an entry that names none, for the one rule whose remedy is deterministic:
 /// EW-IMP-103's label kept as a frozen tag is unfrozen (`fields.set` of `tag.frozen` to null, the property grid's
 /// Unfreeze), while the device's tag is still frozen. Every other EW-IMP rule's remedy asks for a judgement or a

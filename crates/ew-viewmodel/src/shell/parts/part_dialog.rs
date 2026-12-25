@@ -270,9 +270,19 @@ pub struct AddedWords {
 
 /// Where a device `tag`'s part draws otherwise than before (`DrawnChange`, read from the command's own preview): the
 /// pages draw it anew as the part draws it, its wires on the pins of the same name; else they still draw it as before
-/// (the command's notice says why) and the way on (doc 07 §5.11). The part dialog, its toast, Save's question and the
-/// update card say it.
+/// (the command's notice says why) and the way on (doc 07 §5.11). A drawing an import brought stays, and so do the
+/// numbers in it: where the lists print others, it says which (§3.3.1). The part dialog, its toast, Save's question and
+/// the update card say it.
 fn drawing_words(tag: &str, d: &ew_api::part_replace::DrawnChange) -> ew_api::Text {
+    if d.keeps {
+        return match d.numbers.clone() {
+            None => strings::keyed(key!("part-replace-drawing-kept"), vec![tag.into()]),
+            Some((printed, drawn)) => strings::keyed(
+                key!("part-replace-drawing-numbers"),
+                vec![tag.into(), printed, drawn],
+            ),
+        };
+    }
     let key = if d.anew {
         key!("part-replace-drawing-anew")
     } else {

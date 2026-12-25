@@ -180,6 +180,7 @@ static IMPLEMENTED: &[&dyn Rule] = &[
     &shipped::term::RailBondingOnNonPe,
     &shipped::term::TerminalOnUnjoinedWire,
     &shipped::term::TurnedTheWrongWay,
+    &shipped::imp::DrawnNumbers,
 ];
 
 /// Every shipped rule implementation, in rule-ID order: [`IMPLEMENTED`] and one rule per code of

@@ -329,7 +329,8 @@ An import finding records what an importer did or saw; it lives in the import ru
 FR-IMP-041) and appears only in that import's migration report. A live rule reports a condition that is still in
 the model. Where both name the same targets and defect class, the migration report shows one row under the live rule
 ID with the import code as its origin ([14](14-interop.md) §2.5). All rows: kind `import`, mode i, scope the import
-run, defined in 14 §2.5.
+run, defined in 14 §2.5. One EW-IMP rule is live: EW-IMP-124 reads the model, and Check project lists it as long as an
+imported drawing shows other pin numbers than its device's part (doc 07 §3.3.1).
 
 Each EW-IMP rule has a catalogue kind (completeness, conflict or hygiene), mode `r` in the `migration` and `full` schemes, scope the project (the import runs its lineages name), and is waivable like any finding that is not of kind `integrity`: an import finding the user has reviewed is waived rather than left open, and the migration report groups it with the live rules by the same kinds. Where a rule's remedy is deterministic the finding offers it as a quick fix: EW-IMP-103 "Unfreeze the tag" (`fields.set` of `tag.frozen` to null); the others offer none, their remedy asking for a value or a judgement.
 

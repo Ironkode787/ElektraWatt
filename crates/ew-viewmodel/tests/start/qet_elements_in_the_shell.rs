@@ -4,7 +4,7 @@
 //! An imported QElectroTech element in the window (doc 14 §4.18): What it is… says what an element the import does not
 //! know is, from Properties and from the part dialog, and an imported terminal is a terminal.
 
-use crate::common::{Tmp, done, form, refused, select_ids, tables};
+use crate::common::{Tmp, done, form, refused, select_ids, state, tables};
 use ew_viewmodel::shell::parts::dialogs::PartsDialog;
 use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellModel};
 use serde_json::json;
@@ -198,8 +198,8 @@ fn the_part_dialog_leads_to_what_it_is_where_no_part_of_its_kind_stands() {
     assert!(s.part_element_link().is_none(), "supplies are of its kind");
 }
 
-/// A supply part stands at an imported supply that is wired at its +, which the part, with two of them, names +1; the
-/// part chosen, another can stand there still.
+/// A supply part stands at an imported supply that is wired at its +, which the part, with two of them, names +1 and
+/// the lists print so; the part chosen, another can stand there still.
 #[test]
 fn a_supply_part_stands_at_an_imported_supply_with_wires_on_it() {
     let tmp = Tmp::new("qet-wired-supply");
@@ -219,8 +219,25 @@ fn a_supply_part_stands_at_an_imported_supply_with_wires_on_it() {
         select_ids(&mut s, std::slice::from_ref(thing));
         done(&mut s, "part.choose", json!({}));
         assert!(supply_stands(&mut s));
+        // What follows and the toast say that the drawing stays, and what the lists print of its points.
+        let at = match s.dialog() {
+            Some(Dialog::Parts(PartsDialog::PartChoose(c))) => {
+                let is = |o: &ew_api::PartOffer| o.part_number == "EW-GEN-PSU-1";
+                c.offers.iter().position(is).expect("the supply")
+            }
+            other => panic!("no part dialog: {other:?}"),
+        };
+        done(&mut s, "part.search", json!({ "row": at + 1 }));
+        let words = s.part_replace_words(at).expect("what follows");
+        let says = "keeps the drawing it came with; the lists print";
+        assert!(
+            words.drawing.as_ref().is_some_and(|d| d.contains(says)),
+            "{words:?}"
+        );
         done(&mut s, "part.pick", json!({ "part": "EW-GEN-PSU-1" }));
-        assert_eq!(printed(&s, thing)[0], "+");
+        let toast = state(&s)["toast"]["text"].as_str().unwrap_or_default().to_owned();
+        assert!(toast.contains(says) && toast.contains("+1"), "{toast}");
+        assert!(printed(&s, thing).contains(&"+1".to_owned()));
         done(&mut s, "part.choose", json!({}));
         assert!(supply_stands(&mut s));
         done(&mut s, "ui.dismiss", json!({}));

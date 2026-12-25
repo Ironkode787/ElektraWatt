@@ -324,7 +324,8 @@ pub type PartPin = (u16, Option<u16>);
 **The page and the lists print one name:** the part's, once a function has its piece; before, the function's or what the
 file says. Both read `FunctionCps`; an import has no rule of its own. The numbers drawn in an imported element are its
 drawing, not a pin name the program prints, and they stay ([14](14-qet-content.md) §4.18). Where the part prints others,
-What follows says so.
+What follows says so, and Check project says it as long as it is so (EW-IMP-124, information), with Change symbol… as the
+way out.
 
 **A name the program gave is not a person's name.** The second contact of a relay without a part gets 23/24
 ([03](03-devices-tags.md) §7, the default on attaching). It stays stored, with one optional member,
@@ -376,7 +377,7 @@ member and prints the same.
 ones, so they read as a person's: opening changes nothing. When such a device gets a part, the part can stand, the names
 stay, and the step says which and what the part prints; Reset gives the part's.
 
-**Left out:** a new check rule or command; a step on open that guesses whose a name is; part numbers printed into an
+**Left out:** a new command; a check rule for typed names; a step on open that guesses whose a name is; part numbers printed into an
 imported drawing (exchange the symbol for that); a part in another's place at pins of other names, refused as before
 ([07-algorithms](07-algorithms.md) §4.3).
 

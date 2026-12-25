@@ -354,6 +354,7 @@
       - [EW-IMP-119](reference/rules/ew-imp-119.md)
       - [EW-IMP-120](reference/rules/ew-imp-120.md)
       - [EW-IMP-122](reference/rules/ew-imp-122.md)
+      - [EW-IMP-124](reference/rules/ew-imp-124.md)
       - [EW-IMP-206](reference/rules/ew-imp-206.md)
       - [EW-IMP-207](reference/rules/ew-imp-207.md)
       - [EW-IMP-251](reference/rules/ew-imp-251.md)
