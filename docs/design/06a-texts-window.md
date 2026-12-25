@@ -49,8 +49,8 @@ A device's function text prints through its symbol's function-text slot, which e
 sets has ([07a](07a-symbol-design-standard.md), "Text"); which of a device's symbols print it is §5.6's to say. A slot
 hidden by Hide text stays hidden, and a symbol without a slot (an imported element) prints none.
 
-The texts of one part on one side are a block: they keep their order and stand line under line. Lines set so close
-that their boxes share only the fonts' line gap are one block too, and move together. Where tags of a
+The texts of one part on one side are a block: they keep their order, stand line under line, flush or a little apart
+(§5.6.1), and move together. Where tags of a
 row are wider than the row's pitch, every second one takes its "one line lower" place: two rows, as a
 draughtsman staggers them.
 
@@ -294,7 +294,7 @@ The adapter is the scene's (`ew-scene`, `draft.rs`): it builds the page's `Draft
 what the Labels layer draws, and `Session::page_draft` adds the supply ranks and the page's kind; `role` is
 `Other` in the scene's draft. A symbol's slot, where its author put the text, is a label's first
 place; there a label only must not lie on a fixed text or a text of its own part, and two texts of one part both at
-their author's places do not count against each other. After §5.2's places each kind has a few more, tried in this order: one
+their author's places need only not overlap (§5.6.1). After §5.2's places each kind has a few more, tried in this order: one
 line lower (a tag in a row); above the upper corners; a strip designation above it, ending at its left edge; a
 mark's name one line higher; a drawn box's data under the earlier data, and above the box over its tag; a
 terminal's name turned a quarter, and beside its body; a mark's cross-reference beyond the arrow, under then over
@@ -305,7 +305,7 @@ own), and a label of a part without pins stays inside its outline or clear of it
 place of a label not yet placed is taken only when no other is clear. A text whose author's place lies on a text
 of its own part placed before it has the place under that text second (line under line). A text of more lines than its
 author's place holds (`overfull`: a value under a function text, a second line typed) is no longer where its author
-put it: it may share the gap between two lines with a text of its own part and nothing more, its second place is the
+put it: it may stand flush with a text of its own part and no nearer (§5.6.1), its second place is the
 line over or under the text it lies on, on its own side of it first, and two set texts of one part of which one is
 overfull are a finding (C5) where they lie on each other. The name of a mark whose pin leaves up or down has the places
 beside its body last, right then left. A clashing label is then moved by the repair round of §5.3.
@@ -346,7 +346,8 @@ gave up. What was missing is one notion: **the row a symbol stands in**.
    stands at the n-th slot of the column, so a column closes towards its symbol's tag, also where its texts stand over
    its points. A slot further from the one above it is a place its author chose for itself and does not move; neither
    does the tag or a pin's designation. A column with a set line, or with a line the program keeps elsewhere than its
-   closed place (§5.5), stands as its author drew it: no line closes up past one that stays.
+   closed place (§5.5), stands as its author drew it: no line closes up past one that stays. How near two lines then
+   stand is §5.6.1's to say.
 6. **A function text is as wide as its row allows.** Symbols with the same pins that stand level, each at most twelve
    steps (`TEXT_ROW_PITCH`) from the next, stand in a row for this rule, whatever their devices. The room of a text
    beside its symbol runs from the text's edge at that symbol to the nearest edge of the next symbol on that side, its
@@ -394,6 +395,65 @@ breaks: its tag rises a line.) A page's revision status does not change for it
 move, and old pages keep three names. Setting a row's function texts on one line under the lowest wire puts them eleven
 steps from their lamps, against §1.3's "within one step of what it names". Another order of the starter symbols' slots
 leaves the hole wherever a middle line is empty, and a person's own symbols keep theirs.
+
+#### 5.6.1 How near two lines stand
+
+**Two lines of a symbol never stand nearer than a line is high: the next begins, at the earliest, where the one before
+it ends.** The grid does not scale that height: data are 3.3 mm high, whether a step is 2.65 or 4 mm. A symbol's slots
+give the order of its lines and the earliest place of each, not their distance.
+
+**The one function:** `slot_places(def, variant, high, line)`, with `high(slot)` the height of one line of the slot's
+style by `ew_derive::line_height(em, typeface)`: ascent and descent of the typeface (1.37 em; Routed Gothic 1.62 em),
+rounded up to a whole tick of the symbol's grid. It works in two steps:
+
+1. *Close up* as rule 5 says: the n-th line that prints takes the n-th slot of its column.
+2. *Open.* Of all printing slots with one edge, one alignment across and one way of reading, the tag among them, each
+   line that would begin before the one before it ends moves to where that ends. The tag stands still and the lines give
+   way from it; without a tag the end the column closes towards stands still. This step holds also where a column does
+   not close up, and for the texts placed anew on a symbol turned a quarter (a step and a half, or the height of the
+   line before where that is more). A set line is passed over.
+
+So boxes of one symbol's lines may stand flush and never overlap, and that is the one test after it: **two texts of
+one symbol lie on each other when their boxes overlap** (`Rect::overlaps`), at home or away, whichever way they read.
+Texts of different owners keep the contact test of §5.3. A text's box is rounded from its symbol's origin, not from the
+page's, so flush lines stay flush on a symbol that stands off the grid. A pin's number at its author's place stays its
+pin's.
+
+| Place today | Becomes |
+|---|---|
+| `slot_places`, `columns` (closes up, no height) | the two steps above; its callers (page, strip tag, anchor cell, preview in Parts, Drive a cylinder) give `high` |
+| `LINE` in `bus_symbol` (1.37 em for every typeface) | `line_height` |
+| slots 0.75 or 1 step apart (`proximity-sensor-pnp`, `cylinder-sensor`, `terminal`, `pn-port`, `valve-solenoid`, `blackbox`, and a tag over its text: `pe`, `fe`, `silencer`, `air-supply`) | unchanged: harmless, as in a symbol a person draws |
+| `units` (a block joins lines sharing up to a quarter) | joins lines whose boxes do not overlap, at most `LINE_GAP` apart |
+| `blocks`, `refit` (kept lines, sharing up to a half) | joins by order down the page; `refit` opens lines that overlap, away from the body |
+| `places_of` (`labels.rs:622`: a quarter, a half) | a text's first place is taken unless it overlaps a text of its own symbol |
+| `both_authors`, `authors_layout` (`labels.rs:893`, `:902`: a half; a quarter where `overfull`) | gone; `labels_clear`, `unit_cost` and `touch` ask the one test |
+| `as_drawn` in `hold.rs:808` (a half) | the one test |
+| `stacked`, `line_gaps_only` in `geom.rs` | gone |
+| `authors`, `off` in `measure.rs`, with the exception for a sensor mark's block | gone: EW-CORE-075 asks the one test; a sensor mark's lines stand flush already |
+
+| What a person does | The window says |
+|---|---|
+| 2.65 mm grid: places a sensor with "24 V" and "Vessel filled" | the lines stand 3.3 mm apart (were 2.0), no finding |
+| Leads its first wire round the left side | tag and lines go to the right together, still 3.3 mm apart; no EW-CORE-075 |
+| The same on the 4 mm grid | 3.5 mm apart (were 3.0), one block, no EW-CORE-075: the boxes no longer overlap, and nobody compares offsets |
+| Draws a card with eight sensors on 2.65 mm | no line prints over another; a block with a text of two lines ends 2.7 mm lower than before and 1.3 mm above where its author's slots end it, so the page holds it |
+| 4 mm, twelve devices, a wire round the sensor's left, no room for the block elsewhere | the block stays whole on the wire and EW-CORE-070 names it; a drag clears it. *Not settled here* |
+| Draws a symbol of his own with lines half a step apart, level or upward | they print line under line |
+| Drags a line onto another | it stays there (§5.5 rule 7) |
+
+**A column that grows** grows away from its tag, by a step at most for the starter symbols with three lines. What it
+then meets, a wire or a neighbour's text, is §5.3's to settle as for any block: the block moves, or a check names it.
+
+**An older project.** The slots' texts follow the rule when the page is drawn. A kept place (`kept_texts`) is the
+program's: its lines open too, the file unchanged until an edit moves them. A set place never moves. In the sample only
+page 104 changes to the eye: -201B1 and -201B2 print address, reference, 24 V, function in their author's order, where
+the reference stood last; on page 201 "Compressed air, 6 bar" moves 0.3 mm. The release note says it as
+`behaviour-change`.
+
+**Left out:** a new check, field, setting or format; other slots; taking a block apart that has no clear place as a
+whole, which the old overlap did by accident; a place for a block a line too tall to stand beside its sensor; and the
+sizes by which Arrange and route judges a plan (rule 6). Lines that read upward need no direction in the test.
 
 ---
 

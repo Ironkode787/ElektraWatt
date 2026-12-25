@@ -50,7 +50,8 @@ with connection points turned a quarter places its slot texts that print level a
   its body from its top, the tag first.
 - The body is the bounds of the graphics and of the static texts' anchors, and a step above or below the point of
   each pin's designation that prints there. Each text stands a quarter step clear of it and a line (a step and a half,
-  the starter symbols' pitch) from the one before; only the texts that print take a line.
+  the starter symbols' pitch, or the height of the line before where that is more:
+  [06a](06a-texts-window.md) §5.6.1) from the one before; only the texts that print take a line.
 - A pin's designation keeps its place at its pin (step 3 above). A text a person dragged keeps its place and the
   alignment of its slot (`slot_align`), the alignment its position was stored with, so a project made before these
   places prints it where it did; a drop stores the anchor that gives that alignment the box the ghost showed
