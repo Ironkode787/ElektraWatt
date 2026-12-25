@@ -13,7 +13,7 @@ use ew_ids::v5::{LineageAnchor as IdAnchor, lineage_namespace};
 use ew_mltext::Ident;
 use ew_schema::{
     ColourCode, Extra, KeyedList, LibDocument, LineageAnchor, MalformedVariant, Open, OrderUnit, Overflow,
-    Record, SchemaError, Set, TechVal, TechValue, normalize_nfc, parse_value,
+    Record, SchemaError, Set, TechVal, TechValue, from_value_typed, normalize_nfc, parse_value,
 };
 use serde_json::{Value, json};
 
@@ -656,6 +656,20 @@ fn keyed_list_sorts_rejects_duplicates_and_replaces() {
         err,
         SchemaError::DuplicateKey {
             path: "/2".into(),
+            key: "b".into()
+        }
+    );
+    // Rows a person typed: put in order as they are read, a key given twice named by the row he typed it in.
+    let typed = |keys: &[&str]| {
+        let rows: Vec<Value> = keys.iter().map(|k| json!({"key": k, "value": "C"})).collect();
+        from_value_typed::<std::collections::BTreeMap<String, KeyedList<TechValue>>>(&json!({"rows": rows}))
+    };
+    let read = typed(&["i_rated", "curve"]).unwrap();
+    assert_eq!(read["rows"], list);
+    assert_eq!(
+        typed(&["b", "b", "a"]).unwrap_err(),
+        SchemaError::DuplicateKey {
+            path: "/rows/1".into(),
             key: "b".into()
         }
     );

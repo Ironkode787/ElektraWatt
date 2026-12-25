@@ -19,7 +19,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::SchemaError;
-use crate::track::{begin_read, current_path, push_token, raise};
+use crate::track::{begin_read, current_path, is_typed, push_token, raise};
 
 /// The sort key of a set element: its compact JSON text.
 fn json_key<T: Serialize>(item: &T) -> String {
@@ -250,7 +250,8 @@ macro_rules! keyed {
 pub(crate) use keyed;
 
 /// A keyed list (doc 05 §3.2): elements sorted by their [`Keyed::key`], one element per key. Read
-/// strictly: unsorted input is [`SchemaError::UnsortedList`], a repeated key [`SchemaError::DuplicateKey`].
+/// strictly: unsorted input is [`SchemaError::UnsortedList`], a repeated key [`SchemaError::DuplicateKey`]. Only what a
+/// person typed is put in order as it is read ([`from_value_typed`](crate::from_value_typed)).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct KeyedList<T>(Vec<T>);
 
@@ -283,16 +284,19 @@ impl<T> KeyedList<T> {
 }
 
 impl<T: Keyed> KeyedList<T> {
-    /// The list of `items` in key order, or [`SchemaError::DuplicateKey`] if two share a key.
-    pub fn from_vec(mut items: Vec<T>) -> Result<KeyedList<T>, SchemaError> {
-        items.sort_by(|a, b| a.key().cmp(b.key()));
-        if let Some(i) = items.windows(2).position(|w| w[0].key() == w[1].key()) {
+    /// The list of `items` in key order, or [`SchemaError::DuplicateKey`] if two share a key, at the place in `items` of
+    /// the later one.
+    pub fn from_vec(items: Vec<T>) -> Result<KeyedList<T>, SchemaError> {
+        let mut items: Vec<(usize, T)> = items.into_iter().enumerate().collect();
+        items.sort_by(|a, b| a.1.key().cmp(b.1.key()));
+        if let Some(pair) = items.windows(2).find(|w| w[0].1.key() == w[1].1.key()) {
+            let (i, item) = &pair[1];
             return Err(SchemaError::DuplicateKey {
-                path: format!("/{}", i + 1),
-                key: items[i + 1].key().to_string(),
+                path: format!("/{i}"),
+                key: item.key().to_string(),
             });
         }
-        Ok(KeyedList(items))
+        Ok(KeyedList(items.into_iter().map(|(_, item)| item).collect()))
     }
 
     /// The element of `key`.
@@ -350,6 +354,17 @@ impl<'de, T: Deserialize<'de> + Keyed> Deserialize<'de> for KeyedList<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<KeyedList<T>, D::Error> {
         begin_read();
         let items = Vec::<T>::deserialize(deserializer)?;
+        if is_typed() {
+            return KeyedList::from_vec(items).map_err(|e| {
+                raise(match e {
+                    SchemaError::DuplicateKey { path, key } => SchemaError::DuplicateKey {
+                        path: current_path() + &path,
+                        key,
+                    },
+                    e => e,
+                })
+            });
+        }
         for (i, pair) in items.windows(2).enumerate() {
             match pair[0].key().cmp(pair[1].key()) {
                 Ordering::Less => {}

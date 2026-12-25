@@ -112,9 +112,10 @@ fn a_new_cable_s_tick_and_sold_by_follow_each_other_and_say_so() {
     s.shutdown();
 }
 
-/// FT-2255: a variant row left without its name is refused on Save in words that name the value and the row.
+/// FT-2255, FT-2815: a variant row left without its name, and one with the key of another, are refused on Save in words that
+/// name the value and the row; rows typed in any order are saved, and the sheet shows them in the order of their keys.
 #[test]
-fn a_variant_row_left_without_its_name_is_refused_naming_it() {
+fn a_variant_row_is_refused_by_its_place_and_saved_in_any_order() {
     let tmp = Tmp::new("own-parts-row-needs");
     let mine = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
     let mut s = new_project(&tmp, mine, "p.ew");
@@ -139,6 +140,27 @@ fn a_variant_row_left_without_its_name_is_refused_naming_it() {
             .is_some_and(|f| f.starts_with("Name of the variant: Row 1")),
         "{foot:?}"
     );
+    let set = |s: &mut ShellModel, field: &str, value: &str| {
+        done(s, "parts.field", json!({"field": field, "value": value}));
+    };
+    set(&mut s, "variants[0].name", "Blue");
+    for (i, (key, name)) in [(1, ("beige", "Beige")), (2, ("blue", "Light blue"))] {
+        done(&mut s, "parts.row", json!({"table": "variants"}));
+        set(&mut s, &format!("variants[{i}].key"), key);
+        set(&mut s, &format!("variants[{i}].name"), name);
+    }
+    let words = crate::common::failed(&mut s, "parts.save", json!({}));
+    assert_eq!(
+        words,
+        "Row 3 gives the variant blue, as an earlier row does: give each row its own."
+    );
+    set(&mut s, "variants[2].key", "azure");
+    done(&mut s, "parts.save", json!({}));
+    assert!(s.dialog().is_none(), "saved: {:?}", s.dialog());
+    let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the part");
+    let rows = &open.sheet.table("variants").expect("its variants").rows;
+    let names: Vec<&str> = rows.iter().map(|r| r[1].as_str()).collect();
+    assert_eq!(names, ["Light blue", "Beige", "Blue"]);
     s.shutdown();
 }
 

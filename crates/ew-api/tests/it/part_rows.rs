@@ -1057,3 +1057,153 @@ fn a_hole_row_names_only_the_cells_it_lacks() {
         ]
     );
 }
+
+/// Every table of the sheet takes its rows in the order a person types them (FT-2815): saved and opened again, the sheet
+/// shows them all, those of a list that has a key in the order of its keys and those of any other list as typed.
+#[test]
+fn a_table_is_saved_whatever_order_its_rows_are_typed_in() {
+    type Cells = &'static [(&'static str, &'static str)];
+    /// A table by its path, the card its sheet starts from, what is typed beside it, its rows, and whether they have a key.
+    type Case = (&'static str, &'static str, Cells, [Cells; 2], bool);
+    let cases: [Case; 7] = [
+        (
+            "variants",
+            "terminal",
+            &[],
+            [
+                &[("key", "24v"), ("name", "24 V")],
+                &[("key", "230v"), ("name", "230 V")],
+            ],
+            true,
+        ),
+        (
+            "cp_pattern",
+            "device",
+            // The second piece's pins are named first, so the first piece's stand after them.
+            &[
+                ("pieces[1].what", "ew.fn.contact-no"),
+                ("pieces[1].pins", "13, 14"),
+                ("pieces[0].what", "ew.fn.coil"),
+                ("pieces[0].pins", "A1, A2"),
+            ],
+            [&[("csa_max", "2.5")], &[("csa_max", "4")]],
+            true,
+        ),
+        (
+            "accessories",
+            "terminal",
+            &[],
+            [
+                &[("part", "EW-GEN-EP-1"), ("qty", "2"), ("per", "strip")],
+                &[("part", "EW-GEN-EB-1"), ("qty", "1"), ("per", "rail_group")],
+            ],
+            false,
+        ),
+        (
+            "configured.components",
+            "device",
+            &[("kind", "configured"), ("configured.order_code", "CFG-1")],
+            [
+                &[("part", "EW-GEN-TRM-1"), ("qty", "2")],
+                &[("part", "EW-GEN-MCB-1"), ("qty", "1")],
+            ],
+            false,
+        ),
+        (
+            "sections.enclosure.doors",
+            "enclosure",
+            &[],
+            [
+                &[("hinge", "right"), ("width", "600")],
+                &[("hinge", "left"), ("width", "400")],
+            ],
+            false,
+        ),
+        (
+            "sections.fluid.ports",
+            "flow",
+            &[],
+            [
+                &[("designation", "2"), ("push_in_od", "8")],
+                &[("designation", "1"), ("push_in_od", "6")],
+            ],
+            false,
+        ),
+        (
+            "mech.holes",
+            "device",
+            &[
+                ("mech.width", "60"),
+                ("mech.height", "60"),
+                ("mech.mount_kind", "screw"),
+            ],
+            [
+                &[
+                    ("x", "50"),
+                    ("y", "50"),
+                    ("hole.kind", "fixing"),
+                    ("hole.size", "M4"),
+                ],
+                &[
+                    ("x", "10"),
+                    ("y", "10"),
+                    ("hole.kind", "fixing"),
+                    ("hole.size", "M3"),
+                ],
+            ],
+            false,
+        ),
+    ];
+    let tables: Vec<&str> = cases.iter().map(|c| c.0).collect();
+    for f in ew_api::part_fields::PART_FIELDS {
+        if let ew_api::part_fields::Entry::Column(table) = f.entry {
+            assert!(tables.contains(&table), "a case for the table {table}");
+        }
+    }
+    let mut s = common::sample();
+    for (n, (path, start, fields, rows, keyed)) in cases.into_iter().enumerate() {
+        let start = ew_api::parts::start_named(start).expect(start);
+        let mut d = s.start_sheet(start).expect("its sheet");
+        d.to_library = false;
+        let number = format!("OWN-{n}");
+        while path == "cp_pattern" && d.pieces.len() < 2 {
+            d.add_piece();
+        }
+        let set = |d: &mut ew_api::PartSheet, field: &str, value: &str| {
+            s.set_draft_field(d, field, value)
+                .unwrap_or_else(|e| panic!("{field} = {value}: {e:?}"));
+            s.reread(d);
+        };
+        for (f, v) in [("manufacturer", "Example"), ("part_number", number.as_str())]
+            .iter()
+            .chain(fields)
+        {
+            set(&mut d, f, v);
+        }
+        for (i, cells) in rows.iter().enumerate() {
+            if d.table(path).is_none_or(|t| t.rows.len() <= i) {
+                assert!(d.add_table_row(path), "{path}: a row is added");
+            }
+            for (member, value) in *cells {
+                set(&mut d, &format!("{path}[{i}].{member}"), value);
+            }
+        }
+        let shown = |d: &ew_api::PartSheet| {
+            let t = d.table(path).expect("the table");
+            let mut rows: Vec<(Option<String>, Vec<String>)> = (t.rows.iter().enumerate())
+                .map(|(i, r)| (t.keys.get(i).cloned(), r.clone()))
+                .collect();
+            if keyed {
+                rows.sort();
+            }
+            rows
+        };
+        let typed = shown(&d);
+        let made = s
+            .new_part_command(&d)
+            .unwrap_or_else(|e| panic!("{path} is saved: {e:?}"));
+        run(&mut s, &made.command).expect("the part is made");
+        let again = s.part_draft(copy_of(&s, &number)).expect("opened again");
+        assert_eq!(shown(&again), typed, "{path}");
+    }
+}

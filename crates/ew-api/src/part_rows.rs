@@ -1276,6 +1276,8 @@ impl Session {
         let original = serde_json::to_value(&draft.original).unwrap_or(Value::Null);
         let mut json = serde_json::to_value(&*p).unwrap_or(Value::Null);
         let mut docs = Vec::new();
+        // The tables written, each with the sheet's row of every item.
+        let mut written: Vec<(&DraftTable, Vec<usize>)> = Vec::new();
         for d in draft
             .rows
             .iter()
@@ -1310,6 +1312,7 @@ impl Session {
                 .cloned()
                 .unwrap_or_default();
             let mut items = Vec::with_capacity(d.rows.len());
+            let mut rows = Vec::with_capacity(d.rows.len());
             for (i, texts) in d.rows.iter().enumerate() {
                 // A port's row that names its port alone is not written (doc 07 §5.14.1 rule 1).
                 let named_alone = |c: usize| {
@@ -1388,17 +1391,14 @@ impl Session {
                     )));
                 }
                 items.push(item);
-            }
-            // The pins are stored by their index, whatever order the pieces name them in (a pin named later in an
-            // earlier piece's cell).
-            if d.key.is_some() {
-                items.sort_by_key(|i| i.get("idx").and_then(Value::as_u64));
+                rows.push(i);
             }
             // A table that held nothing and gives nothing (the drawn ports' rows of their port alone) makes no section.
             if items.is_empty() && held.is_empty() {
                 continue;
             }
             set_at(&mut json, d.path, Value::Array(items));
+            written.push((d, rows));
         }
         if draft.section_editable(Group::Cabinet) {
             apply_front(draft, &mut json)?;
@@ -1407,9 +1407,13 @@ impl Session {
             check_gland(&json)?;
         }
         check_position_range(&json)?;
-        *p = <Part as serde::Deserialize>::deserialize(&json).map_err(|e| {
-            let lacking = value_lacking(draft, &json);
-            PartDraftError::Field(lacking.unwrap_or_else(|| said("rows", crate::serde_error_text(&e))))
+        // The one reader of what was typed: it puts each keyed list in the order of its keys, whatever order its rows have.
+        *p = ew_schema::from_value_typed(&json).map_err(|e| {
+            PartDraftError::Field(
+                value_lacking(draft, &json)
+                    .or_else(|| row_refusal(&e, &written))
+                    .unwrap_or_else(|| said("rows", crate::schema_error_text(&e))),
+            )
         })?;
         Ok(docs)
     }
@@ -1424,6 +1428,32 @@ fn value_lacking(draft: &PartSheet, json: &Value) -> Option<DraftMessage> {
         let needed = !d.ty.is_optional() && !matches!(d.ty.inner(), FieldType::Bool);
         let word = ew_derive::part_fields::field(d.path).map(|f| ew_derive::part_fields::word_in(f.word))?;
         (lacks && needed).then(|| said(d.path, text!("error-part-value-needed", word)))
+    })
+}
+
+/// The refusal at the row of the tables `written` (each with the sheet's row of every item) that the reader's error `e`
+/// is about: at its cell, else at its first one, whose word names the table. `None` where it is about no row.
+fn row_refusal(e: &ew_schema::SchemaError, written: &[(&DraftTable, Vec<usize>)]) -> Option<DraftMessage> {
+    let path = e.path()?;
+    written.iter().find_map(|(d, rows)| {
+        let below = path.strip_prefix(&format!("/{}/", d.path.replace('.', "/")))?;
+        let mut steps = below.split('/');
+        let row = *rows.get(steps.next()?.parse::<usize>().ok()?)?;
+        let member = steps.next();
+        let columns = || d.columns.iter().map(|(m, _)| *m);
+        let column = columns()
+            .find(|m| Some(*m) == member)
+            .or_else(|| columns().next())?;
+        let n = (row + 1).to_string();
+        let field = ew_derive::part_fields::field(&format!("{}[].{column}", d.path))?;
+        let word = ew_derive::part_fields::word_in(field.word);
+        let text = match e {
+            ew_schema::SchemaError::DuplicateKey { key, .. } if member.is_none() => {
+                text!("error-part-row-twice", n, word, key.clone())
+            }
+            _ => text!("error-part-row", n, word, crate::schema_reason(e)),
+        };
+        Some(said(&format!("{}[{row}].{column}", d.path), text))
     })
 }
 

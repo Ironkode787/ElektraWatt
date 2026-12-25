@@ -558,7 +558,7 @@ pub fn schema_error_text(e: &ew_schema::SchemaError) -> Text {
 /// A violation of the value encodings, by key and without its place: every [`ew_schema::SchemaError`]; text that is
 /// not JSON is named by the line and column it fails at where the parser gives them, never by the parser's reason; a
 /// sentence of a reader of another crate by [`serde_message_text`].
-fn schema_reason(e: &ew_schema::SchemaError) -> Text {
+pub fn schema_reason(e: &ew_schema::SchemaError) -> Text {
     use ew_schema::SchemaError as E;
     match e {
         E::Float => text!("refusal-schema-float"),
