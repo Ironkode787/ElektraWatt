@@ -39,6 +39,8 @@ error-part-front-round = Een ronde voorkant heeft dezelfde breedte en hoogte nod
 error-part-outline-locked = Een artikel uit een bibliotheek houdt zijn vooraanzicht: Contour importeren… wijzigt een eigen artikel van het project of een nieuw artikel.
 error-part-outline-unreadable = { $p0 } is niet te lezen: { $p1 }
 error-part-accessory = Geen artikel heeft nummer { $p0 }
+# A number typed for a part: $p0 the number, $p1 the makers that have it, $p2 the first of them before the number.
+error-part-several-makers = Meer fabrikanten hebben het nummer { $p0 }: { $p1 }. Schrijf de fabrikant voor het nummer: { $p2 }.
 error-stock-kind = { $p0 } is geen draad, adereindhuls, merker of kabelwartel: de voorraad houdt alleen die
 error-stock-gone = Het artikel staat niet meer in zijn bibliotheek: het kan niet in de voorraad
 stock-follows-gland = De wartel is nu { $p0 } voor { $p1 }.

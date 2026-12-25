@@ -867,21 +867,27 @@ impl Session {
         let norm = ew_interop_api::pn_norm(text);
         let mut found = self.parts_numbered(&norm).map(|(c, ..)| c);
         let first = found.next().ok_or_else(|| SetRefusal::Like(text.to_owned()))?;
-        let maker = |c: &LibCopy<Part>| self.library_manufacturer(&c.item.manufacturer);
-        let mut makers = vec![maker(&first)];
-        for c in found {
-            if !makers.iter().any(|m| self.names_maker(&c.item.manufacturer, m)) {
-                makers.push(maker(&c));
-            }
-        }
+        let makers = self.makers_of(std::iter::once(&first).chain(&found.collect::<Vec<_>>()));
         if makers.len() == 1 {
             return Ok(first);
         }
-        makers.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
         Err(SetRefusal::LikeSeveral {
             number: text.to_owned(),
             makers,
         })
+    }
+
+    /// The makers of `parts` by name, each once, in the names' order: a number that several have names no one part.
+    pub(crate) fn makers_of<'a>(&self, parts: impl IntoIterator<Item = &'a LibCopy<Part>>) -> Vec<String> {
+        let mut makers: Vec<String> = Vec::new();
+        for c in parts {
+            let name = self.library_manufacturer(&c.item.manufacturer);
+            if !(makers.iter()).any(|m| *m == name || self.names_maker(&c.item.manufacturer, m)) {
+                makers.push(name);
+            }
+        }
+        makers.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
+        makers
     }
 
     /// The parts he can read whose number `pn_norm` reads as `norm`: those of My parts first, then those the project

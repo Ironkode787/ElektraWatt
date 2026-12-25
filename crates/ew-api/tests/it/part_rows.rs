@@ -194,6 +194,49 @@ fn own_part(s: &mut Session, number: &str, accessory: Option<&str>) {
     run(s, &made.command).expect("the part is made");
 }
 
+/// A number that two makers have is no part's name: as an accessory it is refused in words that name both and say how
+/// to choose, in either language, and with its maker before it the accessory is that maker's part.
+#[test]
+fn an_accessory_two_makers_number_alike_is_named_with_its_maker() {
+    let tmp = ew_testdir::Tmp::new("ew-part-rows-two-makers");
+    let mut s = crate::parts_place::sample_with_my_parts(&tmp);
+    let [acme, borealis] = ["Acme", "Borealis"].map(|maker| {
+        let mut d = s.new_part_draft().expect("a new part");
+        for (f, v) in [("manufacturer", maker), ("part_number", "FT 4")] {
+            s.set_draft_field(&mut d, f, v).expect(f);
+        }
+        s.new_part_in_my_parts(&d).expect("in My parts");
+        d.copy
+    });
+    let mut d = s.new_part_draft().expect("a new part");
+    assert!(d.add_table_row("accessories"));
+    let field = "accessories[0].part";
+    let Err(PartDraftError::Field(m)) = s.set_draft_field(&mut d, field, "ft 4") else {
+        panic!("a number of two makers takes one of them: {:?}", d.table("accessories"));
+    };
+    let words = ew_reports::words::in_languages(&m.text);
+    let said = |lang: &str| ew_derive::text_in(&words, lang.parse().ok().as_ref()).to_owned();
+    assert_eq!(
+        said("en-GB"),
+        "Several makers have the number ft 4: Acme, Borealis. Write the maker before the number: Acme ft 4."
+    );
+    assert_eq!(
+        said("nl-NL"),
+        "Meer fabrikanten hebben het nummer ft 4: Acme, Borealis. Schrijf de fabrikant voor het nummer: Acme ft 4."
+    );
+    for (number, typed, item) in [
+        ("OWN-TRM-A", "Acme FT 4", acme),
+        ("OWN-TRM-B", "borealis ft 4", borealis),
+    ] {
+        own_part(&mut s, number, Some(typed));
+        let q = s.query();
+        let (_, part) = (q.parts().iter())
+            .find(|(_, c)| c.item.part_number.as_str() == number)
+            .expect("the terminal's part");
+        assert_eq!(part.item.accessories[0].part.item.as_uuid(), item, "{typed}");
+    }
+}
+
 /// Delete part… asks who names the copy: a part of one's own that another part names as its accessory is refused in
 /// words that name that part, and goes once nothing names it.
 #[test]

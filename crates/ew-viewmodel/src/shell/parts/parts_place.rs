@@ -12,6 +12,8 @@
 //! from. A symbol is drawn in the same place, on its Drawing tab (`shell::parts::symbol_editor`'s `place`; the drawing itself is `shell::symbol_document`); the list's
 //! Symbols shelf lists the symbols to open.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use super::State;
 use crate::shell::parts::dialogs::PartsDialog;
 use ew_api::output::{Id, NavKind, NavRole, Uuid};
@@ -169,6 +171,11 @@ fn named_offers(session: &ew_api::Session, sheet: &PartSheet) -> Vec<(&'static s
         Some(strings::rule_language().to_owned()),
         usize::MAX,
     );
+    let mut makers: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for f in &found {
+        let of = makers.entry(f.offer.part_number.to_lowercase()).or_default();
+        of.insert(f.offer.manufacturer.clone());
+    }
     found.retain(|f| f.copy != sheet.copy);
     found.sort_by_key(|f| f.lives != Lives::Mine);
     fields
@@ -183,7 +190,13 @@ fn named_offers(session: &ew_api::Session, sheet: &PartSheet) -> Vec<(&'static s
                         f.offer.manufacturer,
                         lives_word(&f.lives)
                     );
-                    (f.offer.part_number.clone(), words)
+                    let number = &f.offer.part_number;
+                    // The field takes a number that several makers have with its maker before it alone.
+                    let named = match makers[&number.to_lowercase()].len() {
+                        1 => number.clone(),
+                        _ => format!("{} {number}", f.offer.manufacturer),
+                    };
+                    (named, words)
                 })
                 .collect();
             (path, offers)

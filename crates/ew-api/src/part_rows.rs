@@ -1053,47 +1053,70 @@ impl Session {
         }
     }
 
-    /// The part numbered `number` (case aside): a held copy (no documents), else a library's part with the documents
-    /// that embed it; with its kind. `None` when no part has the number.
-    pub(crate) fn part_by_number(&self, q: &Q, number: &str) -> Option<(LibRef, PartKind, Vec<Value>)> {
+    /// The parts numbered `number` (case aside), the project's copies first, then the libraries' (a new part of his too),
+    /// found by their part number as the lists find a part (a part's key need not be its number).
+    fn parts_of_number(&self, q: &Q, number: &str) -> Vec<LibCopy<Part>> {
         let not_offered = self.not_offered();
-        if let Some((_, c)) = q.parts().iter().find(|(id, c)| {
-            !not_offered.copy(id.as_uuid()) && c.item.part_number.as_str().eq_ignore_ascii_case(number)
-        }) {
-            let c: &LibCopy<Part> = c;
-            return Some((
-                lib_ref(c.library_id.as_uuid(), c.item_id.as_uuid()),
-                c.item.kind.clone(),
-                Vec::new(),
+        let numbered = |n: &str| n.eq_ignore_ascii_case(number);
+        let held = (q.parts().iter())
+            .filter(|(id, c)| !not_offered.copy(id.as_uuid()) && numbered(c.item.part_number.as_str()))
+            .map(|(_, c)| (**c).clone());
+        let hits = self.part_search(&PartQuery {
+            text: number.to_owned(),
+            include_inactive: true,
+            ..PartQuery::default()
+        });
+        let in_library = (hits.into_iter())
+            .filter(|h| numbered(&h.part_number))
+            .filter_map(|h| match self.libraries().resolve(&lib_ref(h.library, h.item)) {
+                Ok(LibDocument::Part(c)) => Some(c),
+                _ => None,
+            });
+        held.chain(in_library).collect()
+    }
+
+    /// The part the text `typed` names: by its number, a copy the project holds (no documents) before a library's part
+    /// with the documents that embed it; with its kind. A number that several makers have is told apart by the maker
+    /// before it ("Example FT-4"), as a table's Like cell does ([`Session::makers_of`]).
+    ///
+    /// # Errors
+    ///
+    /// In words: no part has the number, or several makers have it, who they are and how to name the one meant.
+    fn part_by_number(&self, q: &Q, typed: &str) -> Result<(LibRef, PartKind, Vec<Value>), crate::Text> {
+        let mut found = self.parts_of_number(q, typed);
+        for (at, _) in typed.char_indices().filter(|(_, c)| c.is_whitespace()) {
+            if found.is_empty() {
+                found = self.parts_of_number(q, typed[at..].trim());
+                found.retain(|c| self.names_maker(&c.item.manufacturer, typed[..at].trim()));
+            }
+        }
+        let none = || text!("error-part-accessory", typed);
+        let part = found.first().ok_or_else(none)?;
+        let makers = self.makers_of(&found);
+        if makers.len() > 1 {
+            let named = format!("{} {typed}", makers[0]);
+            return Err(text!(
+                "error-part-several-makers",
+                typed,
+                makers.join(", "),
+                named
             ));
         }
-        // By its part number, as the lists find a part (a part's key need not be its number), a new part of his too.
-        let hit = self
-            .part_search(&PartQuery {
-                text: number.to_owned(),
-                include_inactive: true,
-                ..PartQuery::default()
-            })
-            .into_iter()
-            .find(|h| h.part_number.eq_ignore_ascii_case(number))?;
-        let r = lib_ref(hit.library, hit.item);
-        let docs = self.closure_docs(std::slice::from_ref(&r)).ok()?;
-        let kind = docs.iter().find_map(|d| match d {
-            LibDocument::Part(c) if c.item_id.as_uuid() == hit.item => Some(c.item.kind.clone()),
-            _ => None,
-        })?;
-        Some((
-            r,
-            kind,
-            docs.iter()
-                .map(|d| serde_json::to_value(d).expect("a library document has a JSON form"))
-                .collect(),
-        ))
+        let r = lib_ref(part.library_id.as_uuid(), part.item_id.as_uuid());
+        let docs = match q.parts().contains(part.id) {
+            true => Vec::new(),
+            false => self.closure_docs(std::slice::from_ref(&r)).map_err(|_| none())?,
+        };
+        let docs = (docs.iter())
+            .map(|d| serde_json::to_value(d).expect("a library document has a JSON form"))
+            .collect();
+        Ok((r, part.item.kind.clone(), docs))
     }
 
     /// The value of a declared row's or cell's text: `Value::Null` for an empty text; the check's message for a text
-    /// that does not parse, for a length not above zero where the row asks it, for a part number no part has and
-    /// for an accessory that a wire consumes. `docs` gets the documents a library part named by number needs.
+    /// that does not parse, for a length not above zero where the row asks it, for a part number no part has or several
+    /// makers have and for an accessory that a wire consumes. `docs` gets the documents a library part named by number
+    /// needs.
     fn row_value(
         &self,
         q: &Q,
@@ -1120,9 +1143,7 @@ impl Session {
             return Ok(Value::String(area.to_string()));
         }
         if is_part_ref(ty) {
-            let (r, kind, more) = self
-                .part_by_number(q, t)
-                .ok_or_else(|| message(field, key!("error-part-accessory"), &[t]))?;
+            let (r, kind, more) = self.part_by_number(q, t).map_err(|why| said(field, why))?;
             if kind.is_consumable() {
                 return Err(message(field, key!("error-part-accessory-kind"), &[t]));
             }

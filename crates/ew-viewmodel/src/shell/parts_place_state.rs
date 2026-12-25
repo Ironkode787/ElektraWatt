@@ -121,7 +121,7 @@ pub struct OpenSheet {
     /// What each field of the part that names another part offers to choose (a cabinet's mounting plate, a Comes with
     /// row's part, a component), by the field's declared path (`accessories[].part`): his parts and the libraries' of
     /// the kinds it can name ([`ew_api::kinds_named`]), his own first, the part itself not among them; each as its part
-    /// number, which the field takes, and its row in words.
+    /// number (its maker before it where another maker's part has the same), which the field takes, and its row in words.
     pub named: Vec<(&'static str, Vec<(String, String)>)>,
     /// Where Listed under proposes the part is listed while it names nothing (`ew_api::Session::proposed_category`):
     /// shown greyed in the empty field, the person's to type; Save writes only what he names.

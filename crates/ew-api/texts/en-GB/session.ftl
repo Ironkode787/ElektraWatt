@@ -38,6 +38,8 @@ error-part-front-round = A round front needs the same Width and Height: give bot
 error-part-outline-locked = A part from a library keeps its front view: Import outline… changes a project's own part or a new one.
 error-part-outline-unreadable = { $p0 } cannot be read: { $p1 }
 error-part-accessory = No part is numbered { $p0 }
+# A number typed for a part: $p0 the number, $p1 the makers that have it, $p2 the first of them before the number.
+error-part-several-makers = Several makers have the number { $p0 }: { $p1 }. Write the maker before the number: { $p2 }.
 error-stock-kind = { $p0 } is no wire, ferrule, marker or cable gland: the stock keeps only those
 error-stock-gone = The part is not in its library any more: it cannot join the stock
 # What followed from a change of the workshop stock, a sentence each: $p0 a part number, $p1 the cables' tags.
