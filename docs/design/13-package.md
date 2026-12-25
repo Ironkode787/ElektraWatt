@@ -97,9 +97,10 @@ In the project's language, in a folder per kind; the sample's names (drawing num
 | Manifest | `manifest.json` | §8.3 | — |
 
 - **The lists** are those whose kind is a workshop list: `ReportKindDef::workshop`, declared with the kind, which the
-  package and nothing else reads. Each list is the whole project's rows in the kind's order with the columns its page
-  prints, one row per row, as Export list… writes it (`list_output`): its headings and the program's words in its cells
-  in the project's language, as its page prints them, its numbers numbers ([09](09-reports-forms.md) §3.8), and
+  package and nothing else reads. Each list is the whole project's rows in the kind's order, then the rows typed into the
+  project's lists of that kind, without what a person left out of them ([09](09-reports-forms.md) §3.8), with the
+  columns chosen for the first of them (else the columns its page prints). It is written one row per row, as Export
+  list… writes it (`list_output`): its headings and the program's words in its cells in the project's language, as its page prints them, its numbers numbers ([09](09-reports-forms.md) §3.8), and
   nothing of the round trip: no `id` column and no hidden sheet, which a list for people does not need and Export
   table… and `ew export report --format xlsx` keep. The engineering columns stay one tick away on the list's page (List
   columns…). A project without a page of that kind still gets the file. The cut list's Tubes group is the tube cut list of the package ([11](11-fluid-power.md) §8.2).

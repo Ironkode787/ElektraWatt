@@ -63,16 +63,17 @@ impl Query for BlockRows {
         if is_toc(block) || !rows.is_derived() {
             return Arc::new(rows);
         }
-        Arc::new(arranged(q, block, with_added_rows(rows, block)))
+        Arc::new(arranged(q, block, with_added_rows(rows, [&**block])))
     }
 }
 
-/// `rows` with the block's added rows after them (doc 09 §3.8): each a data row of its texts by column key (a column
+/// `rows` with the added rows of `blocks` after them (doc 09 §3.8), for a page and a file alike: each a data row of its texts by column key (a column
 /// it does not name empty), keyed `n:added/i:<k>` by its place in the list, linking nowhere. A text in a column of
 /// identifiers or addresses is one of them, a whole number in a column of numbers is that number, so that the block's
 /// sorting places the row among the model's rows; every other text is a text cell.
-fn with_added_rows(mut rows: RowSet, block: &ReportBlock) -> RowSet {
-    for (k, added) in block.added_rows.iter().enumerate() {
+pub fn with_added_rows<'b>(mut rows: RowSet, blocks: impl IntoIterator<Item = &'b ReportBlock>) -> RowSet {
+    let added = blocks.into_iter().flat_map(|b| &b.added_rows);
+    for (k, added) in added.enumerate() {
         let cells = rows
             .columns
             .iter()

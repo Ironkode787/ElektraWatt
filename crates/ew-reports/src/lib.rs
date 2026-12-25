@@ -75,9 +75,10 @@ pub use layout::{Layouts, PageLayout};
 pub use names::Named;
 pub use paginate::{BlockSpec, Break, Continuation, Measure, Slice, paginate};
 pub use per_end::{EndColumn, EndLine, per_end};
-pub use printed::{in_file, printed};
+pub use printed::{chosen_columns, in_file, printed};
 pub use queries::{
     BlockPages, BlockRows, ReportEngine, arranged, engine, profile_tables_on_one_page, project_rows, rows_of,
+    with_added_rows,
 };
 pub use render::TagClassMembers;
 pub use rowset::{

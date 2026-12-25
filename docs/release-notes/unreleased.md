@@ -16,6 +16,7 @@ from this file on both branches. From then on a fix to a candidate writes its li
 change here.
 
 - behaviour-change: A bridge on the second level of a terminal block has that level's numbers and potential in the wire list, the assembly list, the rework list, the Terminal strips table, Properties, the messages and `ew sql`; they named the first level's. The terminal diagram says "BR1 passes" on the level the bridge passes alone.
+- behaviour-change: The lists of the workshop package and `ew export report --kind` hold the rows you typed into the project's list of that kind, and the package's lists have the columns chosen for it with their headings. `ew export bom` writes the chosen columns too. What was left out of a list on purpose now stays out of the package's list and of `ew export report --kind` too, as it did of `ew export bom`.
 - text-change: While a rubber band is drawn the hint line says what it takes: to the right only what lies wholly inside, to the left all it touches.
 - behaviour-change: The pointer holds a regulator, an air supply, a silencer and every other symbol without a pin's line through its insertion point by its middle; it hung right of and under the pointer.
 - behaviour-change: The symbol on the pointer shows the number of each of its pins.

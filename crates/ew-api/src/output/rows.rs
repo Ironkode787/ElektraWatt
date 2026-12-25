@@ -44,10 +44,10 @@ use ew_reports::kinds::PartsSummary;
 use ew_reports::table::{Table, TableCell, TableColumn, TableRow};
 use ew_reports::xlsx::{DateTime, WorkbookMeta};
 use ew_reports::{
-    Cell, CellType, Registry, Row, RowId, RowKey, RowKind, RowSet, RowSetStatus, arranged, project_rows,
-    rows_of,
+    Arrangement, Cell, CellType, Registry, Row, RowId, RowKey, RowKind, RowSet, RowSetStatus, arrange,
+    arranged, chosen_columns, project_rows, rows_of, with_added_rows,
 };
-use ew_schema::{Device, ReportBlock, ReportKind, ReportSource};
+use ew_schema::{AnyId, Device, ReportBlock, ReportColumn, ReportKind, ReportSource, Set};
 
 use crate::Session;
 
@@ -68,7 +68,8 @@ pub enum RowExport {
     /// The rows of a block of any kind (`ew export report --format csv`); needs a named block.
     Report,
     /// The whole-project rows of a registered report kind (`ew export report --kind <kind>`): the kind's
-    /// [`ew_reports::project_rows`] in its default order, no block arrangement; refuses a named block.
+    /// [`ew_reports::project_rows`] in its default order, with the rows typed into the project's lists of the kind
+    /// and without those left out of them, unsorted by any block; refuses a named block.
     Kind(String),
 }
 
@@ -300,6 +301,8 @@ struct Chosen {
     key: String,
     /// Sentences about rows left out.
     notices: Vec<String>,
+    /// The columns chosen for the project's list, which a list for people has ([`list_output`]).
+    own: Vec<ReportColumn>,
 }
 
 /// The rows of `what`, from the block `block` names or, without one, the default block of the kind; for
@@ -383,35 +386,53 @@ fn choose(q: &Q, what: &RowExport, block: Option<&str>) -> Result<Chosen, RowsEr
                 blocks,
                 key,
                 notices,
+                own: first.columns.clone(),
             })
         }
         RowExport::Bom(mode) => {
-            let set = derived(arranged(q, &first, PartsSummary.rows_in_mode(q, *mode)), &kind)?;
+            let set = chosen_columns(&first.columns, derived(bom_set(q, &first, *mode), &kind)?);
             let mode = match mode {
                 BomMode::Assembly => "assembly",
                 _ => "parts",
             };
-            Ok(whole(q, set, kind, blocks, format!("kind:parts_summary/{mode}")))
+            Ok(whole(
+                q,
+                set,
+                kind,
+                blocks,
+                format!("kind:parts_summary/{mode}"),
+                &first.columns,
+            ))
         }
         RowExport::Cables | RowExport::Wires | RowExport::Report => {
             let set = derived((*rows_of(q, first_id)).clone(), &kind)?;
-            Ok(whole(q, set, kind, blocks, block_key))
+            Ok(whole(q, set, kind, blocks, block_key, &first.columns))
         }
         RowExport::Kind(_) => Err(RowsError::KindAndBlock),
     }
+}
+
+/// The project's parts in `mode` as the parts list `block` has them: with the rows typed into it, without those a person
+/// left out of it, in its sorting and grouping.
+fn bom_set(q: &Q, block: &ReportBlock, mode: BomMode) -> RowSet {
+    arranged(
+        q,
+        block,
+        with_added_rows(PartsSummary.rows_in_mode(q, mode), [block]),
+    )
 }
 
 /// The component parts list's columns, each its heading in every language, and its data rows as their printed cells:
 /// what the part card and the part dialog compare before and after a change (doc 07 §5.11); empty where the project
 /// has no parts list to derive.
 pub(crate) fn bom_rows(q: &Q) -> (Vec<ew_mltext::MlText>, Vec<Vec<String>>) {
-    let Ok(Chosen {
-        body: Body::Whole(set),
-        ..
-    }) = choose(q, &RowExport::Bom(BomMode::Component), None)
-    else {
+    let blocks = blocks_of_kind(q, "parts_summary");
+    let Some(set) = (blocks.first()).map(|(_, b)| bom_set(q, b, BomMode::Component)) else {
         return (Vec::new(), Vec::new());
     };
+    if !set.is_derived() {
+        return (Vec::new(), Vec::new());
+    }
     let rows = (0..set.rows.len())
         .filter(|i| set.rows[*i].kind == RowKind::Data)
         .map(|i| ew_reports::csv::row_texts(q, &set, i))
@@ -473,7 +494,38 @@ pub fn page_report_kinds() -> Vec<&'static str> {
         .collect()
 }
 
-/// The whole-project rows of the registered kind `name`.
+/// The whole project's rows of `kind` with those typed into its lists and without those a person left out of them
+/// (`ReportBlock.manual`; of several lists of the kind, what each of them leaves out): what a file of the kind holds.
+/// `None` for a kind without rows of the whole project.
+pub(crate) fn file_rows(q: &Q, kind: &ReportKind) -> Option<RowSet> {
+    let rows = project_rows(q, kind, None)?;
+    // A table of contents takes no rows of one's own.
+    if !rows.is_derived() || *kind == ReportKind::Toc {
+        return Some(rows);
+    }
+    let blocks = kind.name().map(|k| blocks_of_kind(q, k)).unwrap_or_default();
+    let rows = with_added_rows(rows, blocks.iter().map(|(_, b)| &**b));
+    let nowhere = |id: &AnyId| {
+        (blocks.iter()).all(|(_, b)| b.manual.exclude.contains(id) && !b.manual.include.contains(id))
+    };
+    let first = blocks.first().map(|(_, b)| b.manual.exclude.as_slice());
+    let exclude: Set<AnyId> = (first.unwrap_or_default().iter().copied())
+        .filter(nowhere)
+        .collect();
+    if exclude.is_empty() {
+        return Some(rows);
+    }
+    let how = Arrangement {
+        sort: &[],
+        group: None,
+        include: &Set::default(),
+        exclude: &exclude,
+        heading: ew_derive::ResolvedStructure::default(),
+    };
+    Some(arrange(q, rows, &how))
+}
+
+/// The rows of the registered kind `name` ([`file_rows`]), with the columns chosen for its first list.
 fn kind_rows(q: &Q, name: &str) -> Result<Chosen, RowsError> {
     let registry = Registry::builtin();
     let Some(def) = registry.by_name(name) else {
@@ -485,9 +537,12 @@ fn kind_rows(q: &Q, name: &str) -> Result<Chosen, RowsError> {
     if def.kind() == ReportKind::TerminalDiagram {
         return Err(RowsError::KindOneStrip);
     }
-    let set = project_rows(q, &def.kind(), None).ok_or_else(|| RowsError::NoKindRows(name.to_owned()))?;
+    let set = file_rows(q, &def.kind()).ok_or_else(|| RowsError::NoKindRows(name.to_owned()))?;
     let set = derived(set, name)?;
-    Ok(whole(q, set, name.to_owned(), Vec::new(), format!("kind:{name}")))
+    let first = blocks_of_kind(q, name).into_iter().next();
+    let own = first.map(|(_, b)| b.columns.clone()).unwrap_or_default();
+    let key = format!("kind:{name}");
+    Ok(whole(q, set, name.to_owned(), Vec::new(), key, &own))
 }
 
 /// `set` with the `pages` cell of every data row of a `revision_overview` row set replaced by the revision's changed
@@ -509,7 +564,7 @@ fn with_revision_pages(q: &Q, set: &RowSet, kind: &str) -> Option<RowSet> {
 }
 
 /// The choice of a whole row set (a revision overview's with its changed pages).
-fn whole(q: &Q, set: RowSet, kind: String, blocks: Vec<String>, key: String) -> Chosen {
+fn whole(q: &Q, set: RowSet, kind: String, blocks: Vec<String>, key: String, own: &[ReportColumn]) -> Chosen {
     let set = with_revision_pages(q, &set, &kind).unwrap_or(set);
     Chosen {
         body: Body::Whole(set),
@@ -517,6 +572,7 @@ fn whole(q: &Q, set: RowSet, kind: String, blocks: Vec<String>, key: String) -> 
         blocks,
         key,
         notices: Vec::new(),
+        own: own.to_vec(),
     }
 }
 
@@ -814,19 +870,13 @@ pub fn list_output(
     format: &ListFormat,
 ) -> Result<RowsFile, RowsError> {
     let chosen = choose(q, what, block)?;
-    let record = chosen
-        .blocks
-        .first()
-        .and_then(|b| b.parse::<ew_ids::Uuid>().ok())
-        .and_then(|u| q.report_blocks().get(Id::from_uuid(u)));
-    let own = record.map(|b| b.columns.clone()).unwrap_or_default();
     let kind = ReportKind::from_name(&chosen.kind);
     let lang = match format {
         ListFormat::Csv(_) => None,
         ListFormat::Xlsx(_) => ew_derive::print_language(q),
     };
     let table = |set: &RowSet, name: &str| {
-        let printed = ew_reports::in_file(&own, kind.as_ref(), set);
+        let printed = ew_reports::in_file(&chosen.own, kind.as_ref(), set);
         Table::printed(q, set, &printed, name, &chosen.key, lang.as_ref())
     };
     // The CSV's table and a list's sheet in a language without the list's name keep the kind's identifier; an Excel

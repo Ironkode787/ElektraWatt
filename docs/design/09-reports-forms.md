@@ -764,7 +764,8 @@ list prints the fitter's columns (13 §3.1). **A
 kind may hold more columns than it prints:** the columns it does not print by default are offered, unticked, where the
 printed ones are chosen (the wire list's engineering columns; a part's order number, type and GTIN and what a quantity
 is counted from on the parts lists and the consumables, [13](13-workshop-lists.md) §3.7). The chosen columns are the
-print's and Export list…'s; `ew export report` and Export table… keep every column of the kind.
+print's, Export list…'s, the workshop package's and `ew export bom`'s; `ew export report` and Export table… keep every
+column of the kind.
 
 **The caption and the legend.** `ReportBlock.caption` and `ReportBlock.legend` (multi-language texts, additive
 members): the caption prints in a row of its own above the header, in the style `box.title`, the legend in the row
@@ -777,7 +778,9 @@ does removes or changes them: they join the kind's rows before the block's sorti
 column of identifiers or addresses as such and a whole number in a column of numbers as that number, so a sort
 places them among the model's rows; without sort keys they follow them. They print, paginate and export (CSV, XLSX) as
 any row, link nowhere, and their row ID is their place in the list (`n:added/i:<k>`). A table of contents takes none
-(it lists the pages).
+(it lists the pages). The files made of a kind and not of one block, the workshop package's lists and `ew export report
+--kind`, hold the rows typed into every list of the kind, and leave out what a person left out of it
+(`manual.exclude`), of several lists what each of them leaves out; `ew export bom` follows its one parts list in both.
 
 **The language.** A Dutch project printed English headings because a column's heading was one English text and the
 page printed neutral text, as did the title block. Every kind's column has its heading as a text by key of the list

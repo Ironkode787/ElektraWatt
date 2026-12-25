@@ -850,10 +850,8 @@ impl Session {
     ) -> Result<Text, Text> {
         use ew_schema::ReportKind as K;
         let kind = K::from_name(kind);
-        let rows = kind
-            .as_ref()
-            .and_then(|k| ew_reports::project_rows(q, k, None))
-            .map_or(0, |set| set.rows.len());
+        let set = kind.as_ref().and_then(|k| crate::output::rows::file_rows(q, k));
+        let rows = set.as_ref().map_or(0, |set| set.rows.len());
         if rows == 0 {
             return Err(if kind == Some(K::HoleTable) {
                 text!("package-no-holes")
@@ -861,7 +859,10 @@ impl Session {
                 text!("package-no-rows")
             });
         }
-        Ok(match kind {
+        // A list with typed rows, or without some that a person left out, counts the rows it holds.
+        let rows = set.as_ref().map_or(0, ew_reports::RowSet::data_rows);
+        let made = kind.filter(|k| ew_reports::project_rows(q, k, None) == set);
+        Ok(match made {
             Some(K::WireList) => counted2(
                 key!("package-holds-wire-list"),
                 q.get::<WireRecordSet>(()).len(),
