@@ -84,7 +84,7 @@ impl Normaliser for BondWires {
                 let (a, b) = (bond.a.clone(), bond.b.clone());
                 tx.notice_named(move |tx| {
                     Some(text!(
-                        "notice-bond-gone",
+                        "notice-lost-bond-gone",
                         crate::words::endpoint(tx, &a),
                         crate::words::endpoint(tx, &b)
                     ))

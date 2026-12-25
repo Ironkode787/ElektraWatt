@@ -87,10 +87,12 @@ diameters a gland seals are not this table's: they are each gland part's data ([
   rail or straight run of duct (its holes would stand at the ends only), a distance from the ends below nothing.
 - **A changed fixing moves the holes of every rail or duct of its kind**, and a duct that comes to meet another, or no
   longer does, moves the holes of the pieces it cuts. A hole he moved or left out is a choice by
-  its index along the path (§10.4); where the hole at that index no longer stands where it stood, the choice is reset in
-  the same undo step, and the card of the change says so before Apply: "1 hole moved or left out on rail 2 is reset:
-  the fixing holes stand elsewhere now". A choice whose hole stays (the first hole, a new screw) is kept. A hole
-  moved or left out never lands on another fixing hole in silence.
+  its index along the path (§10.4). While the rail or duct is cut to the same pieces its choices stay, wherever it or its
+  neighbours go. Where its pieces get other lengths, by whatever he does to it or to another duct, they are reset; of a
+  changed fixing, those whose hole no longer stands where it stood (the first hole stays, and a new screw moves none).
+  The reset is in the same undo step, and a toast, or the card of the change before Apply, says so: "1 hole moved or left
+  out on rail 2 is reset: the fixing holes stand elsewhere now". A hole moved or left out never lands on another fixing
+  hole in silence.
 
 ### 10.4 The features of a surface
 

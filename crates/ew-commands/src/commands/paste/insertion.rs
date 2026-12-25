@@ -1489,8 +1489,8 @@ fn unbound_notice(tx: &TxBuilder<'_>, unbound: &[(Kind, Uuid, End)]) -> Text {
     let copy = |kind: Kind, id: Uuid| crate::words::record(tx, (kind, Id::from_uuid(id)));
     if let [(kind, id, end)] = unbound {
         return match end_words(tx, end) {
-            Some(end) => text!("notice-paste-unbound", copy(*kind, *id), end),
-            None => text!("notice-paste-unbound-unnamed", copy(*kind, *id)),
+            Some(end) => text!("notice-lost-paste-unbound", copy(*kind, *id), end),
+            None => text!("notice-lost-paste-unbound-unnamed", copy(*kind, *id)),
         };
     }
     let items = unbound
@@ -1505,25 +1505,13 @@ fn unbound_notice(tx: &TxBuilder<'_>, unbound: &[(Kind, Uuid, End)]) -> Text {
         ew_derive::text!("part-fields-between"),
         ew_derive::text!("part-fields-and"),
     );
-    text!("notice-paste-unbound-many", list)
+    text!("notice-lost-paste-unbound-many", list)
 }
 
 /// Whether `notice` says that work a person did is lost, which the window says first, in the warning tone, and never
-/// cuts away, whatever the command (doc 16 §4): what a paste, a macro or a copy of pages left unbound, a typed length, a
-/// tube, a line kind or a number of one's own that a tube could not keep (doc 11 §2.4 rule 9), and a bond whose wire
-/// no longer joins its two ends (doc 08 §3.7).
+/// cuts away, whatever the command (doc 16 §4). The notice says it itself, by a key that starts with `notice-lost-`.
 pub fn lost_work(notice: &Text) -> bool {
-    matches!(
-        notice.key(),
-        "notice-paste-unbound"
-            | "notice-paste-unbound-unnamed"
-            | "notice-paste-unbound-many"
-            | "notice-tube-length-off"
-            | "notice-tube-size-off"
-            | "notice-tube-kind-off"
-            | "notice-tube-number-off"
-            | "notice-bond-gone"
-    )
+    notice.key().starts_with("notice-lost-")
 }
 
 /// A record of the fragment by the words the project names it with where it holds it (a copy of its own pages or
