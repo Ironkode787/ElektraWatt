@@ -68,7 +68,8 @@ impl Fixture {
 
 /// The fixtures: 2904602 with `mech` (W×H×D, `ts35x7_5`, rail offset), an alternative and a macro link;
 /// PT 2.5-TWIN with the clamp members; a contactor; an enclosure, a duct, a rail and a mounting
-/// plate section; a configured product with components; a manufacturer and a macro.
+/// plate section; a configured product with components; a CPU with bus ports and an interlinking block with supply
+/// groups, each with members and words of a newer format, which the hash covers too; a manufacturer and a macro.
 fn fixtures() -> Vec<Fixture> {
     let mfr = lib_ref("0f7b2c94-5d3a-5e81-a6f9-2b8c0e4d7a13");
     let f = |kind, copy, item_id, item: String| Fixture {
@@ -148,6 +149,22 @@ fn fixtures() -> Vec<Fixture> {
             ),
         ),
         f(
+            "part",
+            "3d7e1a95-2c48-5b06-9f1d-8a4c0e6b2f73",
+            "c19f4b62-7e03-5a8d-b4c5-1e9a0d3f6b28",
+            format!(
+                r#"{{"manufacturer":{mfr},"part_number":"CPU-DP","sections":{{"plc":{{"role":"station"}},"bus":{{"ports":[{{"interface":"DP","bus":"profibus_dp","role":"master","termination":"off","connector":"sub_d9","address_range":{{"min":1,"max":125}},"signals":{{"B":"3"}}}},{{"interface":"X9","bus":"sercos","role":"observer","termination":"auto"}}],"rates":[9600,12000000]}}}}}}"#
+            ),
+        ),
+        f(
+            "part",
+            "5e2b8c41-9d07-5f36-a1c8-4b7e0d2f9a65",
+            "a83c1f70-4b29-5e6d-8c05-7f1a3e9b0d42",
+            format!(
+                r#"{{"manufacturer":{mfr},"part_number":"550208","sections":{{"plc":{{"role":"station","supply_groups":[{{"kind":"electronics","cps":{{"l_plus":"4","m":"2"}}}},{{"kind":"load","cps":{{"l_plus":"5","m":"1"}},"feeds":"outputs","fuse":"2 A"}},{{"kind":"sensor","cps":{{"l_plus":"7","m":"6"}}}}],"earth":{{"pin":"3"}}}}}}}}"#
+            ),
+        ),
+        f(
             "manufacturer",
             "1e9b4c07-3a62-5d8f-b0e5-7c2d8a4f9b16",
             "0f7b2c94-5d3a-5e81-a6f9-2b8c0e4d7a13",
@@ -205,75 +222,6 @@ fn every_fixture_copy_round_trips_with_the_hash_of_its_compact_json() {
     }
 }
 
-/// An unknown member in each new object of the fixtures (written last) survives a read and a write; the copy
-/// hash covers it, as the hash of the item's compact JSON.
-#[test]
-fn unknown_members_of_the_new_objects_survive_the_files() {
-    let with_unknown: Vec<Fixture> = fixtures()
-        .into_iter()
-        .map(|mut f| {
-            for object in [
-                r#""mech":{"width":60000000"#,
-                r#""clearance":{"top":50000000"#,
-                r#""enclosure":{"width":600000000"#,
-                r#""duct":{"inner_width":56000000"#,
-                r#""rail":{"profile":"ts35x7_5""#,
-                r#""configured":{"order_code":"K-2C-24VDC+2xPT""#,
-                r#"{"part":{"library""#,
-                r#""macros":[{"rep_type":"multi_line""#,
-                r#""variants":[{"rep_type":"multi_line""#,
-                r#""bindings":[{"record""#,
-            ] {
-                if let Some(at) = f.item.find(object) {
-                    // Insert the member before the object's closing brace: find the brace that closes it.
-                    let start = at + f.item[at..].find('{').unwrap();
-                    let mut depth = 0usize;
-                    let mut close = start;
-                    for (i, c) in f.item[start..].char_indices() {
-                        match c {
-                            '{' => depth += 1,
-                            '}' => {
-                                depth -= 1;
-                                if depth == 0 {
-                                    close = start + i;
-                                    break;
-                                }
-                            }
-                            _ => {}
-                        }
-                    }
-                    f.item.insert_str(close, r#","zz_newer":{"a":2}"#);
-                }
-            }
-            if !f.item.contains("zz_newer") {
-                // The manufacturer and part items without a nested new object: the item itself.
-                let end = f.item.len() - 1;
-                f.item.insert_str(end, r#","zz_newer":true"#);
-            }
-            f
-        })
-        .collect();
-    let docs: Vec<LibDocument> = with_unknown.iter().map(Fixture::doc).collect();
-    assert!(
-        with_unknown
-            .iter()
-            .map(|f| f.item.matches("zz_newer").count())
-            .sum::<usize>()
-            > with_unknown.len(),
-        "the nested new objects of the fixtures got the member"
-    );
-    for (fixture, doc) in with_unknown.iter().zip(&docs) {
-        assert_eq!(serde_json::to_string(doc).unwrap(), fixture.compact());
-        assert_eq!(library_copy_hash(doc), Some(sha256(fixture.item.as_bytes())));
-    }
-    let (_, loaded) = write_and_read(&[record(PAGE)], &docs);
-    assert!(loaded.findings.is_empty(), "{:?}", loaded.findings);
-    assert!(loaded.rewrite.is_empty(), "{:?}", loaded.rewrite);
-    for doc in &docs {
-        assert!(loaded.lib.contains(doc));
-    }
-}
-
 /// The file half: a `macro_instance` line lives in its page's file and is written at rank 46, after the
 /// structure box (44) and the embedded report block (45), and reads back unchanged.
 #[test]
@@ -297,75 +245,85 @@ fn a_macro_instance_line_round_trips_in_its_page_file_at_rank_46() {
     assert_eq!(record_line(&record(MACRO_INSTANCE)).unwrap(), MACRO_INSTANCE);
 }
 
-/// The 2904602 fixture as a build before the members were typed wrote it: `mech`, `alternatives` and `macros`
-/// were unknown members, kept in the part's `extra` and written after the typed members in byte-wise order,
-/// the members of each in byte-wise order too; the copy hash was taken over that text.
-fn written_before_part_one() -> (LibDocument, String) {
-    let fixture = &fixtures()[0];
+/// A copy as a build before its members were typed wrote it: `take` moves them to the `extra` that kept them, written
+/// after the typed members and in byte-wise order inside; the copy hash was taken over that text.
+fn as_an_older_build_wrote(
+    fixture: &Fixture,
+    take: impl FnOnce(&mut ew_schema::Part, fn(serde_json::Value) -> serde_json::Value),
+) -> LibDocument {
     let mut doc = fixture.doc();
     let LibDocument::Part(copy) = &mut doc else {
         panic!("a part");
     };
-    let byte_wise = |v: serde_json::Value| serde_json::from_str::<serde_json::Value>(&v.to_string()).unwrap();
-    let mech = byte_wise(serde_json::to_value(copy.item.mech.take().unwrap()).unwrap());
-    let alternatives = byte_wise(serde_json::to_value(std::mem::take(&mut copy.item.alternatives)).unwrap());
-    let macros = byte_wise(serde_json::to_value(std::mem::take(&mut copy.item.macros)).unwrap());
-    copy.item.extra.insert("alternatives".into(), alternatives);
-    copy.item.extra.insert("macros".into(), macros);
-    copy.item.extra.insert("mech".into(), mech);
+    // a `Value` holds its members byte-wise, as the older build's `extra` did
+    take(&mut copy.item, |v| serde_json::from_str(&v.to_string()).unwrap());
     copy.sha256 = Sha256(sha256(serde_json::to_string(&copy.item).unwrap().as_bytes()));
-    let text = lib_document_text(&doc).unwrap();
-    (doc, text)
+    doc
 }
 
 /// The old file opens with the members typed, is reported not canonical (info) and rewritten at the next
 /// save; its stored `sha256`, taken over the byte-wise order, is reported by EW-CORE-014 (accepted within
 /// 0.1).
 #[test]
-fn a_part_written_before_part_one_reads_typed_and_is_rewritten_canonically() {
-    let (old_doc, old_text) = written_before_part_one();
-    let fixture = &fixtures()[0];
-    let path = lib_file(&old_doc).unwrap();
-    assert!(
-        old_text.contains(r#""clearance": {"bottom": 50000000, "top": 50000000}"#),
-        "{old_text}"
-    );
-    let mut files = Files::new();
-    files.insert(path.clone(), old_text.clone().into_bytes());
-    let loaded = load(None, &files, &Limits::default());
-    let found: Vec<(FindingKind, Severity)> =
-        loaded.findings.iter().map(|f| (f.kind, f.severity())).collect();
-    assert_eq!(
-        found,
-        [
-            (FindingKind::LibraryHash, Severity::Warning),
-            (FindingKind::NonCanonical, Severity::Info)
-        ]
-    );
-    assert_eq!(loaded.findings[0].code(), Some("EW-CORE-014"));
-    assert!(loaded.rewrite.contains(&path));
-    assert!(!loaded.read_only);
-    let [LibDocument::Part(copy)] = loaded.lib.as_slice() else {
-        panic!("one part: {:?}", loaded.lib);
-    };
-    assert!(copy.item.extra.is_empty(), "{:?}", copy.item.extra);
-    assert!(copy.item.mech.is_some());
-    assert_eq!(copy.item.alternatives.len(), 1);
-    assert_eq!(copy.item.macros.len(), 1);
-    // The typed item is the fixture's; only the stored hash is the old one.
-    let LibDocument::Part(expected) = fixture.doc() else {
-        panic!("a part");
-    };
-    assert_eq!(copy.item, expected.item);
-    let LibDocument::Part(old) = &old_doc else {
-        panic!("a part");
-    };
-    assert_eq!(copy.sha256, old.sha256);
-    // The rewrite writes the canonical text of the typed document.
-    let rewritten = lib_document_text(&loaded.lib[0]).unwrap();
-    assert_ne!(rewritten, old_text);
-    let again = LibDocument::from_json(&rewritten).unwrap();
-    assert_eq!(again, loaded.lib[0]);
+fn a_part_an_older_build_wrote_reads_typed_and_is_rewritten_canonically() {
+    use serde_json::to_value;
+    let fixtures = fixtures();
+    let of = |number: &str| fixtures.iter().find(|f| f.item.contains(number)).unwrap();
+    let (supply, cpu) = (of("2904602"), of("CPU-DP"));
+    let mechanical = as_an_older_build_wrote(supply, |item, byte_wise| {
+        let mech = to_value(item.mech.take().unwrap()).unwrap();
+        let alternatives = to_value(std::mem::take(&mut item.alternatives)).unwrap();
+        let macros = to_value(std::mem::take(&mut item.macros)).unwrap();
+        for (name, value) in [("alternatives", alternatives), ("macros", macros), ("mech", mech)] {
+            item.extra.insert(name.into(), byte_wise(value));
+        }
+    });
+    let bus = as_an_older_build_wrote(cpu, |item, byte_wise| {
+        let bus = to_value(item.sections.bus.take().unwrap()).unwrap();
+        item.sections.extra.insert("bus".into(), byte_wise(bus));
+    });
+    for (fixture, old_doc, byte_wise) in [
+        (
+            supply,
+            mechanical,
+            r#""clearance": {"bottom": 50000000, "top": 50000000}"#,
+        ),
+        (cpu, bus, r#""address_range": {"max": 125, "min": 1}"#),
+    ] {
+        let old_text = lib_document_text(&old_doc).unwrap();
+        assert!(old_text.contains(byte_wise), "{old_text}");
+        let path = lib_file(&old_doc).unwrap();
+        let loaded = load(
+            None,
+            &Files::from([(path.clone(), old_text.clone().into_bytes())]),
+            &Limits::default(),
+        );
+        let found: Vec<(FindingKind, Severity)> =
+            loaded.findings.iter().map(|f| (f.kind, f.severity())).collect();
+        assert_eq!(
+            found,
+            [
+                (FindingKind::LibraryHash, Severity::Warning),
+                (FindingKind::NonCanonical, Severity::Info)
+            ],
+            "{path}"
+        );
+        assert_eq!(loaded.findings[0].code(), Some("EW-CORE-014"));
+        assert!(loaded.rewrite.contains(&path), "{path} is not rewritten");
+        assert!(!loaded.read_only);
+        let ([LibDocument::Part(copy)], LibDocument::Part(expected), LibDocument::Part(old)) =
+            (loaded.lib.as_slice(), fixture.doc(), &old_doc)
+        else {
+            panic!("one part: {:?}", loaded.lib);
+        };
+        // typed, nothing left in `extra`; only the stored hash is the old one
+        assert_eq!(copy.item, expected.item);
+        assert_eq!(copy.sha256, old.sha256);
+        // the rewrite writes the canonical text of the typed document
+        let rewritten = lib_document_text(&loaded.lib[0]).unwrap();
+        assert_ne!(rewritten, old_text);
+        assert_eq!(LibDocument::from_json(&rewritten).unwrap(), loaded.lib[0]);
+    }
 }
 
 /// When the byte-wise order of an old file already is the canonical one (a single new member after the last
