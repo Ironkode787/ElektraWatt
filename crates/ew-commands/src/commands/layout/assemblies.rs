@@ -547,8 +547,8 @@ fn space_of_carrier(q: &Q, carrier: Id<Carrier>) -> Option<Id<LayoutSpace>> {
     Some(q.table::<Enclosure>().get(enclosure)?.space)
 }
 
-/// `layout.auto_fill`'s default list: the unplaced devices of the rail's space whose primary part is unplaced and
-/// does not refuse the rail's profile, in the order of `unplaced(space)`.
+/// `layout.auto_fill`'s default list: the unplaced devices of the rail's space that are known to mount on a rail
+/// (`ew_derive::layout::not_on_rail`) and do not refuse the rail's profile, in the order of `unplaced(space)`.
 fn fill_list(q: &Q, carrier: Id<Carrier>) -> Vec<Id<Device>> {
     let Some(space) = space_of_carrier(q, carrier) else {
         return Vec::new();
@@ -562,7 +562,7 @@ fn fill_list(q: &Q, carrier: Id<Carrier>) -> Vec<Id<Device>> {
     // added block) is not.
     q.get::<Unplaced>(space)
         .iter()
-        .filter(|w| w.device_waits)
+        .filter(|w| w.device_waits && ew_derive::layout::not_on_rail(q, w.device).is_none())
         .filter(|w| {
             let Some(profile) = &profile else {
                 return true;
@@ -579,7 +579,7 @@ fn fill_list(q: &Q, carrier: Id<Carrier>) -> Vec<Id<Device>> {
 /// `layout.auto_fill` (`AutoFill`, FR-LAY-013): places a list of devices on a rail, next-fit from the
 /// rail start, in one step; placed items never move.
 ///
-/// `devices` defaults to the unplaced devices of the rail's layout space whose primary part fits the rail's profile.
+/// `devices` defaults to the unplaced devices of the rail's layout space known to mount on a rail fitting its profile.
 /// `order` is `dt` (the natural order of the full tag) or `schematic` (the page order of the main representation,
 /// then the row and the column of its anchor cell; devices without one last, by tag). The unplaced members of one
 /// assembly travel as one block (at their minimum gaps, in [`member_order`]) at the place of the first of them in that

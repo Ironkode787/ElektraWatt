@@ -893,27 +893,29 @@ pub enum NotOnRail {
     Otherwise(MountKind),
 }
 
+/// Why `device` does not go on a rail (`None` for a strip with terminals or a device whose primary part is known to
+/// mount on a rail profile): shared by [`fill_candidates`] and `layout.auto_fill`'s default list.
+pub fn not_on_rail(q: &Q, device: Id<Device>) -> Option<NotOnRail> {
+    let d = q.devices().get(device)?;
+    if is_strip_with_terminals(q, d) {
+        return None;
+    }
+    let Some(part) = primary_part(q, d) else {
+        return Some(NotOnRail::NoPart);
+    };
+    match mount_kind_of(q, &part) {
+        None => Some(NotOnRail::NotStated(part)),
+        Some(kind) if Profile::of(&kind).is_none() => Some(NotOnRail::Otherwise(kind)),
+        Some(_) => None,
+    }
+}
+
 /// The devices Auto-fill rail lists for a rail of the layout space `space` (doc 12 §3.3): the space's [`Unplaced`]
-/// devices, then the [`unlocated`] ones, each with why it does not go on a rail (`None` for one that does: its primary
-/// part is known to mount on a rail profile, or it is a strip with terminals), and whether it seems to stand outside
-/// the cabinet ([`stands_outside`]; never one of the space, whose location says where it stands).
+/// devices, then the [`unlocated`] ones, each with why it does not go on a rail (`None` for one that does:
+/// [`not_on_rail`]), and whether it seems to stand outside the cabinet ([`stands_outside`]; never one of the space,
+/// whose location says where it stands).
 pub fn fill_candidates(q: &Q, space: Id<LayoutSpace>) -> Vec<(Id<Device>, Option<NotOnRail>, bool)> {
     let located = q.get::<Unplaced>(space);
-    let devices = q.devices();
-    let not = |d: Id<Device>| {
-        let device = devices.get(d)?;
-        if is_strip_with_terminals(q, device) {
-            return None;
-        }
-        let Some(part) = primary_part(q, device) else {
-            return Some(NotOnRail::NoPart);
-        };
-        match mount_kind_of(q, &part) {
-            None => Some(NotOnRail::NotStated(part)),
-            Some(kind) if Profile::of(&kind).is_none() => Some(NotOnRail::Otherwise(kind)),
-            Some(_) => None,
-        }
-    };
     // A device that waits is offered for its primary part: a part use beside its place (a door coupling handle, an added
     // block) is not a fill's.
     located
@@ -921,7 +923,7 @@ pub fn fill_candidates(q: &Q, space: Id<LayoutSpace>) -> Vec<(Id<Device>, Option
         .filter(|w| w.device_waits)
         .map(|w| (w.device, false))
         .chain(unlocated(q).into_iter().map(|d| (d, stands_outside(q, d))))
-        .map(|(d, outside)| (d, not(d), outside))
+        .map(|(d, outside)| (d, not_on_rail(q, d), outside))
         .collect()
 }
 
