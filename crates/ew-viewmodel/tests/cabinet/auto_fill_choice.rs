@@ -123,6 +123,22 @@ fn the_form_ticks_the_cabinets_devices_and_leaves_the_field_unticked() {
     s.shutdown();
 }
 
+/// Give location… lists a cylinder for the sensors on it, which stand where it stands, and starts it unticked as it is on
+/// the machine; the sensors themselves are not listed.
+#[test]
+fn give_location_lists_the_cylinder_for_its_sensors() {
+    let tmp = Tmp::new("locate-machine");
+    let mut s = tmp.sample_in(Mode::Gui, true, "902");
+    set_up(&tmp, &mut s);
+    done(&mut s, "layout.locate_devices", json!({}));
+    let rows = common::form(&s).table.expect("the devices").rows;
+    let listed: Vec<(&str, bool)> = (rows.iter())
+        .map(|r| (r.key.as_str(), r.cells[0] == ew_viewmodel::shell::TICKED))
+        .collect();
+    assert_eq!(listed, [("-103F1", true), ("-104B1", false), ("-201M1", false)]);
+    s.shutdown();
+}
+
 /// Only a device whose part is known to mount on a rail can be ticked. One whose part, made by the person himself, does
 /// not say what it mounts on, and one screwed to the plate, stand in the list with the reason and cannot be ticked;
 /// a script that names one is refused in the same words.

@@ -136,6 +136,12 @@ impl FormDialog {
             ("cable.from_wires" | "bus.cable", "length") => {
                 Some(strings::text(key!("form-cable-length-note")))
             }
+            // Create enclosure with no location to propose: what to do, under its empty list.
+            ("layout.enclosure_new", "location")
+                if (self.fields.iter()).any(|f| f.name == "location" && f.value.is_empty()) =>
+            {
+                Some(strings::text(key!("reason-enclosure-location")))
+            }
             // What the chosen check level stops, in the words of the wizard's step.
             ("project.check_level", "level") => self
                 .fields
@@ -245,12 +251,19 @@ impl FormDialog {
     }
 }
 
-/// The value of the location choice "New location" of the Create enclosure dialog (its first) and Move layout's (its
-/// last): a location node made with the code of the field under it. A location's own value is its ID, so the word
-/// never names one.
+/// The value of the location choice "New location" ([`new_location_option`]): a location node made with the code of the
+/// field under it. A location's own value is its ID, so the word never names one.
 pub(in crate::shell) const NEW_LOCATION: &str = "new";
 
-/// The field of the new location's code of the Create enclosure form and Move layout's, under its location: there
+/// The choice "New location" of a form's list of locations: the first of Create enclosure's, the last of the others'.
+pub(in crate::shell) fn new_location_option() -> (String, String) {
+    (
+        NEW_LOCATION.to_owned(),
+        strings::text(key!("enclosure-new-location")).to_owned(),
+    )
+}
+
+/// The field of the new location's code of a form that offers one ([`new_location_option`]), under its location: there
 /// while the location is "New location" (with `code` proposed when it comes), gone for an existing one.
 pub(in crate::shell) fn new_location_field(form: &mut FormDialog, code: &str) {
     let new = form
@@ -668,9 +681,18 @@ impl Whole {
             self.set_cable_tick();
         }
         let tick_set = self.cable_tick_set();
-        // Create enclosure's code of a new location comes and goes with its "New location" choice, and its part
-        // choices follow the location: the part of its enclosure alone, where it has one.
-        let code = (name == "location").then(|| self.proposed_location_code());
+        // The code of a new location comes and goes with the choice "New location", a cabinet's proposed. Create
+        // enclosure's part choices follow the location: the part of its enclosure alone, where it has one; so do the
+        // ticks of Give location….
+        let locates = self.in_form_of("layout.locate_devices");
+        let code = (name == "location").then(|| {
+            if locates || self.in_form_of("devices.set_location") {
+                String::new()
+            } else {
+                self.proposed_location_code()
+            }
+        });
+        let ticks = (name == "location" && locates).then(|| self.locate_ticks(value));
         let enclosure_parts = (name == "location" && self.in_form_of("layout.enclosure_new"))
             .then(|| self.enclosure_part_choices(value));
         // The grid question counts again for another grid.
@@ -718,10 +740,13 @@ impl Whole {
                     f.value = tick;
                 }
             }
-            if matches!(form.action, "layout.enclosure_new" | "structure.move_layout")
-                && let Some(code) = code
-            {
+            if let Some(code) = code {
                 new_location_field(form, &code);
+            }
+            if let (Some(ticks), Some(table)) = (ticks, &mut form.table) {
+                for (row, tick) in table.rows.iter_mut().zip(ticks) {
+                    row.cells = vec![tick];
+                }
             }
             if let Some((options, held)) = enclosure_parts
                 && let Some(f) = form.fields.iter_mut().find(|f| f.name == "part")

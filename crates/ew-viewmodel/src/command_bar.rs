@@ -1993,7 +1993,10 @@ fn select_prompt(model: &Whole, stack: &mut usize, buttons: &mut Vec<HudButton>)
             }
             // No device of the cabinet's location yet: the location comes first (Unplaced devices lists only
             // the devices of the location), in one step for the devices drawn without one.
-            Some(t) if t.placements.is_empty() && model.lens::<cabinet::State>().has_devices_to_locate() => {
+            Some(t)
+                if t.placements.is_empty()
+                    && model.lens::<cabinet::State>().has_cabinet_devices_to_locate() =>
+            {
                 buttons.push(button(
                     strings::format(key!("hud-layout-give-location"), &[&t.location]),
                     "layout.locate_devices",

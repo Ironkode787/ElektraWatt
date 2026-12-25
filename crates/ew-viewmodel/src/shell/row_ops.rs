@@ -27,15 +27,17 @@
 
 use std::sync::Arc;
 
-use ew_api::commands::{KindName, TargetRef};
+use ew_api::AnyCommand;
+use ew_api::commands::{CreateStructureNode, KindName, TargetRef};
 use ew_api::output::{Id, InputError, NavKind, NavNode, NavRole, NavTable, PageRow, Uuid};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::{Mode, Outcome, failed, flag, string_param};
 use crate::key;
 use crate::navigators::table::row_targets;
 use crate::shell::Frame;
-use crate::shell::whole::Whole;
+use crate::shell::forms::{NEW_LOCATION, new_location_field, new_location_option};
+use crate::shell::whole::{Whole, run_handler};
 use crate::strings;
 use crate::strings::Key;
 use ew_api::commands::SetFields;
@@ -204,11 +206,11 @@ impl Frame {
 }
 
 impl Whole {
-    /// `devices.set_location {location?, selected?}` (Location… on Devices rows, Move to location… on a layout page's
-    /// selection): the devices of the acted rows ([`Self::acted_devices`]), or with `selected` the devices whose
-    /// placements the layout page shown has selected, get the location (its ID or `+code`), one `fields.set` of
-    /// `structure.location`, and a toast says so; their placements stay. In the window without `location` a dialog
-    /// asks for it.
+    /// `devices.set_location {location?, new_location?, selected?}` (Location… on Devices rows, Move to location… on a
+    /// layout page's selection): the devices of the acted rows ([`Self::acted_devices`]), or with `selected` the devices
+    /// whose placements the layout page shown has selected, get the location (its ID or `+code`), or a new one of the
+    /// code `new_location` ([`Self::location_given_or_new`]), in one step, and a toast says so; their placements stay.
+    /// In the window without a location a dialog asks for it, New location last in its list.
     pub(crate) fn act_devices_set_location(&mut self, p: &Map<String, Value>) -> Outcome {
         const ACTION: &str = "devices.set_location";
         let selected = match super::bulk::bool_text_param(p, "selected", false) {
@@ -240,27 +242,24 @@ impl Whole {
             .as_ref()
             .map(|p| p.session.layout_locations())
             .unwrap_or_default();
-        let given = match string_param(p, "location") {
-            Ok(g) => g.map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned),
-            Err(e) => return e,
-        };
-        let Some(given) = given else {
+        let named = ["location", "new_location"].iter().any(|name| {
+            (p.get(*name)).is_some_and(|v| !v.is_null() && v.as_str().is_none_or(|v| !v.trim().is_empty()))
+        });
+        if !named {
             if self.mode == Mode::Headless {
                 return failed(key!("error-missing-param"), &["location"]);
             }
-            if locations.is_empty() {
-                return Outcome::refused(key!("reason-no-location"));
-            }
+            let options: Vec<(String, String)> = (locations.into_iter())
+                .map(|(id, code)| (id.to_string(), code))
+                .chain(std::iter::once(new_location_option()))
+                .collect();
             let mut fields = vec![super::FormField {
                 label: None,
                 name: "location".into(),
                 label_key: key!("form-locate-location"),
                 choices: &super::choices::NONE,
-                options: locations
-                    .iter()
-                    .map(|(id, code)| (id.to_string(), code.clone()))
-                    .collect(),
-                value: locations[0].0.to_string(),
+                value: options[0].0.clone(),
+                options,
             }];
             // The selection's devices, not the Devices list's: the form says so where it sends its fields.
             if selected {
@@ -273,7 +272,7 @@ impl Whole {
                     value: "true".to_owned(),
                 });
             }
-            let form = super::FormDialog {
+            let mut form = super::FormDialog {
                 action: ACTION,
                 title_key: key!("devices-location-title"),
                 ok_key: key!("devices-location-ok"),
@@ -281,25 +280,14 @@ impl Whole {
                 error: None,
                 table: None,
             };
+            new_location_field(&mut form, "");
             return self.open_dialog(super::Dialog::Form(form));
+        }
+        let (location, code, made) = match self.location_given_or_new(ACTION, p) {
+            Ok(found) => found,
+            Err(out) => return out,
         };
-        let named = (self.project.as_ref())
-            .map(|p| p.session.typed_node(ew_api::Aspect::Location, &given))
-            .transpose();
-        let node = match named {
-            Ok(node) => node,
-            Err(why) => return self.form_failed(ACTION, strings::render(&why)),
-        };
-        let Some((location, code)) = locations.iter().find(|(id, _)| Some(*id) == node) else {
-            return Outcome::refused(key!("reason-no-location"));
-        };
-        let out = self.commit_from_host(&SetFields {
-            kind: KindName::Device,
-            targets: devices.iter().copied().map(Id::from_uuid).collect(),
-            path: "structure.location".to_owned(),
-            value: Value::String(location.to_string()),
-            copies: Vec::new(),
-        });
+        let out = self.give_location(&devices, location, made);
         if out == Outcome::Done {
             if self.in_form_of(ACTION) {
                 self.dialog = None;
@@ -307,9 +295,79 @@ impl Whole {
             let text = strings::format_counted(
                 crate::count_key!("toast-devices-location"),
                 devices.len(),
-                &[code],
+                &[&code],
             );
             self.notify(text, true);
+        }
+        out
+    }
+
+    /// The location that a form or a script names, `(node, its designation, whether it was made)`: `location` (its ID or
+    /// as it is typed), else a new one at the top of the code `new_location` (`location` is then the form's choice New
+    /// location, or left out), made as its own undo step; a code that a location at the top has is that location. The
+    /// caller folds the step into its own, or takes it back when it is refused.
+    ///
+    /// # Errors
+    ///
+    /// The refusal in words, under the fields of the form of `action`.
+    pub(super) fn location_given_or_new(
+        &mut self,
+        action: &str,
+        p: &Map<String, Value>,
+    ) -> Result<(Uuid, String, bool), Outcome> {
+        let given = |name| string_param(p, name).map(|v| v.map(str::trim).filter(|v| !v.is_empty()));
+        let session = &super::gated(&self.project)?.session;
+        let (id, made) = match given("location")?.filter(|l| *l != NEW_LOCATION) {
+            Some(typed) => match session.typed_node(ew_api::Aspect::Location, typed) {
+                Ok(id) => (id, false),
+                Err(why) => return Err(self.form_failed(action, strings::render(&why))),
+            },
+            None => {
+                let code =
+                    match super::creation::strip_sign("location", given("new_location")?.unwrap_or_default())
+                    {
+                        Ok(code) if code.is_empty() => {
+                            let message = strings::text(key!("reason-enclosure-new-location")).to_owned();
+                            return Err(self.form_failed(action, message));
+                        }
+                        Ok(code) => code,
+                        Err(message) => return Err(self.form_failed(action, message)),
+                    };
+                if let Some(id) = self.location_below(None, &code) {
+                    (id.as_uuid(), false)
+                } else {
+                    let node = json!({"aspect": "location", "code": code});
+                    let out = self.host_create(&AnyCommand::named::<CreateStructureNode>(node));
+                    match self.location_below(None, &code) {
+                        Some(id) if out == Outcome::Done => (id.as_uuid(), true),
+                        _ => return Err(self.form_done(action, out)),
+                    }
+                }
+            }
+        };
+        let locations = (self.project.as_ref()).map_or_else(Vec::new, |p| p.session.layout_locations());
+        let code = locations
+            .into_iter()
+            .find(|(l, _)| *l == id)
+            .map(|(_, code)| code);
+        Ok((id, code.unwrap_or_default(), made))
+    }
+
+    /// Gives `devices` the location node `location`: one `fields.set` of `structure.location`, one undo step, the making
+    /// of the location in it where it was `made` for them ([`Self::location_given_or_new`]); refused, that is taken back.
+    pub(super) fn give_location(&mut self, devices: &[Uuid], location: Uuid, made: bool) -> Outcome {
+        let mark = self.step_mark();
+        let out = self.commit_from_host(&SetFields {
+            kind: KindName::Device,
+            targets: devices.iter().copied().map(Id::from_uuid).collect(),
+            path: "structure.location".to_owned(),
+            value: Value::String(location.to_string()),
+            copies: Vec::new(),
+        });
+        if made && out == Outcome::Done {
+            self.fold_named_newest(&mark);
+        } else if made {
+            let _ = run_handler!(self, "edit.undo", &Map::new());
         }
         out
     }

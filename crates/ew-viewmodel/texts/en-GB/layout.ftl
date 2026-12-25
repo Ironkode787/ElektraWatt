@@ -183,7 +183,7 @@ auto-fill-title = Auto-fill rail
 auto-fill-ok = Fill
 auto-fill-order-schematic = Schematic
 auto-fill-order-dt = DT
-auto-fill-devices-all = Ticked: every device whose part mounts on a rail. The others are listed with the reason. A ticked device without a location takes the cabinet's.
+auto-fill-devices-all = Ticked: the cabinet's devices whose part mounts on a rail. One that cannot go on a rail says why. A ticked device without a location takes the cabinet's.
 auto-fill-devices-marked = { $p0 ->
         [one] Ticked: the device marked in Unplaced devices
        *[other] Ticked: the { $p0 } devices marked in Unplaced devices

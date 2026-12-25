@@ -184,6 +184,11 @@ impl Whole {
         self.lens_mut::<cabinet::State>()
             .place_layout_device(device, part, added, by_key)
     }
+    /// cabinet's `locate_ticks`.
+    pub(in crate::shell) fn locate_ticks(&self, location: &str) -> Vec<String> {
+        self.lens::<cabinet::State>().locate_ticks(location)
+    }
+
     /// cabinet's `proposed_location_code`.
     pub(in crate::shell) fn proposed_location_code(&self) -> String {
         self.lens::<cabinet::State>().proposed_location_code()

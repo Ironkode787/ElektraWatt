@@ -28,7 +28,7 @@ use super::fit::Profile;
 use super::pose::{Quarter, clip_offset};
 use crate::Q;
 use crate::query::{Policy, Query};
-use crate::structure::{DevicesByStructure, PageDisplayStructure, StructureOf};
+use crate::structure::{DevicesByStructure, PageDisplayStructure, StructureOf, structure_parent};
 use crate::tag::DeviceTag;
 
 /// The side of the unknown footprint: a 20 × 20 mm square about the pose.
@@ -648,13 +648,20 @@ impl Query for Unplaced {
 /// natural order of their full tag (then ID): the devices no layout space lists, which Auto-fill rail offers to give its
 /// cabinet's location.
 pub fn unlocated(q: &Q) -> Vec<Id<Device>> {
-    let mut out: Vec<(NaturalKey, Id<Device>)> = q
-        .devices()
-        .iter()
-        .filter(|(d, _)| super::device_place(q, Some(*d), None) == super::EndPlace::Inside)
-        .filter(|(d, device)| mountability_of_kind(q, *d, device).is_mountable())
-        .filter(|(_, device)| device_placement(q, device).is_none())
-        .map(|(d, _)| d)
+    by_tag(
+        q,
+        q.devices()
+            .iter()
+            .filter(|(d, _)| super::device_place(q, Some(*d), None) == super::EndPlace::Inside)
+            .filter(|(d, device)| mountability_of_kind(q, *d, device).is_mountable())
+            .filter(|(_, device)| device_placement(q, device).is_none())
+            .map(|(d, _)| d),
+    )
+}
+
+/// `devices` in natural order of their full tag (then ID).
+fn by_tag(q: &Q, devices: impl IntoIterator<Item = Id<Device>>) -> Vec<Id<Device>> {
+    let mut out: Vec<(NaturalKey, Id<Device>)> = (devices.into_iter())
         .map(|d| {
             let tag = q.get::<DeviceTag>(d);
             let full = tag.as_ref().as_ref().map_or("", |t| t.full.as_str());
@@ -665,17 +672,26 @@ pub fn unlocated(q: &Q) -> Vec<Id<Device>> {
     out.into_iter().map(|(_, d)| d).collect()
 }
 
-/// The [`unlocated`] devices drawn on a wiring page (multi-line or single-line; a strip through its terminals), each
-/// with whether it stands outside the cabinet ([`stands_outside`]). What a layout page's Give location offers the
-/// cabinet's location in one step, those outside unticked.
+/// Who has no location yet (doc 12 §5.6): the devices drawn on a wiring page (multi-line or single-line) without one,
+/// whatever their part says of mounting, placed or not, by tag, each with whether it stands outside the cabinet
+/// ([`stands_outside`]). A terminal, a child and a sensor on an actuator stand where their [`structure_parent`] does,
+/// which is listed for them; a cable, which runs between places, and an earth connection are not listed.
 pub fn unlocated_drawn(q: &Q) -> Vec<(Id<Device>, bool)> {
-    unlocated(q)
-        .into_iter()
-        .filter(|d| {
-            std::iter::once(*d)
-                .chain(q.idx().terminals_of_strip(*d))
-                .any(|d| on_wiring_page(q, d))
+    let devices = q.devices();
+    let without = |d: Id<Device>| location_of(q, d).is_none();
+    let listed: BTreeSet<Id<Device>> = (devices.ids())
+        .filter(|d| without(*d) && on_wiring_page(q, *d))
+        .filter_map(|d| {
+            // As many steps as there are devices: a parent cycle no valid snapshot holds ends.
+            std::iter::successors(Some(d), |d| structure_parent(q, *d).filter(|p| without(*p)))
+                .take(devices.len())
+                .last()
         })
+        .filter(|d| {
+            (devices.get(*d)).is_some_and(|x| x.aspects.cable.is_none() && !is_earth_connection(q, x))
+        })
+        .collect();
+    (by_tag(q, listed).into_iter())
         .map(|d| (d, stands_outside(q, d)))
         .collect()
 }
@@ -694,61 +710,83 @@ fn on_wiring_page(q: &Q, device: Id<Device>) -> bool {
         })
 }
 
-/// The location a new cabinet is proposed at: the location of `page` where it has one, else the one that most devices
-/// drawn on the wiring pages carry; of equals, and where no device carries one yet, the first in the structure's order.
-/// Never one a supply comes from (an external reference names it: "+Supply"): no cabinet of the project stands there.
-/// `None` where no other location is left.
-pub fn proposed_cabinet_location(
-    q: &Q,
-    page: Option<Id<ew_schema::Page>>,
-) -> Option<Id<ew_schema::StructureNode>> {
-    let supplies: BTreeSet<_> = q.external_refs().iter().filter_map(|(_, x)| x.location).collect();
-    let of_page = page
-        .and_then(|p| q.get::<crate::PageStructure>(p).node(Aspect::Location))
-        .filter(|l| !supplies.contains(l));
-    if of_page.is_some() {
-        return of_page;
-    }
-    let mut count: BTreeMap<Id<ew_schema::StructureNode>, usize> = BTreeMap::new();
-    for (d, _) in q.devices().iter().filter(|(d, _)| on_wiring_page(q, *d)) {
-        if let Some(l) = location_of(q, d) {
+/// The locations a supply comes from (an external reference names them: "+Supply"): no cabinet of the project stands
+/// there.
+pub fn supply_locations(q: &Q) -> BTreeSet<Id<StructureNode>> {
+    q.external_refs().iter().filter_map(|(_, x)| x.location).collect()
+}
+
+/// Of the locations `of` takes, the one that most devices drawn on the wiring pages have; of equals the first in the
+/// structure's order. Never a supply's; `None` where no device has one.
+fn location_of_most(q: &Q, of: impl Fn(Id<StructureNode>) -> bool) -> Option<Id<StructureNode>> {
+    let supplies = supply_locations(q);
+    let mut count: BTreeMap<Id<StructureNode>, usize> = BTreeMap::new();
+    for d in q.devices().ids().filter(|d| on_wiring_page(q, *d)) {
+        if let Some(l) = location_of(q, d).filter(|l| !supplies.contains(l) && of(*l)) {
             *count.entry(l).or_default() += 1;
         }
     }
-    let nodes = q.structure_nodes();
     crate::structure_order(q)
         .into_iter()
-        .map(|(l, _)| l)
-        .filter(|l| {
-            !supplies.contains(l)
-                && nodes
-                    .get(*l)
-                    .is_some_and(|n| n.aspect == ew_schema::Open::Known(Aspect::Location))
-        })
+        .filter_map(|(l, _)| Some((*count.get(&l)?, l)))
         .rev()
-        .max_by_key(|l| count.get(l).copied().unwrap_or_default())
+        .max_by_key(|(n, _)| *n)
+        .map(|(_, l)| l)
 }
 
-/// Whether `device`, which has no location, stands outside the cabinet as far as the drawing says: the guess Give
-/// location starts from. It does when a function of it is field equipment by its category (the
-/// category table's `field` flag, `ew_rds::category_flags`: a sensor, a cylinder, a motor, a valve terminal), or when
-/// every wire and core from it, one at least, ends past junctions and its own points
+/// The location a new cabinet is proposed at: that of `page` where it has one that is no supply's, else the one most
+/// devices on the wiring pages have ([`location_of_most`]).
+pub fn proposed_cabinet_location(q: &Q, page: Option<Id<Page>>) -> Option<Id<StructureNode>> {
+    page.and_then(|p| q.get::<crate::PageStructure>(p).node(Aspect::Location))
+        .filter(|l| !supply_locations(q).contains(l))
+        .or_else(|| location_of_most(q, |_| true))
+}
+
+/// The location that devices outside the cabinet are proposed: of those outside every cabinet the one most devices on
+/// the wiring pages have ([`location_of_most`]).
+pub fn proposed_field_location(q: &Q) -> Option<Id<StructureNode>> {
+    location_of_most(q, |l| super::cabinet_of(q, l).is_none())
+}
+
+/// Whether `device`, which has no location, stands outside the cabinet as far as the project says (doc 12 §5.6): the
+/// guess the ticks of Give location… and Auto-fill rail… start from. First match wins:
+///
+/// 1. it stands on the machine ([`OnMachine`]): outside;
+/// 2. its every wire and core ends past junctions and its own points at a terminal's field side or, as a cable's core,
+///    at a device in the cabinet ([`hangs_outside`]): outside;
+/// 3. a part of it declares how it mounts (rail, screws, cut-out, busbar): inside; its parts all declare that they are
+///    not mounted: outside; a part mounted on its parent, or one that says nothing, leaves it to the next rule;
+/// 4. its category is field equipment (the category table's `field` flag, `ew_rds::category_flags`: a sensor, a motor):
+///    outside; anything else: inside.
+fn stands_outside(q: &Q, device: Id<Device>) -> bool {
+    if q.get::<OnMachine>(()).contains(&device) || hangs_outside(q, device) {
+        return true;
+    }
+    if let Some(d) = q.devices().get(device) {
+        if a_part_mounts(q, d) {
+            return false;
+        }
+        let not_mounted = |u: &PartUse| mount_kind_of(q, &u.part) == Some(MountKind::None);
+        if !d.parts.is_empty() && d.parts.iter().all(not_mounted) {
+            return true;
+        }
+    }
+    let (functions, fndefs) = (q.functions(), q.fndefs());
+    q.idx().functions_of_device(device).any(|f| {
+        (functions.get(f))
+            .and_then(|f| fndefs.get(f.def))
+            .is_some_and(|def| ew_rds::category_flags(def.item.category.0.as_str()).field)
+    })
+}
+
+/// Whether every wire and core from `device`, one at least, ends past junctions and its own points
 ///
 /// - at a terminal's field side (its strip's `field_side`), or
 /// - as a cable's core at a device in the cabinet: one of a cabinet's location, or without a location with a wire of
 ///   its own (a drive with its supply, whose motor hangs on the cable alone).
-fn stands_outside(q: &Q, device: Id<Device>) -> bool {
+fn hangs_outside(q: &Q, device: Id<Device>) -> bool {
     use ew_model::EndpointKey;
     let (connections, functions, devices) = (q.connections(), q.functions(), q.devices());
-    let fndefs = q.fndefs();
-    let field = q.idx().functions_of_device(device).any(|f| {
-        (functions.get(f))
-            .and_then(|f| fndefs.get(f.def))
-            .is_some_and(|def| ew_rds::category_flags(def.item.category.0.as_str()).field)
-    });
-    if field {
-        return true;
-    }
     let in_cabinet = |f: Id<ew_schema::Function>| {
         let Some(d) = functions.get(f).and_then(|f| f.device) else {
             return false;
@@ -831,9 +869,10 @@ pub enum NotOnRail {
 }
 
 /// The devices Auto-fill rail lists for a rail of the layout space `space` (doc 12 §3.3): the space's [`Unplaced`]
-/// devices, then the [`unlocated`] ones, each with why it does not go on a rail; `None` for one that does: its primary
-/// part is known to mount on a rail profile, or it is a strip with terminals.
-pub fn fill_candidates(q: &Q, space: Id<LayoutSpace>) -> Vec<(Id<Device>, Option<NotOnRail>)> {
+/// devices, then the [`unlocated`] ones, each with why it does not go on a rail (`None` for one that does: its primary
+/// part is known to mount on a rail profile, or it is a strip with terminals), and whether it seems to stand outside
+/// the cabinet ([`stands_outside`]; never one of the space, whose location says where it stands).
+pub fn fill_candidates(q: &Q, space: Id<LayoutSpace>) -> Vec<(Id<Device>, Option<NotOnRail>, bool)> {
     let located = q.get::<Unplaced>(space);
     let devices = q.devices();
     let not = |d: Id<Device>| {
@@ -855,9 +894,9 @@ pub fn fill_candidates(q: &Q, space: Id<LayoutSpace>) -> Vec<(Id<Device>, Option
     located
         .iter()
         .filter(|w| w.device_waits)
-        .map(|w| w.device)
-        .chain(unlocated(q))
-        .map(|d| (d, not(d)))
+        .map(|w| (w.device, false))
+        .chain(unlocated(q).into_iter().map(|d| (d, stands_outside(q, d))))
+        .map(|(d, outside)| (d, not(d), outside))
         .collect()
 }
 

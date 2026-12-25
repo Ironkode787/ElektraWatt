@@ -1828,8 +1828,8 @@ impl Session {
             .collect()
     }
 
-    /// Of those, the devices drawn on a wiring page, each with whether it stands outside the cabinet
-    /// (`ew_derive::layout::unlocated_drawn`), by tag.
+    /// The devices drawn on a wiring page without a location, whatever their part says of mounting, each with whether it
+    /// seems to stand outside the cabinet (`ew_derive::layout::unlocated_drawn`), by tag.
     pub fn unlocated_drawn_devices(&self) -> Vec<(Uuid, bool)> {
         ew_derive::layout::unlocated_drawn(&self.query())
             .into_iter()
@@ -1838,9 +1838,10 @@ impl Session {
     }
 
     /// The devices Auto-fill rail lists for a rail of the mounting surface `surface`, each with why it does not go on a
-    /// rail, in words with what to do (`ew_derive::layout::fill_candidates`): its layout space's unplaced devices, then
-    /// the devices without a location. Empty for a surface the project does not hold.
-    pub fn fill_candidates(&self, surface: Uuid) -> Vec<(Uuid, Option<crate::Text>)> {
+    /// rail, in words with what to do, and whether it seems to stand outside the cabinet
+    /// (`ew_derive::layout::fill_candidates`): its layout space's unplaced devices, then the devices without a location.
+    /// Empty for a surface the project does not hold.
+    pub fn fill_candidates(&self, surface: Uuid) -> Vec<(Uuid, Option<crate::Text>, bool)> {
         use ew_derive::layout::NotOnRail;
         let q = self.query();
         let copies = q.table::<LibCopy<Part>>();
@@ -1860,34 +1861,9 @@ impl Session {
         space.map_or_else(Vec::new, |space| {
             ew_derive::layout::fill_candidates(&q, space)
                 .into_iter()
-                .map(|(d, not)| (d.as_uuid(), not.map(why)))
+                .map(|(d, not, outside)| (d.as_uuid(), not.map(why), outside))
                 .collect()
         })
-    }
-
-    /// Whether giving `device` the location node `location` makes its tags print that location on a page that draws
-    /// them, once the pages `taking` have theirs (`ew_derive::would_print_location`); `false` for an ID that names
-    /// neither.
-    pub fn would_print_location(&self, device: Uuid, location: Uuid, taking: &[(Uuid, Uuid)]) -> bool {
-        let taking = (taking.iter())
-            .map(|(p, l)| (Id::from_uuid(*p), Id::from_uuid(*l)))
-            .collect();
-        ew_derive::would_print_location(
-            &self.query(),
-            Id::from_uuid(device),
-            Id::from_uuid(location),
-            &taking,
-        )
-    }
-
-    /// The pages that take a location once `devices` stand at the location node `location`, each with it, so that the
-    /// cabinet's tags stay short there (`ew_derive::pages_to_locate`).
-    pub fn pages_to_locate(&self, devices: &[Uuid], location: Uuid) -> Vec<(Uuid, Uuid)> {
-        let devices: Vec<_> = devices.iter().copied().map(Id::from_uuid).collect();
-        ew_derive::pages_to_locate(&self.query(), &devices, Id::from_uuid(location))
-            .into_iter()
-            .map(|(p, l)| (p.as_uuid(), l.as_uuid()))
-            .collect()
     }
 
     /// The project's locations (the structure nodes of the location aspect) as `(node, +code path)`, in the one order
@@ -1902,11 +1878,27 @@ impl Session {
     }
 
     /// The location Create enclosure proposes, opened on the page `page`: the page's own, else the one most devices on
-    /// the wiring pages carry, else the first; never one a supply comes from
-    /// (`ew_derive::layout::proposed_cabinet_location`).
+    /// the wiring pages have; never one a supply comes from (`ew_derive::layout::proposed_cabinet_location`).
     pub fn proposed_cabinet_location(&self, page: Option<Uuid>) -> Option<Uuid> {
         ew_derive::layout::proposed_cabinet_location(&self.query(), page.map(Id::from_uuid))
             .map(|l| l.as_uuid())
+    }
+
+    /// The location Give location… proposes for the devices outside the cabinet: of those outside every cabinet the one
+    /// most devices on the wiring pages have, never a supply's (`ew_derive::layout::proposed_field_location`).
+    pub fn proposed_field_location(&self) -> Option<Uuid> {
+        ew_derive::layout::proposed_field_location(&self.query()).map(|l| l.as_uuid())
+    }
+
+    /// Whether the location `location` is one a supply comes from (`ew_derive::layout::supply_locations`).
+    pub fn is_supply_location(&self, location: Uuid) -> bool {
+        ew_derive::layout::supply_locations(&self.query()).contains(&Id::from_uuid(location))
+    }
+
+    /// Whether the cabinet at the location `cabinet` holds the location `location` (`ew_derive::layout::cabinet_of`):
+    /// itself, or one under it without a layout of its own.
+    pub fn cabinet_holds(&self, cabinet: Uuid, location: Uuid) -> bool {
+        ew_derive::layout::cabinet_of(&self.query(), Id::from_uuid(location)) == Some(Id::from_uuid(cabinet))
     }
 
     /// The project's layout spaces as `(space id, display name, location node id)`, ordered by name then ID.

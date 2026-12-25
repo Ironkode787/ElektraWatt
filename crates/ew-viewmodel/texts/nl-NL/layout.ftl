@@ -183,7 +183,7 @@ auto-fill-title = Rail automatisch vullen
 auto-fill-ok = Vullen
 auto-fill-order-schematic = Schema
 auto-fill-order-dt = DT
-auto-fill-devices-all = Aangevinkt: elk apparaat waarvan het artikel op een rail gaat. De andere staan er met de reden bij. Een aangevinkt apparaat zonder locatie krijgt die van de kast.
+auto-fill-devices-all = Aangevinkt: de apparaten van de kast waarvan het artikel op een rail gaat. Een apparaat dat niet op een rail kan, zegt waarom. Een aangevinkt apparaat zonder locatie krijgt die van de kast.
 auto-fill-devices-marked = { $p0 ->
         [one] Aangevinkt: het apparaat dat in Ongeplaatste apparaten is gemarkeerd
        *[other] Aangevinkt: de { $p0 } apparaten die in Ongeplaatste apparaten zijn gemarkeerd

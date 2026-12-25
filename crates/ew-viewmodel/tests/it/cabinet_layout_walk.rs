@@ -41,7 +41,7 @@ fn panel(s: &ShellModel) -> std::sync::Arc<PanelTables> {
 }
 
 /// A click at the surface point (mm) of the plate shown.
-fn click_mm(s: &mut ShellModel, u: i128, v: i128) {
+pub(crate) fn click_mm(s: &mut ShellModel, u: i128, v: i128) {
     let t = panel(s);
     let p = s
         .canvas()
@@ -62,8 +62,8 @@ fn buttons(s: &ShellModel) -> Vec<String> {
 }
 
 /// Create enclosure… proposes the location that most devices on the wiring pages carry, never the one a supply comes
-/// from: where that is the only one its location is empty and its button says to choose one. A project without a
-/// location still starts with a new one.
+/// from: with no other it starts with a new one, as in a project without a location. Where the project has another that no
+/// device has, its location is empty, with what to do under it and on its button.
 #[test]
 fn create_enclosure_proposes_the_devices_location_and_never_a_supplys() {
     let proposed = |s: &mut ShellModel| {
@@ -102,9 +102,21 @@ fn create_enclosure_proposes_the_devices_location_and_never_a_supplys() {
         "ip.supply_in",
         json!({"location": "Supply", "device": "-X0"}),
     );
-    let (words, why, offered) = proposed(&mut s);
-    assert_eq!((words, why.as_deref()), (None, Some("Choose a location")));
+    let (words, _, offered) = proposed(&mut s);
+    assert_eq!(words.as_deref(), Some("New location"));
     assert_eq!(offered, ["New location", "+Supply"], "it can still be chosen");
+    // A location that no device has is not guessed.
+    done(
+        &mut s,
+        "structure.new",
+        json!({"kind": "location", "designation": "AREA"}),
+    );
+    let (words, why, _) = proposed(&mut s);
+    assert_eq!((words, why.as_deref()), (None, Some("Choose a location")));
+    done(&mut s, "layout.enclosure_new", json!({}));
+    let under = s.form_note(&common::form(&s), "location");
+    assert_eq!(under.as_deref(), Some("Choose a location"));
+    done(&mut s, "ui.dismiss", json!({}));
     // One device in the area, which stands before the cabinet, and two in the cabinet: the cabinet's.
     done(
         &mut s,
@@ -120,12 +132,12 @@ fn create_enclosure_proposes_the_devices_location_and_never_a_supplys() {
         .map(|r| r.id.to_string())
         .collect();
     assert_eq!(devices.len(), 3);
+    done(
+        &mut s,
+        "structure.new",
+        json!({"kind": "location", "designation": "CAB1"}),
+    );
     for (code, of) in [("AREA", &devices[..1]), ("CAB1", &devices[1..])] {
-        done(
-            &mut s,
-            "structure.new",
-            json!({"kind": "location", "designation": code}),
-        );
         common::select_ids(&mut s, of);
         done(
             &mut s,
@@ -138,7 +150,7 @@ fn create_enclosure_proposes_the_devices_location_and_never_a_supplys() {
 }
 
 /// The part `part` placed free at the grid point `k` of page 101; the ID of its symbol.
-fn put(s: &mut ShellModel, part: &str, k: (i64, i64)) -> String {
+pub(crate) fn put(s: &mut ShellModel, part: &str, k: (i64, i64)) -> String {
     let before: Vec<_> = common::tables(s).reps.iter().map(|r| r.id).collect();
     done(s, "place.pick", json!({"part": part, "template": 0}));
     let sn = &s.canvas().unwrap().page().snapper;
@@ -152,7 +164,7 @@ fn put(s: &mut ShellModel, part: &str, k: (i64, i64)) -> String {
 }
 
 /// Wires the pins `idx` of two symbols, pin to pin; in a cable where `cable`.
-fn wired(s: &mut ShellModel, a: (&str, &[u16]), b: (&str, &[u16]), cable: bool) {
+pub(crate) fn wired(s: &mut ShellModel, a: (&str, &[u16]), b: (&str, &[u16]), cable: bool) {
     let of = |s: &ShellModel, rep: &str, i: u16| {
         let t = common::tables(s);
         let cp = (t.cps.iter())
@@ -183,7 +195,7 @@ fn wired(s: &mut ShellModel, a: (&str, &[u16]), b: (&str, &[u16]), cable: bool) 
 }
 
 /// The rows of the form of `action`, each with whether it starts ticked.
-fn ticks(s: &mut ShellModel, action: &str) -> Vec<(String, bool)> {
+pub(crate) fn ticks(s: &mut ShellModel, action: &str) -> Vec<(String, bool)> {
     done(s, action, json!({}));
     let rows = common::form(s).table.expect("the devices").rows;
     done(s, "ui.dismiss", json!({}));
@@ -193,7 +205,8 @@ fn ticks(s: &mut ShellModel, action: &str) -> Vec<(String, bool)> {
 }
 
 /// A device that only a cable reaches from the cabinet stands outside it, as a motor does: Give location… leaves it
-/// unticked. The devices at the cable's other end, which have wires of their own, are ticked.
+/// unticked, and so does Auto-fill rail… though its part goes on a rail. The devices at the cable's other end, which have
+/// wires of their own, are ticked.
 #[test]
 fn a_device_at_the_far_end_of_a_cable_starts_unticked() {
     let tmp = Tmp::new("cabinet-cable");
@@ -206,46 +219,44 @@ fn a_device_at_the_far_end_of_a_cable_starts_unticked() {
         offered("-101S2", false),
     ];
     assert_eq!(ticks(&mut s, "layout.locate_devices"), want);
+    let on_rail = ticks(&mut s, "layout.auto_fill_rail");
+    for (tag, on) in [("-101F1", true), ("-101S1", true), ("-101S2", false)] {
+        assert!(on_rail.contains(&offered(tag, on)), "{tag} {on}: {on_rail:?}");
+    }
     s.shutdown();
 }
 
-/// The bottom of a cabinet no cable leaves says how one comes to leave it, Give location… for the devices outside, and
-/// has its button; pressed for each side of the cables in turn, the bottom has its cables.
+/// The bottom of a cabinet no cable leaves says how one comes to leave it, with Give location… as its button while a
+/// device has no location; with every device in the cabinet it names Properties, without a button.
 #[test]
 fn a_bottom_that_no_cable_leaves_leads_to_give_location() {
     let tmp = Tmp::new("cabinet-no-gland");
     let mut s = cabled(&tmp);
     done(&mut s, "layout.surface_page", json!({"surface": "bottom"}));
-    done(
-        &mut s,
-        "structure.new",
-        json!({"kind": "location", "designation": "FIELD"}),
+    let words = |s: &ShellModel| {
+        s.gland_note()
+            .map(|n| (n.summary, n.cure))
+            .expect("why no gland waits")
+    };
+    let (summary, cure) = words(&s);
+    assert!(
+        summary.ends_with("Give the devices outside the cabinet their location."),
+        "{summary}"
     );
-    for (location, summary) in [("+CAB1", true), ("+FIELD", true), ("", false)] {
-        let note = s.gland_note().expect("why no gland waits");
-        assert_eq!(
-            note.summary.contains("Give location\u{2026}"),
-            summary,
-            "{}",
-            note.summary
-        );
-        if location.is_empty() {
-            break;
-        }
-        let cure = note.cure.expect("the button");
-        assert_eq!(cure.label, "Give location\u{2026}");
-        done(&mut s, cure.action, cure.params);
-        let form = common::form(&s);
-        let place = form.fields.iter().find(|f| f.name == "location").unwrap();
-        let (value, _) = place.options.iter().find(|(_, w)| w == location).unwrap().clone();
-        s.set_form_field("location", &value);
-        if location == "+FIELD" {
-            for i in 0..form.table.expect("the devices left").rows.len() {
-                s.set_form_table_cell(i, Some(0), ew_viewmodel::shell::TICKED);
-            }
-        }
-        assert_eq!(s.submit_form(), Outcome::Done);
+    let cure = cure.expect("the button");
+    assert_eq!(cure.label, "Give location\u{2026}");
+    done(&mut s, cure.action, cure.params);
+    for i in 0..common::form(&s).table.expect("the devices").rows.len() {
+        s.set_form_table_cell(i, Some(0), ew_viewmodel::shell::TICKED);
     }
+    assert_eq!(s.submit_form(), Outcome::Done, "all in the cabinet");
+    let (summary, cure) = words(&s);
+    assert!(summary.ends_with("Location in Properties."), "{summary}");
+    assert_eq!(cure, None);
+    let Outcome::Refused { reason } = s.dispatch("layout.glands_place", &json!({})) else {
+        panic!("no gland to place")
+    };
+    assert_eq!(ew_viewmodel::strings::render(&reason), summary);
     s.shutdown();
 }
 
@@ -297,7 +308,7 @@ fn an_enclosure_made_elsewhere_is_drawn_on_the_layout_page_and_the_cabinet_is_fi
         json!({"folio": "301", "type": "panel_layout", "title": "Cabinet layout"}),
     );
     assert!(s.panel_tables().is_none());
-    done(&mut s, "layout.enclosure_new", json!({}));
+    common::enclosure_at(&mut s, "+CAB1");
     assert_eq!(buttons(&s)[0], "Draw -UC1 of +CAB1 on this page");
     assert_eq!(
         spec(s.dialog().unwrap(), &s).body,
@@ -349,9 +360,9 @@ fn off_a_layout_page_the_enclosure_is_drawn_on_a_new_layout_page() {
         "panel_layout"
     );
     assert_eq!(panel(&s).location, "+CAB1");
-    // Back on 101 the location's enclosure is offered to be drawn on another new page.
+    // Back on 101 the location's enclosure, chosen, is offered to be drawn on another new page.
     done(&mut s, "page.goto", json!({"folio": "101"}));
-    done(&mut s, "layout.enclosure_new", json!({}));
+    common::enclosure_at(&mut s, "+CAB1");
     assert_eq!(
         buttons(&s),
         [

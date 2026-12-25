@@ -1140,9 +1140,9 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         ),
     ),
-    // The layout page's Give location…, offered by its HUD while the cabinet's devices have no location.
+    // The layout page's Give location…, offered by its HUD while devices have no location.
     with_params(
-        "location?:text, devices?:json, pages?:bool",
+        "location?:text, new_location?:text, devices?:json",
         hidden(act(
             "layout.locate_devices",
             Command,
@@ -1872,7 +1872,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // every device of a marked group, get one location in one undo step; Move to location… on a layout page's
     // selection (`selected`) its devices.
     with_params(
-        "location?:text, selected?:bool",
+        "location?:text, new_location?:text, selected?:bool",
         hidden(in_navigator(with_icon(
             "current-location",
             act(

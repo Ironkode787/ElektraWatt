@@ -149,7 +149,7 @@ fn a_panel_layout_page_from_new_page_to_an_enabled_rail() {
         "{}",
         rail_reason(&h)
     );
-    // A location for the enclosure, then Project ▸ Enclosure… and its Create with the proposed location and part.
+    // A location for the enclosure, then Project ▸ Enclosure… and its Create with that location and the proposed part.
     dispatch(
         &mut h,
         "structure.new",
@@ -158,6 +158,7 @@ fn a_panel_layout_page_from_new_page_to_an_enabled_rail() {
     support::open_menu(&mut h, &["Project", "Setup"]);
     support::menu_node(&h, "Enclosure…").click();
     settle(&mut h);
+    choose_location(&mut h, "+K1");
     h.get_by_label("Create").click();
     settle(&mut h);
     assert!(
@@ -219,6 +220,7 @@ fn enclosure_toasts_the_new_enclosure_and_its_undo_takes_it_back() {
         support::open_menu(h, &["Project", "Setup"]);
         support::menu_node(h, "Enclosure…").click();
         settle(h);
+        choose_location(h, "+K1");
         h.get_by_label("Create only").click();
         settle(h);
         assert!(
@@ -254,6 +256,23 @@ fn enclosure_toasts_the_new_enclosure_and_its_undo_takes_it_back() {
     create(&mut h);
 }
 
+/// Chooses the location `code` in Create enclosure, which proposes none while no device has one; its value.
+fn choose_location(h: &mut Harness<'_, App>, code: &str) -> String {
+    let Some(Dialog::Form(form)) = h.state().shell().dialog().cloned() else {
+        panic!("Create enclosure")
+    };
+    let options = &form
+        .fields
+        .iter()
+        .find(|f| f.name == "location")
+        .expect("Location")
+        .options;
+    let value = options.iter().find(|(_, w)| w == code).expect(code).0.clone();
+    h.state_mut().shell_mut().set_form_field("location", &value);
+    settle(h);
+    value
+}
+
 /// The enclosure made from a schematic page could not be drawn on the
 /// layout page made afterwards. There the dialog's Primary draws the location's enclosure on the page, and Enter
 /// in the dialog off a layout page presses its Primary, which makes the layout page.
@@ -280,6 +299,7 @@ fn the_create_enclosure_dialog_draws_the_locations_enclosure_on_the_layout_page(
     );
     dispatch(&mut h, "layout.enclosure_new", json!({}));
     settle(&mut h);
+    let location = choose_location(&mut h, "+CAB1");
     h.get_by_label("Draw -UC1 of +CAB1 on this page").click();
     settle(&mut h);
     assert!(h.state().shell().dialog().is_none());
@@ -287,9 +307,9 @@ fn the_create_enclosure_dialog_draws_the_locations_enclosure_on_the_layout_page(
         h.state().shell().panel_tables().map(|t| t.location.clone()),
         Some("+CAB1".to_owned())
     );
-    // On page 1, Enter presses "Draw -UC1 of +CAB1 on a new panel layout page".
+    // On page 1, with its location named, Enter presses "Draw -UC1 of +CAB1 on a new panel layout page".
     dispatch(&mut h, "page.goto", json!({"folio": "1"}));
-    dispatch(&mut h, "layout.enclosure_new", json!({}));
+    dispatch(&mut h, "layout.enclosure_new", json!({"location": location}));
     settle(&mut h);
     h.key_press(egui::Key::Enter);
     settle(&mut h);

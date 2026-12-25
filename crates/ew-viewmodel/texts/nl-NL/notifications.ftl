@@ -495,10 +495,6 @@ note-action-choose-cable = Kabel kiezen…
 note-action-show-all = Alles tonen
 note-action-choose-bridge-part = Brugartikel kiezen…
 toast-locate-devices = Locatie { $p1 } gegeven aan { $p0 }; Ongeplaatste apparaten toont nu wat op de plaat moet.
-toast-locate-pages = { $p0 ->
-        [one] Pagina { $p1 } kreeg
-       *[other] Pagina's { $p1 } kregen
-    } ook { $p2 }.
 toast-legend-tags = Legenda toegevoegd. De apparaten tonen hun kenmerken, niet de nummers die de legenda opsomt.
 toast-devices-location = { $p0 ->
         [one] Het apparaat heeft nu de locatie { $p1 }

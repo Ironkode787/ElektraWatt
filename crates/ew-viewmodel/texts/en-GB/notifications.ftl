@@ -553,10 +553,6 @@ note-action-choose-cable = Choose cable…
 note-action-show-all = Show all
 note-action-choose-bridge-part = Choose bridge part…
 toast-locate-devices = Gave { $p0 } the location { $p1 }; Unplaced devices now lists what to drag onto the plate.
-toast-locate-pages = { $p0 ->
-        [one] Page { $p1 }
-       *[other] Pages { $p1 }
-    } took { $p2 } too.
 toast-legend-tags = Legend added. The devices show their tags, not the numbers it lists.
 toast-devices-location = { $p0 ->
         [one] Gave the device the location { $p1 }

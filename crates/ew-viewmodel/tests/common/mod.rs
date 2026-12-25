@@ -437,6 +437,16 @@ pub fn provisional_overlap_on_101(shell: &mut ShellModel) -> (i64, i64) {
     over
 }
 
+/// Opens Create enclosure and chooses the location `code` in it, for a project no device of which has one: none is
+/// proposed.
+pub fn enclosure_at(s: &mut ShellModel, code: &str) {
+    done(s, "layout.enclosure_new", json!({}));
+    let place = form(s).fields.swap_remove(0);
+    assert_eq!((&*place.name, &*place.value), ("location", ""));
+    let (value, _) = place.options.iter().find(|(_, w)| w == code).expect(code);
+    s.set_form_field("location", value);
+}
+
 /// The key of the row labelled `label` with role `role` in an open navigator.
 pub fn row_key(
     shell: &ShellModel,

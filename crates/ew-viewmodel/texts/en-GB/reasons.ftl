@@ -639,7 +639,7 @@ reason-no-things = Nothing stands on this face yet: place a device or add a hole
 reason-layout-refused = The drop is refused; nothing changed
 reason-no-plate = Create an enclosure first: Enclosure… brings its mounting plate
 reason-locate-nothing = Every device on the wiring pages has a location already
-reason-locate-none = Tick the devices that stand in the cabinet
+reason-locate-none = Tick the devices that take the location
 reason-no-draw-tool = Choose Rail or Duct first
 reason-draw-size = “{ $p0 }” is no width or height for a duct: type millimetres above 0, such as 60
 reason-no-rail-part = Add a rail part to the project first
@@ -652,7 +652,6 @@ error-enclosure-other-part = { $p1 } has the enclosure { $p0 } already, part { $
 reason-fill-none = Tick the devices that go on the rail
 error-fill-device = { $p0 } is not a device Auto-fill rail can place here: it is placed already, or has another cabinet's location
 reason-no-device-row = Select device rows or a group in the Devices list
-reason-no-location = The project has no location yet: make one with Structure node…
 error-no-rail = The page has no rail; draw one first.
 
 # Cycle 44, FIX44b (W44.2 F1): why the Create enclosure dialog's Create is disabled.

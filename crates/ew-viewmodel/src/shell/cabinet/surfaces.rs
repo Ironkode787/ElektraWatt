@@ -370,7 +370,7 @@ impl Area<State> {
     }
 
     /// The printed folio of the page `id`.
-    pub(super) fn folio_of(&self, id: ew_api::output::Uuid) -> Option<String> {
+    fn folio_of(&self, id: ew_api::output::Uuid) -> Option<String> {
         self.page_rows()
             .iter()
             .find(|r| r.id == id)

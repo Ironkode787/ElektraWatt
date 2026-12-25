@@ -317,7 +317,7 @@ pub use strip_bridges::{BridgeGroup, StripBridges, bridge_designations, bridge_g
 pub use structure::{
     DevicesByStructure, NodePath, PAGE_ASPECTS, PageDisplayStructure, PageStructure, ResolvedSlot,
     ResolvedStructure, SlotSource, StructureOf, StructurePath, list_display_structure, page_assignment,
-    pages_to_locate, structure_order, structure_parent, structure_without_mount, would_print_location,
+    structure_order, structure_parent, structure_without_mount,
 };
 pub use supply::{
     FedFrom, Feed, OutputVoltage, UnfedDevice, UnfedDevices, conductor_of_name, fed_from, first_drawn_at,

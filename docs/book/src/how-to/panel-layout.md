@@ -13,10 +13,9 @@ the parts list and the enclosure legend read it from there.
 
 2. Choose **Enclosure** in the Draw tab's Layout group (also **Project ▸ Setup ▸ Enclosure…**). An enclosure
    belongs to a location (`+CAB1`), the cabinet. The dialog proposes the page's location, else the one most devices on
-   the wiring pages have, else the first, but never one a supply comes from (`+Supply`): where that is the only one,
-   choose the location yourself.
-   In a project without a location it proposes **New location**, the first choice of the Location list, with a code such
-   as `CAB1` that you can change. It proposes the first enclosure part of the project or of an installed library, such as
+   the wiring pages have, but never one a supply comes from (`+Supply`). In a project with no other location it proposes
+   **New location**, the first choice of the Location list, with a code such as `CAB1` that you can change. Where the
+   project has a location that no device has yet, choose it yourself. It proposes the first enclosure part of the project or of an installed library, such as
    "Wall enclosure 600 × 800 × 250 mm"; choose others from the lists if you like, then **Create**.
    The page now shows the enclosure and its mounting plate, centred on the whole sheet at the scale that fits it, and
    the layout gets its legend: a list page right after the layout page (902.1 after 902) with the number, tag,
@@ -57,9 +56,11 @@ the parts list and the enclosure legend read it from there.
 5. Show **View ▸ Panels ▸ Navigators ▸ Unplaced devices**. It lists the devices of the page's location that have no
    place yet. A device without a location is not listed: give it the location in Properties, under Structure, or
    give many at once: in the Devices list, mark their rows (or their group "(none)"), right-click and choose
-   **Location…**. On the layout page itself **Give location…** offers the devices of the wiring pages without a
-   location, those of the field unticked. Once every device on a page has one, it gives the page its cabinet's, so that
-   the cabinet's tags stay short there and only the field's print theirs; a tick turns that off.
+   **Location…**. On the layout page itself **Give location…** lists the devices of the wiring pages without a
+   location, the cabinet's ticked for the cabinet's location and those of the field for any other: a guess, so look the
+   ticks over. In both forms **New location**, last in the list, makes the location whose code you type under it.
+   A wiring page without a location of its own shows that of the one cabinet whose devices it draws: the cabinet's tags
+   stay short there, its title block names the cabinet, and only the field's devices print their location.
 6. Drag a device from the list onto a rail, or select its row, press `Enter` and click the place. On a rail it
    snaps to its neighbour, the rail's ends or the plate grid; a device mounted by screws goes on the plate. To take a
    device off again, right-click it and choose **Take off the plate** (on a door's page **Take off the door**), or
@@ -77,7 +78,7 @@ the parts list and the enclosure legend read it from there.
    devices: `Down` to a row and `Enter` floats it the same way.
 8. To fill a rail at once, select the rail and choose **Draw ▸ Layout ▸ Auto-fill rail…**: it lists the cabinet's
    unplaced devices and the devices without a location, each with a tick. The devices you marked in the list start
-   ticked, else every one whose part mounts on a rail. A device that does not go on a rail is greyed and says why; for a
+   ticked, else the cabinet's whose part mounts on a rail. A device that does not go on a rail is greyed and says why; for a
    part of your own that does not say what it mounts on, set **Mounts on** in Parts. Untick what stands in the field and
    choose **Fill**: the ticked
    devices are placed in the order of the schematic or of their tags, a ticked device without a location takes the
