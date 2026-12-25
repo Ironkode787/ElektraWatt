@@ -50,6 +50,13 @@ fn terminal_with_valves(tmp: &Tmp) -> (ShellModel, Vec<Uuid>) {
     (s, valves)
 }
 
+/// The project as its file has it after a Save.
+fn saved(s: &mut ShellModel, tmp: &Tmp) -> ew_api::Session {
+    done(s, "file.save", json!({}));
+    let (session, _) = ew_api::Session::open_read_only(&tmp.0.join("new.ew"), "test").expect("the project");
+    session
+}
+
 /// The keys of the EW-FL-001 findings of a fresh check.
 fn open_port_findings(s: &mut ShellModel) -> Vec<String> {
     done(s, "messages.show", json!({"on": true}));
@@ -122,6 +129,69 @@ fn plug_ports_the_findings_fix_and_set_spare_leave_no_port_open() {
     let key = open_port_findings(&mut s).remove(0);
     done(&mut s, "messages.fix", json!({"key": key}));
     done(&mut s, "navigator.apply", json!({}));
+    assert!(open_port_findings(&mut s).is_empty());
+    s.shutdown();
+}
+
+/// The station view's State sets a valve spare as its menu's Set spare does, in the cell, over a range and by Fill down:
+/// its open working ports are plugged in the same undo step, and any other state plugs nothing.
+#[test]
+fn a_valve_set_spare_in_the_station_view_leaves_no_port_open() {
+    let tmp = Tmp::new("open-ports-station");
+    let (mut s, valves) = terminal_with_valves(&tmp);
+    let terminal = {
+        let session = saved(&mut s, &tmp);
+        let q = session.query();
+        let valve = q.devices().get(ew_api::output::Id::from_uuid(valves[0]));
+        valve.and_then(|d| d.parent).expect("its terminal").as_uuid()
+    };
+    done(&mut s, "plc.rack_editor", json!({"station": terminal.to_string()}));
+    let at = |s: &mut ShellModel, position: u32, to: bool| {
+        done(
+            s,
+            "plc.rack_select",
+            json!({"module": terminal.to_string(), "position": position, "to": to}),
+        );
+    };
+    let state = |word: &str| json!({"op": "state", "column": "state", "state": word});
+    let open = |s: &mut ShellModel| {
+        let session = saved(s, &tmp);
+        let of = |v: &Uuid| session.fluid_menu(*v).open_ports.len();
+        valves.iter().map(of).collect::<Vec<_>>()
+    };
+    assert_eq!(open(&mut s), [2, 2, 2]);
+    // The cell.
+    at(&mut s, 1, false);
+    done(&mut s, "plc.rack_cell", state("reserved"));
+    assert_eq!(open(&mut s), [2, 2, 2], "a reserved valve keeps its ports as they are");
+    let rev = s.revision();
+    done(&mut s, "plc.rack_cell", state("spare"));
+    assert_eq!(open(&mut s), [0, 2, 2]);
+    assert_eq!(s.revision(), rev.map(|r| r + 1), "one step");
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(open(&mut s), [2, 2, 2], "one undo takes both back");
+    done(&mut s, "edit.redo", json!({}));
+    // The range: Fill down of the first row's state, then State itself.
+    at(&mut s, 1, false);
+    at(&mut s, 2, true);
+    done(
+        &mut s,
+        "plc.rack_positions",
+        json!({"op": "fill_down", "column": "state"}),
+    );
+    assert_eq!(open(&mut s), [0, 2, 2], "a preview changes nothing");
+    done(&mut s, "preview.apply", json!({}));
+    assert_eq!(open(&mut s), [0, 0, 2]);
+    at(&mut s, 2, false);
+    at(&mut s, 3, true);
+    done(&mut s, "plc.rack_positions", state("spare"));
+    let card = s.property_grid().card().expect("the range's card");
+    assert_eq!(card.command(), "Set positions of a valve terminal");
+    done(&mut s, "preview.apply", json!({}));
+    assert_eq!(open(&mut s), [0, 0, 0]);
+    let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
+    assert!(toast.starts_with("Set the state of positions 2 to 3 of "), "{toast}");
+    assert!(toast.contains("Plugged ports"), "{toast}");
     assert!(open_port_findings(&mut s).is_empty());
     s.shutdown();
 }

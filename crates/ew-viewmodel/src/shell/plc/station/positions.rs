@@ -5,9 +5,12 @@
 //! header's Positions and Order code fields, a range of positions and what the view's bar does on it (Fill…,
 //! Blanking plate, Empty, State, Fill down, Paste of part numbers), and the Part and State cells of the positions
 //! table. Each range command is one `valve.set_positions`, previewed in the Preview tab; a cell is a one-row call
-//! committed at once, as a table cell is.
+//! committed at once, as a table cell is; with a valve set spare its open ports are plugged in the same step.
 
-use ew_api::commands::{NewPartPage, OccupancyParam, PositionRow, SetCount, SetPositions, ValveStateParam};
+use ew_api::AnyCommand;
+use ew_api::commands::{
+    FixAll, FixCommand, NewPartPage, OccupancyParam, PositionRow, SetCount, SetPositions, ValveStateParam,
+};
 use ew_api::output::{CataloguePart, Id, RackView, Uuid};
 use serde_json::{Map, Value};
 
@@ -15,6 +18,7 @@ use crate::area::{RackFact, StationCursor, rack_range};
 use crate::key;
 use crate::shell::copies::valve_copies;
 use crate::shell::plc::State;
+use crate::shell::tools::command_failed;
 use crate::shell::whole::Area;
 use crate::shell::{CardOrigin, Outcome, failed, flag, string_param};
 use crate::strings;
@@ -137,10 +141,30 @@ impl Area<State> {
     }
 
     /// The `valve.set_positions` of `rows` (`(module, position, holds)`) on the terminal on show, with the copies its
-    /// library valve parts need and the symbols that draw them in their cells.
-    fn positions_command(&self, terminal: Uuid, rows: Vec<(Uuid, u32, OccupancyParam)>) -> SetPositions {
+    /// library valve parts need and the symbols that draw them in their cells. A valve it sets spare has its open working
+    /// ports plugged in the same step, as its menu's Set spare plugs them (doc 11 §8.4 rule 7).
+    fn positions_command(
+        &self,
+        view: &RackView,
+        terminal: Uuid,
+        rows: Vec<(Uuid, u32, OccupancyParam)>,
+    ) -> Result<AnyCommand, Outcome> {
         let mut copies: Vec<Value> = Vec::new();
+        let mut closes = Vec::new();
         if let Some(session) = self.project_session() {
+            let spare = OccupancyParam::Valve {
+                state: ValveStateParam::Spare,
+                part: None,
+                part_variant: None,
+            };
+            let set_spare = |m: Uuid, n: u32| rows.iter().any(|r| *r == (m, n, spare.clone()));
+            let ports: Vec<(Uuid, u16)> = (view.cells.iter())
+                .filter(|c| set_spare(c.module, c.position))
+                .filter_map(|c| c.at.holder)
+                .flat_map(|valve| session.fluid_menu(valve).open_ports)
+                .map(|(function, idx, _)| (function, idx))
+                .collect();
+            closes = session.close_ports(&ports);
             for (module, _, holds) in &rows {
                 if let OccupancyParam::Valve { part: Some(part), .. } = holds {
                     for doc in valve_copies(session, *module, part.as_uuid()) {
@@ -151,7 +175,7 @@ impl Area<State> {
                 }
             }
         }
-        SetPositions {
+        let set = AnyCommand::of(&SetPositions {
             terminal: Id::from_uuid(terminal),
             rows: rows
                 .into_iter()
@@ -162,7 +186,19 @@ impl Area<State> {
                 })
                 .collect(),
             copies,
-        }
+        });
+        let step = set.and_then(|set| {
+            if closes.is_empty() {
+                return Ok(set);
+            }
+            let mut fixes = vec![FixCommand {
+                cmd: set.name,
+                params: set.params,
+            }];
+            fixes.extend(closes.iter().map(ew_api::plugs::as_fix));
+            AnyCommand::of(&FixAll { fixes })
+        });
+        step.map_err(|e| command_failed(&e, &Value::Null))
     }
 
     /// `plc.rack_positions {op, part?, state?, column?, text?}`: what the view's bar and the table's menu do on the
@@ -298,7 +334,7 @@ impl Area<State> {
         if rows.is_empty() {
             return self.rack_refuse(cursor, strings::text(key!("rack-range-no-valve")).to_owned());
         }
-        let command = self.positions_command(terminal, rows);
+        let command = or_return!(self.positions_command(&view, terminal, rows));
         let out = self.preview_bulk(&command);
         self.range_refused(cursor, out)
     }
@@ -434,7 +470,7 @@ impl Area<State> {
                 !at.is_some_and(|c| self.holds_already(&c.at, holds))
             })
             .count();
-        let command = self.positions_command(terminal, rows);
+        let command = or_return!(self.positions_command(view, terminal, rows));
         let lead = (!out.is_empty()).then(|| {
             ew_api::Text::bare(strings::format_counts(
                 crate::count_key!("rack-paste-lead"),
@@ -548,11 +584,14 @@ impl Area<State> {
                 Line::Holds(other) => other,
             }
         };
-        let command = self.positions_command(terminal, vec![(module, position, holds)]);
+        let command = or_return!(self.positions_command(&view, terminal, vec![(module, position, holds)]));
+        let before = self.history_cursor();
         let out = self.rack_commit(cursor, &command);
         if out != Outcome::Done {
             return out;
         }
+        self.name_step(before, Some(key!("command-valve-set_positions")));
+        self.notify_closed(&ew_api::plugs::closes_of(&command));
         if let Some(tab) = self.station_tab_mut() {
             tab.part_cell = None;
         }

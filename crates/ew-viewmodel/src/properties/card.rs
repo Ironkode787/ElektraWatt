@@ -4,7 +4,7 @@
 //! The inline preview card of the property grid and of the windows that open one (the find pane's replace, Parts,
 //! a renumbering, an arrangement, a table import, a paste, a macro): what it shows, the edit it keeps and its columns.
 
-use ew_api::commands::{RenumberDevices, RenumberPages};
+use ew_api::commands::{FixAll, RenumberDevices, RenumberPages};
 use ew_api::{AnyCommand, MacroConflict};
 
 use super::*;
@@ -596,6 +596,10 @@ impl Card {
             ),
             CardOrigin::Wires(_) => Borrowed(strings::text(key!("wires-renumber-title"))),
             CardOrigin::Table { gesture } => Owned(strings::sentence_start(gesture.kind.word()).into_owned()),
+            // Valves set spare, their open ports plugged in the same step.
+            CardOrigin::Bulk { .. } if self.preview.name == FixAll::NAME => {
+                Borrowed(strings::text(key!("command-valve-set_positions")))
+            }
             _ => Borrowed(strings::command_title(&self.preview.name)),
         }
     }

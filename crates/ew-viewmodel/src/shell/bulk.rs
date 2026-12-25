@@ -20,7 +20,7 @@
 //! exactly the listed hashes from the GUI origin. The command is `HumanOnly`: headless the action refuses.
 
 use ew_api::commands::{
-    Command as _, ConnectSensors, DeleteSelection, DeviceScope, FreezeAddresses, MergeStructureNodes,
+    Command as _, ConnectSensors, DeleteSelection, DeviceScope, FixAll, FreezeAddresses, MergeStructureNodes,
     MoveLayoutSpace, NumberingScheme, OccupancyParam, PageScope, Readdress, RenumberDevices, RenumberOptions,
     RenumberPages, RenumberWires, SetPositions, UpdateLibraryCopies, WireScope,
 };
@@ -485,12 +485,15 @@ impl Whole {
         if card.preview.base_rev == rev {
             let copied = self.page_copy_toast(&card);
             let pages_copied = copied.is_some();
+            let positions = self.positions_toast(&card);
+            // Positions set are that step in the history, with the plugs of a valve set spare too.
+            let step = (positions.as_ref()).map(|_| key!("command-valve-set_positions"));
             let toast = self
                 .plc_addressing_toast(&card)
                 .or(copied)
                 .or_else(|| self.libraries_update_toast(&card))
                 .or_else(|| self.structure_toast(&card))
-                .or_else(|| self.positions_toast(&card))
+                .or(positions)
                 .or_else(|| self.plugged_toast(&card))
                 .or_else(|| {
                     let (device, on) = self.shares_moved_to(&card)?;
@@ -509,8 +512,14 @@ impl Whole {
                 _ => None,
             };
             let Card { preview, edit, .. } = card;
+            // The ports the step closes, said with their plug once they are closed (doc 11 §8.4 rule 7).
+            let closes = ew_api::plugs::closes_of(&edit.command);
             let made = fold.then(|| self.step_mark());
+            let before = self.history_cursor();
             let out = self.commit(&edit.command, Kept::Card(preview, None));
+            if out == Outcome::Done {
+                self.name_step(before, step);
+            }
             if out == Outcome::Done
                 && let Some(made) = &made
             {
@@ -539,6 +548,10 @@ impl Whole {
                 if pages_copied && !self.tools.commit_notices.is_empty() {
                     let said = self.tools.commit_notices.join("; ");
                     text = format!("{text} {}", strings::format(key!("toast-copy-notices"), &[&said]));
+                }
+                let closed = (self.project_session()).map(|s| s.closed_words(&closes));
+                for words in closed.unwrap_or_default() {
+                    text = format!("{text} {}", strings::render(&words));
                 }
                 self.notify(text, true);
             }
@@ -595,10 +608,14 @@ impl Frame {
     /// What Apply of a card of a valve terminal's positions did (doc 10 §3.7), as its toast says it: what went on the
     /// positions, from the first to the last, and how many pasted lines were left out; `None` for another card.
     fn positions_toast(&self, card: &Card) -> Option<String> {
-        if card.edit.command.name != SetPositions::NAME {
-            return None;
-        }
-        let set = card.edit.command.parse::<SetPositions>().ok()??;
+        // Alone, or before the plugs of the valves it sets spare.
+        let set = match card.edit.command.parse::<FixAll>().ok().flatten() {
+            Some(all) => {
+                let set = all.fixes.into_iter().find(|f| f.cmd == SetPositions::NAME)?;
+                serde_json::from_value(set.params).ok()?
+            }
+            None => card.edit.command.parse::<SetPositions>().ok()??,
+        };
         let tag = self
             .project_session()?
             .device_tag(set.terminal.as_uuid())
