@@ -821,12 +821,6 @@ mod tests {
         Graph { workspace, edges }
     }
 
-    fn with(extra: (&'static str, &'static str, Kind)) -> Vec<String> {
-        let mut edges = clean_edges();
-        edges.push(extra);
-        check(&policy(), &graph(&edges))
-    }
-
     fn assert_violation(violations: &[String], needle: &str) {
         assert!(
             violations.iter().any(|v| v.contains(needle)),
@@ -834,126 +828,81 @@ mod tests {
         );
     }
 
-    #[test]
-    fn clean_graph_passes() {
-        assert_eq!(check(&policy(), &graph(&clean_edges())), Vec::<String>::new());
-    }
-
-    #[test]
-    fn unlisted_edge_fails() {
-        // g-model is below g-sql in the graph: depending upwards is not listed.
-        let v = with(("g-model", "g-sql", Kind::Normal));
-        assert_violation(
-            &v,
-            "edge: `g-model` -> `g-sql` (dependency) is not in its [allowed_edges] entry",
-        );
-    }
-
-    #[test]
-    fn unlisted_dev_edge_fails_unless_dev_allowed() {
-        let v = with(("g-model", "g-ui", Kind::Dev));
-        assert_violation(&v, "edge: `g-model` -> `g-ui` (dev-dependency)");
-
-        let text = format!("{POLICY}\n[allowed_dev_edges]\n\"g-model\" = [\"g-ui\"]\n");
-        let p = parse(&text);
+    /// The violations of the test policy with `edits` on its text, for the clean graph and `extra`.
+    fn broken(
+        edits: &[(&str, &str)],
+        without: Option<(&str, &str)>,
+        extra: &[(&str, &str, Kind)],
+    ) -> Vec<String> {
+        let mut text = POLICY.to_owned();
+        for (from, to) in edits {
+            assert!(text.contains(from), "the policy holds {from}");
+            text = text.replace(from, to);
+        }
         let mut edges = clean_edges();
-        edges.push(("g-model", "g-ui", Kind::Dev));
-        assert_eq!(check(&p, &graph(&edges)), Vec::<String>::new());
+        edges.retain(|(from, to, _)| Some((*from, *to)) != without);
+        edges.extend(extra);
+        check(&parse(&text), &graph(&edges))
     }
 
     #[test]
-    fn external_crates_outside_their_owner_fail() {
-        // An exact name, a `egui_*` wildcard (as a dev-dependency) and a hyphenated `egui-*` match.
-        for (from, to, kind, needle) in [
+    fn a_graph_that_follows_the_policy_passes() {
+        let dev = [(
+            "\"xtask\" = []\n",
+            "\"xtask\" = []\n[allowed_dev_edges]\n\"g-model\" = [\"g-ui\"]\n",
+        )];
+        for (case, edits, extra) in [
+            ("the clean graph", &[][..], &[][..]),
             (
-                "g-ui",
-                "rusqlite",
-                Kind::Normal,
-                "external: `g-ui` depends on `rusqlite`",
+                "a dev edge upwards that is allowed",
+                &dev,
+                &[("g-model", "g-ui", Kind::Dev)],
             ),
             (
-                "g-model",
-                "egui_extras",
-                Kind::Dev,
-                "external: `g-model` depends on `egui_extras` (dev-dependency)",
-            ),
-            (
-                "g-model",
-                "egui-winit",
-                Kind::Normal,
-                "external: `g-model` depends on `egui-winit` (dependency)",
+                "the owner of a wildcard",
+                &[],
+                &[("g-ui", "egui-winit", Kind::Normal)],
             ),
         ] {
-            assert_violation(&with((from, to, kind)), needle);
+            assert_eq!(broken(edits, None, extra), Vec::<String>::new(), "{case}");
         }
-        // The owner may use a hyphenated crate.
-        let mut edges = clean_edges();
-        edges.push(("g-ui", "egui-winit", Kind::Normal));
-        assert_eq!(check(&policy(), &graph(&edges)), Vec::<String>::new());
     }
 
+    /// Each rule on dependencies refuses its own case and names the edge or the way to it; where the policy lists the
+    /// edge, that rule alone catches it.
     #[test]
-    fn importer_depending_on_gpl_crate_fails() {
-        let text = POLICY.replace(
-            r#""g-import-x" = ["p-api"]"#,
-            r#""g-import-x" = ["p-api", "g-model"]"#,
-        );
-        let p = parse(&text);
-        let mut edges = clean_edges();
-        edges.push(("g-import-x", "g-model", Kind::Normal));
-        let v = check(&p, &graph(&edges));
-        assert_eq!(v.len(), 1, "{v:#?}");
-        assert_violation(
-            &v,
-            "importer: `g-import-x` depends on non-permissive workspace crate `g-model`",
-        );
-    }
-
-    #[test]
-    fn confined_crate_with_other_direct_dependent_fails() {
-        let text = POLICY.replace(
-            r#""app" = ["g-ui", "g-top"]"#,
-            r#""app" = ["g-ui", "g-top", "g-import-qet"]"#,
-        );
-        let p = parse(&text);
-        let mut edges = clean_edges();
-        edges.push(("app", "g-import-qet", Kind::Normal));
-        let v = check(&p, &graph(&edges));
-        assert_eq!(v.len(), 1, "{v:#?}");
-        assert_violation(&v, "confined: `app` depends on `g-import-qet`");
-    }
-
-    #[test]
-    fn confined_crate_reached_transitively_fails() {
-        // g-host -> g-top -> g-import-qet: g-host reaches the confined crate without depending on it directly.
-        // The policy allows both edges and places g-host after g-top, so only the confined rule can catch it.
-        let text = POLICY
-            .replace(r#""g-ui", "g-host","#, r#""g-ui","#)
-            .replace(r#"["g-top", "app"]"#, r#"["g-top", "g-host", "app"]"#)
-            .replace(r#""g-host" = ["g-sql"]"#, r#""g-host" = ["g-sql", "g-top"]"#)
-            .replace(
-                r#""g-top" = ["g-sql", "g-import-qet", "g-import-x", "g-host"]"#,
-                r#""g-top" = ["g-sql", "g-import-qet", "g-import-x"]"#,
-            );
-        let p = parse(&text);
-        let mut edges = clean_edges();
-        edges.retain(|e| *e != ("g-top", "g-host", Kind::Normal));
-        edges.push(("g-host", "g-top", Kind::Normal));
-        let v = check(&p, &graph(&edges));
-        assert_eq!(v.len(), 1, "{v:#?}");
-        assert_violation(
-            &v,
-            "confined: `g-host` reaches `g-import-qet` via g-host -> g-top -> g-import-qet",
-        );
-    }
-
-    #[test]
-    fn confined_crate_reached_from_permissive_layer_fails() {
-        let v = with(("p-units", "g-top", Kind::Normal));
-        assert_violation(
-            &v,
-            "confined: `p-units` reaches `g-import-qet` via p-units -> g-top -> g-import-qet",
-        );
+    fn a_dependency_against_a_rule_is_refused_by_that_rule() {
+        use Kind::{Dev, Normal};
+        #[rustfmt::skip]
+        let rows = [
+            ("upwards", &[][..], None, &[("g-model", "g-sql", Normal)][..], &["edge", "order"][..], "`g-model` -> `g-sql` (dependency)"),
+            ("a dev edge upwards", &[], None, &[("g-model", "g-ui", Dev)], &["edge"], "`g-model` -> `g-ui` (dev-dependency)"),
+            ("an external crate by name", &[], None, &[("g-ui", "rusqlite", Normal)], &["external"], "`g-ui` depends on `rusqlite`"),
+            ("an external crate by a wildcard", &[], None, &[("g-model", "egui_extras", Dev)], &["external"], "`g-model` depends on `egui_extras` (dev-dependency)"),
+            ("an external crate with a hyphen", &[], None, &[("g-model", "egui-winit", Normal)], &["external"], "`g-model` depends on `egui-winit` (dependency)"),
+            ("an importer on a GPL crate", &[(r#""g-import-x" = ["p-api"]"#, r#""g-import-x" = ["p-api", "g-model"]"#)], None,
+                &[("g-import-x", "g-model", Normal)], &["importer"], "`g-import-x` depends on non-permissive workspace crate `g-model`"),
+            ("a second user of a confined crate", &[(r#""app" = ["g-ui", "g-top"]"#, r#""app" = ["g-ui", "g-top", "g-import-qet"]"#)], None,
+                &[("app", "g-import-qet", Normal)], &["confined"], "`app` depends on `g-import-qet`"),
+            // The policy allows both edges and places g-host after g-top.
+            ("a confined crate reached through another", &[
+                    (r#""g-ui", "g-host","#, r#""g-ui","#),
+                    (r#"["g-top", "app"]"#, r#"["g-top", "g-host", "app"]"#),
+                    (r#""g-host" = ["g-sql"]"#, r#""g-host" = ["g-sql", "g-top"]"#),
+                    (r#""g-import-x", "g-host"]"#, r#""g-import-x"]"#),
+                ], Some(("g-top", "g-host")),
+                &[("g-host", "g-top", Normal)], &["confined"], "`g-host` reaches `g-import-qet` via g-host -> g-top -> g-import-qet"),
+            ("a confined crate reached from the permissive layer", &[], None, &[("p-units", "g-top", Normal)],
+                &["confined", "edge", "order"], "`p-units` reaches `g-import-qet` via p-units -> g-top -> g-import-qet"),
+            ("an entry of a crate that is gone", &[(r#""xtask" = []"#, "\"xtask\" = []\n\"g-gone\" = []")], None, &[], &["policy"], "`g-gone`"),
+            ("an owner that is gone", &[(r#"owners = ["g-sql"]"#, r#"owners = ["g-sql", "g-nowhere"]"#)], None, &[], &["policy"], "`g-nowhere`"),
+        ];
+        for (case, edits, without, extra, rules, names) in rows {
+            let v = broken(edits, without, extra);
+            let by: BTreeSet<&str> = v.iter().map(|v| v.split_once(": ").unwrap().0).collect();
+            assert_eq!(by.into_iter().collect::<Vec<_>>(), rules, "{case}: {v:#?}");
+            assert!(v.iter().any(|v| v.contains(names)), "{case}: {v:#?}");
+        }
     }
 
     /// The confined rule reads the manifests it names outside the workspace: a direct edge there,
@@ -1034,22 +983,6 @@ mod tests {
             &v,
             "order: `g-ui` has more than one place: tiers project, programs",
         );
-    }
-
-    #[test]
-    fn policy_naming_unknown_crate_fails() {
-        let text = POLICY.replace(r#""xtask" = []"#, "\"xtask\" = []\n\"g-gone\" = []");
-        let p = parse(&text);
-        let v = check(&p, &graph(&clean_edges()));
-        assert_violation(
-            &v,
-            "policy: [allowed_edges] names `g-gone`, which is not a workspace package",
-        );
-
-        let text = POLICY.replace(r#"owners = ["g-sql"]"#, r#"owners = ["g-sql", "g-nowhere"]"#);
-        let p = parse(&text);
-        let v = check(&p, &graph(&clean_edges()));
-        assert_violation(&v, "names `g-nowhere`, which is not a workspace package");
     }
 
     #[test]

@@ -778,138 +778,12 @@ SPDX-License-Identifier = "CC-BY-4.0"
             check_files(&map(), &reuse(), &clean_files()),
             Vec::<String>::new()
         );
-    }
-
-    #[test]
-    fn seeded_unmapped_path_fails() {
-        // (1) A committed third-party fixture in an unmapped directory (LR-11).
-        let mut files = clean_files();
-        files.push(file("fixtures/vendor.aml", Some("MIT"), &[NOTICE]));
-        assert_violation(
-            &check_files(&map(), &reuse(), &files),
-            "fixtures/vendor.aml: unmapped path",
-        );
-    }
-
-    #[test]
-    fn seeded_wrong_licence_fails() {
-        // (1) A GPL header in a permissive crate, and a file without any licence information.
-        let mut files = clean_files();
-        files.push(file(
-            "crates/p-format/src/lib.rs",
-            Some("GPL-3.0-or-later"),
-            &[NOTICE],
-        ));
-        files.push(file("crates/g-model/src/x.rs", None, &[NOTICE]));
-        let v = check_files(&map(), &reuse(), &files);
-        assert_violation(
-            &v,
-            "crates/p-format/src/lib.rs: licence `GPL-3.0-or-later` is not allowed by rule `crates/p-*/**`",
-        );
-        assert_violation(&v, "crates/g-model/src/x.rs: no SPDX licence expression");
-    }
-
-    #[test]
-    fn seeded_wrong_reuse_annotation_fails() {
-        // (1) REUSE.toml annotates a path with a licence its row does not allow (aggregate precedence keeps both).
-        let text = format!(
-            "{REUSE}\n[[annotations]]\npath = \"README.md\"\nprecedence = \"aggregate\"\nSPDX-FileCopyrightText = \"{NOTICE}\"\nSPDX-License-Identifier = \"MIT\"\n"
-        );
-        let reuse: ReuseToml = toml::from_str(&text).unwrap();
-        assert_violation(
-            &check_files(&map(), &reuse, &clean_files()),
-            "README.md: licence `MIT` is not allowed by rule `*.md`",
-        );
-    }
-
-    #[test]
-    fn seeded_missing_or_personal_copyright_fails() {
-        // (2) NFR-LIC-10: no collective notice; a personal notice outside the third-party list.
-        let mut files = clean_files();
-        files.push(file(
-            "crates/g-model/src/a.rs",
-            Some("GPL-3.0-or-later"),
-            &["2026 Some Person"],
-        ));
-        files.push(file(
-            "crates/g-model/src/b.rs",
-            Some("GPL-3.0-or-later"),
-            &["2026 Some Employer", NOTICE],
-        ));
-        let v = check_files(&map(), &reuse(), &files);
-        assert_violation(
-            &v,
-            "crates/g-model/src/a.rs: missing the collective copyright notice",
-        );
-        assert_violation(
-            &v,
-            "crates/g-model/src/b.rs: copyright notice `2026 Some Employer` is not the collective notice",
-        );
         // Third-party files may keep other notices above the collective one.
-        let ok = vec![file("THIRD.md", Some("CC-BY-4.0"), &["Upstream Org", NOTICE])];
-        assert_eq!(check_files(&map(), &reuse(), &ok), Vec::<String>::new());
-    }
-
-    #[test]
-    fn seeded_gpl2_outside_qet_port_fails() {
-        // (3) LR-04, in the files and in the map itself.
-        let mut files = clean_files();
-        files.push(file(
-            "crates/g-qet/src/lib.rs",
-            Some("GPL-2.0-or-later"),
-            &[NOTICE],
-        ));
-        assert_violation(
-            &check_files(&map(), &reuse(), &files),
-            "crates/g-qet/src/lib.rs: GPL-2.0 appears outside `crates/g-qet/src/qet_port/**`",
-        );
-        let text = MAP.replace(
-            "glob = \"crates/g-model/**\"\nallowed = [\"GPL-3.0-or-later\"]",
-            "glob = \"crates/g-model/**\"\nallowed = [\"GPL-2.0-or-later\"]",
-        );
-        assert_violation(
-            &check_policy(&LicenceMap::parse(&text).unwrap()),
-            "policy: rule `crates/g-model/**` allows `GPL-2.0-or-later`; GPL-2.0 is allowed only under",
-        );
-    }
-
-    #[test]
-    fn seeded_crate_licence_mismatch_fails() {
-        // (4) LR-02 for crates.
-        let crates = vec![
-            CrateInfo {
-                name: "p-units".into(),
-                manifest: "crates/p-units/Cargo.toml".into(),
-                license: Some("MIT OR Apache-2.0".into()),
-            },
-            CrateInfo {
-                name: "p-format".into(),
-                manifest: "crates/p-format/Cargo.toml".into(),
-                license: Some("GPL-3.0-or-later".into()),
-            },
-            CrateInfo {
-                name: "g-model".into(),
-                manifest: "crates/g-model/Cargo.toml".into(),
-                license: None,
-            },
-        ];
-        let v = check_crates(&map(), &crates);
-        assert_eq!(v.len(), 2, "{v:#?}");
-        assert_violation(
-            &v,
-            "crate `p-format`: Cargo.toml `license` is `GPL-3.0-or-later`, but rule `crates/p-*/**` requires `MIT OR Apache-2.0`",
-        );
-        assert_violation(&v, "crate `g-model`: Cargo.toml `license` is missing");
-    }
-
-    #[test]
-    fn ambiguous_rules_are_reported() {
-        let text = format!("{MAP}\n[[path]]\nglob = \"docs/**\"\nallowed = [\"CC0-1.0\"]\n");
-        let map = LicenceMap::parse(&text).unwrap();
-        assert_violation(
-            &check_files(&map, &reuse(), &clean_files()),
-            "docs/design/x.md: ambiguous licence map",
-        );
+        let third = [file("THIRD.md", Some("CC-BY-4.0"), &["Upstream Org", NOTICE])];
+        assert_eq!(check_files(&map(), &reuse(), &third), Vec::<String>::new());
+        let or_gpl = pkg("or-gpl", Some("MIT OR GPL-2.0-or-later"), false);
+        let one_of_two = graph(&[("p-schema", "or-gpl")], vec![or_gpl]);
+        assert_eq!(boundary(&one_of_two), Vec::<String>::new());
     }
 
     fn pkg(name: &str, license: Option<&str>, license_file: bool) -> Package {
@@ -972,50 +846,61 @@ SPDX-License-Identifier = "CC-BY-4.0"
         )
     }
 
+    /// Each fault is refused, and nothing is reported beside the file or the crate it is in.
     #[test]
-    fn clean_boundary_passes() {
-        assert_eq!(boundary(&graph(&[], vec![])), Vec::<String>::new());
-    }
-
-    #[test]
-    fn seeded_gpl_dependency_of_permissive_crate_fails() {
-        // (5) NFR-MAINT-02: a GPL crate reached through a workspace crate (as a dev-dependency edge would be).
-        let v = boundary(&graph(&[("p-format", "g-model")], vec![]));
-        assert_violation(
-            &v,
-            "permissive crate `p-format` reaches `g-model 1.0.0`, whose licence `GPL-3.0-or-later` is not satisfiable",
+    fn a_fault_is_refused_at_its_file_or_crate() {
+        let files = |path: &str, licence: Option<&str>, notices: &[&str]| {
+            let mut files = clean_files();
+            files.push(file(path, licence, notices));
+            check_files(&map(), &reuse(), &files)
+        };
+        let annotated = format!(
+            "{REUSE}\n[[annotations]]\npath = \"README.md\"\nprecedence = \"aggregate\"\nSPDX-FileCopyrightText = \"{NOTICE}\"\nSPDX-License-Identifier = \"MIT\"\n"
         );
-        assert_violation(&v, "reaches `gpl-crate 1.0.0`");
-        assert_violation(&v, "(via p-format -> g-model -> gpl-crate)");
-    }
-
-    #[test]
-    fn seeded_licence_expressions_are_evaluated() {
-        // (5) AND needs every operand; LGPL or a bare exception mismatch fails; OR needs one.
-        let pkgs = vec![
-            pkg("and-gpl", Some("MIT AND GPL-2.0-or-later"), false),
-            pkg("or-gpl", Some("MIT OR GPL-2.0-or-later"), false),
-            pkg("lgpl", Some("LGPL-2.1-or-later"), false),
-            pkg("no-licence", None, false),
-            pkg("file-only", None, true),
+        let annotated: ReuseToml = toml::from_str(&annotated).unwrap();
+        let twice = format!("{MAP}\n[[path]]\nglob = \"docs/**\"\nallowed = [\"CC0-1.0\"]\n");
+        let twice = LicenceMap::parse(&twice).unwrap();
+        let gpl2 = "glob = \"crates/g-model/**\"\nallowed = [\"GPL-2.0-or-later\"]";
+        let gpl2 = MAP.replace(&gpl2.replace("2.0", "3.0"), gpl2);
+        let krate = |name: &str, license: Option<&str>| {
+            let info = CrateInfo {
+                name: name.into(),
+                manifest: format!("crates/{name}/Cargo.toml"),
+                license: license.map(str::to_owned),
+            };
+            check_crates(&map(), &[info])
+        };
+        let depends = |on: &str, license: Option<&str>, license_file: bool| {
+            boundary(&graph(&[("p-schema", on)], vec![pkg(on, license, license_file)]))
+        };
+        let (gpl, gpl_2) = (Some("GPL-3.0-or-later"), Some("GPL-2.0-or-later"));
+        #[rustfmt::skip]
+        let rows = [
+            ("a path without a rule", files("fixtures/vendor.aml", Some("MIT"), &[NOTICE]), "fixtures/vendor.aml", "unmapped path"),
+            ("a GPL file in a permissive crate", files("crates/p-format/src/lib.rs", gpl, &[NOTICE]), "crates/p-format/src/lib.rs", "`GPL-3.0-or-later` is not allowed by rule `crates/p-*/**`"),
+            ("no licence", files("crates/g-model/src/x.rs", None, &[NOTICE]), "crates/g-model/src/x.rs", "no SPDX licence"),
+            ("an annotation the rule does not allow", check_files(&map(), &annotated, &clean_files()), "README.md", "`MIT` is not allowed by rule `*.md`"),
+            ("no collective notice", files("crates/g-model/src/a.rs", gpl, &["2026 Some Person"]), "crates/g-model/src/a.rs", "missing the collective"),
+            ("a notice beside the collective one", files("crates/g-model/src/b.rs", gpl, &["2026 Some Employer", NOTICE]), "crates/g-model/src/b.rs", "`2026 Some Employer`"),
+            ("GPL-2.0 outside its folder", files("crates/g-qet/src/lib.rs", gpl_2, &[NOTICE]), "crates/g-qet/src/lib.rs", "GPL-2.0 appears outside"),
+            ("GPL-2.0 in the map", check_policy(&LicenceMap::parse(&gpl2).unwrap()), "rule `crates/g-model/**`", "GPL-2.0 is allowed only under"),
+            ("two rules for a path", check_files(&twice, &reuse(), &clean_files()), "docs/design/x.md", "ambiguous"),
+            ("a crate of another licence", krate("p-format", gpl), "crate `p-format`", "requires `MIT OR Apache-2.0`"),
+            ("a crate without a licence", krate("g-model", None), "crate `g-model`", "is missing"),
+            ("a GPL crate through a crate of ours", boundary(&graph(&[("p-format", "g-model")], vec![])), "crate `p-format`", "`gpl-crate 1.0.0`, whose licence `GPL-3.0-only` is not"),
+            ("both of two licences", depends("and-gpl", Some("MIT AND GPL-2.0-or-later"), false), "`and-gpl 1.0.0`", "is not satisfiable"),
+            ("LGPL", depends("lgpl", Some("LGPL-2.1-or-later"), false), "`lgpl 1.0.0`", "is not satisfiable"),
+            ("a dependency without a licence", depends("none", None, false), "`none 1.0.0`", "declares no `license`"),
+            ("a dependency with a licence file only", depends("only", None, true), "`only 1.0.0`", "only a `license-file`"),
         ];
-        let v = boundary(&graph(
-            &[
-                ("p-schema", "and-gpl"),
-                ("p-schema", "or-gpl"),
-                ("p-schema", "lgpl"),
-                ("p-schema", "no-licence"),
-                ("p-schema", "file-only"),
-            ],
-            pkgs,
-        ));
-        assert_violation(&v, "reaches `and-gpl 1.0.0`");
-        assert_violation(&v, "reaches `lgpl 1.0.0`");
-        assert_violation(&v, "reaches `no-licence 1.0.0`, which declares no `license`");
-        assert_violation(
-            &v,
-            "reaches `file-only 1.0.0`, which declares only a `license-file`",
-        );
-        assert!(!v.iter().any(|m| m.contains("or-gpl")), "{v:#?}");
+        for (case, violations, at, words) in rows {
+            assert_violation(&violations, words);
+            assert!(
+                violations.iter().all(|v| v.contains(at)),
+                "{case}: {violations:#?}"
+            );
+        }
+        let v = boundary(&graph(&[("p-format", "g-model")], vec![]));
+        assert_violation(&v, "(via p-format -> g-model -> gpl-crate)");
     }
 }
