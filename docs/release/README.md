@@ -46,6 +46,16 @@ These are the owner's. Check each before the first tag:
 4. The default workflow token is read-only.
 5. No status check is required: there is no CI until 1.0.
 
+**On file.** The owner settled these for 0.1.0, and they stand for every later release until he changes one:
+
+| Item | On file |
+|---|---|
+| The settings above | Set by the owner and read back through the API on 2026-11-04 |
+| The audits performed by an AI and the recorded exemptions | They cover the releases as they covered the builds before them |
+| LG-1, the employer copyright statement (RC-10) | No employer is involved, so no employer's staff contributed (2026-11-05) |
+| Who cuts the candidates, signs the checklist as release manager and dispatches the promote | The orchestrator, or an agent it dispatches; the gate review and the go stay the owner's (2026-11-05) |
+| Private vulnerability reporting, so that the channel of `SECURITY.md` works | Switched on by the owner and read back on 2026-11-04 |
+
 ## 3. Before the tag
 
 1. The version: `[workspace.package].version` of `Cargo.toml` is `X.Y.Z`, on the release branch `release/<X.Y>`.
@@ -99,7 +109,8 @@ Download the files and check them as a user would (§9).
 Fill [the checklist](checklist.md) for the candidate: each item with its evidence and its signature, and copy the
 filled checklist into the release's dossier. A failed item is a blocker (§8). Each release has its dossier,
 `dossier/<X.Y.Z>/` (the latest, [`dossier/0.5.0/`](dossier/0.5.0/README.md)): the checklist of each candidate as
-`checklist-rc.<n>.md`, the translation report, the manual tests and the go.
+`checklist-rc.<n>.md`, the translation report, the manual tests and the go. The dossiers of 0.1.0 to 0.4.0 are in git
+at commit `4275d47874`.
 
 ## 7. The promote
 

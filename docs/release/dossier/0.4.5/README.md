@@ -18,7 +18,7 @@ the owner's test and his go.
 
 ## 1. The owner's items
 
-The items on file for 0.1.0 stand ([its dossier](../0.1.0/README.md) §1). No new item is asked for 0.4.5. The
+The items on file for 0.1.0 stand ([the procedure](../../README.md) §2). No new item is asked for 0.4.5. The
 owner's own test of 0.4.0, the first step of the milestone's plan, was not made; his test of the first candidate
 stood for it, and the release's gate is his go (§4).
 

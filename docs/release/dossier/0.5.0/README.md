@@ -17,7 +17,7 @@ program asked for. Hydraulics and simulation are not in it. Its gate is the owne
 
 ## 1. The owner's items
 
-The items on file for 0.1.0 stand ([its dossier](../0.1.0/README.md) §1).
+The items on file for 0.1.0 stand ([the procedure](../../README.md) §2).
 
 ## 2. The candidates
 
