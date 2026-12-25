@@ -97,6 +97,23 @@ fn qet_conversion_details_survive_a_portable_round_trip() {
     assert_eq!(reopened.import_details, draft.import_details);
 }
 
+/// A drawing an earlier version exported says of each path whether it is closed: the reader takes it, so the drawing can
+/// be saved, a path that says it is open as a polyline and one that says it is closed as a polygon.
+#[test]
+fn a_path_that_says_whether_it_is_closed_is_read() {
+    use ew_schema::Primitive;
+    let draft = SymbolDraft::new("example.path", "Path").unwrap();
+    let mut json = serde_json::to_value(&draft).unwrap();
+    let path = |closed: bool| json!({"polyline": {"points": [[0, 0], [4_000_000, 0], [0, 4_000_000]], "closed": closed}});
+    json["symbol"]["graphics"] = json!([path(false), path(true)]);
+    let read = SymbolDraft::parse(&serde_json::to_vec(&json).unwrap()).unwrap();
+    assert!(
+        matches!(read.symbol.graphics.as_slice(), [Primitive::Polyline(open), Primitive::Polygon(shut)]
+            if open.extra.is_empty() && shut.closed && shut.points == open.points)
+    );
+    assert!(read.validate().iter().all(|i| i.code != "symbol-unknown-member"));
+}
+
 /// A draft an older build saved holds the finding as a sentence: it opens, shows as it was saved in either language,
 /// and is saved as it was.
 #[test]
