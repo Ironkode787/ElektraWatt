@@ -125,30 +125,14 @@ fn golden_lineage_namespace_is_derived_from_its_anchor() {
 
 #[test]
 fn golden_library_documents_are_canonical() {
-    let kinds: Vec<Option<Kind>> = GOLDEN_LIB
+    let seen: std::collections::BTreeSet<Kind> = GOLDEN_LIB
         .iter()
-        .map(|t| assert_lib_canonical(&fill(t)).kind())
+        .filter_map(|t| assert_lib_canonical(&fill(t)).kind())
         .collect();
-    assert_eq!(
-        kinds,
-        [
-            Some(Kind::Fndef),
-            Some(Kind::Symbol),
-            Some(Kind::Form),
-            Some(Kind::Part),
-            Some(Kind::Macro),
-            Some(Kind::Manufacturer),
-            Some(Kind::PlcProfile),
-            Some(Kind::Part),
-            Some(Kind::Part),
-            Some(Kind::Part),
-            Some(Kind::Part),
-            Some(Kind::Part),
-            Some(Kind::Part),
-            Some(Kind::Part),
-            Some(Kind::Part)
-        ]
-    );
+    let library = Kind::ALL
+        .into_iter()
+        .filter(|k| k.is_library() && k.status() == ew_schema::KindStatus::Implemented);
+    assert_eq!(seen, library.collect(), "every library kind has a document");
 }
 
 #[test]

@@ -4,14 +4,14 @@
 //! The generic unknown-member test (doc 05 §3.1: every JSON object of the format keeps members it does not
 //! know, written last in byte order): `"zz_unknown":1` is injected into every object of every example line
 //! and document, one object at a time. A result that parses must write back byte for byte; one that does
-//! not may only refuse at the injected object, and only objects that are not extensible may refuse.
+//! not may only refuse at the injected object, and only the objects named in `REFUSES` may refuse.
 
 use crate::common;
 
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
 use common::fill;
-use common::lines::{DOC05_LINES, DOC05_PART, GOLDEN, GOLDEN_LIB};
+use common::lines::{DOC05_LINES, DOC05_PART, GOLDEN, GOLDEN_LIB, MEMBERS, MEMBERS_LIB};
 use ew_schema::{LibDocument, Record};
 
 /// One JSON object found in a text.
@@ -22,8 +22,6 @@ struct Obj {
     empty: bool,
     /// Its JSON Pointer, relative to the text.
     pointer: String,
-    /// The member name it is the value of (`None` for the root and for array elements).
-    parent_key: Option<String>,
 }
 
 /// Scans `text` (one JSON value) and returns every object in it, in document order.
@@ -59,7 +57,7 @@ fn objects(text: &str) -> Vec<Obj> {
             serde_json::from_slice(&self.text[start..self.pos]).unwrap()
         }
 
-        fn value(&mut self, pointer: &str, parent_key: Option<&str>) {
+        fn value(&mut self, pointer: &str) {
             self.skip_ws();
             match self.text[self.pos] {
                 b'{' => {
@@ -69,7 +67,6 @@ fn objects(text: &str) -> Vec<Obj> {
                         close: 0,
                         empty: true,
                         pointer: pointer.to_owned(),
-                        parent_key: parent_key.map(str::to_owned),
                     });
                     loop {
                         self.skip_ws();
@@ -88,7 +85,7 @@ fn objects(text: &str) -> Vec<Obj> {
                         assert_eq!(self.text[self.pos], b':');
                         self.pos += 1;
                         let child = format!("{pointer}/{}", key.replace('~', "~0").replace('/', "~1"));
-                        self.value(&child, Some(&key));
+                        self.value(&child);
                     }
                 }
                 b'[' => {
@@ -103,7 +100,7 @@ fn objects(text: &str) -> Vec<Obj> {
                         if self.text[self.pos] == b',' {
                             self.pos += 1;
                         }
-                        self.value(&format!("{pointer}/{index}"), None);
+                        self.value(&format!("{pointer}/{index}"));
                         index += 1;
                     }
                 }
@@ -125,7 +122,7 @@ fn objects(text: &str) -> Vec<Obj> {
         pos: 0,
         out: Vec::new(),
     };
-    scanner.value("", None);
+    scanner.value("");
     assert_eq!(scanner.pos, text.len(), "trailing text after the value");
     scanner.out
 }
@@ -140,98 +137,44 @@ fn inject(line: &str, object: &Obj) -> String {
     format!("{}{member}{}", &line[..object.close], &line[object.close..])
 }
 
-#[derive(Default)]
-struct Tally {
-    survived: usize,
-    rejected: usize,
-    /// Member names (of the parent) of objects that took the member, with counts.
-    survivors_by_key: BTreeMap<String, usize>,
-    /// Member names of objects that refused it.
-    rejecters_by_key: BTreeMap<String, usize>,
+/// The place of `object` in a text of kind `kind`: its pointer without the numbers of a list, an ID as `*`.
+fn place(kind: &str, object: &Obj) -> String {
+    let named = object.pointer.split('/').filter(|p| p.parse::<u32>().is_err());
+    let named = named.map(|p| if p.parse::<ew_ids::Uuid>().is_ok() { "*" } else { p });
+    format!("{kind}{}", named.collect::<Vec<_>>().join("/"))
 }
 
-fn run(texts: &[(String, bool)], tally: &mut Tally) {
-    for (text, library) in texts {
-        let found = objects(text);
-        assert!(!found.is_empty());
-        for object in &found {
-            let modified = inject(text, object);
-            let result: Result<String, ew_schema::SchemaError> = if *library {
-                LibDocument::from_json(&modified).map(|d| serde_json::to_string(&d).unwrap())
-            } else {
-                Record::from_json(&modified).map(|r| serde_json::to_string(&r).unwrap())
-            };
-            let key = object
-                .parent_key
-                .clone()
-                .unwrap_or_else(|| "<root or element>".into());
-            match result {
-                Ok(written) => {
-                    assert_eq!(
-                        written, modified,
-                        "an unknown member in the object at \"{}\" was lost or moved",
-                        object.pointer
-                    );
-                    tally.survived += 1;
-                    *tally.survivors_by_key.entry(key).or_default() += 1;
-                }
-                Err(err) => {
-                    let path = err.path().unwrap_or_else(|| {
-                        panic!(
-                            "error without a path for the object at \"{}\": {err}\n{modified}",
-                            object.pointer
-                        )
-                    });
-                    let injected = format!("{}/zz_unknown", object.pointer);
-                    // An object inside the payload of a known variant (`{"one_page": {"en-GB": …}}`, or a
-                    // non-extensible enum value such as `pen` below `rect`) that cannot take the member makes
-                    // the variant malformed; the error is reported at the enum value that wraps the payload.
-                    let payload_of_variant = matches!(
-                        &err,
-                        ew_schema::SchemaError::MalformedVariant(m)
-                            if object.pointer.starts_with(&format!("{}/{}", m.path, m.variant))
-                    );
-                    assert!(
-                        path == object.pointer || path == injected || payload_of_variant,
-                        "the error for the object at \"{}\" points at \"{path}\": {err}\n{modified}",
-                        object.pointer
-                    );
-                    tally.rejected += 1;
-                    *tally.rejecters_by_key.entry(key).or_default() += 1;
-                }
-            }
-        }
-    }
-}
+/// The objects that take no unknown member: the wrapper of a choice (`{"cp": ...}`), the texts of a language map, a map
+/// keyed by names or IDs, and the values that are written whole (a grid, a pose, a pen). Every other object of the
+/// format keeps one; a type that must refuse it is named here.
+const REFUSES: &str = "\
+    bond/a bond/b carrier/params channel/address channel/binding channel/comment committed_route/way \
+    connection/a connection/b connection/kind connection/kind/fluid/length connection/number \
+    device/assembly/configs/label device/cable/length device/function_text device/plc_module/slot \
+    device/plc_module/start/output device/strip/groups/label enclosure/pose exchange_record/fields \
+    fndef/internal/kind fndef/meta/confidence form/cells/label form/cells/overflow \
+    form/data/grid/header_fill form/data/grid/line/pen form/grid/columns/width form/grid/header_band \
+    form/grid/rows/height function/bus_port/address function/bus_port/address/value function/kind \
+    import_lineage/anchor import_run/record_hashes junction/style logical_net/master macro/description \
+    macro/name medium/name medium_def/at mounting_surface/frame page/description_override page/grid \
+    page/scale page/title page_item/kind page_item/kind/graphic/shape part/description \
+    part/mech/holes/hole part/meta/status part/sections/bus/ports/signals part/sections/cable_cores/csa \
+    part/variants/description part/variants/name placement/carrier placement/pose potential_def/at \
+    project/master/description project/settings/text_styles report_block/empty \
+    report_block/empty/one_page report_block/source report_block/title revision/description \
+    revision/page_notes/description revision/release/page_digests section/title \
+    structure_node/description surface_feature/hole \
+    surface_feature/purpose symbol/anchor symbol/graphics symbol/graphics/rect/stroke/colour \
+    symbol/graphics/rect/stroke/pen symbol/grid symbol/name symbol/text_slots/kind waiver/reason";
 
-/// The counts observed when the test was written: 259 objects in the examples, 184 of them extensible. The
-/// PLC lines added five refusing enum wrappers and payloads (`address`, `output`, `slot`, `binding`,
-/// `comment`); the assembly line two multi-language `label`s, which are no extensible objects; the revision
-/// line two multi-language `description`s; the page-item lines seven enum wrappers (the
-/// five `kind` variants and two graphic `shape`s); the part, manufacturer and macro data three multi-language
-/// texts (the macro's `name` and `description`, a part fixture's `description`). The survivor floor was
-/// raised to the 298 objects counted then, so the new part, manufacturer, macro and macro-instance objects
-/// stay extensible. The waiver line adds one multi-language `reason`; its record and target objects keep
-/// unknown members. The bus lines
-///  add three enum wrappers (a logical net's `master` endpoint, a port's `address` value and its
-/// `profibus` form); their ports and nets keep unknown members. The layout lines add four
-/// `Pose3` values (an enclosure's `pose`, a surface's `frame`, two placements' `pose`), which are atomic leaves
-/// of `ew-units` like a `Pt2` (doc 05 §3.2, the `atomic` row of §11), and four enum wrappers (two carriers'
-/// `params`, two placements' `carrier`); their records, rail and duct parameters keep unknown members. The import run
-/// line adds one map keyed by record IDs (`record_hashes`), which takes no other key; its run, source,
-/// entry, location, target and hash objects keep unknown members. The medium lines add a multi-language `name` and
-/// an enum wrapper (a definition's `at`); the medium, its tubes and the definition keep unknown members. The
-/// exchange record line adds one map of texts keyed by field names (`fields`), which takes no other value; the
-/// record, the foreign ID, the ownership and the stamp keep unknown members. The surface feature line adds an enum
-/// wrapper (its `hole`) and a multi-language `purpose`; the feature keeps unknown members. The committed route line
-/// adds an enum wrapper (a way step's `duct`); the route, its ends and the stretch keep unknown members.
-const MIN_SURVIVORS: usize = 300;
-const MAX_REJECTED: usize = 113;
+/// The objects that take an unknown member and lose it: a hole's round and rectangular forms have no place for one. An
+/// entry goes when the form has.
+const LOSES: &str = "surface_feature/hole/rect surface_feature/hole/round";
 
 fn examples() -> Vec<(String, bool)> {
     let mut all: Vec<(String, bool)> = DOC05_LINES.iter().map(|l| (fill(l), false)).collect();
-    all.extend(GOLDEN.iter().map(|l| (fill(l), false)));
-    all.extend(GOLDEN_LIB.iter().map(|l| (fill(l), true)));
+    all.extend(GOLDEN.iter().chain(MEMBERS).map(|l| (fill(l), false)));
+    all.extend(GOLDEN_LIB.iter().chain(MEMBERS_LIB).map(|l| (fill(l), true)));
     all.push((fill(DOC05_PART), true));
     all
 }
@@ -259,35 +202,54 @@ fn the_scanner_finds_every_object_with_its_pointer() {
 
 #[test]
 fn an_unknown_member_survives_in_every_extensible_object() {
-    let mut tally = Tally::default();
-    run(&examples(), &mut tally);
-    println!(
-        "objects that keep the unknown member: {}, objects that refuse it: {}",
-        tally.survived, tally.rejected
-    );
-    println!("refusing parents: {:?}", tally.rejecters_by_key);
-
-    // A regression that turns survivals into rejections lowers the first count.
-    assert!(
-        tally.survived >= MIN_SURVIVORS,
-        "only {} objects keep an unknown member (expected at least {MIN_SURVIVORS})",
-        tally.survived
-    );
-    assert!(
-        tally.rejected <= MAX_REJECTED,
-        "{} objects refuse it",
-        tally.rejected
-    );
-
-    // The objects whose members used to be dropped are among the survivors, all of them.
-    for key in ["assigned", "bevel", "pass_through", "shrink_to_fit", "deprecated"] {
-        assert!(
-            tally.survivors_by_key.get(key).copied().unwrap_or(0) > 0,
-            "no `{key}` object kept the unknown member"
-        );
-        assert!(
-            !tally.rejecters_by_key.contains_key(key),
-            "a `{key}` object refused the unknown member"
-        );
+    let (mut refuses, mut loses) = (BTreeSet::new(), BTreeSet::new());
+    for (text, library) in examples() {
+        let kind = &text[7..7 + text[7..].find('"').unwrap()];
+        for object in objects(&text) {
+            let modified = inject(&text, &object);
+            let result: Result<String, ew_schema::SchemaError> = if library {
+                LibDocument::from_json(&modified).map(|d| serde_json::to_string(&d).unwrap())
+            } else {
+                Record::from_json(&modified).map(|r| serde_json::to_string(&r).unwrap())
+            };
+            let at = &object.pointer;
+            match result {
+                Ok(written) if written == modified => {}
+                Ok(written) => {
+                    assert_eq!(
+                        written, text,
+                        "more than the member at \"{at}\" was lost, or it moved"
+                    );
+                    loses.insert(place(kind, &object));
+                }
+                Err(err) => {
+                    let path = err.path().unwrap_or_else(|| {
+                        panic!("error without a path for the object at \"{at}\": {err}\n{modified}")
+                    });
+                    // An object inside the payload of a known variant (`{"one_page": {"en-GB": …}}`, or a
+                    // non-extensible enum value such as `pen` below `rect`) that cannot take the member makes
+                    // the variant malformed; the error is reported at the enum value that wraps the payload.
+                    let payload_of_variant = matches!(
+                        &err,
+                        ew_schema::SchemaError::MalformedVariant(m)
+                            if at.starts_with(&format!("{}/{}", m.path, m.variant))
+                    );
+                    assert!(
+                        path == *at || path == format!("{at}/zz_unknown") || payload_of_variant,
+                        "the error for the object at \"{at}\" points at \"{path}\": {err}\n{modified}"
+                    );
+                    refuses.insert(place(kind, &object));
+                }
+            }
+        }
     }
+    let named = |places: &'static str| places.split_whitespace().map(str::to_owned).collect();
+    assert_eq!(loses, named(LOSES), "the objects that lose an unknown member");
+    let listed: BTreeSet<String> = named(REFUSES);
+    let news: Vec<_> = refuses.difference(&listed).collect();
+    let gone: Vec<_> = listed.difference(&refuses).collect();
+    assert!(
+        news.is_empty() && gone.is_empty(),
+        "refuse it, not listed: {news:?}; listed, keep it: {gone:?}"
+    );
 }

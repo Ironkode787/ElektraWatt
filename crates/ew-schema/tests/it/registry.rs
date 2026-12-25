@@ -53,6 +53,21 @@ fn file_rules_follow_doc05() {
     assert_eq!(KindRegistry::file_rule(Kind::Section), FileRule::StructureFile);
     assert_eq!(KindRegistry::file_rule(Kind::Device), FileRule::Shard);
     assert_eq!(KindRegistry::file_rule(Kind::Connection), FileRule::PageOrShard);
+    for kind in [Kind::LogicalNet, Kind::PhysicalNet] {
+        assert_eq!(KindRegistry::file_rule(kind), FileRule::ProjectFile, "{kind}");
+    }
+    assert_eq!(KindRegistry::file_rule(Kind::MacroInstance), FileRule::PageFile);
+    for kind in [
+        Kind::LayoutSpace,
+        Kind::Enclosure,
+        Kind::MountingSurface,
+        Kind::Carrier,
+        Kind::Placement,
+        Kind::CommittedRoute,
+        Kind::SurfaceFeature,
+    ] {
+        assert_eq!(KindRegistry::file_rule(kind), FileRule::LayoutFile, "{kind}");
+    }
     assert_eq!(
         KindRegistry::file_rule(Kind::Part),
         FileRule::LibraryDocument("parts")

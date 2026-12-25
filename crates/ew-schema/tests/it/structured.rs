@@ -219,6 +219,20 @@ fn malformed_variants_are_reported_at_the_enum_value() {
             "/kind/bridge/kind",
             "plug_in",
         ),
+        (
+            fill(
+                r#"{"$k":"carrier","id":"@CAR_D1","surface":"@SURF_PLATE","kind":"duct","path":[[0,0],[1,0]],"params":{"duct":{"width":40000000}}}"#,
+            ),
+            "/params",
+            "duct",
+        ),
+        (
+            fill(
+                r#"{"$k":"function","id":"@FN_S51","device":"@DEV_S51","def":"@FNDEF_MCB","bus_port":{"interface":"DP","bus":"profibus_dp","role":"slave","address":{"value":{"profibus":300}}}}"#,
+            ),
+            "/bus_port/address/value",
+            "profibus",
+        ),
     ];
     for (line, path, variant) in &cases {
         expect_malformed(line, path, variant);
@@ -405,7 +419,11 @@ fn every_sorted_list_refuses_disorder_and_a_key_twice_at_its_place() {
     let device_tech = |l: &str| record_err(&device_tech(l));
     let nebu = golden_lib(r#""id":"@PART_NEBU""#);
     let part_tech = |l: &str| {
-        lib_err(&sub(&nebu, r#"[{"key":"length","value":{"value":"2","unit":"m"}}]"#, l))
+        lib_err(&sub(
+            &nebu,
+            r#"[{"key":"length","value":{"value":"2","unit":"m"}}]"#,
+            l,
+        ))
     };
     let cp_pattern = |l: &str| {
         lib_err(&sub(
@@ -414,8 +432,7 @@ fn every_sorted_list_refuses_disorder_and_a_key_twice_at_its_place() {
             &format!(r#""cp_pattern":{l},"unit":"m","function_template""#),
         ))
     };
-    let free_props =
-        |l: &str| lib_err(&sub(&nebu, r#"[{"key":"connector","value":"7/8 inch"}]"#, l));
+    let free_props = |l: &str| lib_err(&sub(&nebu, r#"[{"key":"connector","value":"7/8 inch"}]"#, l));
     let symbol_cps = |l: &str| {
         lib_err(&sub(
             &golden_lib(r#""$k":"symbol""#),
@@ -432,15 +449,28 @@ fn every_sorted_list_refuses_disorder_and_a_key_twice_at_its_place() {
     };
     let pin_map = |l: &str| record_err(&rep(l, &format!("[{TS_1},{TS_2}]")));
     let text_slots = |l: &str| record_err(&rep(&format!("[{PIN_1},{PIN_2}]"), l));
-    let manual = |member: &'static str| move |l: &str| record_err(&report_block(&format!(r#"{{"{member}":{l}}}"#)));
+    let manual =
+        |member: &'static str| move |l: &str| record_err(&report_block(&format!(r#"{{"{member}":{l}}}"#)));
     let (include, exclude) = (manual("include"), manual("exclude"));
     let g1 = fill("@DEV_G1");
     let g1 = format!("\"{g1}\"");
 
     type Reader<'a> = &'a dyn Fn(&str) -> SchemaError;
     let rows: [(&str, Reader<'_>, &str, &str, &str); 14] = [
-        ("/aliases", &node, r#""JE2416","J-E-2416""#, r#""JE2416","JE2416""#, r#""JE2416""#),
-        ("/languages/translations", &translations, r#""nl-NL","de-DE""#, r#""nl-NL","nl-NL""#, r#""nl-NL""#),
+        (
+            "/aliases",
+            &node,
+            r#""JE2416","J-E-2416""#,
+            r#""JE2416","JE2416""#,
+            r#""JE2416""#,
+        ),
+        (
+            "/languages/translations",
+            &translations,
+            r#""nl-NL","de-DE""#,
+            r#""nl-NL","nl-NL""#,
+            r#""nl-NL""#,
+        ),
         ("/keywords", &keywords, r#""b","a""#, r#""a","a""#, r#""a""#),
         (
             "/cp_overrides",
@@ -491,18 +521,50 @@ fn every_sorted_list_refuses_disorder_and_a_key_twice_at_its_place() {
             r#"{"idx":0,"designation":"1"},{"idx":0,"designation":"2"}"#,
             "0",
         ),
-        ("/pin_map", &pin_map, &format!("{PIN_2},{PIN_1}"), &format!("{PIN_1},{PIN_1}"), "0"),
-        ("/text_slots", &text_slots, &format!("{TS_2},{TS_1}"), &format!("{TS_1},{TS_1}"), "0"),
-        ("/manual/include", &include, r#""@DEV_G1","@DEV_X1031""#, &format!("{g1},{g1}"), &g1),
-        ("/manual/exclude", &exclude, r#""@DEV_G1","@DEV_X1031""#, &format!("{g1},{g1}"), &g1),
+        (
+            "/pin_map",
+            &pin_map,
+            &format!("{PIN_2},{PIN_1}"),
+            &format!("{PIN_1},{PIN_1}"),
+            "0",
+        ),
+        (
+            "/text_slots",
+            &text_slots,
+            &format!("{TS_2},{TS_1}"),
+            &format!("{TS_1},{TS_1}"),
+            "0",
+        ),
+        (
+            "/manual/include",
+            &include,
+            r#""@DEV_G1","@DEV_X1031""#,
+            &format!("{g1},{g1}"),
+            &g1,
+        ),
+        (
+            "/manual/exclude",
+            &exclude,
+            r#""@DEV_G1","@DEV_X1031""#,
+            &format!("{g1},{g1}"),
+            &g1,
+        ),
     ];
     for (member, read, out_of_order, twice, key) in rows {
         let path = format!("{member}/1");
         let refused = read(&format!("[{out_of_order}]"));
-        assert_eq!(refused, SchemaError::UnsortedList { path: path.clone() }, "{member} out of order");
+        assert_eq!(
+            refused,
+            SchemaError::UnsortedList { path: path.clone() },
+            "{member} out of order"
+        );
         let refused = read(&format!("[{twice}]"));
         let key = key.to_owned();
-        assert_eq!(refused, SchemaError::DuplicateKey { path, key }, "{member} with a key twice");
+        assert_eq!(
+            refused,
+            SchemaError::DuplicateKey { path, key },
+            "{member} with a key twice"
+        );
     }
 }
 
