@@ -137,6 +137,8 @@ refusal-input-shown = this field is shown, not edited
 refusal-tech-value = { $p0 } does not read as a technical value ({ $p1 }): type a number with its unit, such as 16 A, or a word, such as C
 refusal-tech-value-device = the device is not in the project
 refusal-input-no-part-copy = the project has no part copy “{ $p0 }”
+# A part number typed where only parts of one kind go, such as an enclosure's in a wire's Wire part.
+refusal-input-part-other-kind = { $p0 } is a part of another kind: choose one from the list
 error-no-part = The project has no part with the part number { $p0 }: choose one of the project's parts from the list
 # A word typed in the window that is not one of an enumerated field's, the field's words listed as the window
 # shows them.

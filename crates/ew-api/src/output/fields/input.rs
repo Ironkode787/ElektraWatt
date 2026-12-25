@@ -456,7 +456,15 @@ pub(crate) fn parse_input(
                 return plain(Value::Null);
             }
             let wanted = part_link_kind(member);
-            resolve_part(cx, text, wanted.as_ref().map(std::slice::from_ref)).map(|copy| ParsedInput {
+            let found = resolve_part(cx, text, wanted.as_ref().map(std::slice::from_ref));
+            // The project has the part, of another kind than this row takes: the refusal says that.
+            let found = match found {
+                Err(InputError::UnknownPart(t)) if wanted.is_some() && resolve_part(cx, &t, None).is_ok() => {
+                    Err(invalid(text!("refusal-input-part-other-kind", t)))
+                }
+                found => found,
+            };
+            found.map(|copy| ParsedInput {
                 value: serde_json::json!({ "copy": copy }),
                 notes: Vec::new(),
             })

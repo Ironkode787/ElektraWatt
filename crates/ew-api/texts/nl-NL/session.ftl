@@ -135,6 +135,7 @@ refusal-input-shown = dit veld wordt getoond, niet bewerkt
 refusal-tech-value = { $p0 } is geen technische waarde ({ $p1 }): typ een getal met zijn eenheid, zoals 16 A, of een woord, zoals C
 refusal-tech-value-device = het apparaat staat niet in het project
 refusal-input-no-part-copy = het project heeft geen artikelkopie “{ $p0 }”
+refusal-input-part-other-kind = { $p0 } is een artikel van een andere soort: kies er een uit de lijst
 error-no-part = Het project heeft geen artikel met het artikelnummer { $p0 }: kies een van de artikelen van het project uit de lijst
 error-not-one-of = “{ $p0 }” is geen van de keuzes: { $p1 }.
 refusal-input-not-a-value = “{ $p0 }” is geen van de waarden voor dit veld: { $p1 }

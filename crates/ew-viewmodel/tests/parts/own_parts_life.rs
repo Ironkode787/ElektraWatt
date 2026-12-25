@@ -1369,10 +1369,12 @@ fn a_wires_part_chooser_offers_only_wire_parts() {
         "props.set",
         &json!({"row": "connection/derived.wire_part", "value": "EW-GEN-ENC-1"}),
     );
-    assert_ne!(
-        bad,
-        Outcome::Done,
-        "enclosure must not be accepted as a wire part"
+    let Outcome::Failed { message } = bad else {
+        panic!("an enclosure is no wire part: {bad:?}");
+    };
+    assert_eq!(
+        message,
+        "EW-GEN-ENC-1 is a part of another kind: choose one from the list"
     );
     let good = s.dispatch(
         "props.set",
