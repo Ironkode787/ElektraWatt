@@ -559,6 +559,35 @@ fn a_numbered_pe_terminal_of_a_report_has_an_earth_wire_and_a_pen_terminal_is_sa
     assert!(pen[0].contains("“-X1:PEN”"), "{pen:?}");
 }
 
+/// The tag a device of a report prints: the place before the product goes to Properties, a tag of several levels stays
+/// whole with the letters of its last level that has any.
+#[test]
+fn a_device_list_keeps_the_levels_of_a_tag() {
+    let header = "Betriebsmittel;Artikelnummer;Benennung";
+    let text = format!(
+        "{header}\n-K1;P-1;Pump\n-A1-K1;P-2;Card\n=A1+S1-K2;P-3;Fan\n+S1-A2-K3;;\n-K5-2;;\nK4;;\n"
+    );
+    let batch = report("devices.csv", &text, "devices-de");
+    let s = ew_api::import::session_from_batch(&batch, SessionOptions::default()).unwrap();
+    let q = s.query();
+    let tags: std::collections::BTreeSet<(String, String)> = (q.devices().iter())
+        .map(|(id, d)| (ew_derive::short_tag(&q, id), d.tag.letter.to_string()))
+        .collect();
+    let wanted = [
+        ("-A1-K1", "K"),
+        ("-K1", "K"),
+        ("-K2", "K"),
+        ("-K3", "K"),
+        ("-K4", "K"),
+        ("-K5-2", "K"),
+    ];
+    assert_eq!(tags, wanted.map(|(t, l)| (t.to_owned(), l.to_owned())).into());
+    // A strip below another device is still a strip of a connection list, under its whole tag.
+    let batch = report("wires.csv", "Source;Target\n-A1-X1:1;-X2:1\n", "connections-en");
+    let s = ew_api::import::session_from_batch(&batch, SessionOptions::default()).unwrap();
+    s.resolve_reference("tag:-A1-X1").expect("the strip");
+}
+
 /// The fluid rows of doc 14 §5.2 with the starter's function definitions, on made-up parts: a cylinder's type gives
 /// its sizes; a 5/2 valve's coil template makes it a valve part with its coil and solenoid 14, two make it bistable;
 /// a 4/2 valve, which no row maps, is generic pins (EW-IMP-202).

@@ -213,8 +213,6 @@ impl Ids {
     }
 }
 
-/// The product designation of a designation such as `-X1031`, `=P01+J-E-2416-X1031` or `X1031`: after the last `-`,
-/// else the text itself; the part before is the structure prefix.
 /// The member `member` of a map as the target's own table names it (a map holds only members of the table, so the
 /// name of the table's entry is the member's; a name it does not hold, which a map read from a file refuses before this
 /// is asked, is told apart by being empty).
@@ -227,11 +225,13 @@ fn report_member(target: &ReportTarget, member: &str) -> ew_interop_api::ReportM
     ew_interop_api::ReportMember::of(name)
 }
 
+/// The structure prefix and the product designation of a designation: one that begins with `=` or `+` has its place
+/// before the last `-` (`=P01+J-E-2416-X1031`), any other is all product (`-X1031`, `X1031`, `-A1-K1` of two levels).
 fn split_dt(text: &str) -> (&str, &str) {
     let t = text.trim();
     match t.rfind('-') {
-        Some(i) if i + 1 < t.len() => (&t[..i], &t[i + 1..]),
-        _ => (t.trim_start_matches('-'), t.trim_start_matches('-')),
+        Some(i) if t.starts_with(['=', '+']) && i + 1 < t.len() => (&t[..i], &t[i + 1..]),
+        _ => ("", t.trim_start_matches('-')),
     }
 }
 
@@ -239,9 +239,14 @@ fn ident(text: &str) -> Option<Ident> {
     Ident::from_input(text.trim()).ok()
 }
 
-/// The frozen tag of a product designation: its letters as the letter code, the designation as printed.
+/// The frozen tag of a product designation: the letters of its last level that has any as the letter code (`A1-K1`:
+/// `K`), the designation as printed.
 fn tag_of(product: &str) -> Option<TagSpec> {
-    let letters: String = product.chars().take_while(|c| c.is_alphabetic()).collect();
+    let letters: String = product
+        .rsplit('-')
+        .map(|level| level.chars().take_while(|c| c.is_alphabetic()).collect())
+        .find(|l: &String| !l.is_empty())
+        .unwrap_or_default();
     let letter = ident(if letters.is_empty() { "X" } else { &letters })?;
     Some(TagSpec {
         letter,
@@ -478,7 +483,8 @@ pub fn read_report(
                         for member in ["from", "to"] {
                             // Only a terminal strip ("X…") names terminals; a device pin is no terminal.
                             if let Some((s, d)) = find(row, &table.headers, map, member).rsplit_once(':')
-                                && split_dt(s).1.starts_with(['X', 'x'])
+                                && (split_dt(s).1.rsplit('-').next())
+                                    .is_some_and(|l| l.starts_with(['X', 'x']))
                             {
                                 rows.push((
                                     n + 2,

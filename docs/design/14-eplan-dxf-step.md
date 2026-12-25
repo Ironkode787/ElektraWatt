@@ -467,6 +467,10 @@ target_b = "Ziel 2"
 - Header row and CSV dialect (delimiter, decimal mark, encoding) are auto-detected on the first 20 rows; the user
   confirms or edits the mapping, which is saved in the company basic project for the next file. Column names are
   localised in EPLAN, so presets per UI language ship as data.
+- **What a name says.** A designation that begins with `=` or `+` has its place before the last `-`, kept under
+  `eplan.structure`; any other is the tag, whole (`-A1-K1`), with the letters of its last level that has any. A terminal called `PE`,
+  alone or with a number (`PE1`, `PE.2`, `PE-3`), is a PE terminal; one called `PEN` is an ordinary one, and EW-IMP-008
+  names it. No report claims a rail bond ([08](08-connections-terminals-cables.md) §6.4).
 - Full DTs (`=P01+J-E-2416-102F2:13`, `+J-E-2416-X1031:1`) are parsed by `ew-rds`; devices are created unplaced, with functions whose
   CPs are created on demand by designation; connections join CPs without graphics. Consecutive same-designation
   terminals with rising levels fold into one multi-level terminal (EW-IMP-207, [08](08-connections-terminals-cables.md)
