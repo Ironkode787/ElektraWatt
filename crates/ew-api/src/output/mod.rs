@@ -764,6 +764,10 @@ pub fn page_findings_summary(findings: &[PageFindingAt]) -> Option<String> {
                 ("text with conflicting links", "texts with conflicting links")
             }
             PageFinding::Image(_) => ("image not drawn", "images not drawn"),
+            PageFinding::DrawnWhole => (
+                "page with parts a DXF cannot clip or make transparent, drawn whole and opaque",
+                "pages with parts a DXF cannot clip or make transparent, drawn whole and opaque",
+            ),
         };
         match kinds.iter_mut().find(|(k, _)| *k == kind) {
             Some((_, n)) => *n += 1,
@@ -886,7 +890,8 @@ pub struct DxfExport {
     pub files: Vec<ew_export::DxfFile>,
     /// The picture files the pages name, to be written beside them.
     pub pictures: Vec<ew_export::DxfPicture>,
-    /// The findings of the page scenes, and the images that cannot be drawn.
+    /// The findings of the page scenes, the images that cannot be drawn, and the pages with parts drawn whole
+    /// ([`PageFinding::DrawnWhole`]).
     pub findings: Vec<PageFindingAt>,
     /// The drawing pages and the section divider pages among them.
     pub kinds: PageKinds,
@@ -971,6 +976,12 @@ pub fn export_dxf_with(
             undecodable_rasters(&mut list.items, &mut decodes, &mut issues);
         }
         findings.extend(image_findings(&entry.folio, issues));
+        if lists.iter().any(|(_, l)| ew_export::draws_whole(&l.items)) {
+            findings.push(PageFindingAt {
+                folio: entry.folio.clone(),
+                finding: PageFinding::DrawnWhole,
+            });
+        }
         let attributes = attributes
             .into_iter()
             .map(|(e, lines)| {

@@ -15,10 +15,10 @@
 //! | the texts right after an `Instance` with its entity | the symbol's own texts, in its block (the first insert's; an insert whose own texts differ keeps them as `TEXT`s) |
 //! | [`DxfSheet::attributes`] | the `ATTRIB`s of the insert with that entity, named as given (`_2`, `_3` for a name again), on the texts layer; an `ATTDEF` per name in the block, where its first insert has it |
 //! | `Path` | one `LWPOLYLINE` per subpath (closed with `70 = 1`); quadratic and cubic Béziers flattened to within [`FLATNESS_NM`]; the stroke width as the nearest standard lineweight; a dash pattern as an `LTYPE` |
-//! | a filled `Path` | one solid `HATCH` whose loops are its subpaths, a subpath that runs against the largest a hole (a hatch each where they all run the same way: `fill_hatches`); a colour other than black as a true colour (420); a fill of the paper's colour (`Brush::Paper`, the ground of a layout page's text) none: a DXF has no paper, its drawing stands on the CAD program's background |
+//! | a filled `Path` | one solid `HATCH` whose loops are its subpaths, a subpath that runs against the largest a hole (a hatch each where they all run the same way: `fill_hatches`); a colour other than black as a true colour (420); a fill of the paper's colour (`Brush::Paper`, the ground of a layout page's text) none: a DXF has no paper, its drawing stands on the CAD program's background; a colour that is partly transparent opaque ([`draws_whole`]), a wholly transparent one not written |
 //! | `Glyphs` | a `TEXT` at the start of its glyphs on the baseline, its face's cap height ([`DxfFace::cap`]: 0.714 em for the Noto faces), angle and width factor (`text`); one `STYLE` per face, naming its font file and its family (doc 09 §4.8) |
 //! | a `Link::Source` | a hyperlink (`PE_URL`) on its texts to the file of the page that draws the target |
-//! | `Group` | its transform applied to its items; a clip is not written |
+//! | `Group` | its transform applied to its items; a clip is not written ([`draws_whole`]) |
 //! | `Image` | a PNG or JPEG as an `IMAGE` of a file written beside the pages (`picture`); one without bytes is not written, counted |
 //!
 //! # Determinism
@@ -552,6 +552,52 @@ pub fn is_line(item: &Item) -> bool {
     }
 }
 
+/// Whether a brush marks the page: a wholly transparent one does not.
+fn marks(brush: &Brush) -> bool {
+    brush.color().a > 0
+}
+
+/// Whether a DXF draws some of `items` otherwise than the page, because it has no clip and no opacity: art past the
+/// clip of its group (by more than [`FLATNESS_NM`]) whole, a half-transparent colour opaque.
+pub fn draws_whole(items: &[Item]) -> bool {
+    let faded = |b: &Brush| marks(b) && b.color().a < u8::MAX;
+    items.iter().any(|i| match &i.kind {
+        ItemKind::Path(p) => p.fill.iter().chain(p.stroke.iter().map(|s| &s.brush)).any(faded),
+        ItemKind::Glyphs(run) => faded(&run.brush),
+        ItemKind::Group(g) => {
+            g.clip
+                .is_some_and(|c| reaches_past(&g.items, Transform::IDENTITY, c))
+                || draws_whole(&g.items)
+        }
+        ItemKind::Image(_) | ItemKind::Instance(_) => false,
+    })
+}
+
+/// Whether some of `items`, drawn under `t`, lies outside `clip` by more than [`FLATNESS_NM`].
+fn reaches_past(items: &[Item], t: Transform, clip: Rect) -> bool {
+    let (lo, hi) = (clip.min(), clip.max());
+    let past = |p: Pt2| {
+        let by = (lo.x.0 - p.x.0)
+            .max(p.x.0 - hi.x.0)
+            .max(lo.y.0 - p.y.0)
+            .max(p.y.0 - hi.y.0);
+        by as f64 > FLATNESS_NM
+    };
+    items.iter().any(|i| match &i.kind {
+        ItemKind::Path(p) => {
+            let drawn = p.fill.iter().chain(p.stroke.iter().map(|s| &s.brush)).any(marks);
+            drawn
+                && subpaths(&p.path.els, t)
+                    .iter()
+                    .any(|(pts, _)| pts.iter().any(|q| past(*q)))
+        }
+        ItemKind::Glyphs(run) => run.bound_points().any(|q| past(t.apply(q))),
+        ItemKind::Image(img) => past(t.apply(img.rect.min())) || past(t.apply(img.rect.max())),
+        ItemKind::Group(g) => reaches_past(&g.items, g.transform.map_or(t, |gt| gt.then(t)), clip),
+        ItemKind::Instance(_) => false,
+    })
+}
+
 /// `tag`, or `tag_2`, `tag_3` … when an insert has it already.
 fn unique(tag: &str, taken: &mut BTreeSet<String>) -> String {
     let mut name = tag.to_owned();
@@ -767,17 +813,19 @@ impl Writer<'_> {
             let link = item.link.or(link);
             match &item.kind {
                 ItemKind::Path(p) => {
-                    if p.stroke.is_none() && p.fill.is_none_or(|f| f == Brush::Paper) {
+                    let fill = p.fill.as_ref().filter(|f| **f != Brush::Paper && marks(f));
+                    let stroke = p.stroke.as_ref().filter(|s| marks(&s.brush));
+                    if stroke.is_none() && fill.is_none() {
                         continue;
                     }
                     let lay = self.layer(dl, "path");
                     let subpaths = subpaths(&p.path.els, t);
-                    if let Some(fill) = p.fill.as_ref().filter(|f| **f != Brush::Paper) {
+                    if let Some(fill) = fill {
                         for loops in fill_hatches(&subpaths) {
                             out.push(self.hatch(&loops, fill, &lay, block));
                         }
                     }
-                    if let Some(stroke) = &p.stroke {
+                    if let Some(stroke) = stroke {
                         for (pts, closed) in &subpaths {
                             let mut body = String::new();
                             if let Some(d) = stroke.drawn_dash() {

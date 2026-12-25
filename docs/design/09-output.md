@@ -500,8 +500,9 @@ runs it the other way). No font in the file: a text is a `TEXT` in a
 named face, never its outlines. No `MTEXT` and no attribute of more lines. No title block as a block with attributes,
 no named views (a link opens the page and the text names the cell), no external references between the page files,
 no paper-space layout of the sheet, no plot styles. A raster picture is never inside the file, and the rule that
-aligned a text is not written. The window's export writes the default layer names and `.dxf` links: `--layer` and
-`--dwg-links` are the command line's.
+aligned a text is not written. No clip and no opacity: art past its picture's box is drawn whole and a colour that is
+partly transparent opaque, and one finding a page says so; what is wholly transparent is left out. The window's export
+writes the default layer names and `.dxf` links: `--layer` and `--dwg-links` are the command line's.
 
 **In the window**: Export DXF… stands on the Output tab and in the Output menu beside Export PDF… and
 Print…. It asks for a folder and writes the set there as a job (`file.export_dxf {dir}`), as `ew export dxf` does: the
