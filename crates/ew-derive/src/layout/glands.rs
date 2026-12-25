@@ -110,11 +110,11 @@ pub struct GlandStart {
 
 /// Where a row of glands (`row`, each one's centre from the first's and its nut: [`gland_row`]) starts on the surface
 /// `s` when no place is given for it (doc 12 §3.9): to the right of the glands placed there already (`placed`, as
-/// [`gland_snap`] reads them), else in a row beyond them, else beside any of them, else in from the datum corner; each
-/// so that no nut stands closer to the sheet's edge than the edge margin and `web`. A sheet without that room takes it
+/// [`gland_snap`] reads them), else in a row beyond them, else beside any of them, else in from the corner nearest the
+/// plate (the left one of the bottom and the top, the lower one of a side), whatever corner the workshop measures from;
+/// each so that no nut stands closer to the sheet's edge than the edge margin and `web`. A sheet without that room takes it
 /// over the margin (`over_margin`), and one without any room gives `None`: never on a gland placed already.
 pub fn gland_start(
-    q: &Q,
     s: &MountingSurface,
     placed: &[((i128, i128), Nm)],
     row: &[(i128, i128)],
@@ -124,11 +124,16 @@ pub fn gland_start(
     let half = (nut + 1) / 2;
     let keep = i128::from(s.edge_margin.unwrap_or(Nm::ZERO).0) + i128::from(web.0) + half;
     let inset = ((keep + START_STEP - 1) / START_STEP * START_STEP).max(START);
-    let first = super::from_datum(q, s, (inset, inset));
     let (w, h) = super::sheet_size(s)?;
     let (w, h) = (i128::from(w.0), i128::from(h.0));
+    // Where the plate stands as each face is seen (doc 12 §2.8).
+    let first = match s.kind {
+        ew_schema::SurfaceKind::Top => (inset, h - inset),
+        ew_schema::SurfaceKind::Right => (w - inset, inset),
+        _ => (inset, inset),
+    };
     let len = row.last().map_or(0, |(at, _)| *at);
-    // From a datum at the right the row would run off the sheet: it ends where it would have started.
+    // From the right edge the row would run off the sheet: it ends where it would have started.
     let first = (first.0.min(w - keep - len).max(keep.min(first.0)), first.1);
     let pitch = |other: Nm, nut: i128| (i128::from(other.0) + nut + 1) / 2 + i128::from(web.0);
     // The places beside, beyond and before the glands placed, the last gland's and the farthest row's first.

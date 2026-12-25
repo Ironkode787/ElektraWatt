@@ -726,7 +726,7 @@ no function and no schematic symbol.
   page, the outline of each gland's nut, in that row, floats
   under the pointer, as a device dragged from Unplaced floats its footprint. One drop is one undo step
   (`layout.glands_place {surface, at, cables}`). Without a drop the row starts beside or beyond the glands on the face,
-  else at 40 mm or as far in as the edge margin asks (`gland_start`).
+  else in the corner nearest the plate, 40 mm in or as far as the edge margin asks (`gland_start`).
 - **Per-reason gland diagnostics.** Whenever `layout.glands_place` or `tool.place_glands` is disabled or refused, the
   reason names the exact cause and remedy rather than a generic "no glands" message:
   - *Wrong surface kind* (plate or door): `"A gland goes through a wall of the cabinet: place it on the bottom, the top or a side."`

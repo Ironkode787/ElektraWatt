@@ -195,6 +195,46 @@ fn a_cable_between_two_cabinets_has_a_gland_in_each() {
     assert!(gland_findings(&s, "no_cable").is_empty());
 }
 
+/// Placed without a place, the first gland stands in the face's corner nearest the plate, at the left as a person sees
+/// the page of the bottom, whichever corner the workshop measures its holes from.
+#[test]
+fn the_first_gland_stands_in_the_corner_nearest_the_plate() {
+    let mut s = common::sample();
+    let cable = s.resolve_reference("tag:-103W1").expect("-103W1");
+    let bottom = field_cabinet(&mut s);
+    let enclosure = s.query().table::<MountingSurface>().get(bottom).expect("the bottom").enclosure;
+    for kind in ["top", "left", "right"] {
+        run(
+            &mut s,
+            "layout.surface.add",
+            json!({"enclosure": enclosure.as_uuid().to_string(), "kind": kind}),
+        )
+        .expect("a face");
+    }
+    for datum in ["bottom_left", "bottom_right", "top_left", "top_right"] {
+        run(
+            &mut s,
+            "project.settings.set",
+            json!({"member": "workshop.datum", "value": datum}),
+        )
+        .expect("the workshop's corner");
+        let q = s.query();
+        for (id, face) in q.table::<MountingSurface>().iter().filter(|(_, f)| f.enclosure == enclosure) {
+            // Whether the plate stands at the face's right edge, and whether at its top edge.
+            let at_plate = match face.kind {
+                SurfaceKind::Bottom | SurfaceKind::Left => (false, false),
+                SurfaceKind::Right => (true, false),
+                SurfaceKind::Top => (false, true),
+                _ => continue,
+            };
+            let start = s.gland_start(id.as_uuid(), &[cable]).expect("room");
+            let (w, h) = ew_derive::layout::sheet_size(face).expect("its sheet");
+            let (u, v) = (start.at.0 * 2 > w.0.into(), start.at.1 * 2 > h.0.into());
+            assert_eq!((u, v), at_plate, "{:?} from {datum}: {:?}", face.kind, start.at);
+        }
+    }
+}
+
 /// A gland not known because its cable's part gives no outer diameter is refused with that lack as data (doc 07
 /// §5.7): the cable's part and the field, which the window's Edit part… opens.
 #[test]

@@ -1680,7 +1680,7 @@ impl Session {
             .min_web
             .unwrap_or(crate::checks::rules::holes::DEFAULT_WEB);
         let placed = snap.map(|s| s.placed).unwrap_or_default();
-        ew_derive::layout::gland_start(&q, s, &placed, &row, web)
+        ew_derive::layout::gland_start(s, &placed, &row, web)
     }
 
     /// What a single gland of `cable` snaps to on `surface` ([`GlandSnap`]): the glands placed there already, each with
