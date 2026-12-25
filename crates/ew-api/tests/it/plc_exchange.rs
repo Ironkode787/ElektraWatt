@@ -946,10 +946,13 @@ fn an_instrument_list_is_read_by_dutch_column_names_and_the_more_exact_one() {
             r.station,
         ]
     };
-    assert_eq!(
-        row("Tag;Omschrijving;Type\nCV-V-40;Klep 40;DO\n"),
-        ["Klep 40", "DO", "", "", ""]
-    );
+    // The value under Signal is no signal type, so the one under Type is read.
+    for list in [
+        "Tag;Omschrijving;Type\nCV-V-40;Klep 40;DO\n",
+        "Tag;Beschrijving;Type;Signal\nCV-V-40;Klep 40;DO;24 V\n",
+    ] {
+        assert_eq!(row(list), ["Klep 40", "DO", "", "", ""]);
+    }
     for list in [
         "Tag;Type;Signaaltype;Omschrijving;Bereik;Locatie;Veldlocatie;Voorkeursstation\n\
          CV-L-01;EX-100;AI;Niveau;4..20 mA;Kast;Hal 1;-104A1\n",
