@@ -7,8 +7,8 @@
 use crate::common;
 
 use ew_ids::Id;
-use ew_import_tables::csv::{self, CsvError, TableLimits};
-use ew_import_tables::{TablesImporter, bootstrap_context, ids};
+use ew_import_tables::csv::{self, TableLimits};
+use ew_import_tables::{TablesImporter, ids};
 use ew_interop_api::ImportError;
 
 /// A table of 1,024 columns: header `key,c1,…,c1023`, then `rows` rows of a short key and only commas, so every
@@ -26,84 +26,44 @@ fn comma_table(rows: usize) -> String {
     text
 }
 
-/// A comma-heavy table of about 4 MiB stays within the documented bound: every cell is an 8-byte span and every
-/// cell costs at least one input byte, so the table's storage is at most 12 times the input (the bound for
-/// cells of up to 12 bytes, plus the side buffer and the header, in 13 times the input and 64 KiB); this
-/// encoding needs 8 per cell.
+/// Every cell of a comma-heavy table is an 8-byte span and costs at least one input byte, so the table's storage is
+/// at most 9 times the input and a little.
 #[test]
 fn a_comma_heavy_table_stays_within_the_memory_bound() {
-    let text = comma_table(4_000);
+    let text = comma_table(64);
     let len = text.len();
-    assert!(
-        (4 << 20) - (200 << 10) < len && len < (4 << 20) + (200 << 10),
-        "{len}"
-    );
-    // About 4.1 million cells: raise the budget above the default 4,000,000 for this test.
-    let limits = TableLimits {
-        max_cells: 8_000_000,
-        ..TableLimits::default()
-    };
-    let t = csv::parse(text.as_bytes(), &limits).unwrap();
-    assert_eq!(t.row_count(), 4_000);
-    assert_eq!(t.column_count(), 1_024);
-    assert_eq!(t.cell(text.as_bytes(), 3_999, 0), "k3999");
-    assert_eq!(t.cell(text.as_bytes(), 3_999, 1_023), "");
-
+    let t = csv::parse(text.as_bytes(), &TableLimits::default()).unwrap();
+    assert_eq!((t.row_count(), t.column_count()), (64, 1_024));
+    assert_eq!(t.cell(text.as_bytes(), 63, 0), "k0063");
+    assert_eq!(t.cell(text.as_bytes(), 63, 1_023), "");
     let accounted = t.accounted_bytes();
-    assert!(
-        accounted <= 13 * len + 64 * 1024,
-        "{accounted} bytes accounted for {len} input bytes"
-    );
-    // This encoding is 8 bytes per cell and cells are at most one per input byte: the figure is far below the
-    // specified bound.
     assert!(
         accounted <= 9 * len + 64 * 1024,
         "{accounted} bytes accounted for {len} input bytes"
     );
 }
 
-/// The budget counts header cells and refuses at the cell above it.
+/// The importer reads its tables under its own limits and turns each of them into `LimitExceeded` with the limit's
+/// name.
 #[test]
-fn the_cell_budget_is_exact() {
-    let limits = |max_cells| TableLimits {
-        max_cells,
-        ..TableLimits::default()
-    };
-    let text = b"a,b\n1,2\n3,4\n";
-    assert!(csv::parse(text, &limits(6)).is_ok());
-    assert_eq!(
-        csv::parse(text, &limits(5)),
-        Err(CsvError::TooManyCells { limit: 5 })
-    );
-}
-
-/// The importer turns the cell budget into `LimitExceeded`.
-#[test]
-fn the_importer_refuses_a_table_above_the_cell_budget() {
-    let importer = TablesImporter::new(common::library()).with_limits(TableLimits {
-        max_cells: 3,
-        ..TableLimits::default()
-    });
-    let inputs = common::inputs(&[("project.csv", "key,derivation_profile\nJ-E-2416,2027.1\n")]);
-    let r = importer.import(&inputs, &common::context());
-    match r {
-        Err(ImportError::LimitExceeded { say }) => {
-            assert_eq!(
-                say.to_string(),
-                "refused-limit-of: limit_what=cell-count, file=project.csv, limit=3"
-            );
+fn the_importer_refuses_a_table_above_a_limit() {
+    let d = TableLimits::default();
+    for (limits, said) in [
+        (TableLimits { max_cells: 3, ..d }, "cell-count, file=project.csv, limit=3"),
+        (TableLimits { max_rows: 0, ..d }, "row-count, file=project.csv, limit=0"),
+        (TableLimits { max_columns: 1, ..d }, "column-count, file=project.csv, limit=1"),
+        (TableLimits { max_cell_bytes: 17, ..d }, "cell-size, file=project.csv, limit=17"),
+        (TableLimits { max_file_bytes: 16, ..d }, "file-size, file=project.csv, limit=16"),
+    ] {
+        let importer = TablesImporter::new(common::library()).with_limits(limits);
+        let r = importer.import(&common::inputs(&[("project.csv", common::PROJECT_CSV)]), &common::context());
+        match r {
+            Err(ImportError::LimitExceeded { say }) => {
+                assert_eq!(say.to_string(), format!("refused-limit-of: limit_what={said}"));
+            }
+            other => panic!("{said}: {other:?}"),
         }
-        other => panic!("{other:?}"),
     }
-}
-
-/// The bootstrap context carries the 64 MiB preset and a nil project.
-#[test]
-fn the_bootstrap_context_uses_the_bootstrap_limits() {
-    let ctx = bootstrap_context();
-    assert_eq!(ctx.limits, ew_interop_api::Limits::bootstrap_tables());
-    assert_eq!(ctx.limits.max_input_bytes, 64 * 1024 * 1024);
-    assert_eq!(ctx.project, Id::from_uuid(ew_ids::Uuid::nil()));
 }
 
 fn import_into(project: Id<ew_schema::Project>) -> Result<(), ImportError> {

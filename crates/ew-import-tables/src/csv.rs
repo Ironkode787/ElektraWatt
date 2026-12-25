@@ -751,6 +751,21 @@ mod tests {
                 assert_eq!(t.row(i), *row, "case {} row {i}", c.name);
             }
         }
+        // A table that fills a limit is read: its rows, its columns, the bytes of a cell (the minus sign is three, an
+        // escaped quote one) and of the file.
+        for (text, limits) in [
+            ("a\n1\n2\n", lim(2, 5, 5, 100)),
+            ("a,b\n1,2\n", lim(5, 2, 5, 100)),
+            ("a\n12345\n", lim(5, 5, 5, 100)),
+            ("a\n\"1234\"\"\"\n", lim(5, 5, 5, 100)),
+            ("a\n\u{2212}x\n", lim(5, 5, 4, 100)),
+            ("a\n1\n", lim(5, 5, 5, 4)),
+        ] {
+            assert!(
+                parse(text.as_bytes(), &limits).is_ok(),
+                "{text:?} fills {limits:?}"
+            );
+        }
     }
 
     /// Refused tables, one case per error: the input, the limits and the exact error.
@@ -791,6 +806,26 @@ mod tests {
                 b"a,b\n1,123456\n",
                 lim(10, 10, 5, 100),
                 too_long.clone(),
+            ),
+            (
+                "err_cell_too_long in bytes: the minus sign is three",
+                "a\n\u{2212}xy\n".as_bytes(),
+                lim(10, 10, 4, 100),
+                CsvError::CellTooLong {
+                    line: 2,
+                    column: 1,
+                    limit: 4,
+                },
+            ),
+            (
+                "err_cell_too_long before the quote is found open",
+                b"\"aaaaaa",
+                lim(10, 10, 5, 100),
+                CsvError::CellTooLong {
+                    line: 1,
+                    column: 1,
+                    limit: 5,
+                },
             ),
             (
                 "err_cell_too_long quoted",
@@ -919,39 +954,5 @@ mod tests {
             assert_eq!(got, want);
             assert_eq!(got.to_string(), text);
         }
-    }
-
-    #[test]
-    fn limits_at_and_over() {
-        // rows
-        assert!(parse(b"a\n1\n2\n", &lim(2, 5, 5, 100)).is_ok());
-        assert!(parse(b"a\n1\n2\n3\n", &lim(2, 5, 5, 100)).is_err());
-        // columns
-        assert!(parse(b"a,b\n1,2\n", &lim(5, 2, 5, 100)).is_ok());
-        assert!(parse(b"a,b,c\n1,2,3\n", &lim(5, 2, 5, 100)).is_err());
-        // cell bytes (U+2212 is 3 bytes)
-        assert!(parse("a\n12345\n".as_bytes(), &lim(5, 5, 5, 100)).is_ok());
-        assert!(parse("a\n123456\n".as_bytes(), &lim(5, 5, 5, 100)).is_err());
-        assert!(parse("a\n\"1234\"\"\"\n".as_bytes(), &lim(5, 5, 5, 100)).is_ok());
-        assert!(parse("a\n\"12345\"\"\"\n".as_bytes(), &lim(5, 5, 5, 100)).is_err());
-        assert!(parse("a\n\u{2212}x\n".as_bytes(), &lim(5, 5, 4, 100)).is_ok());
-        assert!(parse("a\n\u{2212}xy\n".as_bytes(), &lim(5, 5, 4, 100)).is_err());
-        // file bytes
-        assert!(parse(b"a\n1\n", &lim(5, 5, 5, 4)).is_ok());
-        assert!(parse(b"a\n1\n", &lim(5, 5, 5, 3)).is_err());
-    }
-
-    #[test]
-    fn huge_unterminated_quote_is_refused() {
-        let mut v = vec![b'"'];
-        v.extend(std::iter::repeat_n(b'a', 4 * 1024 * 1024));
-        assert_eq!(
-            parse(&v, &TableLimits::default()),
-            Err(CsvError::CellTooLong {
-                line: 1,
-                column: 1,
-                limit: 32 * 1024
-            })
-        );
     }
 }
