@@ -358,6 +358,20 @@ pub struct BridgeRow {
 }
 
 impl Session {
+    /// The connection point a bridge ends on at the terminal of function `function` (doc 08 §6.5), as the terminal's own
+    /// part names its clamps ([`ew_derive::FunctionCps`]): its bridge shaft, else its first clamp of side 1 on its lowest
+    /// level; `None` for a terminal with neither.
+    pub fn bridge_end(&self, function: Uuid) -> Option<u16> {
+        let q = self.query();
+        let cps = q.get::<ew_derive::FunctionCps>(Id::from_uuid(function));
+        let shaft = cps
+            .iter()
+            .filter(|c| c.clamp == Some(ew_schema::ClampKey::Shaft(1)));
+        let side_1 = cps.iter().filter(|c| c.side == Some(ew_schema::Side::Side1));
+        let side_1 = side_1.min_by_key(|c| (c.level.unwrap_or(1), c.idx));
+        shaft.map(|c| c.idx).min().or(side_1.map(|c| c.idx))
+    }
+
     /// Every bridge group of the project, in `BR<n>` order (`bridge_groups`).
     pub fn bridges(&self) -> Vec<BridgeRow> {
         let q = self.query();

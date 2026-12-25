@@ -692,6 +692,54 @@ fn partless_terminals_bridge_at_their_side1_cp() {
     );
 }
 
+/// A bridge ends on the clamp the terminal's own part names, whatever order the part lists its pins in: its side-1
+/// clamp, or its bridge shaft, by the connection point of the terminal that is drawn as it (doc 08 §6.5).
+#[test]
+fn a_bridge_ends_on_the_clamp_the_part_names() {
+    for (n, cps, template, end) in [
+        // Clamp b listed before clamp a: the side-1 clamp is the terminal's second connection point.
+        (1, ["0,b,,1,side2,b", "1,a,,1,side1,a"], "0;1", (1, "a")),
+        // The template turns them back: the side-1 clamp is its first.
+        (2, ["0,b,,1,side2,b", "1,a,,1,side1,a"], "1;0", (0, "a")),
+        // A bridge shaft that is the part's pin 5 is the terminal's second connection point.
+        (3, ["2,a,,1,side1,a", "5,s1,,1,,s1"], "2;5", (1, "s1")),
+    ] {
+        let tmp = Tmp::new(&format!("bridge-own-order-{n}"));
+        let mut s = actual_size(&tmp, "101");
+        let rows: String = cps.iter().map(|c| format!("OWN-T:{},OWN-T,{c}\n", &c[..1])).collect();
+        std::fs::write(
+            tmp.0.join("part_cps.csv"),
+            format!("key,part,idx,designation,potential_role,level,side,clamp\n{rows}"),
+        )
+        .unwrap();
+        std::fs::write(
+            tmp.0.join("part_templates.csv"),
+            format!("key,part,n,fndef,main,cps\nOWN-T:t0,OWN-T,0,ew.fn.terminal,true,{template}\n"),
+        )
+        .unwrap();
+        common::import_parts(
+            &mut s,
+            &tmp,
+            "OWN-T,Generic,OWN-T,terminal,,Terminal of one's own,piece,,,,,,ts35x7_5,,,,,\n",
+        );
+        let reps = partless_strip(&mut s, 2);
+        let ids: Vec<String> = reps.iter().map(|r| r.id.to_string()).collect();
+        for id in &ids {
+            select_ids(&mut s, std::slice::from_ref(id));
+            common::give_part(&mut s, "OWN-T");
+        }
+        select_ids(&mut s, &ids);
+        done(&mut s, "strip.bridge", json!({}));
+        let last = s.recorded_commands().last().expect("the commit");
+        assert_eq!(
+            last.params["a"],
+            json!({"cp": {"function": function_of(&reps[0]), "idx": end.0}}),
+            "{cps:?} by {template}: clamp {}",
+            end.1
+        );
+    }
+}
+
 /// The bridges the G-PP drafter drew on folio 103 of the old reference project, on a new strip of 101 whose terminals
 /// were placed by symbol and carry no part: a chain of four, a pair and a chain of three, each in one step and its own
 /// group.

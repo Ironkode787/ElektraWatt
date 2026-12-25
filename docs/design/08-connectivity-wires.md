@@ -123,7 +123,7 @@ groups and field side, a potential's environment (its earthing among them) and a
 - **`ClampKey`.** Wires end on clamps. Plug-in bridges end on shaft CPs. Rail-bonded PE terminals have a rail-foot
   CP for carrier bonding at 1.0. A shaft and a rail foot are joined to the level's clamps by FnDef `Short` links.
   A terminal whose part has no shaft, or that has no part yet, is bridged at
-  the lowest side-1 CP of its function definition, so bridges can be drawn before parts are chosen; Bridge terminals
+  the lowest side-1 CP as its part names its clamps (without a part, its function definition), so bridges can be drawn before parts are chosen; Bridge terminals
   (`strip.bridge`) draws the chain over the selected terminals of one strip in their `seq` order, passing the
   terminals between them that are not selected (§6.5), in one undo step, one `connection.draw` for a pair and one `connection.draw_many` for a longer chain ([06](06-schematic-editor.md) §3.1).
   A bridge between terminals

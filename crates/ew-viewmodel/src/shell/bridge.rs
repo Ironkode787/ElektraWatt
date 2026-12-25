@@ -6,9 +6,8 @@
 //! strip, in the strip's terminal order (BR1 over :1 to :4 is 1-2, 2-3, 3-4; :1 and :3 selected is 1-3, which passes
 //! :2, doc 08 §6.5), in one undo step.
 //!
-//! **Ends.** A terminal's bridge end is its part's bridge shaft (the lowest CP of the first part use whose copy has
-//! a shaft-1 entry); a terminal without one (no part chosen yet, or a part without a shaft) bridges at the lowest
-//! side-1 CP of its function definition, so a bridge can be drawn before the parts are chosen. A block's level from 2,
+//! **Ends.** A terminal's bridge end is its part's bridge shaft, else its lowest side-1 CP
+//! ([`ew_api::Session::bridge_end`]), so a bridge can be drawn before the parts are chosen. A block's level from 2,
 //! chosen by selecting that level's symbol, bridges at the CP of that level with the same side, and a bridge joins
 //! terminals at its own level only (a level-1 bridge does not keep a level-2 bridge from being drawn).
 //!
@@ -25,10 +24,9 @@
 //! terminals are joined again in the strip's order and pass the ones taken out (doc 08 §6.5), and keep the group's
 //! part where the connection that carried it went; a group left with one terminal goes. One undo step.
 //!
-//! **Reads.** The terminal aspects, the part copies, the function definitions and the connections come from the
-//! project's base tables through the session's query when the action runs (and when its menu item is evaluated). No
-//! memoised query is read, and a variant the shell cannot name (the connection kind, an endpoint, a clamp key, a CP
-//! side) is inspected through its record's JSON form.
+//! **Reads.** The terminal aspects and the connections come from the project's base tables through the session's query
+//! when the action runs (and when its menu item is evaluated), a terminal's bridge end from the session. A variant the
+//! shell cannot name (the connection kind, an endpoint) is inspected through its record's JSON form.
 //!
 //! **Commit.** The parameters go through the tool's commit path (`execute_with` in the window, `run_script`
 //! headless): one bridge is one `connection.draw`, a chain of two or more one `connection.draw_many`; either is one
@@ -120,16 +118,13 @@ impl Whole {
         let q = project.session.query();
         let found = self.selected_terminals().ok_or(selection)?;
         let mut terminals: Vec<Terminal> = Vec::with_capacity(found.len());
-        let mut devices = Vec::with_capacity(found.len());
         for (function, device) in found {
-            let (function_id, device_id) = (Id::from_uuid(function), Id::from_uuid(device));
-            let Some(device) = q.devices().get(device_id) else {
+            let Some(device) = q.devices().get(Id::from_uuid(device)) else {
                 return Err(selection.into());
             };
             let Some(terminal) = device.aspects.terminal.as_ref() else {
                 return Err(selection.into());
             };
-            let def = q.functions().get(function_id).map(|f| f.def).ok_or(selection)?;
             terminals.push(Terminal {
                 function,
                 seq: terminal.seq,
@@ -137,7 +132,6 @@ impl Whole {
                 strip: terminal.strip.as_uuid().to_string(),
                 end: 0,
             });
-            devices.push((device_id, def));
         }
         if terminals.len() < 2 {
             return Err(selection.into());
@@ -148,44 +142,10 @@ impl Whole {
             return Err(key!("reason-bridge-strips").into());
         }
 
-        // 3. Each terminal's bridge end: the lowest CP of the first part use whose copy has a shaft-1 entry, else
-        // the lowest side-1 CP of the function's definition.
-        for (terminal, (device_id, def)) in terminals.iter_mut().zip(&devices) {
-            let Some(device) = q.devices().get(*device_id) else {
-                return Err(key!("reason-bridge-no-shaft").into());
-            };
-            let mut shaft = None;
-            for use_ in &device.parts {
-                // A part use whose copy the project does not hold fails closed: the terminal has no usable shaft.
-                let Some(part) = q.parts().get(use_.part.copy) else {
-                    return Err(key!("reason-bridge-no-shaft").into());
-                };
-                let lowest = part
-                    .item
-                    .cp_pattern
-                    .iter()
-                    .filter(|cp| {
-                        serde_json::to_value(&cp.clamp)
-                            .is_ok_and(|clamp| clamp.get("shaft").and_then(Value::as_u64) == Some(1))
-                    })
-                    .map(|cp| cp.idx)
-                    .min();
-                if lowest.is_some() {
-                    shaft = lowest;
-                    break;
-                }
-            }
-            let end = shaft.or_else(|| {
-                let fndef = q.fndefs().get(*def)?;
-                fndef
-                    .item
-                    .cps
-                    .iter()
-                    .filter(|cp| serde_json::to_value(&cp.side).is_ok_and(|side| side == "side1"))
-                    .map(|cp| cp.idx)
-                    .min()
-            });
-            terminal.end = end.ok_or(key!("reason-bridge-no-shaft"))?;
+        // 3. Each terminal's bridge end, as its own part names it.
+        for terminal in &mut terminals {
+            terminal.end =
+                (project.session.bridge_end(terminal.function)).ok_or(key!("reason-bridge-no-shaft"))?;
             // A block's level from 2, chosen by selecting its symbol, bridges at that level's CP of the same side.
             let f = terminal.function;
             terminal.end = self.end_on_level(f, terminal.end, self.selected_level(f));
