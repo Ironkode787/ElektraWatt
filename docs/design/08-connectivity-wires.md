@@ -299,9 +299,11 @@ an undefined one.
      designation (an imported earth point's `1`).
 
   The names of steps 2b and 3 are computed from a connection point and never written as one: no sign before the tag, and
-  a supply before it or brackets round it (`computed_name`, the one place that words them). Two points never share a
-  computed name: tag and designation are joined by the colon, which no tag holds, and a designation that its function
-  prints more than once takes the `#n` of its label. A dot there would let `-F1` pin `1.2` and `-F1.1` pin `2` read alike.
+  a supply before it or brackets round it (`computed_name`, the one place that words them). Points under two tags never
+  share a computed name, nor do two points of one function: tag and designation are joined by the colon, which no tag
+  holds, and a designation that its function prints more than once takes the `#n` of its label. A dot there would let
+  `-F1` pin `1.2` and `-F1.1` pin `2` read alike. Two functions of one device that print the same designation do share
+  one (two contacts of a relay without a part, each 13 and 14); where their wires then print one number, EW-POT-015 says so.
 
   An external source interruption point counts as a source IP for step 2.
   A potential named only by step 3 may be **offered** a name, never given one: the window
