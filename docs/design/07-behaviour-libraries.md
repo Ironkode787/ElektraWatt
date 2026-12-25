@@ -182,8 +182,8 @@ preview shows:
 2. **Device with no functions yet** (part-first placement, IDEA-016). The template functions are created unplaced,
    with IDs `v5(device_id, template_index)` ([03](03-domain-model.md) §4.1; ADR-0004 amendment 2). The
    function matching the chosen symbol is placed (FR-DEV-017, FR-UI-017).
-3. **Device with existing functions.** Template functions are matched to existing ones by FnDef category, then by
-   CP designations (natural, normalised).
+3. **Device with existing functions.** Each function takes a piece of its category and contact kind, and each of its
+   points the pin of its function there (§3.3.1).
    - Each match sets `Function.def` to the template FnDef copy and drops CP overrides made redundant by the
      pattern.
    - Unmatched existing functions stay and are reported by FR-CHK-036 if they exceed the part's contacts.
@@ -283,6 +283,100 @@ record kind.
 - *Copied.* A copy of pages and a paste carry the part use as they carry any: the devices of the copy name the same
   placeholder.
 - *Not built.* A placeholder of a cable sold by the metre (it is a piece); a placeholder offered from the library.
+
+#### 3.3.1 How a point of a device gets its pin
+
+**A point means a pin of its function; the part says what is printed there.** 11 of a change-over contact is its common
+pin, whatever number a relay's maker prints at it. Before, the choice of a part paired the points with the part's printed
+names: the wire at the common point 11 was listed at pin 1 of a relay that prints 9, 1 and 5, which is its normally
+closed side, and a coil whose points stand in the file as A2, A1 was wired the wrong way round. Both are wrong documents
+that no check sees.
+
+**The one function,** in `ew-derive` beside the fit, which reads and writes nothing:
+
+```rust
+/// The piece of `part` each function takes, and where each of its points stands in it. `None`: no piece is left for it.
+pub fn part_pins(functions: &[OwnFunction], part: &Part, def_of: &dyn Fn(&LibRef) -> Option<FnDef>)
+    -> Vec<Option<TakenPiece>>;
+/// A function of the device: the piece it has already, which no other takes, and per point its index, its own name (the
+/// definition's, or a drawn box's pin) and the name it prints.
+pub struct OwnFunction { pub main: bool, pub piece: Option<usize>, pub def: FnDef, pub points: Vec<(u16, String, String)> }
+/// The entry, and per point the function's connection point there and the part's pin; `None`: the piece has no such pin.
+pub struct TakenPiece { pub entry: usize, pub pins: Vec<(u16, Option<(u16, Option<u16>)>)> }
+```
+
+1. **The piece.** A piece of its category and contact kind, each taken once: first every function gets the piece that
+   prints what it prints, then the rest the first left; the main function before the others, those by ID.
+2. **The pin.** Each point's own name against the names of the pins of the piece's *function*, by
+   `ew_schema::starter::pins_of`: by name, of a contact by its last figure, else by place. The part's printed names are
+   not asked.
+3. **What is printed.** That pin's place in the piece (`TemplateFn::function_cps`) is the part's pin: its name, its clamp
+   and what it gives. A piece that names no pins prints its function's names.
+4. **A box without points of its own** (`ew.fn.blackbox`) has no pins but the part's, so its points go by the part's
+   names, and by name alone. A supply is no such box, though its contact kind is `black_box`: its definition has points,
+   and rules 2 and 3 hold.
+5. **No pin for a point.** Wired, the part cannot stand there, with that pin as the reason. Not wired, the function stays
+   as it is and its piece is left free. A function for which no piece is left stays too: its wired points are looked up
+   by name as before, and EW-CORE-045 counts a contact too many.
+
+**The page and the lists print one name:** the part's, once a function has its piece; before, the function's or what the
+file says. Both read `FunctionCps`; an import has no rule of its own. The numbers drawn in an imported element are its
+drawing, not a pin name the program prints, and they stay ([14](14-qet-content.md) §4.18). Where the part prints others,
+What follows says so.
+
+**A name the program gave is not a person's name.** The second contact of a relay without a part gets 23/24
+([03](03-devices-tags.md) §7, the default on attaching). It stays stored, with one optional member,
+`CpOverride.by_program: bool`, as a text's place has one. Reckoning it at each reading was weighed and not taken: with
+the first contact deleted, the wired second one would turn from 23/24 into 13/14 on the page and in every list; and an
+older project, or a file that prints 13/14 twice, would print other pins only by being opened. An older build keeps the
+member and prints the same.
+
+- `name_pins` alone writes the mark, and reads a marked name as none, so it may name the pin again. A name typed in
+  Properties, by Rename connection point… or by a script has no mark, and Reset takes the mark with the name.
+- **When a function gets another piece** (its first part, or a part that replaces its part; a new version of its part is
+  none) its marked names go, and `name_pins` is asked again for what still doubles: a contact beyond the part's, an
+  added block.
+- **A typed name stays,** on its pin. Where the part prints another there, the step says it, in What follows and in the
+  toast: "-1K1 keeps the pin names you gave: 33 and 34, where K-2NO prints 43 and 44." Properties ▸ Connection points
+  shows it as overridden, with Reset. No finding: a name typed over the part's is a person's right ("1 / L1").
+- **Never two alike without a word.** Placed, joined or added, an arriving contact is named by `name_pins`; two that
+  still print the same pins, as after a typed name, are EW-CORE-045's.
+
+| Place today | Becomes |
+|---|---|
+| `take_entries`, `take_entry` (`part_functions`): their own choice of the piece; points paired with the part's printed names; every `black_box` definition left out | ask `part_pins`, with the names from before the step; only rule 4's box keeps its definition; the marked names go, then `name_pins` for the functions left |
+| `part_functions` on a replaced part: a contact beyond the old part's never gets a piece of the new one | after the followers, such a contact (one whose piece another function has) takes a piece left, by `part_pins`; nothing else is made |
+| `part_functions` on a replaced part: a marked name stays on its pin | goes, by the rule above; a typed one follows its pin as before |
+| `pin_of` (`part_fit`): the printed name, else any piece whose function names it so | goes. A function without a piece asks `part_pins`, and its clamp is that piece's; one that has a piece is looked up by the name its part gives the pin (`base_cp_designation`), so that a rename never blocks |
+| `starter::paired` (`filled`), What it is…, the symbol map | stay: they say which pin of the *function* a point is. A mapped element has the starter's own function, so `part_pins` gives it the same pins as the table |
+| `name_pins` from `device.place`, Join device… (both ways), Add part… and a piece placed onto a device | the same call, its names marked |
+| `cp_designation_command` (Properties, Rename connection point…) | writes no mark, and clears one |
+| `drawn_change` (`part_replace`): "The pages draw -K1 anew" of an imported element that keeps its drawing | says that the pages keep it; where the part prints other pins, the line of the first case below |
+| The Devices tree names a contact by its definition (`function_kind_or_key`) | by the pins it prints (`FunctionCps`) |
+
+| What a person does | The window says |
+|---|---|
+| Import a change-over 11/12/14, a wire at each; choose his own relay that prints 9/1/5 | wires at 9, 1 and 5: 11 is 9. "-K1 keeps the drawing it came with; the lists print 9, 1 and 5 for its 11, 12 and 14." |
+| The same with a `symbol-map.csv`, or drawn here | the same pins; drawn here, the page prints 9, 1 and 5 too |
+| A coil whose points stand in the file as A2, A1; a part with 13/14 | the wire at A2 is at 14, the one at A1 at 13 |
+| A lamp, points X2, X1; a part with + and - | X1 is +, X2 is - |
+| Draw a relay here and place two contacts onto it | 13/14 and 23/24 |
+| Then choose a relay with 13/14 and 43/44, the contacts wired or not | it can stand; the second prints 43/44 on the page and in the lists, its wires with it |
+| The same with 11/14 and 21/24 | 11/14 and 21/24 |
+| The same with one contact, 13/14 | it can stand; the second stays 23/24, and EW-CORE-045 says that the relay has too few |
+| Then replace that relay by the one with 13/14 and 43/44 | the second takes 43/44 |
+| He typed 33/34 at the second, then the relay with 13/14 and 43/44 | it can stand; 33/34 stays, and the step says what the relay prints there |
+| Join device… for a contact, then a part | as a placed one |
+| Join device… for an auxiliary block with its part, 13/14, onto a contactor with 13/14 | 23/24, as before; its block replaced by one with 53/54, it prints 53/54 |
+| A supply with one + and one -, drawn here or imported, wired; choose EW-GEN-PSU-1 | it can stand; the lists print +1 and -1 for both, and so does the page of the one drawn here |
+
+**An older project** has names without the mark, by Join device… or Add part…. Nothing in the file tells them from typed
+ones, so they read as a person's: opening changes nothing. When such a device gets a part, the part can stand, the names
+stay, and the step says which and what the part prints; Reset gives the part's.
+
+**Left out:** a new check rule or command; a step on open that guesses whose a name is; part numbers printed into an
+imported drawing (exchange the symbol for that); a part in another's place at pins of other names, refused as before
+([07-algorithms](07-algorithms.md) §4.3).
 
 ### 3.4 What a part lacks
 

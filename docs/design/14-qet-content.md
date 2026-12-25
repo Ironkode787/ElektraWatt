@@ -369,8 +369,10 @@ supply. The fit rule was right; what it was given was wrong. It does not change 
 fills it: `ew_schema::starter::stands_for(&FnDef) -> Option<key>`, beside `form_stands_for`: which starter function
 QElectroTech's kind, state, path and number of points tell. The FnDef then takes that function's category, contact kind
 and inner links, and each point the side and level of its pin. A point keeps its index, so no wire moves, and a name the
-element gives it; a point without a name takes the pin's, and so does one a person says the pin of (What it is…), since
-a part goes by the names of its pins. Points pair with pins by name; where none has a name, by order. The symbol map (§4.17) still comes first and binds as it did.
+element gives it; a point without a name takes the pin's, and so does one a person says the pin of (What it is…).
+Points pair with pins by name; where none has a name, by order. **Which pin of a part a point then is:**
+[07-behaviour-libraries](07-behaviour-libraries.md) §3.3.1, one rule for an import, with or without the map, and for a
+device drawn here. The symbol map (§4.17) still comes first and binds as it did.
 
 | QElectroTech says | It is |
 |---|---|
@@ -390,7 +392,7 @@ something else or the reverse: a terminal stands on a strip, and the symbol map 
 
 **Free contacts come with the part**, by rule 3 of [07](07-behaviour-libraries.md) §3.3 (the normaliser
 `part_functions`) for every device that gets a part of its own where it had none: each function takes the entry
-of its category and contact kind whose pin names are its own, else the first left; what the part has more is made
+of its category and contact kind that prints its pins, else the first left; what the part has more is made
 undrawn, and so offered. Its drawing stays, with a pin map where the indices differ. Two contacts then never print one
 entry's 13-14 twice.
 
