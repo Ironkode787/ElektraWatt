@@ -212,7 +212,10 @@ fn an_accessory_two_makers_number_alike_is_named_with_its_maker() {
     assert!(d.add_table_row("accessories"));
     let field = "accessories[0].part";
     let Err(PartDraftError::Field(m)) = s.set_draft_field(&mut d, field, "ft 4") else {
-        panic!("a number of two makers takes one of them: {:?}", d.table("accessories"));
+        panic!(
+            "a number of two makers takes one of them: {:?}",
+            d.table("accessories")
+        );
     };
     let words = ew_reports::words::in_languages(&m.text);
     let said = |lang: &str| ew_derive::text_in(&words, lang.parse().ok().as_ref()).to_owned();

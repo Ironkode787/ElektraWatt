@@ -806,7 +806,10 @@ fn a_terminal_symbol_of_his_own_goes_on_the_strip_chosen_for_it_on_a_page_of_ano
         done(&mut s, "tool.select", json!({}));
         let keys = placed(&s);
         assert_eq!(keys.len(), i + 1, "{keys:?}");
-        assert!(keys.iter().all(|k| *k == keys[0]), "one copy of his symbol: {keys:?}");
+        assert!(
+            keys.iter().all(|k| *k == keys[0]),
+            "one copy of his symbol: {keys:?}"
+        );
     }
 }
 

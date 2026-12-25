@@ -706,7 +706,10 @@ fn a_bridge_ends_on_the_clamp_the_part_names() {
     ] {
         let tmp = Tmp::new(&format!("bridge-own-order-{n}"));
         let mut s = actual_size(&tmp, "101");
-        let rows: String = cps.iter().map(|c| format!("OWN-T:{},OWN-T,{c}\n", &c[..1])).collect();
+        let rows: String = cps
+            .iter()
+            .map(|c| format!("OWN-T:{},OWN-T,{c}\n", &c[..1]))
+            .collect();
         std::fs::write(
             tmp.0.join("part_cps.csv"),
             format!("key,part,idx,designation,potential_role,level,side,clamp\n{rows}"),

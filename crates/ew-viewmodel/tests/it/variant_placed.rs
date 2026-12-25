@@ -522,7 +522,9 @@ fn one_more_terminal_has_the_variant_of_the_one_there() {
         done(&mut s, "tool.place_terminal", json!({}));
         let form = crate::common::form(&s);
         let part = form.fields.iter().find(|f| f.name == "part").expect("Part");
-        let words = (part.options.iter()).find(|(v, _)| *v == part.value).map(|(_, w)| w.as_str());
+        let words = (part.options.iter())
+            .find(|(v, _)| *v == part.value)
+            .map(|(_, w)| w.as_str());
         assert!(words.is_some_and(|w| w.starts_with(listed)), "{words:?}");
         let given: serde_json::Map<String, serde_json::Value> = (form.fields.iter())
             .filter(|f| !f.value.is_empty())
@@ -598,7 +600,11 @@ fn one_more_valve_has_the_variant_of_the_one_it_follows() {
     );
     let mixed = lines(&[("VLV-A", "1"), ("VLV-A-24", "2")]);
     assert_eq!(ordered(&mut s, &tmp, "VLV-"), mixed, "Add valve");
-    done(&mut s, "plc.rack_editor", json!({"station": terminal.to_string()}));
+    done(
+        &mut s,
+        "plc.rack_editor",
+        json!({"station": terminal.to_string()}),
+    );
     for (position, to) in [(1, false), (4, true)] {
         done(
             &mut s,

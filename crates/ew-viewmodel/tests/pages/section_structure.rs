@@ -415,7 +415,11 @@ fn edit_section_writes_the_language_its_title_opened_on_and_keeps_the_others() {
     let section = {
         let session = saved(&mut s, &tmp);
         let q = session.query();
-        let (id, _) = q.sections().iter().find(|(_, x)| x.number == 7).expect("section 7");
+        let (id, _) = q
+            .sections()
+            .iter()
+            .find(|(_, x)| x.number == 7)
+            .expect("section 7");
         id.as_uuid().to_string()
     };
     for (cmd, params) in [
@@ -451,14 +455,26 @@ fn edit_section_writes_the_language_its_title_opened_on_and_keeps_the_others() {
         );
         let session = saved(&mut s, &tmp);
         let q = session.query();
-        let (_, seven) = q.sections().iter().find(|(_, x)| x.number == 7).expect("section 7");
+        let (_, seven) = q
+            .sections()
+            .iter()
+            .find(|(_, x)| x.number == 7)
+            .expect("section 7");
         assert_eq!(
             serde_json::to_value(&seven.title).expect("its JSON"),
             json!({"en-GB": "Pump 1", "nl-NL": typed})
         );
         assert_eq!(seven.folio_range, (700, last));
-        let shown = s.project_sections().iter().find(|(n, _)| *n == 7).map(|(_, t)| t.as_str());
-        assert_eq!(shown, Some(typed), "the lists show the title as the pages print it");
+        let shown = s
+            .project_sections()
+            .iter()
+            .find(|(n, _)| *n == 7)
+            .map(|(_, t)| t.as_str());
+        assert_eq!(
+            shown,
+            Some(typed),
+            "the lists show the title as the pages print it"
+        );
     }
     s.shutdown();
 }

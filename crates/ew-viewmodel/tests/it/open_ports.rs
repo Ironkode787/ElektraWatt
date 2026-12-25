@@ -145,7 +145,11 @@ fn a_valve_set_spare_in_the_station_view_leaves_no_port_open() {
         let valve = q.devices().get(ew_api::output::Id::from_uuid(valves[0]));
         valve.and_then(|d| d.parent).expect("its terminal").as_uuid()
     };
-    done(&mut s, "plc.rack_editor", json!({"station": terminal.to_string()}));
+    done(
+        &mut s,
+        "plc.rack_editor",
+        json!({"station": terminal.to_string()}),
+    );
     let at = |s: &mut ShellModel, position: u32, to: bool| {
         done(
             s,
@@ -163,7 +167,11 @@ fn a_valve_set_spare_in_the_station_view_leaves_no_port_open() {
     // The cell.
     at(&mut s, 1, false);
     done(&mut s, "plc.rack_cell", state("reserved"));
-    assert_eq!(open(&mut s), [2, 2, 2], "a reserved valve keeps its ports as they are");
+    assert_eq!(
+        open(&mut s),
+        [2, 2, 2],
+        "a reserved valve keeps its ports as they are"
+    );
     let rev = s.revision();
     done(&mut s, "plc.rack_cell", state("spare"));
     assert_eq!(open(&mut s), [0, 2, 2]);
@@ -190,7 +198,10 @@ fn a_valve_set_spare_in_the_station_view_leaves_no_port_open() {
     done(&mut s, "preview.apply", json!({}));
     assert_eq!(open(&mut s), [0, 0, 0]);
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
-    assert!(toast.starts_with("Set the state of positions 2 to 3 of "), "{toast}");
+    assert!(
+        toast.starts_with("Set the state of positions 2 to 3 of "),
+        "{toast}"
+    );
     assert!(toast.contains("Plugged ports"), "{toast}");
     assert!(open_port_findings(&mut s).is_empty());
     s.shutdown();
