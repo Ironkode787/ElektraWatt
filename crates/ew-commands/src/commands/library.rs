@@ -7,7 +7,7 @@
 use std::collections::BTreeSet;
 
 use ew_ids::{Id, v5};
-use ew_schema::{AnyId, LibDocument, Sha256};
+use ew_schema::{AnyId, LibDocument, SchemaError, Sha256};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -79,6 +79,14 @@ pub(crate) fn check_copy(
     Ok((doc, l))
 }
 
+/// Types one library document of a command parameter, a part of an earlier version's command log without its list of
+/// contacts (`ew_format::drop_part_contacts`). Every command that carries copies types them here.
+pub(crate) fn typed_copy(value: &Value) -> Result<LibDocument, SchemaError> {
+    let mut value = value.clone();
+    ew_format::drop_part_contacts(&mut value);
+    LibDocument::from_value(value)
+}
+
 /// Reads one library document of a command parameter at `at` and checks it without regard to its library: it reads as
 /// a library document of an implemented kind (part, symbol, fndef, form, macro or manufacturer; the caller narrows
 /// the kinds it takes), its `id` is the copy identity and its `sha256` the hash of
@@ -88,7 +96,7 @@ pub(crate) fn read_copy(
     at: &str,
     value: &Value,
 ) -> Result<(LibDocument, Lineage), CmdError> {
-    let doc = LibDocument::from_value(value.clone()).map_err(|e| {
+    let doc = typed_copy(value).map_err(|e| {
         CmdError::invalid_params(
             command,
             at.to_owned(),

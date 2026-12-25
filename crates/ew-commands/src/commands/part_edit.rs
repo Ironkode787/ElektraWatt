@@ -73,10 +73,19 @@ fn bad(at: impl Into<String>, message: Text) -> CmdError {
 
 /// The edited item of `raw`, with the checks at their pointers; the technical data are put into key order.
 fn read_part(raw: &Value) -> Result<Part, CmdError> {
-    let Value::Object(map) = raw else {
+    let mut raw = raw.clone();
+    // An item of an earlier version's command log holds a list of contacts; the step knows a part by its `$k`, which
+    // an item lacks.
+    if let Value::Object(map) = &mut raw
+        && !map.contains_key("$k")
+    {
+        map.insert("$k".into(), Kind::Part.name().into());
+        ew_format::drop_part_contacts(&mut raw);
+        raw.as_object_mut().and_then(|map| map.remove("$k"));
+    }
+    let Value::Object(mut map) = raw else {
         return Err(bad("/part", text!("refusal-part-edit-not-object")));
     };
-    let mut map = map.clone();
     if map.get("manufacturer").is_none_or(Value::is_null) {
         return Err(bad(
             "/part/manufacturer",

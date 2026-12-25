@@ -3,10 +3,10 @@
 
 //! A project of an earlier version, whose parts hold a list of contacts beside their pieces (doc 07 §2.5): it opens
 //! without a finding and unmarked, its next save writes its parts without the list, and a crash journal that version
-//! left recovers to what the same edits give now.
+//! left recovers to what the same edits give now, as a command log a person kept replays to it.
 //!
-//! The older files are made by hand from the sample and from a journal this version writes: a part takes the list back
-//! and the hash of its item with it. This version cannot write them.
+//! The older files are made by hand from the sample, from a journal this version writes and from a log's lines: a part
+//! takes the list back and the hash of its item with it. This version cannot write them.
 
 // The tests read rows through the untracked readers (dev-dependency `ew-model/raw-read`).
 #![allow(clippy::disallowed_methods)]
@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
-use ew_api::{OpenReport, Recovery, Session, SessionOptions};
+use ew_api::{CmdLog, NewProjectKind, OpenReport, ProjectTemplate, Recovery, Session, SessionOptions};
 use ew_format::{hash_text, library_copy_hash, sha256};
 use ew_schema::LibDocument;
 use ew_store::lock::Identity;
@@ -79,6 +79,28 @@ fn hashed(mut part: Value) -> Value {
     let doc = LibDocument::from_value(part.clone()).expect("a part");
     part["sha256"] = json!(hash_text(&library_copy_hash(&doc).expect("a hash")));
     part
+}
+
+/// A contactor of the person's own, made from the sample's: a starter part is never changed.
+fn own_contactor(s: &Session) -> Value {
+    let mut own = (parts(s).into_values())
+        .find(|p| p["part_number"] == "EW-GEN-CON-1")
+        .expect("the sample's contactor");
+    let (_, wire) = common::wire_part(0x70, "WALK-K", "1.5", &json!(["RD"]));
+    for member in ["id", "library_id", "item_id", "part_number"] {
+        own[member] = wire[member].clone();
+    }
+    hashed(own)
+}
+
+/// The item of `part` as `part.edit_copy` takes it, described as `words`.
+fn item_described(part: &Value, words: &str) -> Value {
+    let mut item = part.clone();
+    for member in ["$k", "id", "library_id", "item_id", "version", "sha256"] {
+        item.as_object_mut().expect("a part").remove(member);
+    }
+    item["description"] = json!({"en-GB": words});
+    item
 }
 
 /// The sample in memory.
@@ -241,16 +263,8 @@ fn age_the_journal(vfs: &MemVfs, mut held: BTreeMap<String, Value>) {
 fn an_older_versions_journal_recovers_its_parts_without_the_list() {
     for moved in [false, true] {
         let vfs = sample();
-        // A contactor of the person's own in the project: a starter part is never changed.
         let (mut s, _) = open(&vfs, 0, Recovery::Keep);
-        let mut own = (parts(&s).into_values())
-            .find(|p| p["part_number"] == "EW-GEN-CON-1")
-            .expect("the sample's contactor");
-        let (id, wire) = common::wire_part(0x70, "WALK-K", "1.5", &json!(["RD"]));
-        for member in ["id", "library_id", "item_id", "part_number"] {
-            own[member] = wire[member].clone();
-        }
-        let own = hashed(own);
+        let own = own_contactor(&s);
         run_cmd(&mut s, "library.embed", json!({"copies": [own.clone()]}));
         s.save().expect("the save");
         s.close();
@@ -259,15 +273,10 @@ fn an_older_versions_journal_recovers_its_parts_without_the_list() {
         let (mut s, _) = open(&vfs, 1, Recovery::Keep);
         let disk = parts(&s);
         for words in ["the first edit", "the last edit"] {
-            let mut item = own.clone();
-            for member in ["$k", "id", "library_id", "item_id", "version", "sha256"] {
-                item.as_object_mut().expect("a part").remove(member);
-            }
-            item["description"] = json!({"en-GB": words});
             run_cmd(
                 &mut s,
                 "part.edit_copy",
-                json!({"copy": id.to_string(), "part": item}),
+                json!({"copy": own["id"], "part": item_described(&own, words)}),
             );
         }
         let red = json!(["RD"]);
@@ -305,4 +314,57 @@ fn an_older_versions_journal_recovers_its_parts_without_the_list() {
         assert_eq!(otherwise(&parts(&s), &edited), Vec::<String>::new());
         s.close();
     }
+}
+
+/// A command log of an earlier version (`elektrawatt --record`, replayed by `ew apply`) gives the parts it gives
+/// without their lists: a part embedded, the same part edited, and a device pasted twice, its part's copy embedded by
+/// the first paste and held already at the second.
+#[test]
+fn an_older_versions_command_log_replays_its_parts_without_the_list() {
+    let sample = common::sample();
+    let own = own_contactor(&sample);
+    let breaker = sample.resolve_reference("tag:-102F1").expect("the breaker");
+    let reps: Vec<_> = (sample.page_tables("102").expect("the page").reps.iter())
+        .filter(|r| r.device == Some(breaker))
+        .map(|r| r.id)
+        .collect();
+    let copied = sample.copy_fragment(&reps).expect("copied");
+    let fragment = ew_api::window::parse_fragment(&copied.text)
+        .expect("the copy reads")
+        .params;
+    let replayed = |with_lists: bool| {
+        let stored = |part: &Value| match part["$k"].as_str() {
+            Some("part") if with_lists => older(part, 4),
+            _ => part.clone(),
+        };
+        let mut item = item_described(&own, "edited by the log");
+        let mut fragment = fragment.clone();
+        if with_lists {
+            item["contacts"] = older(&own, 5)["contacts"].clone();
+        }
+        for copy in fragment["copies"].as_array_mut().expect("the copies") {
+            *copy = stored(copy);
+        }
+        let paste = json!({"cmd": "edit.paste", "params":
+            {"page": {"ref": "folio:1"}, "at": fragment["anchor"], "fragment": fragment}});
+        let lines = [
+            json!({"$schema": ew_api::CMDLOG_SCHEMA}),
+            json!({"cmd": "library.embed", "params": {"copies": [stored(&own)]}}),
+            json!({"cmd": "part.edit_copy", "params": {"copy": own["id"], "part": item}}),
+            paste.clone(),
+            paste,
+        ];
+        let text = lines.map(|l| format!("{l}\n")).concat();
+        assert_eq!(text.contains("\"contacts\""), with_lists, "the case");
+        let mut s = Session::new_project(
+            ProjectTemplate::Builtin,
+            NewProjectKind::Schematic,
+            SessionOptions::default(),
+        )
+        .expect("a new project");
+        s.run_script(&CmdLog::parse(&text).expect("a log"), "kept.ewcmd")
+            .expect("the log replays");
+        parts(&s)
+    };
+    assert_eq!(otherwise(&replayed(true), &replayed(false)), Vec::<String>::new());
 }

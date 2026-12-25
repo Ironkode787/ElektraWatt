@@ -531,7 +531,7 @@ impl Insertion<'_> {
         let mut used: BTreeSet<Uuid> = BTreeSet::new();
         for (i, value) in self.fragment.copies.iter().enumerate() {
             let at = format!("{}/copies/{i}", self.prefix);
-            let doc = LibDocument::from_value(value.clone()).map_err(|e| {
+            let doc = crate::commands::library::typed_copy(value).map_err(|e| {
                 self.invalid(
                     &at,
                     text!("refusal-params-detail", crate::error::schema_error_text(&e)),

@@ -1384,7 +1384,7 @@ pub fn rehash_migrated_copy(before: &Value, migrated: &mut Value) {
 /// contacts are its pieces (doc 07 §2.5), and an earlier version stored a list beside them. As after a migration, the
 /// part's `sha256` becomes the hash of what is left ([`rehash_migrated_copy`]). Returns whether there was one; a
 /// document of another kind stays as it is. Every reader of a stored part calls it before it types the part: the loader,
-/// the merge, a pasted fragment, a library's records and the crash journal's replay.
+/// the merge, a pasted fragment, a library's records, the crash journal's replay and a command (a log a person kept).
 pub fn drop_part_contacts(part: &mut Value) -> bool {
     if part.get("$k").and_then(Value::as_str) != Some(Kind::Part.name()) || part.get("contacts").is_none() {
         return false;
