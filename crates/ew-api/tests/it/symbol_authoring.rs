@@ -329,6 +329,9 @@ fn an_eplan_symbol_has_the_pins_of_its_part() {
     assert_eq!(pins(part, "parts.xml"), names(&["1", "2"]));
     let coil = br#"<EplanPxfRoot PxfVersion="1.23"><MacroVariant><O31 A531="0/0" A532="4/0"/><O17 A185="A1;A2"><S40x1201 A762="0/0"/></O17><O17 A185=";14"><S40x1201 A762="20/0"/></O17><O17 A185=";"><S40x1201 A762="40/0"/></O17></MacroVariant></EplanPxfRoot>"#;
     assert_eq!(pins(coil, "coil.ems"), names(&["A1", "A2", "14"]));
+    // Two functions one step below one another: no two pins on one point.
+    let near = br#"<EplanPxfRoot PxfVersion="1.23"><MacroVariant><O31 A531="0/0" A532="4/0"/><O17 A185="1;2"><S40x1201 A762="0/0"/></O17><O17 A185="3;4"><S40x1201 A762="0/-4"/></O17></MacroVariant></EplanPxfRoot>"#;
+    assert_eq!(pins(near, "near.ems"), names(&["1", "2", "3", "4"]));
 }
 
 #[test]

@@ -215,18 +215,27 @@ pub(crate) fn read(
                 "O17" => {
                     if let Some(position) = n.children().find(|n| n.has_tag_name("S40x1201")) {
                         // The file places the function, not each of its points: they stand below one another from
-                        // there, for a person to move.
+                        // there, and below a pin of another function that stands there, for a person to move.
                         let named = crate::macro_fns::points(n, "A185")
                             .into_iter()
                             .filter(|p| !p.is_empty());
-                        for (i, name) in (0..).zip(named) {
-                            let [x, y] = point(position, "A762", origin)?;
+                        let mut next = None;
+                        for name in named {
+                            let [x, mut y] = match next {
+                                Some(place) => place,
+                                None => point(position, "A762", origin)?,
+                            };
                             budget.item(symbol.pins.len())?;
+                            let column = symbol.pins.iter().map(|p| p.position).filter(|p| p[0] == x);
+                            if column.clone().any(|p| p[1] == y) {
+                                y = column.map(|p| p[1]).max().unwrap_or(y) + PIN_STEP;
+                            }
                             symbol.pins.push(Pin {
                                 designation: name,
-                                position: [x, y + i * PIN_STEP],
+                                position: [x, y],
                                 direction: None,
                             });
+                            next = Some([x, y + PIN_STEP]);
                         }
                     }
                     incomplete = true;
