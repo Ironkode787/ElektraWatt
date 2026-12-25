@@ -1010,7 +1010,8 @@ impl Whole {
                             )
                             .map(|mut i| {
                                 // The key that places it here (`shortcut_action`).
-                                i.shortcut = (self.menu_item("strip.insert")).map_or_else(Default::default, |k| k.shortcut);
+                                i.shortcut = (self.menu_item("strip.insert"))
+                                    .map_or_else(Default::default, |k| k.shortcut);
                                 i
                             }),
                         );
@@ -1713,7 +1714,10 @@ impl Whole {
     /// (Draw solenoid…), which draws it as the coil it is.
     pub(crate) fn placed_by_row(&self, kind: NavKind, node: &NavNode) -> Option<Uuid> {
         let function = crate::navigators::undrawn_function(node).filter(|_| kind == NavKind::Devices)?;
-        self.project_session()?.solenoid_of(function).is_none().then_some(function)
+        self.project_session()?
+            .solenoid_of(function)
+            .is_none()
+            .then_some(function)
     }
 
     /// The row of a valve's coil in the Devices list (it offered Location… only): its solenoid's entry

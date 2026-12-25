@@ -289,7 +289,10 @@ pub fn on_free_pin<'a>(cps: &'a [GhostCp], tables: &'a PageTables) -> Option<(&'
     let grid = PageGridMap::new(tables.grid);
     let index = |p: (i64, i64)| (grid.index(p.0), grid.index(p.1));
     cps.iter().filter(|c| !c.connected).find_map(|c| {
-        let mut free = tables.cps.iter().filter(|q| q.connections.is_empty() && !q.closed);
+        let mut free = tables
+            .cps
+            .iter()
+            .filter(|q| q.connections.is_empty() && !q.closed);
         free.find(|q| index(q.at) == index(c.at)).map(|q| (c, q))
     })
 }

@@ -46,7 +46,8 @@ use ew_dl::EntityRef;
 use serde_json::{Value, json};
 
 use super::autoconnect::{
-    GhostCp, Proposal, ProposalTarget, Proposals, dedup, is_strip_terminal, on_free_pin, on_off_sheet_segment, proposals,
+    GhostCp, Proposal, ProposalTarget, Proposals, dedup, is_strip_terminal, on_free_pin,
+    on_off_sheet_segment, proposals,
 };
 use super::{
     Anchor, Button, CanvasEvent, Ghost, MarkerKind, Overlay, OverlayItem, PartChoice, PreviewInfo, Style,
@@ -324,8 +325,12 @@ impl PlaceTool {
 
     /// The kind of terminal the name of the next one asks for ([`Self::set_earth`]).
     fn take_kind(&mut self) {
-        if let (Some(k), PlaceTarget::Terminal { designation, part, .. }) =
-            (&mut self.other_kind, &mut self.target)
+        if let (
+            Some(k),
+            PlaceTarget::Terminal {
+                designation, part, ..
+            },
+        ) = (&mut self.other_kind, &mut self.target)
             && (k.earth)(designation) != k.on
         {
             k.on = !k.on;
@@ -707,7 +712,11 @@ impl PlaceTool {
             .connections
             .iter()
             .filter(|c| {
-                let on = |p| dedup(&c.polyline).windows(2).any(|w| super::ip::on_segment(w[0], w[1], p));
+                let on = |p| {
+                    dedup(&c.polyline)
+                        .windows(2)
+                        .any(|w| super::ip::on_segment(w[0], w[1], p))
+                };
                 cps.iter().any(|cp| on(cp.at))
             })
             .map(|c| c.id);
@@ -948,7 +957,10 @@ impl PlaceTool {
             let cps = self.ghost_cps(pos, tables);
             let (pin, on) = on_free_pin(&cps, tables)?;
             let on = crate::describe::pin_in_sentence(&on.label);
-            Some(strings::format(key!("toast-placed-on-pin"), &[&pin.designation, &on]))
+            Some(strings::format(
+                key!("toast-placed-on-pin"),
+                &[&pin.designation, &on],
+            ))
         });
         self.propose(cx);
         let o = self.overlay(cx);

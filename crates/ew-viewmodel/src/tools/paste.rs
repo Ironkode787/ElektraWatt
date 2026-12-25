@@ -249,9 +249,8 @@ impl PasteTool {
                 self.dropped,
             ));
         }
-        let named = |t: &&String| {
-            !(self.goes_on.as_ref()).is_some_and(|g| self.going_on && g.terminals.contains(*t))
-        };
+        let named =
+            |t: &&String| !(self.goes_on.as_ref()).is_some_and(|g| self.going_on && g.terminals.contains(*t));
         let tags: Vec<&str> = self.tags.iter().filter(named).map(String::as_str).collect();
         if !tags.is_empty() {
             text.push_str(&format!(": {}", tags.join(", ")));
@@ -262,7 +261,10 @@ impl PasteTool {
             } else {
                 key!("label-paste-new-strip")
             };
-            text.push_str(&format!("; {}", strings::format(words, &[&g.words, &self.strip_key])));
+            text.push_str(&format!(
+                "; {}",
+                strings::format(words, &[&g.words, &self.strip_key])
+            ));
         }
         for n in &self.notices {
             text.push_str(&format!("; {n}"));

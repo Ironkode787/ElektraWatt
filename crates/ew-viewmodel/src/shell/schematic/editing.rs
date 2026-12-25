@@ -625,7 +625,13 @@ impl Area<State> {
                 *counted.entry(p).or_default() += 1;
             }
             let parts: Vec<String> = (counted.into_iter())
-                .map(|(p, n)| if n == 1 { p.to_owned() } else { format!("{n} × {p}") })
+                .map(|(p, n)| {
+                    if n == 1 {
+                        p.to_owned()
+                    } else {
+                        format!("{n} × {p}")
+                    }
+                })
                 .collect();
             out.push(strings::format_counted(
                 crate::count_key!("toast-terminals-removed-parts"),
@@ -646,7 +652,10 @@ impl Area<State> {
             out.push(if left.is_empty() {
                 strings::format(key!("toast-terminals-removed-bridge"), &[was])
             } else {
-                strings::format(key!("toast-terminals-removed-bridge-left"), &[was, &left.join("; ")])
+                strings::format(
+                    key!("toast-terminals-removed-bridge-left"),
+                    &[was, &left.join("; ")],
+                )
             });
         }
         out

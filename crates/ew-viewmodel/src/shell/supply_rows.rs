@@ -30,7 +30,7 @@ pub(super) fn system_names(system: &str) -> &'static [&'static str] {
     }
 }
 
-/// The names typed under Own names, separated by commas.
+/// The names typed under Own names and into Terminal…, separated by commas.
 pub(super) fn typed_names(text: &str) -> Vec<String> {
     text.split(',')
         .map(str::trim)

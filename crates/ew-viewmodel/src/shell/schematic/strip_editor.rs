@@ -18,9 +18,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use ew_api::commands::InsertTerminals;
-use ew_api::output::{
-    NEW_STRIP, NavKind, NavNode, NavRole, NavTable, StripEdit, StripEditError, StripTarget, Uuid,
-};
+use ew_api::output::{NavKind, NavNode, NavRole, NavTable, StripEdit, StripEditError, StripTarget, Uuid};
 use serde_json::{Map, Value};
 
 use super::State;
@@ -588,9 +586,10 @@ impl Area<State> {
                 .iter()
                 .filter_map(|t| self.strip_of_device(*t))
                 .collect();
-            let options: Vec<(String, String)> = (strip_options(&project.session).into_iter())
-                .filter(|(id, _)| own.len() > 1 || !own.iter().any(|o| o.to_string() == *id))
-                .collect();
+            let options: Vec<(String, String)> = (crate::navigators::strip_options(&project.session)
+                .into_iter())
+            .filter(|(id, _)| own.len() > 1 || !own.iter().any(|o| o.to_string() == *id))
+            .collect();
             let form = crate::shell::FormDialog {
                 action: ACTION,
                 title_key: key!("terminal-to-strip-title"),
@@ -737,16 +736,6 @@ impl Area<State> {
         }
         out
     }
-}
-
-/// The strips a terminal can go to, as a list offers them: each one's ID and its tag in the window's words, New strip
-/// last.
-pub(in crate::shell) fn strip_options(session: &ew_api::Session) -> Vec<(String, String)> {
-    let new = strings::text(key!("form-terminal-strip-new-plain")).to_owned();
-    (session.strip_choices().into_iter())
-        .map(|(id, tag)| (id.to_string(), crate::navigators::strip_label(&tag)))
-        .chain([(NEW_STRIP.to_owned(), new)])
-        .collect()
 }
 
 /// A strip step's toast `text` with what it did on the layout after it (`commit_strip_step`), one text.

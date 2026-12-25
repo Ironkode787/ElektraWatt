@@ -511,9 +511,12 @@ impl Whole {
             // A terminal's row of Terminal strips goes by one way, in the tree as in the table.
             "table.clear"
                 if strips
-                    && self.generic(NavKind::Strips).is_some_and(|n| n.table_mode.is_none())
-                    && (self.acted_rows(NavKind::Strips))
-                        .is_ok_and(|(t, rows)| rows.iter().all(|i| t.nodes[*i].role == NavRole::Terminal)) =>
+                    && self
+                        .generic(NavKind::Strips)
+                        .is_some_and(|n| n.table_mode.is_none())
+                    && (self.acted_rows(NavKind::Strips)).is_ok_and(|(t, rows)| {
+                        rows.iter().all(|i| t.nodes[*i].role == NavRole::Terminal)
+                    }) =>
             {
                 ("strip.take_off", Value::Null)
             }
@@ -727,107 +730,108 @@ impl Frame {
                             text.push_str(&format!(" [{b}]"));
                         }
                         let drag = crate::navigators::undrawn_function(node)
-                        .map(|r| DragSource::Function(r.to_string()))
-                        // Every channel row of the PLC navigator binds by drag-and-drop.
-                        .or_else(|| {
-                            (node.role == ew_api::output::NavRole::Channel)
-                                .then(|| node.records.first().map(|r| DragSource::Channel(r.to_string())))
-                                .flatten()
-                        })
-                        // A macro row of an installed library drops onto a canvas.
-                        .or_else(|| {
-                            (node.role == ew_api::output::NavRole::Macro && node.key.contains("macro:"))
-                                .then(|| DragSource::Macro(node.key.clone()))
-                        })
-                        // A card row of the PLC navigator drops onto a station's row, which attaches it.
-                        .or_else(|| {
-                            (k == NavKind::Plc && node.role == ew_api::output::NavRole::Module)
-                                .then(|| node.records.first().map(|r| DragSource::Device(r.to_string())))
-                                .flatten()
-                        })
-                        // Every device row of the Unplaced devices navigator drops onto a panel page, as the use of
-                        // its row (`unplaced_device_drag`).
-                        .or_else(|| {
-                            (k == NavKind::Unplaced && node.role == ew_api::output::NavRole::Device)
-                                .then(|| {
-                                    crate::navigators::unplaced_device_drag(node).map(DragSource::Device)
-                                })
-                                .flatten()
-                        })
-                        // A gland's row drops onto a side, the top or the bottom: the glands marked with it.
-                        .or_else(|| {
-                            (k == NavKind::Unplaced && node.role == ew_api::output::NavRole::Cable).then(
-                                || {
-                                    let marked = n.marked().contains(&node.key);
-                                    let cables: Vec<String> = t
-                                        .nodes
-                                        .iter()
-                                        .filter(|m| {
-                                            m.role == ew_api::output::NavRole::Cable
-                                                && (m.key == node.key
-                                                    || (marked && n.marked().contains(&m.key)))
-                                        })
-                                        .filter_map(|m| m.records.first().map(|r| format!("id:{r}")))
-                                        .collect();
-                                    DragSource::Gland(cables.join(","))
-                                },
-                            )
-                        })
-                        // A station's or a bus device's row drops onto a bus page (a CPU dragged
-                        // from the PLC panel must do something).
-                        .or_else(|| {
-                            let station = match k {
-                                NavKind::Plc => node.role == ew_api::output::NavRole::Station,
-                                NavKind::Bus | NavKind::Devices => {
-                                    node.role == ew_api::output::NavRole::Device
-                                }
-                                _ => false,
-                            };
-                            station
-                                .then(|| node.records.first().map(|r| DragSource::Station(r.to_string())))
-                                .flatten()
-                        })
-                        // Structure navigator rows (nodes, sections, pages, layout spaces) drag to attach or re-parent.
-                        .or_else(|| {
-                            (k == NavKind::Structure && node.role == ew_api::output::NavRole::StructureNode)
-                                .then(|| {
-                                    let r = node.records.first()?;
-                                    let id = r.to_string().parse().ok()?;
-                                    let sn = query.as_ref()?.structure_nodes().get(id)?;
-                                    Some(DragSource::StructureNode {
-                                        id: r.to_string(),
-                                        aspect: super::creation::aspect_word(&sn.aspect),
+                            .map(|r| DragSource::Function(r.to_string()))
+                            // Every channel row of the PLC navigator binds by drag-and-drop.
+                            .or_else(|| {
+                                (node.role == ew_api::output::NavRole::Channel)
+                                    .then(|| node.records.first().map(|r| DragSource::Channel(r.to_string())))
+                                    .flatten()
+                            })
+                            // A macro row of an installed library drops onto a canvas.
+                            .or_else(|| {
+                                (node.role == ew_api::output::NavRole::Macro && node.key.contains("macro:"))
+                                    .then(|| DragSource::Macro(node.key.clone()))
+                            })
+                            // A card row of the PLC navigator drops onto a station's row, which attaches it.
+                            .or_else(|| {
+                                (k == NavKind::Plc && node.role == ew_api::output::NavRole::Module)
+                                    .then(|| node.records.first().map(|r| DragSource::Device(r.to_string())))
+                                    .flatten()
+                            })
+                            // Every device row of the Unplaced devices navigator drops onto a panel page, as the use of
+                            // its row (`unplaced_device_drag`).
+                            .or_else(|| {
+                                (k == NavKind::Unplaced && node.role == ew_api::output::NavRole::Device)
+                                    .then(|| {
+                                        crate::navigators::unplaced_device_drag(node).map(DragSource::Device)
                                     })
-                                })
-                                .flatten()
-                        })
-                        .or_else(|| {
-                            (k == NavKind::Structure && node.role == ew_api::output::NavRole::Section)
-                                .then(|| node.records.first().map(|r| DragSource::Section(r.to_string())))
-                                .flatten()
-                        })
-                        .or_else(|| {
-                            (k == NavKind::Structure && node.role == ew_api::output::NavRole::LayoutSpace)
-                                .then(|| {
-                                    node.records
-                                        .first()
-                                        .map(|r| DragSource::LayoutSpace(r.to_string()))
-                                })
-                                .flatten()
-                        })
-                        .or_else(|| {
-                            (node.role == ew_api::output::NavRole::Page)
-                                .then(|| {
-                                    let r = node.records.first()?;
-                                    let folio = self
-                                        .page_rows()
-                                        .iter()
-                                        .find(|p| p.id == *r && !p.generated)
-                                        .map(|p| p.folio.clone())?;
-                                    Some(DragSource::Page(folio))
-                                })
-                                .flatten()
-                        });
+                                    .flatten()
+                            })
+                            // A gland's row drops onto a side, the top or the bottom: the glands marked with it.
+                            .or_else(|| {
+                                (k == NavKind::Unplaced && node.role == ew_api::output::NavRole::Cable).then(
+                                    || {
+                                        let marked = n.marked().contains(&node.key);
+                                        let cables: Vec<String> = t
+                                            .nodes
+                                            .iter()
+                                            .filter(|m| {
+                                                m.role == ew_api::output::NavRole::Cable
+                                                    && (m.key == node.key
+                                                        || (marked && n.marked().contains(&m.key)))
+                                            })
+                                            .filter_map(|m| m.records.first().map(|r| format!("id:{r}")))
+                                            .collect();
+                                        DragSource::Gland(cables.join(","))
+                                    },
+                                )
+                            })
+                            // A station's or a bus device's row drops onto a bus page (a CPU dragged
+                            // from the PLC panel must do something).
+                            .or_else(|| {
+                                let station = match k {
+                                    NavKind::Plc => node.role == ew_api::output::NavRole::Station,
+                                    NavKind::Bus | NavKind::Devices => {
+                                        node.role == ew_api::output::NavRole::Device
+                                    }
+                                    _ => false,
+                                };
+                                station
+                                    .then(|| node.records.first().map(|r| DragSource::Station(r.to_string())))
+                                    .flatten()
+                            })
+                            // Structure navigator rows (nodes, sections, pages, layout spaces) drag to attach or re-parent.
+                            .or_else(|| {
+                                (k == NavKind::Structure
+                                    && node.role == ew_api::output::NavRole::StructureNode)
+                                    .then(|| {
+                                        let r = node.records.first()?;
+                                        let id = r.to_string().parse().ok()?;
+                                        let sn = query.as_ref()?.structure_nodes().get(id)?;
+                                        Some(DragSource::StructureNode {
+                                            id: r.to_string(),
+                                            aspect: super::creation::aspect_word(&sn.aspect),
+                                        })
+                                    })
+                                    .flatten()
+                            })
+                            .or_else(|| {
+                                (k == NavKind::Structure && node.role == ew_api::output::NavRole::Section)
+                                    .then(|| node.records.first().map(|r| DragSource::Section(r.to_string())))
+                                    .flatten()
+                            })
+                            .or_else(|| {
+                                (k == NavKind::Structure && node.role == ew_api::output::NavRole::LayoutSpace)
+                                    .then(|| {
+                                        node.records
+                                            .first()
+                                            .map(|r| DragSource::LayoutSpace(r.to_string()))
+                                    })
+                                    .flatten()
+                            })
+                            .or_else(|| {
+                                (node.role == ew_api::output::NavRole::Page)
+                                    .then(|| {
+                                        let r = node.records.first()?;
+                                        let folio = self
+                                            .page_rows()
+                                            .iter()
+                                            .find(|p| p.id == *r && !p.generated)
+                                            .map(|p| p.folio.clone())?;
+                                        Some(DragSource::Page(folio))
+                                    })
+                                    .flatten()
+                            });
                         // The Station view button (doc 10-window): a station's row of the PLC panel, and a valve
                         // terminal's row of the Fluid panel when the terminal is a PLC station.
                         let station = match k {

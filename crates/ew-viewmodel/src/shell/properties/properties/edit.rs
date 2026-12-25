@@ -335,7 +335,7 @@ impl Area<State> {
             // A terminal's strip: the project's strips and New strip, each by its ID.
             (crate::properties::EditRoute::Command { .. }, _) if row.key == STRIP_ROW => {
                 let f = filter.to_lowercase();
-                crate::shell::schematic::strip_editor::strip_options(&p.session)
+                crate::navigators::strip_options(&p.session)
                     .into_iter()
                     .filter(|(_, tag)| tag.to_lowercase().contains(&f))
                     .map(|(id, tag)| (tag, Value::String(id)))

@@ -813,12 +813,10 @@ pub(crate) fn move_to_strip(
             ));
         }
         if let Some(d) = given.get(t)
-            && let Some((_, holder)) = strip_order(tx, strip)
-                .into_iter()
-                .find(|(_, h)| {
-                    (tx.get::<Device>(*h).and_then(|h| h.aspects.terminal.clone()))
-                        .is_some_and(|h| h.designations().any(|n| n == d))
-                })
+            && let Some((_, holder)) = strip_order(tx, strip).into_iter().find(|(_, h)| {
+                (tx.get::<Device>(*h).and_then(|h| h.aspects.terminal.clone()))
+                    .is_some_and(|h| h.designations().any(|n| n == d))
+            })
         {
             return tx.reject(text!(
                 "refusal-terminal-strip-number-used",
@@ -867,7 +865,8 @@ pub(crate) fn move_to_strip(
 /// typed) only a taken one, a level's, gives way.
 pub fn numbers_there(used: &[String], coming: &mut [Terminal], all: bool) {
     let whole = |d: &str| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit());
-    let names = |t: &Terminal| -> BTreeSet<String> { t.designations().map(|d| d.as_str().to_owned()).collect() };
+    let names =
+        |t: &Terminal| -> BTreeSet<String> { t.designations().map(|d| d.as_str().to_owned()).collect() };
     let mut held: BTreeSet<String> = used.iter().cloned().collect();
     let mut met = held.clone();
     let mut taken = false;

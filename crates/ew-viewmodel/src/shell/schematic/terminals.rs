@@ -18,6 +18,8 @@ use serde_json::{Map, Value, json};
 use super::State;
 use super::editing::Pick;
 use crate::key;
+use crate::shell::forms::earth_name;
+use crate::shell::supply_rows::typed_names;
 use crate::shell::whole::Area;
 use crate::shell::{Outcome, failed, flag, string_param};
 use crate::strings;
@@ -82,19 +84,6 @@ fn new_strip_words(tag: Option<&str>) -> String {
     }
 }
 
-/// The names typed into Terminal…: with commas between them, one for each terminal of the row.
-fn typed_names(from: &str) -> Vec<String> {
-    (from.split(',').map(str::trim))
-        .filter(|n| !n.is_empty())
-        .map(str::to_owned)
-        .collect()
-}
-
-/// Whether a terminal of this name is the protective earth's.
-fn earth_name(name: &str) -> bool {
-    ew_api::output::conductor_of_name(name).is_some_and(|(t, _)| t == ew_api::PotentialType::Pe)
-}
-
 /// The kind a terminal named PE has: the protective-earth terminal of `kinds`.
 fn earth_kind<'a>(kinds: &[&'a CatalogueSymbol]) -> Option<&'a CatalogueSymbol> {
     kinds.iter().find(|k| k.category == "TerminalEarth").copied()
@@ -103,17 +92,6 @@ fn earth_kind<'a>(kinds: &[&'a CatalogueSymbol]) -> Option<&'a CatalogueSymbol> 
 /// Terminal…'s choice for the PE of a row, its field `earth`: a protective-earth terminal of its own (the kind's key),
 /// or a terminal as the others.
 const EARTH_AS_OTHERS: &str = "same";
-
-/// Whether the names typed into Terminal…'s `form` hold a PE beside others and its kind is not the PE's already.
-pub(in crate::shell) fn asks_for_earth(form: &crate::shell::FormDialog) -> bool {
-    let field = |name: &str| form.fields.iter().find(|f| f.name == name);
-    let names = field("from").map(|f| typed_names(&f.value)).unwrap_or_default();
-    let own = field("earth").and_then(|f| Some(f.options.first()?.0.clone()));
-    names.iter().any(|n| earth_name(n))
-        && !names.iter().all(|n| earth_name(n))
-        && field("levels").is_some_and(|f| f.value == "1")
-        && own.is_some_and(|k| field("kind").is_some_and(|f| f.value != k))
-}
 
 /// Whether the catalogue's part `i` is a terminal of two levels (its pins carry two), the part Terminal…'s Levels 2
 /// proposes.
@@ -1013,7 +991,10 @@ impl Area<State> {
                 let strip = Self::catalogue_strip(cat, &value("strip")).map(|i| cat.strips[i].id);
                 let part = self.terminal_part_proposal(cat, strip, k, 1);
                 self.tools.terminal_before_earth = Some((value("kind"), value("part")));
-                (k.key.clone(), part.map_or_else(|| NO_PART.to_owned(), |c| c.to_string()))
+                (
+                    k.key.clone(),
+                    part.map_or_else(|| NO_PART.to_owned(), |c| c.to_string()),
+                )
             }
             (_, Some(before)) if !alone => before,
             (_, before) => {

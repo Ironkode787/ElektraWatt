@@ -673,7 +673,9 @@ pub fn link_hint(model: &crate::shell::Frame, row: &PropRow, value: &str) -> Opt
         LinkGoal::Device(_, tag) => Some(tag),
         LinkGoal::Plug(json) => json["drawn"].as_str(),
         LinkGoal::Solenoid(json) => match json["seat"]["kind"].as_str() {
-            Some("terminal") => json["seat"]["output"].as_str().or(json["seat"]["terminal"].as_str()),
+            Some("terminal") => json["seat"]["output"]
+                .as_str()
+                .or(json["seat"]["terminal"].as_str()),
             Some(_) => json["seat"]["plug"].as_str(),
             None => json["drawn"].as_str(),
         },

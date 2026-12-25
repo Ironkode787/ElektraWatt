@@ -462,9 +462,8 @@ impl Session {
                 && !of_kind("function").any(|f| f["device"] == strip.to_string())
                 && terminals.iter().any(|(_, t, _)| !drawn_on(*t).is_empty())
         });
-        let is_here = |strip: Id<Device>| {
-            (q.idx().terminals_of_strip(strip)).any(|t| drawn_on(t).contains(&page))
-        };
+        let is_here =
+            |strip: Id<Device>| (q.idx().terminals_of_strip(strip)).any(|t| drawn_on(t).contains(&page));
         let here = copied.keys().any(|s| is_here(*s));
         let mut out = GoesOn {
             strips: Vec::new(),
@@ -476,7 +475,11 @@ impl Session {
         for (strip, mut terminals) in copied.into_iter().filter(|(s, _)| !here || is_here(*s)) {
             let used: Vec<String> = (q.idx().terminals_of_strip(strip))
                 .filter_map(|t| q.devices().get(t)?.aspects.terminal.clone())
-                .flat_map(|t| t.designations().map(|d| d.as_str().to_owned()).collect::<Vec<_>>())
+                .flat_map(|t| {
+                    t.designations()
+                        .map(|d| d.as_str().to_owned())
+                        .collect::<Vec<_>>()
+                })
                 .collect();
             terminals.sort_by_key(|(seq, id, _)| (*seq, *id));
             let mut coming: Vec<Terminal> = terminals.into_iter().map(|(.., t)| t).collect();

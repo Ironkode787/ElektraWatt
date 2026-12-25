@@ -294,13 +294,19 @@ impl PasteFragment {
                 )
             };
             let is_strip = |tx: &TxBuilder<'_>, d| {
-                tx.get::<Device>(d).is_some_and(|d: std::sync::Arc<Device>| d.aspects.strip.is_some())
+                tx.get::<Device>(d)
+                    .is_some_and(|d: std::sync::Arc<Device>| d.aspects.strip.is_some())
             };
             if !is_strip(tx, s.to) {
                 return Err(bad("to"));
             }
             let Some((_, copy)) = members.iter().find(|(old, _)| *old == s.strip.as_uuid()) else {
-                if self.fragment.records.iter().any(|r| r["id"] == s.strip.to_string()) {
+                if self
+                    .fragment
+                    .records
+                    .iter()
+                    .any(|r| r["id"] == s.strip.to_string())
+                {
                     continue;
                 }
                 return Err(bad("strip"));

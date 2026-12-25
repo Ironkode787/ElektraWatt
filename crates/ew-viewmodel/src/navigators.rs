@@ -784,6 +784,16 @@ pub fn library_state_tip(code: &str) -> Option<String> {
     crate::strings::lookup(&format!("library-state-tip-{code}")).map(str::to_owned)
 }
 
+/// The strips a terminal can go to, as a list offers them: each one's ID and its tag in the window's words, New strip
+/// last.
+pub(crate) fn strip_options(session: &ew_api::Session) -> Vec<(String, String)> {
+    let new = crate::strings::text(crate::key!("form-terminal-strip-new-plain")).to_owned();
+    (session.strip_choices().into_iter())
+        .map(|(id, tag)| (id.to_string(), strip_label(&tag)))
+        .chain([(ew_api::output::NEW_STRIP.to_owned(), new)])
+        .collect()
+}
+
 /// A terminal strip's label as the window shows it: a tag with a part not derived yet (`-X??`, a
 /// new strip before its first terminal) reads "New terminal strip · no tag yet"; any other tag as it is.
 pub fn strip_label(tag: &str) -> String {
@@ -810,9 +820,10 @@ pub(crate) fn unplaced_added(key: &str) -> Option<u16> {
 /// record is the terminal's device; `place.pick` takes its main function). The drag of the row, its Place on canvas… and
 /// Enter on a terminal ask it. `None` for every other row.
 pub fn undrawn_function<W>(node: &NavNode<W>) -> Option<ew_api::output::Uuid> {
-    (matches!(node.role, NavRole::Function | NavRole::Terminal) && node.badges.iter().any(|b| b == "unplaced"))
-        .then(|| node.records.first().copied())
-        .flatten()
+    (matches!(node.role, NavRole::Function | NavRole::Terminal)
+        && node.badges.iter().any(|b| b == "unplaced"))
+    .then(|| node.records.first().copied())
+    .flatten()
 }
 
 /// What a device row of the Unplaced devices navigator carries when it is dragged onto a panel page, in the tree and in

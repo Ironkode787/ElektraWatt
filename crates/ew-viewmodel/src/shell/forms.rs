@@ -20,6 +20,7 @@ use crate::key;
 use crate::shell::Frame;
 use crate::shell::supply_rows::{
     SupplyRows, follow_cell, follow_field, is_supply_form, origin_varies, says_untaken, tell_lines,
+    typed_names,
 };
 use crate::shell::whole::Whole;
 use crate::shell::whole::run_handler;
@@ -242,7 +243,7 @@ impl FormDialog {
                 self.fields.iter().any(|f| f.name == "strip" && f.value == "new")
             }
             // A PE beside other names: which kind it is.
-            ("tool.place_terminal", "earth") => super::schematic::asks_for_earth(self),
+            ("tool.place_terminal", "earth") => asks_for_earth(self),
             ("report_block.wire_standard", "folio") => {
                 self.fields.iter().any(|f| f.name == "place" && f.value == "page")
             }
@@ -1132,4 +1133,20 @@ mod tests {
             form.fields
         );
     }
+}
+
+/// Whether a terminal of this name is the protective earth's.
+pub(super) fn earth_name(name: &str) -> bool {
+    ew_api::output::conductor_of_name(name).is_some_and(|(t, _)| t == ew_api::PotentialType::Pe)
+}
+
+/// Whether the names typed into Terminal…'s `form` hold a PE beside others and its kind is not the PE's already.
+fn asks_for_earth(form: &FormDialog) -> bool {
+    let field = |name: &str| form.fields.iter().find(|f| f.name == name);
+    let names = field("from").map(|f| typed_names(&f.value)).unwrap_or_default();
+    let own = field("earth").and_then(|f| Some(f.options.first()?.0.clone()));
+    names.iter().any(|n| earth_name(n))
+        && !names.iter().all(|n| earth_name(n))
+        && field("levels").is_some_and(|f| f.value == "1")
+        && own.is_some_and(|k| field("kind").is_some_and(|f| f.value != k))
 }

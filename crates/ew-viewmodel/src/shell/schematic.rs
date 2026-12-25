@@ -35,4 +35,3 @@ mod strip_accessories;
 mod state;
 pub(in crate::shell) use interruption::IpForms;
 pub(crate) use state::State;
-pub(in crate::shell) use terminals::asks_for_earth;
