@@ -9,6 +9,7 @@
 use super::{EditorView, action, back_command, bar_command, label, next_step, panels};
 use crate::app::Event;
 use crate::components::{self, Kind};
+use crate::parts_place::{add_pin, enter_next, table_text};
 use crate::theme;
 use egui::{Align, Layout, Pos2, Rect, Sense, Stroke, Ui, UiBuilder, Vec2};
 use ew_viewmodel::command_bar::CommandSize;
@@ -16,6 +17,7 @@ use ew_viewmodel::ew_api::part_box::{Dir4, EDIT_STEP};
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::symbol_document::{DeviceBox, SIDES, SymbolEditor, side_word, side_words};
+use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::strings;
 use serde_json::json;
 
@@ -89,7 +91,7 @@ impl EditorView {
             .clicked()
                 && add_refusal.is_none()
             {
-                action(events, "part.pin", json!({ "add": true }));
+                add_pin(ui, &b.draft, events);
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 next_step(ui, shell, editor.save_label(), events);
@@ -100,7 +102,13 @@ impl EditorView {
     /// The left panel (doc 07 §5.6, picture v5): the part's head, its Pins table (Name, Carries, Gives, Edge, From the
     /// corner: one list of pins, the sheet's; a pin dragged changes its row, a row typed moves the pin), Add a pin,
     /// where a bus device's network ports are drawn, The box with its size, and what is left to do.
-    pub(super) fn box_outline(&mut self, ui: &mut Ui, b: &DeviceBox, events: &mut Vec<Event>) {
+    pub(super) fn box_outline(
+        &mut self,
+        ui: &mut Ui,
+        shell: &ShellModel,
+        b: &DeviceBox,
+        events: &mut Vec<Event>,
+    ) {
         let t = theme::current(ui.ctx());
         let outline = b.outline();
         let table = b.pin_table();
@@ -129,6 +137,17 @@ impl EditorView {
             };
             action(events, "part.box_select", params);
         };
+        // A field or a choice of a row that is not marked marks its pin, so that what is done next is done to it.
+        let used = |idx: u16, r: &egui::Response, events: &mut Vec<Event>| {
+            if (r.gained_focus() || r.clicked()) && !b.selection.contains(&idx) {
+                mark(idx, events);
+            }
+        };
+        // A place along an edge as a length, as Properties and the box's size read it ("4 mm").
+        let place = |at: i64| {
+            let mm = ew_viewmodel::shell::symbol_document::trim_mm((at * EDIT_STEP) as f64 / 1e6);
+            strings::format(key!("parts-size-mm"), &[&mm])
+        };
         panels::body(ui, "box-outline", |ui| {
             ui.add_space(t.space_3);
             ui.label(egui::RichText::new(b.title()).font(theme::font(&t.type_title)));
@@ -155,17 +174,21 @@ impl EditorView {
                         ui.label(crate::components::small_secondary(&t, label(head)));
                     }
                     ui.end_row();
-                    for line in &table {
+                    for (i, line) in table.iter().enumerate() {
+                        let next = table.get(i + 1);
                         let selected = b.selection.contains(&line.idx);
                         // The name: typed here where the part's pins are his (a bus device's too); a card's are the
                         // part's.
                         let name_cell = format!("{} {}", label(key!("box-pin-name")), line.name);
                         if from.is_none() {
-                            if let Some(name) =
-                                crate::parts_place::table_text(ui, &line.name, &name_cell, width * 0.22)
-                            {
-                                action(events, "part.pin", json!({ "pin": line.idx, "name": name }));
-                            }
+                            let field = Field::PinName { pin: line.idx.into() };
+                            let r =
+                                table_text(ui, shell, (field, &line.name, &name_cell), width * 0.22, events);
+                            enter_next(
+                                &r,
+                                next.map(|n| (Field::PinName { pin: n.idx.into() }, n.name.as_str())),
+                            );
+                            used(line.idx, &r, events);
                         } else if ui.selectable_label(selected, &line.name).clicked() {
                             // A card's pin names are the part's: a click on the row's name marks the pin.
                             mark(line.idx, events);
@@ -180,7 +203,7 @@ impl EditorView {
                         let mut side = side_word(&line.side);
                         let shown = side_words(&line.side);
                         let edge_cell = format!("{} {}", label(key!("box-pin-side")), line.name);
-                        components::choice(
+                        let choice = components::choice(
                             ui,
                             egui::ComboBox::from_id_salt(("box-pin-edge", line.idx))
                                 .selected_text(shown)
@@ -193,34 +216,27 @@ impl EditorView {
                                 }
                             },
                         )
-                        .response
-                        .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &edge_cell));
+                        .response;
+                        choice.widget_info(|| {
+                            egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &edge_cell)
+                        });
+                        used(line.idx, &choice, events);
                         if placed && side != side_word(&line.side) {
                             action(events, "part.pin", json!({ "pin": line.idx, "side": side }));
                         }
-                        // Its place along the edge as a length, as Properties and the box's size read it ("4 mm").
-                        let at = strings::format(
-                            key!("parts-size-mm"),
-                            &[&ew_viewmodel::shell::symbol_document::trim_mm(
-                                (line.at * 4) as f64,
-                            )],
-                        );
+                        let at = place(line.at);
                         let at_cell = format!("{} {}", label(key!("box-pin-from-corner")), line.name);
-                        if placed
-                            && let Some(typed) =
-                                crate::parts_place::table_text(ui, &at, &at_cell, width * 0.15)
-                            && let Ok(mm) = typed
-                                .trim()
-                                .trim_end_matches("mm")
-                                .trim()
-                                .replace(',', ".")
-                                .parse::<f64>()
-                        {
-                            action(
-                                events,
-                                "part.pin",
-                                json!({ "pin": line.idx, "side": side_word(&line.side), "at": mm }),
+                        if placed {
+                            let field = Field::PinPlace { pin: line.idx.into() };
+                            let r = table_text(ui, shell, (field, &at, &at_cell), width * 0.15, events);
+                            let below = next.map(|n| (n.idx, place(n.at)));
+                            enter_next(
+                                &r,
+                                below
+                                    .as_ref()
+                                    .map(|(idx, at)| (Field::PinPlace { pin: (*idx).into() }, at.as_str())),
                             );
+                            used(line.idx, &r, events);
                         }
                         if selected {
                             ui.label(egui::RichText::new("\u{25cf}").color(t.accent.color32()));
@@ -242,7 +258,7 @@ impl EditorView {
             if components::button(ui, Kind::Subtle, label(key!("box-add-pin")), from.as_deref(), 0.0)
                 .clicked()
             {
-                action(events, "part.pin", json!({ "add": true }));
+                add_pin(ui, &b.draft, events);
             }
             ui.add_space(t.space_3);
             ui.label(egui::RichText::new(label(key!("box-the-box"))).strong());

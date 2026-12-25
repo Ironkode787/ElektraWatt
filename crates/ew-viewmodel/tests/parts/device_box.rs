@@ -346,6 +346,72 @@ fn a_box_lands_on_the_grid_of_the_page_it_is_drawn_on() {
     }
 }
 
+/// A box whose pins stand 8 mm apart lands on a page of the 2.65 mm grid with its pins three steps apart, as the poles of
+/// the starter's three-pole breaker stand there, and two pins 16 mm apart are as far apart with a pin between them as
+/// without one.
+#[test]
+fn pins_8_mm_apart_stand_under_the_poles_of_a_starter_breaker() {
+    let tmp = Tmp::new("device-box-poles");
+    let mut s = new_project(&tmp);
+    new_box_part(&mut s, "DRV-8", &["L1", "L2", "L3", "A", "B"]);
+    done(&mut s, "parts.draw", json!({"what": "box"}));
+    done(&mut s, "part.box_size", json!({"width": 40, "height": 20}));
+    for (pin, side, at) in [
+        (0, "top", 8),
+        (1, "top", 16),
+        (2, "top", 24),
+        (3, "bottom", 8),
+        (4, "bottom", 24),
+    ] {
+        done(&mut s, "part.pin", json!({"pin": pin, "side": side, "at": at}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    let fine = json!({"number": 160, "title": "Boxes", "kind": "multi_line", "grid": {"num": 7_937_500, "den": 3}});
+    let page = json!({"cmd": "page.create", "params": fine});
+    done(&mut s, "command.run", page);
+    done(&mut s, "page.goto", json!({"folio": "160"}));
+    done(&mut s, "view.zoom_actual", json!({}));
+    place_part(&mut s, "DRV-8", (1, 1));
+    let t = tables(&s);
+    let b = t.reps.iter().find_map(|r| r.black_box.clone()).expect("the box");
+    let x = |idx: u16| b.cps.iter().find(|c| c.0 == idx).expect("the pin").1.0;
+    let poles = 7_937_500;
+    assert_eq!([x(1) - x(0), x(2) - x(1)], [poles; 2], "under the poles");
+    assert_eq!(x(4) - x(3), x(2) - x(0), "16 mm with a pin between and without");
+}
+
+/// An edge chosen for one pin puts that pin past the others there and leaves every other pin where it was typed; a pin
+/// added stands after the selected one, and is the one selected.
+#[test]
+fn an_edge_chosen_and_a_pin_added_leave_the_other_pins_where_they_stand() {
+    let tmp = Tmp::new("device-box-typed-places");
+    let mut s = new_project(&tmp);
+    new_box_part(&mut s, "PSU-9", &["L", "N", "PE", "+"]);
+    done(&mut s, "parts.draw", json!({"what": "box"}));
+    done(&mut s, "part.box_size", json!({"width": 40, "height": 20}));
+    for (pin, side, at) in [(0, "top", "4 mm"), (1, "top", "20"), (2, "bottom", "12"), (3, "bottom", "28")] {
+        done(&mut s, "part.pin", json!({"pin": pin, "side": side, "at": at}));
+    }
+    done(&mut s, "part.pin", json!({"pin": 2, "side": "top"}));
+    let place = |s: &ShellModel, name: &str| {
+        let pin = pins(s).into_iter().find(|p| p.0 == name).expect("the pin");
+        (pin.1, pin.2)
+    };
+    assert_eq!(place(&s, "L"), ("top", 4));
+    assert_eq!(place(&s, "N"), ("top", 20));
+    assert_eq!(place(&s, "PE"), ("top", 24));
+    assert_eq!(place(&s, "+"), ("bottom", 28));
+    done(&mut s, "part.box_select", json!({"pins": [0]}));
+    done(&mut s, "part.pin", json!({"add": true, "name": "L'"}));
+    assert_eq!(place(&s, "L'"), ("top", 8), "after the selected pin");
+    assert_eq!(place(&s, "N"), ("top", 20));
+    assert_eq!(device_box(&s).selection, [4]);
+    let said = crate::common::failed(&mut s, "part.pin", json!({"pin": 0, "side": "top", "at": "here"}));
+    assert!(!said.is_empty());
+}
+
 /// A part that is not his is never arranged: Arrange… on a starter part is refused in words, and Make my own from it
 /// is the way.
 #[test]

@@ -164,6 +164,11 @@ fields! {
         /// The pin.
         pin: u32,
     },
+    /// How far a pin of the box being arranged stands along its edge.
+    PinPlace {
+        /// The pin.
+        pin: u32,
+    },
     /// A one-line text of a drawing's Properties.
     DrawingText {
         /// The row's key.
@@ -292,6 +297,7 @@ impl Field {
             Field::MapSource | Field::SetSource => taker("parts.map", json!({}), "source"),
             Field::PinName { pin } => taker("part.pin", json!({ "pin": pin }), "name"),
             Field::PinGives { pin } => taker("part.pin", json!({ "pin": pin }), "gives"),
+            Field::PinPlace { pin } => taker("part.pin", json!({ "pin": pin }), "at"),
             Field::DrawingText { row, own, .. }
             | Field::DrawingLines { row, own, .. }
             | Field::DrawingNumber { row, own, .. } => {
@@ -362,6 +368,7 @@ impl Field {
             Field::SetSource
                 | Field::PinName { .. }
                 | Field::PinGives { .. }
+                | Field::PinPlace { .. }
                 | Field::DrawingText { .. }
                 | Field::DrawingLines { .. }
                 | Field::DrawingNumber { .. }
@@ -392,6 +399,7 @@ impl Field {
             | Field::SetSource
             | Field::PinName { .. }
             | Field::PinGives { .. }
+            | Field::PinPlace { .. }
             | Field::DrawingText { .. }
             | Field::DrawingLines { .. }
             | Field::DrawingNumber { .. }
@@ -482,6 +490,7 @@ impl Field {
             | Field::MapSource
             | Field::SetSource
             | Field::PinGives { .. }
+            | Field::PinPlace { .. }
             | Field::StyleHeight { .. }
             | Field::MarkerField { .. }
             | Field::BoxField { .. }
@@ -625,7 +634,7 @@ impl Whole {
             }
             Field::MapSource => self.parts_map().map(|_| String::new()),
             Field::SetSource => self.import_set().map(|s| s.file.clone()),
-            Field::PinName { .. } | Field::PinGives { .. } => {
+            Field::PinName { .. } | Field::PinGives { .. } | Field::PinPlace { .. } => {
                 let sheet = self.parts_place()?.sheet.as_ref()?;
                 Some(sheet.opened.to_string())
             }

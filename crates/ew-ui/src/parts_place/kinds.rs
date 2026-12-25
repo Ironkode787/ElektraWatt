@@ -78,9 +78,32 @@ pub(super) fn pins_section(
         )
         .clicked()
         {
-            events.push(Event::Action("part.pin", json!({ "add": true })));
+            add_pin(ui, d, events);
         }
     });
+}
+
+/// Add pin was pressed: the pin it adds takes the keys in its name's field, the name it comes with selected.
+pub(crate) fn add_pin(ui: &Ui, d: &ew_viewmodel::ew_api::PartSheet, events: &mut Vec<Event>) {
+    let (idx, name) = d.next_pin();
+    crate::tool_view::focus_selected(
+        ui.ctx(),
+        crate::fields::field_id(&Field::PinName { pin: idx.into() }),
+        &name,
+    );
+    events.push(Event::Action("part.pin", json!({ "add": true })));
+}
+
+/// Enter left a pin's field `r`: the same field of the next pin, `next` with its text, takes the keys. The Enter is spent,
+/// so that it does not leave that field too.
+pub(crate) fn enter_next(r: &egui::Response, next: Option<(Field, &str)>) {
+    if r.lost_focus()
+        && let Some((field, text)) = next
+        && r.ctx
+            .input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter))
+    {
+        crate::tool_view::focus_selected(&r.ctx, crate::fields::field_id(&field), text);
+    }
 }
 
 /// The table of the pins `pins`: Name, Carries and Gives (doc 08 §14.6 rule 1), a row each. The names are typed and the
@@ -120,7 +143,8 @@ pub(super) fn pins_table(
                 });
             }
             ui.end_row();
-            for pin in pins {
+            for (i, pin) in pins.iter().enumerate() {
+                let next = pins.get(i + 1);
                 let named = named && !d.is_channel_output(&pin.name);
                 let of_definition = d.carries_unsaid(pin);
                 let carries = match &of_definition {
@@ -129,11 +153,13 @@ pub(super) fn pins_table(
                 };
                 if named && editable {
                     let label = strings::format(key!("part-pin-name"), &[&pin.name]);
-                    TypedField::new(Field::PinName { pin: pin.idx.into() }, &label, &pin.name).show(
-                        ui,
-                        shell,
-                        events,
-                        |ui, e| ui.add(e.desired_width(name_width)),
+                    let field = Field::PinName { pin: pin.idx.into() };
+                    let r = TypedField::new(field, &label, &pin.name)
+                        .show(ui, shell, events, |ui, e| ui.add(e.desired_width(name_width)));
+                    enter_next(
+                        &r,
+                        (next.filter(|n| !d.is_channel_output(&n.name)))
+                            .map(|n| (Field::PinName { pin: n.idx.into() }, n.name.as_str())),
                     );
                 } else {
                     ui.label(&pin.name);
@@ -168,6 +194,10 @@ pub(super) fn pins_table(
                 let label = strings::format(key!("part-pin-gives"), &[&pin.name]);
                 let field = TypedField::new(Field::PinGives { pin: pin.idx.into() }, &label, &pin.gives)
                     .show(ui, shell, events, |ui, e| ui.add(e.desired_width(gives_width)));
+                enter_next(
+                    &field,
+                    next.map(|n| (Field::PinGives { pin: n.idx.into() }, n.gives.as_str())),
+                );
                 // A voltage the pin cannot give carries the mark of a refused cell.
                 crate::parts_sheet::cell(ui, &gives_field(pin.idx), &field);
                 if named {

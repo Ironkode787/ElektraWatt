@@ -153,9 +153,9 @@ impl Area<State> {
     }
 
     /// `part.pin {add?, name?, remove?, pin?, role?, gives?, side?, at?, before?}`: the pins of the part being edited. `add`
-    /// adds a pin (named `name`, else the next free number); `remove` removes pin `remove`; with `pin`: `name` and
-    /// `role` name it and say what it carries, `side` with `at` (millimetres along the edge) puts it there, and
-    /// `side` alone moves it in the pin table's order onto that edge, before pin `before` or last. Refused in words
+    /// adds a pin (named `name`, else the next free number), on the box arranged after the selected one; `remove` removes pin `remove`; with `pin`: `name` and
+    /// `role` name it and say what it carries, `side` with `at` (millimetres along the edge, a number or as it is typed)
+    /// puts it there, and `side` alone moves it onto that edge, before pin `before` or after the others. Refused in words
     /// for a part whose pins come from its channels or its symbol, except that a card's pin is put on its edge and
     /// moved along it (its name and what it carries are the part's). A bus device's pins are its own.
     pub(crate) fn act_part_pin(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -165,6 +165,17 @@ impl Area<State> {
                 .and_then(|n| u16::try_from(n).ok())
         };
         let text = |name: &str| p.get(name).and_then(Value::as_str);
+        let at = match p.get("at") {
+            Some(Value::String(typed)) => {
+                let typed = typed.trim();
+                let mm = typed.strip_suffix("mm").unwrap_or(typed).trim().replace(',', ".");
+                match mm.parse::<f64>().ok().filter(|mm| mm.is_finite()) {
+                    Some(mm) => Some(mm),
+                    None => return crate::shell::failed(key!("symbol-prop-invalid"), &[]),
+                }
+            }
+            at => at.and_then(Value::as_f64),
+        };
         let in_box = self
             .symbol_editor
             .as_ref()
@@ -184,9 +195,12 @@ impl Area<State> {
                     message: strings::render(&why(key!("box-side-invalid"), &[])),
                 };
             };
-            group_move(b, idx, side, p.get("at").and_then(Value::as_f64));
+            group_move(b, idx, side, at);
             return Outcome::Done;
         }
+        let after = (self.symbol_editor.as_ref())
+            .and_then(|e| e.device_box.as_ref())
+            .and_then(|b| b.selection.last().copied());
         let Some(draft) = self.pin_draft() else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
@@ -242,7 +256,7 @@ impl Area<State> {
         };
         let change = |d: &mut PartSheet| -> Result<Option<u16>, Why> {
             if p.get("add") == Some(&Value::Bool(true)) {
-                return Ok(Some(d.add_pin(text("name"))));
+                return Ok(Some(d.add_pin_after(after, text("name"))));
             }
             if p.contains_key("remove") {
                 let idx = index("remove").ok_or_else(|| why(key!("box-pin-unknown"), &[]))?;
@@ -266,14 +280,14 @@ impl Area<State> {
             }
             if let Some(word) = text("side") {
                 let side = side_of(word).ok_or_else(|| why(key!("box-side-invalid"), &[]))?;
-                let done = match p.get("at").and_then(Value::as_f64) {
+                let done = match at {
                     Some(mm) => place(d, idx, side, mm),
                     None => d.move_pin(idx, side, index("before")),
                 };
                 if !done {
                     return Err(why(key!("box-pin-unknown"), &[]));
                 }
-            } else if let Some(mm) = p.get("at").and_then(Value::as_f64) {
+            } else if let Some(mm) = at {
                 let side = d
                     .box_steps()
                     .pins

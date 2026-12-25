@@ -317,6 +317,7 @@ part-plug-with-socket = programming socket
 part-plug-with-resistor = switchable terminating resistor
 part-section-name = { $p0 } section
 part-hint-accessories = What this part brings with it. Per piece: for each terminal or device of this part. Per strip: once for each strip whose terminals use this part, after the last of them. Per rail group: the end brackets of a run of strips on one rail, one before it and one after each strip.
+part-hint-holes = X and Y are the centre of a hole, from the bottom-left corner of the front.
 part-hint-variants = The colours or versions of this part that a device chooses in Properties. A list prints the description above with the name of the variant after it, and its own numbers where you give them.
 part-hint-connections = The clamps of the pins: the wires each takes. A clamp without a range takes any wire.
 part-hint-cabinet = The front as the panel page draws it, and the holes a door or a plate gets for the part: X and Y are a hole's centre, from the front's bottom-left corner.

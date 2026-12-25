@@ -538,7 +538,7 @@ impl EditorView {
             ui.scope_builder(UiBuilder::new().max_rect(left), |ui| {
                 ui.set_clip_rect(left.intersect(ui.clip_rect()));
                 stop(ui, Stop::EditorOutline, left, key!("pane-editor-outline"));
-                self.box_outline(ui, b, events);
+                self.box_outline(ui, shell, b, events);
             });
             ui.scope_builder(UiBuilder::new().max_rect(centre), |ui| {
                 ui.set_clip_rect(centre.intersect(ui.clip_rect()));

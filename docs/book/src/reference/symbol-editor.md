@@ -140,7 +140,7 @@ arranged once you made your own from it.
   drag any edge or corner of the box to size it: the pins on that edge go with it, the others stay where they are,
   and the box gets no smaller than its pins need. A click selects a pin, `Shift` and `Ctrl` select more; the arrow
   keys move the selected pins one grid step along their edge and `Delete` removes them; `Ctrl+C` and `Ctrl+V` copy
-  them and paste pins of the same names, each last on its edge; **Add pin** adds one.
+  them and paste pins of the same names, each last on its edge; **Add a pin** adds one after the selected pin.
 - <a id="a-pin-of-the-box"></a>**Properties** shows the selected pin's **Name**, **Potential**, **Edge** and its place **Along the edge**; with no
   pin selected the box's width and height.
 

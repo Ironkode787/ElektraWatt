@@ -503,8 +503,9 @@ A cable part carries what the features read: its cores, each with its own cross-
   edges. Its pins are its `cp_pattern`; `box` says where they stand: the box's size, and for each pin its edge and
   its distance along it. Placing the part draws that box with one click (`box.black`): the layout is read onto the
   page's connection grid in its order and on its sides, each distance (corner to pin, pin to pin, pin to corner)
-  taken up to whole steps of that grid, so a box laid out on 4 mm comes out no tighter on a page of another grid and
-  its pins stand on that page's grid points; every pin at least one step from the corners and from its neighbours,
+  taken up to whole steps of that grid (less than a quarter of a step over is not taken up: 8 mm is three steps of the
+  2.65 mm grid, as the poles of the starter's symbols stand), so a box laid out on 4 mm comes out no tighter on a page
+  of another grid and its pins stand on that page's grid points; every pin at least one step from the corners and from its neighbours,
   the box widened where the pins need it; a pin the layout does not list stands on the bottom edge after the
   others. A part without `box` is drawn by two clicks, the first half of its pins on top and the rest below. The
   placed box is the page's: its edges and pins are still dragged there (`box.reshape`), and a later change of the

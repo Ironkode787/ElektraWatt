@@ -97,6 +97,7 @@ pub fn table_hint(path: &str) -> Option<&'static str> {
     let key = match path {
         "accessories" => key!("part-hint-accessories"),
         "variants" => key!("part-hint-variants"),
+        "mech.holes" => key!("part-hint-holes"),
         "sections.fluid.ports" => key!("part-hint-fluid-ports"),
         _ => return None,
     };

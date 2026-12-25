@@ -15,13 +15,14 @@ use ew_viewmodel::ew_api::parts::{Lives, PartFound, PartScope};
 use ew_viewmodel::shell::ShellModel;
 use ew_viewmodel::shell::parts::parts_place::{group_hint, group_line, lives_words, table_hint, table_title};
 use ew_viewmodel::shell::parts_place_state::{Asking, LIST_ROWS, OpenSheet, PartsPlace};
+use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::{count_key, key, strings};
 use serde_json::json;
 
 use crate::app::Event;
 use crate::components;
 use crate::components::Tip as _;
-use crate::fields::{kept_field, view_field};
+use crate::fields::{TypedField, kept_field, view_field};
 use crate::icons::IconId;
 use crate::part_dialog::elide_to;
 use crate::theme;
@@ -36,6 +37,7 @@ mod strip;
 mod symbols;
 mod tables;
 
+pub(crate) use kinds::{add_pin, enter_next};
 use kinds::{bus_section, cable_section, pins_section, plc_section, plug_section};
 use pictures::pictures_column;
 pub(crate) use strip::drawing_strip;
@@ -2243,6 +2245,9 @@ fn front_section(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Ev
     let save = crate::parts_sheet::grid(ui, cells, events);
     ui.add_space(t.space_3);
     if let Some(table) = d.table("mech.holes") {
+        if let Some(text) = table_hint(table.path) {
+            ui.add(egui::Label::new(components::small_secondary(&t, text)).wrap());
+        }
         crate::parts_sheet::ringed(ui, ringed_at(e, table.path), |ui| {
             declared_table(ui, e, table, editable, events);
         });
@@ -2679,15 +2684,19 @@ pub(crate) fn pin_cell(
     (text != value).then_some(text)
 }
 
-/// A cell's text field of a sheet table: no frame, a hairline under it, named `name`; the text typed when it changed.
-pub(crate) fn table_text(ui: &mut Ui, value: &str, name: &str, width: f32) -> Option<String> {
+/// A typed field in a cell of the box's pin table, `field` on `value`, named `name`: no frame, a hairline under it.
+pub(crate) fn table_text(
+    ui: &mut Ui,
+    shell: &ShellModel,
+    (field, value, name): (Field, &str, &str),
+    width: f32,
+    events: &mut Vec<Event>,
+) -> egui::Response {
     let t = theme::current(ui.ctx());
-    let mut text = value.to_owned();
-    let edit = kept_field(ui, &mut text, |ui, e| {
+    let edit = TypedField::new(field, name, value).show(ui, shell, events, |ui, e| {
         ui.add(e.frame(egui::Frame::NONE).desired_width(width))
     });
-    edit.widget_info(|| named_edit(value, &text, name));
-    // A text longer than the cell shows (a piece's pins "L+, M, PE") is whole in its tooltip.
+    // A text longer than the cell shows is whole in its tooltip.
     let edit = if components::text_width(ui, value, theme::font(&t.type_body)) > width {
         edit.on_hover_text(value)
     } else {
@@ -2703,7 +2712,7 @@ pub(crate) fn table_text(ui: &mut Ui, value: &str, name: &str, width: f32) -> Op
         edit.rect.bottom(),
         theme::stroke(t.border_width, colour),
     );
-    (text != value).then_some(text)
+    edit
 }
 
 #[cfg(test)]

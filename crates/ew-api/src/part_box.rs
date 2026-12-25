@@ -173,7 +173,7 @@ fn rows_apart(b: &mut BoxSteps) {
 /// The device box of the pins `cps` (in the pattern's order) on a connection grid of `step` nanometres: with
 /// `layout` each listed pin on its edge in the layout's order, each distance (from the corner to the first pin, from
 /// pin to pin, from the last pin to the far corner) taken up to whole steps and at least one, so that a layout drawn
-/// on another grid keeps its order and sides and comes out no tighter; a pin the layout does not list on the bottom
+/// on another grid keeps its order and sides and comes out no tighter (by more than a quarter of a step); a pin the layout does not list on the bottom
 /// edge after the others. Without a layout, [`split`] and [`spread`] on a box as wide as its longer row needs.
 pub fn steps(cps: &[u16], outputs: &[u16], layout: Option<&PartBox>, step: i64) -> BoxSteps {
     let step = step.max(1);
@@ -199,10 +199,12 @@ pub fn steps(cps: &[u16], outputs: &[u16], layout: Option<&PartBox>, step: i64) 
             pins,
         };
     };
-    // A distance in whole steps, taken up to the next step: a layout drawn on another grid comes out no tighter.
+    // A distance in whole steps, taken up to the next step: a layout drawn on another grid comes out no tighter. One less
+    // than a quarter of a step over is not taken up: 8 mm is three steps of the QET grid (7.94 mm), as the poles of the
+    // starter's symbols stand on it.
     let up = |nm: i64| -> i64 {
-        let nm = i128::from(nm.max(0));
-        i64::try_from((nm + i128::from(step) - 1) / i128::from(step)).unwrap_or(i64::MAX / 4)
+        let (nm, step) = (i128::from(nm.max(0)), i128::from(step));
+        i64::try_from((nm + step - 1 - step / 4) / step).unwrap_or(i64::MAX / 4)
     };
     let mut sides: [Vec<(u16, i64)>; 4] = Default::default();
     let slot = |side: &Dir4| match side {
@@ -252,6 +254,20 @@ pub fn steps(cps: &[u16], outputs: &[u16], layout: Option<&PartBox>, step: i64) 
 }
 
 impl BoxSteps {
+    /// Puts pin `idx` on the edge `side` at the step `at`, the box made as long as that edge then needs.
+    fn put(&mut self, idx: u16, side: Dir4, at: i64) {
+        let length = if horizontal(&side) {
+            &mut self.w
+        } else {
+            &mut self.h
+        };
+        *length = (*length).max(at + 1);
+        match self.pins.iter_mut().find(|p| p.0 == idx) {
+            Some(pin) => (pin.1, pin.2) = (side, at),
+            None => self.pins.push((idx, side, at)),
+        }
+    }
+
     /// Sizes the box `w` by `h` steps with the change of width made at its left edge when `from_left` (else at its
     /// right) and of height at its top when `from_top` (else at its bottom): the pins on the edge that moves go with
     /// it, the others stay where they stand, and the box stops where a pin would come nearer than one step to its
@@ -636,22 +652,46 @@ impl PartSheet {
     /// Adds a pin named `name` (else the next number that no pin has) and returns its index. On a box with a layout
     /// it stands on the bottom edge, after the others.
     pub fn add_pin(&mut self, name: Option<&str>) -> u16 {
+        self.add_pin_after(None, name)
+    }
+
+    /// The pin [`PartSheet::add_pin`] adds next: its index, and its name where none is given.
+    pub fn next_pin(&self) -> (u16, String) {
         let idx = self.pins.iter().map(|p| p.idx + 1).max().unwrap_or(0);
-        let name = match name.map(str::trim).filter(|n| !n.is_empty()) {
-            Some(n) => n.to_owned(),
-            None => (1..)
-                .map(|n: u32| n.to_string())
-                .find(|n| !self.pins.iter().any(|p| p.name == *n))
-                .unwrap_or_default(),
-        };
-        self.pins.push(PinRow {
-            idx,
-            name,
-            role: String::new(),
-            gives: String::new(),
-        });
+        let name = (1..)
+            .map(|n: u32| n.to_string())
+            .find(|n| !self.pins.iter().any(|p| p.name == *n))
+            .unwrap_or_default();
+        (idx, name)
+    }
+
+    /// [`PartSheet::add_pin`] after pin `after`: listed after it, and on a box with a layout at the first free place past
+    /// it on its edge, the edge made longer where it needs it; the other pins stay.
+    pub fn add_pin_after(&mut self, after: Option<u16>, name: Option<&str>) -> u16 {
+        let (idx, free) = self.next_pin();
+        let at = after.and_then(|a| self.pins.iter().position(|p| p.idx == a));
+        self.pins.insert(
+            at.map_or(self.pins.len(), |at| at + 1),
+            PinRow {
+                idx,
+                name: name
+                    .map(str::trim)
+                    .filter(|n| !n.is_empty())
+                    .map_or(free, str::to_owned),
+                role: String::new(),
+                gives: String::new(),
+            },
+        );
         if self.box_.is_some() {
-            self.relayout(|_| {});
+            self.relayout(|b| {
+                let Some((_, side, at)) = b.pins.iter().find(|p| Some(p.0) == after).cloned() else {
+                    return;
+                };
+                b.pins.retain(|p| p.0 != idx);
+                let taken = |k: i64| b.pins.iter().any(|p| p.1 == side && p.2 == k);
+                let at = (at + 1..).find(|k| !taken(*k)).unwrap_or(at + 1);
+                b.put(idx, side, at);
+            });
         }
         self.pins_to_table();
         idx
@@ -887,8 +927,9 @@ impl PartSheet {
 
     /// Moves pin `idx` in the order the pin table lists them (the edges top, bottom, left, right, each from its
     /// start): onto the edge `side`, before pin `before` there, or last on it. On its own edge the pins keep the
-    /// edge's places and change order; on another edge that edge's pins are spread anew, a card's box as high as both
-    /// rows need ([`rows_apart`]). Whether the part has the pin.
+    /// edge's places and change order. Last on another edge it stands a step past that edge's last pin, or in the middle
+    /// of an empty edge, and the others stay where they stand; before a pin there that edge's pins are spread anew. A
+    /// card's box is made as high as both rows need ([`rows_apart`]). Whether the part has the pin.
     pub fn move_pin(&mut self, idx: u16, side: Dir4, before: Option<u16>) -> bool {
         if !self.pins.iter().any(|p| p.idx == idx) {
             return false;
@@ -903,6 +944,15 @@ impl PartSheet {
                 .map(|p| (p.0, p.2))
                 .collect();
             row.sort_by_key(|(_, at)| *at);
+            if !same && before.is_none() {
+                let length = if horizontal(&side) { b.w } else { b.h };
+                let at = row.last().map_or(spread(length, 1, 0), |(_, at)| at + 1);
+                b.put(idx, side, at);
+                if card {
+                    rows_apart(b);
+                }
+                return;
+            }
             let at = before
                 .and_then(|other| row.iter().position(|(i, _)| *i == other))
                 .unwrap_or(row.len());

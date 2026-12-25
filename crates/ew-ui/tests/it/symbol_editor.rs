@@ -578,6 +578,8 @@ fn box_with_three_pins(tmp: &Tmp) -> Driver {
         let add = d.labels().into_iter().find(|(l, _)| l == "Add a pin").unwrap().1;
         d.input(&click(add));
     }
+    // The name the last pin came with is not typed: the keys go to the drawing.
+    d.input(&click(d.find("Device box of DRV-1").expect("the box's drawing")));
     d
 }
 
@@ -620,6 +622,44 @@ fn the_pins_table_reads_a_pin_s_place_as_a_length() {
         d.value(&format!("From the corner {name}")),
         Some(format!("{} mm", at * 4))
     );
+}
+
+/// The pin table by hand: a click in a row marks its pin, so what is typed is its; Enter goes to the same cell of the row
+/// below, its text selected; Add a pin puts a pin after the marked one and opens its name to be typed over.
+#[test]
+fn the_pin_table_is_typed_from_row_to_row() {
+    let tmp = Tmp::new();
+    let mut d = box_with_three_pins(&tmp);
+    let marked = |d: &mut Driver| {
+        let b = d.shell_mut().symbol_editor().unwrap().device_box().unwrap();
+        b.selection.clone()
+    };
+    done(&mut d, "part.box_select", json!({"pins": [2]}));
+    d.settle();
+    let name = d.find("Name 1").expect("the first pin's name");
+    d.input(&click(name));
+    assert_eq!(marked(&mut d), [0], "the pin of the row clicked");
+    d.input(&key("ctrl+a"));
+    for text in ["L1", "L2"] {
+        d.input(&Input::Type { text: text.into() });
+        d.input(&key("Enter"));
+    }
+    let names = |d: &mut Driver| -> Vec<String> { box_now(d).1.into_iter().map(|p| p.0).collect() };
+    assert_eq!(names(&mut d), ["L1", "L2", "3"]);
+    assert_eq!(marked(&mut d), [2], "the row the keys are in");
+    done(&mut d, "part.box_select", json!({"pins": [0]}));
+    d.settle();
+    let add = d.labels().into_iter().find(|(l, _)| l == "Add a pin").unwrap().1;
+    d.input(&click(add));
+    d.settle();
+    d.input(&Input::Type { text: "PE".into() });
+    d.input(&key("Enter"));
+    let listed: Vec<String> = {
+        let b = d.shell_mut().symbol_editor().unwrap().device_box().unwrap();
+        b.draft.pins.iter().map(|p| p.name.clone()).collect()
+    };
+    assert_eq!(listed, ["L1", "PE", "L2", "3"], "after the marked pin");
+    d.shell_mut().shutdown();
 }
 
 /// The box through the window: Arrange… in Parts opens it on the part being made; Add pin puts

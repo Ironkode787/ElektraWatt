@@ -786,6 +786,25 @@ fn opener(tmp: &Tmp, kind: FieldKind) -> (Window, On, Way) {
             };
             (h, On::Over, way)
         }
+        FieldKind::PinPlace => {
+            let mut h = sample("102");
+            a_box(&mut h);
+            let open = move |h: &mut Window, _: bool| {
+                let editor = h.state().shell().symbol_editor();
+                if editor.is_none_or(|e| e.device_box().is_none()) {
+                    run(h, "parts.draw", json!({"what": "box"}));
+                    run(h, "part.box_size", json!({"width": 40, "height": 20}));
+                }
+            };
+            let way = Way {
+                open: Box::new(open),
+                name: |_| Some("From the corner"),
+                good: ["16 mm", "20 mm"],
+                // Refused as a number of a drawing is: by the drawing, which keeps the pin where it stands.
+                refused: None,
+            };
+            (h, On::Over, way)
+        }
         FieldKind::DrawingText
         | FieldKind::DrawingLines
         | FieldKind::DrawingNumber

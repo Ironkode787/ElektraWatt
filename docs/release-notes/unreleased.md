@@ -107,3 +107,6 @@ change here.
 - behaviour-change: A symbol of your own is placed on a page of another connection grid as a copy drawn on the page's grid whatever places it: a part drawn with it, a device not placed yet, Change symbol, a test placement; it was refused ("Place it on a page with its grid").
 - behaviour-change: A symbol of your own with a polyline is saved; it was refused for "a field this version does not know: closed".
 - api-break: `symbol.new_page` is gone: a test placement or a saved symbol goes on the page in front whatever its grid, and `picker.new_page` places it on a new page with its own.
+- behaviour-change: In the pin table of a part's box a click in a row selects its pin, Enter goes to the next pin, Add a pin puts it after the selected one with its name ready to be typed over, and an edge chosen for one pin leaves the others where they stand.
+- behaviour-change: A box whose pins stand 8 mm apart is placed on a 2.65 mm page with its pins under the poles of the starter symbols; they came a grid step wider. Boxes placed already stay as they are.
+- The holes of a part say where X and Y are measured from.
