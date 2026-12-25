@@ -495,7 +495,7 @@ fn drop_records(fragment: &mut Fragment, dropped: &mut BTreeSet<Uuid>) {
 /// with these differences: `orient` turns the fragment about its anchor before effect 5's move (a grid coordinate keeps
 /// its whole grid steps from the anchor, any other its nanometres; a representation's orientation becomes `orient`
 /// after its own, so its text-slot overrides and black-box outline, which are relative to it, turn with it; route
-/// vertices, junctions, page items and structure-box outlines turn as points, an arc's start and a free text's angle as
+/// vertices, junctions (a bevel turning with them), page items and structure-box outlines turn as points, an arc's start and a free text's angle as
 /// directions, a wire marker stays along its wire; a route end then meets its CP's new point); the records take the set
 /// of `v5(instance, local ID)` in the order of their local IDs (`ew_ids::v5::in_order`) and a channel
 /// `plc_channel_id(new module, number)` (ADR-0004 amendment 2); frozen tags

@@ -12,8 +12,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use ew_ids::{Id, Uuid};
 use ew_model::{LINKS, LinkDecl, Policy};
 use ew_schema::{
-    Connection, Device, Endpoint, GraphicShape, Junction, Kind, LibDocument, LibRef, Medium, NumberSpec,
-    Page, PageItemKind, PageType, Record, Representation, StructureNode, TagScheme,
+    Connection, Device, Endpoint, GraphicShape, Junction, JunctionStyle, Kind, LibDocument, LibRef, Medium,
+    NumberSpec, Page, PageItemKind, PageType, Record, Representation, StructureNode, TagScheme,
 };
 use ew_units::{Angle2, Grid, Nm, Orient2, Pt2};
 use schemars::JsonSchema;

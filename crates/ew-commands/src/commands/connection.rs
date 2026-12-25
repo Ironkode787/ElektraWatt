@@ -149,6 +149,19 @@ pub(super) fn square(a: (i64, i64), b: (i64, i64)) -> bool {
     a.0 * b.0 + a.1 * b.1 == 0
 }
 
+/// The rotation (`R0`–`R270`) whose bevel stroke joins the two square unit directions `a` and `b`
+/// (at `R0` the bevel joins the left arm and the one below).
+pub(super) fn bevel_for_pair(a: (i64, i64), b: (i64, i64)) -> Option<Orient2> {
+    Orient2::ALL[..4].iter().copied().find(|o| {
+        let unit = |p: Pt2| (p.x.0, p.y.0);
+        let pair = [
+            unit(o.apply(Pt2::new(ew_units::Nm(-1), ew_units::Nm(0)))),
+            unit(o.apply(Pt2::new(ew_units::Nm(0), ew_units::Nm(1)))),
+        ];
+        pair.contains(&a) && pair.contains(&b)
+    })
+}
+
 /// The way a bevel junction points (docs/design/06a-drafting.md §2.3, §7.6): its stroke joins the arm of the second
 /// wire of its sequence (which leads to the terminal that carries two wires of the chain) and the first wire's arm
 /// where the two stand square, else the third's; `None` where the routes give no such pair (an unrouted arm, arms in
@@ -164,15 +177,7 @@ pub(crate) fn bevel_orient(tx: &TxBuilder<'_>, j: &Junction) -> Option<Orient2> 
         .flatten()
         .filter(|a| square(*a, b))
         .or_else(|| arms.get(2).copied().flatten().filter(|a| square(*a, b)))?;
-    // At `r0` the bevel's stroke joins the left arm and the one below.
-    Orient2::ALL[..4].iter().copied().find(|o| {
-        let unit = |p: Pt2| (p.x.0, p.y.0);
-        let pair = [
-            unit(o.apply(Pt2::new(ew_units::Nm(-1), ew_units::Nm(0)))),
-            unit(o.apply(Pt2::new(ew_units::Nm(0), ew_units::Nm(1)))),
-        ];
-        pair.contains(&b) && pair.contains(&other)
-    })
+    bevel_for_pair(b, other)
 }
 
 /// Sets the way each bevel junction of `junctions` points from the routes that meet at it ([`bevel_orient`]).

@@ -251,6 +251,9 @@ impl Insertion<'_> {
                 Record::Junction(j) => {
                     let before = j.at;
                     j.at = motion.point(j.at).map_err(|_| too_far(*i))?;
+                    if let JunctionStyle::Bevel(b) = &mut j.style {
+                        b.orient = motion.bevel_orient(b.orient);
+                    }
                     moved_junctions.insert(j.id, (before, j.at));
                 }
                 Record::PageItem(item) => match &mut item.kind {

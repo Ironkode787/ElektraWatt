@@ -492,6 +492,175 @@ fn a_window_macro_at_90_degrees_keeps_its_wires_on_their_cps() {
     assert_eq!(cp_nets(&old_links), cp_nets(&new_links));
 }
 
+/// A window macro holding a bevel junction inserted in each of the eight orientations (rotations and mirrors): the
+/// bevel's stored orientation stays one of `R0`–`R270` and joins the same two wire arms as the turned routes.
+#[test]
+fn a_turned_or_mirrored_window_macro_turns_its_bevel_junctions() {
+    let (_root, t, lib) = user_library("ew-api-orient-bevel");
+    let mut s = sample(Some(t));
+    let p106 = add_folio_106(&mut s);
+    let g = ew_units::Grid::QET_10PX;
+    let pt = |kx: i64, ky: i64| Pt2::new(g.at(kx).unwrap(), g.at(ky).unwrap());
+
+    // Place three copies of -101F1's embedded symbol on folio 106 and draw a T-tap to make a bevel junction.
+    let symbol = {
+        let q = s.query();
+        let d = Id::from_uuid(device(&s, "-101F1"));
+        let r = q
+            .idx()
+            .reps_by_page(Id::from_uuid(page_of(&s, "101")))
+            .filter_map(|id| q.reps().get(id))
+            .find(|r| r.functions.iter().any(|f| q.functions().get(*f).and_then(|f| f.device) == Some(d)))
+            .expect("-101F1 rep");
+        r.symbol
+    };
+    let mut reps = Vec::new();
+    let mut fns = Vec::new();
+    for (kx, ky) in [(16, 16), (36, 16), (26, 28)] {
+        let cmd = AnyCommand {
+            name: "device.place".into(),
+            params: json!({
+                "page": p106.to_string(),
+                "symbol": symbol.to_string(),
+                "pos": pt(kx, ky),
+                "target": {"new_device": {"letter": "F"}},
+            }),
+        };
+        let preview = s.preview(&cmd).unwrap();
+        let rep = preview.outcome().primary.expect("rep").1.as_uuid();
+        s.commit(preview).unwrap();
+        let f = s.query().reps().get(Id::from_uuid(rep)).unwrap().functions[0].as_uuid();
+        reps.push(rep);
+        fns.push(f);
+    }
+    let cp_at = |s: &Session, f: Uuid| {
+        s.page_tables("106")
+            .unwrap()
+            .cps
+            .iter()
+            .find(|c| c.function == f && c.idx == 0)
+            .map(|c| Pt2::new(ew_units::Nm(c.at.0), ew_units::Nm(c.at.1)))
+            .expect("cp 0")
+    };
+    let p0 = cp_at(&s, fns[0]);
+    let p1 = cp_at(&s, fns[1]);
+    let p2 = cp_at(&s, fns[2]);
+    let mid = Pt2::new(p2.x, p0.y);
+    let draw_trunk = AnyCommand {
+        name: "connection.draw".into(),
+        params: json!({
+            "a": {"cp": {"function": fns[0].to_string(), "idx": 0}},
+            "b": {"cp": {"function": fns[1].to_string(), "idx": 0}},
+            "page": p106.to_string(),
+            "route": [p0, p1],
+        }),
+    };
+    let preview = s.preview(&draw_trunk).unwrap();
+    let trunk = preview.outcome().primary.expect("wire").1.as_uuid();
+    s.commit(preview).unwrap();
+    run(
+        &mut s,
+        "connection.draw",
+        json!({
+            "a": {"on_connection": {"connection": trunk.to_string(), "at": mid}},
+            "b": {"cp": {"function": fns[2].to_string(), "idx": 0}},
+            "page": p106.to_string(),
+            "route": [mid, p2],
+        }),
+    );
+
+    let t106 = s.page_tables("106").unwrap();
+    assert_eq!(t106.junctions.len(), 1, "one bevel junction");
+    let scope: Vec<Uuid> = reps
+        .iter()
+        .copied()
+        .chain(t106.junctions.iter().map(|j| j.id))
+        .chain(t106.connections.iter().map(|c| c.id))
+        .collect();
+    let spec = MacroSpec {
+        key: "bevel-tap".into(),
+        name: MlText::neutral("Bevel tap"),
+        description: MlText::neutral(""),
+        scope: MacroScope::Window(scope),
+        origin: None,
+        keep_tags: Vec::new(),
+        variables: Vec::new(),
+        groups: Vec::new(),
+        value_sets: Vec::new(),
+    };
+    let saved = s.save_macro(lib, &spec).unwrap();
+    let section = section_of(&s, "101");
+    run(
+        &mut s,
+        "page.create",
+        json!({"number": 107, "title": "Bevel Target", "section": section}),
+    );
+    let p107 = page_of(&s, "107");
+    let target = pt(50, 40);
+
+    let arm_dir = |at: Pt2, route: &[Pt2]| -> (i64, i64) {
+        let next = if route.first() == Some(&at) {
+            route.iter().find(|p| **p != at).copied().expect("arm step")
+        } else {
+            assert_eq!(route.last(), Some(&at), "route ends at junction");
+            route.iter().rev().find(|p| **p != at).copied().expect("arm step")
+        };
+        let (dx, dy) = (next.x.0 - at.x.0, next.y.0 - at.y.0);
+        if dx.abs() >= dy.abs() {
+            (dx.signum(), 0)
+        } else {
+            (0, dy.signum())
+        }
+    };
+
+    for (i, orient) in Orient2::ALL.into_iter().enumerate() {
+        let inst = Uuid::from_u128(0x2000 + i as u128);
+        let cmd = s
+            .insert_macro(
+                &saved.reference,
+                &InsertAt {
+                    page: p107,
+                    at: Some(target),
+                    orient,
+                },
+                &MacroValues::default(),
+                inst,
+            )
+            .unwrap();
+        commit(&mut s, &cmd);
+        let q = s.query();
+        let j = q
+            .idx()
+            .junctions_by_page(Id::from_uuid(p107))
+            .filter_map(|id| q.junctions().get(id))
+            .next()
+            .expect("inserted junction");
+        let ew_schema::JunctionStyle::Bevel(b) = &j.style else {
+            panic!("{orient:?}: expected bevel, got {:?}", j.style);
+        };
+        assert!(
+            Orient2::ALL[..4].contains(&b.orient),
+            "{orient:?}: bevel orient {:?} must be R0..R270",
+            b.orient
+        );
+        let c0 = q.connections().get(j.sequence[0]).expect("arm 0");
+        let c1 = q.connections().get(j.sequence[1]).expect("arm 1");
+        let expected_arms = [arm_dir(j.at, &c0.route), arm_dir(j.at, &c1.route)];
+        let unit = |p: Pt2| (p.x.0, p.y.0);
+        let bevel_arms = [
+            unit(b.orient.apply(Pt2::new(ew_units::Nm(-1), ew_units::Nm(0)))),
+            unit(b.orient.apply(Pt2::new(ew_units::Nm(0), ew_units::Nm(1)))),
+        ];
+        assert!(
+            bevel_arms.contains(&expected_arms[0]) && bevel_arms.contains(&expected_arms[1]),
+            "{orient:?}: bevel {:?} joins {bevel_arms:?}, but turned routes leave along {expected_arms:?}",
+            b.orient
+        );
+        drop(q);
+        s.undo(&ew_api::Origin::Gui).unwrap();
+    }
+}
+
 /// A window macro holding EW's interruption-point forms (folio 102's incoming marks) is refused turned, in words,
 /// since those points always point right.
 #[test]
