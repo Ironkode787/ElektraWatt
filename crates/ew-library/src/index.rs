@@ -34,8 +34,10 @@ pub const INDEX_FILE: &str = "library-index-v1.sqlite";
 /// The schema version (`PRAGMA user_version`); 2: a part's `descr` holds its description's JSON, its languages
 /// apart, the full-text table every language; 3: a part's `category` is where it is listed (`ew_schema::listed_under`:
 /// its own, else its main function's), `own_category` what was typed, an FnDef's `cat2` its third level; 4: a
-/// part's function holds no pin count, which nothing read. An index of an earlier version is deleted and built anew at its first open, so no earlier answer stays.
-const SCHEMA_VERSION: i64 = 4;
+/// part's function holds no pin count, which nothing read; 5: a part's `sha256` is that of the part without a list of
+/// contacts (`ew_format::drop_part_contacts`). An index of an earlier version is deleted and built anew at its first
+/// open, so no earlier answer stays.
+const SCHEMA_VERSION: i64 = 5;
 
 const SCHEMA: &str = "
 CREATE TABLE library(lib TEXT PRIMARY KEY, generation INTEGER NOT NULL, path TEXT NOT NULL);

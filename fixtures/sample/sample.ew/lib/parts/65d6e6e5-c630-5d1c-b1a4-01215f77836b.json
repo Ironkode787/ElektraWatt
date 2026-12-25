@@ -4,7 +4,7 @@
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "f3bfa1b5-42c4-5347-a93d-f94fe38c13eb",
   "version": "0.1.5",
-  "sha256": "sha256:38b40dc778eb31f4b97dff9feb0b5ea93547a869ed693a48c9763c6ad236ad86",
+  "sha256": "sha256:80e4c272320b9ae993e9a4d863c3049a7ae1ae7b5cddc08af72cad0c699918f5",
   "meta": {
     "key": "EW-GEN-CON-1",
     "licence": "CC0-1.0",
@@ -85,12 +85,6 @@
       },
       "cps": [8, 9]
     }
-  ],
-  "contacts": [
-    {"kind": "no", "cps": ["1", "2"]},
-    {"kind": "no", "cps": ["3", "4"]},
-    {"kind": "no", "cps": ["5", "6"]},
-    {"kind": "no", "cps": ["13", "14"]}
   ],
   "mech": {"width": 45000000, "height": 85000000, "depth": 80000000, "mount_kind": "ts35x7_5"}
 }

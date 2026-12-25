@@ -12,8 +12,8 @@ use crate::common;
 use common::fill;
 use common::lines::{GOLDEN, GOLDEN_LIB};
 use ew_schema::{
-    AlternativeKind, ClampType, ContactKind, FileRule, Kind, KindStatus, LibDocument, MacroKind, MountKind,
-    PartKind, Record, RepType, VarType,
+    AlternativeKind, ClampType, FileRule, Kind, KindStatus, LibDocument, MacroKind, MountKind, PartKind,
+    Record, RepType, VarType,
 };
 use ew_units::{Nm, Vec2Nm};
 
@@ -86,22 +86,6 @@ fn the_twin_terminal_fixture_types_the_clamp_members() {
     assert!(cp.twin_ferrule);
     assert!(!p.cp_pattern[1].twin_ferrule);
     assert_eq!(p.cp_pattern[1].max_conductors, None);
-}
-
-#[test]
-fn the_contactor_fixture_types_two_contacts() {
-    let p = part(r#""id":"@PART_CONT""#);
-    let kinds: Vec<&ContactKind> = p.contacts.iter().map(|c| &c.kind).collect();
-    assert_eq!(kinds, [&ContactKind::No, &ContactKind::Nc]);
-    assert_eq!(
-        p.contacts[0].cps.iter().map(|c| c.as_str()).collect::<Vec<_>>(),
-        ["13", "14"]
-    );
-    assert_eq!((p.contacts[0].seq, p.contacts[1].seq), (Some(1), Some(2)));
-    assert_eq!(
-        p.contacts[1].special.as_ref().map(|s| s.as_str()),
-        Some("early break")
-    );
 }
 
 #[test]
@@ -197,7 +181,6 @@ fn a_part_written_before_part_one_reads_its_members_typed() {
         r#""manufacturer":{"library":"@LIB","item":"@ITEM_MFR","version_req":"^1"},"part_number":"2904602","#,
         r#""sections":{"duct":{"inner_width":56000000}},"#,
         r#""alternatives":[{"kind":"successor","part":{"item":"@ITEM_PSU2","library":"@LIB","version_req":"^1"}}],"#,
-        r#""contacts":[{"cps":["13","14"],"kind":"no"}],"#,
         r#""mech":{"clearance":{"top":50000000},"depth":125000000,"height":130000000,"mass":1100,"mount_kind":"ts35x7_5","rail_offset":[30000000,65000000],"width":60000000}}"#
     ));
     let doc: LibDocument = serde_json::from_str(&old).unwrap();
@@ -210,7 +193,6 @@ fn a_part_written_before_part_one_reads_its_members_typed() {
     let mech = p.mech.as_ref().expect("mech typed");
     assert_eq!(mech.width, Some(nm(60)));
     assert_eq!(mech.mount_kind, Some(MountKind::Ts35x7_5));
-    assert_eq!(p.contacts.len(), 1);
     assert_eq!(p.alternatives.len(), 1);
     assert_eq!(p.sections.duct.as_ref().and_then(|d| d.inner_width), Some(nm(56)));
 
@@ -222,7 +204,6 @@ fn a_part_written_before_part_one_reads_its_members_typed() {
     let expected = fill(concat!(
         r#"{"$k":"part","id":"@PART_MECH","library_id":"@LIB","item_id":"@ITEM_PSU","version":"1.3.0","sha256":"@HASH","#,
         r#""manufacturer":{"library":"@LIB","item":"@ITEM_MFR","version_req":"^1"},"part_number":"2904602","#,
-        r#""contacts":[{"kind":"no","cps":["13","14"]}],"#,
         r#""mech":{"width":60000000,"height":130000000,"depth":125000000,"mount_kind":"ts35x7_5","rail_offset":[30000000,65000000],"clearance":{"top":50000000},"mass":1100},"#,
         r#""sections":{"duct":{"inner_width":56000000}},"#,
         r#""alternatives":[{"part":{"library":"@LIB","item":"@ITEM_PSU2","version_req":"^1"},"kind":"successor"}]}"#

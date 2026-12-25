@@ -67,7 +67,7 @@ impl Fixture {
 }
 
 /// The fixtures: 2904602 with `mech` (W×H×D, `ts35x7_5`, rail offset), an alternative and a macro link;
-/// PT 2.5-TWIN with the clamp members; a contactor with two contacts; an enclosure, a duct, a rail and a mounting
+/// PT 2.5-TWIN with the clamp members; a contactor; an enclosure, a duct, a rail and a mounting
 /// plate section; a configured product with components; a manufacturer and a macro.
 fn fixtures() -> Vec<Fixture> {
     let mfr = lib_ref("0f7b2c94-5d3a-5e81-a6f9-2b8c0e4d7a13");
@@ -101,7 +101,7 @@ fn fixtures() -> Vec<Fixture> {
             "2f9d4b61-8e03-5a7c-b5d1-0c6e3a9f2b48",
             "74e0c2a9-1b6d-5f38-8a4e-d9c3f5b7021e",
             format!(
-                r#"{{"manufacturer":{mfr},"part_number":"K-2C-24VDC","cp_pattern":[{{"idx":0,"designation":"A1"}},{{"idx":1,"designation":"A2"}},{{"idx":2,"designation":"13"}},{{"idx":3,"designation":"14"}},{{"idx":4,"designation":"21"}},{{"idx":5,"designation":"22"}}],"contacts":[{{"kind":"no","cps":["13","14"],"seq":1}},{{"kind":"nc","cps":["21","22"],"seq":2}}]}}"#
+                r#"{{"manufacturer":{mfr},"part_number":"K-2C-24VDC","cp_pattern":[{{"idx":0,"designation":"A1"}},{{"idx":1,"designation":"A2"}},{{"idx":2,"designation":"13"}},{{"idx":3,"designation":"14"}},{{"idx":4,"designation":"21"}},{{"idx":5,"designation":"22"}}]}}"#
             ),
         ),
         f(
@@ -215,7 +215,6 @@ fn unknown_members_of_the_new_objects_survive_the_files() {
             for object in [
                 r#""mech":{"width":60000000"#,
                 r#""clearance":{"top":50000000"#,
-                r#""contacts":[{"kind":"no""#,
                 r#""enclosure":{"width":600000000"#,
                 r#""duct":{"inner_width":56000000"#,
                 r#""rail":{"profile":"ts35x7_5""#,
@@ -387,4 +386,75 @@ fn an_old_part_whose_order_agrees_reads_clean() {
     let loaded = load(None, &files, &Limits::default());
     assert!(loaded.findings.is_empty(), "{:?}", loaded.findings);
     assert!(loaded.rewrite.is_empty());
+}
+
+/// The contactor as an earlier version stored it: a list of its contacts beside its pieces, before the mechanical data,
+/// and the hash of its item with that list.
+fn with_a_list_of_contacts(description: &str) -> (LibDocument, Fixture) {
+    let mut fixture = fixtures().swap_remove(2);
+    fixture.item = fixture.item.replace(
+        r#""cp_pattern""#,
+        &format!(r#""description":{{"en-GB":"{description}"}},"cp_pattern""#),
+    );
+    let now = fixture.doc();
+    let end = fixture.item.len() - 1;
+    fixture.item.insert_str(
+        end,
+        r#","contacts":[{"kind":"no","cps":["13","14"]},{"kind":"nc","cps":["21","22"]}]"#,
+    );
+    (now, fixture)
+}
+
+/// A part stored with a list of contacts loses it in every reader, its hash that of what is left (doc 07 §2.5): the
+/// loader reports nothing and writes the file at the next save, a document it keeps verbatim included, and a merge with a
+/// side that has no list more asks nothing.
+#[test]
+fn a_stored_list_of_contacts_goes_without_a_finding() {
+    let (now, older) = with_a_list_of_contacts("Contactor");
+    let path = lib_file(&now).unwrap();
+    let pretty = |f: &Fixture| ew_format::pretty(&f.compact()).into_bytes();
+    let read = |bytes: Vec<u8>| load(None, &Files::from([(path.clone(), bytes)]), &Limits::default());
+    let loaded = read(pretty(&older));
+    let parts = |l: &ew_format::Loaded| -> Vec<String> {
+        (l.findings.iter())
+            .filter(|f| f.file.as_ref() == Some(&path))
+            .map(|f| format!("{:?} {}", f.kind, f.message))
+            .collect()
+    };
+    assert_eq!(parts(&loaded), Vec::<String>::new());
+    assert_eq!(loaded.lib, std::slice::from_ref(&now));
+    assert!(loaded.migrated.contains(&path) && loaded.rewrite.is_empty());
+
+    // A document with a variant that does not read is kept as its text: without the list too.
+    let mut broken = with_a_list_of_contacts("Contactor").1;
+    let end = broken.item.len() - 1;
+    (broken.item).insert_str(
+        end,
+        r#","tech_data":[{"key":"rated_current","value":{"value":9}}]"#,
+    );
+    let kept = read(pretty(&broken)).kept_docs;
+    assert_eq!(kept.len(), 1, "the case: a value that does not read");
+    let text = String::from_utf8(kept[0].text.clone()).unwrap();
+    assert!(!text.contains("contacts"), "{text}");
+
+    // One side saved the part as it is by this version, the other edited it by the earlier one: the edit is taken, no
+    // conflict is held on the hash.
+    let (edited, edited_older) = with_a_list_of_contacts("Edited");
+    let edited = lib_document_text(&edited).unwrap();
+    let [older, edited_older] = [&older, &edited_older].map(|f| String::from_utf8(pretty(f)).unwrap());
+    let saved = lib_document_text(&now).unwrap();
+    for (ours, theirs) in [(&saved, &edited_older), (&edited_older, &saved)] {
+        let [base, ours, theirs] =
+            [&older, ours, theirs].map(|t| ew_format::MergeSide::current(t.as_bytes()));
+        let merged = ew_format::merge_file(
+            path.as_str(),
+            base,
+            ours,
+            theirs,
+            &Limits::default(),
+            &ew_format::MIGRATIONS,
+        );
+        assert_eq!(merged.conflicts, 0);
+        assert_eq!(String::from_utf8(merged.bytes).unwrap(), edited);
+    }
 }

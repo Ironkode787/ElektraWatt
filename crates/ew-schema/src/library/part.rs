@@ -11,7 +11,7 @@ use super::*;
 /// The typed members follow doc 07 §2.5's order: a copy's `sha256` is taken over the item's
 /// compact JSON in declaration order, so the order is fixed once, before the first format release, including the
 /// places of the members that are not typed yet. The MVP data levels L0 to L3 are typed: identity, technical
-/// data, CP pattern, function template, contact data, mechanical data, the cable-core, PLC and carrier
+/// data, CP pattern, function template, mechanical data, the cable-core, PLC and carrier
 /// sections, alternatives, the configured product and macro links. Classification (after `category`), 3D
 /// model, 3D CPs and drilling (after `mech`), accessories (before `alternatives`), variants (after
 /// `configured`), commercial, logistics and documents (after `macros`) arrive with their work packages and
@@ -64,9 +64,6 @@ pub struct Part {
     /// Function template (FR-PRT-007).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub function_template: Vec<TemplateFn>,
-    /// Contact data: the contacts of the part's contact image (FR-PRT-009).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub contacts: Vec<ContactData>,
     /// Mechanical data, level L3 (FR-PRT-011, doc 12 §2.5).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mech: Option<MechData>,
@@ -545,27 +542,6 @@ pub enum ClampType {
     /// A value of a newer format, kept verbatim.
     #[serde(skip)]
     Unknown(Value),
-}
-
-/// One contact of a part's contact image (FR-PRT-009, doc 07 §2.5).
-#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
-pub struct ContactData {
-    /// The contact kind, the function definitions' enum (`no`, `nc`, `co` for a change-over).
-    pub kind: ContactKind,
-    /// The designations of the contact's CPs, such as `["13", "14"]`.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[schemars(with = "Vec<IdentS>")]
-    pub cps: Vec<Ident>,
-    /// The sequence digit.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub seq: Option<u8>,
-    /// A special-function key.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(with = "Option<IdentS>")]
-    pub special: Option<Ident>,
-    /// Unknown members.
-    #[serde(flatten, deserialize_with = "de_extra")]
-    pub extra: Extra,
 }
 
 /// Mechanical data of a part, level L3 (FR-PRT-011, doc 12 §2.5): lengths in nanometres, the mass in grams.

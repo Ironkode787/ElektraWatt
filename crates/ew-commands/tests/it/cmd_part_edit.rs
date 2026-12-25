@@ -220,8 +220,8 @@ fn every_refusal_has_its_pointer() {
         let err = e.preview(&cmd).map(|_| ()).unwrap_err();
         assert_eq!(pointer(err), at, "{cmd:?}");
     }
-    // Any member of a part changes: a project-local copy takes a new CP pattern, new mechanical data, new contact
-    // data and new free properties, and a library's copy new mechanical data (no list of members is fixed).
+    // Any member of a part changes: a project-local copy takes a new CP pattern, new mechanical data and
+    // new free properties, and a library's copy new mechanical data (no list of members is fixed).
     let pins = edit(
         local.id,
         with("cp_pattern", json!([{"idx": 1, "designation": "1"}])),
@@ -232,11 +232,6 @@ fn every_refusal_has_its_pointer() {
         with("mech", json!({"width": 1_000_000, "height": 1_000_000})),
     );
     assert!(e.preview(&mech).is_ok(), "a local copy's size changes");
-    let contacts = edit(
-        local.id,
-        with("contacts", json!([{"kind": "no", "cps": ["13", "14"]}])),
-    );
-    assert!(e.preview(&contacts).is_ok(), "a local copy's contacts change");
     let props = edit(
         local.id,
         with("free_props", json!([{"key": "colour", "value": "grey"}])),

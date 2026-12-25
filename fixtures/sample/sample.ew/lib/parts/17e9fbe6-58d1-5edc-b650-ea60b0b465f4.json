@@ -4,7 +4,7 @@
   "library_id": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
   "item_id": "77235998-a7da-593b-95f3-5d3209fbf852",
   "version": "0.1.1",
-  "sha256": "sha256:062496d22790c44e0710c86ece2bf1af2b83405b1cf682cb3a3adeffe6e6856f",
+  "sha256": "sha256:3a6e276530d9c7c3cf4025d9c3a93b4a2c27fafca5639e72a870a8e69584db36",
   "meta": {"key": "EW-GEN-CYS-1", "licence": "CC0-1.0", "sources": ["ew.original"]},
   "manufacturer": {
     "library": "75d07cef-7a38-5814-a2ca-4610c08d9a8b",
@@ -38,6 +38,5 @@
       },
       "cps": [0, 1, 2]
     }
-  ],
-  "contacts": [{"kind": "no", "cps": ["BN", "BK"]}]
+  ]
 }

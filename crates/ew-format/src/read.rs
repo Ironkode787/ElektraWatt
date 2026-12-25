@@ -247,8 +247,8 @@ pub struct Loaded {
     /// the source and target files of a record or document in the wrong file (EW-CORE-010).
     pub rewrite: BTreeSet<FilePath>,
     /// The record files and library documents in which a migration step changed a value ([`load_migrated`]), compared
-    /// value by value: rewritten at the next save like [`Loaded::rewrite`], but kept apart from it and given no
-    /// `NonCanonical` finding. Empty for [`load`].
+    /// value by value, and the parts an earlier version stored with a list of contacts ([`drop_part_contacts`]):
+    /// rewritten at the next save like [`Loaded::rewrite`], but kept apart from it and given no `NonCanonical` finding.
     pub migrated: BTreeSet<FilePath>,
     /// The findings, sorted, capped at [`Limits::max_findings`].
     pub findings: Vec<Finding>,
@@ -650,11 +650,13 @@ fn parse_failure(e: SchemaError) -> (FindingKind, String) {
 }
 
 /// A library document of a known kind as the reader typed it: the document, its malformed variants, whether NFC
-/// normalisation changed it, and its migrated value's text when a migration step changed it.
+/// normalisation changed it, whether a migration step changed it, and its value's text when one did or an earlier
+/// version's list of contacts was taken out of it ([`drop_part_contacts`]).
 struct TypedDocument<'a> {
     doc: LibDocument,
     malformed: &'a [MalformedVariant],
     normalised: bool,
+    migrated: bool,
     migrated_text: Option<Vec<u8>>,
 }
 
@@ -1113,9 +1115,10 @@ impl<'a> Loader<'a> {
         if let Some(before) = &before {
             rehash_migrated_copy(before, &mut value);
         }
+        let dropped = drop_part_contacts(&mut value);
         let normalised = ew_schema::normalize_nfc(&mut value);
         // A document kept verbatim keeps its migrated value's text, never its old one.
-        let migrated_text = migrated.then(|| crate::pretty(&value.to_string()).into_bytes());
+        let migrated_text = (migrated || dropped).then(|| crate::pretty(&value.to_string()).into_bytes());
         let (doc, malformed) = match LibDocument::load(value) {
             Ok(loaded) => loaded,
             Err(e) => {
@@ -1155,6 +1158,7 @@ impl<'a> Loader<'a> {
             doc,
             malformed: &malformed,
             normalised,
+            migrated,
             migrated_text,
         };
         self.known_lib_document(path, bytes, hash, typed);
@@ -1172,6 +1176,7 @@ impl<'a> Loader<'a> {
             doc,
             malformed,
             normalised,
+            migrated,
             migrated_text,
         } = typed;
         let Some((kind, id)) = crate::lib_key(&doc) else {
@@ -1182,7 +1187,7 @@ impl<'a> Loader<'a> {
         if self.seen.contains_key(&identity) {
             // The document in words, never its kind and ID or the other file's path.
             let words = document_words(&doc);
-            if migrated_text.is_some() {
+            if migrated {
                 self.refuse_opaque(
                     path,
                     format!(
@@ -1373,6 +1378,23 @@ pub fn rehash_migrated_copy(before: &Value, migrated: &mut Value) {
             Value::from(ew_schema::Sha256(hash).to_string()),
         );
     }
+}
+
+/// Takes the list `contacts` out of the stored part `part`, a document or a library's line with its `$k`: a part's
+/// contacts are its pieces (doc 07 §2.5), and an earlier version stored a list beside them. As after a migration, the
+/// part's `sha256` becomes the hash of what is left ([`rehash_migrated_copy`]). Returns whether there was one; a
+/// document of another kind stays as it is. Every reader of a stored part calls it before it types the part: the loader,
+/// the merge, a pasted fragment, a library's records and the crash journal's replay.
+pub fn drop_part_contacts(part: &mut Value) -> bool {
+    if part.get("$k").and_then(Value::as_str) != Some(Kind::Part.name()) || part.get("contacts").is_none() {
+        return false;
+    }
+    let before = part.clone();
+    if let Some(members) = part.as_object_mut() {
+        members.remove("contacts");
+    }
+    rehash_migrated_copy(&before, part);
+    true
 }
 
 /// A library copy's own item members: the document's members without the copy envelope of

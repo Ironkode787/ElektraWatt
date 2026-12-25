@@ -45,7 +45,7 @@ use std::fmt;
 
 use ew_commands::commands::{PASTE_KINDS, PASTE_MAX_RECORDS, named_copies, named_outside};
 use ew_derive::{PageOrder, PageRef, Q};
-use ew_format::{MIGRATIONS, Migration, Migrations, rehash_migrated_copy};
+use ew_format::{MIGRATIONS, Migration, Migrations, drop_part_contacts, rehash_migrated_copy};
 use ew_ids::{Id, Uuid};
 use ew_model::EndpointKey;
 use ew_schema::{
@@ -368,6 +368,7 @@ pub fn parse_fragment_with(text: &str, chain: &Migrations) -> Result<ParsedFragm
             let mut doc = migrate(&obj["$lib"])?;
             // A step that changed the copy's item is no edit: its hash follows the item, as the loader's does.
             rehash_migrated_copy(&obj["$lib"], &mut doc);
+            drop_part_contacts(&mut doc);
             LibDocument::from_value(doc.clone())
                 .map_err(|e| invalid(line_no, crate::schema_error_text(&e)))?;
             copies.push(doc);

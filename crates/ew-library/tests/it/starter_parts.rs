@@ -11,7 +11,7 @@
 //!
 //! The parts are CC0-1.0 part facts (doc 19 §2.1 L8): manufacturer "Generic", part numbers `EW-GEN-<kind>-<n>`, a
 //! description, no order or catalogue data; each carries the template functions on the starter FnDefs, the CP pattern,
-//! the contact data of its contacts and the technical data the starter symbols print in their `tech_data` slot. The
+//! and the technical data the starter symbols print in their `tech_data` slot. The
 //! layout parts (an enclosure, a mounting plate, a rail, a duct and an end bracket) carry no template
 //! and no CP pattern: their sections and their dimensions (`mech`) are their data; so do the tubes and the fittings,
 //! whose `fluid` section is theirs. The generic cable carries
@@ -676,13 +676,6 @@ fn parts() -> Vec<LibDocument> {
                     .map(|(k, val)| json!({"key": k, "value": val}))
                     .collect();
             }
-            if !d.contacts.is_empty() {
-                v["contacts"] = d
-                    .contacts
-                    .iter()
-                    .map(|(k, cps)| json!({"kind": k, "cps": cps}))
-                    .collect();
-            }
             if let Some(section) = d.sections {
                 v["sections"] = section;
             }
@@ -890,8 +883,7 @@ fn the_generic_manufacturer_constant_is_the_shipped_records_item() {
 }
 
 /// Every part carries a description, the manufacturer "Generic", a part number of the fixed form, a function
-/// template with one main function on starter FnDefs whose CP indices exist, and contacts whose CPs are in its CP
-/// pattern; no order data. The five layout parts have no function template and are skipped here
+/// template with one main function on starter FnDefs whose CP indices exist; no order data. The five layout parts have no function template and are skipped here
 /// (`the_layout_parts_read_back_from_the_shipped_files` checks them), as is a mechanical part without pins (the door
 /// coupling handle, `the_dimensioned_parts_read_back_from_the_shipped_files`).
 #[test]
@@ -956,14 +948,6 @@ fn every_generic_part_is_usable() {
                 let physical = def.item.cps.iter().filter(|c| c.physical).count();
                 assert_eq!(t.cps.len(), physical, "{n}: an entry of {key}");
                 assert!(!t.main, "{n}: a repeated entry is an auxiliary function");
-            }
-        }
-        for contact in &p.contacts {
-            for d in &contact.cps {
-                assert!(
-                    p.cp_pattern.iter().any(|cp| cp.designation == *d),
-                    "{n}: contact CP {d}"
-                );
             }
         }
     }

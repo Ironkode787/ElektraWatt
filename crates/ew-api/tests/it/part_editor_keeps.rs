@@ -208,8 +208,6 @@ fn every_section_keeps_what_the_editor_cannot_show() {
     });
     kept("EW-GEN-CON-1", |v| {
         unknown_in(v, &["function_template"]);
-        unknown_in(v, &["contacts"]);
-        v["contacts"][0]["special"] = json!("WALK");
         unknown_in(v, &["cp_pattern"]);
         v["cp_pattern"][0]["csa_min"] = json!("0.205");
         v["cp_pattern"][0]["twin_ferrule"] = json!(true);

@@ -17,7 +17,6 @@ const ORDER: &[Reader] = &[r(Ft::PartsList, Printed, key!("part-says-order-numbe
 const IDENTITY: &[Reader] = &[r(Ft::PartsList, Refused, key!("part-says-identity"))];
 const ABOUT: &[Reader] = &[r(Ft::About, Printed, key!("part-says-about"))];
 const PIECES: &[Reader] = &[r(Ft::Placing, Refused, key!("part-says-pieces"))];
-const CONTACTS: &[Reader] = &[r(Ft::ContactImage, Printed, key!("part-says-contacts"))];
 // A part that is not drawn on a schematic page (an end plate, a bridge, a plug) has its pins for its clamps alone.
 const PINS: &[Reader] = &[r_on(Ft::Placing, Printed, key!("part-says-pins"), Has::Drawn)];
 /// A piece's pins: without them named the piece has no clamps, which the clamp check and the ferrule choice read (a
@@ -316,38 +315,6 @@ pub static PART_FIELDS: &[PartField] = &[
         F(Form::Pieces),
         // Absent: any symbol of the piece's function draws it, never a lack.
         &[r(Ft::Placing, Printed, key!("part-says-piece-symbol"))],
-    ),
-    f(
-        "contacts[].kind",
-        key!("part-field-contacts-kind"),
-        G::Schematic,
-        Has::Drawn,
-        F(Form::Pieces),
-        CONTACTS,
-    ),
-    f(
-        "contacts[].cps[]",
-        key!("part-field-contacts-cps"),
-        G::Schematic,
-        Has::Drawn,
-        F(Form::Pieces),
-        CONTACTS,
-    ),
-    f(
-        "contacts[].seq",
-        key!("part-field-contacts-seq"),
-        G::Schematic,
-        Has::Drawn,
-        F(Form::Pieces),
-        CONTACTS,
-    ),
-    f(
-        "contacts[].special",
-        key!("part-field-contacts-special"),
-        G::Schematic,
-        Has::Drawn,
-        F(Form::Pieces),
-        CONTACTS,
     ),
     f(
         "cp_pattern[].idx",

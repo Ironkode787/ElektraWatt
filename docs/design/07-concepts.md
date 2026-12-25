@@ -480,11 +480,14 @@ the starter's contacts in the check.
   contact image's rows are the device's own functions); its lines in `part_lay`'s `follow_names`; the `contacts` of the
   ten starter parts that had one, each the same as its pieces, so none changes its version and no update is offered.
 - **What an older file holds.** Every reader of a stored part (a project's copies, both sides of a merge, a pasted
-  fragment, a library's items) drops `contacts` before it types the part, by one function of `ew-format` beside
-  `rehash_migrated_copy`, and a copy's `sha256` becomes the hash of what is left. The project opens without a finding for
-  it and unmarked, and its next save that writes an edit writes the part without it; My parts is written so with its
-  next Save, and the library index is made anew once. It does not stay as an unknown member: About would show it under
-  Also stored.
+  fragment, a library's items, the crash journal's rows) drops `contacts` before it types the part, by one function of
+  `ew-format` beside `rehash_migrated_copy` (`drop_part_contacts`), and a copy's `sha256` becomes the hash of what is
+  left. The project opens without a finding for it and unmarked, and its next save that writes an edit writes the part
+  without it; a part of My parts is written so with the next Save that writes its file, and the library index is made
+  anew once. It does not stay as an unknown member: About would show it under Also stored. A journal
+  ([05](05-save-open-recover.md) §8.2) names of a changed part the members that changed alone, its hash among them: the
+  replay lays them over the part it has and takes the hash of the result, of the values before the change as of those
+  after it.
 
 | What a person does | Check project says |
 |---|---|

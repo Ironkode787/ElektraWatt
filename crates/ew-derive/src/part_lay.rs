@@ -513,8 +513,7 @@ pub fn follow_ends(old: &[End], new: &[End], one_function: bool) -> Vec<Option<u
     out
 }
 
-/// The members of `p` that name a pin by its designation (a port's data, a contact's pins, a supply group's, a
-/// gallery's tap) after a pin's rename: `to` gives a pin's new name.
+/// The members of `p` that name a pin by its designation (a port's data, a supply group's, a gallery's tap) after a pin's rename: `to` gives a pin's new name.
 fn follow_names(p: &mut Part, to: &dyn Fn(&Ident) -> Option<Ident>) {
     let follow = |n: &mut Ident| {
         if let Some(now) = to(n) {
@@ -531,10 +530,6 @@ fn follow_names(p: &mut Part, to: &dyn Fn(&Ident) -> Option<Ident>) {
             .filter_map(|g| g.tap.as_mut())
             .for_each(follow);
     }
-    p.contacts
-        .iter_mut()
-        .flat_map(|c| c.cps.iter_mut())
-        .for_each(follow);
     for g in p.sections.plc.iter_mut().flat_map(|p| p.supply_groups.iter_mut()) {
         follow(&mut g.cps.l_plus);
         follow(&mut g.cps.m);

@@ -45,7 +45,7 @@ use crate::manifest::{FileHash, MAX_GENERATION, Manifest};
 use crate::migrate::{Migration, Migrations};
 use crate::order::LineKey;
 use crate::path::{PathClass, classify};
-use crate::read::{exceeds_depth, parse_document, parse_line, rehash_migrated_copy};
+use crate::read::{drop_part_contacts, exceeds_depth, parse_document, parse_line, rehash_migrated_copy};
 use crate::version;
 
 /// One side of a file merge ([`merge_file`]).
@@ -1105,6 +1105,7 @@ fn read_document(side: MergeSide<'_>, limits: &Limits, chain: &Migrations) -> Op
     let before = parse_document(side.bytes, limits).ok()?;
     let mut value = migration.record(before.clone()).ok()?;
     rehash_migrated_copy(&before, &mut value);
+    drop_part_contacts(&mut value);
     ew_schema::normalize_nfc(&mut value);
     value.get("$k")?.as_str()?;
     (!newer_record(&value)).then_some(value)

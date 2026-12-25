@@ -2,9 +2,9 @@
 
 A device whose contact functions (normally open, normally closed, change-over) exceed, or differ in kind from, the
 contacts of its parts. Every contact function counts, the main one included; a change-over contact serves a normally
-open or closed one; the contacts of every part of the device add up. A part gives the contacts its contact data lists,
-else those its pieces are (a part made in Parts, such as an auxiliary block of one's own). A device whose parts give
-no contact is not judged. One finding per device.
+open or closed one; the contacts of every part of the device add up. A part's contacts are
+its pieces, as its sheet in Parts shows them. A device whose parts give no contact is not judged. One finding per
+device.
 
 ## Why
 

@@ -490,7 +490,6 @@ pub(crate) fn emit(
                     extra: Default::default(),
                 })
                 .collect(),
-            contacts: Vec::new(),
             mech: mech.mech,
             sections: PartSections {
                 cable_cores: core_rows.into_iter().map(|c| c.1).collect(),

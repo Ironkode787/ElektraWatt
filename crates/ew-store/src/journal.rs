@@ -32,7 +32,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use ew_format::{FilePath, hash_text, sha256};
+use ew_format::{FilePath, drop_part_contacts, hash_text, sha256};
 use ew_model::{AnyKey, AnyRow, Asset, Model};
 use ew_schema::{AnyId, AssetRef, Kind, Sha256, base64_decode, base64_encode};
 use serde_json::{Map, Value};
@@ -677,6 +677,44 @@ fn asset_from_value(v: &Value) -> Option<Asset> {
     (format == reference.format && size == reference.size).then(|| Asset::new(reference, bytes))
 }
 
+/// The journalled row `row` of kind `kind` as this version holds it: a part loses the list of contacts of an earlier
+/// version by the loader's own step ([`drop_part_contacts`]), so that a replay compares and writes like with like.
+fn row_read(kind: Kind, mut row: Value) -> Value {
+    if let Some(members) = row.as_object_mut() {
+        members.insert("$k".into(), kind.name().into());
+    }
+    drop_part_contacts(&mut row);
+    if let Some(members) = row.as_object_mut() {
+        members.remove("$k");
+    }
+    row
+}
+
+/// The row that the journalled members `named` make of the row `current` (`null`: absent), as [`row_read`] reads it. A
+/// change names the members that changed alone: it gives a part's hash without saying whether the part held a list of
+/// contacts. So a part whose hash it names is read as one that may have (the list as `null`), and its hash becomes that
+/// of what the row holds, which it is already in a journal of this version.
+fn row_with<'a>(
+    kind: Kind,
+    current: &Map<String, Value>,
+    named: impl Iterator<Item = (&'a String, &'a Value)>,
+) -> Value {
+    let mut row = current.clone();
+    let mut hashed = false;
+    for (name, value) in named {
+        hashed |= name == "sha256";
+        if value.is_null() {
+            row.remove(name);
+        } else {
+            row.insert(name.clone(), value.clone());
+        }
+    }
+    if kind == Kind::Part && hashed {
+        row.entry("contacts").or_insert(Value::Null);
+    }
+    row_read(kind, Value::Object(row))
+}
+
 /// Replays journalled transactions onto `model` (doc 05 §8.2). Each transaction becomes one batch of ops
 /// applied as a new revision on the history path (`Model::apply_history`): the journal holds committed
 /// transactions, undos and redos among them. With `check` (the base moved), every before-value is compared
@@ -708,16 +746,17 @@ pub fn replay(model: &Model, txs: &[&Entry], check: bool) -> Result<(Model, Vec<
                 .map_err(|e| ReplayError::Invalid(e.to_string()))?;
             let after = match op {
                 JournalOp::Put { row, .. } => {
-                    if check && current_value.as_ref().is_some_and(|c| c != row) {
+                    let row = row_read(key.0, row.clone());
+                    if check && current_value.as_ref().is_some_and(|c| *c != row) {
                         collisions.push(Collision {
                             key,
                             member: String::new(),
                         });
                     }
-                    Some(value_row(key.0, row.clone()).map_err(ReplayError::Invalid)?)
+                    Some(value_row(key.0, row).map_err(ReplayError::Invalid)?)
                 }
                 JournalOp::Del { row, .. } => {
-                    if check && current_value.as_ref() != Some(row) {
+                    if check && current_value != Some(row_read(key.0, row.clone())) {
                         collisions.push(Collision {
                             key,
                             member: String::new(),
@@ -726,28 +765,28 @@ pub fn replay(model: &Model, txs: &[&Entry], check: bool) -> Result<(Model, Vec<
                     None
                 }
                 JournalOp::Set { set, was, .. } => {
-                    let Some(Value::Object(mut obj)) = current_value.clone() else {
+                    let Some(Value::Object(held)) = &current_value else {
                         collisions.push(Collision {
                             key,
                             member: String::new(),
                         });
                         continue;
                     };
-                    for (name, new) in set {
-                        let old = obj.get(name).cloned().unwrap_or(Value::Null);
-                        if check && was.get(name).cloned().unwrap_or(Value::Null) != old {
-                            collisions.push(Collision {
-                                key,
-                                member: name.clone(),
-                            });
-                        }
-                        if new.is_null() {
-                            obj.remove(name);
-                        } else {
-                            obj.insert(name.clone(), new.clone());
+                    if check {
+                        let was_of = |name| was.get(name).unwrap_or(&Value::Null);
+                        let before = row_with(key.0, held, set.keys().map(|n| (n, was_of(n))));
+                        for name in set.keys() {
+                            let now = held.get(name);
+                            if was_of(name) != now.unwrap_or(&Value::Null) && before.get(name) != now {
+                                collisions.push(Collision {
+                                    key,
+                                    member: name.clone(),
+                                });
+                            }
                         }
                     }
-                    Some(value_row(key.0, Value::Object(obj)).map_err(ReplayError::Invalid)?)
+                    let after = row_with(key.0, held, set.iter());
+                    Some(value_row(key.0, after).map_err(ReplayError::Invalid)?)
                 }
             };
             touched.insert(key);

@@ -738,11 +738,45 @@ fn core044_reports_open_tbd_values() {
     assert!(findings_of(&module("auto", "auto"), "EW-CORE-044").is_empty());
 }
 
-/// A device with the part contacts `part` and contact functions of the kinds `functions`.
+/// The function definitions of the contacts by kind, each the ID of its copy.
+const CONTACT_DEFS: [(&str, u128); 3] = [("no", 0x520), ("nc", 0x521), ("co", 0x522)];
+
+/// The pieces of a part with a contact of each of `kinds`: they name their definitions by library and item, as Parts
+/// writes them, so `fx` takes a copy of each under that name.
+fn pieces(fx: &mut Fx, kinds: &[&str]) -> Vec<Value> {
+    let mut entries = Vec::new();
+    for (i, k) in kinds.iter().enumerate() {
+        let def = CONTACT_DEFS
+            .iter()
+            .find(|(d, _)| d == k)
+            .expect("a contact kind")
+            .1;
+        let mut doc = (fx.lib.iter())
+            .find(|d| d["id"] == json!(us(def)))
+            .cloned()
+            .expect("the contact's definition");
+        let library = (doc["library_id"].as_str())
+            .expect("a library")
+            .parse()
+            .expect("a UUID");
+        let item = ew_ids::Uuid::from_u128(0x9000 + def);
+        doc["item_id"] = json!(item.to_string());
+        doc["id"] = json!(ew_ids::v5::lib_copy_id::<()>(library, item).to_string());
+        if !fx.lib.contains(&doc) {
+            fx.lib.push(doc);
+        }
+        entries.push(
+            json!({"fndef": {"library": library.to_string(), "item": item.to_string(),
+            "version_req": "^1"}, "main": i == 0, "cps": []}),
+        );
+    }
+    entries
+}
+
+/// A device whose part has a contact of each of the kinds `part`, and contact functions of the kinds `functions`.
 fn contacts_fx(part: &[&str], functions: &[&str]) -> Fx {
     let mut fx = Fx::base();
-    let defs = [("no", 0x520u128), ("nc", 0x521), ("co", 0x522)];
-    for (kind, n) in defs {
+    for (kind, n) in CONTACT_DEFS {
         fx.fndef_with(
             n,
             n + 0x10,
@@ -751,19 +785,20 @@ fn contacts_fx(part: &[&str], functions: &[&str]) -> Fx {
             &json!({"contact_kind": kind}),
         );
     }
-    let list: Vec<Value> = part
-        .iter()
-        .map(|k| json!({"kind": k, "cps": ["1", "2"]}))
-        .collect();
+    let entries = pieces(&mut fx, part);
     fx.part(
         0x7100,
         "K-1",
-        &json!({"description": "Contactor", "contacts": list}),
+        &json!({"description": "Contactor", "function_template": entries}),
     );
     fx.device(0x301, "K", Some(1));
     fx.with_parts(0x301, &[0x7100]);
     for (i, k) in functions.iter().enumerate() {
-        let def = defs.iter().find(|(d, _)| d == k).expect("a contact kind").1;
+        let def = CONTACT_DEFS
+            .iter()
+            .find(|(d, _)| d == k)
+            .expect("a contact kind")
+            .1;
         fx.push(
             json!({"$k": "function", "id": us(0x1101 + i as u128), "device": us(0x301), "def": us(def),
             "role": if i == 0 { "main" } else { "aux" }}),
@@ -777,7 +812,7 @@ fn contacts(part: &[&str], functions: &[&str]) -> Model {
 }
 
 /// EW-CORE-045: contact functions beyond the part's contacts, or of another kind, are an error; a change-over contact
-/// serves a normally closed one; a part without contact data is not judged.
+/// serves a normally closed one; a part whose pieces are no contacts is not judged.
 #[test]
 fn core045_reports_contacts_beyond_the_part() {
     let f = findings_of(&contacts(&["no", "nc"], &["no", "no"]), "EW-CORE-045");
@@ -794,36 +829,14 @@ fn core045_reports_contacts_beyond_the_part() {
     assert!(findings_of(&contacts(&[], &["no", "no", "no"]), "EW-CORE-045").is_empty());
 }
 
-/// EW-CORE-045: an auxiliary block a person made in Parts lists no contact data; it gives the contacts of its
-/// function template (one NO, one NC), counted with the contactor's: a contactor of two NO with the block holds three
+/// EW-CORE-045: an auxiliary block a person made in Parts gives the contacts of its pieces (one NO, one NC), counted
+/// with the contactor's: a contactor of two NO with the block holds three
 /// NO and one NC drawn, and a fourth NO is beyond them.
 #[test]
 fn core045_an_added_part_made_in_parts_gives_its_templates_contacts() {
     let with_block = |functions: &[&str]| {
         let mut fx = contacts_fx(&["no", "no"], functions);
-        // The template's entries name their definitions by library and item, as Parts writes them.
-        let mut entries = Vec::new();
-        for (i, def) in [0x520u128, 0x521].into_iter().enumerate() {
-            let mut doc = (fx.lib.iter())
-                .find(|d| d["id"] == json!(us(def)))
-                .cloned()
-                .expect("the contact's definition");
-            let (library, item) = (
-                doc["library_id"]
-                    .as_str()
-                    .expect("a library")
-                    .parse()
-                    .expect("a UUID"),
-                ew_ids::Uuid::from_u128(0x9000 + def),
-            );
-            doc["item_id"] = json!(item.to_string());
-            doc["id"] = json!(ew_ids::v5::lib_copy_id::<()>(library, item).to_string());
-            fx.lib.push(doc);
-            entries.push(
-                json!({"fndef": {"library": library.to_string(), "item": item.to_string(),
-                "version_req": "^1"}, "main": i == 0, "cps": []}),
-            );
-        }
+        let entries = pieces(&mut fx, &["no", "nc"]);
         fx.part(0x7101, "OWN-AUX-NO-NC", &json!({"function_template": entries}));
         fx.with_parts(0x301, &[0x7100, 0x7101]);
         fx.build()

@@ -529,7 +529,7 @@ copy of that item under `lib/manufacturers/` ([07](07-symbols-parts-macros.md) �
 **A part with `mech`**. This excerpt is the `ew-format` test fixture of 2904602 (dimensions and offsets are test values,
 not checked against a datasheet), with an alternative and a macro link; library IDs and the hash abbreviated. Lengths
 are nanometres, the mass grams. The typed members follow `cp_pattern` in the order of
-[07](07-symbols-parts-macros.md) §2.5 (`contacts`, `mech`, `sections`, `alternatives`, `configured`, `macros`). The
+[07](07-symbols-parts-macros.md) §2.5 (`mech`, `sections`, `alternatives`, `configured`, `macros`). The
 line breaks follow §3.4, except that the abbreviated `LibRef` objects are shown inline: with their full IDs they
 exceed 100 bytes and the writer breaks them over lines.
 

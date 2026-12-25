@@ -34,7 +34,8 @@
 //!   format's project runs through before its typed reading (§10.2), empty as shipped
 //!   ([`MIGRATIONS`]), and the steward's check of a released format ([`steward_problems`]). A library copy whose item a
 //!   step changed takes the hash of its migrated item ([`rehash_migrated_copy`]): the loader and a pasted fragment's
-//!   copies share it, so a copy reads with one hash wherever it was migrated.
+//!   copies share it, so a copy reads with one hash wherever it was migrated. A stored part loses the list of contacts
+//!   an earlier version wrote in every reader by one function ([`drop_part_contacts`]).
 //! - **Writing a whole project** ([`render_records`], [`project_files`]): the path of an importer's batch.
 //! - **Merging** ([`merge_record`], [`merge_file`]): the three-way merge core of doc 05 §11.2 and §11.3
 //!   per record on `serde_json::Value`, under `ew-schema`'s strategy table, and per file (a record
@@ -116,8 +117,8 @@ pub use path::{
     ROOT_FILES, RecordFile, STALE_LOCK_PREFIX, TEMP_INFIX, classify, is_device_name, is_plain_file_name,
 };
 pub use read::{
-    EntryKind, Kept, KeptDocument, KeptLine, Loaded, ReadPlan, crlf_to_lf, library_copy_hash, load,
-    load_migrated, plan, rehash_migrated_copy,
+    EntryKind, Kept, KeptDocument, KeptLine, Loaded, ReadPlan, crlf_to_lf, drop_part_contacts,
+    library_copy_hash, load, load_migrated, plan, rehash_migrated_copy,
 };
 pub use version::{Access, Refusal, reader_access};
 pub use write::{manifest_of, project_files, render_records};

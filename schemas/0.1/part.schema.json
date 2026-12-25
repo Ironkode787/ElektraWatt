@@ -627,103 +627,6 @@
       ],
       "type": "object"
     },
-    "ContactData": {
-      "additionalProperties": true,
-      "description": "One contact of a part's contact image (FR-PRT-009, doc 07 §2.5).",
-      "properties": {
-        "cps": {
-          "description": "The designations of the contact's CPs, such as `[\"13\", \"14\"]`.",
-          "items": {
-            "$ref": "#/$defs/Ident"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "$ref": "#/$defs/ContactKind",
-          "description": "The contact kind, the function definitions' enum (`no`, `nc`, `co` for a change-over)."
-        },
-        "seq": {
-          "description": "The sequence digit.",
-          "format": "uint8",
-          "maximum": 255,
-          "minimum": 0,
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "special": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Ident"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "A special-function key."
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "ContactKind": {
-      "description": "Contact kinds (doc 03 §7).",
-      "oneOf": [
-        {
-          "const": "no",
-          "description": "Normally open.",
-          "type": "string"
-        },
-        {
-          "const": "nc",
-          "description": "Normally closed.",
-          "type": "string"
-        },
-        {
-          "const": "co",
-          "description": "Change-over.",
-          "type": "string"
-        },
-        {
-          "const": "coil",
-          "description": "Coil.",
-          "type": "string"
-        },
-        {
-          "const": "pole",
-          "description": "Pole.",
-          "type": "string"
-        },
-        {
-          "const": "terminal",
-          "description": "Terminal.",
-          "type": "string"
-        },
-        {
-          "const": "black_box",
-          "description": "Black box.",
-          "type": "string"
-        },
-        {
-          "const": "plc_io",
-          "description": "PLC input or output.",
-          "type": "string"
-        },
-        {
-          "const": "bus_port",
-          "description": "Bus port.",
-          "type": "string"
-        },
-        {
-          "const": "valve",
-          "description": "Valve.",
-          "type": "string"
-        }
-      ]
-    },
     "CpData": {
       "additionalProperties": true,
       "description": "One CP of a part's pattern (doc 07 §2.5, L1), with the clamp data of FR-PRT-008 (clamp type, cross-section\nrange, maximum conductors, twin-ferrule permission). The load current (1.0) is kept in `extra` until its\nwork package.",
@@ -4354,13 +4257,6 @@
         }
       ],
       "description": "The order code and components of a configured product (FR-PRT-006), beside [`PartKind::Configured`]."
-    },
-    "contacts": {
-      "description": "Contact data: the contacts of the part's contact image (FR-PRT-009).",
-      "items": {
-        "$ref": "#/$defs/ContactData"
-      },
-      "type": "array"
     },
     "cp_pattern": {
       "description": "CP pattern, keyed by `idx` (FR-PRT-008).",

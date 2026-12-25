@@ -477,6 +477,9 @@ directories are 0700 and its segments 0600 on Unix.
    on G would be: a library copy that the replay removes while a `LibRef` of the result still names it is also a
    collision, its member being the link (the delete-time rule EW-INV-021, ADR-0009 amendment 7). It is reported only when no field collision exists, which is harmless, because nothing is applied either
    way. The judgement is net, so a copy that the journal embeds and then undoes is no collision.
+
+   A part that an earlier version journalled is read as the loader reads a stored one ([07](07-concepts.md) §2.5, "What
+   an older file holds"), its before-values too, so the replay compares like with like.
 5. **Open dirty.** The recovered model opens with unsaved changes. Its transactions are rebuilt into the undo
    history from `set` and `was` (FR-COL-028).
 

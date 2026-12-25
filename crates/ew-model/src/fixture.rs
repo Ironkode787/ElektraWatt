@@ -481,7 +481,6 @@ pub fn part(part_id: Id<Part>, part_number: &str) -> LibCopy<Part> {
         unit: Default::default(),
         cp_pattern: Default::default(),
         function_template: vec![],
-        contacts: vec![],
         mech: None,
         sections: Default::default(),
         accessories: vec![],

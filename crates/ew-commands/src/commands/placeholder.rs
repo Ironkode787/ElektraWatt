@@ -160,7 +160,6 @@ fn placeholder_part(project: ew_ids::Uuid, kind: PartKind, description: MlText) 
         unit: Default::default(),
         cp_pattern: Default::default(),
         function_template: Vec::new(),
-        contacts: Vec::new(),
         mech: None,
         sections: PartSections::default(),
         accessories: Vec::new(),

@@ -294,7 +294,9 @@ pub(crate) fn parse_line(line: &str, kind: Kind, library: Uuid, limits: &Limits)
     doc.insert("item_id".into(), Value::from(item.hyphenated().to_string()));
     doc.insert("sha256".into(), Value::from(ew_format::hash_text(&[0; 32])));
     doc.extend(map);
-    let (doc, _malformed) = LibDocument::load(Value::Object(doc)).map_err(|e| e.to_string())?;
+    let mut doc = Value::Object(doc);
+    ew_format::drop_part_contacts(&mut doc);
+    let (doc, _malformed) = LibDocument::load(doc).map_err(|e| e.to_string())?;
     if doc.kind() != Some(kind) {
         return Err(format!("a line this reader cannot type as `{}`", kind.name()));
     }

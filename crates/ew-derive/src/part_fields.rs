@@ -399,8 +399,6 @@ pub enum Feature {
     About,
     /// Placing its pieces on a schematic page.
     Placing,
-    /// The contact image under a coil.
-    ContactImage,
     /// The potentials its pins carry.
     Potentials,
     /// The terminal diagram's levels.
@@ -476,7 +474,6 @@ impl Feature {
             Feature::Search => key!("part-feature-search"),
             Feature::About => key!("part-feature-about"),
             Feature::Placing => key!("part-feature-placing"),
-            Feature::ContactImage => key!("part-feature-contact-image"),
             Feature::Potentials => key!("part-feature-potentials"),
             Feature::Terminals => key!("part-feature-terminals"),
             Feature::Footprint => key!("part-feature-footprint"),

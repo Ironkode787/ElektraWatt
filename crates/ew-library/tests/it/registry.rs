@@ -449,6 +449,49 @@ fn versions_are_immutable_and_untyped_lines_survive_a_rewrite() {
     assert!(matches!(reg.write(lib, &[foreign]), Err(LibraryError::Format(_))));
 }
 
+/// The parts an earlier version wrote with a list of contacts beside their pieces read without it (doc 07 §2.5), as if
+/// they never had one, and the next write of their file leaves it out and loses no part.
+#[test]
+fn a_part_with_a_list_of_contacts_reads_and_is_written_without_it() {
+    let f = Fixture::new("ew-library-contacts");
+    let mut reg = f.open();
+    let lib = company(&f, &mut reg);
+    let docs = |reg: &Registry| reg.documents(lib, Kind::Part);
+    let now = docs(&reg);
+    let dir = f.root.join("company").join("company-std.ewlib");
+    let mut m = LibManifest::parse(&std::fs::read(dir.join("library.json")).unwrap()).unwrap();
+    let shards: Vec<String> = (m.files.keys())
+        .filter(|p| p.starts_with("parts/"))
+        .cloned()
+        .collect();
+    for shard in &shards {
+        let older: String = (std::fs::read_to_string(dir.join(shard)).unwrap().lines())
+            .map(|line| {
+                let mut part: Value = serde_json::from_str(line).unwrap();
+                part["contacts"] = json!([{"kind": "no", "cps": ["13", "14"]}]);
+                format!("{part}\n")
+            })
+            .collect();
+        std::fs::write(dir.join(shard), &older).unwrap();
+        m.files.insert(shard.clone(), ew_format::sha256(older.as_bytes()));
+    }
+    m.generation += 1;
+    std::fs::write(dir.join("library.json"), m.to_text()).unwrap();
+
+    let mut reg = f.open();
+    assert_eq!(docs(&reg), now);
+    let newer = P {
+        version: "2.0.0",
+        ..P::new(id(A9P52616), "A9P52616", id(SE), "Edited")
+    };
+    let report = reg.write(lib, &[newer.doc(lib)]).unwrap();
+    for shard in report.written.iter().filter(|p| p.starts_with("parts/")) {
+        let text = std::fs::read_to_string(dir.join(shard)).unwrap();
+        assert!(!text.contains("\"contacts\""), "{text}");
+    }
+    assert_eq!(docs(&f.open()).len(), now.len());
+}
+
 /// A version older than the one held is refused (it would replace the newer version with another
 /// content under an older `(item, version)`); nothing is written and the newer version stays.
 #[test]

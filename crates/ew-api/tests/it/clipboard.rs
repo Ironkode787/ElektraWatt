@@ -1634,6 +1634,34 @@ fn a_migrated_copy_takes_its_migrated_items_hash_and_pastes_as_the_held_copy() {
     assert_eq!(s.query().parts().len(), parts, "the held part copy is reused");
 }
 
+/// A fragment copied by an earlier version, its part copies with a list of contacts beside their pieces and the hash of
+/// that item, reads as one of this version: the held copies are pasted, no copy with a list is embedded (doc 07 §2.5).
+#[test]
+fn a_fragment_of_an_earlier_version_reads_without_its_lists_of_contacts() {
+    let text = valid_text();
+    let older: String = (text.lines())
+        .map(|line| {
+            let mut value: Value = serde_json::from_str(line).unwrap_or(Value::Null);
+            if value["$lib"]["$k"] != "part" {
+                return format!("{line}\n");
+            }
+            value["$lib"]["contacts"] = json!([{"kind": "no", "cps": ["13", "14"]}]);
+            let doc = ew_schema::LibDocument::from_value(value["$lib"].clone()).expect("a part");
+            let hash = ew_format::library_copy_hash(&doc).expect("a hash");
+            value["$lib"]["sha256"] = json!(ew_schema::Sha256(hash).to_string());
+            format!("{value}\n")
+        })
+        .collect();
+    assert!(
+        older.contains("contacts"),
+        "the case: the fragment holds a part copy"
+    );
+    assert_eq!(
+        parse_fragment(&older).expect("the older fragment").params,
+        parse_fragment(&text).expect("the fragment").params
+    );
+}
+
 /// -102F1's function drawn twice on one page, its first representation (the smaller ID) below right and the later one
 /// above left and first in the fragment: pasted, the copy's main representation is the copy of the first, as the
 /// original's is, not the one that comes first by place.
