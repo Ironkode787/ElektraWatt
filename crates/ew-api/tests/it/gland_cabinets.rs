@@ -202,7 +202,12 @@ fn the_first_gland_stands_in_the_corner_nearest_the_plate() {
     let mut s = common::sample();
     let cable = s.resolve_reference("tag:-103W1").expect("-103W1");
     let bottom = field_cabinet(&mut s);
-    let enclosure = s.query().table::<MountingSurface>().get(bottom).expect("the bottom").enclosure;
+    let enclosure = s
+        .query()
+        .table::<MountingSurface>()
+        .get(bottom)
+        .expect("the bottom")
+        .enclosure;
     for kind in ["top", "left", "right"] {
         run(
             &mut s,
@@ -219,7 +224,11 @@ fn the_first_gland_stands_in_the_corner_nearest_the_plate() {
         )
         .expect("the workshop's corner");
         let q = s.query();
-        for (id, face) in q.table::<MountingSurface>().iter().filter(|(_, f)| f.enclosure == enclosure) {
+        for (id, face) in q
+            .table::<MountingSurface>()
+            .iter()
+            .filter(|(_, f)| f.enclosure == enclosure)
+        {
             // Whether the plate stands at the face's right edge, and whether at its top edge.
             let at_plate = match face.kind {
                 SurfaceKind::Bottom | SurfaceKind::Left => (false, false),

@@ -427,8 +427,7 @@ pub fn pages_to_locate(
         }
         None
     };
-    let pages: std::collections::BTreeSet<_> =
-        devices.iter().flat_map(|d| pages_drawing(q, *d)).collect();
+    let pages: std::collections::BTreeSet<_> = devices.iter().flat_map(|d| pages_drawing(q, *d)).collect();
     let takes = |page: Id<Page>| {
         if own_location(q, page).is_some() {
             return None;

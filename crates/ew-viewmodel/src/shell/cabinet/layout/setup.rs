@@ -780,10 +780,7 @@ impl Area<State> {
         let location = location
             .filter(|l| locations.iter().any(|(id, _)| id.to_string() == *l))
             .or_else(|| proposed.map(|l| l.to_string()))
-            .unwrap_or_else(|| {
-                let none = locations.is_empty();
-                none.then(|| NEW_LOCATION.to_owned()).unwrap_or_default()
-            });
+            .unwrap_or_else(|| if locations.is_empty() { NEW_LOCATION } else { "" }.to_owned());
         let (parts, held) = self.enclosure_part_choices(&location);
         let part = held.or(part).or_else(|| first_part(&parts)).unwrap_or_default();
         let options = std::iter::once((

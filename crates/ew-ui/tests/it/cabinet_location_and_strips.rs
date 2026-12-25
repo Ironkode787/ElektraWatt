@@ -313,7 +313,10 @@ fn give_location_gives_the_pages_too_so_that_tags_stay_short() {
         press(&mut d, "Give location");
         // The card in the field, left over, gets +FIELD.
         for (action, params) in [
-            ("structure.new", json!({"kind": "location", "designation": "FIELD"})),
+            (
+                "structure.new",
+                json!({"kind": "location", "designation": "FIELD"}),
+            ),
             ("layout.locate_devices", json!({"location": "+FIELD"})),
         ] {
             assert_eq!(d.shell_mut().dispatch(action, &params), Outcome::Done, "{action}");

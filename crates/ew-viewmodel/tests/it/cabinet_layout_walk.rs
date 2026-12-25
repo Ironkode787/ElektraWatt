@@ -69,8 +69,16 @@ fn create_enclosure_proposes_the_devices_location_and_never_a_supplys() {
     let proposed = |s: &mut ShellModel| {
         done(s, "layout.enclosure_new", json!({}));
         let form = common::form(s);
-        let f = form.fields.iter().find(|f| f.name == "location").expect("its location");
-        let words = f.options.iter().find(|(v, _)| *v == f.value).map(|(_, w)| w.clone());
+        let f = form
+            .fields
+            .iter()
+            .find(|f| f.name == "location")
+            .expect("its location");
+        let words = f
+            .options
+            .iter()
+            .find(|(v, _)| *v == f.value)
+            .map(|(_, w)| w.clone());
         let offered: Vec<String> = f.options.iter().map(|(_, w)| w.clone()).collect();
         let why = spec(s.dialog().unwrap(), s).primary.disabled;
         done(s, "ui.dismiss", json!({}));
@@ -89,12 +97,20 @@ fn create_enclosure_proposes_the_devices_location_and_never_a_supplys() {
         .find(|r| r.ip.is_some())
         .map(|r| r.id.to_string());
     common::select_ids(&mut s, &[point.expect("the point")]);
-    done(&mut s, "ip.supply_in", json!({"location": "Supply", "device": "-X0"}));
+    done(
+        &mut s,
+        "ip.supply_in",
+        json!({"location": "Supply", "device": "-X0"}),
+    );
     let (words, why, offered) = proposed(&mut s);
     assert_eq!((words, why.as_deref()), (None, Some("Choose a location")));
     assert_eq!(offered, ["New location", "+Supply"], "it can still be chosen");
     // One device in the area, which stands before the cabinet, and two in the cabinet: the cabinet's.
-    done(&mut s, "place.pick", json!({"part": "EW-GEN-SW-1", "template": 0}));
+    done(
+        &mut s,
+        "place.pick",
+        json!({"part": "EW-GEN-SW-1", "template": 0}),
+    );
     let sn = &s.canvas().unwrap().page().snapper;
     let p = sn.page_to_sheet((sn.page_of_index(80), sn.page_of_index(20)));
     common::click(&mut s, p, json!({"alt": true}));
@@ -105,7 +121,11 @@ fn create_enclosure_proposes_the_devices_location_and_never_a_supplys() {
         .collect();
     assert_eq!(devices.len(), 3);
     for (code, of) in [("AREA", &devices[..1]), ("CAB1", &devices[1..])] {
-        done(&mut s, "structure.new", json!({"kind": "location", "designation": code}));
+        done(
+            &mut s,
+            "structure.new",
+            json!({"kind": "location", "designation": code}),
+        );
         common::select_ids(&mut s, of);
         done(
             &mut s,
@@ -135,7 +155,9 @@ fn put(s: &mut ShellModel, part: &str, k: (i64, i64)) -> String {
 fn wired(s: &mut ShellModel, a: (&str, &[u16]), b: (&str, &[u16]), cable: bool) {
     let of = |s: &ShellModel, rep: &str, i: u16| {
         let t = common::tables(s);
-        let cp = (t.cps.iter()).filter(|c| c.rep.to_string() == rep).nth(usize::from(i));
+        let cp = (t.cps.iter())
+            .filter(|c| c.rep.to_string() == rep)
+            .nth(usize::from(i));
         let cp = cp.unwrap_or_else(|| panic!("pin {i} of {rep}"));
         json!({"cp": {"function": cp.function.to_string(), "idx": cp.idx}})
     };
@@ -144,7 +166,11 @@ fn wired(s: &mut ShellModel, a: (&str, &[u16]), b: (&str, &[u16]), cable: bool) 
     for (i, k) in a.1.iter().zip(b.1) {
         let (a, b) = (of(s, a.0, *i), of(s, b.0, *k));
         let params = json!({"a": a, "b": b, "page": page});
-        done(s, "command.run", json!({"cmd": "connection.draw", "params": params}));
+        done(
+            s,
+            "command.run",
+            json!({"cmd": "connection.draw", "params": params}),
+        );
     }
     if cable {
         let new: Vec<String> = (common::tables(s).connections.iter())
@@ -190,10 +216,19 @@ fn a_bottom_that_no_cable_leaves_leads_to_give_location() {
     let tmp = Tmp::new("cabinet-no-gland");
     let mut s = cabled(&tmp);
     done(&mut s, "layout.surface_page", json!({"surface": "bottom"}));
-    done(&mut s, "structure.new", json!({"kind": "location", "designation": "FIELD"}));
+    done(
+        &mut s,
+        "structure.new",
+        json!({"kind": "location", "designation": "FIELD"}),
+    );
     for (location, summary) in [("+CAB1", true), ("+FIELD", true), ("", false)] {
         let note = s.gland_note().expect("why no gland waits");
-        assert_eq!(note.summary.contains("Give location\u{2026}"), summary, "{}", note.summary);
+        assert_eq!(
+            note.summary.contains("Give location\u{2026}"),
+            summary,
+            "{}",
+            note.summary
+        );
         if location.is_empty() {
             break;
         }
@@ -224,7 +259,8 @@ fn cabled(tmp: &Tmp) -> ShellModel {
     wired(&mut s, (&reps[1], &[1, 0]), (&far, &[0, 1]), true);
     let motor = put(&mut s, "EW-GEN-MOT-1", (60, 60));
     wired(&mut s, (&reps[0], &[0, 1]), (&motor, &[0, 1]), true);
-    let enclosure = json!({"location": "new", "new_location": "CAB1", "part": "EW-GEN-ENC-1", "new_page": true});
+    let enclosure =
+        json!({"location": "new", "new_location": "CAB1", "part": "EW-GEN-ENC-1", "new_page": true});
     done(&mut s, "layout.enclosure_new", enclosure);
     s
 }

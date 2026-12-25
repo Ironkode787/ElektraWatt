@@ -30,7 +30,7 @@ use ew_viewmodel::shell::{FormTable, NO_TICK, TICK, TICKED};
 use ew_viewmodel::strings;
 
 use crate::app::Event;
-use crate::components;
+use crate::components::{self, Tip as _};
 use crate::fields::kept_field;
 use crate::icons::IconId;
 use crate::theme::{self, Tokens, TypeToken};
@@ -333,7 +333,8 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) -> O
                                     .add_enabled_ui(can, |ui| {
                                         ui.place(field, egui::Checkbox::without_text(&mut on))
                                     })
-                                    .inner;
+                                    .inner
+                                    .disabled_tip((!can).then_some(row.key.as_str()));
                                 check.widget_info(|| {
                                     egui::WidgetInfo::selected(egui::Role::CheckBox, can, on, &name)
                                 });

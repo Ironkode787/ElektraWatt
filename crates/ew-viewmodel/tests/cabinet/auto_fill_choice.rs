@@ -133,7 +133,11 @@ fn a_part_not_known_to_mount_on_a_rail_is_listed_with_the_reason() {
     let rail = set_up(&tmp, &mut s);
     for (tag, own, mount) in [("-102F1", "MY-MCB", ""), ("-103F1", "MY-BLOCK", "screw")] {
         common::own_open(&mut s, "EW-GEN-MCB-1", own);
-        done(&mut s, "parts.field", json!({"field": "mech.mount_kind", "value": mount}));
+        done(
+            &mut s,
+            "parts.field",
+            json!({"field": "mech.mount_kind", "value": mount}),
+        );
         done(&mut s, "parts.save", json!({}));
         done(&mut s, "parts.back", json!({}));
         done(&mut s, "select.set", json!({"refs": [format!("tag:{tag}")]}));

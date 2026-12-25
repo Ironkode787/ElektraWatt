@@ -1637,7 +1637,9 @@ fn a_crossed_duct_and_its_cover_are_listed_by_the_pieces_they_are_cut_to() {
             .and_then(|r| r.note.as_ref().map(ew_api::Text::english))
     };
     let duct = draw(&mut s, [[10, 100], [480, 100]]);
-    let cases: [(&[i64], &[(&str, &str, &str)], Option<&str>); 5] = [
+    /// Where other ducts cross it, its rows (count, length, metres) and the lengths its words name.
+    type Case<'a> = (&'a [i64], &'a [(&'a str, &'a str, &'a str)], Option<&'a str>);
+    let cases: [Case<'_>; 5] = [
         (&[], &[("1", "470", "0.47")], None),
         (
             &[180],
