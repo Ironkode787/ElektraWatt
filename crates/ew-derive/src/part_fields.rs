@@ -154,6 +154,9 @@ pub enum Has {
     Placed,
     /// A placed part that is not said to be Not mounted, nor to stand on its parent: one that takes room in the cabinet.
     Stands,
+    /// A placed part that is not said to be Not mounted: one that stands in the cabinet, or on its parent there, where
+    /// its depth reaches behind a door ([`crate::behind_door`]).
+    Reaches,
     /// A mounted part that takes room in the cabinet and that the assembly list prints: every one but a duct.
     Listed,
     /// A part that needs holes made for it: it mounts in a cut-out of a door or a wall, or is screwed on.
@@ -235,6 +238,10 @@ impl Has {
             // An accessory (a plug, a bridge, an end plate) is placed with what it goes with, never on its own.
             Has::Placed => Has::Mounted.holds(p, pieces) && !matches!(p.kind, K::Duct | K::Accessory),
             Has::Stands => Has::Placed.holds(p, pieces) && Has::Listed.holds(p, pieces),
+            Has::Reaches => {
+                Has::Placed.holds(p, pieces)
+                    && p.mech.as_ref().and_then(|m| m.mount_kind.as_ref()) != Some(&MountKind::None)
+            }
             Has::Listed => {
                 Has::Mounted.holds(p, pieces)
                     && p.kind != K::Duct
@@ -1083,7 +1090,7 @@ impl Has {
             Has::Mounted => key!("part-not-here-mounted"),
             Has::Brings => key!("part-not-here-brings"),
             Has::Placed => key!("part-not-here-placed"),
-            Has::Stands | Has::Listed => key!("part-not-here-stands"),
+            Has::Stands | Has::Reaches | Has::Listed => key!("part-not-here-stands"),
             Has::Cutout => key!("part-not-here-cutout"),
             Has::Behind => key!("part-not-here-behind"),
             Has::Pinned => key!("part-not-here-pins"),
@@ -1364,20 +1371,22 @@ mod tests {
     /// A part that is not mounted takes no room in the cabinet: no size is asked of it, and its fields stay to be typed.
     #[test]
     fn a_part_that_is_not_mounted_lacks_no_size() {
+        const SIZES: [&str; 3] = ["mech.width", "mech.height", "mech.depth"];
         let sizes = |mount: Option<&str>| {
             let p = part("device", serde_json::json!({"mech": {"mount_kind": mount}}));
-            let asked = lacks(&p, &Pieces::default())
-                .iter()
-                .flat_map(|l| &l.fields)
-                .any(|f| f.path.starts_with("mech."));
+            let lacks = lacks(&p, &Pieces::default());
+            let lacks = |path: &&str| (lacks.iter().flat_map(|l| &l.fields)).any(|f| f.path == *path);
+            let asked: Vec<&str> = SIZES.into_iter().filter(lacks).collect();
             let shown = fields_of(&p, &Pieces::default())
                 .iter()
                 .any(|f| f.path == "mech.width");
             (asked, shown)
         };
-        assert_eq!(sizes(Some("ts35x7_5")), (true, true));
-        assert_eq!(sizes(None), (true, true), "nobody has said how it mounts");
-        assert_eq!(sizes(Some("none")), (false, true));
+        assert_eq!(sizes(Some("ts35x7_5")), (SIZES.to_vec(), true));
+        assert_eq!(sizes(None), (SIZES.to_vec(), true), "nobody has said how it mounts");
+        assert_eq!(sizes(Some("none")), (vec![], true));
+        // A contact block takes no place of its own; the closed door has to clear it behind its operator.
+        assert_eq!(sizes(Some("on_parent")), (vec!["mech.depth"], true));
     }
 
     #[test]

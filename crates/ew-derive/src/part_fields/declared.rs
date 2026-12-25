@@ -439,7 +439,7 @@ pub static PART_FIELDS: &[PartField] = &[
         key!("part-field-mech-depth"),
         G::Cabinet,
         Has::Placed,
-        &[r_on(Ft::DoorReach, Skipped, key!("part-says-depth"), Has::Stands)],
+        &[r_on(Ft::DoorReach, Skipped, key!("part-says-depth"), Has::Reaches)],
     ),
     f(
         "mech.mount_kind",
