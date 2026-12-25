@@ -292,6 +292,20 @@ fn an_eplan_report_without_a_column_the_map_needs_is_refused_in_both_languages()
         "malformed input: the map's column “Terminal” (Designation) is not in the table",
         "onjuiste invoer: de kolom “Terminal” (Aanduiding) van de koppeling staat niet in de tabel",
     );
+    // A column the map names that stands twice is refused, as the parts import refuses it; another one may.
+    let table = |text: &str| {
+        let input = ImportInput::new("terminals.csv", text.as_bytes().to_vec()).unwrap();
+        eplan::report_batch(&input, &map, "terminals-en")
+    };
+    assert!(table("Terminal strip;Terminal;Note;Note\n-X1;1;a;b\n").is_ok());
+    let Err(ew_api::import::Refusal::Import(e)) = table("Terminal strip;Terminal;Terminal\n-X1;1;2\n") else {
+        panic!("a refusal")
+    };
+    refused(
+        &e,
+        "malformed input: the column “Terminal” appears more than once",
+        "onjuiste invoer: de kolom “Terminal” komt meer dan eens voor",
+    );
 }
 
 /// The stop of an importer and a breach of the importer contract are worded in both languages, the breach a word of the

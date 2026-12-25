@@ -309,8 +309,9 @@ fn find<'t>(row: &'t [String], headers: &[String], map: &ReportMap, member: &str
 ///
 /// # Errors
 ///
-/// [`ImportError::Malformed`] when a required column of the map is not in the table's headers or a function
-/// definition is missing; an optional column the table lacks and item-level problems are report entries.
+/// [`ImportError::Malformed`] when a required column of the map is not in the table's headers, a column of the map
+/// stands there twice or a function definition is missing; an optional column the table lacks and item-level problems
+/// are report entries.
 pub fn read_report(
     table: &ReportTable,
     map: &ReportMap,
@@ -321,7 +322,16 @@ pub fn read_report(
     let (file, sha256, size) = source;
     let mut missing = Vec::new();
     for (member, header) in &map.columns {
-        if !table.headers.iter().any(|h| h == header.trim()) {
+        let columns = table.headers.iter().filter(|h| *h == header.trim()).count();
+        if columns > 1 {
+            return Err(ImportError::malformed(
+                ew_interop_api::RefuseSay::ColumnTwice {
+                    header: ew_interop_api::Datum::from_file(header.as_str()),
+                },
+                None,
+            ));
+        }
+        if columns == 0 {
             let required = map.target.members().iter().any(|(m, r)| m == member && *r);
             if required {
                 return Err(ImportError::malformed(

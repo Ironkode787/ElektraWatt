@@ -532,7 +532,8 @@ emits a project without drawings: unplaced devices with a black-box function, st
 designation folded, EW-IMP-207), connections between terminals only (at the levels the map's `from_level` and
 `to_level` columns name, above), since a device's connection points need its part
 (an end that no terminal answers is EW-IMP-003); an unmapped column is EW-IMP-206, and so is an optional mapped column
-the table lacks (a required one refuses the file); a terminal listed twice in a diagram, and a level that is no number
+the table lacks (a required one refuses the file, and so does a mapped column that stands twice); a row that repeats the
+header is no row; a terminal listed twice in a diagram, and a level that is no number
 (taken as 1), are said; the part column of a terminal diagram is read (`eplan.part`, as a device's); the lineage is `eplan` anchored on the
 mapping's key, so a newer export keeps the IDs. EW-IMP-206 and -207 are rules of the EW-IMP pack. `ew import
 eplan-report` writes the new project; the window's File ▸ Import… offers the mappings that fit the file's headers and
