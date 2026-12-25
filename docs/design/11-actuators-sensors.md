@@ -301,7 +301,8 @@ Extended connected through ("plugged into -201K1-K1:X2", "through -X1041:3,4,5":
 "-201B5 · I4.4"), Sensor part (typed or chosen: the row's sensors take it as Replace part… gives it, refused when not
 mountable), then the duty, force and air columns of [§5.7](11-air-force.md#57-air-consumption-and-force), and Page
 last. It opens with Tag, Function, Part, Valve, the sensors and their inputs, and §5.7's Cycles/min, Load N, Force adv.
-N, Load share and Air/min, each column as wide as its content, so that the set shows whole at 1920 × 1080; Outputs, the
+N and Load share, each column as wide as its content, so that the set shows whole at 1920 × 1080; Air/min (the Air
+consumption tab has it), Outputs, the
 two Connected through, Intermediate, Sensor part (it reads in Properties and in Parts) and the others wait in its
 Columns menu. Function and Sensor part take Fill down (Ctrl+D) and
 the toast "Set Sensor part on 12 rows · Undo". Its menu on selected rows: **Add sensors…** (the form for all of them,

@@ -207,8 +207,8 @@ report; nothing is typed here. Under the grid stands the first of the notes, all
 
 The project's cylinders, grippers and drives, one row per actuator, in the bottom dock of the [Fluid
 workspace](../../how-to/fluid-workspace.md): its tag, function text, part, the valve that drives it, then each sensor
-with its input (retracted, extended), and its duty and air: **Cycles/min** and **Load N** typed, **Force adv. N**,
-**Load share** and **Air/min Nl/min** computed. **Columns** adds the valve's outputs, the intermediate sensors, the
+with its input (retracted, extended), and its duty and air: **Cycles/min** and **Load N** typed, **Force adv. N**
+and **Load share** computed. **Columns** adds Air/min, the valve's outputs, the intermediate sensors, the
 sensor part, Speed (typed), Pressure, Force retr., Air/cycle, Flow needed, Valve flow and the page. Type a function
 text into **Function**, a mountable part into **Sensor part** (once Columns shows it) to give the row's sensors that
 part, and a number into the duty's cells (with its unit, `400 N`, if you like; **Fill down** and paste work on marked

@@ -306,7 +306,6 @@ pub fn opening_columns(kind: NavKind) -> Option<&'static [&'static str]> {
             "load",
             "force_adv",
             "load_share",
-            "air_min",
         ]),
         _ => None,
     }
