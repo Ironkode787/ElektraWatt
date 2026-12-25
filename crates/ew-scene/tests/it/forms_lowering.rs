@@ -154,7 +154,8 @@ fn grid_frame_layer() {
     assert_eq!(texts[16], "16");
     assert_eq!(texts[17], "A");
     assert_eq!(texts[24], "H");
-    for want in [
+    // the title block's texts, in the order of its cells, the notice last
+    let block = [
         "Power Supply 1 - Main Current",
         "Project: <project ref>",
         "Description: Expansion Control Cabinets",
@@ -171,9 +172,8 @@ fn grid_frame_layer() {
         "Page: 101",
         "Prev: 100",
         "Next: 102",
-    ] {
-        assert!(texts.contains(&want), "missing {want:?} in {texts:?}");
-    }
+    ];
+    assert!(texts[25..].starts_with(&block), "{:?}", &texts[25..]);
     // The bands run from edge to edge, and a label stands in the middle of its column or row.
     let drawn = summary(&out.display_list);
     for (what, line) in [

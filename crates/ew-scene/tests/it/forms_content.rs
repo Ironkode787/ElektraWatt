@@ -129,6 +129,59 @@ fn frames_share_geometry_and_name_the_title_block() {
     }
 }
 
+/// Every row of the cover's data box prints its own value beside its label.
+#[test]
+fn a_row_of_the_cover_prints_its_value_beside_its_label() {
+    let documents = documents();
+    let (_, text) = (documents.iter())
+        .find(|(key, _)| key == "ew.frame.qet-a4-landscape-cover")
+        .expect("the cover");
+    let cells = form(text).item.cells;
+    let labelled = cells.iter().filter(|c| c.value.is_none());
+    let rows: Vec<(String, &str)> = labelled
+        .map(|label| {
+            let corner = |c: &ew_units::Rect| (c.max().x, c.min().y, c.max().y);
+            let (right, top, bottom) = corner(&label.rect.0);
+            let beside = cells.iter().find(|c| {
+                let (_, t, b) = corner(&c.rect.0);
+                (c.rect.0.min().x, t, b) == (right, top, bottom)
+            });
+            let english = serde_json::to_value(&label.label).unwrap()["en-GB"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            (
+                english,
+                beside.and_then(|c| c.value.as_deref()).unwrap_or("nothing"),
+            )
+        })
+        .collect();
+    let rows: Vec<(&str, &str)> = rows
+        .iter()
+        .map(|(label, value)| (label.as_str(), *value))
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("Company / Customer", "{party.customer.name}"),
+            ("Project Description", "{project.long_description}"),
+            ("Drawing Identification", "{project.drawing_id}"),
+            ("Project Reference", "{project.reference}"),
+            ("End User", "{party.end_user.name}"),
+            ("Address", "{party.end_user.address.street}"),
+            (
+                "Postcode / City",
+                "{party.end_user.address.postcode} {party.end_user.address.city}"
+            ),
+            ("Country", "{party.end_user.address.country}"),
+            ("Supply", "{project.supply}"),
+            ("Created On", "{project.created | date}"),
+            ("Edited On", "{project.edited | date}"),
+            ("Engineer", "{party.engineer.name}"),
+        ]
+    );
+}
+
 /// What the job fills in, New project's fields, their followers and the shop's name and notice: a text too long shrinks
 /// as the other cells do and what still does not fit is cut with an ellipsis inside the cell, never printed over the
 /// cell next to it (doc 09 §2.5).
