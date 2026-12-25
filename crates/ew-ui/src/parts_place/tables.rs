@@ -156,6 +156,13 @@ pub(super) fn table_cell_scaled(
                     json!({ "field": field, "value": value }),
                 ));
             }
+            // A text longer than its field shows is whole in its tooltip (doc 16a §6.27).
+            let room = r.rect.width() - 2.0 * ui.spacing().button_padding.x;
+            let r = if crate::components::text_width(ui, &value, theme::font(&t.type_body)) > room {
+                r.tip(value)
+            } else {
+                r
+            };
             crate::parts_sheet::cell(ui, field, &r);
             r
         }

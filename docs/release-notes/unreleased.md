@@ -121,6 +121,7 @@ change here.
 - behaviour-change: A part whose Mounts on is Not mounted is not asked for its width, height and depth; one that mounts On parent (a contact block) is asked for its depth alone, which the closed door has to clear.
 - behaviour-change: In the part dialog, Enter or a double click on a part that cannot stand there is refused in its words, as Replace is; it gave the part to the devices. For several cables at once a cable with too few cores cannot stand there either.
 - behaviour-change: In Insert device one button opens the chosen part, Open in Parts; a part of the project had Edit part… beside it.
+- A table on a part's sheet says a text that its cell cuts whole in the tooltip.
 - behaviour-change: Make my own on the bar of Parts is called Make my own from it, as everywhere else, and its tooltip and that of Another like it say what each does.
 - The sheet of a part says that a greyed pin number is only the usual one, names the clamps of a terminal's level by the same letters in the head and in its rows, and What it is no longer lists every cylinder and valve for "pole".
 - Messages about a symbol and a part ask for What it is; they asked for a "function definition".
