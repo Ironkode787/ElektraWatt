@@ -459,7 +459,7 @@ fn every_list_with_a_stale_length_says_so_at_its_head_until_route() {
     // Per list how often its head says it in English and in Dutch, and how often its CSV does.
     let said = |s: &Session| {
         let q = s.query();
-        let notes = ew_reports::kinds::reading_notes(&q, true);
+        let notes = ew_reports::kinds::reading_notes(&q, true, &ew_derive::short_names(&q));
         let in_notes = |lang: &str, words: &str| {
             let lang = lang.parse().expect("a language");
             (notes.iter())
