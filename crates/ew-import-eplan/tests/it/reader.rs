@@ -515,3 +515,19 @@ fn malformed_and_unsupported_inputs_refuse_without_panics() {
         "refused-eplan-archive-entry-name: name_why=parent-segment, name=../escape.xml"
     );
 }
+
+/// External manufacturer files are opt-in local evidence and never repository fixtures.
+#[test]
+#[ignore = "needs a manufacturer archive (EW_EPLAN_SAMPLE)"]
+// The environment only selects a private test fixture; it never enters persisted or exported output.
+#[allow(clippy::disallowed_methods)]
+fn manufacturer_edz_when_supplied() {
+    let Some(path) = std::env::var_os("EW_EPLAN_SAMPLE") else {
+        return;
+    };
+    let bytes = std::fs::read(path).unwrap();
+    let symbols = read(&bytes, "manufacturer.edz").unwrap();
+    assert!(symbols.iter().any(|s| !s.graphics.is_empty()));
+    assert!(symbols.iter().any(|s| !s.pins.is_empty()));
+    assert!(symbols.iter().all(|s| !s.notes.is_empty()));
+}
