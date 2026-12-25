@@ -323,11 +323,19 @@ impl Area<State> {
         }
     }
 
-    /// A range command's preview that was refused stays at the cursor in the view, in the command's words.
+    /// A range command's preview that was refused stays at the cursor in the view, in the command's words; one that is
+    /// shown takes the refusal before it away.
     fn range_refused(&mut self, cursor: Option<StationCursor>, out: Outcome) -> Outcome {
         match out {
             Outcome::Failed { message } => self.rack_refuse(cursor, message),
-            other => other,
+            other => {
+                if other == Outcome::Done
+                    && let Some(tab) = self.station_tab_mut()
+                {
+                    tab.error = None;
+                }
+                other
+            }
         }
     }
 

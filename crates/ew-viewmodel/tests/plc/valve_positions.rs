@@ -189,11 +189,16 @@ fn a_range_is_filled_in_one_previewed_step() {
         )
     );
     let valve = catalogue_part(&s, VALVE);
+    // A refusal stands under the rack until a command of the range is shown.
+    let said = |s: &ShellModel| s.station_tab().is_some_and(|t| t.error.is_some());
+    failed(&mut s, "plc.rack_positions", json!({"op": "fill_down"}));
+    assert!(said(&s), "nothing to fill down");
     done(
         &mut s,
         "plc.rack_positions",
         json!({"op": "fill", "part": valve.to_string()}),
     );
+    assert!(!said(&s), "the refusal went with the preview");
     assert_eq!(holds(&s, terminal), vec!["-"; 6], "a preview changes nothing");
     done(&mut s, "preview.apply", json!({}));
     assert_eq!(
