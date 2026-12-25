@@ -630,10 +630,9 @@ fn a_cushioned_magnetic_cylinder_counts_as_the_plain_double_acting_one() {
     assert_eq!(tables("ew.fn.cylinder-double-acting-cushioned-magnetic"), plain);
 }
 
-/// R2-23: Air consumption and force offers Load N as an offered column under List columns… and prints each
-/// actuator's typed load in the Air table and CSV.
+/// R2-23: Air consumption and force prints Load N by default (on the Air tab, on its page and in CSV).
 #[test]
-fn air_consumption_offers_the_typed_load_as_a_column() {
+fn air_consumption_prints_the_typed_load_by_default() {
     let mut s = sample();
     give_medium(&mut s);
     let m1 = device(&s, "-201M1");
@@ -653,9 +652,24 @@ fn air_consumption_offers_the_typed_load_as_a_column() {
     let load = columns
         .iter()
         .find(|c| c.key == "load")
-        .expect("Load column offered");
-    assert!(
-        load.offered,
-        "Load starts unticked because the page width is full"
-    );
+        .expect("Load column present");
+    assert!(!load.offered, "Load prints by default on Air consumption and force");
+
+    // On the sample's page 932, the Load N heading and the sample's typed loads (250, 300) print by default.
+    let sample = crate::common::sample();
+    let q = sample.query();
+    let p932 = q
+        .get::<PageOrder>(())
+        .entries
+        .iter()
+        .find(|e| e.folio == "932")
+        .expect("folio 932")
+        .page;
+    let printed: Vec<String> = runs(&page_layer(&q, p932, Layer::Tables).list.items)
+        .into_iter()
+        .map(|(_, t)| t)
+        .collect();
+    assert!(printed.iter().any(|t| t == "Load N"), "heading on 932: {printed:?}");
+    assert!(printed.iter().any(|t| t == "250"), "250 N on 932: {printed:?}");
+    assert!(printed.iter().any(|t| t == "300"), "300 N on 932: {printed:?}");
 }

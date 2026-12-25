@@ -139,7 +139,7 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
   **Cycles/min**, **Load N** and **Speed mm/s** (typed; "Cycli/min", "Last N", "Snelheid mm/s"), then, derived,
   **Pressure bar**, **Force adv. N**, **Force retr. N**, **Load share**, **Air/cycle Nl**, **Air/min Nl/min**,
   **Flow needed Nl/min** and **Valve flow l/min** ("Druk bar", "Kracht uit N", "Kracht in N", "Belastingsgraad",
-  "Lucht/cyclus Nl", "Lucht Nl/min", "Benodigd debiet Nl/min", "Ventieldebiet l/min"). The three typed columns
+  "Nl/cyclus", "Lucht Nl/min", "Benodigd debiet Nl/min", "Ventieldebiet l/min"). The three typed columns
   take Fill down (Ctrl+D) with the toast "Set Cycles per minute on 5 rows · Undo", Ctrl+Enter, paste and Delete. A
   load share above the warning share stands in the warning colour with the triangle, a valve flow below the need with
   the information icon; a cell after "≈" keeps the sign. A not-sized actuator's Force adv. cell reads "— Edit part…"
@@ -169,7 +169,7 @@ demand at the stated cycle rates; times, peaks and pressure drops are left out, 
   table and before the Actuator table, in the Fluid workspace, and an entry of Fluid ▸ Lists after Actuator table,
   which the arrow of the Fluid tab's Actuators button offers as well (Actuators is a split button: a button of its own
   does not fit the Fluid tab at 1920 in the pseudo-locale, [16a](16a-layout.md) §5.2). Its columns are Consumer (the
-  key), Part, Pressure bar, Force adv. N, Force retr. N, Cycles/min, Air/cycle Nl, Air/min Nl/min, Nominal flow l/min and Note; the report's
+  key), Part, Pressure bar, Force adv. N, Force retr. N, Load N, Cycles/min, Air/cycle Nl, Air/min Nl/min, Nom. l/min and Note; the report's
   Function, Cylinder, Cylinder Nl and Tubes Nl stand in its Columns menu, off. Its rows are the report's
   (`air_consumption`, [11](11-algorithms-outputs.md) §8.2) in the report's order: per supply a **supply row** (the
   medium's name in the key column, in SemiBold on the sunken surface, its pressure, its total in Air/min and "from

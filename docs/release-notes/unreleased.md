@@ -172,7 +172,7 @@ change here.
 - behaviour-change: An EPLAN report in which a column of the mapping stands twice is refused, naming the column; the first of the two was read.
 - behaviour-change: A symbol imported from an EPLAN macro has a pin for each connection point its function names (A1 and A2), below one another for you to move; it had one pin called "A1;A2". Of a parts file with variants the symbol takes the pins of the first, as the part does.
 - behaviour-change: A fluid medium can be deleted from the Medium table (its menu or Delete on its Medium column) and from the Fluid navigator (its menu or Delete), previewed and undoable; a medium that nothing uses no longer appears on the Air consumption and force tab or page.
-- behaviour-change: Air consumption and force offers Load N under List columns… and under Columns on its tab, and carries it in its CSV export.
+- behaviour-change: Air consumption and force now prints the typed Load N column by default on its page and tab (twelve columns on the page) and carries it in its CSV export.
 - behaviour-change: In the device browser, a valve terminal names its positions, inputs and module capacity and no longer offers Arrange….
 - text-change: In Parts, a cylinder's matching piston/stroke tip now reads "Its type … reads the same." ("Zijn type … leest hetzelfde.") instead of "Read from its type …", true whether filled from the type, copied or opened.
 - behaviour-change: Selecting a blanking plate in a valve terminal's positions view names its position ("Channels of Position 4") instead of printing a blank name.

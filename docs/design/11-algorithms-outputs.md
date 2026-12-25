@@ -682,11 +682,11 @@ allowance in Nl/min), one row per other supply that counts air its units pass ("
 10) and one row per unit in natural tag order ("-201X1 · EW-GEN-AIR-1 · nominal flow 1 500 l/min · passes
 40.1 Nl/min · 3 %"). Then the group No medium (its header a heading row as well), with any supply the row All
 supplies (the last row of the table), and the **notes**, rows after the last group that print on the last page and
-in the CSV and XLSX. **The page prints eleven columns**: Consumer, Part, Cylinder, Pressure bar, Force adv. N, Force retr. N, Cycles/min, Air/cycle Nl, Air/min
-Nl/min, Nominal flow l/min and Note, the tab's own; Function text, Cylinder Nl and Tubes Nl are offered in List
-columns…: the house table has no room for fourteen. A number column is as wide as
+in the CSV and XLSX. **The page prints twelve columns**: Consumer, Part, Cylinder, Pressure bar, Force adv. N, Force retr. N, Load N, Cycles/min, Air/cycle Nl, Air/min
+Nl/min, Nom. l/min and Note, the tab's own; Function text, Cylinder Nl and Tubes Nl are offered in List
+columns…: the house table has no room for fifteen. A number column is as wide as
 its heading at the full size in the wider of English and Dutch, and the texts share the rest, so the headings print
-at one size; the CSV and XLSX carry all fourteen. The notes:
+at one size; the CSV and XLSX carry all fifteen. The notes:
 
 1. "Average demand at the cycles per minute typed for each actuator, in litres of free air at 1.013 bar (Nl), at the
    working pressure that reaches each port." ("Gemiddelde vraag bij de cycli per minuut die voor elke actuator zijn

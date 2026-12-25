@@ -166,33 +166,31 @@ impl ReportKindDef for AirConsumption {
 
     /// The widths are millimetres of the house table (261 mm): a number column the width its heading takes at the full
     /// size in the wider of English and Dutch, so every heading prints at one size; the rest to the texts. Function
-    /// text, Cylinder Nl and Tubes Nl are offered in List columns…: the page prints eleven columns, and a twelfth does not fit it
-    /// at one size. The texts wrap in their cells, the headings do not.
+    /// text, Cylinder Nl and Tubes Nl are offered in List columns…: the page prints twelve columns. The texts wrap in
+    /// their cells, the headings do not.
     fn columns(&self) -> Vec<ColumnDef> {
         vec![
-            ColumnDef::new("consumer", CellType::Tag, text!("column-consumer")).weighted(20),
+            ColumnDef::new("consumer", CellType::Tag, text!("column-consumer")).weighted(17),
             ColumnDef::new("function", CellType::Text, text!("column-function-text"))
                 .weighted(22)
                 .offered(),
-            ColumnDef::new("part", CellType::Ident, text!("column-part")).weighted(21),
-            ColumnDef::new("cylinder", CellType::Text, text!("column-cylinder")).weighted(28),
-            ColumnDef::new("pressure", CellType::Qty, text!("column-pressure-bar")).weighted(23),
+            ColumnDef::new("part", CellType::Ident, text!("column-part")).weighted(18),
+            ColumnDef::new("cylinder", CellType::Text, text!("column-cylinder")).weighted(27),
+            ColumnDef::new("pressure", CellType::Qty, text!("column-pressure-bar")).weighted(24),
             ColumnDef::new("force_adv", CellType::Qty, text!("column-force-adv")).weighted(23),
-            ColumnDef::new("force_retr", CellType::Qty, text!("column-force-retr")).weighted(22),
-            ColumnDef::new("load", CellType::Qty, text!("column-load"))
-                .weighted(18)
-                .offered(),
-            ColumnDef::new("cycles", CellType::Qty, text!("column-cycles")).weighted(20),
+            ColumnDef::new("force_retr", CellType::Qty, text!("column-force-retr")).weighted(23),
+            ColumnDef::new("load", CellType::Qty, text!("column-load")).weighted(14),
+            ColumnDef::new("cycles", CellType::Qty, text!("column-cycles")).weighted(21),
             ColumnDef::new("cylinder_nl", CellType::Qty, text!("column-cylinder-nl"))
                 .weighted(18)
                 .offered(),
             ColumnDef::new("tubes_nl", CellType::Qty, text!("column-tubes-nl"))
                 .weighted(18)
                 .offered(),
-            ColumnDef::new("air_cycle", CellType::Qty, text!("column-air-cycle")).weighted(28),
+            ColumnDef::new("air_cycle", CellType::Qty, text!("column-air-cycle")).weighted(22),
             ColumnDef::new("air_min", CellType::Qty, text!("column-air-min")).weighted(28),
-            ColumnDef::new("nominal_flow", CellType::Qty, text!("column-nominal-flow")).weighted(28),
-            ColumnDef::new("note", CellType::Text, text!("column-note")).weighted(20),
+            ColumnDef::new("nominal_flow", CellType::Qty, text!("column-nominal-flow")).weighted(22),
+            ColumnDef::new("note", CellType::Text, text!("column-note")).weighted(22),
         ]
     }
 
