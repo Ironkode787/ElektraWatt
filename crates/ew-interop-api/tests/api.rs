@@ -4,7 +4,8 @@
 //! Tests of the importer API data types.
 
 use ew_interop_api::{
-    Code, DxfSay, ImportError, ImportInput, InputNameError, Limits, Say, check_archive_name, check_file_name,
+    Code, DxfSay, ImportError, ImportInput, InputNameError, Limits, RecordKey, ReportEntry, Say, Severity,
+    check_archive_name, check_file_name,
 };
 
 fn hex(bytes: &[u8]) -> String {
@@ -100,6 +101,14 @@ fn a_refusal_is_a_kind_with_its_arguments() {
         version: ew_interop_api::Datum::from_file("9"),
     });
     assert_eq!(e.say().to_string(), "refused-caex-version: version=9");
+}
+
+/// A finding leads to the record it is about.
+#[test]
+fn a_finding_names_its_record() {
+    let (kind, id) = (ew_schema::Kind::Device, ew_ids::Uuid::from_u128(7));
+    let entry = ReportEntry::new(Code::LIMIT, Severity::Info, DxfSay::ItemNotNumber).on(kind, id);
+    assert_eq!(entry.targets, [RecordKey { kind, id }]);
 }
 
 /// The limits against hostile files (doc 14 §11) are these figures: a higher one lets a larger file harm the program, a
