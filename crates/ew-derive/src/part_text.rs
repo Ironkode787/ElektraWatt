@@ -350,14 +350,19 @@ fn is_shield_wire(q: &Q, partition: &crate::Partition, conn: &ew_schema::Connect
     end_is_shield_named(q, &conn.a) || end_is_shield_named(q, &conn.b)
 }
 
+/// Whether `colour` is green-yellow, a protective conductor's: the one answer for a core of a part, of a written type
+/// and of the cable group in Parts.
+pub fn is_green_yellow(colour: Option<&ew_schema::ColourSpec>) -> bool {
+    colour
+        == Some(&ew_schema::ColourSpec::two(
+            ew_schema::ColourCode::Iec(ew_schema::IecColour::Gn),
+            ew_schema::ColourCode::Iec(ew_schema::IecColour::Ye),
+        ))
+}
+
 /// Whether `c` is a green-yellow protective conductor core (not a shield).
 fn is_green_yellow_core(c: &ew_schema::CableCore) -> bool {
-    !c.shield
-        && c.colour
-            == Some(ew_schema::ColourSpec::two(
-                ew_schema::ColourCode::Iec(ew_schema::IecColour::Gn),
-                ew_schema::ColourCode::Iec(ew_schema::IecColour::Ye),
-            ))
+    !c.shield && is_green_yellow(c.colour.as_ref())
 }
 
 /// One need per core: its wires, several where a cable's core runs on over pages, and the name of the core they were

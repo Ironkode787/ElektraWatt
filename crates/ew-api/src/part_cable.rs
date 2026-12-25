@@ -364,7 +364,7 @@ pub(crate) fn rows_of(cores: &[CableCore], bus: Option<&BusSection>) -> CableRow
             plain.len().to_string()
         },
         csa: csas.first().cloned().unwrap_or_default(),
-        pe: plain.iter().any(|c| codes(c.colour.as_ref()) == ["GN", "YE"]),
+        pe: (plain.iter()).any(|c| ew_derive::is_green_yellow(c.colour.as_ref())),
         marking: "own".to_owned(),
         table: plain
             .iter()

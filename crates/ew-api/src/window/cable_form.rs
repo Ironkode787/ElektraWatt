@@ -75,12 +75,7 @@ impl TypeCore {
 
     /// Whether the core is green-yellow, the protective conductor's colour.
     pub fn green_yellow(&self) -> bool {
-        !self.shield
-            && self.colour
-                == Some(ColourSpec::two(
-                    ColourCode::Iec(IecColour::Gn),
-                    ColourCode::Iec(IecColour::Ye),
-                ))
+        !self.shield && ew_derive::is_green_yellow(self.colour.as_ref())
     }
 
     /// This core as a [`CableCore`] for [`ew_derive::cable_room`].
