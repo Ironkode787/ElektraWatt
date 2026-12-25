@@ -227,6 +227,7 @@ notice-lost-fixing-choices = { $p1 } verplaatste of weggelaten gaten op { $p0 } 
 notice-styles-bus-symbols = bussymbolen in de nieuwe tekstgrootten getekend: { $p0 }, op { $p1 }; buslijnen die hun aansluitingen volgen: { $p2 }
 notice-assign-bus-socket-gone = het nieuwe artikel heeft geen aansluiting voor de buslijn bij { $p0 }: die eindigt waar hij was; verbind hem met een aansluiting
 notice-part-wires = Met het nieuwe artikel wordt { $p1 } { $p2 } op draden { $p0 }: de nominale stroom en de aansluitingen van het artikel bepalen dat
+notice-part-cores = Met het nieuwe artikel wordt { $p1 } op aders { $p0 } van { $p3 } { $p2 }
 notice-rating-wires = Met de nieuwe waarde wordt { $p1 } { $p2 } op draden { $p0 }: de nominale stroom van het apparaat bepaalt dat
 notice-part-wires-more = nog { $p0 }
 notice-carriers-part-size = Rails en kabelgoten die de maat van het nieuwe artikel kregen: { $p0 }

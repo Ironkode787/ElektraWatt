@@ -1004,7 +1004,8 @@ fn lead_counts(plan: &ReplacePlan, devices: usize) -> Vec<(LeadKind, usize, bool
     out
 }
 
-/// How many wires a line of another size or colour names (`notice-part-wires`, `notice-rating-wires`): each wire
+/// How many wires a line of another size or colour names (`notice-part-wires`, `notice-rating-wires`, and
+/// `notice-part-cores` of the cores of a cable): each wire
 /// number of its list and the number of its "and 3 more"; `None` for another line.
 pub fn wires_named(t: &crate::Text) -> Option<usize> {
     fn count(arg: &crate::TextArg) -> usize {
@@ -1020,7 +1021,11 @@ pub fn wires_named(t: &crate::Text) -> Option<usize> {
             _ => 0,
         }
     }
-    matches!(t.key(), "notice-part-wires" | "notice-rating-wires").then(|| t.args().first().map_or(0, count))
+    matches!(
+        t.key(),
+        "notice-part-wires" | "notice-rating-wires" | "notice-part-cores"
+    )
+    .then(|| t.args().first().map_or(0, count))
 }
 
 /// The lead of `plan` ([`lead_counts`]) in words, a line per clause, the count first ("-190K1 gets RLY-24", "1 added

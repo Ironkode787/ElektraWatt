@@ -228,6 +228,7 @@ notice-lost-fixing-choices = { $p1 } holes moved or left out on { $p0 } are rese
 notice-styles-bus-symbols = bus symbols drawn in the new text sizes: { $p0 }, on { $p1 }; bus lines that follow their sockets: { $p2 }
 notice-assign-bus-socket-gone = the new part has no socket for the bus line at { $p0 }: it ends where it was; connect it to a socket
 notice-part-wires = With the new part, { $p1 } becomes { $p2 } on wires { $p0 }: the part's rating and pins decide them
+notice-part-cores = With the new part, { $p1 } becomes { $p2 } on cores { $p0 } of { $p3 }
 notice-rating-wires = With the new value, { $p1 } becomes { $p2 } on wires { $p0 }: the device's rating decides them
 notice-part-wires-more = { $p0 } more
 notice-carriers-part-size = Rails and ducts that took the size of the new part: { $p0 }
