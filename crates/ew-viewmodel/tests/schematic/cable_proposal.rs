@@ -586,7 +586,7 @@ fn motor_with_clamp_s1_proposes_shielded_leaves_pe_wires_empty_until_named() {
         matches!(out, Outcome::Failed { .. }),
         "Enter must make nothing before PE and shield are named: {out:?}"
     );
-    s.set_form_table_cell(3, Some(0), "GNYE");
+    // The shield given, the wire left is the PE's own: it is told its core, not that the core is kept for a PE.
     s.set_form_table_cell(4, Some(0), "SHIELD");
     let Outcome::Failed { message } = s.submit_form() else {
         panic!("the PE wire has no core yet")
@@ -657,8 +657,8 @@ fn shielded_cable_without_shield_wire_applies_and_triggers_ew_core_037() {
 fn unshielded_5g25_typed_for_motor_with_shield_names_shield_wire_and_accepts_hand_bu() {
     let tmp = Tmp::new("proposal-5g25-hand-bu");
     let mut s = tmp.sample_in(Mode::Gui, true, "103");
-    let [u1, v1, w1, pe, sh] = motor_five_wires(&mut s, &tmp);
-    select_ids(&mut s, &[u1, v1, w1, pe, sh]);
+    let wires = motor_five_wires(&mut s, &tmp);
+    select_ids(&mut s, &wires);
     done(&mut s, "cable.from_wires", json!({}));
     s.set_form_field("type", "EW-GEN-CBL-17");
     let f = form(&s);
@@ -671,6 +671,25 @@ fn unshielded_5g25_typed_for_motor_with_shield_names_shield_wire_and_accepts_han
     s.set_form_table_cell(4, Some(0), "BU");
     assert_eq!(s.submit_form(), Outcome::Done);
     assert!(s.dialog().is_none(), "hand-given BU must apply");
+    // The shielded part for that cable: which wire is the shield's is not known. The refusal names the way, and it goes.
+    done(&mut s, "select.set", json!({"refs": ["tag:-103W1"]}));
+    done(&mut s, "part.choose", json!({"use": 0}));
+    let Outcome::Failed { message } = s.dispatch("part.pick", &json!({"part": "EW-GEN-CBL-25"})) else {
+        panic!("which wire is the shield's is not known")
+    };
+    assert!(
+        message.contains("the shield is free. Open Cable… on a wire of -103W1"),
+        "{message}"
+    );
+    // Cable… on one wire of the cable opens the whole cable.
+    select_ids(&mut s, &wires[..1]);
+    done(&mut s, "cable.from_wires", json!({}));
+    s.set_form_field("type", "EW-GEN-CBL-25");
+    let cores = form_cores(&form(&s));
+    let without = cores.iter().position(String::is_empty);
+    s.set_form_table_cell(without.expect("the wire that was on BU"), Some(0), "SHIELD");
+    assert_eq!(s.submit_form(), Outcome::Done);
+    assert!(s.dialog().is_none(), "made with its shield on the wire");
 }
 
 /// Row 11: two wires from SH1 and SH2 (to PE) on a part with one shield grey it with "no shield left for a shield's

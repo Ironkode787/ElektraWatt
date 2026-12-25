@@ -1196,6 +1196,7 @@ refusal-cable-delete-not-cable = { $p0 } is geen kabel; alleen een kabelapparaat
 refusal-conductor-add-none = geef ten minste één ader om toe te voegen
 refusal-conductor-core-used = ader { $p0 } wordt al gebruikt in de kabel; kies een andere
 refusal-cable-part-misfit = { $p0 } kan { $p1 } niet nemen: { $p2 }
+refusal-cable-part-shield-free = { $p0 } kan { $p1 } hier niet nemen: een draad krijgt geen ader, en de afscherming is vrij. Open Kabel… op een draad van { $p0 }, typ { $p1 } en geef die draad de afscherming of een ader
 refusal-conductor-wire-kind = alleen een draad of de ader van een kabel kan een ader worden; een brug of buslijn niet
 refusal-conductor-wire-twice = een draad kan maar één ader zijn; hij staat bij twee
 refusal-terminal-seq-overflow = de volgnummers zouden 4294967295 passeren; voeg in op een lagere positie

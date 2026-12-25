@@ -1199,6 +1199,7 @@ refusal-cable-delete-not-cable = { $p0 } is not a cable; only a cable device can
 refusal-conductor-add-none = give at least one conductor to add
 refusal-conductor-core-used = core { $p0 } is already used in the cable; choose another
 refusal-cable-part-misfit = { $p0 } cannot take { $p1 }: { $p2 }
+refusal-cable-part-shield-free = { $p0 } cannot take { $p1 } here: a wire is left without a core, and the shield is free. Open Cable… on a wire of { $p0 }, type { $p1 } and give that wire the shield or a core
 refusal-conductor-wire-kind = only a wire or a cable's core can become a core; a bridge or a bus line cannot
 refusal-conductor-wire-twice = a wire can be one core only; it is listed for two
 refusal-terminal-seq-overflow = the sequence numbers would pass 4294967295; insert at a lower position

@@ -1296,6 +1296,14 @@ pub(crate) fn cores_from_part(
     let q = ew_derive::Q::new(model);
     let needs = ew_derive::core_needs(&q, &entries);
     let room = ew_derive::cable_room(cores, &needs);
+    if room.short == Some(ew_derive::CableShort::ShieldFree) {
+        // Which wire is the shield's is the person's to say, and the Cable form asks it.
+        return tx.reject(text!(
+            "refusal-cable-part-shield-free",
+            crate::words::device(tx, cable),
+            copy.item.part_number.as_str()
+        ));
+    }
     if let Some(short) = room.short {
         return tx.reject(text!(
             "refusal-cable-part-misfit",

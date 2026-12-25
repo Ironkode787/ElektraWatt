@@ -376,7 +376,7 @@ sentence of rule 8, and nothing else here changes. A PE wire without a core does
 | typing (`retype`) | gives the cores and says rule 7's sentence, no longer the greyed row's |
 | Apply (`cable_apply`, `coreless`) | rule 6: no count of its own; a wire without a core is refused by rule 7's sentence |
 | the list's headings (`form_option_heading`) | "Fitting (n)" over those that `Fits`; "Can be chosen, but do not fit (n)" over the rest that can be chosen; "Cannot be chosen here (n)" |
-| `part.assign` (`cores_from_part`) and the part dialog (`cable_part_misfit`) | the same count over the cable's wires with the cores they have, so both refuse alike; a wire that is no PE no longer lands on a green-yellow core, and one without a place is refused |
+| `part.assign` (`cores_from_part`) and the part dialog (`cable_part_misfit`) | the same count over the cable's wires with the cores they have, so both refuse alike; a wire that is no PE no longer lands on a green-yellow core, and one without a place is refused; where the shield is free, `part.assign` names the Cable form, which asks which wire is the shield's |
 | the reasons: `form-cable-skip-…` and `part-misfit-cores`, `-pe`, `-shield` | one text for each `CableShort`, for the greyed rows of both dialogs |
 | `said_type` (`ew-api`), which says what a potential is | moves to `ew-derive`, for `core_needs` |
 | `cable_type_made` (back from New cable type…) | the same list, the new part chosen |
