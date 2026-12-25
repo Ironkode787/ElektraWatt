@@ -315,6 +315,7 @@ refusal-assembly-position-twice = positie { $p0 } is aan twee kinderen gegeven (
 refusal-assembly-cycle = apparaat { $p0 } is een voorouder van de ouder { $p1 }; een samenstelling kan zichzelf niet bevatten
 refusal-assembly-position-held = positie { $p0 } van { $p1 } bevat al { $p2 }: maak die positie eerst vrij, of wissel de twee om (sleep { $p3 } erheen)
 refusal-valve-position-held = positie { $p0 } van { $p1 } bevat al { $p2 }: kies een lege positie, of maak deze eerst vrij
+refusal-valve-position-numbered = { $p2 } heeft nummer { $p0 } op { $p1 }, maar is geen ventiel en geen blindplaat. Maak eerst Ventielpositie leeg in de Eigenschappen van { $p2 }
 refusal-device-link-holder = { $p0 } kan { $p1 } niet aandrijven, want { $p1 } bevat { $p0 }
 refusal-device-link-twice = apparaat { $p0 } is al met deze soort aan { $p1 } gekoppeld
 refusal-assembly-own-child = een apparaat kan niet zijn eigen kind zijn

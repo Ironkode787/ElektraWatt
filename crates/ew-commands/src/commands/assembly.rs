@@ -184,6 +184,9 @@ impl Command for AttachChildren {
                     swaps.push((*holder, old));
                     continue;
                 }
+                if let Some(why) = crate::commands::fluid::numbered_only(tx, self.parent, *holder, *p) {
+                    return tx.reject(why);
+                }
                 return tx.reject(text!(
                     "refusal-assembly-position-held",
                     p.to_string(),
@@ -1215,6 +1218,9 @@ impl Command for AddValve {
         let position = match self.position {
             Some(p) => {
                 if let Some(holder) = taken.get(&(false, p)) {
+                    if let Some(why) = crate::commands::fluid::numbered_only(tx, self.module, *holder, p) {
+                        return tx.reject(why);
+                    }
                     // The module and the holder in words.
                     return tx.reject(text!(
                         "refusal-valve-position-held",

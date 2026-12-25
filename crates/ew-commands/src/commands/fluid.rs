@@ -138,6 +138,27 @@ pub(crate) fn holds_position(tx: &TxBuilder<'_>, d: &Device) -> bool {
     !ew_derive::in_module_row(d) && (is_plate(d) || crate::commands::assembly::is_valve_device(tx, d.id))
 }
 
+/// The refusal of position `p` of `module` where `holder` has that number and holds no valve position (a supply plate, a
+/// device without a valve function: [`holds_position`]); `None` where it holds it, and on a device without valve
+/// positions. The views show the position empty, so the words say which row of the device to clear.
+pub(crate) fn numbered_only(
+    tx: &TxBuilder<'_>,
+    module: Id<Device>,
+    holder: Id<Device>,
+    p: u32,
+) -> Option<Text> {
+    let d = tx.get::<Device>(holder)?;
+    let positions = tx.get::<Device>(module).and_then(|m| count_in(tx, &m)).is_some();
+    (positions && !ew_derive::in_module_row(&d) && !holds_position(tx, &d)).then(|| {
+        text!(
+            "refusal-valve-position-numbered",
+            p.to_string(),
+            crate::words::device(tx, module),
+            crate::words::device(tx, holder)
+        )
+    })
+}
+
 /// The child of `module` that holds valve position `position` ([`holds_position`]): of two, the lower ID.
 pub(crate) fn child_at(tx: &TxBuilder<'_>, module: Id<Device>, position: u32) -> Option<Arc<Device>> {
     tx.children_of(module)
@@ -228,16 +249,11 @@ fn new_child(
     parts: Vec<PartUse>,
     state: DeviceState,
 ) -> Result<Id<Device>, CmdError> {
-    let other = (tx.children_of(module).into_iter())
-        .filter_map(|c| tx.get::<Device>(c))
-        .find(|d| d.position == Some(position) && !ew_derive::in_module_row(d) && !holds_position(tx, d));
-    if let Some(other) = other {
-        return tx.reject(text!(
-            "refusal-valve-position-held",
-            position.to_string(),
-            crate::words::device(tx, module),
-            crate::words::device(tx, other.id)
-        ));
+    let numbered = (tx.children_of(module).into_iter())
+        .filter(|c| tx.get::<Device>(*c).is_some_and(|d| d.position == Some(position)))
+        .find_map(|c| numbered_only(tx, module, c, position));
+    if let Some(why) = numbered {
+        return tx.reject(why);
     }
     let id: Id<Device> = tx.mint();
     tx.insert(Device {

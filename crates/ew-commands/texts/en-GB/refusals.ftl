@@ -318,6 +318,7 @@ refusal-assembly-position-twice = position { $p0 } is given to two children ({ $
 refusal-assembly-cycle = device { $p0 } is an ancestor of the parent { $p1 }; an assembly cannot hold itself
 refusal-assembly-position-held = position { $p0 } of { $p1 } already holds { $p2 }: empty that position first, or swap the two (drag { $p3 } onto it)
 refusal-valve-position-held = position { $p0 } of { $p1 } already holds { $p2 }: choose an empty position, or empty this one first
+refusal-valve-position-numbered = { $p2 } has number { $p0 } on { $p1 } but is neither a valve nor a blanking plate. Clear Valve position in the Properties of { $p2 } first
 refusal-device-link-holder = { $p0 } cannot drive { $p1 }, which holds it
 refusal-device-link-twice = device { $p0 } already links to { $p1 } with this kind
 refusal-assembly-own-child = a device cannot be its own child

@@ -1525,7 +1525,11 @@ fn a_supply_plate_with_a_number_is_lost_to_no_position_command() {
         ),
     ];
     let tags = |d| ew_derive::short_tag(&s.query(), Id::from_uuid(d));
-    let said = format!("position 3 of {} already holds {}", tags(t), tags(plate));
+    let (t_tag, plate_tag) = (tags(t), tags(plate));
+    let said = format!(
+        "{plate_tag} has number 3 on {t_tag} but is neither a valve nor a blanking plate. Clear Valve position in the \
+         Properties of {plate_tag} first"
+    );
     for (name, params) in refused {
         let cmd = AnyCommand {
             name: name.into(),
@@ -1534,6 +1538,10 @@ fn a_supply_plate_with_a_number_is_lost_to_no_position_command() {
         let e = s.preview(&cmd).expect_err("the plate has the number").to_string();
         assert!(e.contains(&said), "{name}: {e}");
     }
+    // A valve dropped into the cell or moved there is refused in the same words.
+    let (cell, symbol) = (centre(&cells(&s, t)[2]), "ew.iso.valve-5-2-sol-spring");
+    let e = place(&mut s, "EW-GEN-VLV-3", symbol, cell, Some(t)).expect_err("a drop there");
+    assert!(e.contains(&said), "{e}");
     let empty = json!({"module": t.to_string(), "position": 3, "occupancy": "empty"});
     run(&mut s, "valve.set_occupancy", empty).expect("nothing to empty");
     assert_eq!(device(&s, plate).position, Some(3));
