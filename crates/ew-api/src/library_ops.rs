@@ -781,6 +781,21 @@ impl Session {
         AnyCommand::of(&cmd).map_err(ApiError::Cmd)
     }
 
+    /// The function definitions the entries of `part` name that the project does not hold and a library has: what a part
+    /// the project holds, made in Parts, needs beside it to give a device its functions.
+    pub(crate) fn function_docs(&self, part: &Part) -> Vec<LibDocument> {
+        let q = self.query();
+        let mut seen = BTreeSet::new();
+        (part.function_template.iter().map(|t| &t.fndef))
+            .filter(|r| {
+                let copy: Id<ew_schema::FnDef> =
+                    ew_ids::v5::lib_copy_id(r.library.as_uuid(), r.item.as_uuid());
+                !q.fndefs().contains(copy) && seen.insert(copy)
+            })
+            .filter_map(|r| self.libraries().resolve(r).ok())
+            .collect()
+    }
+
     /// The symbols the normaliser `part_functions` draws the functions of `devices` with once their part draws as `part`
     /// does (doc 07 §5.11), where the project holds none: for each normal function, the entry of `part` it would follow
     /// (`ew_commands::normalise::entry_after`; `of` is the copy `part` is a new version of, else its maker and number

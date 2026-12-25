@@ -1380,6 +1380,7 @@ fn qet(bytes: &[u8], name: &str, key: &str) -> Result<SymbolDraft, Error> {
         &lineage,
         Id::from_uuid(DRAFT_LIBRARY),
         &Limits::element_definition(),
+        &crate::output::starter_function,
     )
     .map_err(refused)?;
     let function = match imported.fndef {

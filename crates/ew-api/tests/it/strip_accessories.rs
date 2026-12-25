@@ -553,7 +553,7 @@ fn a_project_saved_before_the_member_gives_its_starter_end_plate_its_kind() {
         Ok(ew_schema::LibDocument::Part(p)) => p.item.accessory_kind,
         _ => None,
     };
-    let keys = ew_commands::normalise::steps_on_open(before, &item_kind).1;
+    let keys = ew_commands::normalise::steps_on_open(before, &item_kind, &|_| None).1;
     let named: Vec<bool> = (keys.iter())
         .map(|k| format!("{k:?}").contains(&plate.to_string()))
         .collect();
@@ -589,7 +589,7 @@ fn a_project_saved_before_the_member_gives_its_starter_end_plate_its_kind() {
         })
         .expect("a default");
     assert_eq!(cmd.params["value"][0]["part"]["copy"], json!(plate));
-    let again = ew_commands::normalise::steps_on_open(s.world().model.clone(), &item_kind).1;
+    let again = ew_commands::normalise::steps_on_open(s.world().model.clone(), &item_kind, &|_| None).1;
     assert!(again.is_empty(), "a second open changes nothing: {again:?}");
 }
 

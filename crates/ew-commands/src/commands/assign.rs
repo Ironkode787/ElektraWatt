@@ -556,6 +556,12 @@ impl Command for AssignPart {
                     tx.update::<Device>(*d, |dev| dev.parts = parts)?
                 }
             }
+            // The own part chosen again: a device that had it before its functions were its part's (one imported by an
+            // earlier version) gets what it lacks of them (doc 07 §3.3 rule 3).
+            if self.mode != AssignModeParam::Append && own_before == Some(self.part) {
+                let dev = tx.require::<Device>(*d)?;
+                crate::normalise::part_functions::take_entries(tx, &dev)?;
+            }
             // A cable takes its cores from its own part (`Device::own_part`): only where that use changed, never from an
             // added part.
             let own_after = tx.require::<Device>(*d)?.own_part().map(|u| u.part.copy);

@@ -963,9 +963,11 @@ impl Session {
         options: SessionOptions,
         libraries: OpenedLibraries,
     ) -> (Session, Vec<ew_model::AnyKey>) {
-        let (model, numbered) = ew_commands::normalise::steps_on_open(model, &|library, item| {
-            item_accessory_kind(&libraries, options.libraries.as_ref(), library, item)
-        });
+        let (model, numbered) = ew_commands::normalise::steps_on_open(
+            model,
+            &|library, item| item_accessory_kind(&libraries, options.libraries.as_ref(), library, item),
+            &crate::output::starter_function,
+        );
         // `Gui`, `Cli { .. }` give `gui`, `cli`: the variant name, for the journal's `origin`.
         let origin = format!("{:?}", options.origin)
             .chars()
@@ -1657,9 +1659,11 @@ impl Session {
         // A project of an earlier version takes the steps on open before a crashed session's journal replays onto it:
         // that session stepped it so, and its edits carry those numbers (doc 08 §5.7, doc 12 §2.3).
         let libraries = std::sync::OnceLock::new();
-        let (mut model, mut numbered) = ew_commands::normalise::steps_on_open(model, &|library, item| {
-            item_accessory_kind(&libraries, options.libraries.as_ref(), library, item)
-        });
+        let (mut model, mut numbered) = ew_commands::normalise::steps_on_open(
+            model,
+            &|library, item| item_accessory_kind(&libraries, options.libraries.as_ref(), library, item),
+            &crate::output::starter_function,
+        );
         let mut unsaved = BTreeSet::new();
         let mut recovered = false;
         let mut refusal = None;

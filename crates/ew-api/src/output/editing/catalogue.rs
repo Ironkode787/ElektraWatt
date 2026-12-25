@@ -1515,6 +1515,12 @@ pub(crate) fn starter_fndef_by_key(key: &str) -> Option<&'static LibCopy<FnDef>>
     })
 }
 
+/// The definition of the starter function of key `key`: what an element imported from QElectroTech is written by
+/// (`ew_schema::starter::as_own`, doc 14 §4.18).
+pub(crate) fn starter_function(key: &str) -> Option<FnDef> {
+    starter_fndef_by_key(key).map(|c| c.item.clone())
+}
+
 /// The starter symbol that draws a piece of starter FnDef `def`, with its key ([`RepType::PIECE`]), of those `keep`
 /// takes by their key.
 fn piece_symbol_of(

@@ -30,8 +30,9 @@
 //! 3. **Primitives** ([`prims`]): one parser per QET primitive by the mapping table there; exact decimal
 //!    coordinates, which QET stores relative to the hotspot already (`hotspot_x`/`hotspot_y` only place the
 //!    bounding box), so they are used as they are ([`decimal`]); the style mini-language ([`style`]).
-//! 4. **Function semantics** ([`fndef`]): `kindInformations`, then the shipped category-path table, then a
-//!    generic black box (EW-IMP-119); interruption points reference the built-in `ew.fn.ip` FnDef.
+//! 4. **Function semantics** ([`fndef`]): what QElectroTech says the element is, written as the program's own function
+//!    ([`ew_schema::starter::stands_for`], doc 14 §4.18), else a box (EW-IMP-119); interruption points reference the
+//!    built-in `ew.fn.ip` FnDef.
 //!
 //! # Records
 //!
@@ -43,7 +44,7 @@
 //! | `SymbolDef.name` | the `<names>` entries by language (an invalid language tag is reported and skipped) |
 //! | `SymbolDef.cps` | one per `terminal`, `idx` = `fn_cp` = definition order; `extra["qet.uuid"]` keeps the terminal UUID |
 //! | `SymbolDef.extra` | `qet.link_type`; `source_ref` = `{lineage, key}` (doc 14 §2.3) |
-//! | `FnDef.cps` | one per terminal: designation = `name`, or the 1-based definition order when the name is empty (an `Ident` cannot be empty); `extra["qet.name"] = ""` marks such a fallback, `extra["qet.type"]` keeps `Generic`/`Inner`/`Outer` |
+//! | `FnDef.cps` | one per terminal: designation = `name`; when the name is empty (an `Ident` cannot be empty) that of the function's pin, of a box the 1-based definition order; `extra["qet.name"] = ""` marks such a name, `extra["qet.type"]` keeps `Generic`/`Inner`/`Outer` |
 //! | `FnDef.extra` | `qet.kind` = the `kindInformations` as an object; `source_ref` |
 //! | `ItemMeta` | `sources` (below), `foreign_terms = true`, status released |
 //! | `LibCopy` | `library_id` = the project ID, `version` = `"1.0.0"`, `sha256` over the item's canonical compact JSON (doc 05 §13.2) |
@@ -72,7 +73,7 @@ pub mod style;
 pub mod symbol_map;
 pub mod xml;
 
-pub use element::{ElementImport, ElementSource, QetElementImporter, read_element};
+pub use element::{ElementImport, ElementSource, QetElementImporter, Starter, read_element};
 pub use project::QetProjectImporter;
 pub use symbol_map::{BindKind, MAP_FILE, MapError, MapRow, MapWhy, SymbolMap};
 

@@ -11,7 +11,6 @@ use ew_import_qet::{ElementSource, QetElementImporter, read_element};
 use ew_interop_api::{
     Code, ImportBatch, ImportContext, ImportError, ImportInput, InputNameError, Limits, LineageInfo, Severity,
 };
-use ew_schema::starter;
 use ew_schema::{
     AnchorPolicy, Colour, ContactKind, Dash, Dir4, FnDef, InternalKind, LibCopy, LibDocument,
     PassThroughSpec, Pen, PotentialType, Primitive, Project, Record, RepType, Rgb, SlotKind, SymbolDef,
@@ -26,6 +25,28 @@ fn fixture(name: &str) -> Vec<u8> {
     std::fs::read(path).unwrap()
 }
 
+/// The starter function definition of key `key`, of the shipped content.
+fn starter(key: &str) -> Option<FnDef> {
+    match LibDocument::from_json(&starter_text(key)?).ok()? {
+        LibDocument::Fndef(c) => Some(c.item),
+        _ => None,
+    }
+}
+
+fn starter_text(key: &str) -> Option<String> {
+    let path = format!("{}/../../content/fndefs/{key}.json", env!("CARGO_MANIFEST_DIR"));
+    std::fs::read_to_string(path).ok()
+}
+
+/// The element importer over the shipped function definitions the fixtures' elements are.
+fn importer() -> QetElementImporter {
+    let docs = ["ew.fn.contact-no", "ew.fn.coil", "ew.fn.terminal-pe", "ew.fn.blackbox"]
+        .into_iter()
+        .filter_map(starter_text)
+        .filter_map(|text| LibDocument::from_json(&text).ok());
+    QetElementImporter::with_library(docs)
+}
+
 /// The project imported into.
 const PROJECT: Uuid = Uuid::from_u128(0x0192_f3a4_5b6c_7d8e_8f01_2345_6789_ab00);
 
@@ -35,7 +56,7 @@ fn ctx() -> ImportContext {
 
 fn import(name: &str) -> ImportBatch {
     let input = ImportInput::new(name, fixture(name)).unwrap();
-    QetElementImporter.import(&input, &mut ctx()).unwrap()
+    importer().import(&input, &mut ctx()).unwrap()
 }
 
 fn parts(batch: &ImportBatch) -> (&LibCopy<SymbolDef>, Option<&LibCopy<FnDef>>) {
@@ -109,7 +130,7 @@ fn contact_no() {
             f.category.1.as_str(),
             f.category.2.as_str()
         ),
-        ("Contact", "simple", "NO")
+        ("Relay", "Contact", "NO")
     );
     assert_eq!(f.contact_kind, ContactKind::No);
     let des: Vec<&str> = f.cps.iter().map(|c| c.designation.as_str()).collect();
@@ -194,13 +215,13 @@ fn identity_and_provenance() {
     // The same bytes under another file name: the same definition, the same IDs (content-addressed key,
     // file-anchored lineage).
     let renamed = ImportInput::new("other-name.elmt", bytes.clone()).unwrap();
-    let again = QetElementImporter.import(&renamed, &mut ctx()).unwrap();
+    let again = importer().import(&renamed, &mut ctx()).unwrap();
     assert_eq!(parts(&again).0.id, s.id);
 
     // Another project: the same items (lineage-derived), other copies (library = project).
     let other = Uuid::from_u128(0x0192_f3a4_5b6c_7d8e_8f01_2345_6789_ab01);
     let input = ImportInput::new("contact_no.elmt", bytes).unwrap();
-    let elsewhere = QetElementImporter
+    let elsewhere = importer()
         .import(&input, &mut ImportContext::new(Id::from_uuid(other)))
         .unwrap();
     let (s2, f2) = parts(&elsewhere);
@@ -316,10 +337,13 @@ fn arc_lamp_and_category_path() {
         &lineage,
         Id::from_uuid(PROJECT),
         &Limits::element_definition(),
+        &starter,
     )
     .unwrap();
     let f = &el.fndef.unwrap().item;
-    assert_eq!(f.category.0.as_str(), "Lamp");
+    assert_eq!(f.category.0.as_str(), "Lighting");
+    let names: Vec<&str> = f.cps.iter().map(|c| c.designation.as_str()).collect();
+    assert_eq!(names, ["X1", "X2"], "an unnamed point takes its pin's name");
     assert!(el.entries.iter().all(|e| e.code != Code::BLACK_BOX));
     assert!(
         el.symbol
@@ -415,15 +439,15 @@ fn interruption_points_reference_the_builtin() {
     let xml = r#"<definition type="element" version="0.80" link_type="next_report">
         <description><terminal x="0" y="0" orientation="w" name=""/></description></definition>"#;
     let input = ImportInput::new("ip.elmt", xml.as_bytes().to_vec()).unwrap();
-    let batch = QetElementImporter.import(&input, &mut ctx()).unwrap();
+    let batch = importer().import(&input, &mut ctx()).unwrap();
     let (s, f) = parts(&batch);
     assert!(f.is_none());
-    assert_eq!(s.item.fndef.library.as_uuid(), starter::LIBRARY);
+    assert_eq!(s.item.fndef.library.as_uuid(), ew_schema::starter::LIBRARY);
     assert_eq!(s.item.fndef.extra["key"], "ew.fn.ip");
     assert_eq!(s.item.fndef.version_req, "^0.1");
     assert_eq!(
         s.item.fndef.item.as_uuid(),
-        Uuid::new_v5(&starter::LIBRARY, b"ew.fn.ip")
+        Uuid::new_v5(&ew_schema::starter::LIBRARY, b"ew.fn.ip")
     );
     assert_eq!(batch.report.stats.per_kind.get("fndef"), None);
     assert_eq!(batch.report.stats.per_kind["symbol"], 1);
@@ -442,7 +466,7 @@ fn unsupported_constructs_are_reported_not_fatal() {
           <terminal x="0" y="0" orientation="q"/>
         </description></definition>"#;
     let input = ImportInput::new("bad.elmt", xml.as_bytes().to_vec()).unwrap();
-    let batch = QetElementImporter.import(&input, &mut ctx()).unwrap();
+    let batch = importer().import(&input, &mut ctx()).unwrap();
     let c = codes(&batch);
     let count = |code| c.iter().filter(|(k, _)| *k == code).count();
     // Unknown language, unknown root child, unknown end, two style pairs, unknown element: info.
@@ -462,7 +486,7 @@ fn unsupported_constructs_are_reported_not_fatal() {
 fn file_level_errors() {
     let run = |xml: &[u8]| {
         let input = ImportInput::new("x.elmt", xml.to_vec()).unwrap();
-        QetElementImporter.import(&input, &mut ctx())
+        importer().import(&input, &mut ctx())
     };
     assert!(matches!(
         run(b"<definition type=\"element\">"),
@@ -503,7 +527,7 @@ fn file_level_errors() {
     let mut ctx = ctx();
     ctx.limits.max_input_bytes = 4;
     assert!(matches!(
-        QetElementImporter.import(&input, &mut ctx),
+        importer().import(&input, &mut ctx),
         Err(ImportError::LimitExceeded { .. })
     ));
 }
@@ -519,7 +543,7 @@ fn existing_lineage_emits_no_lineage_record() {
         lineage: Some(lineage),
         ..ctx()
     };
-    let batch = QetElementImporter.import(&input, &mut ctx).unwrap();
+    let batch = importer().import(&input, &mut ctx).unwrap();
     assert!(batch.records.is_empty());
     let (s, _) = parts(&batch);
     assert_eq!(s.item.extra["source_ref"]["lineage"], lineage.id.to_string());
@@ -566,6 +590,7 @@ fn more_than_65535_terminals_are_refused() {
         &fixed_lineage(),
         project,
         &limits,
+        &starter,
     )
     .unwrap_err();
     assert!(matches!(
@@ -578,6 +603,7 @@ fn more_than_65535_terminals_are_refused() {
         &fixed_lineage(),
         project,
         &limits,
+        &starter,
     )
     .unwrap();
     let last = el.symbol.item.cps.iter().last().unwrap();
@@ -600,6 +626,7 @@ fn names_are_whitespace_collapsed_like_the_identity() {
             &fixed_lineage(),
             Id::from_uuid(PROJECT),
             &Limits::element_definition(),
+            &starter,
         )
         .unwrap()
     };

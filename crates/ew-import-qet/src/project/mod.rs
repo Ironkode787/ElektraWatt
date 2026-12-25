@@ -213,6 +213,7 @@ impl QetProjectImporter {
                         &lineage,
                         Id::from_uuid(project_id.as_uuid()),
                         limits,
+                        &|key| self.builtins.fndef(key).map(|c| c.item.clone()),
                         true,
                     ) {
                         Ok(el) => Some(el),

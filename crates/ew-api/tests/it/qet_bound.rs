@@ -21,7 +21,7 @@ use ew_units::{Nm, Pt2};
 
 /// A definition `name` in category `cat` (`""` for none) of link type `link`, with `kind` (`kindInformation`s) and
 /// `terminals` (`x y orientation name`), numbered `n` for its UUIDs, and a horizontal stroke.
-fn def(
+pub(crate) fn def(
     cat: &str,
     name: &str,
     link: &str,
@@ -67,7 +67,7 @@ fn e(id: u32) -> String {
 /// A placed element of definition `path` at `(x, y)` with `terminals` instance terminals, label `label`, its label text
 /// when `label_text`, a user text `user` and links.
 #[allow(clippy::too_many_arguments)]
-fn placed(
+pub(crate) fn placed(
     path: &str,
     id: u32,
     (x, y): (u32, u32),
@@ -109,7 +109,7 @@ fn placed(
 
 /// A conductor from terminal `ta` of element `a` (definition `da`) to `tb` of `b` (`db`) through `segments`
 /// (`orientation length`).
-fn wire(a: u32, da: u32, ta: u32, b: u32, db: u32, tb: u32, segments: &[(&str, &str)]) -> String {
+pub(crate) fn wire(a: u32, da: u32, ta: u32, b: u32, db: u32, tb: u32, segments: &[(&str, &str)]) -> String {
     let segments: String = segments
         .iter()
         .map(|(o, l)| format!(r#"<segment orientation="{o}" length="{l}"/>"#))
@@ -123,7 +123,7 @@ fn wire(a: u32, da: u32, ta: u32, b: u32, db: u32, tb: u32, segments: &[(&str, &
     )
 }
 
-fn diagram(order: u32, elements: &[String], wires: &[String]) -> String {
+pub(crate) fn diagram(order: u32, elements: &[String], wires: &[String]) -> String {
     format!(
         r#"<diagram order="{order}" folio="{order}" title="F{order}" cols="17" colsize="60" rows="8" rowsize="80" height="660" displaycols="true" displayrows="true"><elements>{}</elements><conductors>{}</conductors></diagram>"#,
         elements.concat(),
@@ -144,7 +144,7 @@ const MARK: &str = "mark.elmt";
 /// at (700, 300) joining the lower ends of -X1:1 and 2 with the earth symbol (10) below it; a wire from the contact's top round to
 /// the coil's top whose corner QET stores at 63.33 px. Folio 2: the coil -2K1 (13) over the terminal 3 (14), without a
 /// strip header, and a mark of the cable (15) across their wire.
-fn project() -> String {
+pub(crate) fn bound_project() -> String {
     let n = r#"<kindInformation name="type">coil</kindInformation>"#;
     let defs = [
         def("", "coil", "master", n, 1, &[(0, -10, "n", "A1"), (0, 10, "s", "A2")]),
@@ -222,7 +222,7 @@ fn project() -> String {
 
 /// The QET file and the symbol map `map` (none when empty) in a folder of their own, named for `name`.
 fn folder(name: &str, map: &str) -> QetFolder {
-    qet_folder(&format!("ew-qet-bound-{name}"), "bound.qet", &project(), map)
+    qet_folder(&format!("ew-qet-bound-{name}"), "bound.qet", &bound_project(), map)
 }
 
 fn library() -> StarterLibrary {

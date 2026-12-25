@@ -907,7 +907,7 @@ fn an_older_project_s_mounted_sensor_loses_its_stored_location_on_open() {
     let mut s = common::session_of(project, records, lib);
     assert!(own_slots(&s, sensor).is_empty());
     assert_eq!(stands(&s.query(), sensor), "+FLD");
-    let again = ew_commands::normalise::steps_on_open(s.world().model.clone(), &|_, _| None).1;
+    let again = ew_commands::normalise::steps_on_open(s.world().model.clone(), &|_, _| None, &|_| None).1;
     assert_eq!(again, Vec::new(), "a second open changes nothing");
     run_cmd(
         &mut s,

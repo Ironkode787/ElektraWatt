@@ -388,14 +388,15 @@ new command, `symbol.set_function`, one undo step; it writes the same record by 
 refuse a project's own copies, hence the new one. A pin given twice is refused in words, and so is a terminal made of
 something else or the reverse: a terminal stands on a strip, and the symbol map at the import does that.
 
-**Free contacts come with the part.** Rule 3 of [07](07-behaviour-libraries.md) §3.3 is specified and built for valves only.
-`part_functions` does it for every device that gets a part of its own where it had none: each function takes the entry
+**Free contacts come with the part**, by rule 3 of [07](07-behaviour-libraries.md) §3.3 (the normaliser
+`part_functions`) for every device that gets a part of its own where it had none: each function takes the entry
 of its category and contact kind whose pin names are its own, else the first left; what the part has more is made
 undrawn, and so offered. Its drawing stays, with a pin map where the indices differ. Two contacts then never print one
 entry's 13-14 twice.
 
-**Who asks today, and what each becomes.** `fndef::resolve` and its `CATEGORY_TABLE` (ew-import-qet) name starter
-functions; their `…/QET/…` categories go, but for the special terminals and the thumbnail. `function_compat` and
+**Who asks.** The importer reads what QElectroTech says (`fndef::read`, ew-import-qet) and asks `stands_for`, as the
+step on open and the filling do; no other place names a function for an element. Only the special terminals, the
+thumbnail and a junction element keep a category of the import's own. `function_compat` and
 `held_fit` (part_offers.rs), the catalogue's `part_tier`, `PageTables::levels` (supply.rs), `unplaced_slots` and
 `join_candidates` read the FnDef as before.
 

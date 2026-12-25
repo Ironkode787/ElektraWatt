@@ -67,7 +67,7 @@ fn realise_nothing(s: &Session) -> Vec<Uuid> {
 
 /// What the steps on open change when the project opens again: nothing, once they have run.
 fn a_second_open(s: &Session) -> usize {
-    ew_commands::normalise::steps_on_open(s.world().model.clone(), &|_, _| None)
+    ew_commands::normalise::steps_on_open(s.world().model.clone(), &|_, _| None, &|_| None)
         .1
         .len()
 }

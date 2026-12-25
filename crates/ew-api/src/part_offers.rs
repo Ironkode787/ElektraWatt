@@ -901,8 +901,8 @@ impl Session {
         Some(users)
     }
 
-    /// The one command of a choice: for devices `part.assign` in the target's mode (a held copy without
-    /// `copies`, a catalogue part with its closure); for a closed port `fluid.port.close`; for a bridge or an accessory part the strip cell's `fields.set`
+    /// The one command of a choice: for devices `part.assign` in the target's mode (a held copy with the function
+    /// definitions and symbols the project lacks, a catalogue part with its closure); for a closed port `fluid.port.close`; for a bridge or an accessory part the strip cell's `fields.set`
     /// (or `fields.set_many`) with the closure of a catalogue part in `copies`.
     ///
     /// # Errors
@@ -926,16 +926,19 @@ impl Session {
             }
             (PartTarget::Devices { devices, mode }, PartPick::Held(copy)) => {
                 let (mode, from, added) = mode.params();
-                // A part that takes another's place may draw its devices anew, with symbols the project may lack.
-                let copies = match mode {
-                    AssignModeParam::Append => Vec::new(),
-                    _ => (q.parts().get(Id::from_uuid(*copy)))
-                        .map(|c| self.drawing_docs(&c.item, None, devices))
-                        .unwrap_or_default()
-                        .iter()
-                        .map(|d| serde_json::to_value(d).expect("a library document has a JSON form"))
-                        .collect(),
+                // A part that takes another's place gives its devices its functions and may draw them anew, with
+                // function definitions and symbols the project may lack.
+                let docs = match (mode, q.parts().get(Id::from_uuid(*copy))) {
+                    (AssignModeParam::Append, _) | (_, None) => Vec::new(),
+                    (_, Some(c)) => {
+                        let mut docs = self.function_docs(&c.item);
+                        docs.extend(self.drawing_docs(&c.item, None, devices));
+                        docs
+                    }
                 };
+                let copies = (docs.iter())
+                    .map(|d| serde_json::to_value(d).expect("a library document has a JSON form"))
+                    .collect();
                 let cmd = AssignPart {
                     devices: devices.iter().map(|d| Id::from_uuid(*d)).collect(),
                     part: Id::from_uuid(*copy),

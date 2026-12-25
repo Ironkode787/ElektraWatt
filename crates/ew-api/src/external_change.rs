@@ -271,9 +271,13 @@ impl Session {
         let _ = p.store.adopt_incoming(incoming, &model);
         // A generation an earlier version wrote takes the steps on open (doc 08 §5.7, doc 12 §2.3); a read-only session
         // saves nothing.
-        let stepped = ew_commands::normalise::steps_on_open(model, &|library, item| {
-            crate::item_accessory_kind(&self.libraries, self.library_tiers.as_ref(), library, item)
-        });
+        let stepped = ew_commands::normalise::steps_on_open(
+            model,
+            &|library, item| {
+                crate::item_accessory_kind(&self.libraries, self.library_tiers.as_ref(), library, item)
+            },
+            &crate::output::starter_function,
+        );
         self.engine.reload(stepped.0);
         if let Some(memo) = &mut self.memo {
             *memo = std::rc::Rc::new(

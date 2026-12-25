@@ -22,7 +22,7 @@ use ew_schema::Primitive;
 fn import(text: &str) -> Result<ImportBatch, ImportError> {
     let input = ImportInput::new("x.elmt", text.as_bytes().to_vec()).unwrap();
     let mut ctx = ImportContext::new(Id::from_uuid(Uuid::from_u128(1)));
-    QetElementImporter.import(&input, &mut ctx)
+    QetElementImporter::default().import(&input, &mut ctx)
 }
 
 /// Reads `text` as an element definition directly under `limits` (the importer always applies the
@@ -33,7 +33,7 @@ fn read(text: &str, limits: &Limits) -> Result<ElementImport, ImportError> {
         id: Id::from_uuid(Uuid::from_u128(1)),
         namespace: Uuid::from_u128(2),
     };
-    read_element(text, &src, &lineage, Id::from_uuid(Uuid::from_u128(1)), limits)
+    read_element(text, &src, &lineage, Id::from_uuid(Uuid::from_u128(1)), limits, &|_| None)
 }
 
 /// The shared checks of the two finding-flood tests.
@@ -462,7 +462,7 @@ fn text_run(section_open: &str, section_close: &str, n: usize) -> Vec<u8> {
 fn refusal(bytes: Vec<u8>) -> ImportError {
     let input = ImportInput::new("x.elmt", bytes).unwrap();
     let mut ctx = ImportContext::new(Id::from_uuid(Uuid::from_u128(1)));
-    QetElementImporter
+    QetElementImporter::default()
         .import(&input, &mut ctx)
         .expect_err("the input is refused")
 }

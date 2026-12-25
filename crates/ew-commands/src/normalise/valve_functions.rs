@@ -42,19 +42,16 @@ use std::collections::BTreeSet;
 use ew_ids::Id;
 use ew_mltext::Ident;
 use ew_schema::{
-    Connection, ContactKind, CpOverride, Device, Endpoint, Extra, FnDef, FnRole, Function, FunctionKind,
-    KeyedList, Kind, LibCopy, MediumDef, Page, Part, PinMapEntry, Representation, SymbolDef, TemplateFn,
+    Connection, ContactKind, CpOverride, Device, Endpoint, Extra, FnDef, FnRole, Function, KeyedList, Kind,
+    LibCopy, MediumDef, Page, Part, Representation, SymbolDef, TemplateFn,
 };
 
 use crate::error::CmdError;
 use crate::geometry::{RepCp, rep_cps};
 use crate::normalise::Normaliser;
-use crate::normalise::part_functions::{redraw, symbol_for};
+use crate::normalise::part_functions::{insert_entry, keep_drawing, redraw, symbol_for};
 use crate::tx::TxBuilder;
 use crate::words;
-
-/// The most derived IDs a new function tries past `v5(device, entry)` before the transaction is refused.
-const FRESH_TRIES: usize = 8;
 
 /// A representation of a replaced valve function: itself, the symbol that draws the new FnDef (`None` where none does)
 /// and where its CPs stand before.
@@ -261,11 +258,6 @@ fn follow_part(tx: &mut TxBuilder<'_>, dev: &Device, part: &LibCopy<Part>) -> Re
     create.sort_by_key(|c| c.0);
     for (i, def, main, solenoid) in create {
         let copy = tx.require::<LibCopy<FnDef>>(def)?;
-        let kind = if copy.item.contact_kind == ContactKind::BlackBox {
-            FunctionKind::BlackBox
-        } else {
-            FunctionKind::Normal
-        };
         let role = if main && !has_main {
             has_main = true;
             FnRole::Main
@@ -286,37 +278,14 @@ fn follow_part(tx: &mut TxBuilder<'_>, dev: &Device, part: &LibCopy<Part>) -> Re
                 extra: Extra::new(),
             });
         }
-        // The ID `v5(device, entry)`; when that is a kept record (the old part's valve function at another
-        // entry), `v5` of it and the entry again, until a free one.
-        let index = u32::try_from(i).unwrap_or(u32::MAX);
-        let mut id: Id<Function> = ew_ids::v5::template_function_id(dev.id, index);
-        for _ in 0..FRESH_TRIES {
-            if !tx.exists::<Function>(id) {
-                break;
-            }
-            id = ew_ids::v5::template_function_id(id.cast::<Device>(), index);
-        }
-        if tx.exists::<Function>(id) {
+        let overrides = KeyedList::from_vec(overrides).expect("one override");
+        if !insert_entry(tx, dev.id, i, &copy, role, overrides)? {
             return tx.reject(text!(
                 "refusal-valve-functions-no-id",
                 words::device(tx, device),
                 number
             ));
         }
-        tx.insert(Function {
-            id,
-            v: 1,
-            device: Some(dev.id),
-            def,
-            role,
-            kind,
-            cp_overrides: KeyedList::from_vec(overrides).expect("one override"),
-            source_ref: None,
-            template_entry: u16::try_from(i).ok(),
-            bus_port: None,
-            added: None,
-            extra: Extra::new(),
-        })?;
         changed = true;
     }
     Ok((changed, replaced))
@@ -446,32 +415,7 @@ fn replace_valve(
         tx.notice_naming(device, move |name| {
             text!("notice-part-drawing-kept-symbol", name, page.clone())
         });
-        let Some(symbol) = tx.get::<LibCopy<SymbolDef>>(rep.symbol) else {
-            continue;
-        };
-        let mut pins: Vec<PinMapEntry> = rep.pin_map.iter().cloned().collect();
-        for s in symbol.item.cps.iter() {
-            if pins.iter().any(|p| p.symbol_cp == s.idx) {
-                continue;
-            }
-            if let Some(n) = map(s.fn_cp).filter(|n| *n != s.fn_cp) {
-                pins.push(PinMapEntry {
-                    symbol_cp: s.idx,
-                    function: f.id,
-                    idx: n,
-                    extra: Extra::new(),
-                });
-            }
-        }
-        for p in pins.iter_mut().filter(|p| p.function == f.id) {
-            if let Some(n) = map(p.idx) {
-                p.idx = n;
-            }
-        }
-        let pins = KeyedList::from_vec(pins).expect("one entry per symbol CP");
-        if pins != rep.pin_map {
-            tx.update::<Representation>(r, |x| x.pin_map = pins)?;
-        }
+        keep_drawing(tx, r, f.id, &map)?;
     }
     // The function: its definition, its overrides of ports that remain, the first of two that become one port.
     let mut overrides: KeyedList<CpOverride> = KeyedList::default();

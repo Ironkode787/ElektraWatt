@@ -1,266 +1,61 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Function semantics of an element definition (doc 14 §4.3 "Function semantics", steps 2–4; step 1, the person's
-//! `symbol-map.csv`, is [`crate::symbol_map`], which binds a definition to a starter FnDef instead).
+//! What QElectroTech says an element definition is (doc 14 §4.3 "Function semantics"), read into the generated FnDef in
+//! its own words. Which of the program's functions that is, is not said here: [`ew_schema::starter::stands_for`] is the
+//! one answer (doc 14 §4.18), and [`ew_schema::starter::as_own`] writes it. A row of the person's `symbol-map.csv`
+//! ([`crate::symbol_map`]) comes before both and binds a definition to a starter FnDef instead.
 //!
-//! [`resolve`] decides, in this order:
+//! [`read`] tells apart:
 //!
-//! 0. **Link type.** `next_report` and `previous_report` reference the built-in interruption-point FnDef
-//!    ([`ew_schema::starter::FN_IP`]); nothing is generated. `thumbnail` is a graphic: category
-//!    `Graphic / QET / Thumbnail`, black box, no finding. A `terminal` that is no terminal of a strip: in a
-//!    connections category (`114_connections`, QET's T junctions) `Junction / QET / Connection`, which the project
-//!    importer makes a junction; with one terminal and an earth name in its path (`terre`, `earth`, `ground`) an
-//!    earth point `EarthingBar / ProtectiveEarth / Point`, its CP of potential role PE, a device of its own (doc 14
-//!    §4.7, §4.11).
-//! 1. **`kindInformations`** (by the `type`, `state` and `function` entries) for the link types that carry
-//!    them:
+//! - `next_report` and `previous_report`: the built-in interruption-point FnDef ([`ew_schema::starter::FN_IP`]);
+//!   nothing is generated.
+//! - `thumbnail`: a graphic, `Graphic / QET / Thumbnail`.
+//! - A `terminal` that is no terminal of a strip: in a connections category (`114_connections`, QET's T junctions)
+//!   `Junction / QET / Connection`, which the project importer makes a junction; with one terminal and an earth name in
+//!   its path (`terre`, `earth`, `ground`) an earth point `EarthingBar / ProtectiveEarth / Point`, its CP of potential
+//!   role PE, a device of its own (doc 14 §4.7, §4.11).
+//! - Any other `terminal`: `Terminal / <type> / <function or generic>`. A fuse, sectional or diode terminal keeps it.
+//! - Everything else: `BlackBox / QET / Generic`.
 //!
-//!    | Link type | `type` | Category | Contact kind | Internal links |
-//!    |---|---|---|---|---|
-//!    | `master` | `coil` | `Coil / QET / Coil` | `Coil` | none |
-//!    | `master` | `protection` | `ProtectionOvercurrent / QET / Protection` | `Pole` | pass-through, opens |
-//!    | `master` | `commutator` | `Switch / QET / Commutator` | `Pole` | pass-through, opens |
-//!    | `master` | `plc` | `PlcIo / QET / Module` | `PlcIo` | none |
-//!    | `slave` | `simple`, `power`, `delayOn`, `delayOff`, `delayOnOff`, with `state` `NO` / `NC` / `SW` | `Contact / <type> / <state>` | `No` / `Nc` / `Co` | pass-through, opens |
-//!    | `terminal` | `generic` (default), `ground` | `Terminal / <type> / <function or generic>` | `Terminal` | short |
-//!    | `terminal` | `fuse`, `sectional` | as above | `Terminal` | pass-through, opens |
-//!    | `terminal` | `diode` | as above | `Terminal` | pass-through |
-//!
-//!    "Pass-through" links the **two** terminals of the element (`PassThrough{opens}` between CP 0 and 1);
-//!    with another terminal count no link is generated and EW-IMP-119 (warning) says so, since the pairing is
-//!    unknown (for example the common terminal of a change-over contact). "Short" links consecutive terminals
-//!    (0–1, 1–2, …). A terminal element's `function` sets every CP's potential role: `phase` → L,
-//!    `neutral` → N, `PE` → PE; type `ground` without a function → PE.
-//! 2. **Category path** ([`CATEGORY_TABLE`]): for an element with a collection path, the first row whose
-//!    keyword occurs in a path segment (lower-cased, a leading `nn_` order prefix removed), segments tried
-//!    from the last (the file name) to the first, rows in table order.
-//! 3. **Black box** `BlackBox / QET / Generic` with EW-IMP-119 (warning, "map symbol").
-//!
-//! A `type` or `state` value that is not a valid identifier falls through to the next step.
+//! The inner links are those of an element that stays as it was read; one that is a function of the program takes that
+//! function's. A pair that opens links the **two** points of a master `protection` or `commutator` and of a path of
+//! switches, breakers, fuses, thermostats or protections; with another count none is made and EW-IMP-119 (warning) says
+//! so. The points of a terminal and of a plug are one piece of metal.
 
 use std::collections::BTreeMap;
 
-use ew_interop_api::{Code, QetSay, Severity};
+use ew_interop_api::QetSay;
 use ew_mltext::Ident;
-use ew_schema::{CategoryKey, ContactKind, InternalKind, InternalLinkDef, PassThroughSpec, PotentialType};
+use ew_schema::{
+    CategoryKey, ContactKind, InternalKind, InternalLinkDef, PassThroughSpec, PotentialType, starter,
+};
+use starter::Joined;
 
-/// How the links between a function's terminals are generated.
+/// How the points of an element that stays as it was read are joined inside.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum InternalRule {
-    /// No internal links.
+enum Inside {
+    /// Not at all, or not told.
     None,
-    /// `PassThrough{opens}` between the two terminals; nothing (and EW-IMP-119) for another count.
-    PassThroughPair {
+    /// `PassThrough{opens}` between the two points; nothing (and EW-IMP-119) for another count.
+    Pair {
         /// The contact can open.
         opens: bool,
     },
-    /// `Short` between consecutive terminals.
-    ShortChain,
+    /// `Short` between consecutive points.
+    Short,
 }
 
-/// One row of the category-path table.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct CategoryRow {
-    /// The keyword searched for in a path segment.
-    pub keyword: &'static str,
-    /// Category, group, definition.
-    pub category: [&'static str; 3],
-    /// The contact kind.
-    pub contact_kind: ContactKindName,
-    /// The internal links.
-    pub internal: InternalRule,
-}
-
-/// The contact kinds the tables use (a `Copy` mirror of [`ContactKind`]).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum ContactKindName {
-    /// Normally open.
-    No,
-    /// Normally closed.
-    Nc,
-    /// Change-over.
-    Co,
-    /// Coil.
-    Coil,
-    /// Pole.
-    Pole,
-    /// Terminal.
-    Terminal,
-    /// Black box.
-    BlackBox,
-    /// PLC input or output.
-    PlcIo,
-}
-
-impl ContactKindName {
-    /// The schema value.
-    pub fn to_schema(self) -> ContactKind {
-        match self {
-            ContactKindName::No => ContactKind::No,
-            ContactKindName::Nc => ContactKind::Nc,
-            ContactKindName::Co => ContactKind::Co,
-            ContactKindName::Coil => ContactKind::Coil,
-            ContactKindName::Pole => ContactKind::Pole,
-            ContactKindName::Terminal => ContactKind::Terminal,
-            ContactKindName::BlackBox => ContactKind::BlackBox,
-            ContactKindName::PlcIo => ContactKind::PlcIo,
-        }
-    }
-}
-
-/// QET collection category paths to EW categories, seeded with the functions of doc
-/// 07 §9.1 (switches, MCBs, thermostats, position switches, lamps, heaters, terminals, earth, plug pins,
-/// coils). **Extensible:** add rows (more specific keywords before more general ones), never change one.
-pub const CATEGORY_TABLE: &[CategoryRow] = &[
-    row(
-        "thermostat",
-        ["Switch", "QET", "Thermostat"],
-        ContactKindName::Pole,
-        PASS_OPENS,
-    ),
-    row(
-        "position",
-        ["Switch", "QET", "Position"],
-        ContactKindName::Pole,
-        PASS_OPENS,
-    ),
-    row(
-        "push_button",
-        ["Switch", "QET", "PushButton"],
-        ContactKindName::Pole,
-        PASS_OPENS,
-    ),
-    row(
-        "switch",
-        ["Switch", "QET", "Switch"],
-        ContactKindName::Pole,
-        PASS_OPENS,
-    ),
-    row(
-        "circuit_breaker",
-        ["ProtectionOvercurrent", "QET", "Breaker"],
-        ContactKindName::Pole,
-        PASS_OPENS,
-    ),
-    row(
-        "breaker",
-        ["ProtectionOvercurrent", "QET", "Breaker"],
-        ContactKindName::Pole,
-        PASS_OPENS,
-    ),
-    row(
-        "fuse",
-        ["ProtectionOvercurrent", "QET", "Fuse"],
-        ContactKindName::Pole,
-        PASS_OPENS,
-    ),
-    row(
-        "protection",
-        ["ProtectionOvercurrent", "QET", "Protection"],
-        ContactKindName::Pole,
-        PASS_OPENS,
-    ),
-    row(
-        "lamp",
-        ["Lamp", "QET", "Lamp"],
-        ContactKindName::BlackBox,
-        InternalRule::None,
-    ),
-    row(
-        "signaling",
-        ["Lamp", "QET", "Signal"],
-        ContactKindName::BlackBox,
-        InternalRule::None,
-    ),
-    row(
-        "heater",
-        ["Heater", "QET", "Heater"],
-        ContactKindName::BlackBox,
-        InternalRule::None,
-    ),
-    row(
-        "heating",
-        ["Heater", "QET", "Heater"],
-        ContactKindName::BlackBox,
-        InternalRule::None,
-    ),
-    row(
-        "terminal",
-        ["Terminal", "QET", "Generic"],
-        ContactKindName::Terminal,
-        InternalRule::ShortChain,
-    ),
-    row(
-        "earth",
-        ["Terminal", "QET", "PE"],
-        ContactKindName::Terminal,
-        InternalRule::ShortChain,
-    ),
-    row(
-        "ground",
-        ["Terminal", "QET", "PE"],
-        ContactKindName::Terminal,
-        InternalRule::ShortChain,
-    ),
-    row(
-        "plug",
-        ["Connector", "QET", "Pin"],
-        ContactKindName::Terminal,
-        InternalRule::ShortChain,
-    ),
-    row(
-        "connector",
-        ["Connector", "QET", "Pin"],
-        ContactKindName::Terminal,
-        InternalRule::ShortChain,
-    ),
-    row(
-        "coil",
-        ["Coil", "QET", "Coil"],
-        ContactKindName::Coil,
-        InternalRule::None,
-    ),
-    row(
-        "relay",
-        ["Coil", "QET", "Coil"],
-        ContactKindName::Coil,
-        InternalRule::None,
-    ),
-    row(
-        "contactor",
-        ["Coil", "QET", "Coil"],
-        ContactKindName::Coil,
-        InternalRule::None,
-    ),
-];
-
-const PASS_OPENS: InternalRule = InternalRule::PassThroughPair { opens: true };
-
-const fn row(
-    keyword: &'static str,
-    category: [&'static str; 3],
-    contact_kind: ContactKindName,
-    internal: InternalRule,
-) -> CategoryRow {
-    CategoryRow {
-        keyword,
-        category,
-        contact_kind,
-        internal,
-    }
-}
-
-/// The resolved function semantics of a definition.
+/// What an element definition is, as QElectroTech says it.
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub enum Resolution {
+pub enum Told {
     /// Reference the built-in FnDef with this key; generate nothing.
     Builtin(&'static str),
     /// Generate a FnDef.
     Generated(Generated),
 }
 
-/// The parts of a generated FnDef that resolution decides.
+/// The members of a generated FnDef that QElectroTech's words decide.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Generated {
     /// Category.
@@ -271,127 +66,59 @@ pub struct Generated {
     pub internal: Vec<InternalLinkDef>,
     /// The potential role of every CP, if any.
     pub potential_role: Option<PotentialType>,
-    /// A finding to report: code, severity, message.
-    pub finding: Option<Box<(Code, Severity, QetSay)>>,
+    /// What the report says of an element that stays a box (EW-IMP-119, warning), if anything.
+    pub box_say: Option<QetSay>,
 }
 
-/// Resolves the function semantics of a definition with `link_type`, its `kindInformations` entries
-/// `kind` (name → trimmed text), its collection `path` and `terminals` terminals, by the steps of the
-/// module documentation.
-pub fn resolve(
-    link_type: &str,
-    kind: &BTreeMap<String, String>,
-    path: Option<&str>,
-    terminals: usize,
-) -> Resolution {
-    if matches!(link_type, "next_report" | "previous_report") {
-        return Resolution::Builtin(ew_schema::starter::FN_IP);
-    }
-    if link_type == "thumbnail" {
-        return Resolution::Generated(generated(
-            ["Graphic", "QET", "Thumbnail"],
-            ContactKindName::BlackBox,
-            InternalRule::None,
-            None,
-            terminals,
-        ));
-    }
-    // A terminal of QET's that is no terminal of a strip (doc 14 §4.7, §4.11): a junction element of the connections
-    // category (`114_connections`: the T junctions `thruright` …) joins its wires; an earth symbol (one terminal, an
-    // earth name: `terre`, `earth`, `ground`) is a protective earth point.
-    if link_type == "terminal" && path.is_some_and(|p| path_names(p, &["connections"])) {
-        return Resolution::Generated(generated(
-            ["Junction", "QET", "Connection"],
-            ContactKindName::Terminal,
-            InternalRule::ShortChain,
-            None,
-            terminals,
-        ));
-    }
-    if link_type == "terminal"
-        && terminals == 1
-        && path.is_some_and(|p| path_names(p, &["terre", "earth", "ground"]))
-    {
-        // The category of an earth point (`EarthingBar / <kind> / Point`, as the starter's `ew.fn.pe`).
-        return Resolution::Generated(generated(
-            ["EarthingBar", "ProtectiveEarth", "Point"],
-            ContactKindName::Terminal,
-            InternalRule::None,
-            Some(PotentialType::Pe),
-            terminals,
-        ));
-    }
-    if let Some(r) = from_kind_informations(link_type, kind, terminals) {
-        return Resolution::Generated(r);
-    }
-    if let Some(row) = path.and_then(category_row) {
-        return Resolution::Generated(generated(
-            row.category,
-            row.contact_kind,
-            row.internal,
-            None,
-            terminals,
-        ));
-    }
-    let mut g = generated(
-        ["BlackBox", "QET", "Generic"],
-        ContactKindName::BlackBox,
-        InternalRule::None,
-        None,
-        terminals,
-    );
-    g.finding = Some(Box::new((Code::BLACK_BOX, Severity::Warning, QetSay::BlackBox)));
-    Resolution::Generated(g)
-}
-
-/// Step 1: `kindInformations`.
-fn from_kind_informations(
-    link_type: &str,
-    kind: &BTreeMap<String, String>,
-    terminals: usize,
-) -> Option<Generated> {
+/// Reads what a definition with `link_type`, its `kindInformations` entries `kind` (name → trimmed text), its collection
+/// `path` and `points` terminals is, by the module documentation.
+pub fn read(link_type: &str, kind: &BTreeMap<String, String>, path: Option<&str>, points: usize) -> Told {
+    let made = |category: [&str; 3], contact_kind, inside, potential_role| {
+        let (internal, box_say) = links(inside, points);
+        Told::Generated(Generated {
+            category: key(category),
+            contact_kind,
+            internal,
+            potential_role,
+            box_say,
+        })
+    };
     let ty = kind.get("type").map(String::as_str);
+    let names = |words: &[&str]| path.is_some_and(|p| path_names(p, words));
     match link_type {
-        "master" => {
-            let (cat, ck, rule) = match ty? {
-                "coil" => (["Coil", "QET", "Coil"], ContactKindName::Coil, InternalRule::None),
-                "protection" => (
-                    ["ProtectionOvercurrent", "QET", "Protection"],
-                    ContactKindName::Pole,
-                    PASS_OPENS,
-                ),
-                "commutator" => (["Switch", "QET", "Commutator"], ContactKindName::Pole, PASS_OPENS),
-                "plc" => (
-                    ["PlcIo", "QET", "Module"],
-                    ContactKindName::PlcIo,
-                    InternalRule::None,
-                ),
-                _ => return None,
-            };
-            Some(generated(cat, ck, rule, None, terminals))
+        "next_report" | "previous_report" => return Told::Builtin(starter::FN_IP),
+        "thumbnail" => {
+            return made(
+                ["Graphic", "QET", "Thumbnail"],
+                ContactKind::BlackBox,
+                Inside::None,
+                None,
+            );
         }
-        "slave" => {
-            let ty = ty?;
-            if !matches!(ty, "simple" | "power" | "delayOn" | "delayOff" | "delayOnOff") {
-                return None;
-            }
-            let state = kind.get("state").map(String::as_str)?;
-            let ck = match state {
-                "NO" => ContactKindName::No,
-                "NC" => ContactKindName::Nc,
-                "SW" => ContactKindName::Co,
-                _ => return None,
-            };
-            let category = category_key(["Contact", ty, state])?;
-            Some(generated_key(category, ck, PASS_OPENS, None, terminals))
+        "terminal" if names(&["connections"]) => {
+            return made(
+                ["Junction", "QET", "Connection"],
+                ContactKind::Terminal,
+                Inside::Short,
+                None,
+            );
+        }
+        "terminal" if points == 1 && names(&["terre", "earth", "ground"]) => {
+            // The category of an earth point (`EarthingBar / <kind> / Point`, as the starter's `ew.fn.pe`).
+            return made(
+                ["EarthingBar", "ProtectiveEarth", "Point"],
+                ContactKind::Terminal,
+                Inside::None,
+                Some(PotentialType::Pe),
+            );
         }
         "terminal" => {
             let ty = ty.unwrap_or("generic");
-            let rule = match ty {
-                "generic" | "ground" => InternalRule::ShortChain,
-                "fuse" | "sectional" => PASS_OPENS,
-                "diode" => InternalRule::PassThroughPair { opens: false },
-                _ => return None,
+            let inside = match ty {
+                "generic" | "ground" => Some(Inside::Short),
+                "fuse" | "sectional" => Some(Inside::Pair { opens: true }),
+                "diode" => Some(Inside::Pair { opens: false }),
+                _ => None,
             };
             let function = kind.get("function").map(String::as_str);
             let role = match function {
@@ -401,139 +128,103 @@ fn from_kind_informations(
                 _ if ty == "ground" => Some(PotentialType::Pe),
                 _ => None,
             };
-            let category = category_key(["Terminal", ty, function.unwrap_or("generic")])?;
-            Some(generated_key(
-                category,
-                ContactKindName::Terminal,
-                rule,
-                role,
-                terminals,
-            ))
-        }
-        _ => None,
-    }
-}
-
-/// The segments of a collection path as the keywords are matched in them: lower-cased, a leading `nn_` order prefix
-/// removed, from the last (the file name) to the first.
-fn segments(path: &str) -> Vec<String> {
-    let path = path.strip_prefix("embed://").unwrap_or(path);
-    path.split('/')
-        .rev()
-        .filter(|s| !s.is_empty())
-        .map(|s| {
-            let s = s.to_lowercase();
-            let digits = s.bytes().take_while(u8::is_ascii_digit).count();
-            match s[digits..].strip_prefix('_') {
-                Some(rest) if digits > 0 => rest.to_owned(),
-                _ => s,
+            let function = function.filter(|f| Ident::from_input(f).is_ok());
+            if let Some(inside) = inside {
+                return made(
+                    ["Terminal", ty, function.unwrap_or("generic")],
+                    ContactKind::Terminal,
+                    inside,
+                    role,
+                );
             }
-        })
-        .collect()
+        }
+        _ => {}
+    }
+    let state = kind.get("state").map(String::as_str);
+    let contact = link_type == "slave" && matches!(state, Some("NO" | "NC" | "SW"));
+    let master = (link_type == "master").then_some(ty).flatten();
+    let inside = match master {
+        Some("protection" | "commutator") => Some(Inside::Pair { opens: true }),
+        Some("coil" | "plc") => Some(Inside::None),
+        _ if contact => Some(Inside::Pair { opens: true }),
+        _ => path.and_then(starter::path_word).map(|w| match w.joined {
+            Joined::No => Inside::None,
+            Joined::Opens => Inside::Pair { opens: true },
+            Joined::Short => Inside::Short,
+        }),
+    };
+    let category = ["BlackBox", "QET", "Generic"];
+    let mut told = made(
+        category,
+        ContactKind::BlackBox,
+        inside.unwrap_or(Inside::None),
+        None,
+    );
+    if let (None, Told::Generated(g)) = (inside, &mut told) {
+        g.box_say = Some(QetSay::BlackBox);
+    }
+    told
 }
 
-/// Whether a segment of `path` contains one of `keywords`.
-fn path_names(path: &str, keywords: &[&str]) -> bool {
-    segments(path)
-        .iter()
-        .any(|seg| keywords.iter().any(|k| seg.contains(k)))
+/// Whether a segment of `path` contains one of `words`.
+fn path_names(path: &str, words: &[&str]) -> bool {
+    starter::path_segments(path).any(|s| words.iter().any(|w| s.contains(w)))
 }
 
-/// Step 2: the first table row matching a segment of `path`.
-pub fn category_row(path: &str) -> Option<&'static CategoryRow> {
-    segments(path)
-        .iter()
-        .find_map(|seg| CATEGORY_TABLE.iter().find(|row| seg.contains(row.keyword)))
+/// The category of three words, which are identifiers.
+fn key(words: [&str; 3]) -> CategoryKey {
+    let ident =
+        |s: &str| Ident::from_input(s).unwrap_or_else(|_| unreachable!("a category's word is an identifier"));
+    (ident(words[0]), ident(words[1]), ident(words[2]))
 }
 
-fn category_key(parts: [&str; 3]) -> Option<CategoryKey> {
-    Some((
-        Ident::from_input(parts[0]).ok()?,
-        Ident::from_input(parts[1]).ok()?,
-        Ident::from_input(parts[2]).ok()?,
-    ))
-}
-
-fn generated(
-    category: [&'static str; 3],
-    ck: ContactKindName,
-    rule: InternalRule,
-    role: Option<PotentialType>,
-    terminals: usize,
-) -> Generated {
-    let key = category_key(category).unwrap_or_else(|| unreachable!("table categories are identifiers"));
-    generated_key(key, ck, rule, role, terminals)
-}
-
-fn generated_key(
-    category: CategoryKey,
-    ck: ContactKindName,
-    rule: InternalRule,
-    role: Option<PotentialType>,
-    terminals: usize,
-) -> Generated {
-    let link = |a: usize, b: usize, kind: InternalKind| InternalLinkDef {
+/// The inner links of `points` points joined as `inside` says, and what the report says where a pair is expected and
+/// the element has another number of points.
+fn links(inside: Inside, points: usize) -> (Vec<InternalLinkDef>, Option<QetSay>) {
+    let link = |a: usize, kind: InternalKind| InternalLinkDef {
         a: a as u16,
-        b: b as u16,
+        b: a as u16 + 1,
         kind,
         extra: Default::default(),
     };
-    let mut finding = None;
-    let internal = match rule {
-        InternalRule::None => Vec::new(),
-        InternalRule::PassThroughPair { opens } if terminals == 2 => {
-            vec![link(
-                0,
-                1,
-                InternalKind::PassThrough(PassThroughSpec {
-                    opens,
-                    extra: Default::default(),
-                }),
-            )]
+    match inside {
+        Inside::None => (Vec::new(), None),
+        Inside::Pair { opens } if points == 2 => {
+            let pass = PassThroughSpec {
+                opens,
+                extra: Default::default(),
+            };
+            (vec![link(0, InternalKind::PassThrough(pass))], None)
         }
-        InternalRule::PassThroughPair { .. } => {
-            finding = Some(Box::new((
-                Code::BLACK_BOX,
-                Severity::Warning,
-                QetSay::PassThroughTerminals {
-                    count: terminals.into(),
-                },
-            )));
-            Vec::new()
+        Inside::Pair { .. } => {
+            let count = points.into();
+            (Vec::new(), Some(QetSay::PassThroughTerminals { count }))
         }
-        InternalRule::ShortChain => (1..terminals.min(usize::from(u16::MAX)))
-            .map(|i| link(i - 1, i, InternalKind::Short))
-            .collect(),
-    };
-    Generated {
-        category,
-        contact_kind: ck.to_schema(),
-        internal,
-        potential_role: role,
-        finding,
+        Inside::Short => {
+            let last = points.min(usize::from(u16::MAX));
+            (
+                (1..last).map(|i| link(i - 1, InternalKind::Short)).collect(),
+                None,
+            )
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ew_schema::PassThroughSpec;
 
-    fn kind(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
-        pairs
-            .iter()
+    fn generated(link: &str, kind: &[(&str, &str)], path: Option<&str>, points: usize) -> Generated {
+        let kind = (kind.iter())
             .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
-            .collect()
-    }
-
-    fn generated_of(r: Resolution) -> Generated {
-        match r {
-            Resolution::Generated(g) => g,
-            Resolution::Builtin(k) => panic!("builtin {k}"),
+            .collect();
+        match read(link, &kind, path, points) {
+            Told::Generated(g) => g,
+            Told::Builtin(k) => panic!("builtin {k}"),
         }
     }
 
-    fn cat(g: &Generated) -> [&str; 3] {
+    fn words(g: &Generated) -> [&str; 3] {
         [
             g.category.0.as_str(),
             g.category.1.as_str(),
@@ -541,149 +232,77 @@ mod tests {
         ]
     }
 
+    fn opens(g: &Generated) -> Option<bool> {
+        match g.internal.as_slice() {
+            [link] => match &link.kind {
+                InternalKind::PassThrough(p) => Some(p.opens),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
     #[test]
     fn interruption_points_are_builtin() {
-        let none = BTreeMap::new();
-        assert_eq!(
-            resolve("next_report", &none, None, 1),
-            Resolution::Builtin("ew.fn.ip")
-        );
-        assert_eq!(
-            resolve("previous_report", &none, None, 1),
-            Resolution::Builtin("ew.fn.ip")
-        );
+        for link in ["next_report", "previous_report"] {
+            assert_eq!(
+                read(link, &BTreeMap::new(), None, 1),
+                Told::Builtin(starter::FN_IP)
+            );
+        }
     }
 
     #[test]
-    fn slave_contacts() {
-        let g = generated_of(resolve(
-            "slave",
-            &kind(&[("type", "simple"), ("state", "NO")]),
-            None,
-            2,
-        ));
-        assert_eq!(cat(&g), ["Contact", "simple", "NO"]);
-        assert_eq!(g.contact_kind, ContactKind::No);
-        assert_eq!(g.internal.len(), 1);
-        assert_eq!((g.internal[0].a, g.internal[0].b), (0, 1));
-        assert_eq!(
-            g.internal[0].kind,
-            InternalKind::PassThrough(PassThroughSpec {
-                opens: true,
-                extra: Default::default()
-            })
-        );
-        assert_eq!(g.finding, None);
-
-        let g = generated_of(resolve(
-            "slave",
-            &kind(&[("type", "delayOn"), ("state", "NC")]),
-            None,
-            2,
-        ));
-        assert_eq!(g.contact_kind, ContactKind::Nc);
-
-        // A change-over contact with three terminals: the pairing is unknown.
-        let g = generated_of(resolve(
-            "slave",
-            &kind(&[("type", "power"), ("state", "SW")]),
-            None,
-            3,
-        ));
-        assert_eq!(g.contact_kind, ContactKind::Co);
+    fn a_pair_opens_or_the_report_says_that_it_is_none() {
+        let g = generated("slave", &[("type", "simple"), ("state", "NO")], None, 2);
+        assert_eq!((opens(&g), g.box_say), (Some(true), None));
+        let g = generated("slave", &[("type", "power"), ("state", "SW")], None, 3);
         assert!(g.internal.is_empty());
-        assert_eq!(g.finding.as_ref().map(|f| f.0), Some(Code::BLACK_BOX));
-
-        // Unknown state falls through to the black box.
-        let g = generated_of(resolve(
-            "slave",
-            &kind(&[("type", "simple"), ("state", "XX")]),
-            None,
-            2,
-        ));
-        assert_eq!(cat(&g), ["BlackBox", "QET", "Generic"]);
+        assert!(matches!(g.box_say, Some(QetSay::PassThroughTerminals { .. })));
+        assert_eq!(
+            opens(&generated("master", &[("type", "protection")], None, 2)),
+            Some(true)
+        );
+        assert_eq!(
+            opens(&generated(
+                "simple",
+                &[],
+                Some("20_switches/30_thermostat_nc.elmt"),
+                2
+            )),
+            Some(true)
+        );
+        let g = generated("simple", &[], None, 4);
+        assert_eq!(
+            (words(&g), &g.box_say),
+            (["BlackBox", "QET", "Generic"], &Some(QetSay::BlackBox))
+        );
     }
 
     #[test]
-    fn masters() {
-        let g = generated_of(resolve("master", &kind(&[("type", "coil")]), None, 2));
-        assert_eq!(
-            (cat(&g), g.contact_kind.clone()),
-            (["Coil", "QET", "Coil"], ContactKind::Coil)
-        );
-        assert!(g.internal.is_empty());
-        let g = generated_of(resolve("master", &kind(&[("type", "protection")]), None, 2));
-        assert_eq!(
-            g.internal[0].kind,
-            InternalKind::PassThrough(PassThroughSpec {
-                opens: true,
-                extra: Default::default()
-            })
-        );
-        let g = generated_of(resolve("master", &kind(&[("type", "plc")]), None, 8));
-        assert_eq!(g.contact_kind, ContactKind::PlcIo);
-    }
-
-    #[test]
-    fn terminals() {
-        let g = generated_of(resolve(
-            "terminal",
-            &kind(&[("type", "generic"), ("function", "PE")]),
-            None,
-            3,
-        ));
-        assert_eq!(cat(&g), ["Terminal", "generic", "PE"]);
+    fn terminals_and_what_is_filed_as_one() {
+        let g = generated("terminal", &[("type", "generic"), ("function", "PE")], None, 3);
+        assert_eq!(words(&g), ["Terminal", "generic", "PE"]);
         assert_eq!(g.potential_role, Some(PotentialType::Pe));
         assert_eq!(g.internal.len(), 2);
         assert!(g.internal.iter().all(|l| l.kind == InternalKind::Short));
-        let g = generated_of(resolve("terminal", &BTreeMap::new(), None, 2));
-        assert_eq!(cat(&g), ["Terminal", "generic", "generic"]);
-        assert_eq!(g.potential_role, None);
-        let g = generated_of(resolve("terminal", &kind(&[("type", "diode")]), None, 2));
         assert_eq!(
-            g.internal[0].kind,
-            InternalKind::PassThrough(PassThroughSpec {
-                opens: false,
-                extra: Default::default()
-            })
+            words(&generated("terminal", &[], None, 2)),
+            ["Terminal", "generic", "generic"]
         );
-        let g = generated_of(resolve("terminal", &kind(&[("type", "ground")]), None, 1));
+        assert_eq!(
+            opens(&generated("terminal", &[("type", "diode")], None, 2)),
+            Some(false)
+        );
+        let g = generated("terminal", &[("type", "ground")], None, 1);
         assert_eq!(g.potential_role, Some(PotentialType::Pe));
-    }
-
-    #[test]
-    fn category_paths() {
-        let r = category_row("embed://import/10_electric/20_switches/30_thermostat_nc.elmt").unwrap();
-        assert_eq!(r.category, ["Switch", "QET", "Thermostat"]);
-        // The deepest segment wins over a more general parent.
-        let r = category_row("10_electric/40_signaling/lamp_red.elmt").unwrap();
-        assert_eq!(r.category, ["Lamp", "QET", "Lamp"]);
-        assert!(category_row("embed://import/misc/thing.elmt").is_none());
-        let g = generated_of(resolve("simple", &BTreeMap::new(), Some("x/heater.elmt"), 3));
-        assert_eq!(cat(&g), ["Heater", "QET", "Heater"]);
-        assert_eq!(g.finding, None);
-    }
-
-    #[test]
-    fn black_box_and_thumbnail() {
-        let g = generated_of(resolve("simple", &BTreeMap::new(), None, 4));
-        assert_eq!(cat(&g), ["BlackBox", "QET", "Generic"]);
-        assert_eq!(g.contact_kind, ContactKind::BlackBox);
+        let g = generated("terminal", &[], Some("114_connections/thru.elmt"), 3);
+        assert_eq!(words(&g), ["Junction", "QET", "Connection"]);
+        let g = generated("terminal", &[], Some("110_network_supplies/terre.elmt"), 1);
+        assert_eq!(words(&g), ["EarthingBar", "ProtectiveEarth", "Point"]);
         assert_eq!(
-            g.finding.as_ref().map(|f| (f.0, f.1)),
-            Some((Code::BLACK_BOX, Severity::Warning))
+            words(&generated("thumbnail", &[], None, 0)),
+            ["Graphic", "QET", "Thumbnail"]
         );
-        let g = generated_of(resolve("thumbnail", &BTreeMap::new(), None, 0));
-        assert_eq!(cat(&g), ["Graphic", "QET", "Thumbnail"]);
-        assert_eq!(g.finding, None);
-    }
-
-    #[test]
-    fn table_rows_are_identifiers_and_unique() {
-        let mut seen = std::collections::BTreeSet::new();
-        for row in CATEGORY_TABLE {
-            assert!(category_key(row.category).is_some(), "{row:?}");
-            assert!(seen.insert(row.keyword), "duplicate {}", row.keyword);
-        }
     }
 }

@@ -183,8 +183,15 @@ pub fn convert(library: Uuid, collection: &Collection) -> Converted {
             })
             .and_then(|xml| {
                 let src = ElementSource::new(file, Some(path)).map_err(|e| not_converted(Say::from(e)))?;
-                read_element(xml, &src, &lineage, project, &limits)
-                    .map_err(|e| not_converted(e.say().clone()))
+                read_element(
+                    xml,
+                    &src,
+                    &lineage,
+                    project,
+                    &limits,
+                    &crate::output::starter_function,
+                )
+                .map_err(|e| not_converted(e.say().clone()))
             });
         let mut imported = match result {
             Ok(i) => i,

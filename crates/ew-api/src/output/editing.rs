@@ -38,8 +38,8 @@ pub use catalogue::{
 };
 pub(super) use catalogue::{box_symbol, starter_fndef};
 pub(crate) use catalogue::{
-    starter_fndef_by_key, starter_fndef_key, starter_function_keywords, starter_function_name,
-    starter_piece_fndefs, starter_pinned_fndefs, starter_symbol_name,
+    starter_fndef_by_key, starter_fndef_key, starter_function, starter_function_keywords,
+    starter_function_name, starter_piece_fndefs, starter_pinned_fndefs, starter_symbol_name,
 };
 pub use drive::{DriveGhost, DriveKind, DriveMade, DriveOffer, DrivePosition, GhostSymbol, crossed_outlines};
 pub(crate) use shape::dir_of;
