@@ -455,7 +455,8 @@ pub struct VtRow {
     pub terminal: Id<Device>,
     /// The module (the terminal itself for its own row).
     pub module: Id<Device>,
-    /// The module's position in the terminal (none for the terminal's own row).
+    /// The module's position in the terminal (none for the terminal's own row and for a child that is no module: a
+    /// supply plate has none, whatever its number).
     pub module_position: Option<u32>,
     /// The valve position (none for a module row).
     pub position: Option<u32>,
@@ -627,7 +628,8 @@ impl Query for ValveTerminalRows {
                         crate::Slot::Rack { slot, .. } => Some(u32::from(slot)),
                         crate::Slot::Unresolved => None,
                     }),
-                    None => (position != u32::MAX).then_some(position),
+                    None => (position != u32::MAX && crate::fluid::valve_positions(q, module).is_some())
+                        .then_some(position),
                 };
                 module_rows(&mut out, vt, module, module_position);
             }

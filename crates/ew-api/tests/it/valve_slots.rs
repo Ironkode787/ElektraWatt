@@ -1506,6 +1506,10 @@ fn a_supply_plate_with_a_number_is_lost_to_no_position_command() {
     let number =
         |p: u32| json!({"parent": t.to_string(), "children": [{"device": plate.to_string(), "position": p}]});
     run(&mut s, "assembly.attach", number(3)).expect("numbered, as an older project has it");
+    let slot = (s.query().get::<ew_derive::ValveTerminalRows>(()).iter())
+        .find(|r| r.module == Id::from_uuid(plate))
+        .map(|r| r.module_position);
+    assert_eq!(slot, Some(None), "the configuration list gives the plate no slot");
     let findings_of = |s: &Session| findings(s, "EW-FL-013", t);
     let fix = (findings_of(&s).into_iter().filter_map(|f| f.fix))
         .find(|x| x.params["position"] == json!(3))
