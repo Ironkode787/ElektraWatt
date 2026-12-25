@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-24T14:59:05+01:00\n"
+"POT-Creation-Date: 2026-12-25T07:52:55+01:00\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -6708,21 +6708,22 @@ msgid ""
 "no field keeps stays **Not imported**. **Width**, **Height** and **Depth** "
 "go to the field of that name the row's kind has: a cabinet's outer size, a "
 "plate's size, a device's size in the cabinet. A column mapped to **Like** "
-"names a part by its number: a new row starts as that part (its pins, what it "
-"is drawn as, its clamps, what it comes with) and takes its own columns over "
-"it, so that a family is one part made on its sheet and a table of the "
-"others. A column mapped to **Cable ▸ Number of cores** (a column named Cores "
-"is mapped already) gives a cable that many numbered cores, of the "
-"cross-section a column mapped to **Cable ▸ Cross-section** gives; an empty "
-"cell leaves its cores as they are. Map a column to each value the lists need "
-"where the table has one: a terminal's or a device's **Width** for the "
-"assembly list, a ferrule's **Takes from** and **Takes up to** for the wire "
-"list, a wire's **Cross-section** and **Colour** for the stock. The map is "
-"saved under the name in **Saved as**, and the next table of that source is "
-"read the same way."
+"names a part by its number, whoever makes it, a starter part too: a new row "
+"starts as that part (its pins, what it is drawn as, its clamps, what it "
+"comes with) and takes its own columns over it, so that a family is one part "
+"made on its sheet and a table of the others. Where several makers have the "
+"number, write the maker before it (\"Example FT-4\"). A column mapped to "
+"**Cable ▸ Number of cores** (a column named Cores is mapped already) gives a "
+"cable that many numbered cores, of the cross-section a column mapped to "
+"**Cable ▸ Cross-section** gives; an empty cell leaves its cores as they are. "
+"Map a column to each value the lists need where the table has one: a "
+"terminal's or a device's **Width** for the assembly list, a ferrule's "
+"**Takes from** and **Takes up to** for the wire list, a wire's "
+"**Cross-section** and **Colour** for the stock. The map is saved under the "
+"name in **Saved as**, and the next table of that source is read the same way."
 msgstr ""
 
-#: src/how-to/own-parts.md:152
+#: src/how-to/own-parts.md:153
 msgid ""
 "**An EPLAN parts file** (an EDZ, or a parts XML): before the first EDZ of a "
 "session a notice says that the EPLAN Data Portal's terms restrict its data "
@@ -6734,20 +6735,20 @@ msgid ""
 "reads a piece otherwise."
 msgstr ""
 
-#: src/how-to/own-parts.md:157
+#: src/how-to/own-parts.md:158
 msgid ""
 "**An outline drawing** (DXF) gives the open part its front outline, as "
 "**Import outline…** does."
 msgstr ""
 
-#: src/how-to/own-parts.md:158
+#: src/how-to/own-parts.md:159
 msgid ""
 "**A symbol file**, on the **Symbols** shelf or on the drawing: a "
 "QElectroTech element, an EPLAN symbol file or a DXF drawing opens as a "
 "drawing of your own."
 msgstr ""
 
-#: src/how-to/own-parts.md:161
+#: src/how-to/own-parts.md:162
 msgid ""
 "What a table or a parts file brings stands in the list as **This import**: "
 "each row **new**, **changed**, **the same** as the part in My parts, or "
@@ -6763,31 +6764,31 @@ msgid ""
 "**Discard** drops the set."
 msgstr ""
 
-#: src/how-to/own-parts.md:170
+#: src/how-to/own-parts.md:171
 msgid "Change many parts at once"
 msgstr ""
 
-#: src/how-to/own-parts.md:172
+#: src/how-to/own-parts.md:173
 msgid ""
 "In the list of Parts, hold **Ctrl** and click each part to take it in or out "
 "of the selection, or hold **Shift** and click to take the rows from the open "
 "part to that one."
 msgstr ""
 
-#: src/how-to/own-parts.md:174
+#: src/how-to/own-parts.md:175
 msgid ""
 "The sheet shows the fields the parts share: a value they all have, or "
 "**mixed** under a field they differ in. Where they have the same pins, the "
 "**Connections** table's cells are there too (\"Pin 1 · Clamp\")."
 msgstr ""
 
-#: src/how-to/own-parts.md:176
+#: src/how-to/own-parts.md:177
 msgid ""
 "Type a value: it goes to all of them. A field you leave **mixed** stays as "
 "each part has it."
 msgstr ""
 
-#: src/how-to/own-parts.md:177
+#: src/how-to/own-parts.md:178
 msgid ""
 "**Save** saves each part as its next version in My parts and brings the open "
 "project's copies to them in one step, which one **Undo** takes back in the "
@@ -6795,7 +6796,7 @@ msgid ""
 "connected, **Save** asks first, as for one part."
 msgstr ""
 
-#: src/how-to/own-parts.md:181
+#: src/how-to/own-parts.md:182
 msgid ""
 "A starter part among them is not yours to change: a line names it, and "
 "**Make my own from** it starts a part of your own from it. Where parts only "
@@ -6804,7 +6805,7 @@ msgid ""
 "them."
 msgstr ""
 
-#: src/how-to/own-parts.md:185
+#: src/how-to/own-parts.md:186
 msgid ""
 "**Export** in the bar of Parts writes the selected parts, or the open one, "
 "as a table (CSV, or Excel for a name ending in `.xlsx`), one column per "
@@ -6815,11 +6816,11 @@ msgid ""
 "**the same**."
 msgstr ""
 
-#: src/how-to/own-parts.md:190
+#: src/how-to/own-parts.md:191
 msgid "A terminal of several levels"
 msgstr ""
 
-#: src/how-to/own-parts.md:192
+#: src/how-to/own-parts.md:193
 msgid ""
 "Start from **Terminal** and choose its **Levels** (1 to 3). The Levels grid "
 "shows a row per level with its deck and its clamps, a on side 1 and b on "
@@ -6831,11 +6832,11 @@ msgid ""
 "the strip's rows in the Terminal strips table."
 msgstr ""
 
-#: src/how-to/own-parts.md:198
+#: src/how-to/own-parts.md:199
 msgid "A pneumatic part"
 msgstr ""
 
-#: src/how-to/own-parts.md:200
+#: src/how-to/own-parts.md:201
 msgid ""
 "**Fluid ▸ Place ▸ New pneumatic part…** opens What is it? at its Pneumatics "
 "cards: **Valve** (on its own, with its coil), **Valve for a terminal** (its "
@@ -6846,7 +6847,7 @@ msgid ""
 "cylinder is a cylinder, whichever card it began from."
 msgstr ""
 
-#: src/how-to/own-parts.md:206
+#: src/how-to/own-parts.md:207
 msgid ""
 "**Pneumatics** holds the table **Ports**, a row per port the pieces draw (A "
 "and B of a cylinder, 1 to 5 of a valve), with what it is (**Connection**), "
@@ -6858,7 +6859,7 @@ msgid ""
 "under Connection points."
 msgstr ""
 
-#: src/how-to/own-parts.md:212
+#: src/how-to/own-parts.md:213
 msgid ""
 "**A fitting** says the thread it screws in with, the tube it takes, and "
 "under **Thread is** whether that thread is external or internal. Type "
@@ -6866,7 +6867,7 @@ msgid ""
 "for a union (one more) or a T (two more): it needs no thread."
 msgstr ""
 
-#: src/how-to/own-parts.md:215
+#: src/how-to/own-parts.md:216
 msgid ""
 "**A valve's coils follow its function.** Choose the valve function under "
 "**What it is** (its row shows its symbol); a bistable valve gets a second "
@@ -6874,7 +6875,7 @@ msgid ""
 "reads 14, 12."
 msgstr ""
 
-#: src/how-to/own-parts.md:218
+#: src/how-to/own-parts.md:219
 msgid ""
 "**A cylinder's piston and stroke are read from its type.** A type written "
 "series-piston-stroke, such as CY-32-100-PPV-A, fills Piston diameter 32 and "
@@ -6883,14 +6884,14 @@ msgid ""
 "until you choose one."
 msgstr ""
 
-#: src/how-to/own-parts.md:221
+#: src/how-to/own-parts.md:222
 msgid ""
 "**A valve terminal** has its **Kind** (Bus node or Multipin), its "
 "**Positions**, **Fewest positions** and **Most positions**, and **Solenoids "
 "per position**, which writes the outputs or the plug pins of every position."
 msgstr ""
 
-#: src/how-to/own-parts.md:224
+#: src/how-to/own-parts.md:225
 msgid ""
 "After **Save**, the message offers **Use it now** for a part a page places "
 "by itself: Parts closes and the part hangs on the pointer on the fluid page, "
@@ -6899,18 +6900,18 @@ msgid ""
 "position of a terminal, Add sensors… on a cylinder, a tube's end."
 msgstr ""
 
-#: src/how-to/own-parts.md:229
+#: src/how-to/own-parts.md:230
 msgid "A device that is a box with pins"
 msgstr ""
 
-#: src/how-to/own-parts.md:231
+#: src/how-to/own-parts.md:232
 msgid ""
 "A circuit protector, a power supply, a drive: a device the program has no "
 "symbol for is drawn as a box with its pins on the edges. The part says which "
 "pins it has and where they stand."
 msgstr ""
 
-#: src/how-to/own-parts.md:234
+#: src/how-to/own-parts.md:235
 msgid ""
 "Under **On the schematic**, **Pins** lists the part's pins, each with its "
 "name, the potential it carries and the voltage it gives. **Add pin** adds "
@@ -6920,7 +6921,7 @@ msgid ""
 "group lists them and says so."
 msgstr ""
 
-#: src/how-to/own-parts.md:239
+#: src/how-to/own-parts.md:240
 msgid ""
 "**Gives** makes the pin an output, such as those of a power supply, a "
 "transformer or a UPS: type `24 V DC` or `230 V AC`, and `0 V` at the return. "
@@ -6929,7 +6930,7 @@ msgid ""
 "has the same two columns under **What the pins carry and give**."
 msgstr ""
 
-#: src/how-to/own-parts.md:243
+#: src/how-to/own-parts.md:244
 msgid ""
 "Choose **Arrange…**. The box opens as the drawing of Parts: drag each pin "
 "along its edge or onto another edge, drag the box's edges to size it, choose "
@@ -6937,7 +6938,7 @@ msgid ""
 "part](../reference/symbol-editor.md#the-box-of-a-part))."
 msgstr ""
 
-#: src/how-to/own-parts.md:246
+#: src/how-to/own-parts.md:247
 msgid ""
 "**Draw ▸ Place ▸ Device from part…** then places the part's box with one "
 "click, laid out as you drew it. On the page the box's edges and pins can "
@@ -6950,18 +6951,18 @@ msgid ""
 "left and right sides are horizontal."
 msgstr ""
 
-#: src/how-to/own-parts.md:252
+#: src/how-to/own-parts.md:253
 msgid ""
 "To change the box of a device already drawn, choose **Arrange its box…** in "
 "its menu. Where boxes of the part are drawn already, Save asks first and "
 "names each box it draws anew, and **Save and change** redraws them."
 msgstr ""
 
-#: src/how-to/own-parts.md:255
+#: src/how-to/own-parts.md:256
 msgid "A part drawn with your own symbol"
 msgstr ""
 
-#: src/how-to/own-parts.md:257
+#: src/how-to/own-parts.md:258
 msgid ""
 "A piece's **Symbol** cell, under **On the schematic ▸ Drawn as**, offers the "
 "symbols of what the piece is; **Draw a new symbol…** draws one for it, its "
@@ -6972,7 +6973,7 @@ msgid ""
 "symbol](../reference/symbol-editor.md))."
 msgstr ""
 
-#: src/how-to/own-parts.md:262
+#: src/how-to/own-parts.md:263
 msgid ""
 "The PLC exchange with PLC software exports the stations of a configuration "
 "project; a switch or a device without a PLC section is not in the exported "
@@ -8701,10 +8702,12 @@ msgid ""
 "colour is every marked wire's, and a list (`BK, BU`) gives each wire its own "
 "in the order the line crosses them. A colour the project does not know is "
 "refused with the codes it knows. The marker prints a short line across the "
-"wires and its text beyond the line's end, clear of the wires."
+"wires and its text beyond the line's end, clear of the wires, naming the "
+"sizes and colours in the order the wires stand (from left to right, or from "
+"bottom to top beside level wires)."
 msgstr ""
 
-#: src/reference/window/tools.md:406
+#: src/reference/window/tools.md:407
 msgid ""
 "A wire gets its number the moment it is made, the next free one of its page, "
 "and keeps it through every later edit; **Draw ▸ Connect ▸ Wire numbers ▸ "
@@ -8723,62 +8726,62 @@ msgid ""
 "one code for the whole rail."
 msgstr ""
 
-#: src/reference/window/tools.md:418
+#: src/reference/window/tools.md:419
 msgid "Text"
 msgstr ""
 
-#: src/reference/window/tools.md:420
+#: src/reference/window/tools.md:421
 msgid "Places a free text on the page. Open it with Draw ▸ Annotate ▸ Text."
 msgstr ""
 
-#: src/reference/window/tools.md:422
+#: src/reference/window/tools.md:423
 msgid "Graphic"
 msgstr ""
 
-#: src/reference/window/tools.md:424
+#: src/reference/window/tools.md:425
 msgid ""
 "Draws a graphic: a line, polyline, rectangle, circle, arc or polygon, which "
 "has no electrical meaning. Open it with Draw ▸ Annotate ▸ Graphic and the "
 "shape."
 msgstr ""
 
-#: src/reference/window/tools.md:427 src/explanation/eplan-and-ew.md:122
+#: src/reference/window/tools.md:428 src/explanation/eplan-and-ew.md:122
 msgid "Structure box"
 msgstr ""
 
-#: src/reference/window/tools.md:429
+#: src/reference/window/tools.md:430
 msgid ""
 "Draws a structure box: a dashed frame that puts what it encloses into a "
 "function or location of the project's structure. Open it with Draw ▸ "
 "Annotate ▸ Structure box."
 msgstr ""
 
-#: src/reference/window/tools.md:432
+#: src/reference/window/tools.md:433
 msgid "Image"
 msgstr ""
 
-#: src/reference/window/tools.md:434
+#: src/reference/window/tools.md:435
 msgid ""
 "Places an image file (SVG, PNG or JPEG) on the page. Open it with Draw ▸ "
 "Annotate ▸ Image…."
 msgstr ""
 
-#: src/reference/window/tools.md:436
+#: src/reference/window/tools.md:437
 msgid "Place device"
 msgstr ""
 
-#: src/reference/window/tools.md:438
+#: src/reference/window/tools.md:439
 msgid ""
 "On a panel layout page, places a device of the location on a rail or the "
 "mounting plate. Open it from the Unplaced devices navigator, which lists the "
 "devices of the location that have no place yet."
 msgstr ""
 
-#: src/reference/window/tools.md:441
+#: src/reference/window/tools.md:442
 msgid "Place glands"
 msgstr ""
 
-#: src/reference/window/tools.md:443
+#: src/reference/window/tools.md:444
 msgid ""
 "On a panel layout page of the bottom, the top or a side, places the cable "
 "glands dragged from Glands in the Unplaced devices navigator: while you "
@@ -8786,11 +8789,11 @@ msgid ""
 "stand in; let go to place them."
 msgstr ""
 
-#: src/reference/window/tools.md:447
+#: src/reference/window/tools.md:448
 msgid "Rail"
 msgstr ""
 
-#: src/reference/window/tools.md:449
+#: src/reference/window/tools.md:450
 msgid ""
 "On a panel layout page, draws a mounting rail. Open it with Draw ▸ Rail. The "
 "page shows an enclosure first: Project ▸ Setup ▸ Enclosure… puts the new "
@@ -8798,19 +8801,19 @@ msgid ""
 "layout](../../how-to/panel-layout.md))."
 msgstr ""
 
-#: src/reference/window/tools.md:452
+#: src/reference/window/tools.md:453
 msgid "Duct"
 msgstr ""
 
-#: src/reference/window/tools.md:454
+#: src/reference/window/tools.md:455
 msgid "On a panel layout page, draws a wiring duct. Open it with Draw ▸ Duct."
 msgstr ""
 
-#: src/reference/window/tools.md:456
+#: src/reference/window/tools.md:457
 msgid "Edit frame"
 msgstr ""
 
-#: src/reference/window/tools.md:458
+#: src/reference/window/tools.md:459
 msgid ""
 "Changes the page's frame and its title block on the page. Open it with Page "
 "▸ Frame ▸ Edit frame, a double click on the title block or on the column "
@@ -8832,7 +8835,7 @@ msgid ""
 "so once."
 msgstr ""
 
-#: src/reference/window/tools.md:471
+#: src/reference/window/tools.md:472
 msgid ""
 "With nothing chosen, Properties shows the frame: its paper, its title block "
 "(Shared with the other frames, or Its own: a copy of the block for this "
@@ -9029,13 +9032,14 @@ msgstr ""
 
 #: src/reference/window/command-bar.md:92
 msgid ""
-"Moves the selected symbols to another schematic page, or to a new page in "
-"the section of the schematic pages, titled as the page they come from. It "
-"asks for the page, then shows a preview before anything moves: how many "
-"symbols go to which page, what the changed items are, and each wire to a "
-"symbol that stays behind, which becomes a pair of interruption points. Apply "
-"moves them and shows the page. The right-click menu of selected symbols has "
-"it too. See [Interruption points](things.md#interruption-points)."
+"Moves the selected symbols to another page of the kind they stand on (a "
+"schematic, a fluid or a bus page), or to a new page of that kind in the "
+"section for it, titled as the page they come from. It asks for the page, "
+"then shows a preview before anything moves: how many symbols go to which "
+"page, what the changed items are, and each wire to a symbol that stays "
+"behind, which becomes a pair of interruption points. Apply moves them and "
+"shows the page. The right-click menu of selected symbols has it too. See "
+"[Interruption points](things.md#interruption-points)."
 msgstr ""
 
 #: src/reference/window/command-bar.md:98
