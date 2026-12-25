@@ -693,6 +693,7 @@ part-field-cp-pattern-face-in = waar elke aansluiting bedraad wordt
 ## A member of a column map named as the mapping and an import's sentences name it ([`part_fields::member_text`])
 
 part-member-in-group = { $p0 } ▸ { $p1 }
+part-member-like-sheet = Werkt als, Zelfde als, Gelijk aan, Gebaseerd op
 part-member-like = Zoals (het nummer van een artikel waar het mee begint)
 part-member-tech-data = Technische gegevens: { $p0 }
 part-member-free-prop = Vrije eigenschap: { $p0 }

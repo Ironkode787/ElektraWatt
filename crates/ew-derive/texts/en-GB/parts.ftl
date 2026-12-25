@@ -697,6 +697,8 @@ part-field-cp-pattern-face-in = where each pin is wired
 ## A member of a column map named as the mapping and an import's sentences name it ([`part_fields::member_text`])
 
 part-member-in-group = { $p0 } ▸ { $p1 }
+# The words a table heads the column of the part a row starts as with, joined by ", ".
+part-member-like-sheet = Works like, Similar to, Same as, Based on
 part-member-like = Like (the number of a part it starts as)
 part-member-tech-data = Technical data: { $p0 }
 part-member-free-prop = Free property: { $p0 }

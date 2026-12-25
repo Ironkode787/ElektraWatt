@@ -66,10 +66,11 @@ fn header_ident(header: &str) -> String {
 }
 
 impl PartsMap {
-    /// The member choices of the column `header` of a parts table: the part's fields a column goes to
+    /// The member choices of the column `header` of a parts table: Like (the part a row starts as, which says every value
+    /// the table has no column for), then the part's fields a column goes to
     /// ([`ew_api::parts_set::field_columns`]), the description in each language of the window after the description,
     /// the column's own technical value and free property (`tech_data.<header as identifier>`) where the header gives an
-    /// identifier the importer takes, and Like.
+    /// identifier the importer takes.
     pub fn choices(header: &str) -> Vec<String> {
         let mut out: Vec<String> = ew_api::parts_set::field_columns()
             .into_iter()
@@ -89,8 +90,19 @@ impl PartsMap {
                 out.push(name);
             }
         }
-        out.push("like".to_owned());
+        out.insert(0, "like".to_owned());
         out
+    }
+
+    /// The member choices of the column `header` whose words `typed` finds ([`ew_api::found`]), each with its words.
+    pub fn choices_found(&self, header: &str, typed: &str) -> Vec<(String, String)> {
+        (self.member_choices(header).into_iter())
+            .map(|m| {
+                let words = self.member_words(&m, header);
+                (m, words)
+            })
+            .filter(|(_, words)| ew_api::found(typed, [words.as_str()]).is_some())
+            .collect()
     }
 
     /// The member choices of the column `header` for this mapping: a parts table's ([`PartsMap::choices`]), or the
@@ -238,8 +250,7 @@ impl PartsMap {
         }
         // A column's own technical value or free property is mapped by choice only; a named technical value is a field.
         let named = |m: &String| {
-            m != "like"
-                && !m.starts_with("free_props.")
+            !m.starts_with("free_props.")
                 && (!m.starts_with("tech_data.") || ew_api::part_fields::field(m).is_some())
         };
         let choices: Vec<String> = Self::choices(header).into_iter().filter(named).collect();
@@ -256,6 +267,7 @@ impl PartsMap {
         let by_sheet = || {
             choices.iter().find(|m| {
                 (ew_api::part_fields::field(m).and_then(|f| f.sheet_words))
+                    .or((m.as_str() == "like").then_some("part-member-like-sheet"))
                     .map(|k| strings::shipped_renders(&ew_api::part_fields::word(k)))
                     .is_some_and(|said| {
                         said.iter()

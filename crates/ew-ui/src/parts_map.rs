@@ -18,7 +18,7 @@ use egui::{Align, Align2, Id, Layout, RichText, Vec2};
 use ew_viewmodel::ew_api::eplan::ReportTarget;
 use ew_viewmodel::key;
 use ew_viewmodel::shell::ShellModel;
-use ew_viewmodel::shell::parts_map::{MapKind, PartsMap};
+use ew_viewmodel::shell::parts_map::{MapColumn, MapKind, PartsMap};
 use ew_viewmodel::shell::typed::Field;
 use ew_viewmodel::strings;
 use serde_json::json;
@@ -254,12 +254,6 @@ pub(crate) fn columns(ui: &mut egui::Ui, map: &PartsMap, rows: f32, events: &mut
                                 ui.add(egui::Label::new(small(&c.sample, false)).truncate());
                             },
                         );
-                        let mut choices = map.member_choices(&c.header);
-                        if let Some(m) = &c.member
-                            && !choices.contains(m)
-                        {
-                            choices.push(m.clone());
-                        }
                         // The members in words ("Part number"); the actions keep
                         // their names.
                         let shown = c
@@ -274,29 +268,17 @@ pub(crate) fn columns(ui: &mut egui::Ui, map: &PartsMap, rows: f32, events: &mut
                                     egui::ComboBox::from_id_salt(("parts-map-member", i))
                                         .selected_text(shown)
                                         .width(combo)
+                                        .height(list_height(&t) + 3.0 * t.size_row)
+                                        // A click in the field at its top leaves the list open.
+                                        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
                                         .truncate(),
                                     |ui| {
-                                        if crate::components::choice_row(ui, c.member.is_none(), none)
-                                            .clicked()
-                                        {
+                                        if let Some(member) = members(ui, map, c) {
                                             events.push(Event::Action(
                                                 "parts.map",
-                                                json!({"column": c.header, "member": ""}),
+                                                json!({"column": c.header, "member": member}),
                                             ));
-                                        }
-                                        for m in &choices {
-                                            if crate::components::choice_row(
-                                                ui,
-                                                c.member.as_deref() == Some(m.as_str()),
-                                                map.member_words(m, &c.header),
-                                            )
-                                            .clicked()
-                                            {
-                                                events.push(Event::Action(
-                                                    "parts.map",
-                                                    json!({"column": c.header, "member": m}),
-                                                ));
-                                            }
+                                            ui.close();
                                         }
                                     },
                                 )
@@ -310,6 +292,58 @@ pub(crate) fn columns(ui: &mut egui::Ui, map: &PartsMap, rows: f32, events: &mut
                     }
                 });
         });
+}
+
+/// How high the list of what a column goes to stands under its filter.
+fn list_height(t: &crate::theme::Tokens) -> f32 {
+    t.size_chooser_rows as f32 * 1.5 * t.size_row
+}
+
+/// The open list of what the column `c` goes to, under a field that narrows it as he types (Enter takes the first): the
+/// member chosen, empty for Not imported.
+fn members(ui: &mut egui::Ui, map: &PartsMap, c: &MapColumn) -> Option<String> {
+    let t = crate::components::tokens(ui);
+    let slot = ui.scope_id().with("typed");
+    // Typed anew each time the list opens: what was typed is kept by the pass before alone.
+    let pass = ui.ctx().cumulative_pass_nr();
+    let mut typed = (ui.data(|d| d.get_temp::<(u64, String)>(slot)))
+        .filter(|(at, _)| at + 1 >= pass)
+        .map_or_else(String::new, |(_, typed)| typed);
+    let hint = strings::text(key!("parts-piece-what-type"));
+    let edit = crate::fields::view_field(ui, &mut typed, |ui, e| ui.add(e.hint_text(hint)));
+    // Every focusable node has a name (ADR-0014 amendment 2).
+    ui.ctx().accesskit_node_builder(edit.id, |n| n.set_label(hint));
+    if !edit.has_focus() && typed.is_empty() {
+        edit.request_focus();
+    }
+    let mut found = map.choices_found(&c.header, &typed);
+    // A saved map's member that this table is not offered stays in its list.
+    if let Some(m) = (c.member.as_ref()).filter(|m| typed.is_empty() && !found.iter().any(|(f, _)| f == *m)) {
+        found.push((m.clone(), map.member_words(m, &c.header)));
+    }
+    let mut picked = None;
+    egui::ScrollArea::vertical()
+        .id_salt("parts-map-members")
+        .max_height(list_height(&t))
+        .show(ui, |ui| {
+            let none = strings::text(key!("parts-map-none"));
+            if typed.is_empty() && crate::components::choice_row(ui, c.member.is_none(), none).clicked() {
+                picked = Some(String::new());
+            }
+            for (m, words) in &found {
+                if crate::components::choice_row(ui, c.member.as_ref() == Some(m), words.as_str()).clicked() {
+                    picked = Some(m.clone());
+                }
+            }
+            if found.is_empty() {
+                ui.label(strings::format(key!("empty-nav-filter"), &[&typed]));
+            }
+        });
+    if picked.is_none() && edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+        picked = found.first().filter(|_| !typed.is_empty()).map(|(m, _)| m.clone());
+    }
+    ui.data_mut(|d| d.insert_temp(slot, (pass, typed)));
+    picked
 }
 
 /// Import (Primary, disabled with the map's refusal as its tooltip) and Cancel, right-aligned.

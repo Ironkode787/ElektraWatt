@@ -490,6 +490,38 @@ fn the_mapping_names_a_member_by_the_one_text_an_import_sentence_reads() {
     );
 }
 
+/// A column headed "Works like" goes to Like by itself, in either language, and Like is the first thing a column can go
+/// to; the list is narrowed by the words typed.
+#[test]
+fn a_column_of_the_part_a_row_is_like_goes_to_like() {
+    let tmp = Tmp::new("parts-map-like");
+    let mut shell = with_my_parts(&tmp, Mode::Headless);
+    common::make_project(&mut shell, &tmp.0.join("proj.ew"), &[]);
+    for (name, header) in [("en.csv", "Works like"), ("nl.csv", "Werkt als")] {
+        let file = tmp.0.join(name);
+        std::fs::write(
+            &file,
+            format!("Part number;Maker;{header}\nCAB-5;Example;EW-GEN-CBL-17\n"),
+        )
+        .unwrap();
+        done(
+            &mut shell,
+            "parts.import",
+            json!({"path": file.to_string_lossy()}),
+        );
+        let map = shell.parts_map().or(shell.import_set().and_then(|s| s.map.as_ref()));
+        let map = map.expect("the column map");
+        let like = map.columns.iter().find(|c| c.header == header).expect("the column");
+        assert_eq!(like.member.as_deref(), Some("like"), "{header}");
+        assert_eq!(map.choices_found(header, "")[0].0, "like");
+        let sizes = map.choices_found(header, "cable cross");
+        assert!(sizes.iter().any(|(m, _)| m == "cable.csa"), "{sizes:?}");
+        assert!(sizes.iter().all(|(m, _)| m != "like" && m != "gtin"), "{sizes:?}");
+        done(&mut shell, "parts.discard", json!({}));
+    }
+    shell.shutdown();
+}
+
 /// The column map is saved with the set it read: a Save whose write fails leaves no map for the source (review finding
 /// 14 of lane 3), and the set stays to be saved again.
 #[test]
