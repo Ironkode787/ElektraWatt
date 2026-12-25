@@ -281,6 +281,7 @@ reason-ip-no-partner = Het punt heeft nog geen partner met dezelfde naam
 reason-ip-external = Het punt loopt verder in een andere tekeningenset
 reason-no-free-contact = { $p0 } heeft geen vrij contact; plaats een contactsymbool en kies Bij apparaat voegen…
 reason-nav-not-placed = Het is nog niet op een pagina getekend
+reason-nav-place-it = Het is nog niet op een pagina getekend; Op de pagina plaatsen… in het menu ervan tekent het
 reason-cable-no-wire = Nog geen draad is een ader van deze kabel
 reason-no-sheet = Het eigenschappenraster toont niets
 reason-no-row = Geen eigenschapsrij

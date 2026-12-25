@@ -303,6 +303,7 @@ reason-ip-no-partner = The point has no partner of its name yet
 reason-ip-external = The point continues in another drawing set
 reason-no-free-contact = { $p0 } has no free contact; place a contact symbol and choose Join device…
 reason-nav-not-placed = It is not drawn on a page yet
+reason-nav-place-it = It is not drawn on a page yet; Place on canvas… in its menu draws it
 reason-cable-no-wire = No wire is a core of this cable yet
 reason-no-sheet = The property grid shows nothing
 reason-no-row = No property row

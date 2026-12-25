@@ -1286,9 +1286,7 @@ impl TableDelegate for Delegate<'_> {
         );
         // An unplaced terminal row is a drag source onto a canvas (its terminal device; the drop arms
         // Place with the terminal's main function).
-        let unplaced = (node.role == NavRole::Terminal && node.badges.iter().any(|b| b == "unplaced"))
-            .then(|| node.records.first())
-            .flatten();
+        let unplaced = ew_viewmodel::navigators::undrawn_function(node);
         // A PLC channel row is a drag source onto a connection point (`navigator.bind`).
         let channel = (node.role == NavRole::Channel)
             .then(|| node.records.first())

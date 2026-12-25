@@ -489,6 +489,16 @@ impl Whole {
         match action {
             "pages.move_up" if strips => ("strip.move", json!({ "step": -1 })),
             "pages.move_down" if strips => ("strip.move", json!({ "step": 1 })),
+            // Insert on a function no page draws yet is its row's Place on canvas….
+            "strip.insert"
+                if let Some(k) = self.focused_navigator()
+                    && let Some(function) = self.generic(k).and_then(|n| {
+                        let key = n.cursor_key()?;
+                        self.placed_by_row(k, n.node_of(&key)?.1)
+                    }) =>
+            {
+                ("place.pick", json!({ "function": function.to_string() }))
+            }
             // The open page's row is where the cursor rests, not a choice: Delete goes to what the drawing shows as
             // selected.
             "table.clear"
@@ -716,14 +726,8 @@ impl Frame {
                         for b in &badges {
                             text.push_str(&format!(" [{b}]"));
                         }
-                        // An unplaced function row, and an unplaced terminal row of the Terminal strips navigator
-                        // (its record is the terminal device; `place.pick` takes its main function).
-                        let drag = (matches!(
-                            node.role,
-                            ew_api::output::NavRole::Function | ew_api::output::NavRole::Terminal
-                        ) && node.badges.iter().any(|b| b == "unplaced"))
-                        .then(|| node.records.first().map(|r| DragSource::Function(r.to_string())))
-                        .flatten()
+                        let drag = crate::navigators::undrawn_function(node)
+                        .map(|r| DragSource::Function(r.to_string()))
                         // Every channel row of the PLC navigator binds by drag-and-drop.
                         .or_else(|| {
                             (node.role == ew_api::output::NavRole::Channel)
@@ -2016,9 +2020,7 @@ impl Whole {
         // Enter on an unplaced terminal row arms the Place tool with its terminal's main function on the
         // page of the focused tab (the drop of the row onto a canvas does the same).
         if kind == NavKind::Strips
-            && node.role == ew_api::output::NavRole::Terminal
-            && node.badges.iter().any(|b| b == "unplaced")
-            && let Some(terminal) = node.records.first().copied()
+            && let Some(terminal) = crate::navigators::undrawn_function(&node)
         {
             if self.current_folio().is_none() {
                 return Outcome::refused(key!("reason-no-page"));
@@ -2045,7 +2047,11 @@ impl Whole {
                 if kind == NavKind::Structure {
                     return Outcome::Done;
                 }
-                return Outcome::refused(key!("reason-nav-not-placed"));
+                return Outcome::refused(if self.placed_by_row(kind, &node).is_some() {
+                    key!("reason-nav-place-it")
+                } else {
+                    key!("reason-nav-not-placed")
+                });
             }
             let mut q = Map::new();
             q.insert("kind".into(), Value::from(kind.word()));

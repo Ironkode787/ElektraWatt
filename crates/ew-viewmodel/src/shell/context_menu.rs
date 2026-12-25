@@ -1001,6 +1001,20 @@ impl Whole {
                     && let Some(function) = record
                 {
                     self.coil_row_entries(function, &mut out);
+                    if let Some(function) = self.placed_by_row(kind, node) {
+                        out.extend(
+                            self.aimed(
+                                "place.pick",
+                                json!({ "function": function.to_string() }),
+                                strings::text(key!("canvas-place-on-canvas")).to_owned(),
+                            )
+                            .map(|mut i| {
+                                // The key that places it here (`shortcut_action`).
+                                i.shortcut = (self.menu_item("strip.insert")).map_or_else(Default::default, |k| k.shortcut);
+                                i
+                            }),
+                        );
+                    }
                 }
                 out.extend(self.menu_item("devices.set_location"));
             }
@@ -1695,6 +1709,13 @@ impl Frame {
 }
 
 impl Whole {
+    /// The function that Place on canvas… of a Devices row places: one no page draws yet. A valve's coil has its own entry
+    /// (Draw solenoid…), which draws it as the coil it is.
+    pub(crate) fn placed_by_row(&self, kind: NavKind, node: &NavNode) -> Option<Uuid> {
+        let function = crate::navigators::undrawn_function(node).filter(|_| kind == NavKind::Devices)?;
+        self.project_session()?.solenoid_of(function).is_none().then_some(function)
+    }
+
     /// The row of a valve's coil in the Devices list (it offered Location… only): its solenoid's entry
     /// ([`Self::solenoid_entry`]) and Go to the valve, as the coil's own symbol offers; nothing for another function.
     fn coil_row_entries(&self, function: Uuid, out: &mut Vec<ActionItem>) {

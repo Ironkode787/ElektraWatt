@@ -265,6 +265,11 @@ impl Query {
         label: &str,
         cells: &[String],
     ) -> bool {
+        self.facets_match(facets) && self.words_match(tokens, label, cells)
+    }
+
+    /// The facets and flags of [`Query::matches`].
+    fn facets_match(&self, facets: &[(String, String)]) -> bool {
         let facet_ok = self
             .facets
             .iter()
@@ -275,9 +280,11 @@ impl Query {
                 .iter()
                 .any(|(nf, nv)| nf == "severity" && self.severities.iter().any(|s| s.name() == nv));
         let waived_ok = !self.waived_only || facets.iter().any(|(nf, nv)| nf == "state" && nv == "waived");
-        if !(facet_ok && flags_ok && severity_ok && waived_ok) {
-            return false;
-        }
+        facet_ok && flags_ok && severity_ok && waived_ok
+    }
+
+    /// The typed words of [`Query::matches`].
+    fn words_match(&self, tokens: &[String], label: &str, cells: &[String]) -> bool {
         if self.tokens.is_empty() && self.text.is_empty() {
             return true;
         }
@@ -651,15 +658,19 @@ pub fn visible_rows(
         });
     };
     let filtering = !query.is_empty();
-    let hit: Vec<bool> = if filtering {
-        table
-            .nodes
-            .iter()
-            .map(|x| query.matches(&x.tokens, &x.facets, &x.label, &x.cells))
-            .collect()
-    } else {
-        Vec::new()
-    };
+    // In the tree of Devices the words found in a row hold for what stands under it: a device found by its tag keeps its
+    // contacts, those no page draws yet too. (A parent stands before its children.)
+    let handed_down = table.kind == NavKind::Devices && view == NavView::Tree;
+    let mut words: Vec<bool> = Vec::new();
+    let mut hit: Vec<bool> = Vec::new();
+    if filtering {
+        for x in &table.nodes {
+            let above = handed_down && x.parent.is_some_and(|p| words.get(p as usize) == Some(&true));
+            let found = above || query.words_match(&x.tokens, &x.label, &x.cells);
+            words.push(found);
+            hit.push(found && query.facets_match(&x.facets));
+        }
+    }
     if view == NavView::Flat {
         let mut rows: Vec<usize> = (0..n)
             .filter(|&i| {
@@ -793,6 +804,15 @@ pub fn starts_with_folded(label: &str, prefix: &str) -> bool {
 pub(crate) fn unplaced_added(key: &str) -> Option<u16> {
     let row = key.rsplit('/').next()?.strip_prefix("device:")?;
     row.split(':').nth(2)?.parse().ok()
+}
+
+/// What the row of something no page draws yet places: a function's row in Devices, a terminal's in Terminal strips (its
+/// record is the terminal's device; `place.pick` takes its main function). The drag of the row, its Place on canvas… and
+/// Enter on a terminal ask it. `None` for every other row.
+pub fn undrawn_function<W>(node: &NavNode<W>) -> Option<ew_api::output::Uuid> {
+    (matches!(node.role, NavRole::Function | NavRole::Terminal) && node.badges.iter().any(|b| b == "unplaced"))
+        .then(|| node.records.first().copied())
+        .flatten()
 }
 
 /// What a device row of the Unplaced devices navigator carries when it is dragged onto a panel page, in the tree and in
@@ -944,6 +964,9 @@ mod tests {
         assert_eq!(show(&t, "page:102"), ["=P01", "-102K2"]);
         assert_eq!(show(&t, "state:spare"), ["=P01", "-102K10"]);
         assert_eq!(show(&t, "unplaced"), ["=P01", "-201U3"]);
+        // A device found by its tag keeps its functions; a facet still asks each row itself.
+        assert_eq!(show(&t, "201u3"), ["=P01", "-201U3", "coil"]);
+        assert_eq!(show(&t, "201u3 unplaced"), ["=P01", "-201U3"]);
         // An unknown facet is a plain token: `colour:red` splits into `colour` and `red`.
         assert_eq!(show(&t, "colour:red"), Vec::<String>::new());
         // A match deep in the tree shows and expands its ancestors.

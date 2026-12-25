@@ -188,7 +188,8 @@ dock like navigators.
 
 The filter bar matches free text against row tokens (case-folded, NFC, prefix match) and accepts facets with
 autocompletion: `page:103`, `potential:24VDC-1`, `state:spare`, `kind:terminal`, `part:2904602`, `has:finding`,
-`unplaced`, `frozen`. Matches keep their ancestors, which expand automatically. A filter answers within 100 ms
+`unplaced`, `frozen`. Matches keep their ancestors, which expand automatically, and in Devices what stands
+under them. A filter answers within 100 ms
 per keystroke at XL (NFR-PERF-15; §15.2). Filters are saved per navigator instance in the per-user view state
 `.ew/u-<hash>/view.json` (§2.5).
 
