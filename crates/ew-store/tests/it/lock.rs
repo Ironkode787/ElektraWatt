@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The lock file `.~ew.lock` of doc 05 §7 (ADR-0010 amendment 1; FR-COL-006, FR-COL-026), end to end on
-//! the real file system with a copy of the sample project: acquisition, read-only fallback, heartbeat,
+//! the real file system with the small fixture: acquisition, read-only fallback, heartbeat,
 //! lock loss, stale detection, takeover, release and the pruning of `.~ew.lock.stale-*` files.
 
 // Test target: scratch-directory names from the clock, and the lock record's start time from the clock in whole seconds; every compared time is derived from that start (the lock logic itself takes the time as an argument).
@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use crate::common::tree;
+use crate::common::{small_fixture, tree};
 use ew_store::lock::{TakeoverError, new_session_id};
 use ew_store::{
     Access, Changes, Clock, Identity, LockRecord, LockState, ManualClock, OpenError, OpenMode, Opened,
@@ -53,7 +53,7 @@ impl Scratch {
         let project = base.join("sample.ew");
         let state = base.join("state");
         std::fs::create_dir_all(&state).unwrap();
-        ew_testdir::copy_dir(Path::new(ew_testdir::SAMPLE), &project);
+        ew_testdir::write_folder(&project, &small_fixture()).unwrap();
         // Whole seconds: the lock record and file times are compared at second precision.
         // The start of the test's manual clock; every compared time is derived from it.
         let whole = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
@@ -146,33 +146,12 @@ fn first_open_takes_the_lock() {
     let opened = Store::open(&s.project, o).unwrap();
     assert_eq!(opened.report.access, Access::Edit);
     assert!(s.lock_path().exists());
-    let bytes = s.lock_bytes();
-    let rec = LockRecord::parse(&bytes).unwrap();
+    let rec = s.lock_record();
     assert_eq!(rec.session, session);
     assert_eq!(rec.user, "<os user>");
     assert_eq!(rec.host, "<host>");
     assert_eq!(rec.pid, 1001);
     assert_eq!(rec.app_version, "ElektraWatt test");
-    // RFC 3339, whole seconds, UTC: YYYY-MM-DDTHH:MM:SSZ.
-    let b = rec.started_at.as_bytes();
-    assert_eq!(b.len(), 20, "{}", rec.started_at);
-    for (i, c) in b.iter().enumerate() {
-        match i {
-            4 | 7 => assert_eq!(*c, b'-'),
-            10 => assert_eq!(*c, b'T'),
-            13 | 16 => assert_eq!(*c, b':'),
-            19 => assert_eq!(*c, b'Z'),
-            _ => assert!(c.is_ascii_digit(), "{}", rec.started_at),
-        }
-    }
-    let text = String::from_utf8(bytes).unwrap();
-    assert!(text.starts_with("{\"lock\":1,\"session\":"), "{text}");
-    assert!(text.ends_with("}\n"), "{text}");
-    assert_eq!(text.matches('\n').count(), 1, "one line");
-    assert!(
-        !text.contains(": ") && !text.contains(", "),
-        "compact JSON: {text}"
-    );
 }
 
 #[test]
@@ -457,23 +436,4 @@ fn stale_lock_files_are_pruned() {
         "a stale-lock file older than 60 minutes is deleted"
     );
     assert!(fresh.exists(), "a fresh one is kept");
-}
-
-#[test]
-fn lock_record_round_trip() {
-    let s = Scratch::new();
-    let id = s.opts(4242, "<host>", &[]).identity;
-    let now = UNIX_EPOCH + Duration::from_secs(1_792_222_930);
-    let rec = id.record(now);
-    assert_eq!(rec.started_at, "2026-10-17T07:42:10Z");
-    let text = rec.to_text();
-    assert_eq!(LockRecord::parse(text.as_bytes()), Some(rec.clone()));
-    assert_eq!(
-        LockRecord::parse(text.replace("\"lock\":1", "\"lock\":2").as_bytes()),
-        None
-    );
-    let no_session =
-        r#"{"lock":1,"user":"u","host":"h","pid":1,"pid_started":"x","app_version":"v","started_at":"t"}"#;
-    assert_eq!(LockRecord::parse(no_session.as_bytes()), None);
-    assert_eq!(LockRecord::parse(b"not json at all\n"), None);
 }

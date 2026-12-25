@@ -594,11 +594,12 @@ mod tests {
              \"app_version\":\"ElektraWatt 1.0.0\",\"started_at\":\"2026-10-17T07:42:10Z\"}\n"
         );
         assert_eq!(LockRecord::parse(text.as_bytes()), Some(rec));
-        assert_eq!(LockRecord::parse(b""), None);
-        assert_eq!(
-            LockRecord::parse(b"{\"lock\":2,\"session\":\"x\",\"pid\":1}"),
-            None
-        );
+        // Empty, no JSON, another version and no session are no record.
+        let another = text.replace("\"lock\":1", "\"lock\":2");
+        let nobody = text.replace("\"session\"", "\"sessions\"");
+        for no_record in ["", "not json at all\n", another.as_str(), nobody.as_str()] {
+            assert_eq!(LockRecord::parse(no_record.as_bytes()), None, "{no_record}");
+        }
     }
 
     /// On a file system that cannot rename without replacement, a project's takeover that finds the stale lock already
