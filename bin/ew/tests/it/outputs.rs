@@ -547,8 +547,14 @@ fn export_wires_lists_the_wires_and_the_bridges() {
     assert!(data_rows(wires) > 0, "{want}");
     let bridges: Vec<&str> = bridges.lines().filter(|l| l.starts_with("data,")).collect();
     assert_eq!(bridges.len(), 2, "{want}");
-    assert!(bridges[0].starts_with("data,BR1,+CAB-X1021:1,,+CAB-X1021:4,"), "{want}");
-    assert!(bridges[1].starts_with("data,BR2,+CAB-X1021:5,,+CAB-X1021:8,"), "{want}");
+    assert!(
+        bridges[0].starts_with("data,BR1,+CAB-X1021:1,,+CAB-X1021:4,"),
+        "{want}"
+    );
+    assert!(
+        bridges[1].starts_with("data,BR2,+CAB-X1021:5,,+CAB-X1021:8,"),
+        "{want}"
+    );
     // By its folio, to a file.
     let out = t.0.join("wires.csv");
     let o = t.ew(&args([

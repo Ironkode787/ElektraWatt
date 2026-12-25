@@ -192,7 +192,11 @@ fn wire_list_side_notes_distinguish_internal_field_and_open_and_explain_decks() 
     let q = Q::new(&m);
 
     // Check wire_list reading_notes.
-    let texts = texts_in_en(&ew_reports::kinds::reading_notes(&q, true, &ew_derive::short_names(&q)));
+    let texts = texts_in_en(&ew_reports::kinds::reading_notes(
+        &q,
+        true,
+        &ew_derive::short_names(&q),
+    ));
     assert!(
         texts.iter().any(|s| s
             .contains("Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.")

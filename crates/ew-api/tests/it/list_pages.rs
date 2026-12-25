@@ -1469,6 +1469,10 @@ fn a_list_page_prints_the_location_it_leaves_out() {
     for page in lists {
         let block = q.get::<ew_derive::TitleBlockValues>(page);
         let place = block.get("page.location").cloned();
-        assert_eq!(place, Some(ew_derive::TbValue::Text("+CAB".to_owned())), "{page:?}");
+        assert_eq!(
+            place,
+            Some(ew_derive::TbValue::Text("+CAB".to_owned())),
+            "{page:?}"
+        );
     }
 }

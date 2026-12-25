@@ -116,7 +116,15 @@ fn the_default_io_list_lists_the_used_and_spare_channels() {
     assert!(rows.iter().any(|r| state(r) == "spare"), "{rows:?}");
     assert_eq!(
         key_cells(switch_row(&rows)),
-        ["+CAB-104A1-A1", "EW-GEN-DI-1", "DI", "+FLD-104B1", "14", "104-F3", "used"]
+        [
+            "+CAB-104A1-A1",
+            "EW-GEN-DI-1",
+            "DI",
+            "+FLD-104B1",
+            "14",
+            "104-F3",
+            "used"
+        ]
     );
     // Every row names the configuration project and its module; the modules in station order, each module's channels
     // in channel order.
@@ -144,7 +152,10 @@ fn the_default_io_list_lists_the_used_and_spare_channels() {
         .filter(|r| r[5] == "+CAB-201K1")
         .map(|r| r[16].as_str())
         .collect();
-    assert_eq!(valves, ["+CAB-201K1-Q1", "+CAB-201K1-Q2", "+CAB-201K1-Q3", "+CAB-201K1-Q4"]);
+    assert_eq!(
+        valves,
+        ["+CAB-201K1-Q1", "+CAB-201K1-Q2", "+CAB-201K1-Q3", "+CAB-201K1-Q4"]
+    );
 }
 
 #[test]

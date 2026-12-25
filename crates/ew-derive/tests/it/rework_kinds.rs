@@ -451,7 +451,10 @@ fn a_plug_that_goes_to_another_input_is_a_row() {
 #[test]
 fn a_bus_cable_is_compared_by_its_ends() {
     let (items, moved) = work_on(&full(), |fx| fx.record(BUS)["b"] = at(BUS_PORTS[2], 0));
-    assert_eq!(moved, [row(ReworkAction::MoveEnd, "end +CAB-201U2:X1 → +CAB-201U3:X1")]);
+    assert_eq!(
+        moved,
+        [row(ReworkAction::MoveEnd, "end +CAB-201U2:X1 → +CAB-201U3:X1")]
+    );
     assert!(matches!(&items[0].subject, ReworkSubject::Bus(_)));
     let gone = |fx: &mut Fx, n: u128| fx.records.retain(|r| r["id"] != json!(uid(n)));
     let pulled = rows(|fx| gone(fx, BUS));
@@ -462,7 +465,10 @@ fn a_bus_cable_is_compared_by_its_ends() {
     });
     assert_eq!(
         with_cable,
-        [row(ReworkAction::RemoveCable, "from +CAB-201U1:X1 to +CAB-201U2:X1")]
+        [row(
+            ReworkAction::RemoveCable,
+            "from +CAB-201U1:X1 to +CAB-201U2:X1"
+        )]
     );
     // Drawn anew with the same cable it is the cable it was.
     let anew = rows(|fx| fx.record(BUS)["id"] = json!(uid(0x23f)));
@@ -590,7 +596,10 @@ fn a_port_closed_another_way_is_a_row() {
     let (_, open) = work_on(&base, |fx| {
         fx.record(VALVE + 0x1000)["cp_overrides"] = json!([]);
     });
-    assert_eq!(open, [row(ReworkAction::ChangeParts, "at +CAB-201Q1:3: plug → —")]);
+    assert_eq!(
+        open,
+        [row(ReworkAction::ChangeParts, "at +CAB-201Q1:3: plug → —")]
+    );
 }
 
 /// A device that loses its part stays, and so does one that gets its first: neither is taken out or mounted.

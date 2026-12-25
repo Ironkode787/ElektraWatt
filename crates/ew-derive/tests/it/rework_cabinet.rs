@@ -946,7 +946,8 @@ fn a_new_strip_is_one_row_with_its_terminals_and_its_brackets() {
         )]
     );
     let m = closed.build();
-    let words = ew_derive::text::device_places(&Q::new(&m), &items[0].places, &|_, _| String::new()).english();
+    let words =
+        ew_derive::text::device_places(&Q::new(&m), &items[0].places, &|_, _| String::new()).english();
     assert!(words.starts_with(place), "{words}");
     let (_, rows) = work_on(&closed, |fx| *fx = base.clone());
     assert_eq!(rows.len(), 1, "{rows:?}");
@@ -1139,12 +1140,7 @@ fn a_wire_that_went_along_with_a_rail_is_checked() {
         (items
             .iter()
             .filter(|i| matches!(i.subject, ReworkSubject::Wire(_))))
-        .map(|i| {
-            (
-                i.action,
-                reasons_text(&q, &i.reasons).english(),
-            )
-        })
+        .map(|i| (i.action, reasons_text(&q, &i.reasons).english()))
         .collect()
     };
     let moved = |length: i64| {
@@ -2128,10 +2124,7 @@ fn a_wire_in_a_moved_duct_says_what_moved() {
         let rows = wire_rows(base, now);
         let of = &rows[&uid(LAID + 1)][0];
         let q = Q::new(&now.build());
-        (
-            of.action,
-            reasons_text(&q, &of.reasons).english(),
-        )
+        (of.action, reasons_text(&q, &of.reasons).english())
     };
     let mut base = laid_release();
     gone(&mut base, DUCT_2);

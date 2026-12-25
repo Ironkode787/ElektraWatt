@@ -140,7 +140,9 @@ fn lists(q: &Q) -> Vec<(&'static str, RowSet)> {
         let kind: ReportKind = serde_json::from_value(json!(name)).expect("a kind");
         if kind == ReportKind::TerminalDiagram {
             let strips = q.devices().iter().filter(|(_, d)| d.aspects.strip.is_some());
-            out.extend(strips.filter_map(|(id, _)| Some((name, project_rows(q, &kind, Some(id.as_uuid()))?))));
+            out.extend(
+                strips.filter_map(|(id, _)| Some((name, project_rows(q, &kind, Some(id.as_uuid()))?))),
+            );
         } else {
             out.extend(project_rows(q, &kind, None).map(|set| (name, set)));
         }
@@ -195,9 +197,14 @@ fn named(q: &Q, kind: &str, set: &RowSet, wrong: &mut Vec<String>) {
             };
             wrong.extend(said("on its page", bare(page, &places, Some(HEADING))));
             wrong.extend(said("in its CSV", bare(csv, &places, None)));
-            wrong.extend(said("in Excel", bare(excel.rows[i].cells[n].text(), &places, None)));
+            wrong.extend(said(
+                "in Excel",
+                bare(excel.rows[i].cells[n].text(), &places, None),
+            ));
             if *page != csv.replace(&format!("{HEADING}-"), "-") {
-                wrong.push(format!("{kind} {column} of {id}: the page {page:?}, the CSV {csv:?}"));
+                wrong.push(format!(
+                    "{kind} {column} of {id}: the page {page:?}, the CSV {csv:?}"
+                ));
             }
         }
     }
@@ -283,7 +290,10 @@ fn the_rework_list_names_the_devices_of_both_states_under_one_heading() {
             .filter(|r| r.starts_with("Replace device|") && r.contains(SHARED))
             .collect();
         assert_eq!(breakers.len(), 2, "{breakers:#?}");
-        assert!(breakers[0].contains("+FLD-F9") != breakers[1].contains("+FLD-F9"), "{breakers:#?}");
+        assert!(
+            breakers[0].contains("+FLD-F9") != breakers[1].contains("+FLD-F9"),
+            "{breakers:#?}"
+        );
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }

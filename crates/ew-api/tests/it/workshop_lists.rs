@@ -196,7 +196,8 @@ fn the_cut_increment_rounds_each_piece_once() {
     assert!(
         lines(&s, "assembly_list")
             .iter()
-            .any(|l| l.starts_with("heading,+CAB-X1011 · on rail 1 from 30 to 78.2 mm · rail cut to 475 mm · ")),
+            .any(|l| l
+                .starts_with("heading,+CAB-X1011 · on rail 1 from 30 to 78.2 mm · rail cut to 475 mm · ")),
         "the heading"
     );
 }

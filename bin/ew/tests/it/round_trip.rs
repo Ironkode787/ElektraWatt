@@ -744,13 +744,18 @@ fn the_io_list_round_trips_by_id_and_by_point() {
     );
     let before = records(&p);
     // A table of a person's own: the point and the comment, the stations by their short tags (each said to differ).
-    let own: String = (commented(&csv, comments, false).trim_start_matches('\u{feff}').lines())
-        .map(|l| {
-            let cells: Vec<&str> = l.split(';').collect();
-            [2, 4, 7, 13].map(|i| cells[i]).join(";").replace("+CAB-", "-") + "\r\n"
-        })
-        .collect();
-    assert!(own.starts_with("Station;Slot;Channel;Comment\r\n'-201K1;"), "{own}");
+    let own: String = (commented(&csv, comments, false)
+        .trim_start_matches('\u{feff}')
+        .lines())
+    .map(|l| {
+        let cells: Vec<&str> = l.split(';').collect();
+        [2, 4, 7, 13].map(|i| cells[i]).join(";").replace("+CAB-", "-") + "\r\n"
+    })
+    .collect();
+    assert!(
+        own.starts_with("Station;Slot;Channel;Comment\r\n'-201K1;"),
+        "{own}"
+    );
     for (name, file) in [
         ("by-id", commented(&csv, comments, true)),
         ("by-point", commented(&csv, comments, false)),

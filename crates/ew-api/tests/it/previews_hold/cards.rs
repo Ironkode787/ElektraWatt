@@ -33,8 +33,9 @@ fn audit_card(s: &mut Session, preview: &str, case: &str, cmd: &AnyCommand) -> A
     let q = s.query();
     let set = q.get::<ew_derive::WireRecordSet>(());
     for (w, said) in derived.wires.iter().zip(&ends) {
-        let did = (set.iter().find(|r| r.wire.id == w.key))
-            .map(|r| [0, 1].map(|i| ew_derive::end_label(&q, r, r.wire.ends[i].cp, &ew_derive::short_names(&q))));
+        let did = (set.iter().find(|r| r.wire.id == w.key)).map(|r| {
+            [0, 1].map(|i| ew_derive::end_label(&q, r, r.wire.ends[i].cp, &ew_derive::short_names(&q)))
+        });
         a.says(
             format!("wire {} runs {said:?}", w.after),
             said.is_some() && *said == did,
