@@ -474,7 +474,10 @@ impl Whole {
         // A page or tab change ends the gesture a sticky refusal belonged to.
         self.tools.notice = None;
         self.tools.notice_sticky = false;
-        self.end_editing_tool();
+        // An interruption point's partner stands on another page: its tool goes on there.
+        if !(crate::actions::editable_page(self).is_ok() && self.ip_goes_on()) {
+            self.end_editing_tool();
+        }
         // A tool the change ended says so: the keys typed for it next went to the canvas without a word.
         if was != "select" && self.tools.tool.name() == "select" {
             let label = crate::tools::tool_label(&was);

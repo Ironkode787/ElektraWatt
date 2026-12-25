@@ -936,17 +936,45 @@ fn a_lower_supply_mark_on_a_mark_is_named() {
     );
 }
 
-/// A page change ends the Interruption point tool, as it ends every tool working on the page; it says so, since the name
-/// and the Enter typed next for the tool went to the canvas without a word.
+/// The Interruption point tool goes on on the next page, where a pair's other point stands: the source of a name on 102
+/// and, with nothing chosen between, its target on 103; on the fluid page 201 it floats that page's symbol. Any other
+/// tool that places ends with the page, and so does this one on a page that takes no point; it says so, since what was
+/// typed next for the tool went to the canvas without a word.
 #[test]
-fn a_page_change_that_ends_the_tool_says_so() {
+fn the_tool_goes_on_on_another_page_and_one_that_ends_says_so() {
     let tmp = Tmp::new("ip-tool-page");
     let mut s = tmp.sample_in(Mode::Headless, true, "102");
     done(&mut s, "tool.ip", json!({}));
+    done(&mut s, "ip.name", json!({"text": "PAIR"}));
+    for (folio, direction) in [("102", "source"), ("103", "target")] {
+        done(&mut s, "page.goto", json!({ "folio": folio }));
+        assert_eq!(s.tool().name(), "ip", "{folio}");
+        let free = common::grid_point(&s, (60, 50));
+        common::cursor(&mut s, free);
+        done(&mut s, "canvas.activate_alt", json!({}));
+        let t = tables(&s);
+        let point = t.reps.iter().filter_map(|r| r.ip.as_ref()).find(|ip| ip.name == "PAIR");
+        let word = format!("{:?}", point.expect("the point").direction).to_lowercase();
+        assert_eq!(word, direction, "{folio}");
+    }
+    done(&mut s, "ip.name", json!({"text": "AIR"}));
+    done(&mut s, "page.goto", json!({"folio": "201"}));
+    let free = common::grid_point(&s, (60, 50));
+    common::cursor(&mut s, free);
+    done(&mut s, "canvas.activate_alt", json!({}));
+    let t = tables(&s);
+    let air = t.reps.iter().find(|r| r.ip.as_ref().is_some_and(|ip| ip.name == "AIR")).expect("the fluid point");
+    assert!(air.symbol_key.starts_with("ew.iso."), "{}", air.symbol_key);
+
+    done(&mut s, "page.goto", json!({"folio": "102"}));
+    done(&mut s, "tool.wire", json!({}));
     done(&mut s, "page.goto", json!({"folio": "103"}));
     assert_eq!(s.tool().name(), "select");
     assert_eq!(
         toast(&s),
-        "Interruption point ended as another page showed; choose it again to go on there."
+        "Wire ended as another page showed; choose it again to go on there."
     );
+    done(&mut s, "tool.ip", json!({}));
+    done(&mut s, "page.goto", json!({"folio": "902"}));
+    assert_eq!(s.tool().name(), "select", "a panel page takes no point");
 }

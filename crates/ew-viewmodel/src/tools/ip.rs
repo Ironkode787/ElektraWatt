@@ -15,6 +15,7 @@
 //! | floating | `Press` primary or `Activate`, the ghost's CP on a free grid point, or Alt held | floating | `Commit(ip.place …)`; sticky |
 //! | floating | `Press` primary or `Activate`, the ghost's CP on a pin | floating | `Commit(connection.draw_to_ip {a: the pin, route: []} …)`, an external point's with its `external`; on a box's upper or lower side the point stood off with its route (see below); sticky |
 //! | floating | `Press` primary or `Activate`, the ghost's CP on another interruption point | floating | refused by the host ([`IpTool::refusal`]): nothing committed, the ghost stays |
+//! | floating | another page shows ([`IpTool::go_on`]) | floating | its name, direction, star and external reference stay; the symbols are the new page's |
 //! | floating | `Escape` | — | `None` (the host returns to Select) |
 //!
 //! **The name** is the typed one, unchanged; else, while a point of the project waits for a partner of the tool's
@@ -559,11 +560,32 @@ impl IpTool {
     /// The tool holding EW's two forms: its shape is the source form, `target` the target form; a point
     /// is drawn with its direction's form and never turned.
     pub fn with_target(mut self, target: Option<Arc<SymbolShape>>) -> IpTool {
+        self.set_target(target);
+        self
+    }
+
+    fn set_target(&mut self, target: Option<Arc<SymbolShape>>) {
         self.target = target.map(|t| {
             let outline: Outline = t.outline.clone().into();
             (t, outline)
         });
-        self
+    }
+
+    /// Another page is on show: the tool floats that page's symbols (`shape` and the `target` form, with the `copies`
+    /// they need) by its autoconnect, at no point yet; what it places stays as chosen.
+    pub fn go_on(
+        &mut self,
+        (shape, target): (Arc<SymbolShape>, Option<Arc<SymbolShape>>),
+        copies: Vec<Value>,
+        autoconnect: bool,
+        cx: &ToolCx<'_>,
+    ) {
+        self.replace_shape(shape);
+        self.set_target(target);
+        self.copies = copies;
+        self.autoconnect = autoconnect;
+        self.at = None;
+        let _ = self.refresh(cx);
     }
 
     /// Whether the tool draws EW's two forms (no external reference set, which has a symbol of its own).

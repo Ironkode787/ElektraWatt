@@ -257,6 +257,10 @@ impl Whole {
     pub(in crate::shell) fn supply_place_from_tool(&mut self, at: (i64, i64)) -> Outcome {
         self.lens_mut::<schematic::State>().supply_place_from_tool(at)
     }
+    /// schematic's `ip_goes_on`.
+    pub(in crate::shell) fn ip_goes_on(&mut self) -> bool {
+        self.lens_mut::<schematic::State>().ip_goes_on()
+    }
     /// schematic's `sync_ip_project`.
     pub(in crate::shell) fn sync_ip_project(&mut self) {
         self.lens_mut::<schematic::State>().sync_ip_project()
