@@ -175,7 +175,7 @@ const COMMANDS: &[Command] = &[
         name: "api-guard",
         section: Section::Steps,
         args: "",
-        does: "compares the published file format (schemas/, fixtures/format/) with its release and names each \
+        does: "compares the published file format (schemas/, fixtures/format/) with its releases and names each \
                breaking change",
         run: api_guard::run,
     },

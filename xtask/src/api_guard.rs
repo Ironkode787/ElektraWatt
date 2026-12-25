@@ -3,13 +3,14 @@
 
 //! `api-guard`: the guard of the published file-format surface (ADR-0011 amendments 6 and 10).
 //!
-//! Each format folder `schemas/<f>/` is compared with its base, the oldest final release tag (`v<X.Y.Z>`, no `-rc`)
-//! whose tree holds `schemas/<f>/index.json`; without one the format is not released and the guard prints `format <f>:
-//! not released; nothing to compare`. The items are `index.json`, `<kind>` (a schema file or an index entry) and
-//! `<kind> <path>` (a property path through `properties` as `a.b` and through `items` as `a[]`, from the top level and
-//! from each `$defs` entry by its name). Description texts are not compared.
+//! Each format folder `schemas/<f>/` is compared with every final release tag (`v<X.Y.Z>`, no `-rc`) whose tree holds
+//! `schemas/<f>/index.json` and whose version is not above the working tree's `[workspace.package].version`; without one
+//! the format is not released and the guard prints `format <f>: not released; nothing to compare`. The items
+//! are `index.json`, `<kind>` (a schema file or an index entry) and `<kind> <path>` (a property path through
+//! `properties` as `a.b` and through `items` as `a[]`, from the top level and from each `$defs` entry by its name).
+//! Description texts are not compared.
 //!
-//! Against the base, **breaking**, each with its own line, and each fails but a declared removal: a schema file or a
+//! Against any of them, **breaking**, each with its own line, and each fails but a declared removal: a schema file or a
 //! kind removed; a property or a `$defs` definition removed; a property's type changed or newly required; an `enum`
 //! value, a `const` or a `oneOf`/`anyOf` branch removed; a
 //! constraint keyword of a node (`format`, `minimum`, `exclusiveMinimum`, `maximum`, `exclusiveMaximum`, `minLength`,
@@ -17,17 +18,17 @@
 //! `maxProperties`, `propertyNames`) added, removed or changed, also on a `oneOf`/`anyOf` branch (the item
 //! `<kind> <path>|<branch>`), and an `enum` or `const` given to a node that had none; a kind's `file`, `rank`, `v` or
 //! `schema` changed (a reserved kind that gains them is additive), or the index's `format`; any file of
-//! `fixtures/format/<f>/<project>/` changed, added or removed (the `<project>.expected/` folders may change). The walk
-//! also enters `prefixItems` (`a[0]`), a map's value schema (`additionalProperties` as a schema, `a{}`) and its key
-//! schema (`propertyNames`, `a{key}`), and sees through a `$defs` definition renamed with its content unchanged.
+//! `fixtures/format/<f>/<project>/` changed, added or removed since the oldest of them (the
+//! `<project>.expected/` folders may change). The walk also enters `prefixItems` (`a[0]`), a map's value schema
+//! (`additionalProperties` as a schema, `a{}`) and its key schema (`propertyNames`, `a{key}`), and sees through a
+//! `$defs` definition renamed with its content unchanged.
 //!
 //! Two changes pass only when `docs/release-notes/unreleased.md` gains their line. A **new value** or branch of a node
-//! the base holds: `- format-variant: <kind> <path> <value>` (the reviewer checks the type's `Unknown(Value)` arm,
+//! a release holds: `- format-variant: <kind> <path> <value>` (the reviewer checks the type's `Unknown(Value)` arm,
 //! ADR-0011 amendment 1). A **removed** property or definition, with all below it: `- format-removed: <kind> <path>:
 //! <what brings an older project over>` (amendment 10); the line passes no other breaking change of that path, and none
 //! of a path that stays, and the removal prints as `declared`. This line check
-//! compares with the **newest** final tag whose tree holds the format, among those whose version is not above the
-//! working tree's `[workspace.package].version`, since a release's cut empties the notes: what that release lacked
+//! compares with the **newest** of those tags, since a release's cut empties the notes: what that release lacked
 //! already, its own notes declared. The cut moves the lines to
 //! the notes of the release, `docs/release-notes/<X.Y.Z>.md`, so the guard reads that file of the working tree's
 //! version beside the unreleased notes, and a candidate passes before its final tag exists; a missing line is asked
@@ -90,7 +91,7 @@ pub(crate) struct Report {
 // ---------------------------------------------------------------------------------------------------------
 // Entry points
 
-/// `api-guard`. The base of each format is its own release tag.
+/// `api-guard`. Each format is compared with its own release tags.
 pub(crate) fn run(args: &[String], root: &Path) -> Result<bool> {
     if !args.is_empty() {
         bail!("usage: cargo xtask api-guard");
@@ -254,29 +255,28 @@ struct FormatReport {
     failure: Vec<String>,
 }
 
-/// The `format` surface: each format folder `schemas/<f>/` of the working tree or of a release, against its base, the
-/// oldest final release tag whose tree holds `schemas/<f>/index.json`, with `notes` the working tree's release notes and
-/// the file a missing line belongs in. Without a base the format is not released and nothing is compared. The line
-/// check of a new value compares with the newest such tag whose version is not above the working tree's.
+/// The `format` surface: each format folder `schemas/<f>/` of the working tree or of a release, against every final
+/// release tag whose tree holds `schemas/<f>/index.json` and whose version is not above the working tree's, with `notes`
+/// the working tree's release notes and the file a missing line belongs in. Without such a tag the format is not
+/// released and nothing is compared.
 fn format_guard(root: &Path, notes: (&str, &str)) -> Result<FormatReport> {
     let mut out = FormatReport::default();
-    let mut base: BTreeMap<String, String> = BTreeMap::new();
-    let mut line_base: BTreeMap<String, String> = BTreeMap::new();
+    let mut releases: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let tree = tree_version(root);
     for tag in final_tags(root)? {
+        if tree.is_some_and(|v| tag_version(&tag).is_some_and(|t| t > v)) {
+            continue;
+        }
         let listed = crate::repo::git(root, &["ls-tree", "-r", "--name-only", &tag, "--", SCHEMAS_DIR])?;
         for f in listed.lines().filter_map(|p| {
             p.strip_prefix(SCHEMAS_DIR)?
                 .strip_prefix('/')?
                 .strip_suffix("/index.json")
         }) {
-            base.entry(f.to_owned()).or_insert_with(|| tag.clone());
-            if tree.is_none_or(|v| tag_version(&tag).is_some_and(|t| t <= v)) {
-                line_base.insert(f.to_owned(), tag.clone());
-            }
+            releases.entry(f.to_owned()).or_default().push(tag.clone());
         }
     }
-    let mut formats: BTreeSet<String> = base.keys().cloned().collect();
+    let mut formats: BTreeSet<String> = releases.keys().cloned().collect();
     if let Ok(entries) = std::fs::read_dir(root.join(SCHEMAS_DIR)) {
         for entry in entries.flatten() {
             if entry.path().join("index.json").is_file() {
@@ -285,14 +285,11 @@ fn format_guard(root: &Path, notes: (&str, &str)) -> Result<FormatReport> {
         }
     }
     for f in formats {
-        match base.get(&f) {
+        match releases.get(&f) {
             None => out
                 .notes
                 .push(format!("format {f}: not released; nothing to compare")),
-            Some(tag) => {
-                let line_tag = line_base.get(&f).unwrap_or(tag);
-                compare_format(root, &f, (tag, line_tag), notes, &mut out)?;
-            }
+            Some(tags) => compare_format(root, &f, tags, notes, &mut out)?,
         }
     }
     Ok(out)
@@ -350,22 +347,24 @@ fn format_blobs(root: &Path, dir: &str, tag: &str) -> Result<(Files, String)> {
     Ok((blobs, notes))
 }
 
-/// The format `f` of the working tree against its release `tag`: the index, every schema, the frozen fixture; a new
-/// value against `line_tag` and its notes, a missing line named with the file it belongs in (`notes_file`).
-fn compare_format(
-    root: &Path,
-    f: &str,
-    (tag, line_tag): (&str, &str),
-    (notes_after, notes_file): (&str, &str),
-    out: &mut FormatReport,
-) -> Result<()> {
+/// What changed in a format between one release and the working tree.
+struct Since {
+    /// Each change: whether it breaks, its item and what changed.
+    changes: Vec<(bool, String, String)>,
+    /// The new values of nodes that release holds, each `<kind> <path>` and the value.
+    variants: Vec<(String, String)>,
+    /// The unreleased notes as that release holds them.
+    notes: String,
+}
+
+/// The index and every schema of the format `f` of the working tree against those of the release `tag`.
+fn changes_since(root: &Path, f: &str, tag: &str) -> Result<Since> {
     let dir = format!("{SCHEMAS_DIR}/{f}");
-    let (before, mut notes_before) = format_blobs(root, &dir, tag)?;
+    let (before, notes) = format_blobs(root, &dir, tag)?;
     let json = |text: &str, path: &str, side: &str| -> Result<Value> {
         serde_json::from_str(text).with_context(|| format!("parsing {path} of {side}"))
     };
-    let mut changes: Vec<(bool, String, String)> = Vec::new();
-    let mut variants: Vec<(String, String)> = Vec::new();
+    let (mut changes, mut variants) = (Vec::new(), Vec::new());
     for (path, text) in &before {
         let name = &path[dir.len() + 1..];
         let item = name.strip_suffix(".schema.json").unwrap_or(name);
@@ -380,30 +379,8 @@ fn compare_format(
         let (b, a) = (json(text, path, tag)?, json(&after, path, "the working tree")?);
         if name == "index.json" {
             index_changes(&b, &a, &mut changes);
-        } else if line_tag == tag {
-            node_changes(item, &b, &a, &mut changes, &mut variants);
         } else {
-            // With a newer line base, the values new since the oldest base are reported in `changes` only; S6 reads
-            // the line base's below.
-            node_changes(item, &b, &a, &mut changes, &mut Vec::new());
-        }
-    }
-    // The changes since the line base, from which the removals that need their line now are read.
-    let mut since_line = Vec::new();
-    if line_tag != tag {
-        let (line_before, line_notes) = format_blobs(root, &dir, line_tag)?;
-        notes_before = line_notes;
-        for (path, text) in line_before.iter().filter(|(p, _)| !p.ends_with("/index.json")) {
-            let name = &path[dir.len() + 1..];
-            let item = name.strip_suffix(".schema.json").unwrap_or(name);
-            let Ok(after) = std::fs::read_to_string(root.join(path)) else {
-                continue;
-            };
-            let (b, a) = (
-                json(text, path, line_tag)?,
-                json(&after, path, "the working tree")?,
-            );
-            node_changes(item, &b, &a, &mut since_line, &mut variants);
+            node_changes(item, &b, &a, &mut changes, &mut variants);
         }
     }
     let new: BTreeSet<String> = std::fs::read_dir(root.join(&dir))
@@ -417,15 +394,44 @@ fn compare_format(
         let item = name.strip_suffix(".schema.json").unwrap_or(&name).to_owned();
         changes.push((false, item, "added".to_owned()));
     }
-    let gained: BTreeSet<&str> = notes_before.lines().collect();
+    Ok(Since {
+        changes,
+        variants,
+        notes,
+    })
+}
+
+/// The format `f` of the working tree against its release `tags`, oldest first: the index and every schema against
+/// each, a change named once, with the oldest release it is a change from; a new value and a removal's line against the
+/// newest and its notes, a missing line named with the file it belongs in (`notes_file`); the frozen fixture against
+/// the oldest.
+fn compare_format(
+    root: &Path,
+    f: &str,
+    tags: &[String],
+    (notes_after, notes_file): (&str, &str),
+    out: &mut FormatReport,
+) -> Result<()> {
+    let mut changes: Vec<(&str, (bool, String, String))> = Vec::new();
+    let mut named = BTreeSet::new();
+    let mut newest = None;
+    for tag in tags {
+        let since = changes_since(root, f, tag)?;
+        for change in &since.changes {
+            if named.insert(change.clone()) {
+                changes.push((tag, change.clone()));
+            }
+        }
+        newest = Some((tag, since));
+    }
+    let (Some(oldest), Some((line_tag, since_line))) = (tags.first(), newest) else {
+        return Ok(());
+    };
+    let gained: BTreeSet<&str> = since_line.notes.lines().collect();
     let added: Vec<&str> = notes_after.lines().filter(|l| !gained.contains(l)).collect();
-    let removals = removed_nodes(&changes);
+    // The removals that need their line now; an earlier one had it in the notes of the release that made it.
     let undeclared: BTreeSet<String> = {
-        let now = if line_tag == tag {
-            removals.clone()
-        } else {
-            removed_nodes(&since_line)
-        };
+        let now = removed_nodes(&since_line.changes);
         // A line speaks for the removed node it names and for what is below it.
         let declared: Vec<&str> = (added.iter())
             .filter_map(|l| l.strip_prefix("- format-removed: ")?.split_once(": "))
@@ -439,8 +445,8 @@ fn compare_format(
         };
         now.iter().filter(|item| !covered(item)).cloned().collect()
     };
-    for (breaking, item, what) in changes {
-        let removal = what == REMOVED && removals.contains(&item);
+    for (tag, (breaking, item, what)) in changes {
+        let removal = what == REMOVED && item.contains(' ');
         let class = match (breaking, removal && !undeclared.contains(&item)) {
             (false, _) => ADDITIVE,
             (true, true) => DECLARED,
@@ -466,7 +472,7 @@ fn compare_format(
             what,
         );
     }
-    for (item, value) in variants {
+    for (item, value) in since_line.variants {
         let line = format!("- format-variant: {item} {value}");
         let covered = added.iter().any(|l| {
             l.trim_end()
@@ -483,7 +489,7 @@ fn compare_format(
     let fixtures = format!("{FIXTURES_DIR}/{f}");
     let diff = crate::repo::git(
         root,
-        &["diff", "--name-only", "--no-renames", tag, "--", &fixtures],
+        &["diff", "--name-only", "--no-renames", oldest, "--", &fixtures],
     )?;
     let new = crate::repo::git(
         root,
@@ -503,7 +509,7 @@ fn compare_format(
                 "changed",
             );
             out.failure.push(format!(
-                "format {f}: {path} changed since {tag}; a released format's fixture never changes"
+                "format {f}: {path} changed since {oldest}; a released format's fixture never changes"
             ));
         }
     }
@@ -994,8 +1000,8 @@ mod tests {
 
     /// Against the release tag `v0.1.0` each breaking change of the list fails with S5, a new value
     /// without its `- format-variant:` line with S6 (with it, it passes), a changed fixture with S7; a new optional
-    /// property, a reserved kind's new schema and a changed expected folder pass. The base is the oldest final tag, the
-    /// line check's the newest.
+    /// property, a reserved kind's new schema and a changed expected folder pass. A change is named with
+    /// the oldest final tag it is a change from; the line check reads the newest.
     #[test]
     fn a_released_format_changes_only_additively() {
         let s = Scratch::new("format-released");
@@ -1238,6 +1244,115 @@ mod tests {
         let (s, _) = with_line("format-stays-fixture", |_| {}, &line);
         s.write(file, "{}\n");
         assert_eq!(format_report(&s).failure.len(), 1);
+    }
+
+    /// What a release after the first wrote is guarded as the first's is: a member, a definition and a kind that
+    /// `v0.2.0` added and the tree takes away or changes each fail, naming the release, with `v0.3.0` tagged between.
+    /// The removal passes with its line; what only a release above the tree's version holds is not asked for.
+    #[test]
+    fn what_a_later_release_added_is_guarded_too() {
+        type Edit = fn(&Scratch, &mut Value);
+        let gone = "- format-removed: device extra: read and left out";
+        let rows: [(&str, &str, &str, Edit, &[&str]); 8] = [
+            ("kept", "0.4.0", "", |_, _| {}, &[]),
+            (
+                "member-removed",
+                "0.4.0",
+                "",
+                |_, d| {
+                    d["properties"].as_object_mut().unwrap().remove("extra");
+                },
+                &["device extra: removed since v0.2.0"],
+            ),
+            (
+                "member-removed-declared",
+                "0.4.0",
+                gone,
+                |_, d| {
+                    d["properties"].as_object_mut().unwrap().remove("extra");
+                },
+                &[],
+            ),
+            (
+                "member-retyped",
+                "0.4.0",
+                "",
+                |_, d| {
+                    d["properties"]["extra"]["type"] = json!("integer");
+                },
+                &["device extra: type changed from string to integer since v0.2.0"],
+            ),
+            (
+                "member-required",
+                "0.4.0",
+                "",
+                |_, d| {
+                    d["required"] = json!(["tag", "extra"]);
+                },
+                &[
+                    "device extra: added as required since v0.1.0",
+                    "device extra: newly required since v0.2.0",
+                ],
+            ),
+            (
+                "value-removed",
+                "0.4.0",
+                "",
+                |_, d| {
+                    d["$defs"]["Grade"]["enum"] = json!(["fine"]);
+                },
+                &["device Grade: value coarse removed since v0.2.0"],
+            ),
+            (
+                "kind-removed",
+                "0.4.0",
+                "",
+                |s, _| {
+                    s.remove_file("schemas/0.1/cable.schema.json");
+                },
+                &["cable: removed since v0.2.0"],
+            ),
+            (
+                "older-tree",
+                "0.1.1",
+                "",
+                |s, d| {
+                    s.remove_file("schemas/0.1/cable.schema.json");
+                    *d = device_schema(|_| {});
+                },
+                &[],
+            ),
+        ];
+        for (name, version, line, edit, fails) in rows {
+            let s = Scratch::new(&format!("format-later-{name}"));
+            format_state(&s);
+            s.commit("base");
+            s.git(&["tag", "v0.1.0"]);
+            let mut schema = device_schema(|d| {
+                d["properties"]["extra"] = json!({"type": "string"});
+                d["$defs"]["Grade"] = json!({"type": "string", "enum": ["fine", "coarse"]});
+            });
+            s.write_json("schemas/0.1/device.schema.json", &schema);
+            s.write_json("schemas/0.1/cable.schema.json", &json!({"type": "object"}));
+            s.commit("0.2.0");
+            s.git(&["tag", "v0.2.0"]);
+            s.write("README.md", "later\n");
+            s.commit("0.3.0");
+            s.git(&["tag", "v0.3.0"]);
+            s.write(
+                "Cargo.toml",
+                &format!("[workspace.package]\nversion = \"{version}\"\n"),
+            );
+            edit(&s, &mut schema);
+            s.write_json("schemas/0.1/device.schema.json", &schema);
+            s.write(RELEASE_NOTES, &format!("{NOTES_WITHOUT}\n{line}\n"));
+            let failure = format_report(&s).failure;
+            assert_eq!(failure.len(), fails.len(), "{name}: {failure:?}");
+            for (found, item) in failure.iter().zip(fails) {
+                let start = format!("format 0.1: {item}; ");
+                assert!(found.starts_with(&start), "{name}: {found}");
+            }
+        }
     }
 
     /// The line check reads the newest final tag not above the tree's version. A value added
