@@ -460,7 +460,11 @@ impl PartSheet {
         let input = |p: &PinRow| {
             (formed.iter()).any(|c| c.designation.as_str() == p.name && c.potential_role.is_none())
         };
-        for p in self.pins.iter_mut().filter(|p| input(p) && (card || p.role == "signal")) {
+        for p in self
+            .pins
+            .iter_mut()
+            .filter(|p| input(p) && (card || p.role == "signal"))
+        {
             p.role.clear();
             p.gives.clear();
         }
