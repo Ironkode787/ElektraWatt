@@ -52,9 +52,9 @@
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"pin":"-X1011:3/a"}}
 {"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"pin":"-101M1:A1"}}
+{"action":"cursor.set","params":{"pin":"-101Q1:A1"}}
 {"action":"canvas.activate","params":{}}
-{"action":"cursor.set","params":{"pin":"-101M1:A2"}}
+{"action":"cursor.set","params":{"pin":"-101Q1:A2"}}
 {"action":"canvas.activate","params":{}}
 {"action":"cursor.set","params":{"pin":"-X1011:4/b"}}
 {"action":"canvas.activate","params":{}}
