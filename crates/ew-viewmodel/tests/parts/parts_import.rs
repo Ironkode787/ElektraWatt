@@ -523,6 +523,8 @@ fn a_column_of_the_part_a_row_is_like_goes_to_like() {
         let sizes = map.choices_found(header, "cable cross");
         assert!(sizes.iter().any(|(m, _)| m == "cable.csa"), "{sizes:?}");
         assert!(sizes.iter().all(|(m, _)| m != "like" && m != "gtin"), "{sizes:?}");
+        // Enter takes the first: the field he names, not Like, whose words hold a part's number.
+        assert_eq!(map.choices_found(header, "part number")[0].0, "part_number");
         done(&mut shell, "parts.discard", json!({}));
     }
     shell.shutdown();

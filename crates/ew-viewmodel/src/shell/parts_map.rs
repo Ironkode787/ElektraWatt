@@ -94,15 +94,23 @@ impl PartsMap {
         out
     }
 
-    /// The member choices of the column `header` whose words `typed` finds ([`ew_api::found`]), each with its words.
+    /// The member choices of the column `header` whose words `typed` finds ([`ew_api::found`]), each with its words: a
+    /// field whose own word begins with what is typed first ("part number" is the field, before Like, whose words name a
+    /// part's number too).
     pub fn choices_found(&self, header: &str, typed: &str) -> Vec<(String, String)> {
-        (self.member_choices(header).into_iter())
+        let mut found: Vec<(String, String)> = (self.member_choices(header).into_iter())
             .map(|m| {
                 let words = self.member_words(&m, header);
                 (m, words)
             })
             .filter(|(_, words)| ew_api::found(typed, [words.as_str()]).is_some())
-            .collect()
+            .collect();
+        let start = typed.trim().to_lowercase();
+        if !start.is_empty() {
+            let begins = |m: &str| (Self::plain_words(m).iter()).any(|w| w.to_lowercase().starts_with(&start));
+            found.sort_by_key(|(m, _)| !begins(m));
+        }
+        found
     }
 
     /// The member choices of the column `header` for this mapping: a parts table's ([`PartsMap::choices`]), or the
