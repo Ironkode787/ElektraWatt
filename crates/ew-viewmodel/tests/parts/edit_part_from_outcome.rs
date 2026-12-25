@@ -10,7 +10,7 @@ use crate::common::{Tmp, done, form};
 use ew_viewmodel::ew_api::library::LibraryTiers;
 use ew_viewmodel::navigators::{NavKind, NavRole};
 use ew_viewmodel::shell::parts_place_state::Origin;
-use ew_viewmodel::shell::{Mode, ShellModel};
+use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use serde_json::json;
 
 /// The open part's number and the field it was opened at.
@@ -133,7 +133,7 @@ fn a_refusal_for_his_cabinet_without_a_depth_opens_parts_at_depth() {
     );
     assert_ne!(
         out,
-        ew_viewmodel::shell::Outcome::Done,
+        Outcome::Done,
         "a bottom without a depth"
     );
     let toast = s.toast().cloned().expect("the refusal's toast");
@@ -301,7 +301,9 @@ fn a_thicker_cable_says_which_cores_change() {
 }
 
 /// Save gives a part only to devices that can take it: a part made in passing for a part made in the part dialog (an
-/// end plate) is saved for that part, and one whose Kind is then set to a rail is saved alone, back in the dialog.
+/// end plate) is saved for that part, and one whose Kind is then set to a rail is saved alone, back in the dialog. So is
+/// an end plate made from another for the terminals themselves, and one's own breaker drawn as a coil for the breakers:
+/// asked to give it to them all the same, Save refuses in the words the part dialog greys the part with.
 #[test]
 fn save_gives_a_part_only_to_devices_that_can_take_it() {
     let tmp = Tmp::new("save-for-devices");
@@ -324,7 +326,7 @@ fn save_gives_a_part_only_to_devices_that_can_take_it() {
             done(s, "parts.field", json!({"field": field, "value": value}));
         }
     };
-    done(&mut s, "parts.new", json!({"start": "device"}));
+    done(&mut s, "parts.new", json!({"start": "terminal"}));
     fill(&mut s, &[("manufacturer", "Example"), ("part_number", "OWN-DEV")]);
     assert_eq!(label(&s), format!("Save and use for {users}"));
     done(&mut s, "parts.row", json!({"table": "accessories"}));
@@ -350,8 +352,37 @@ fn save_gives_a_part_only_to_devices_that_can_take_it() {
         ),
         "back in the part dialog, nothing refused"
     );
-    done(&mut s, "ui.dismiss", json!({}));
     assert_eq!(users_of(&mut s, "OWN-DEV"), Vec::<String>::new());
+    let refused = |s: &mut ShellModel| match s.dispatch("parts.save", &json!({"use": true})) {
+        Outcome::Refused { reason } => reason.english(),
+        other => panic!("not refused: {other:?}"),
+    };
+    done(&mut s, "parts.new", json!({"start": "device"}));
+    done(&mut s, "parts.open", json!({"part": "EW-GEN-EP-1"}));
+    done(&mut s, "parts.new", json!({"like": true}));
+    fill(&mut s, &[("manufacturer", "Example"), ("part_number", "OWN-EP")]);
+    assert_eq!(label(&s), "Save", "no terminal takes an end plate");
+    let why = refused(&mut s);
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "part.search", json!({"text": "OWN-EP", "fits": false}));
+    let Some(ew_viewmodel::shell::Dialog::Parts(
+        ew_viewmodel::shell::parts::dialogs::PartsDialog::PartChoose(c),
+    )) = s.dialog()
+    else {
+        panic!("back in the part dialog")
+    };
+    let greyed = c.misfit(0).expect("greyed there");
+    assert!(why.starts_with("Does not fit 2 of 2") && why == greyed, "{why} / {greyed}");
+    done(&mut s, "ui.dismiss", json!({}));
+    assert_eq!(users_of(&mut s, "OWN-EP"), Vec::<String>::new());
+    done(&mut s, "parts.open", json!({"part": "EW-GEN-MCB-1"}));
+    done(&mut s, "parts.own", json!({}));
+    fill(&mut s, &[("manufacturer", "Example"), ("part_number", "OWN-MCB")]);
+    assert!(label(&s).starts_with("Save and use for "), "{}", label(&s));
+    fill(&mut s, &[("pieces[0].what", "ew.fn.coil")]);
+    assert_eq!(label(&s), "Save");
+    let why = refused(&mut s);
+    assert!(why.contains("A part of another kind: "), "{why}");
     s.shutdown();
 }
 
@@ -515,7 +546,7 @@ fn his_own_of_a_shielded_cable_takes_the_wire_on_the_shield() {
     done(&mut s, "part.choose", json!({"use": 0}));
     // Four cores and a green-yellow one, as many as its wires need, but no shield.
     let refused = s.dispatch("part.pick", &json!({"part": "EW-GEN-CBL-9"}));
-    let ew_viewmodel::shell::Outcome::Failed { message } = &refused else {
+    let Outcome::Failed { message } = &refused else {
         panic!("{refused:?}");
     };
     assert!(

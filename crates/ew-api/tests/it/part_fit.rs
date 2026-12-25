@@ -136,6 +136,18 @@ fn an_offer_for_several_devices_is_judged_on_each() {
         .find(|o| o.part_number == "EW-GEN-MCB-1")
         .expect("the breaker");
     assert!(offer.misfit.is_none() && !offer.clamps_unsized);
+    // A terminal chosen with it is judged by its own function, not by the breaker's.
+    let terminal = s.resolve_reference("tag:-X1021:1").expect("-X1021:1");
+    let mixed = PartOfferQuery {
+        devices: vec![one, terminal],
+        ..query("EW-GEN-MCB-1", false)
+    };
+    let offers = s.part_offers(&mixed);
+    let m = (offers.iter().find(|o| o.part_number == "EW-GEN-MCB-1"))
+        .and_then(|o| o.misfit.as_ref())
+        .expect("a breaker is no terminal");
+    assert_eq!((m.device, m.count, m.of), (terminal, 1, 2));
+    assert!(matches!(m.misfit, Misfit::Function { .. }), "{m:?}");
     let kept = s.part_offers(&query("EW-GEN-MCB-1", true));
     assert!(
         kept.iter().any(|o| o.part_number == "EW-GEN-MCB-1"),

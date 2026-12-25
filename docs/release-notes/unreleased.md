@@ -113,7 +113,7 @@ change here.
 - behaviour-change: Every search of parts (Parts, Choose part, Insert device, a station's parts) finds a part by one rule: each word typed at the start of a word, then inside one ("button" finds Pushbutton), a number also in the part's data ("motor 400").
 - behaviour-change: Open in Parts on a part in Insert device opens the part's sheet; it opened the drawing of its symbol. A starter symbol that is only viewed lists nothing to do and is not "Not saved yet".
 - behaviour-change: Another cable in the part dialog says under Wires which cores take another size ("2.5 mm² becomes 6 mm² on cores BN and BU of -101W1"); it said "No wire changes".
-- behaviour-change: Save and use for stands on a part's sheet only where the devices can take the part: an end plate made for a terminal, or a rail, offers Save alone.
+- behaviour-change: Save and use for stands on a part's sheet only where the devices can take the part: an end plate, a rail or a part without the pins they have wired offers Save alone. The part dialog and this button ask the same: does it fit.
 - The drawing of a part on its sheet keeps room at its sides, so that the last of five or six pieces does not look cut off.
 - behaviour-change: Add the generic stock says which wire sizes it adds, and stands over the list of an empty Workshop stock; the hint of EW-MFG-023 no longer promises "the usual sizes".
 - behaviour-change: The list of what a column of an import goes to is narrowed by typing, has Like at its top, and a column headed "Works like" goes to Like by itself.

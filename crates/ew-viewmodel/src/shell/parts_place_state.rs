@@ -85,9 +85,9 @@ pub struct OpenSheet {
     /// Whether Save and use for is then the main button: he came to Parts for the part it was made from. Else he looked
     /// that part up as a template, Save is the main button and Save and use for stands beside it.
     pub use_first: bool,
-    /// Whether the devices it is made for (the chooser's, or those of the part in `instead`) can take it as its texts
-    /// give it now (`Session::target_takes`): only then does Save give it to them.
-    pub taken: bool,
+    /// Why the devices it is made for (the chooser's, or those of the part in `instead`) cannot take it as its texts
+    /// give it now (`Session::target_refusal`): only without a reason does Save give it to them.
+    pub not_taken: Option<ew_api::Text>,
     /// The makers the Maker field offers.
     pub manufacturers: Vec<String>,
     /// The symbols each piece can be drawn with, by its address and its name, the starter's first
@@ -131,7 +131,7 @@ pub struct OpenSheet {
 impl OpenSheet {
     /// The label of Save and use for: of a new part made from one the project uses, where what uses it can take it.
     pub fn use_label(&self) -> Option<String> {
-        let (_, users) = self.instead.as_ref().filter(|_| self.taken)?;
+        let (_, users) = self.instead.as_ref().filter(|_| self.not_taken.is_none())?;
         Some(strings::format(key!("parts-save-use"), &[users]))
     }
 
@@ -868,7 +868,7 @@ impl PartsPlace {
         if (self.many.as_deref()).is_some_and(|m| m.sheets.iter().any(|(_, l)| *l == Lives::OnlyHere)) {
             return strings::text(key!("parts-save-keep")).to_owned();
         }
-        if !self.under.is_empty() || self.sheet.as_ref().is_some_and(|o| !o.taken) {
+        if !self.under.is_empty() || self.sheet.as_ref().is_some_and(|o| o.not_taken.is_some()) {
             return strings::text(key!("parts-save")).to_owned();
         }
         if let Some(label) = (self.sheet.as_ref().filter(|o| o.use_first)).and_then(OpenSheet::use_label) {

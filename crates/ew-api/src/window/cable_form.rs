@@ -581,14 +581,13 @@ impl Session {
         fit.into_iter().map(|(_, c)| c).collect()
     }
 
-    /// Why the part `pick` does not fit the cable `cable` (the cable's part dialog shows it greyed with this):
+    /// Why `part` does not fit the cable `cable` (the cable's part dialog shows it greyed with this):
     /// fewer cores than the cable has wires on cores (`part-misfit-cores`: the part's cores, the wires), a shield being
     /// no core on either side; fewer shields than it has wires on shields (`part-misfit-shield`); or no green-yellow
     /// core where a wire's potential says PE (`part-misfit-pe`); `None` when it fits, for a part that is no cable part
     /// with cores, and for a record that is no cable. The counts are those `part.assign` refuses by
     /// ([`ew_derive::cable_room`]).
-    pub fn cable_part_misfit(&self, cable: Uuid, pick: &crate::PartPick) -> Option<CableRefused> {
-        let part = self.offer_part(pick)?;
+    pub(crate) fn cable_part_misfit(&self, cable: Uuid, part: &ew_schema::Part) -> Option<crate::Text> {
         let cores: Vec<_> = part.sections.cable_cores.iter().filter(|c| !c.shield).collect();
         if cores.is_empty() {
             return None;
@@ -609,25 +608,20 @@ impl Session {
         let used: Vec<(&str, bool)> = used.iter().map(|(c, shield)| (c.as_str(), *shield)).collect();
         let room = ew_derive::cable_room(&part.sections.cable_cores, &used);
         if room.cores.0 > room.cores.1 {
-            return Some(CableRefused {
-                key: key!("part-misfit-cores"),
-                args: vec![room.cores.1.to_string(), room.cores.0.to_string()],
-            });
+            return Some(text!(
+                "part-misfit-cores",
+                room.cores.1.to_string(),
+                room.cores.0.to_string()
+            ));
         }
         if room.shields.0 > room.shields.1 {
-            return Some(CableRefused {
-                key: key!("part-misfit-shield"),
-                args: Vec::new(),
-            });
+            return Some(text!("part-misfit-shield"));
         }
         let wires: Vec<Uuid> = self.cable_wires(cable).into_iter().map(|(w, _)| w).collect();
         let green_yellow = cores
             .iter()
             .any(|c| serde_json::to_value(&c.colour).ok() == Some(json!(["GN", "YE"])));
-        (!green_yellow && self.wires_say_pe(&wires)).then(|| CableRefused {
-            key: key!("part-misfit-pe"),
-            args: Vec::new(),
-        })
+        (!green_yellow && self.wires_say_pe(&wires)).then(|| text!("part-misfit-pe"))
     }
 
     /// Whether the potential of one of the wires `wires` says PE.

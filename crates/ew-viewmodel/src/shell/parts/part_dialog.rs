@@ -1185,10 +1185,11 @@ impl Area<State> {
 
     /// Opens the part dialog for `t` with its offers.
     fn open_part_chooser(&mut self, t: Target) -> Outcome {
-        let devices = match &t.target {
-            PartTarget::Devices { devices, .. } => devices.clone(),
-            _ => Vec::new(),
-        };
+        // The part has to fit the devices whose own part it becomes; one that stands beside them has no function to fit.
+        let devices = (self.project.as_ref())
+            .map(|p| p.session.own_devices(&t.target))
+            .unwrap_or_default();
+        let function = t.function.filter(|_| !devices.is_empty());
         let in_use = match &t.target {
             PartTarget::Devices { mode, .. } => mode.replaced().filter(|from| {
                 (self.project.as_ref()).is_some_and(|p| p.session.placeholder_users(*from).is_none())
@@ -1204,7 +1205,7 @@ impl Area<State> {
             target_text: t.text,
             tag: t.tag,
             query: PartOfferQuery {
-                function: t.function,
+                function,
                 devices,
                 kinds: t.kinds,
                 accessory: t.accessory,

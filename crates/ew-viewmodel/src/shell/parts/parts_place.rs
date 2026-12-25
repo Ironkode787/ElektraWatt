@@ -125,25 +125,19 @@ pub fn table_add_word(path: &str) -> Option<&'static str> {
     Some(strings::text(key))
 }
 
-/// Whether the devices the open sheet is made for can take its part as it is now ([`OpenSheet::taken`]).
-fn taken(session: &ew_api::Session, origin: &Origin, open: &OpenSheet) -> bool {
+/// Why the devices the open sheet is made for cannot take its part as it is now ([`OpenSheet::not_taken`]).
+fn not_taken(session: &ew_api::Session, origin: &Origin, open: &OpenSheet) -> Option<ew_api::Text> {
     match (&open.instead, origin) {
         (Some((from, _)), _) => {
             let devices = session.part_uses(*from).devices;
-            devices.is_empty()
-                || session.target_takes(
-                    &PartTarget::Devices {
-                        devices: devices.into_iter().map(|(d, _)| d).collect(),
-                        mode: ew_api::AssignMode::Replace {
-                            from: *from,
-                            added: None,
-                        },
-                    },
-                    &open.sheet,
-                )
+            let target = PartTarget::Devices {
+                devices: devices.into_iter().map(|(d, _)| d).collect(),
+                mode: ew_api::AssignMode::ReplaceEverywhere { from: *from },
+            };
+            session.target_refusal(&target, &open.sheet)
         }
-        (None, Origin::Chooser(c)) => session.target_takes(&c.target, &open.sheet),
-        _ => true,
+        (None, Origin::Chooser(c)) => session.target_refusal(&c.target, &open.sheet),
+        _ => None,
     }
 }
 
@@ -590,7 +584,7 @@ impl Area<State> {
                 used_by,
                 instead: None,
                 use_first: false,
-                taken: true,
+                not_taken: None,
                 manufacturers,
                 piece_symbols,
                 error: None,
@@ -606,6 +600,16 @@ impl Area<State> {
                 named,
                 proposed_category,
             });
+        }
+        self.ask_devices();
+    }
+
+    /// Whether the devices the open sheet is made for can take its part, asked again.
+    fn ask_devices(&mut self) {
+        if let (Some(session), Some(place)) = self.parts_session_mut()
+            && let Some(open) = place.sheet.as_mut()
+        {
+            open.not_taken = not_taken(session, &place.origin, open);
         }
     }
 
@@ -1172,7 +1176,7 @@ impl Area<State> {
                 open.missing = missing_words(&session.names_missing(open.sheet.read()));
                 open.proposed_category = session.proposed_category(&open.sheet);
             }
-            open.taken = taken(session, &place.origin, open);
+            open.not_taken = not_taken(session, &place.origin, open);
             open.piece_symbols = piece_symbols_of(session, &open.sheet);
         }
     }
@@ -1472,6 +1476,7 @@ impl Area<State> {
             open.instead = instead;
             open.use_first = use_first;
         }
+        self.ask_devices();
         Outcome::Done
     }
 
@@ -1836,7 +1841,8 @@ impl Area<State> {
     /// (doc 07 §5.4). A new part goes into My parts and the project at once (with `use`, one made from a part that devices
     /// use is then given to them, as Replace gives it, and the place gives way; from the part dialog it is given to the
     /// devices it was chosen for; from a form, the form is back with it chosen; with `another`, a new cable type's next
-    /// size opens); a part of My parts writes its next version there and brings the project's copy to it; a part only in
+    /// size opens; `use` where those devices cannot take it is refused in the words the part dialog greys it with, and
+    /// nothing is saved); a part of My parts writes its next version there and brings the project's copy to it; a part only in
     /// this project is corrected in place. Where that changes what is drawn or connected, Save asks first: a dialog in
     /// the window, a refusal in words to a script, which `confirm` answers. A field that does not parse refuses at its
     /// field; a part that is not his is refused in words.
@@ -1858,6 +1864,11 @@ impl Area<State> {
         let Some(open) = self.parts_place.as_deref().and_then(|p| p.sheet.as_ref()) else {
             return Outcome::refused(key!("reason-no-part-open"));
         };
+        if flag(p, "use")
+            && let Some(why) = &open.not_taken
+        {
+            return Outcome::Refused { reason: why.clone() };
+        }
         let out = match open.lives {
             Lives::New => self.parts_save_new(flag(p, "another"), flag(p, "use")),
             Lives::Mine => self.parts_save_mine(confirm),
@@ -2141,7 +2152,7 @@ impl Area<State> {
             })
         };
         let use_for = (open.instead.as_ref())
-            .filter(|(from, _)| open.taken && !for_devices && !another && replaces(from))
+            .filter(|(from, _)| open.not_taken.is_none() && !for_devices && !another && replaces(from))
             .and_then(|(from, devices)| {
                 let offer = self.session_offer(
                     "use_for",
@@ -2183,8 +2194,8 @@ impl Area<State> {
             Origin::Chooser(mut chooser) => {
                 // Save and use for: the part goes to the devices it was chosen for, and the place gives way.
                 self.parts_place = None;
-                if !open.taken {
-                    // Of a kind they cannot take: saved, and back in the part dialog as it was.
+                if open.not_taken.is_some() {
+                    // One they cannot take: saved, and back in the part dialog as it was.
                     let _ = self.open_dialog(Dialog::Parts(PartsDialog::PartChoose(chooser)));
                     self.part_refresh();
                     return Outcome::Done;
@@ -2229,7 +2240,7 @@ impl Area<State> {
                 Outcome::Done
             }
             Origin::Project | Origin::Finding { .. }
-                if for_devices && open.taken && open.instead.is_some() =>
+                if for_devices && open.not_taken.is_none() && open.instead.is_some() =>
             {
                 // Save and use for: what uses the part it was made from gets it.
                 self.parts_place = None;

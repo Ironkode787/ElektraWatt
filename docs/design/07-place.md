@@ -88,8 +88,10 @@ and show there whatever they change in the window; so does Replace in this proje
 to Messages. Back on the bar returns to where he was, with the page, the selection and an open dialog as he left
 them. Coming from a chooser, Save reads **Save and use for -102Q1**: the part is saved, given to the device, and he
 is back on the page with the device selected; from the part dialog without saving, Back returns to the dialog with
-the opened part under the cursor. A part those devices cannot take (a rail for a relay), and a part made in passing
-for the open part (an end plate for a terminal), reads **Save** alone. Coming from a page for a new symbol, the next step reads **Save and place on
+the opened part under the cursor. A part those devices cannot take, by the one fit that greys it in the
+part dialog ([07](07-algorithms.md) §4.3: an end plate or a rail for a terminal, a part without the pins they have
+wired), and a part made in passing for the open part (an end plate for a terminal), reads **Save** alone; a script that
+asks to give it to them is refused in that fit's words. Coming from a page for a new symbol, the next step reads **Save and place on
 102** and Back is Back without it (§5.6). Back with unsaved changes asks: Save, Discard or stay, of the set an import
 brought too; so does whatever takes the place of the open part (another row, New part…, Import…) or of the set, and
 every way out of the project, of the drawing as well ([16](16-interaction.md) §4.9).

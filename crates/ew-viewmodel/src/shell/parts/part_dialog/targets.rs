@@ -13,7 +13,6 @@ use crate::shell::what_picker::purposes;
 use crate::shell::whole::Area;
 use crate::shell::{Dialog, Outcome, failed};
 use crate::strings;
-use crate::strings::Key;
 use ew_api::output::{NavKind, NavRole, Uuid, accessory_part_kinds};
 use ew_api::{AssignMode, PartOffer, PartTarget};
 use serde_json::Value;
@@ -340,32 +339,17 @@ impl Area<State> {
                 o.data = strings::measured(&o.data);
                 o.width = strings::measured(&o.width);
             }
-            // A cable's parts that do not fit it come after those that do, each with the reason (greyed, not
-            // hidden).
-            let cable = match &c.target {
-                PartTarget::Devices { devices, .. } if devices.len() == 1 => devices
-                    .first()
-                    .copied()
-                    .filter(|d| project.session.cables().iter().any(|(c, _, _)| c == d)),
-                _ => None,
-            };
             // What does not fit the devices says why, and for how many (doc 07 §4.3, `PartOffer::misfit`); a cable's
             // part that does not fit it, and a part a device would hold as its own twice, cannot stand there.
             let mut rows: Vec<(bool, Option<ew_api::Text>, PartOffer)> = std::mem::take(&mut c.offers)
                 .into_iter()
                 .map(|mut o| {
-                    let cable_why = cable
-                        .and_then(|cable| project.session.cable_part_misfit(cable, &o.pick))
-                        .map(|r| {
-                            let args = r.args.iter().map(|a| a.clone().into()).collect();
-                            strings::keyed(Key::run_time(r.key), args)
-                        })
-                        // A cabinet, its plate and a cable take a part of their own kind only.
-                        .or_else(|| project.session.own_kind_text(&c.target, &o.pick))
+                    // A cable takes a part its wires fit; a cabinet, its plate and a cable one of their own kind only.
+                    let refused = (project.session.own_kind_text(&c.target, &o.pick))
                         // A part the device has as its own already cannot be its own a second time.
                         .or_else(|| project.session.own_twice_text(&c.target, &o.pick));
-                    o.stands &= cable_why.is_none();
-                    let why = cable_why
+                    o.stands &= refused.is_none();
+                    let why = refused
                         .or_else(|| project.session.plug_misfit_text(&c.target, &o.pick))
                         .or_else(|| Some(project.session.offer_misfit_text(o.misfit.as_ref()?)));
                     (c.is_in_use(&o), why, o)
