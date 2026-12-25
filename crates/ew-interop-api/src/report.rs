@@ -37,7 +37,7 @@ impl Code {
     pub const FONT_SUBSTITUTED: Code = Code(6);
     /// Value mapped through an alias table.
     pub const ALIAS_MAPPED: Code = Code(7);
-    /// Value kept as foreign or opaque text.
+    /// A value ElektraWatt does not have, kept as text.
     pub const FOREIGN_VALUE: Code = Code(8);
     /// Element without function semantics; generic black box.
     pub const BLACK_BOX: Code = Code(119);

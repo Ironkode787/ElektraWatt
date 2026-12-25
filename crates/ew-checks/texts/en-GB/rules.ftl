@@ -1680,8 +1680,8 @@ rule-ew-imp-007 =
     .hint = Check the mapped value; revert it or choose another where the alias is wrong.
 
 rule-ew-imp-008 =
-    .title = Value kept as foreign or opaque text
-    .hint = Map the value to one the project knows, with the quick fix where it offers one.
+    .title = Value ElektraWatt does not have
+    .hint = Do what the message says, or choose a value the project knows. Some messages have a quick fix.
 
 rule-ew-imp-009 =
     .title = Print-equivalence deviation

@@ -92,12 +92,12 @@ fn a_report_with_findings_opens_on_them() {
         (
             "en",
             "Imported wires.csv as a new project: 4 devices, ",
-            "“-X1:PEN” comes in as an ordinary terminal, as there is no PEN terminal: give its potential the type PEN",
+            "“-X1:PEN” comes in as an ordinary terminal. Give its potential the type PEN.",
         ),
         (
             "nl",
             "wires.csv geïmporteerd als nieuw project: 4 apparaten, ",
-            "“-X1:PEN” komt binnen als gewone klem, want er is geen PEN-klem: geef de potentiaal ervan het type PEN",
+            "“-X1:PEN” komt binnen als gewone klem. Geef de potentiaal ervan het type PEN.",
         ),
     ] {
         assert!(strings::set_locale(locale));

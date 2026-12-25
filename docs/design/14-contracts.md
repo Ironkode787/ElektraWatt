@@ -432,7 +432,7 @@ no live counterpart until the assembly exists; EW-CORE-046 (FR-CHK-022) takes ov
 | EW-IMP-005 | Object inferred (strip, cable, section, junction), review | warning | — | confirm / split |
 | EW-IMP-006 | Font substituted | info | — | — |
 | EW-IMP-007 | Value mapped through an alias table (manufacturer, colour code, structure alias) | info | D-17, D-18 | revert / choose |
-| EW-IMP-008 | Value kept as foreign or opaque text | warning | D-17, D-18 | map |
+| EW-IMP-008 | Value ElektraWatt does not have, kept as text | warning | D-17, D-18 | map |
 | EW-IMP-009 | Print-equivalence deviation: EW's derived text differs from the source's printed text | warning | — | per case |
 | EW-IMP-010 | Removed in the source, kept here: a re-import's removed record (§3.4) | warning | — | — |
 | EW-IMP-011 | Changed in the source and here, kept here: a re-import's conflict (§3.4) | warning | — | — |

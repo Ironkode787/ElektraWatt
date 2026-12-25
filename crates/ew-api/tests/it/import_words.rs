@@ -119,8 +119,8 @@ fn an_eplan_report_says_what_it_left_out_in_both_languages() {
     reads(
         &batch.report.entries,
         "EW-IMP-008",
-        "“-X1:PEN” comes in as an ordinary terminal, as there is no PEN terminal: give its potential the type PEN",
-        "“-X1:PEN” komt binnen als gewone klem, want er is geen PEN-klem: geef de potentiaal ervan het type PEN",
+        "“-X1:PEN” comes in as an ordinary terminal. Give its potential the type PEN.",
+        "“-X1:PEN” komt binnen als gewone klem. Geef de potentiaal ervan het type PEN.",
     );
 }
 
@@ -156,8 +156,8 @@ fn an_eplan_file_says_how_many_findings_it_does_not_list() {
     reads(
         &read.entries,
         "EW-IMP-002",
-        "the colour “BL” of the tube “TUB-1” is not one of the program's colour codes: left out; choose it on the part",
-        "de kleur “BL” van de slang “TUB-1” is geen kleurcode van het programma: weggelaten; kies de kleur bij het artikel",
+        "the colour “BL” of the tube “TUB-1” is no colour code of ElektraWatt. Choose a colour on the part.",
+        "de kleur “BL” van de slang “TUB-1” is geen kleurcode van ElektraWatt. Kies een kleur bij het artikel.",
     );
     reads(&read.entries, "EW-IMP-001", en, nl);
 }

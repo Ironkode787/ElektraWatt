@@ -1640,8 +1640,8 @@ rule-ew-imp-007 =
     .hint = Controleer de omgezette waarde; zet hem terug of kies een andere als de alias niet klopt.
 
 rule-ew-imp-008 =
-    .title = Waarde als vreemde of ondoorzichtige tekst bewaard
-    .hint = Zet de waarde om naar een waarde die het project kent, met de snelle oplossing als die er is.
+    .title = Waarde die ElektraWatt niet heeft
+    .hint = Doe wat de melding zegt, of kies een waarde die het project kent. Sommige meldingen hebben een snelle oplossing.
 
 rule-ew-imp-009 =
     .title = Afwijking in de afdruk
