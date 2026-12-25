@@ -297,15 +297,8 @@ pub(crate) fn cells_in(tx: &TxBuilder<'_>, terminal: Id<Device>) -> Vec<CellIn> 
         else {
             continue;
         };
-        let mut children = tx.children_of(m);
-        children.sort();
         for p in 1..=u32::from(count) {
-            let holder = children.iter().copied().find(|c| {
-                tx.get::<Device>(*c).is_some_and(|d| {
-                    d.position == Some(p)
-                        && (d.kind == Some(ew_schema::DeviceKind::BlankingPlate) || is_valve_device(tx, *c))
-                })
-            });
+            let holder = crate::commands::fluid::child_at(tx, m, p).map(|d| d.id);
             out.push((m, p, holder));
         }
     }
