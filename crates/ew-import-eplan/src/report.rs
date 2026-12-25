@@ -268,13 +268,11 @@ fn tag_of(product: &str) -> Option<TagSpec> {
     })
 }
 
-/// Whether the terminal designation `text` is `name`, alone or with a number (`PE`, `PE1`, `PE.2`, `PE-3`, `PE 4`).
+/// Whether the terminal designation `text` is `name`, alone or with a number on either side (`PE`, `PE1`, `PE.2`, `PE-3`,
+/// `PE 4`, `PE/5`, `1PE`).
 fn is_numbered(text: &str, name: &str) -> bool {
-    text.split_at_checked(name.len()).is_some_and(|(head, rest)| {
-        let number = rest.strip_prefix(['-', '.', ' ']).unwrap_or(rest);
-        head.eq_ignore_ascii_case(name)
-            && (rest.is_empty() || !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()))
-    })
+    text.trim_matches(|c: char| c.is_ascii_digit() || "-. /".contains(c))
+        .eq_ignore_ascii_case(name)
 }
 
 /// The terminal level in the cell `text` of the terminal `end` (`-X1:2`): 1 for an empty cell, and for a cell that is
