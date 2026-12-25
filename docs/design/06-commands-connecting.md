@@ -202,7 +202,8 @@ pin name the target prints already, the arriving group is named in the same step
 1.1 and 1.2, [03](03-devices-tags.md) §7); a slot fill renames nothing. The toast says the join, the part that is now
 the target's and the names its pins took, with Undo. A library symbol's address `library:<library>:<item>` names it
 before and after its first placement. **A part's function that a device of the part has
-unplaced fills that device**: the browser's function row names it ("join -K1"), the Place tool arms that
+unplaced fills that device** (with a variant chosen, a device of that variant only, [07](07-choose-part.md) §5.11.1): the
+browser's function row names it ("join -K1"), the Place tool arms that
 join with the part's new device as its "New device", and once the device has no more of that function the next
 placement is a new device of the part. **From a part:** the picker and the part dialog list the generic starter parts of a system library after the
 project's embedded copies ([07](07-symbols-parts-macros.md) §2.1); a placement from one embeds it with its closure in a

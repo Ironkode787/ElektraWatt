@@ -20,7 +20,7 @@ How a symbol is drawn is specified in [07a: Symbol design standard](07a-symbol-d
 | [§3. Behaviour and rules](07-behaviour-libraries.md#3-behaviour-and-rules) | [behaviour and library governance](07-behaviour-libraries.md) |
 | [§4. Algorithms](07-algorithms.md#4-algorithms) | [algorithms](07-algorithms.md) |
 | [§5. UI and UX touchpoints](07-place.md#5-ui-and-ux-touchpoints) | [Parts, the place for parts and symbols, and the other windows of master data](07-place.md) |
-| [§5.11 Choosing a part for a device, and replacing one](07-choose-part.md#511-choosing-a-part-for-a-device-and-replacing-one) | [choosing a part for a device, and replacing one](07-choose-part.md) |
+| [§5.11 Choosing a part for a device, and replacing one](07-choose-part.md#511-choosing-a-part-for-a-device-and-replacing-one) | [choosing a part for a device, and replacing one; what the device browser places (§5.11.1)](07-choose-part.md) |
 | [§5.14 Pneumatic parts by kind](07-pneumatic-parts.md#514-pneumatic-parts-by-kind) | [pneumatic parts by kind](07-pneumatic-parts.md) |
 | [§6. Library governance and the community library](07-behaviour-libraries.md#6-library-governance-and-the-community-library) | [behaviour and library governance](07-behaviour-libraries.md) |
 | [§7. Outputs](07-behaviour-libraries.md#7-outputs) | [behaviour and library governance](07-behaviour-libraries.md) |
