@@ -266,10 +266,9 @@ pub(in crate::shell) fn new_location_option() -> (String, String) {
 /// The field of the new location's code of a form that offers one ([`new_location_option`]), under its location: there
 /// while the location is "New location" (with `code` proposed when it comes), gone for an existing one.
 pub(in crate::shell) fn new_location_field(form: &mut FormDialog, code: &str) {
-    let new = form
-        .fields
-        .iter()
-        .any(|f| f.name == "location" && f.value == NEW_LOCATION);
+    let new = form.fields.iter().any(|f| {
+        f.name == "location" && f.value == NEW_LOCATION && f.options.iter().any(|(v, _)| v == NEW_LOCATION)
+    });
     let at = form.fields.iter().position(|f| f.name == "new_location");
     match (new, at) {
         (true, None) => {
@@ -1099,5 +1098,32 @@ mod tests {
             ]
         );
         assert!(strings::set_locale("en"));
+    }
+
+    /// Typing `"new"` in a form whose Location field does not offer New location must not insert a new-location code
+    /// field.
+    #[test]
+    fn new_location_field_ignores_forms_without_a_new_location_option() {
+        let mut form = FormDialog {
+            action: "page.new",
+            title_key: key!("enclosure-new-title"),
+            ok_key: key!("enclosure-new-ok"),
+            fields: vec![FormField {
+                label: None,
+                name: "location".into(),
+                label_key: key!("form-locate-location"),
+                choices: &crate::shell::choices::NONE,
+                options: Vec::new(),
+                value: NEW_LOCATION.to_owned(),
+            }],
+            error: None,
+            table: None,
+        };
+        new_location_field(&mut form, "CAB1");
+        assert!(
+            !form.fields.iter().any(|f| f.name == "new_location"),
+            "free-text Location must not gain a new_location field: {:?}",
+            form.fields
+        );
     }
 }
