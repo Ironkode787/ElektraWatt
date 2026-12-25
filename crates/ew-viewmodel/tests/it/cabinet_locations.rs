@@ -394,6 +394,34 @@ fn location_on_the_devices_rows_makes_a_new_location() {
     w.undone(&before);
 }
 
+/// Location… starts at the first location that is no supply's, and at a new one where only a supply's is there.
+#[test]
+fn location_on_the_devices_rows_never_starts_at_a_supplys() {
+    let mut w = Walk::new("loc-rows-supply");
+    done(&mut w.s, "tool.ip", json!({}));
+    done(&mut w.s, "ip.name", json!({"text": "L1"}));
+    let p = common::grid_point(&w.s, (90, 40));
+    common::click_at(&mut w.s, p);
+    done(&mut w.s, "tool.select", json!({}));
+    let point = (common::tables(&w.s).reps.iter())
+        .find(|r| r.ip.is_some())
+        .map(|r| r.id.to_string());
+    common::select_ids(&mut w.s, &[point.expect("the point")]);
+    done(
+        &mut w.s,
+        "ip.supply_in",
+        json!({"location": "Supply", "device": "-X0"}),
+    );
+    for (made, starts) in [(None, "New location"), (Some("ZONE"), "+ZONE")] {
+        if let Some(code) = made {
+            w.new_location(code);
+        }
+        w.devices_location(&["-101M1"]);
+        assert_eq!(w.form().0, starts);
+        done(&mut w.s, "ui.dismiss", json!({}));
+    }
+}
+
 /// Step six: Auto-fill rail… starts with the cabinet's devices ticked and gives them its location with the fill.
 #[test]
 fn auto_fill_rail_leaves_the_field_unticked_and_the_tags_short() {

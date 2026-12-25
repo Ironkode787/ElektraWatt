@@ -210,7 +210,8 @@ impl Whole {
     /// layout page's selection): the devices of the acted rows ([`Self::acted_devices`]), or with `selected` the devices
     /// whose placements the layout page shown has selected, get the location (its ID or `+code`), or a new one of the
     /// code `new_location` ([`Self::location_given_or_new`]), in one step, and a toast says so; their placements stay.
-    /// In the window without a location a dialog asks for it, New location last in its list.
+    /// In the window without a location a dialog asks for it, New location last in its list; it starts at the first that
+    /// is no supply's, else at New location.
     pub(crate) fn act_devices_set_location(&mut self, p: &Map<String, Value>) -> Outcome {
         const ACTION: &str = "devices.set_location";
         let selected = match super::bulk::bool_text_param(p, "selected", false) {
@@ -249,6 +250,11 @@ impl Whole {
             if self.mode == Mode::Headless {
                 return failed(key!("error-missing-param"), &["location"]);
             }
+            // Never a supply's: no device of the project stands there.
+            let session = self.project.as_ref().map(|p| &p.session);
+            let first = (locations.iter())
+                .find(|(id, _)| !session.is_some_and(|s| s.is_supply_location(*id)))
+                .map_or_else(|| NEW_LOCATION.to_owned(), |(id, _)| id.to_string());
             let options: Vec<(String, String)> = (locations.into_iter())
                 .map(|(id, code)| (id.to_string(), code))
                 .chain(std::iter::once(new_location_option()))
@@ -258,7 +264,7 @@ impl Whole {
                 name: "location".into(),
                 label_key: key!("form-locate-location"),
                 choices: &super::choices::NONE,
-                value: options[0].0.clone(),
+                value: first,
                 options,
             }];
             // The selection's devices, not the Devices list's: the form says so where it sends its fields.
