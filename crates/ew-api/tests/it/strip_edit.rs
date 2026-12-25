@@ -7,7 +7,7 @@
 
 use crate::common;
 
-use ew_api::output::{NavKind, NavNode, NavRole, NavTable, RowValue, StripEdit, StripEditError, Uuid};
+use ew_api::output::{NavKind, NavNode, NavRole, NavTable, RowValue, StripEdit, StripEditError, StripTarget, Uuid};
 use ew_api::{AnyCommand, Origin, Session};
 use ew_ids::Id;
 use ew_schema::Device;
@@ -697,6 +697,7 @@ fn insert_and_move_compile_to_one_command() {
         .strip_edit(&StripEdit::Move {
             terminals: vec![t13],
             before: Some(t10),
+            to: StripTarget::Own,
         })
         .unwrap();
     assert_eq!(
@@ -712,6 +713,7 @@ fn insert_and_move_compile_to_one_command() {
             StripEdit::Move {
                 terminals: vec![t13],
                 before: Some(t10),
+                to: StripTarget::Own,
             },
             StripEdit::GroupLabel {
                 terminals: vec![t13],

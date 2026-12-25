@@ -82,6 +82,7 @@ refusal-strip-not-terminal = de rij is geen klem
 refusal-strip-terminal-strip = de klemmenstrook van de klem is geen klemmenstrook
 refusal-strip-insert-count = voeg ten minste één klem in
 refusal-strip-designation-one = een aanduiding benoemt één klem
+refusal-strip-unknown = het project heeft geen klemmenstrook { $p0 }; kies er een uit de lijst, of Nieuwe strook
 table-accessory-row = rij met toebehoren
 table-pos-move = rijen verplaatsen met Alt+Up en Alt+Down
 table-no-bridge = de klem heeft geen brug

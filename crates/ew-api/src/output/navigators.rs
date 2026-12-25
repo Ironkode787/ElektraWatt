@@ -82,6 +82,7 @@ pub use messages::names_subject;
 use parts::parts_table;
 use plc::plc_table;
 use potentials::potentials_table;
+pub(crate) use strips::strips;
 use strips::strips_table;
 pub(crate) use structure::named_node;
 use structure::structure_table;

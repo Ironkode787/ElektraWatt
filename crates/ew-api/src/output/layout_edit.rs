@@ -39,6 +39,7 @@ use super::fields::{Category, EditRoute, FieldReadOnly, FieldType};
 use super::panel::PageSurfaceView;
 use super::properties::{DerivedRow, PropRow, Provenance, RowAction, RowLabel, RowValue};
 use super::scale_fit::{drawn_outline, layout_room, page_fitting_scale};
+use super::strip_edit::{StripEdit, StripEditError};
 use crate::commands::{
     AttachChildren, CarrierParamsParam, CentreThings, ChildSpec, DefineMedium, EditCarrier, EditEnclosure,
     EditFeature, EditLayoutSpace, EditSurface, HintCp, HoleChoiceEdit, KindName, LabelModeParam, LabelsParam,
@@ -620,6 +621,26 @@ impl Session {
                 };
                 super::properties::cp_designation_command(&q, entry.function, entry.idx, text)
             }
+            // A terminal's strip and its tag, its strip and its number (doc 08 §6.11).
+            ("device", "terminal.strip") => {
+                let Some(to) = self.strip_of_text(text) else {
+                    return invalid(text!("refusal-strip-unknown", text));
+                };
+                self.strip_edit(&StripEdit::Move {
+                    terminals: std::iter::once(edit.target)
+                        .chain(edit.others.iter().copied())
+                        .collect(),
+                    before: None,
+                    to,
+                })
+                .map_err(|e| match e {
+                    StripEditError::Command(e) => LayoutEditError::Command(e),
+                    _ => LayoutEditError::Refused(text!("refusal-strip-unknown", text)),
+                })
+            }
+            ("device", "tag") => self
+                .terminal_named(edit.target, text)
+                .map_err(LayoutEditError::Refused),
             // The centre of a free thing on a face, or of each of several (doc 12-3d §12.6): one `layout.centre`.
             ("placement" | "surface_feature", "centre_x" | "centre_y") => {
                 let Some(v) = Nm::within_file(length_or(length_text())?) else {

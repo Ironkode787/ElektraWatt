@@ -25,7 +25,7 @@ use crate::tools::PreviewState;
 use ew_api::commands::SetStart;
 use ew_api::commands::{
     AttachChildren, CentreThings, ClosePort, Command as _, DefineMedium, EditMedium, JoinDevice, KindName,
-    MediumParam, MovePlacement, SetFields, SetManyFields, SetProjectSettings,
+    MediumParam, MovePlacement, MoveTerminals, SetFields, SetManyFields, SetProjectSettings,
 };
 use ew_api::output::Id;
 use ew_api::output::table_edit::compose_row;
@@ -504,6 +504,21 @@ impl Area<State> {
             }
             _ => cmd,
         };
+        // Terminals that go to another strip: the one commit of Move to strip…, a refusal under the row.
+        if cmd.name == MoveTerminals::NAME {
+            let terminals = section.targets.clone();
+            let out = self.commit_to_strip(&cmd, &terminals);
+            self.property_grid.choices = None;
+            match &out {
+                Outcome::Done => {
+                    self.property_grid.edit = None;
+                    self.property_grid.error = None;
+                }
+                Outcome::Failed { message } => self.error_under_row(row.key.clone(), message.clone()),
+                Outcome::Refused { .. } => {}
+            }
+            return out;
+        }
         // A valve's position typed that another valve holds: the window offers to swap the two.
         if row.path == "derived.position"
             && let Ok(Some(attach)) = cmd.parse::<AttachChildren>()
@@ -1104,6 +1119,9 @@ impl Area<State> {
         let Some(shown) = self.tag_rename_sheet(device) else {
             return Outcome::refused(key!("reason-nav-not-renamable"));
         };
+        // A terminal's tag is its strip and its number, never a letter and a counter of its own.
+        let terminal = (self.props_find(TAG_ROW))
+            .is_some_and(|(_, r)| matches!(r.route, crate::properties::EditRoute::Command { .. }));
         let row_text = |s: &Self, key: &str| match s.props_find(key).map(|(_, r)| r.value) {
             Some(RowValue::One { text, .. }) => text,
             _ => String::new(),
@@ -1115,7 +1133,7 @@ impl Area<State> {
             .as_ref()
             .is_some_and(|p| p.session.join_proposal(device, text).is_some());
         let (row, value) = match tag_edit_of(&shown, &letter, &counter, text) {
-            Some((row, value)) if !joins => (row, value),
+            Some((row, value)) if !joins && !terminal => (row, value),
             _ => (TAG_ROW, text.to_owned()),
         };
         let p = json!({"row": row, "value": value});

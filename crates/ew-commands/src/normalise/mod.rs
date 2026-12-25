@@ -108,6 +108,7 @@ pub use solenoid_binding::SolenoidBinding;
 pub use stale_choices::StaleChoices;
 pub use stale_hole_choices::StaleHoleChoices;
 pub use steps_on_open::steps_on_open;
+pub(crate) use terminal_levels::used_on_strip;
 pub use terminal_levels::{LEVEL_NOTICE, TerminalLevels, next_number, number_levels};
 pub use tube_tags::TubeTags;
 pub use tube_values::TubeValues;

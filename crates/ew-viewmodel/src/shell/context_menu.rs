@@ -432,6 +432,7 @@ impl Whole {
         out.extend(self.menu_item("strip.bridge"));
         out.extend(self.menu_item("strip.unbridge"));
         out.extend(self.menu_item("terminal.swap_sides"));
+        out.extend(self.menu_item("terminal.to_strip"));
         let label = strings::text(key!("canvas-edit-strip")).to_owned();
         out.extend(self.aimed("strip.edit", json!({}), label));
         out.extend(self.lens::<schematic::State>().supply_in_item());
@@ -945,6 +946,7 @@ impl Whole {
                 out.extend(self.menu_item("strip.bridge"));
                 out.extend(self.menu_item("strip.unbridge"));
                 out.extend(self.menu_item("terminal.swap_sides"));
+                out.extend(self.menu_item("terminal.to_strip"));
                 out.extend(self.menu_item("props.focus"));
             }
             // An accessory's row of the strips table (doc 16 §5.2): Replace part…, then for one of its own Move up, Move

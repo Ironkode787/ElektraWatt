@@ -8,8 +8,8 @@
 use super::*;
 use crate::commands::{
     ApplyLayout, AttachChildren, BindChannel, Command as _, Connect, EditJunction, MarkSupplyIn, MoveReps,
-    RenumberPages, ReorderPages, RouteConnection, SetAnchorPolicy, SetCheckSchemes, SetCompany, SetFields,
-    SetProjectSettings, SetTypeface, TransformReps,
+    MoveTerminals, RenumberPages, ReorderPages, RouteConnection, SetAnchorPolicy, SetCheckSchemes,
+    SetCompany, SetFields, SetProjectSettings, SetTypeface, TransformReps,
 };
 
 /// The kinds the catalogue covers: the implemented kinds that are not library documents, in kind-rank order.
@@ -482,6 +482,7 @@ fn typed_reader_of(kind: &str, path: &str, below: bool) -> bool {
         ("page", "grid", true),
         // A page's section is typed as a choice's words: the front matter, or a section ("4 – Control").
         ("page", "folio.section", true),
+        ("device", "terminal.strip", true),
         // An actuator's duty: each member typed in its unit ("400 N"), the first one typed making the group.
         ("device", "duty", false),
     ];
@@ -770,6 +771,16 @@ pub(crate) fn route_of(kind: &str, path: &str, exposure: &dyn Fn(&str) -> Option
             None,
             EditRoute::Command {
                 command: ReorderPages::NAME.to_owned(),
+            },
+        );
+    }
+    // A terminal's strip is changed as its number is: `terminal.move` to the strip chosen (doc 08 §6.11).
+    if (kind, path) == ("device", "terminal.strip") {
+        return through(
+            MoveTerminals::NAME,
+            None,
+            EditRoute::Command {
+                command: MoveTerminals::NAME.to_owned(),
             },
         );
     }

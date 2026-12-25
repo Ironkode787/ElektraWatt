@@ -218,7 +218,7 @@ pub(super) fn dropped_device_members(device: &Device, target: &Device) -> Vec<Te
     if tag.scheme != TagScheme::Default {
         out.push(text!("notice-member-numbering-scheme"));
     }
-    if tag.frozen.is_some() {
+    if device.frozen_tag().is_some() {
         out.push(text!("notice-member-frozen-tag"));
     }
     if device.kind.is_some() && device.kind != target.kind {

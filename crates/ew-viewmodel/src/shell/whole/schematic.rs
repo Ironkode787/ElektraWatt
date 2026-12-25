@@ -112,6 +112,15 @@ impl Whole {
     pub fn chooser_object(&self) -> Option<ew_dl::EntityRef> {
         self.lens::<schematic::State>().chooser_object()
     }
+    /// schematic's `commit_to_strip`.
+    pub(in crate::shell) fn commit_to_strip(
+        &mut self,
+        cmd: &ew_api::AnyCommand,
+        terminals: &[Uuid],
+    ) -> Outcome {
+        self.lens_mut::<schematic::State>()
+            .commit_to_strip(cmd, terminals)
+    }
     /// schematic's `commit_from_host`.
     pub(in crate::shell) fn commit_from_host(&mut self, cmd: &dyn ew_api::DynCommand) -> Outcome {
         self.lens_mut::<schematic::State>().commit_from_host(cmd)

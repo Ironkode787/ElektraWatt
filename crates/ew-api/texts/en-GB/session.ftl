@@ -83,6 +83,7 @@ refusal-strip-not-terminal = the row is not a terminal
 refusal-strip-terminal-strip = the terminal's strip is not a strip
 refusal-strip-insert-count = insert at least one terminal
 refusal-strip-designation-one = a designation names one terminal
+refusal-strip-unknown = the project has no terminal strip { $p0 }; choose one of the list, or New strip
 table-accessory-row = accessory row
 table-pos-move = move rows with Alt+Up and Alt+Down
 table-no-bridge = the terminal has no bridge

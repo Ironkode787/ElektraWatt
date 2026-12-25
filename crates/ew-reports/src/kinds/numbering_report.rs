@@ -52,9 +52,7 @@ impl ReportKindDef for NumberingReport {
             .devices()
             .iter()
             .filter_map(|(id, d)| {
-                d.tag
-                    .frozen
-                    .as_ref()
+                d.frozen_tag()
                     .map(|f| (tag_key(q, id), id, f.text.as_str().to_owned()))
             })
             .collect();

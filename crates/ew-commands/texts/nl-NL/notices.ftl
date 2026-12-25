@@ -254,3 +254,4 @@ notice-drive-sensors-one = 1 sensor
 notice-drive-sensors-many = { $p0 } sensoren
 notice-drive-tubes-one = 1 slang
 notice-drive-tubes-many = { $p0 } slangen
+notice-strip-gone = { $p0 } is weg: er was niets meer van over

@@ -170,6 +170,9 @@ pub(crate) const STYLE_ROW: &str = "page_item/kind.free_text.style";
 /// A page's Section row, whose editor lists the front matter and the sections; choosing one moves the page there.
 pub(crate) const PAGE_SECTION_ROW: &str = "page/folio.section";
 
+/// A terminal's Terminal strip row, whose editor lists the project's strips and New strip; choosing one moves it there.
+pub(crate) const STRIP_ROW: &str = "device/terminal.strip";
+
 /// The kind of the Properties section of the frame (its row keys are `frame/<section>.<row>`; its face's topics,
 /// `crate::properties::plan::FRAME`, are the sections).
 pub(crate) const FRAME_KIND: &str = "frame";
@@ -198,7 +201,7 @@ pub(crate) fn is_own_row(row: &PropRow) -> bool {
 }
 
 /// Whether editing `row` opens a choice list ([`has_options`], the connection grid's words, a text's styles, a page's
-/// section).
+/// section, a terminal's strip).
 pub fn opens_choices(row: &PropRow) -> bool {
     // A tagged value that is one of its words, or that holds none (a device numbered by the default scheme), offers
     // them; one that holds more is typed (`1:5`).
@@ -212,7 +215,9 @@ pub fn opens_choices(row: &PropRow) -> bool {
                 }
         )
         && !bare_words(&row.ty).is_empty();
-    has_options(&row.ty) || word || row.key == GRID_ROW || row.key == STYLE_ROW || row.key == PAGE_SECTION_ROW
+    has_options(&row.ty)
+        || word
+        || [GRID_ROW, STYLE_ROW, PAGE_SECTION_ROW, STRIP_ROW].contains(&row.key.as_str())
 }
 
 /// How an editable row's value is chosen, which its cell shows (so that a drop-down row does not look like

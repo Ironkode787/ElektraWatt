@@ -24,6 +24,8 @@
 //! `fields.set` when every target gets the same (kind, path, value), else one `fields.set_many` with one entry per
 //! (kind, path, value) in the order of first appearance. Every order is named (NFR-REL-07).
 
+use std::collections::BTreeSet;
+
 use ew_derive::{MainFunction, Q, short_tag};
 use ew_ids::Id;
 use ew_mltext::MlText;
@@ -33,7 +35,10 @@ use serde_json::{Value, json};
 use super::fields::{FieldChoice, ParseCx, PartCopyText, PartMiss, find_part, part_order};
 use super::navigators::Uuid;
 use super::properties::SheetCx;
-use crate::commands::{InsertTerminals, KindName, MoveTerminals, SetFields, SetManyFields};
+use crate::commands::{
+    DesignateTerminals, InsertTerminals, KindName, MoveTerminals, SetFields, SetManyFields,
+    TerminalDesignation,
+};
 use crate::{AnyCommand, CmdError, DynCommand, Session};
 
 /// The strip-editor columns whose cells compile through [`Session::strip_edit`].
@@ -143,14 +148,30 @@ pub enum StripEdit {
         /// The designation (count 1 only).
         designation: Option<String>,
     },
-    /// Moves `terminals` before `before` (absent: to the end).
+    /// Moves `terminals` before `before` (absent: to the end) of the strip `to`.
     Move {
         /// The terminal devices.
         terminals: Vec<Uuid>,
         /// The terminal to move before.
         before: Option<Uuid>,
+        /// The strip they go to.
+        to: StripTarget,
     },
 }
+
+/// The strip a move's terminals go to (doc 08 §6.11).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum StripTarget {
+    /// The one they are on.
+    Own,
+    /// This strip of the project.
+    Strip(Uuid),
+    /// A new strip.
+    New,
+}
+
+/// The value of New strip where a strip is chosen from a list, beside the strips' IDs.
+pub const NEW_STRIP: &str = "new";
 
 /// Why a strip gesture does not compile.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -356,6 +377,77 @@ impl Session {
             .collect()
     }
 
+    /// The strips a terminal can go to, each with its tag, in natural tag order (Properties ▸ Terminal strip and Move
+    /// to strip…).
+    pub fn strip_choices(&self) -> Vec<(Uuid, String)> {
+        let q = self.query();
+        (super::navigators::strips(&q).into_iter())
+            .map(|d| (d.as_uuid(), short_tag(&q, d)))
+            .collect()
+    }
+
+    /// The strip a person means by `text`, a choice's value or a strip's tag as typed (the sign may be left out).
+    pub fn strip_of_text(&self, text: &str) -> Option<StripTarget> {
+        let text = text.trim();
+        if text == NEW_STRIP {
+            return Some(StripTarget::New);
+        }
+        let bare = |t: &str| t.trim_start_matches('-').to_lowercase();
+        (self.strip_choices().into_iter())
+            .find(|(id, tag)| id.to_string() == text || (!text.is_empty() && bare(tag) == bare(text)))
+            .map(|(id, _)| StripTarget::Strip(id))
+    }
+
+    /// Terminals by strip and number in the order of their strips, a strip named once: `-X1021:4, 5, 6`.
+    pub fn terminals_in_words(&self, terminals: &[Uuid]) -> String {
+        let q = self.query();
+        let mut found: Vec<(Id<Device>, u32, String)> = (terminals.iter())
+            .filter_map(|t| {
+                let a = q.devices().get(Id::from_uuid(*t))?.aspects.terminal.clone()?;
+                Some((a.strip, a.seq, a.designation.as_str().to_owned()))
+            })
+            .collect();
+        found.sort();
+        let strips: BTreeSet<Id<Device>> = found.iter().map(|(s, ..)| *s).collect();
+        let of = |strip: Id<Device>| {
+            let numbers: Vec<&str> = (found.iter().filter(|(s, ..)| *s == strip))
+                .map(|(.., n)| n.as_str())
+                .collect();
+            format!("{}:{}", short_tag(&q, strip), numbers.join(", "))
+        };
+        strips.into_iter().map(of).collect::<Vec<_>>().join(", ")
+    }
+
+    /// The command of a terminal's tag typed as its strip and its number (`-X1021:4`, doc 08 §6.11): it goes to that
+    /// strip under that number, or has that number on its own; refused in words for any other text.
+    pub(super) fn terminal_named(&self, terminal: Uuid, text: &str) -> Result<AnyCommand, crate::Text> {
+        let refused = || ew_commands::text!("refusal-terminal-named-by-strip");
+        let (strip, number) = text.trim().rsplit_once(':').ok_or_else(refused)?;
+        let Some(StripTarget::Strip(strip)) = self.strip_of_text(strip) else {
+            return Err(refused());
+        };
+        let designation = ew_mltext::Ident::from_input(number.trim()).map_err(|_| refused())?;
+        let id: Id<Device> = Id::from_uuid(terminal);
+        let own =
+            (self.query().devices().get(id)).and_then(|d| Some(d.aspects.terminal.as_ref()?.strip.as_uuid()));
+        let command = if own == Some(strip) {
+            AnyCommand::of(&DesignateTerminals {
+                assignments: vec![TerminalDesignation {
+                    terminal: id,
+                    designation,
+                }],
+            })
+        } else {
+            AnyCommand::of(&MoveTerminals {
+                terminals: vec![id],
+                strip: Some(Id::from_uuid(strip)),
+                designations: vec![designation],
+                ..MoveTerminals::default()
+            })
+        };
+        command.map_err(|_| refused())
+    }
+
     /// The key of the function definition of the function `record` (the drop of an unplaced function
     /// row arms the Place tool with a symbol drawing that definition; the row names the function in words since cycle
     /// 37), else the definition's ID text; `None` when `record` is no function.
@@ -470,10 +562,22 @@ impl Session {
                     designation,
                 },
             ] => return insert(&q, *strip, *before, *count, designation.as_deref()),
-            [StripEdit::Move { terminals, before }] => {
+            [
+                StripEdit::Move {
+                    terminals,
+                    before,
+                    to,
+                },
+            ] => {
                 return AnyCommand::of(&MoveTerminals {
                     terminals: terminals.iter().copied().map(Id::from_uuid).collect(),
                     before: before.map(Id::from_uuid),
+                    strip: match to {
+                        StripTarget::Strip(strip) => Some(Id::from_uuid(*strip)),
+                        StripTarget::Own | StripTarget::New => None,
+                    },
+                    new_strip: *to == StripTarget::New,
+                    ..MoveTerminals::default()
                 })
                 .map_err(StripEditError::Command);
             }

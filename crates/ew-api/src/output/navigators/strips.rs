@@ -20,7 +20,7 @@ use crate::Text;
 use ew_derive::{list_tag, short_tag};
 
 /// The strips of the project in natural tag order.
-fn strips(q: &Q) -> Vec<Id<Device>> {
+pub(crate) fn strips(q: &Q) -> Vec<Id<Device>> {
     let mut v: Vec<(NaturalKey, Id<Device>)> = q
         .devices()
         .ids()

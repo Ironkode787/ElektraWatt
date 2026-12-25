@@ -267,6 +267,11 @@ toast-one-symbol = { $p0 } is drawn as one symbol.
 toast-one-symbol-many = { $p0 } devices are drawn as one symbol each.
 toast-retagged = { $p0 }: a device takes its tag from the page that draws its own box, not from a bus page, which shows its interfaces.
 toast-paste-retagged = { $p0 }: a tag follows the page its device is drawn on, and the paste put the cut devices back on this one.
+toast-terminals-to-strip = { $p0 ->
+        [one] { $p1 } is now { $p2 }
+       *[other] { $p1 } are now { $p2 }
+    }.
+toast-strip-tag-follows = Strip { $p0 } is now { $p1 }: its first terminal is on another page.
 toast-paste-notices = The paste: { $p0 }.
 note-list-more = { $p0 } more
 toast-paste-moved-terminals = Moved { $p0 } terminals of { $p1 } to { $p2 }.

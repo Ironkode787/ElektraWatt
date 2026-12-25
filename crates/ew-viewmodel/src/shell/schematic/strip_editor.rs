@@ -18,7 +18,9 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use ew_api::commands::InsertTerminals;
-use ew_api::output::{NavKind, NavNode, NavRole, NavTable, StripEdit, StripEditError, Uuid};
+use ew_api::output::{
+    NEW_STRIP, NavKind, NavNode, NavRole, NavTable, StripEdit, StripEditError, StripTarget, Uuid,
+};
 use serde_json::{Map, Value};
 
 use super::State;
@@ -567,6 +569,95 @@ impl Area<State> {
         Some(out)
     }
 
+    /// `terminal.to_strip {strip?}` (Move to strip…, doc 08 §6.11): the selected terminals go to the strip `strip` (its
+    /// tag or its ID, or `new`), at its end; in the window without it a small form asks which.
+    pub(crate) fn act_terminal_to_strip(&mut self, p: &Map<String, Value>) -> Outcome {
+        const ACTION: &str = "terminal.to_strip";
+        let Some(found) = self.selected_terminals() else {
+            return Outcome::refused(key!("reason-bridge-selection"));
+        };
+        let terminals: Vec<Uuid> = found.into_iter().map(|(_, d)| d).collect();
+        let given = or_return!(string_param(p, "strip"));
+        let project = or_return!(crate::shell::gated(&self.project));
+        let Some(given) = given else {
+            if self.mode != crate::shell::Mode::Gui {
+                return failed(key!("error-missing-param"), &["strip"]);
+            }
+            // The strip they are all on already is no choice.
+            let own: BTreeSet<Uuid> = terminals
+                .iter()
+                .filter_map(|t| self.strip_of_device(*t))
+                .collect();
+            let options: Vec<(String, String)> = (strip_options(&project.session).into_iter())
+                .filter(|(id, _)| own.len() > 1 || !own.iter().any(|o| o.to_string() == *id))
+                .collect();
+            let form = crate::shell::FormDialog {
+                action: ACTION,
+                title_key: key!("terminal-to-strip-title"),
+                ok_key: key!("terminal-to-strip-ok"),
+                fields: vec![crate::shell::FormField {
+                    label: None,
+                    name: "strip".into(),
+                    label_key: key!("form-terminal-strip"),
+                    choices: &crate::shell::choices::NONE,
+                    value: options[0].0.clone(),
+                    options,
+                }],
+                error: None,
+                table: None,
+            };
+            return self.open_dialog(crate::shell::Dialog::Form(form));
+        };
+        let Some(to) = project.session.strip_of_text(given) else {
+            let why = strings::format(key!("error-nav-key"), &[given, NavKind::Strips.word()]);
+            return self.form_failed(ACTION, why);
+        };
+        let edit = StripEdit::Move {
+            terminals: terminals.clone(),
+            before: None,
+            to,
+        };
+        let cmd = or_return!(self.strip_command(&edit));
+        let out = self.commit_to_strip(&cmd, &terminals);
+        self.form_done(ACTION, out)
+    }
+
+    /// Commits the `terminal.move` `cmd` that brings `terminals` to another strip (Properties ▸ Terminal strip and
+    /// Tag, Move to strip…). The toast says what they are called now, which strip went with them, and which other
+    /// strip's tag changed: a strip's tag follows the page its first terminal stands on.
+    pub(in crate::shell) fn commit_to_strip(
+        &mut self,
+        cmd: &ew_api::AnyCommand,
+        terminals: &[Uuid],
+    ) -> Outcome {
+        let Some(session) = self.project_session() else {
+            return Outcome::refused(key!("reason-no-project"));
+        };
+        let was = session.terminals_in_words(terminals);
+        let strips = session.strip_choices();
+        let out = self.run_commit(cmd);
+        if out != Outcome::Done {
+            return out;
+        }
+        let now = (self.project_session())
+            .map(|s| s.terminals_in_words(terminals))
+            .unwrap_or_default();
+        let mut said = vec![strings::format_counted(
+            crate::count_key!("toast-terminals-to-strip"),
+            terminals.len(),
+            &[&was, &now],
+        )];
+        said.extend(self.notice_sentences());
+        said.extend(
+            (self.retagged(&strips).into_iter())
+                .map(|(_, was, now)| strings::format(key!("toast-strip-tag-follows"), &[&was, &now])),
+        );
+        let undo = self.undo_offer();
+        self.notes
+            .push(crate::notifications::Note::of("edit", said).offering([undo]));
+        out
+    }
+
     /// `strip.move {step?, before?}` (Alt+Up, Alt+Down): the marked terminal rows of one strip (else the
     /// cursor row) one terminal up (`step` −1) or down (+1), or before the terminal `before` (a printed designation of
     /// the same strip, or `end`); one `terminal.move` with the toast; the marks and the cursor follow the rows.
@@ -625,6 +716,7 @@ impl Area<State> {
         let edit = StripEdit::Move {
             terminals: moved.iter().filter_map(|i| record(rows.node(*i))).collect(),
             before: before.and_then(|i| record(rows.node(i))),
+            to: StripTarget::Own,
         };
         let cmd = or_return!(self.strip_command(&edit));
         let out = self.run_commit(&cmd);
@@ -645,6 +737,16 @@ impl Area<State> {
         }
         out
     }
+}
+
+/// The strips a terminal can go to, as a list offers them: each one's ID and its tag in the window's words, New strip
+/// last.
+pub(in crate::shell) fn strip_options(session: &ew_api::Session) -> Vec<(String, String)> {
+    let new = strings::text(key!("form-terminal-strip-new-plain")).to_owned();
+    (session.strip_choices().into_iter())
+        .map(|(id, tag)| (id.to_string(), crate::navigators::strip_label(&tag)))
+        .chain([(NEW_STRIP.to_owned(), new)])
+        .collect()
 }
 
 /// A strip step's toast `text` with what it did on the layout after it (`commit_strip_step`), one text.

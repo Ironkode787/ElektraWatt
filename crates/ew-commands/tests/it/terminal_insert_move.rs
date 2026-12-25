@@ -22,7 +22,9 @@ use ew_ids::Id;
 use ew_mltext::MlText;
 use ew_model::ModelError;
 use ew_model::fixture::*;
-use ew_schema::{Device, Kind, PartRef, PartUse, StripAccessory, TerminalGroup};
+use ew_schema::{
+    ConnectionKind, Device, FnRole, Kind, PartRef, PartUse, Record, StripAccessory, TerminalGroup,
+};
 use serde_json::json;
 
 /// The groups of the grown -X1031 as `(from_seq, to_seq, label)`.
@@ -385,6 +387,7 @@ fn move_13_before_11_permutes_the_changed_range() {
         .execute(&MoveTerminals {
             terminals: vec![terminal(&e, "13")],
             before: Some(terminal(&e, "11")),
+            ..Default::default()
         })
         .unwrap();
     assert_eq!(r.outcome.primary, None);
@@ -414,6 +417,7 @@ fn move_to_the_end() {
     e.execute(&MoveTerminals {
         terminals: vec![terminal(&e, "5"), terminal(&e, "2")],
         before: None,
+        ..Default::default()
     })
     .unwrap();
     let s = seqs(&e);
@@ -430,7 +434,7 @@ fn move_to_the_end() {
 fn move_rejections_name_their_pointer() {
     let mut e = twenty_terminal_strip();
     let (t1, t2, t3) = (terminal(&e, "1"), terminal(&e, "2"), terminal(&e, "3"));
-    let mv = |terminals: Vec<Id<Device>>, before: Option<Id<Device>>| MoveTerminals { terminals, before };
+    let mv = |terminals: Vec<Id<Device>>, before: Option<Id<Device>>| MoveTerminals { terminals, before, ..Default::default() };
     // An empty list.
     assert_eq!(invalid(e.execute(&mv(vec![], None))).0, "/terminals");
     // A terminal listed twice.
@@ -474,11 +478,13 @@ fn move_rejects_terminals_of_two_strips() {
     let (path, _) = invalid(e.execute(&MoveTerminals {
         terminals: vec![t1, foreign],
         before: None,
+        ..Default::default()
     }));
     assert_eq!(path, "/terminals/1");
     let (path, _) = invalid(e.execute(&MoveTerminals {
         terminals: vec![t1],
         before: Some(foreign),
+        ..Default::default()
     }));
     assert_eq!(path, "/before");
 }
@@ -516,4 +522,206 @@ fn a_dangling_accessory_part_is_refused_by_the_link_check() {
     }
     assert_eq!(lines(e.model()), before);
     assert!(e.history().entries().is_empty());
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// terminal.move to another strip (doc 08 §6.11)
+
+/// The terminals of `strip` in its order, by designation.
+fn order_of(e: &Engine, strip: Id<Device>) -> Vec<String> {
+    let mut on: Vec<(u32, String)> = (e.model().table::<Device>().iter())
+        .filter_map(|(_, d)| d.aspects.terminal.as_ref())
+        .filter(|t| t.strip == strip)
+        .map(|t| (t.seq, t.designation.as_str().to_owned()))
+        .collect();
+    on.sort();
+    on.into_iter().map(|(_, d)| d).collect()
+}
+
+fn refusal_key(e: &CmdError) -> &str {
+    match e {
+        CmdError::InvalidParams { text, .. } | CmdError::Rejected { text, .. } => text.key(),
+        other => panic!("a refusal in words, got {other:?}"),
+    }
+}
+
+/// The grown -X1031 and a strip -X9 with the terminals `there`.
+fn two_strips(there: &[&str]) -> (Engine, Id<Device>) {
+    let mut e = twenty_terminal_strip();
+    let other = new_strip(&mut e);
+    if !there.is_empty() {
+        e.execute(&InsertTerminals {
+            strip: other,
+            ..insert(None, there)
+        })
+        .expect("the other strip's terminals");
+    }
+    (e, other)
+}
+
+fn on_strip(e: &Engine, strip: Id<Device>, designation: &str) -> Id<Device> {
+    (e.model().table::<Device>().iter())
+        .find(|(_, d)| {
+            (d.aspects.terminal.as_ref())
+                .is_some_and(|t| t.strip == strip && t.designation.as_str() == designation)
+        })
+        .map(|(id, _)| *id)
+        .unwrap_or_else(|| panic!("terminal {designation}"))
+}
+
+#[test]
+fn terminals_that_come_to_another_strip_have_a_number_and_a_place_there() {
+    // (on the strip already, moved from -X1031, before, typed numbers, the strip's terminals after it)
+    type Case = (&'static [&'static str], &'static [&'static str], Option<&'static str>, &'static [&'static str], &'static [&'static str]);
+    let cases: &[Case] = &[
+        // Free numbers stay, whatever stands there.
+        (&[], &["5", "6"], None, &[], &["5", "6"]),
+        (&["1", "2", "3"], &["5", "6"], None, &[], &["1", "2", "3", "5", "6"]),
+        // One taken: all count on from the strip's highest.
+        (&["1", "2", "3", "5"], &["5", "6", "7"], None, &[], &["1", "2", "3", "5", "6", "7", "8"]),
+        (&["6", "9"], &["6", "5"], None, &[], &["6", "9", "10", "11"]),
+        // A place named.
+        (&["1", "2"], &["5", "6"], Some("2"), &[], &["1", "5", "6", "2"]),
+        // A name that is no number is no number taken.
+        (&["1", "PE"], &["5"], Some("PE"), &[], &["1", "5", "PE"]),
+        // Typed numbers.
+        (&["1", "2"], &["5"], None, &["4"], &["1", "2", "4"]),
+        (&["1", "2"], &["5", "6"], Some("1"), &["7", "PE"], &["7", "PE", "1", "2"]),
+    ];
+    for (there, moved, before, typed, after) in cases {
+        let (mut e, other) = two_strips(there);
+        let was = lines(e.model());
+        let command = MoveTerminals {
+            terminals: moved.iter().map(|d| terminal(&e, d)).collect(),
+            before: before.map(|d| on_strip(&e, other, d)),
+            strip: Some(other),
+            designations: typed.iter().map(|d| ident(d)).collect(),
+            ..Default::default()
+        };
+        e.execute(&command).unwrap_or_else(|x| panic!("{moved:?} to {there:?}: {x:?}"));
+        assert_eq!(order_of(&e, other), *after, "{moved:?} to {there:?} before {before:?}");
+        e.undo(&Origin::Gui).unwrap();
+        assert_eq!(lines(e.model()), was, "one step back");
+    }
+}
+
+/// What a terminal is by its strip changes, what it is itself does not: the bridge between moved terminals comes along
+/// under a free group, wires and cores stay on their points, and the groups left behind stay where they are.
+#[test]
+fn a_moved_terminal_keeps_its_wires_and_a_bridge_comes_along() {
+    // -X9 has a bridge of its own on group 1, as -X1031 has from :1 to :3.
+    let (other, t1, t2) = (id(0x9a0), id(0x9a1), id(0x9a2));
+    let mut e = engine(mini_model_with(|records| {
+        let mut bridge = connection(id(0x9a5), None, cp(id(0x9a3), 0), cp(id(0x9a4), 0));
+        bridge.kind = ConnectionKind::Bridge(ew_schema::BridgeSpec {
+            kind: ew_schema::BridgeKind::PlugIn,
+            group: 1,
+            shaft: 1,
+            extra: Default::default(),
+        });
+        records.extend([
+            Record::Device(strip(other, "X", 9)),
+            Record::Device(ew_model::fixture::terminal(t1, other, 1, "1")),
+            Record::Device(ew_model::fixture::terminal(t2, other, 2, "2")),
+            Record::Function(function(id(0x9a3), t1, FNDEF_TERMINAL, FnRole::Main)),
+            Record::Function(function(id(0x9a4), t2, FNDEF_TERMINAL, FnRole::Main)),
+            Record::Connection(bridge),
+        ]);
+        // :3 is drawn by a symbol of its own, as :1 is.
+        records.push(Record::Representation(rep(id(0x9a6), PAGE_102, vec![FN_T3])));
+    }));
+    // Which end of a wire a list names first follows the strip; the clamps do not.
+    let wires_of = |e: &Engine| -> std::collections::BTreeSet<String> {
+        (wire_clamps(e.model()).into_iter())
+            .map(|mut ends| {
+                ends.sort_by_key(|x| format!("{x:?}"));
+                format!("{ends:?}")
+            })
+            .collect()
+    };
+    let (wires, groups_before) = (wires_of(&e), groups(&e));
+    e.execute(&MoveTerminals {
+        terminals: vec![DEV_T1, DEV_T3],
+        strip: Some(other),
+        ..Default::default()
+    })
+    .expect("both ends of the bridge move");
+    let ConnectionKind::Bridge(spec) = row(&e, CON_BR1).kind.clone() else {
+        panic!("BR1 is a bridge")
+    };
+    assert_eq!(spec.group, 2, "the lowest number the strip does not use");
+    assert_eq!(wires_of(&e), wires);
+    assert_eq!(groups(&e), groups_before);
+}
+
+#[test]
+fn a_strip_left_with_nothing_goes_and_a_step_says_so() {
+    let (mut e, other) = two_strips(&["1", "2"]);
+    let all = vec![on_strip(&e, other, "1"), on_strip(&e, other, "2")];
+    let to_x1031 = |terminals: Vec<Id<Device>>| MoveTerminals {
+        terminals,
+        strip: Some(DEV_X1031),
+        ..Default::default()
+    };
+    let r = e.execute(&to_x1031(vec![all[0]])).expect("one of two");
+    assert!(get(&e, other).is_some() && r.outcome.notices.is_empty());
+    let r = e.execute(&to_x1031(vec![all[1]])).expect("the last");
+    assert!(get(&e, other).is_none());
+    assert_eq!(r.outcome.notices.len(), 1);
+    // A new strip in one step: the settings and the letter of the first one's, no tag of its own.
+    let r = e
+        .execute(&MoveTerminals {
+            terminals: all.clone(),
+            new_strip: true,
+            ..Default::default()
+        })
+        .expect("a new strip");
+    assert!(r.outcome.notices.is_empty());
+    let strip = row(&e, all[0]).aspects.terminal.clone().expect("a terminal").strip;
+    assert_ne!(strip, DEV_X1031);
+    assert_eq!(row(&e, strip).tag.letter, ident("X"));
+}
+
+#[test]
+fn a_move_to_another_strip_is_refused_in_words() {
+    let (mut e, other) = two_strips(&["1", "4"]);
+    let to = |terminals: Vec<Id<Device>>, typed: &[&str]| MoveTerminals {
+        terminals,
+        strip: Some(other),
+        designations: typed.iter().map(|d| ident(d)).collect(),
+        ..Default::default()
+    };
+    let t5 = terminal(&e, "5");
+    let rows: [(MoveTerminals, &str); 4] = [
+        // The bridge's other terminal stays.
+        (to(vec![DEV_T1], &[]), "refusal-terminal-strip-bridge"),
+        // The typed number is taken.
+        (to(vec![t5], &["4"]), "refusal-terminal-strip-number-used"),
+        // Only the strip's segment draws it, with a wire and a core on it.
+        (to(vec![DEV_T2], &[]), "refusal-terminal-strip-segment"),
+        // A typed number for each, or none.
+        (to(vec![t5], &["7", "8"]), "refusal-terminal-move-designations"),
+    ];
+    for (command, key) in rows {
+        let refused = e.execute(&command).expect_err(key);
+        assert_eq!(refusal_key(&refused), key);
+    }
+}
+
+/// A terminal is named by its strip and its number: a tag typed on one is refused, one an older project has can go.
+#[test]
+fn a_terminal_takes_no_tag_of_its_own() {
+    let mut e = twenty_terminal_strip();
+    let mut set = |value: serde_json::Value| {
+        e.execute(&SetFields {
+            kind: KindName::Device,
+            targets: vec![DEV_T1.cast()],
+            path: "tag.frozen".into(),
+            value,
+            copies: Vec::new(),
+        })
+    };
+    let refused = set(json!({"text": "T77"})).expect_err("a tag of its own");
+    assert_eq!(refusal_key(&refused), "refusal-terminal-named-by-strip");
+    set(serde_json::Value::Null).expect("none is what it has");
 }

@@ -132,6 +132,16 @@ impl Device {
         self.parts.iter().find(|u| u.added.is_none())
     }
 
+    /// The device's typed tag, where it has one. A terminal has none: its strip and its number name it (doc 08
+    /// §6.11), so a tag an older project typed on one stands in the record and is read nowhere.
+    #[must_use]
+    pub fn frozen_tag(&self) -> Option<&FrozenTag> {
+        self.tag
+            .frozen
+            .as_ref()
+            .filter(|_| self.aspects.terminal.is_none())
+    }
+
     /// What each of `placements` (the device's placements) realises (doc 12 §2.3), in the order of `placements`;
     /// `primary` is the index of the device's primary part use. One assignment for the whole device, so that a part use
     /// is realised by at most one placement (of the whole device, or of one function placed on its own) and a placement

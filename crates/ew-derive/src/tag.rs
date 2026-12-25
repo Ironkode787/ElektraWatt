@@ -543,7 +543,7 @@ fn applied_scheme<'a>(
 }
 
 fn product_designation(q: &Q, id: Id<Device>, dev: &Device) -> (String, Option<String>, bool, TagSource) {
-    if let Some(frozen) = &dev.tag.frozen {
+    if let Some(frozen) = dev.frozen_tag() {
         let sign = !matches!(frozen.sign, TagSign::Hidden);
         return (frozen.text.as_str().to_owned(), None, sign, TagSource::Frozen);
     }

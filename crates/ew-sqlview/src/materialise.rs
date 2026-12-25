@@ -320,7 +320,7 @@ pub(crate) fn devices(s: &Source<'_>) -> Vec<Row> {
                 .set("tag_full", tag.map(|t| t.full.clone()))
                 .set("letter", d.tag.letter.as_str())
                 .set("counter", d.tag.counter)
-                .set("frozen", d.tag.frozen.is_some())
+                .set("frozen", d.frozen_tag().is_some())
                 .set("kind", d.kind.as_ref().map(enum_text))
                 .set("parent_id", d.parent.map(uuid))
                 .set(

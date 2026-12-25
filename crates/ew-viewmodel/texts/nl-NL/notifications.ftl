@@ -234,6 +234,11 @@ toast-one-symbol = { $p0 } is als één symbool getekend.
 toast-one-symbol-many = { $p0 } apparaten zijn elk als één symbool getekend.
 toast-retagged = { $p0 }: een apparaat krijgt zijn kenmerk van de pagina met zijn eigen kader, niet van een buspagina, die zijn interfaces toont.
 toast-paste-retagged = { $p0 }: een kenmerk volgt de pagina waarop zijn apparaat getekend staat, en het plakken zette de geknipte apparaten op deze terug.
+toast-terminals-to-strip = { $p0 ->
+        [one] { $p1 } is nu { $p2 }
+       *[other] { $p1 } zijn nu { $p2 }
+    }.
+toast-strip-tag-follows = Klemmenstrook { $p0 } heet nu { $p1 }: de eerste klem staat op een andere pagina.
 toast-paste-notices = Het plakken: { $p0 }.
 note-list-more = nog { $p0 }
 toast-paste-moved-terminals = { $p0 } klemmen van { $p1 } verplaatst naar { $p2 }.

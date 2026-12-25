@@ -191,7 +191,7 @@ fn device_node(
         badges.push(NOT_DRAWN.to_owned());
         facets.push(("unplaced".to_owned(), String::new()));
     }
-    if dev.tag.frozen.is_some() {
+    if dev.frozen_tag().is_some() {
         badges.push("frozen".to_owned());
         facets.push(("frozen".to_owned(), String::new()));
     }

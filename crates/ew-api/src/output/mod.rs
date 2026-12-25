@@ -269,8 +269,8 @@ pub use ew_schema::starter::{self, A3_GRID_FRAME, COVER_FRAME, GRID_FRAME, NOGRI
 pub use frame_facts::{FrameAxis, FrameCell, FrameFacts, SheetLine, SheetRect};
 pub use list_look::{ListColumn, ListLook};
 pub use strip_edit::{
-    ACCESSORY_KINDS, AccessoryPartChoice, BridgeRow, StripCell, StripEdit, StripEditError,
-    accessory_kind_word, accessory_kind_words, accessory_none_text, accessory_part_kinds,
+    ACCESSORY_KINDS, AccessoryPartChoice, BridgeRow, NEW_STRIP, StripCell, StripEdit, StripEditError,
+    StripTarget, accessory_kind_word, accessory_kind_words, accessory_none_text, accessory_part_kinds,
 };
 pub(crate) use strip_edit::{accessory_carriers, said_as};
 pub use table_io::{

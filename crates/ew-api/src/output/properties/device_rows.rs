@@ -24,7 +24,7 @@ use super::{
 };
 use crate::Session;
 use crate::commands::AttachChildren;
-use crate::commands::{KindName, SetFields};
+use crate::commands::{KindName, MoveTerminals, SetFields};
 use crate::output::fields::{Category, EditRoute, FieldReadOnly, FieldType};
 use crate::part_editor::tech_text;
 
@@ -491,18 +491,28 @@ impl Session {
         if devices.len() == 1 {
             actions.push(RowAction::Edit);
         }
-        if any_frozen {
+        // A terminal's tag is its strip and its number, typed as both (doc 08 §6.11): it has none of its own to freeze.
+        let terminal = devices
+            .iter()
+            .any(|d| q.devices().get(*d).is_some_and(|d| d.aspects.terminal.is_some()));
+        if any_frozen && !terminal {
             actions.push(RowAction::Unfreeze);
         }
         // Freeze on several devices is one `fields.set_many` with each device's own product designation.
-        if !all_frozen {
+        if !all_frozen && !terminal {
             actions.push(RowAction::Freeze);
         }
+        let partner = if terminal {
+            let command = MoveTerminals::NAME.to_owned();
+            ("derived.tag", EditRoute::Command { command }, false)
+        } else {
+            ("tag.frozen", editable("tag.frozen"), true)
+        };
         out.push(derived(DerivedRow {
             kind: "device",
             name: "tag",
             label: text!("field-word-tag").into(),
-            partner: Some(("tag.frozen", editable("tag.frozen"), true)),
+            partner: Some(partner),
             category: Category::Identity,
             ty: FieldType::Ident,
             value,

@@ -160,8 +160,8 @@ fn unplaced_and_unnumbered_devices_print_placeholders() {
 }
 
 #[test]
-fn frozen_terminal_tag_wins() {
-    // Doc 03 §8.2: a frozen tag beats every other rule, the terminal rule included.
+fn a_terminal_is_named_by_its_strip_whatever_an_older_project_typed() {
+    // Doc 08 §6.11: the lists say what the page says.
     let mut fx = base();
     placed(&mut fx, 0x1000, "X", Some(1), PAGE103);
     fx.record(0x1000)["strip"] = json!({});
@@ -174,7 +174,6 @@ fn frozen_terminal_tag_wins() {
     let q = Q::new(&m);
     let tag = q.get::<DeviceTag>(id(0x1100));
     let tag = tag.as_ref().as_ref().unwrap();
-    assert_eq!(tag.product, "T77");
-    assert_eq!(tag.source, TagSource::Frozen);
-    assert_eq!(tag.cp, None);
+    assert_eq!(tag.short(), "-103X1:1");
+    assert_eq!(tag.source, TagSource::Terminal);
 }

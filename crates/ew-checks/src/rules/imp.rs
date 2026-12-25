@@ -455,7 +455,7 @@ fn remedy(q: &Q, rule: &str, targets: &[Target]) -> Option<QuickFix> {
     let ids: Vec<String> = targets
         .iter()
         .filter(|t| t.kind == Kind::Device)
-        .filter(|t| devices.get(t.id.cast()).is_some_and(|d| d.tag.frozen.is_some()))
+        .filter(|t| devices.get(t.id.cast()).is_some_and(|d| d.frozen_tag().is_some()))
         .map(|t| t.id.to_string())
         .collect();
     (!ids.is_empty()).then(|| QuickFix {

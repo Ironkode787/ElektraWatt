@@ -255,3 +255,4 @@ notice-drive-sensors-one = 1 sensor
 notice-drive-sensors-many = { $p0 } sensors
 notice-drive-tubes-one = 1 tube
 notice-drive-tubes-many = { $p0 } tubes
+notice-strip-gone = { $p0 } is gone: nothing was left of it

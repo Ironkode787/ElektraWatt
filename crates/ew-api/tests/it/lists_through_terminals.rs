@@ -751,3 +751,48 @@ fn a_cable_from_an_external_point_says_where_it_comes_from() {
     }
     assert!(supplies > 0, "the sample's supply cable");
 }
+
+/// A terminal is named by its strip and its number in every list, also where an older project holds a tag typed on it
+/// (doc 08 §6.11), and by its new strip after it moved: page, Properties and lists say one name.
+#[test]
+fn a_terminal_reads_by_its_strip_and_number_in_every_list() {
+    let (project, mut records, lib) = crate::common::sample_records();
+    let mut typed = 0;
+    for r in &mut records {
+        if let ew_schema::Record::Device(d) = r
+            && d.aspects.terminal.is_some()
+        {
+            typed += 1;
+            d.tag.frozen = Some(
+                serde_json::from_value(json!({"text": format!("T{typed}T")})).expect("a typed tag"),
+            );
+        }
+    }
+    assert!(typed > 1);
+    let mut s = crate::common::session_of(project, records, lib);
+    let named = |s: &Session, what: &str| {
+        for kind in ["terminal_diagram", "wire_list", "cable_overview_diagrams", "device_list"] {
+            let list = match kind {
+                "terminal_diagram" => RowExport::Terminals { strip: None },
+                kind => RowExport::Kind(kind.into()),
+            };
+            let csv = row_export(&s.query(), &list, None).expect(kind).csv;
+            let own: Vec<String> = (1..=typed).map(|n| format!("T{n}T")).collect();
+            let found = own.iter().find(|t| csv.contains(t.as_str()));
+            assert_eq!(found, None, "{kind} names a typed tag");
+            if matches!(kind, "wire_list" | "cable_overview_diagrams") {
+                assert!(csv.contains(what), "{kind} names {what}");
+            }
+        }
+    };
+    named(&s, "-X1041:1");
+    // Its wires and the core of its cable say the new name.
+    let terminal = s.resolve_reference("tag:-X1041:1").expect("the terminal");
+    let strip = s.resolve_reference("tag:-X1021").expect("the strip");
+    run(
+        &mut s,
+        "terminal.move",
+        json!({"terminals": [terminal.to_string()], "strip": strip.to_string()}),
+    );
+    named(&s, "-X1021:9");
+}

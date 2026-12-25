@@ -8,7 +8,7 @@ use crate::key;
 use crate::properties::{
     ChoiceKind, Choices, EditBuffer, PropRow, RowAction, RowValue, SheetSection, is_derived,
 };
-use crate::properties::{GRID_ROW, STYLE_ROW};
+use crate::properties::{GRID_ROW, STRIP_ROW, STYLE_ROW};
 use crate::shell::navigation::{Focus, bump};
 use crate::shell::properties::State;
 use crate::shell::typed::Field;
@@ -330,6 +330,15 @@ impl Area<State> {
                     .filter(|(_, name)| name.to_lowercase().contains(&f))
                     .map(|(id, name)| (name, Value::String(id.to_string())))
                     .chain([(strings::text(key!("props-plc-new")).to_owned(), Value::Null)])
+                    .collect()
+            }
+            // A terminal's strip: the project's strips and New strip, each by its ID.
+            (crate::properties::EditRoute::Command { .. }, _) if row.key == STRIP_ROW => {
+                let f = filter.to_lowercase();
+                crate::shell::schematic::strip_editor::strip_options(&p.session)
+                    .into_iter()
+                    .filter(|(_, tag)| tag.to_lowercase().contains(&f))
+                    .map(|(id, tag)| (tag, Value::String(id)))
                     .collect()
             }
             // A page's section: the front matter, then the sections by number ("4 – Control"); choosing one moves the

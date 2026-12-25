@@ -1840,6 +1840,22 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             |s, _| s.act_terminal_swap_sides(),
         ),
     ))),
+    // Move to strip…: the canvas's terminals, the strip editor's rows (doc 08 §6.11).
+    with_params(
+        "strip?:text",
+        with_icon(
+            "ew-terminal-strip",
+            act(
+                "terminal.to_strip",
+                Command,
+                Menu::Edit,
+                &[],
+                two_strip_terminals_or_one,
+                slot(Menu::Edit),
+                |s, p| s.lens_mut::<schematic::State>().act_terminal_to_strip(p),
+            ),
+        ),
+    ),
     // Take out of the bridge: the canvas's terminals, the strip editor's rows (doc 08 §6.5).
     with_icon(
         "link-off",

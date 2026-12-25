@@ -10,7 +10,7 @@ use ew_ids::Id;
 use ew_mltext::{Ident, MlText};
 use ew_schema::{
     Cable, ColourSpec, Conductor, Connection, ConnectionKind, Csa, Device, DeviceAspects, DeviceKind, Extra,
-    FnDef, FnRole, FrozenTag, Function, FunctionKind, Kind, LevelSpec, LibCopy, Part, PartUse,
+    FnDef, FnRole, FrozenTag, Function, FunctionKind, Kind, LevelSpec, LibCopy, Part, PartUse, Strip,
     StructureAssignment, TagSpec, Terminal,
 };
 use schemars::JsonSchema;
@@ -19,9 +19,11 @@ use serde_json::Value;
 
 use crate::command::{Command, Outcome};
 use crate::commands::assign::embed_closure;
+use crate::commands::device::CreateDevice;
 use crate::commands::layout::push_after_growth;
 use crate::error::CmdError;
 use crate::meta::CommandMeta;
+use crate::normalise::{next_number, used_on_strip};
 use crate::proxy::{IdentS, MlTextS, UuidS};
 use crate::tx::TxBuilder;
 use ew_l10n::Text;
@@ -343,6 +345,103 @@ fn designation_of(tx: &TxBuilder<'_>, t: Id<Device>) -> String {
         .unwrap_or_else(|| "?".to_owned())
 }
 
+/// The terminals of `strip` in its order (`seq`, ID).
+fn strip_order(tx: &TxBuilder<'_>, strip: Id<Device>) -> Vec<(u32, Id<Device>)> {
+    let mut order: Vec<(u32, Id<Device>)> = tx
+        .terminals_of_strip(strip)
+        .into_iter()
+        .filter_map(|id| Some((tx.get::<Device>(id)?.aspects.terminal.as_ref()?.seq, id)))
+        .collect();
+    order.sort_unstable();
+    order
+}
+
+/// Refuses a `before` that is no terminal of `strip` (command `name`).
+fn refuse_before_elsewhere(
+    tx: &TxBuilder<'_>,
+    name: &'static str,
+    strip: Id<Device>,
+    before: Option<Id<Device>>,
+) -> Result<(), CmdError> {
+    let Some(b) = before else { return Ok(()) };
+    let device = tx.require::<Device>(b)?;
+    if device.aspects.terminal.as_ref().is_none_or(|t| t.strip != strip) {
+        let text = text!("refusal-terminal-not-of-strip");
+        return Err(CmdError::invalid_params(name, "/before", text));
+    }
+    Ok(())
+}
+
+/// Makes room for `count` terminals that come to `strip` before its terminal `before` (absent: after its last), new
+/// ones and ones from another strip alike: let s be the `seq` of `before` (absent: one more than the strip's highest, 1
+/// for an empty strip); every terminal, group bound and accessory of the strip at or above s moves up by `count`.
+/// Returns s, the place of the first. Refused: a place inside a bridge group whose terminals stand together, a
+/// sequence number beyond 4294967295 (command `name`).
+fn make_room(
+    tx: &mut TxBuilder<'_>,
+    name: &'static str,
+    strip: Id<Device>,
+    before: Option<Id<Device>>,
+    count: usize,
+) -> Result<u32, CmdError> {
+    let overflow = || CmdError::invalid_params(name, "/terminals", text!("refusal-terminal-seq-overflow"));
+    let order = strip_order(tx, strip);
+    let place = before.and_then(|b| order.iter().position(|(_, t)| *t == b));
+    // Terminals inside a bridge group would split it.
+    if let (Some(b), Some(k)) = (before, place) {
+        let current: Vec<Id<Device>> = order.iter().map(|(_, id)| *id).collect();
+        let mut after: Vec<Option<Id<Device>>> = current.iter().copied().map(Some).collect();
+        after.insert(k, None);
+        if let Some((group, names)) = split_bridge_group(tx, strip, &current, &after) {
+            let (first, last) = (names.first().cloned(), names.last().cloned());
+            return tx.reject(text!(
+                "refusal-terminal-insert-splits-group",
+                designation_of(tx, b),
+                group.to_string(),
+                names.join(", "),
+                first.unwrap_or_default(),
+                last.unwrap_or_default(),
+            ));
+        }
+    }
+    let s = match (place, order.last()) {
+        (Some(k), _) => order[k].0,
+        (None, Some((last, _))) => last.checked_add(1).ok_or_else(overflow)?,
+        (None, None) => 1,
+    };
+    let n = u32::try_from(count).map_err(|_| overflow())?;
+    // Those that come take s … s + n − 1.
+    s.checked_add(n.saturating_sub(1)).ok_or_else(overflow)?;
+    let shift = |v: u32| match v >= s {
+        true => v.checked_add(n).ok_or_else(overflow),
+        false => Ok(v),
+    };
+    // The terminals at or after s move up by n (only the sequence number changes), and the groups and accessories
+    // there with them.
+    for (old, id) in order {
+        let new = shift(old)?;
+        if new != old {
+            tx.update::<Device>(id, |d| {
+                if let Some(t) = d.aspects.terminal.as_mut() {
+                    t.seq = new;
+                }
+            })?;
+        }
+    }
+    let mut aspect = tx.require::<Device>(strip)?.aspects.strip.clone();
+    if let Some(aspect) = aspect.as_mut() {
+        for g in &mut aspect.groups {
+            g.from_seq = shift(g.from_seq)?;
+            g.to_seq = shift(g.to_seq)?;
+        }
+        for a in &mut aspect.accessories {
+            a.after_seq = shift(a.after_seq)?;
+        }
+    }
+    tx.update::<Device>(strip, |d| d.aspects.strip = aspect)?;
+    Ok(s)
+}
+
 /// `terminal.insert`: new terminals of a strip at a position, the following terminals moved up.
 ///
 /// Let s be the `seq` of `before` (absent: one more than the strip's highest `seq`, or 1 for an empty strip) and n
@@ -394,23 +493,14 @@ impl Command for InsertTerminals {
 
     fn run(&self, tx: &mut TxBuilder<'_>) -> Result<Outcome, CmdError> {
         let strip = tx.require::<Device>(self.strip)?;
-        let Some(mut aspect) = strip.aspects.strip.clone() else {
+        if strip.aspects.strip.is_none() {
             return Self::bad("/strip", text!("refusal-terminal-not-strip"));
-        };
+        }
         tx.require::<LibCopy<FnDef>>(self.fndef)?;
         for part in &self.parts {
             tx.require::<LibCopy<Part>>(part.part.copy)?;
         }
-        let at = match self.before {
-            Some(b) => {
-                let device = tx.require::<Device>(b)?;
-                match device.aspects.terminal.as_ref() {
-                    Some(t) if t.strip == self.strip => Some(t.seq),
-                    _ => return Self::bad("/before", text!("refusal-terminal-not-of-strip")),
-                }
-            }
-            None => None,
-        };
+        refuse_before_elsewhere(tx, Self::NAME, self.strip, self.before)?;
         if self.terminals.is_empty() {
             return Self::bad("/terminals", text!("refusal-params-no-terminal-to-insert"));
         }
@@ -422,7 +512,7 @@ impl Command for InsertTerminals {
                 );
             }
         }
-        let (existing, seqs) = strip_usage(tx, self.strip);
+        let (existing, _) = strip_usage(tx, self.strip);
         let mut listed: BTreeSet<&Ident> = BTreeSet::new();
         for (i, spec) in self.terminals.iter().enumerate() {
             if existing.contains(&spec.designation) {
@@ -438,100 +528,11 @@ impl Command for InsertTerminals {
                 );
             }
         }
-        // New terminals inside a bridge group would split it.
-        if let Some(b) = self.before {
-            let mut order: Vec<(u32, Id<Device>)> = tx
-                .terminals_of_strip(self.strip)
-                .into_iter()
-                .filter_map(|id| {
-                    tx.get::<Device>(id)
-                        .and_then(|d| d.aspects.terminal.as_ref().map(|t| (t.seq, id)))
-                })
-                .collect();
-            order.sort();
-            let current: Vec<Id<Device>> = order.into_iter().map(|(_, id)| id).collect();
-            let mut after: Vec<Option<Id<Device>>> = current.iter().copied().map(Some).collect();
-            if let Some(k) = current.iter().position(|t| *t == b) {
-                after.insert(k, None);
-            }
-            if let Some((group, names)) = split_bridge_group(tx, self.strip, &current, &after) {
-                let (first, last) = (names.first().cloned(), names.last().cloned());
-                return tx.reject(text!(
-                    "refusal-terminal-insert-splits-group",
-                    designation_of(tx, b),
-                    group.to_string(),
-                    names.join(", "),
-                    first.unwrap_or_default(),
-                    last.unwrap_or_default(),
-                ));
-            }
-        }
-        let s = match at {
-            Some(seq) => seq,
-            None => match seqs.last() {
-                Some(max) => match max.checked_add(1) {
-                    Some(s) => s,
-                    None => return Self::bad("/terminals", text!("refusal-terminal-seq-overflow")),
-                },
-                None => 1,
-            },
-        };
-        let Ok(n) = u32::try_from(self.terminals.len()) else {
-            return Self::bad("/terminals", text!("refusal-terminal-seq-overflow"));
-        };
-        let shift = |v: u32| -> Result<u32, CmdError> {
-            if v >= s {
-                v.checked_add(n).map_or_else(
-                    || Self::bad("/terminals", text!("refusal-terminal-seq-overflow")),
-                    Ok,
-                )
-            } else {
-                Ok(v)
-            }
-        };
-        // The new terminals take s … s + n − 1.
-        if s.checked_add(n - 1).is_none() {
-            return Self::bad("/terminals", text!("refusal-terminal-seq-overflow"));
-        }
-        // The strip's terminals at or after s move up by n (only the sequence number changes).
-        let mut moved: Vec<(Id<Device>, u32)> = Vec::new();
-        let mut terminals = tx.terminals_of_strip(self.strip);
-        terminals.sort();
-        for id in terminals {
-            if let Some(t) = tx.get::<Device>(id).and_then(|d| d.aspects.terminal.clone()) {
-                let new = shift(t.seq)?;
-                if new != t.seq {
-                    moved.push((id, new));
-                }
-            }
-        }
-        // The groups and accessories at or after s move with them.
-        for g in &mut aspect.groups {
-            g.from_seq = shift(g.from_seq)?;
-            g.to_seq = shift(g.to_seq)?;
-        }
-        for a in &mut aspect.accessories {
-            a.after_seq = shift(a.after_seq)?;
-        }
-        for (id, seq) in moved {
-            tx.update::<Device>(id, |d| {
-                if let Some(t) = d.aspects.terminal.as_mut() {
-                    t.seq = seq;
-                }
-            })?;
-        }
-        tx.update::<Device>(self.strip, |d| d.aspects.strip = Some(aspect))?;
+        let s = make_room(tx, Self::NAME, self.strip, self.before, self.terminals.len())?;
         let mut first = None;
-        for (k, spec) in (0..n).zip(&self.terminals) {
-            let (device, _) = insert_terminal(
-                tx,
-                self.strip,
-                &strip,
-                self.fndef,
-                spec,
-                s + k,
-                self.parts.clone(),
-            )?;
+        for (seq, spec) in (s..).zip(&self.terminals) {
+            let (device, _) =
+                insert_terminal(tx, self.strip, &strip, self.fndef, spec, seq, self.parts.clone())?;
             first.get_or_insert(device);
         }
         // The grown strip pushes the items after it on its rail.
@@ -544,34 +545,79 @@ impl Command for InsertTerminals {
     }
 }
 
-/// `terminal.move`: terminals of one strip put before another terminal of the strip, or at its end.
+/// `terminal.move`: terminals put before another terminal of their strip or at its end, or brought to another strip
+/// (doc 08 §6.11): the one way a terminal changes its strip.
 ///
-/// Let T be the strip's terminals in (`seq`, ID) order. The new order O is T without the moved terminals, with them
-/// (in their T order) inserted directly before `before` (absent: at the end). For every index i from the first to the
-/// last where T and O differ, the terminal at index i of O takes the old `seq` of the one at index i of T: the
-/// sequence values of the changed range are permuted (the rule of `page.reorder`). Groups, accessories and
-/// designations stay, so a moved terminal takes the group of its new place. Bridges belong to their terminals (they
-/// are connections), so a bridge group follows its terminals: a move that keeps every bridge group consecutive is
-/// accepted, one that splits a group that was consecutive is refused with a message naming the group and the way out
-/// (CI-06). Rejected: no terminal; a terminal listed
-/// twice; a device that is not a terminal; terminals of two strips; a `before` that is one of the moved terminals or
-/// not a terminal of their strip; an order that does not change. A missing device is `NotFound`. Cost Interactive, Outcome none.
-#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
+/// **On their own strip** (no `strip`, or the strip they are on). Let T be the strip's terminals in (`seq`, ID) order.
+/// The new order O is T without the moved terminals, with them (in their T order) inserted directly before `before`
+/// (absent: at the end). For every index i from the first to the last where T and O differ, the terminal at index i of O
+/// takes the old `seq` of the one at index i of T: the sequence values of the changed range are permuted (the rule of
+/// `page.reorder`). Groups, accessories and designations stay, so a moved terminal takes the group of its new place.
+/// Bridges belong to their terminals (they are connections), so a bridge group follows its terminals: a move that keeps
+/// every bridge group consecutive is accepted, one that splits a group that was consecutive is refused with a message
+/// naming the group and the way out (CI-06).
+///
+/// **To another strip** (`strip`, or `new_strip`): [`move_to_strip`]. Terminals of several strips come in the order of
+/// `terminals`' strips, each strip's in its own order; those that stand on `strip` already stay where they stand.
+///
+/// Rejected: no terminal; a terminal listed twice; a device that is not a terminal; terminals of two strips without
+/// `strip` or `new_strip`, or with both; `designations` for terminals that stay on their strip (`terminal.designate`
+/// gives those their number) or another count than the terminals; a `before` that is one of the moved terminals or not a
+/// terminal of the strip; an order that does not change; and what [`move_to_strip`] refuses. A missing device is
+/// `NotFound`. Cost Interactive, Outcome none; the notices name a strip that went.
+#[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MoveTerminals {
-    /// The terminal devices to move, at least one, all of one strip, in any order (they are taken in strip order).
+    /// The terminal devices to move, at least one, in any order (they are taken in strip order).
     #[schemars(with = "Vec<UuidS>", length(min = 1))]
     pub terminals: Vec<Id<Device>>,
-    /// The terminal of the same strip they are put before; absent or null: after the last terminal of the strip.
+    /// The terminal they are put before; absent or null: after the last terminal of the strip.
     #[serde(default)]
     #[schemars(with = "Option<UuidS>")]
     pub before: Option<Id<Device>>,
+    /// The strip they go to; absent or null: they stay on their own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<UuidS>")]
+    pub strip: Option<Id<Device>>,
+    /// Whether they go to a new strip, made with the settings of the first terminal's strip and a tag of its own.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub new_strip: bool,
+    /// Their designations on the other strip, one per terminal of `terminals`; empty: by [`move_to_strip`]'s rule.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(with = "Vec<IdentS>")]
+    pub designations: Vec<Ident>,
 }
 
 impl MoveTerminals {
     /// A rejection of the parameters at the JSON Pointer `path`.
     fn bad<T>(path: impl Into<String>, message: Text) -> Result<T, CmdError> {
         Err(CmdError::invalid_params(Self::NAME, path, message))
+    }
+
+    /// The new strip of `new_strip`: the settings of the strip `like` and its letter, its structure, no accessories, no
+    /// groups and no tag of its own.
+    fn make_strip(tx: &mut TxBuilder<'_>, like: Id<Device>) -> Result<Id<Device>, CmdError> {
+        let like = tx.require::<Device>(like)?;
+        let strip = CreateDevice {
+            strip: like.aspects.strip.clone().map(|s| Strip {
+                accessories: Vec::new(),
+                groups: Vec::new(),
+                extra: Extra::new(),
+                ..s
+            }),
+            structure: like.structure.clone(),
+            letter: like.tag.letter.clone(),
+            counter: None,
+            kind: None,
+            parts: Vec::new(),
+            function_text: MlText::default(),
+            main_fndef: None,
+            frozen_tag: None,
+        };
+        match strip.run(tx)?.primary {
+            Some((_, id)) => Ok(id.cast()),
+            None => Err(CmdError::internal("a new strip has no ID")),
+        }
     }
 }
 
@@ -595,108 +641,381 @@ impl Command for MoveTerminals {
                 );
             }
         }
-        let mut strip: Option<Id<Device>> = None;
+        let elsewhere = self.new_strip || self.strip.is_some();
+        // Their strips, in the order of `terminals`.
+        let mut strips: Vec<Id<Device>> = Vec::new();
         for (i, id) in self.terminals.iter().enumerate() {
             let device = tx.require::<Device>(*id)?;
             let Some(t) = device.aspects.terminal.as_ref() else {
                 return Self::bad(format!("/terminals/{i}"), text!("refusal-terminal-not-terminal"));
             };
-            match strip {
-                None => strip = Some(t.strip),
-                Some(s) if s != t.strip => {
+            if !strips.contains(&t.strip) {
+                if !strips.is_empty() && !elsewhere {
                     return Self::bad(
                         format!("/terminals/{i}"),
                         text!("refusal-terminal-move-other-strip"),
                     );
                 }
-                Some(_) => {}
+                strips.push(t.strip);
             }
         }
-        let Some(strip) = strip else {
+        let Some(&own) = strips.first() else {
             return Err(CmdError::internal("a named terminal has no strip"));
         };
-        if let Some(b) = self.before {
-            if seen.contains(&b) {
-                return Self::bad("/before", text!("refusal-terminal-move-before-moved"));
-            }
-            let device = tx.require::<Device>(b)?;
-            if device.aspects.terminal.as_ref().is_none_or(|t| t.strip != strip) {
-                return Self::bad("/before", text!("refusal-terminal-not-same-strip"));
-            }
+        if self.before.is_some_and(|b| seen.contains(&b)) {
+            return Self::bad("/before", text!("refusal-terminal-move-before-moved"));
         }
-        // T: the strip's terminals in (seq, ID) order.
-        let mut current: Vec<(u32, Id<Device>)> = tx
-            .terminals_of_strip(strip)
-            .into_iter()
-            .filter_map(|id| {
-                tx.get::<Device>(id)
-                    .and_then(|d| d.aspects.terminal.as_ref().map(|t| (t.seq, id)))
-            })
-            .collect();
-        current.sort();
-        // O: T without the moved terminals, which go in as one block (in T order) before `before`, or at the end.
-        let moved: Vec<Id<Device>> = current
-            .iter()
-            .map(|(_, id)| *id)
-            .filter(|id| seen.contains(id))
-            .collect();
-        let mut order: Vec<Id<Device>> = current
-            .iter()
-            .map(|(_, id)| *id)
-            .filter(|id| !seen.contains(id))
-            .collect();
-        let at = match self.before {
-            Some(b) => order.iter().position(|id| *id == b).ok_or_else(|| {
-                CmdError::internal("the terminal to put the terminals before is not in its strip")
-            })?,
-            None => order.len(),
-        };
-        order.splice(at..at, moved);
-        let changed: Vec<usize> = (0..order.len()).filter(|&k| order[k] != current[k].1).collect();
-        let (Some(&first), Some(&last)) = (changed.first(), changed.last()) else {
-            return Self::bad("/terminals", text!("refusal-terminal-move-unchanged"));
-        };
-        // A bridge group follows its terminals, so a move that keeps every group consecutive is
-        // allowed; one that splits a group is refused, naming the group and the way out.
-        let before_ids: Vec<Id<Device>> = current.iter().map(|(_, id)| *id).collect();
-        let after_ids: Vec<Option<Id<Device>>> = order.iter().copied().map(Some).collect();
-        if let Some((group, names)) = split_bridge_group(tx, strip, &before_ids, &after_ids) {
-            let moved_names: Vec<String> = before_ids
-                .iter()
-                .filter(|t| seen.contains(t))
-                .map(|t| designation_of(tx, *t))
-                .filter(|n| names.contains(n))
-                .collect();
-            let remedy = if moved_names.is_empty() {
-                text!(
-                    "refusal-terminal-move-remedy-outside",
-                    names.first().cloned().unwrap_or_default(),
-                    names.last().cloned().unwrap_or_default()
-                )
-            } else {
-                text!("refusal-terminal-move-remedy-remove", moved_names.join(", "))
-            };
-            return tx.reject(text!(
-                "refusal-terminal-move-splits-group",
-                group.to_string(),
-                names.join(", "),
-                remedy
-            ));
+        if self.new_strip && (self.strip.is_some() || self.before.is_some()) {
+            return Self::bad("/new_strip", text!("refusal-terminal-move-new-and-named"));
         }
-        // The terminal that comes to position k takes the sequence number of the terminal that held k.
-        for k in first..=last {
-            if order[k] == current[k].1 {
-                continue;
-            }
-            let seq = current[k].0;
-            tx.update::<Device>(order[k], |d| {
-                if let Some(t) = d.aspects.terminal.as_mut() {
-                    t.seq = seq;
+        let stays = strips.len() == 1 && self.strip.is_none_or(|s| s == own) && !self.new_strip;
+        let count = self.designations.len();
+        if count > 0 && (stays || count != self.terminals.len()) {
+            return Self::bad("/designations", text!("refusal-terminal-move-designations"));
+        }
+        if stays {
+            reorder(tx, own, &seen, self.before)?;
+            return Ok(Outcome::default());
+        }
+        let strip = match self.strip {
+            Some(strip) => {
+                if tx.require::<Device>(strip)?.aspects.strip.is_none() {
+                    return Self::bad("/strip", text!("refusal-terminal-not-strip"));
                 }
-            })?;
-        }
+                refuse_before_elsewhere(tx, Self::NAME, strip, self.before)?;
+                strip
+            }
+            None => Self::make_strip(tx, own)?,
+        };
+        // Each strip's terminals in its own order; those of `strip` stay.
+        let coming: Vec<Id<Device>> = strips
+            .iter()
+            .filter(|s| **s != strip)
+            .flat_map(|s| strip_order(tx, *s))
+            .map(|(_, t)| t)
+            .filter(|t| seen.contains(t))
+            .collect();
+        let given: BTreeMap<Id<Device>, Ident> = (self.terminals.iter().copied())
+            .zip(self.designations.iter().cloned())
+            .collect();
+        move_to_strip(tx, Self::NAME, &coming, strip, self.before, &given)?;
         Ok(Outcome::default())
     }
+}
+
+/// `terminal.move` on the terminals' own strip `strip`: `seen` put before `before`, or at its end.
+fn reorder(
+    tx: &mut TxBuilder<'_>,
+    strip: Id<Device>,
+    seen: &BTreeSet<Id<Device>>,
+    before: Option<Id<Device>>,
+) -> Result<(), CmdError> {
+    if let Some(b) = before {
+        let device = tx.require::<Device>(b)?;
+        if device.aspects.terminal.as_ref().is_none_or(|t| t.strip != strip) {
+            return MoveTerminals::bad("/before", text!("refusal-terminal-not-same-strip"));
+        }
+    }
+    // T: the strip's terminals in (seq, ID) order.
+    let current = strip_order(tx, strip);
+    // O: T without the moved terminals, which go in as one block (in T order) before `before`, or at the end.
+    let (moved, mut order): (Vec<Id<Device>>, Vec<Id<Device>>) = current
+        .iter()
+        .map(|(_, id)| *id)
+        .partition(|id| seen.contains(id));
+    let at = match before {
+        Some(b) => order.iter().position(|id| *id == b).ok_or_else(|| {
+            CmdError::internal("the terminal to put the terminals before is not in its strip")
+        })?,
+        None => order.len(),
+    };
+    order.splice(at..at, moved);
+    let changed: Vec<usize> = (0..order.len()).filter(|&k| order[k] != current[k].1).collect();
+    let (Some(&first), Some(&last)) = (changed.first(), changed.last()) else {
+        return MoveTerminals::bad("/terminals", text!("refusal-terminal-move-unchanged"));
+    };
+    // A bridge group follows its terminals, so a move that keeps every group consecutive is
+    // allowed; one that splits a group is refused, naming the group and the way out.
+    let before_ids: Vec<Id<Device>> = current.iter().map(|(_, id)| *id).collect();
+    let after_ids: Vec<Option<Id<Device>>> = order.iter().copied().map(Some).collect();
+    if let Some((group, names)) = split_bridge_group(tx, strip, &before_ids, &after_ids) {
+        let moved_names: Vec<String> = before_ids
+            .iter()
+            .filter(|t| seen.contains(t))
+            .map(|t| designation_of(tx, *t))
+            .filter(|n| names.contains(n))
+            .collect();
+        let remedy = if moved_names.is_empty() {
+            text!(
+                "refusal-terminal-move-remedy-outside",
+                names.first().cloned().unwrap_or_default(),
+                names.last().cloned().unwrap_or_default()
+            )
+        } else {
+            text!("refusal-terminal-move-remedy-remove", moved_names.join(", "))
+        };
+        return tx.reject(text!(
+            "refusal-terminal-move-splits-group",
+            group.to_string(),
+            names.join(", "),
+            remedy
+        ));
+    }
+    // The terminal that comes to position k takes the sequence number of the terminal that held k.
+    for k in first..=last {
+        if order[k] == current[k].1 {
+            continue;
+        }
+        let seq = current[k].0;
+        tx.update::<Device>(order[k], |d| {
+            if let Some(t) = d.aspects.terminal.as_mut() {
+                t.seq = seq;
+            }
+        })?;
+    }
+    Ok(())
+}
+
+/// The terminals `terminals` (in the order they are to stand, none of them on `strip`) come to the strip `strip`, before
+/// its terminal `before` or at its end (doc 08 §6.11): the one function by which a terminal changes its strip, for
+/// `terminal.move` and for a paste that goes on with a strip.
+///
+/// - **Number.** `given` names a terminal's designation; a taken one is refused, naming the terminal that has it. The
+///   others keep theirs, their levels' too, by [`numbers_there`].
+/// - **Place.** [`make_room`], so it takes the group of that place; the structure of the strip; the strip pushes what
+///   stands after it on its rail.
+/// - **Bridges.** One between moved terminals comes along under the lowest group number `strip` does not use; one to a
+///   terminal that stays is refused by its name.
+/// - Parts, wires, cores, texts and symbols stay as they are. A terminal with a wire that only its strip's segment draws
+///   is refused: its wire would lose its point.
+/// - **The strip left behind** keeps its tag and its accessories; with no terminal, symbol, part, accessory or place in
+///   the cabinet left it goes, and a notice says so (not of a strip this same step made, as a paste does).
+pub(crate) fn move_to_strip(
+    tx: &mut TxBuilder<'_>,
+    name: &'static str,
+    terminals: &[Id<Device>],
+    strip: Id<Device>,
+    before: Option<Id<Device>>,
+    given: &BTreeMap<Id<Device>, Ident>,
+) -> Result<(), CmdError> {
+    let there = tx.require::<Device>(strip)?;
+    let mut coming: Vec<Terminal> = Vec::new();
+    for t in terminals {
+        coming.extend(tx.require::<Device>(*t)?.aspects.terminal.clone());
+    }
+    let left: BTreeSet<Id<Device>> = coming.iter().map(|t| t.strip).collect();
+    for (t, own) in terminals.iter().zip(&coming) {
+        if drawn_by_segment_alone(tx, *t, own.strip) {
+            return tx.reject(text!(
+                "refusal-terminal-strip-segment",
+                crate::words::device(tx, *t),
+                crate::words::device(tx, own.strip)
+            ));
+        }
+        if let Some(d) = given.get(t)
+            && let Some((_, holder)) = strip_order(tx, strip)
+                .into_iter()
+                .find(|(_, h)| terminal_names(tx, *h).any(|n| n == d.as_str()))
+        {
+            return tx.reject(text!(
+                "refusal-terminal-strip-number-used",
+                crate::words::device(tx, holder),
+                next_number(used_on_strip(tx, strip).iter().map(String::as_str)).to_string()
+            ));
+        }
+    }
+    let bridges = bridges_along(tx, terminals, strip)?;
+    let mut numbered = Vec::new();
+    for (t, own) in terminals.iter().zip(coming) {
+        let designation = given.get(t).cloned().unwrap_or_else(|| own.designation.clone());
+        numbered.push(Terminal {
+            strip,
+            designation,
+            ..own
+        });
+    }
+    numbers_there(&used_on_strip(tx, strip), &mut numbered, given.is_empty());
+    let first = make_room(tx, name, strip, before, terminals.len())?;
+    for ((seq, id), terminal) in (first..).zip(terminals).zip(numbered) {
+        tx.update::<Device>(*id, |d| {
+            d.tag = TagSpec::new(there.tag.letter.clone(), Some(seq));
+            d.structure = there.structure.clone();
+            d.aspects.terminal = Some(Terminal { seq, ..terminal });
+        })?;
+    }
+    for (connection, group) in bridges {
+        tx.update::<Connection>(connection, |c| {
+            if let ConnectionKind::Bridge(spec) = &mut c.kind {
+                spec.group = group;
+            }
+        })?;
+    }
+    push_after_growth(tx, strip)?;
+    for strip in left {
+        drop_emptied_strip(tx, strip)?;
+    }
+    Ok(())
+}
+
+/// The designations of a terminal and of its levels.
+fn terminal_names(tx: &TxBuilder<'_>, terminal: Id<Device>) -> impl Iterator<Item = String> + use<> {
+    let aspect = tx
+        .get::<Device>(terminal)
+        .and_then(|d| d.aspects.terminal.clone());
+    aspect.into_iter().flat_map(|t| {
+        let levels = t.levels.into_iter().filter_map(|l| l.designation);
+        std::iter::once(t.designation)
+            .chain(levels)
+            .map(|d| d.as_str().to_owned())
+            .collect::<Vec<_>>()
+    })
+}
+
+/// The numbers the terminals `coming` (in order) have on a strip whose terminals and levels hold `used`: theirs, where
+/// the strip has none of them; where one of their whole numbers is taken, all of them count on from the strip's highest,
+/// so that a block of three reads 4, 5, 6. A name that is no number (PE) stays where it is free and takes the next
+/// number where it is not. A level's own number follows the same rule. With `all` off (the terminals' numbers are
+/// typed) only a taken one, a level's, gives way.
+fn numbers_there(used: &[String], coming: &mut [Terminal], all: bool) {
+    let whole = |d: &str| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit());
+    let names = |t: &Terminal| -> BTreeSet<String> {
+        (std::iter::once(&t.designation))
+            .chain(t.levels.iter().filter_map(|l| l.designation.as_ref()))
+            .map(|d| d.as_str().to_owned())
+            .collect()
+    };
+    let mut held: BTreeSet<String> = used.iter().cloned().collect();
+    let mut met = held.clone();
+    let mut taken = false;
+    for t in coming.iter() {
+        taken |= names(t).into_iter().filter(|d| whole(d)).any(|d| !met.insert(d));
+    }
+    let on = all && taken;
+    let own: Vec<String> = coming.iter().flat_map(&names).filter(|_| !on).collect();
+    let mut next = next_number(used.iter().chain(&own).map(String::as_str));
+    for t in coming {
+        // Two names alike within one terminal stay alike.
+        let mut now: BTreeMap<String, Ident> = BTreeMap::new();
+        let mut name = |d: &Ident| -> Ident {
+            if let Some(n) = now.get(d.as_str()) {
+                return n.clone();
+            }
+            let mut n = d.clone();
+            if (on && whole(d.as_str())) || held.contains(d.as_str()) {
+                if let Ok(number) = next.to_string().parse() {
+                    n = number;
+                }
+                next = next.saturating_add(1);
+            }
+            held.insert(n.as_str().to_owned());
+            now.insert(d.as_str().to_owned(), n.clone());
+            n
+        };
+        t.designation = name(&t.designation);
+        for l in &mut t.levels {
+            l.designation = l.designation.as_ref().map(&mut name);
+        }
+    }
+}
+
+/// Whether `terminal` has a wire that is drawn on the segment of its strip `strip` alone: no symbol of its own.
+fn drawn_by_segment_alone(tx: &TxBuilder<'_>, terminal: Id<Device>, strip: Id<Device>) -> bool {
+    let drawn =
+        |d: Id<Device>| (tx.functions_of_device(d).into_iter()).any(|f| !tx.reps_of_function(f).is_empty());
+    let wired = (tx.functions_of_device(terminal).into_iter())
+        .flat_map(|f| tx.connections_of_function(f))
+        .filter_map(|c| tx.get::<Connection>(c))
+        .any(|c| !matches!(c.kind, ConnectionKind::Bridge(_)));
+    wired && !drawn(terminal) && drawn(strip)
+}
+
+/// The bridge connections that come along with `terminals` to `strip`, each with the group number it has there: the
+/// lowest `strip` does not use, one per group. Refused: a bridge that also joins a terminal that stays, by its name.
+fn bridges_along(
+    tx: &TxBuilder<'_>,
+    terminals: &[Id<Device>],
+    strip: Id<Device>,
+) -> Result<BTreeMap<Id<Connection>, u16>, CmdError> {
+    let mut found: BTreeMap<Id<Connection>, (Id<Device>, u16)> = BTreeMap::new();
+    for t in terminals {
+        let Some(own) = tx
+            .get::<Device>(*t)
+            .and_then(|d| Some(d.aspects.terminal.as_ref()?.strip))
+        else {
+            continue;
+        };
+        for id in (tx.functions_of_device(*t).into_iter()).flat_map(|f| tx.connections_of_function(f)) {
+            let Some(conn) = tx.get::<Connection>(id) else {
+                continue;
+            };
+            let ConnectionKind::Bridge(spec) = &conn.kind else {
+                continue;
+            };
+            let stays = [&conn.a, &conn.b].into_iter().any(|e| {
+                (e.function().and_then(|f| tx.get::<Function>(f)?.device))
+                    .is_none_or(|d| !terminals.contains(&d))
+            });
+            if stays {
+                let q = ew_derive::Q::new(tx.base_model());
+                let bridge = (ew_derive::bridge_groups(&q).into_iter())
+                    .find(|(_, s, g)| *s == own && g.group == spec.group);
+                let (label, joined) = bridge.map_or_else(
+                    || (spec.group.to_string(), Vec::new()),
+                    |(label, _, g)| (label, g.terminals),
+                );
+                let joined = joined.iter().map(|t| designation_of(tx, *t).into()).collect();
+                return tx.reject(text!(
+                    "refusal-terminal-strip-bridge",
+                    crate::words::device(tx, *t),
+                    label,
+                    crate::words::and_list(joined),
+                    crate::words::device(tx, own)
+                ));
+            }
+            found.insert(id, (own, spec.group));
+        }
+    }
+    let held = bridge_groups(tx, strip);
+    let mut free = (1..=u16::MAX).filter(|g| !held.contains_key(g));
+    let mut groups: BTreeMap<(Id<Device>, u16), u16> = BTreeMap::new();
+    let mut out = BTreeMap::new();
+    for (id, group) in found {
+        let there = match groups.get(&group) {
+            Some(g) => *g,
+            None => {
+                let g =
+                    (free.next()).ok_or_else(|| CmdError::internal("a strip has no free bridge group"))?;
+                groups.insert(group, g);
+                g
+            }
+        };
+        out.insert(id, there);
+    }
+    Ok(out)
+}
+
+/// Removes the strip `strip` where nothing of it is left: no terminal, no symbol, no part or accessory, no place in the
+/// cabinet and no device under it. A notice says so, unless the step made the strip itself.
+fn drop_emptied_strip(tx: &mut TxBuilder<'_>, strip: Id<Device>) -> Result<(), CmdError> {
+    let Some(device) = tx.get::<Device>(strip) else {
+        return Ok(());
+    };
+    let carries = (device.aspects.strip.as_ref()).is_some_and(|s| !s.accessories.is_empty());
+    let drawn = (tx.functions_of_device(strip).into_iter()).any(|f| !tx.reps_of_function(f).is_empty());
+    if carries
+        || drawn
+        || !device.parts.is_empty()
+        || !tx.terminals_of_strip(strip).is_empty()
+        || !tx.placements_of_device(strip).is_empty()
+        || tx.iter::<Device>().iter().any(|d| d.parent == Some(strip))
+    {
+        return Ok(());
+    }
+    let key = (Kind::Device, strip.cast());
+    if !tx.inserted().contains(&key) {
+        tx.notice(text!("notice-strip-gone", crate::words::device(tx, strip)));
+    }
+    tx.delete(key)
 }
 
 /// One conductor of `cable.create` and `conductor.add`.
