@@ -189,6 +189,8 @@ pub(crate) struct Slot {
     /// (`ew_derive::placed_align`).
     own: Align,
     frame: ew_derive::TextFrame,
+    /// Its symbol is drawn on another grid than the page's, so its lines end between the page's ticks.
+    off_ticks: bool,
     tag: bool,
     pin: bool,
     /// Whether the symbol holds the text in its place (a bus symbol's, doc 10 §2.7): no drag grabs it alone.
@@ -902,7 +904,16 @@ impl Builder<'_> {
             });
             return;
         };
-        let reference = ctx.ticks.outward(b);
+        // A symbol's text is rounded from its symbol's origin: flush lines stay flush on a symbol off the grid.
+        let from = (slot.as_ref().filter(|_| matches!(owner, Owner::Part(_))))
+            .map_or(Pt2::ORIGIN, |s| s.frame.origin);
+        let own = Rect::from_points(b.min() - from, b.max() - from);
+        let mut reference = ctx.ticks.outward(own);
+        // Between two ticks a line's end and the next one's begin go to the same tick, not each outward over the other.
+        if slot.as_ref().is_some_and(|s| s.off_ticks) {
+            (reference.y0, reference.y1) = (ctx.ticks.point(own.min()).0.y, ctx.ticks.point(own.max()).0.y);
+        }
+        let reference = reference.moved(ctx.ticks.point(from).0);
         let turned = along
             .then(|| {
                 let mut t = text.clone();
@@ -958,12 +969,13 @@ impl Builder<'_> {
         let mut values: Vec<_> = rv.slots.iter().collect();
         values.sort_by_key(|v| v.slot);
         // What each slot prints where its symbol puts it (`ew_derive::slot_places`).
-        let places = ew_derive::slot_places(def, frame.orient, |i| {
+        let line = |i: usize| {
             let n = u16::try_from(i).unwrap_or(u16::MAX);
             let prints = ew_derive::slot_shown(rep, def, n)
                 && rv.slots.iter().any(|v| v.slot == n && !v.text.is_empty());
             ew_derive::slot_line(rep, n, prints)
-        });
+        };
+        let places = ew_derive::slot_places(def, frame.orient, |s| self.line_high(rv.terminal, s), line);
         // The mark's name, for the reference that stands left of it (a symbol that sets the name after the reference
         // keeps the reference at its slot).
         let mut name_box: Option<Rect> = None;
@@ -1184,7 +1196,11 @@ impl Builder<'_> {
             .find(|way| !on_tag(&grown(*way)))
             .unwrap_or(ways[0]);
         let text = grown(way);
+        // In whole ticks, by which the texts' boxes are rounded: what stood clear of the text stays clear.
         let more = self.box_of(&text).map_or(0, |n| n.height().0 - b.height().0);
+        let more = ticks.nm(ticks
+            .outward(Rect::from_points(Pt2::ORIGIN, Pt2::new(Nm::ZERO, Nm(more))))
+            .y1);
         texts[t].text = text;
         // The lines of its column past it, each at most a column's pitch from the one before.
         let down = |p: Pt2| match way {
@@ -1268,6 +1284,7 @@ impl Builder<'_> {
                     stored: (!moved).then(|| ew_derive::slot_align(def, slot, slot.rot, frame.orient)),
                     own: slot.align.clone(),
                     frame,
+                    off_ticks: def.grid != ctx.ticks.grid(),
                     tag: matches!(slot.kind, SlotKind::Tag),
                     pin: matches!(slot.kind, SlotKind::CpDesignation(_)),
                     held: bus,
@@ -1402,11 +1419,13 @@ impl Builder<'_> {
             let frame = ew_derive::text_frame(rep, def);
             let ov = rep.text_slots.iter().find(|o| o.slot == i);
             let moved = ov.and_then(|o| o.pos).is_some();
-            let (place, slot_align) = ew_derive::slot_places(def, frame.orient, |n| {
+            // (Asked alone: no line stands beside it.)
+            let line = |n: usize| {
                 let n = u16::try_from(n).unwrap_or(u16::MAX);
                 ew_derive::slot_line(rep, n, n == i && !moved)
-            })
-            .swap_remove(usize::from(i));
+            };
+            let (place, slot_align) =
+                ew_derive::slot_places(def, frame.orient, |_| Nm::ZERO, line).swap_remove(usize::from(i));
             let rot = ov.and_then(|o| o.angle).unwrap_or(slot.rot);
             let angle = ew_derive::upright_angle(rot);
             let align = match ov.and_then(|o| o.angle) {
@@ -1746,6 +1765,7 @@ impl Builder<'_> {
                 origin: m.at,
                 orient: Orient2::R0,
             },
+            off_ticks: false,
             tag: false,
             pin: false,
             held: false,

@@ -372,18 +372,10 @@ pub fn texts_meet(a: Rect, b: Rect) -> bool {
     a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1
 }
 
-/// Whether two boxes stand one over the other rather than side by side: their heights overlap by at most half the
-/// lower one's.
-pub fn stacked(a: Rect, b: Rect) -> bool {
-    let shared = i64::from(a.y1.min(b.y1)) - i64::from(a.y0.max(b.y0));
-    2 * shared <= i64::from(a.h().min(b.h()))
-}
-
-/// Whether two boxes of texts one over the other share no more than the fonts' line gaps, a quarter of the lower box's
-/// height: neither prints on the other.
-pub fn line_gaps_only(a: Rect, b: Rect) -> bool {
-    let shared = i64::from(a.y1.min(b.y1)) - i64::from(a.y0.max(b.y0));
-    4 * shared <= i64::from(a.h().min(b.h()))
+/// Whether two texts lie on each other. Two of one symbol (`own`) do where their boxes overlap: its lines stand flush
+/// (docs/design/06a-texts-window.md §5.6.1). Two of different owners do where they touch ([`texts_meet`]).
+pub fn on_each_other(own: bool, a: Rect, b: Rect) -> bool {
+    if own { a.overlaps(b) } else { texts_meet(a, b) }
 }
 
 /// Whether two fixed texts print on each other: the outlines of their letters meet ([`crate::Letters`]), however each

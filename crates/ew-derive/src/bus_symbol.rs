@@ -31,7 +31,7 @@ use ew_schema::starter::{self, FN_GRAPHIC, GEN_BUS, VERSION_REQ};
 use ew_schema::{
     Align, Bounds, BusPort, Device, Dir4, Discipline, EffectiveStyle, Extra, Function, KeyedList, LibCopy,
     LibRef, LinePrim, Page, Part, PartBusPort, Pen, PinMapEntry, Primitive, RectPrim, RepType,
-    Representation, SlotKind, Stroke, SymbolCp, SymbolDef, TextPrim, TextSlot,
+    Representation, SlotKind, Stroke, SymbolCp, SymbolDef, TextPrim, TextSlot, Typeface,
 };
 use ew_units::{Angle2, Grid, Nm, Pt2};
 
@@ -45,9 +45,6 @@ const PAD: i64 = 250_000;
 const INSET: i64 = 750_000;
 /// The room between two texts on one line: three quarters of a millimetre.
 const GAP: i64 = 750_000;
-/// One line of text as a share of its style's em height: the shipped faces' ascent and descent (Noto Sans: 1069 + 293
-/// per 1000 em), which the scene's text box measures, rounded up.
-const LINE: (i64, i64) = (137, 100);
 /// The advance of one character as a share of the em height, the most a tag, a part number or an address takes in the
 /// shipped faces on average (Noto Sans' digits 0.57, its capitals up to 0.75); a longer text is cut, never moved.
 const ADVANCE: (i64, i64) = (62, 100);
@@ -398,7 +395,8 @@ pub fn texts_clear(symbol: &SymbolDef) -> bool {
     };
     let (lo, hi) = (body.rect.0.min(), body.rect.0.max());
     let socket_em = em(SOCKET_STYLE);
-    let half = (share(socket_em, LINE) + 2 * PAD) / 2;
+    let line = |em: i64| crate::line_height(Nm(em), &Typeface::Standard).0;
+    let half = (line(socket_em) + 2 * PAD) / 2;
     // Each socket's way out (min x, min y, max x, max y) and its label.
     let ways: Vec<([i64; 4], Option<String>)> = symbol
         .cps
@@ -437,7 +435,7 @@ pub fn texts_clear(symbol: &SymbolDef) -> bool {
             l.as_deref() == Some(words) && at.0 >= w[0] && at.0 <= w[2] && at.1 >= w[1] && at.1 <= w[3]
         });
         let em = em(t.style.as_ref().map_or(DATA_STYLE, |s| s.as_str()));
-        let b = text_box(at, &t.align, t.angle, advance(em, chars(words)), share(em, LINE));
+        let b = text_box(at, &t.align, t.angle, advance(em, chars(words)), line(em));
         if !label && !clear(b) {
             return false;
         }
@@ -455,7 +453,7 @@ pub fn texts_clear(symbol: &SymbolDef) -> bool {
             &s.align,
             s.rot,
             width,
-            lines * share(em, LINE),
+            lines * line(em),
         ))
     })
 }
@@ -525,12 +523,11 @@ fn em(style: &str) -> i64 {
     ew_schema::standard_text_style(style).map_or(0, |s| s.em.0)
 }
 
-/// The em height of `style` in the text styles `styles`, else in a new project.
-fn em_in(styles: &[EffectiveStyle], style: &str) -> i64 {
-    styles
-        .iter()
-        .find(|s| s.key.as_str() == style)
-        .map_or_else(|| em(style), |s| s.em.0)
+/// The em height of `style` and the height of a line of it in the text styles `styles`, else in a new project.
+fn em_in(styles: &[EffectiveStyle], style: &str) -> (i64, i64) {
+    let (em, face) = (styles.iter().find(|s| s.key.as_str() == style))
+        .map_or_else(|| (em(style), &Typeface::Standard), |s| (s.em.0, &s.face));
+    (em, crate::line_height(Nm(em), face).0)
 }
 
 /// `em × share`, for a share `(num, den)`.
@@ -557,14 +554,13 @@ fn body(interfaces: &[BusInterface], grid: Grid, styles: &[EffectiveStyle]) -> S
         let k = (i128::from(nm.max(1)) * den + num - 1) / num.max(1);
         i64::try_from(k).unwrap_or(i64::MAX / 4).max(1)
     };
-    let (tag_em, data_em, socket_em) = (
+    let ((tag_em, tag_line), (data_em, data_line), (socket_em, socket_line)) = (
         em_in(styles, TAG_STYLE),
         em_in(styles, DATA_STYLE),
         em_in(styles, SOCKET_STYLE),
     );
-    let line = |em: i64| share(em, LINE);
     // Two sockets stand at least a turned label's line and its room apart.
-    let pitch = steps(line(socket_em) + 2 * PAD);
+    let pitch = steps(socket_line + 2 * PAD);
     // Each interface's sockets on the top and on the bottom edge.
     let edges: Vec<(Vec<&Socket>, Vec<&Socket>)> = interfaces
         .iter()
@@ -583,8 +579,8 @@ fn body(interfaces: &[BusInterface], grid: Grid, styles: &[EffectiveStyle]) -> S
     };
     let top_band = band(&mut edges.iter().flat_map(|(t, _)| t.iter()));
     let bottom_band = band(&mut edges.iter().flat_map(|(_, b)| b.iter()));
-    let head = steps(line(tag_em) + 2 * PAD);
-    let comp = steps(2 * line(data_em) + 2 * PAD);
+    let head = steps(tag_line + 2 * PAD);
+    let comp = steps(2 * data_line + 2 * PAD);
     let names: Vec<String> = interfaces.iter().map(BusInterface::words).collect();
     let mut widths: Vec<i64> = interfaces
         .iter()

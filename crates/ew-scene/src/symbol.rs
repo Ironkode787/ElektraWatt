@@ -209,7 +209,16 @@ pub fn lower(def: &SymbolDef, variant: Orient2) -> SymbolGeometry {
             });
         }
     }
-    let places = slot_places(def, variant, |i| {
+    // A preview prints with the styles of a new project.
+    let high = |slot: &TextSlot| {
+        let own = slot
+            .style
+            .as_ref()
+            .and_then(|s| ew_schema::standard_text_style(s.as_str()));
+        let style = own.or_else(|| ew_schema::standard_text_style(default_style_key(false, &slot.kind)));
+        style.map_or(Nm::ZERO, |s| ew_derive::line_height(s.em, &s.face))
+    };
+    let places = slot_places(def, variant, high, |i| {
         // A preview shows every place its author gave a text.
         if def.text_slots[i].visible {
             SlotLine::Prints

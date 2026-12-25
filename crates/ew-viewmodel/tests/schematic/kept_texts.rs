@@ -70,9 +70,14 @@ fn texts(shell: &ShellModel) -> Boxes {
         .collect()
 }
 
+/// The texts that stand elsewhere after, by more than a place in ticks is rounded by in nm.
 fn moved(before: &Boxes, after: &Boxes) -> Vec<(Uuid, u16)> {
+    let same = |a: Rect, b: Rect| {
+        let near = |p: ew_units::Pt2, q: ew_units::Pt2| (p.x.0 - q.x.0).abs().max((p.y.0 - q.y.0).abs()) <= 2;
+        near(a.min(), b.min()) && near(a.max(), b.max())
+    };
     (before.iter())
-        .filter(|(id, r)| after.get(id) != Some(r))
+        .filter(|(id, r)| !after.get(id).is_some_and(|a| same(*a, **r)))
         .map(|(id, _)| *id)
         .collect()
 }
@@ -186,7 +191,7 @@ fn a_sensor_wired_on_a_full_page_moves_no_text() {
         drag(&mut shell, middle(*rect), (0, -25 * MM));
         let now = texts(&shell);
         // (A text under a wire's handle is not the one the pointer takes.)
-        if now[id] != *rect {
+        if moved(&after, &now).contains(id) {
             dragged += 1;
             assert_eq!(moved(&after, &now), [*id]);
         }

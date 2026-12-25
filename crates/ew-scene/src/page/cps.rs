@@ -118,9 +118,13 @@ pub fn tag_anchor(
         None if ov.and_then(|o| o.angle).is_some() => frame.place(slot.pos)?,
         // Where the symbol puts it: on a symbol turned a quarter, placed anew round its body.
         None => frame.origin.checked_add(
-            ew_derive::slot_places(def, frame.orient, |n| {
-                ew_derive::slot_line(rep, u16::try_from(n).unwrap_or(u16::MAX), n == i)
-            })
+            // (Asked alone: no line stands beside it.)
+            ew_derive::slot_places(
+                def,
+                frame.orient,
+                |_| Nm::ZERO,
+                |n| ew_derive::slot_line(rep, u16::try_from(n).unwrap_or(u16::MAX), n == i),
+            )
             .swap_remove(i)
             .0,
         )?,

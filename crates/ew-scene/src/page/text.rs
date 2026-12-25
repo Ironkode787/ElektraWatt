@@ -53,6 +53,18 @@ impl Builder<'_> {
         self.styles.resolve_or_default(key)
     }
 
+    /// The height of one line of slot `slot` of a symbol that draws a terminal when `terminal` is set, in the style it
+    /// prints with: [`ew_derive::line_height`], or what a typeface of the project's own takes where that is more.
+    pub(crate) fn line_high(&self, terminal: bool, slot: &ew_schema::TextSlot) -> Nm {
+        let style = self.style_quiet(crate::symbol::slot_style_key(terminal, slot, self.styles).0);
+        let face = match style.family {
+            ew_text::Family::Technical => ew_schema::Typeface::TechnicalDrawing,
+            _ => ew_schema::Typeface::Standard,
+        };
+        let m = self.fonts.vertical_metrics(&style);
+        ew_derive::line_height(style.size, &face).max(m.ascent + m.descent)
+    }
+
     /// Shapes `spec.text` and places it at `spec.at` with its alignment and angle, as form graphics do.
     pub(crate) fn text(&mut self, spec: &TextSpec<'_>) {
         self.text_placed(spec, LineRule::About);

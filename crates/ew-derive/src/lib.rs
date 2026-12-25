@@ -305,8 +305,8 @@ pub use sensors::{
 };
 pub use signal_way::{WayStation, signal_ways, ways_of};
 pub use slot_place::{
-    SlotLine, align_parts, centre_radii, placed_align, slot_align, slot_angle, slot_places, transform_dir,
-    turned_with_body, upright_angle,
+    SlotLine, align_parts, centre_radii, line_height, placed_align, slot_align, slot_angle, slot_places,
+    transform_dir, turned_with_body, upright_angle,
 };
 pub use slot_words::{bus_part_words, port_box_label, slot_words};
 pub use stitch::{EdgeKind, IpInfo, Level, PairMode, ShortSource, StitchGraph, StitchGraphQ};

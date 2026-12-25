@@ -1192,7 +1192,7 @@ fn a_block_of_four_texts_crosses_a_wire_rather_than_stand_on_a_neighbours_text()
 }
 
 /// A text that prints more lines than its author's place holds and lies there on its own part's tag stands on the line
-/// next to the tag, on the side of the tag it was set on; one that holds stays where its author put it.
+/// next to the tag, on the side of the tag it was set on.
 #[test]
 fn a_text_of_more_lines_than_its_place_holds_leaves_the_tag() {
     let block = (TAG.0, 2 * TAG.1);
@@ -1203,8 +1203,6 @@ fn a_text_of_more_lines_than_its_place_holds_leaves_the_tag() {
         let place = |y| Places::At(vec![Pt::new(left, y)]);
         let tag = b.label(Owner::Part(k), 0, LabelKind::Tag, TAG, place(0));
         let data = b.label(Owner::Part(k), 1, LabelKind::Data, block, place(from));
-        let held = settle_labels(&b.page);
-        assert_eq!(find(&held, data).rank, 0, "the author's own layout");
         for l in &mut b.page.labels {
             l.overfull = l.id == data;
         }

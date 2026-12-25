@@ -176,7 +176,8 @@ impl<'a> Ground<'a> {
     }
 
     /// Whether a label of `owner` at `r` is clear of every body but its own part's (with `bodies`), every wire and every
-    /// fixed text; at its author's place (`at_first`) a fixed text only must not lie on it.
+    /// fixed text; at its author's place (`at_first`), and of its own part anywhere, a fixed text only must not lie on
+    /// it ([`geom::on_each_other`]).
     fn clear(&self, owner: Owner, r: Rect, mode: (bool, bool)) -> bool {
         self.things(owner, r, mode).next().is_none()
     }
@@ -216,8 +217,9 @@ impl<'a> Ground<'a> {
                 std::iter::once_with(move || self.fixed_grid.near(g))
                     .flatten()
                     .filter(move |&i| {
-                        if at_first {
-                            geom::texts_meet(self.fixed[i].0, r)
+                        let mine = self.is_own(owner, i);
+                        if at_first || mine {
+                            geom::on_each_other(mine, self.fixed[i].0, r)
                         } else {
                             self.fixed[i].0.overlaps(g)
                         }
@@ -251,38 +253,42 @@ impl<'a> Ground<'a> {
             .collect()
     }
 
-    /// The fixed texts `r` lies on.
-    fn fixed_met(&self, r: Rect) -> i64 {
-        (self.fixed_grid.near(r).into_iter())
-            .filter(|&i| geom::texts_meet(self.fixed[i].0, r))
-            .count() as i64
+    /// Whether fixed text `i` belongs to the part `owner`.
+    fn is_own(&self, owner: Owner, i: usize) -> bool {
+        matches!(owner, Owner::Part(p) if p.0 == self.fixed[i].1)
     }
 
-    /// What a label of `owner` at `r` costs against the ground: [`LABEL_CLASH`] for each body but its own and each
-    /// fixed text it lies on and for leaving the drawing area; [`TEXT_CROSSED`] and [`TEXT_STEP`] per tick inside for
-    /// each wire across it. In sixteenths of a step.
-    fn cost(&self, owner: Owner, r: Rect) -> i64 {
+    /// The fixed texts a label of `owner` in `boxes` lies on.
+    fn fixed_met(&self, owner: Owner, boxes: &[Rect]) -> i64 {
+        met(&self.fixed_grid, boxes, |i, r| {
+            geom::on_each_other(self.is_own(owner, i), self.fixed[i].0, r)
+        })
+    }
+
+    /// What a label of `owner` in `boxes` (a block's lines, else its one box) costs against the ground:
+    /// [`LABEL_CLASH`] for each body but its own and each fixed text it lies on and for leaving the drawing area;
+    /// [`TEXT_CROSSED`] and [`TEXT_STEP`] per tick inside for each wire across it. In sixteenths of a step.
+    fn cost(&self, owner: Owner, boxes: &[Rect]) -> i64 {
         let own = self.own_part(owner);
         let step = i64::from(TICKS_PER_STEP);
-        let mut clashes = i64::from(!self.inside(r)) + i64::from(self.across_own(owner, r));
-        clashes += self
-            .body_grid
-            .near(r)
-            .into_iter()
-            .filter(|&i| Some(self.bodies[i].0) != own && geom::texts_meet(self.bodies[i].1, r))
-            .count() as i64;
-        clashes += self.fixed_met(r);
+        let mut clashes = i64::from(!boxes.iter().all(|r| self.inside(*r)))
+            + i64::from(boxes.iter().any(|r| self.across_own(owner, *r)));
+        clashes += met(&self.body_grid, boxes, |i, r| {
+            Some(self.bodies[i].0) != own && geom::texts_meet(self.bodies[i].1, r)
+        });
+        clashes += self.fixed_met(owner, boxes);
         // A wire nearer than LABEL_CLEAR runs across the text as a reader sees it (§1.3): one along its edge too.
         // A segment incident to a pin costs half again, so that another wire is crossed before it; a wire across never
         // costs as much as a body under the text. Texts on texts are counted before any of this (`unit_cost`). Sliding
         // clear beats any wire by the bound of the rank penalty (`unit_cost`).
-        let g = r.grown(LABEL_CLEAR);
         let mut across: BTreeMap<WireId, (i64, bool)> = BTreeMap::new();
-        for i in self.seg_grid.near(g) {
-            if let Some(s) = geom::stretch_inside(self.segs[i].1, g) {
-                let entry = across.entry(self.segs[i].0).or_default();
-                entry.0 += geom::length(s);
-                entry.1 |= self.segs[i].2;
+        for g in boxes.iter().map(|r| r.grown(LABEL_CLEAR)) {
+            for i in self.seg_grid.near(g) {
+                if let Some(s) = geom::stretch_inside(self.segs[i].1, g) {
+                    let entry = across.entry(self.segs[i].0).or_default();
+                    entry.0 += geom::length(s);
+                    entry.1 |= self.segs[i].2;
+                }
             }
         }
         let clash = LABEL_CLASH * step;
@@ -295,6 +301,14 @@ impl<'a> Ground<'a> {
                 })
                 .sum::<i64>()
     }
+}
+
+/// How many of the things of `grid` one of `boxes` meets.
+fn met(grid: &Buckets, boxes: &[Rect], meets: impl Fn(usize, Rect) -> bool) -> i64 {
+    (boxes.iter())
+        .flat_map(|r| grid.near(*r).into_iter().filter(|&i| meets(i, *r)))
+        .collect::<BTreeSet<usize>>()
+        .len() as i64
 }
 
 /// The geometry of a part that its labels' places follow from.
@@ -356,9 +370,9 @@ impl Shape {
 /// Labels (blocks) are placed in the order of their kind's priority, then of their owner's place (top, then left),
 /// then of their ID. Each takes its first place that lies in the drawing area and off the frame's bands and is clear
 /// by [`LABEL_CLEAR`] of every part's body but its own (an outline drawn round other parts is no body), every wire
-/// segment, every fixed text and every label placed before it. At its author's place it only must not lie on a fixed
-/// text or a text of its own part, and a pin's number there may stand on another part's body; two texts of one part
-/// at their author's places, one over the other or one a pin's number, do not count against each other. A label
+/// segment, every fixed text and every label placed before it; on a text of its own part it only must not lie, and may
+/// stand flush with it ([`geom::on_each_other`]). A block is asked line by line. At its author's place it only must not
+/// lie on a fixed text either, and a pin's number there may stand on another part's body. A label
 /// stands nowhere it reads as another part's (nearer another part of the same body size than its own); a label of a
 /// part without pins stays inside its outline or clear of it; a place that is the first place of a label not yet
 /// placed is taken only when no other is clear. A text whose author's place lies on a text of its own part placed
@@ -459,8 +473,7 @@ fn settle(page: &DraftPage) -> Vec<Settled> {
         // The place of the row's kept texts, before its own.
         let row = row_places(&ground, &units, u).into_iter().find(|r| {
             let at_first = list[0].0 == *r && authors(&units[u], 0);
-            ground.clear(units[u].owner, *r, (bodies(&units[u], at_first), at_first))
-                && labels_clear(&units, &placed, &grid, u, (*r, at_first))
+            unit_clear(&ground, &units, &placed, &grid, u, *r, at_first)
         });
         if let Some(r) = row {
             let k = list.iter().position(|x| x.0 == r).unwrap_or_else(|| {
@@ -484,8 +497,7 @@ fn settle(page: &DraftPage) -> Vec<Settled> {
             .collect();
         let clear = list.iter().enumerate().position(|(k, (r, _))| {
             let at_first = authors(&units[u], k);
-            ground.clear(units[u].owner, *r, (bodies(&units[u], at_first), at_first))
-                && labels_clear(&units, &placed, &grid, u, (*r, at_first))
+            unit_clear(&ground, &units, &placed, &grid, u, *r, at_first)
                 && (at_first
                     || before == Some(*r) && reserved_except(&units, &placed, &firsts, &same, *r) == 0
                     || reserved(&units, &placed, &firsts, u, *r) == 0)
@@ -554,12 +566,7 @@ fn settle(page: &DraftPage) -> Vec<Settled> {
         let Some((r, rank, turned)) = placed[u] else {
             continue;
         };
-        for &(i, offset) in &unit.members {
-            let rect = if unit.members.len() == 1 {
-                r
-            } else {
-                Rect::sized(r.top_left().plus(offset), page.labels[i].size)
-            };
+        for (&(i, _), rect) in unit.members.iter().zip(lines(&ground, unit, r)) {
             out.push(Settled {
                 id: page.labels[i].id,
                 rect,
@@ -615,17 +622,8 @@ fn places_of(
     let mut list = candidates(ground, unit, by);
     if let (Some(first), Owner::Part(_)) = (unit.given.first(), unit.owner)
         && !matches!(unit.kind, LabelKind::PinNumber(_))
-        && let Some(on) = beside
-            .iter()
-            .filter(|r| {
-                let laid_out = if unit.overfull {
-                    geom::line_gaps_only(**r, *first)
-                } else {
-                    geom::stacked(**r, *first)
-                };
-                geom::texts_meet(**r, *first) && !laid_out
-            })
-            .copied()
+        && let Some(on) = (beside.iter().copied())
+            .filter(|r| geom::on_each_other(true, *r, *first))
             .reduce(Rect::union)
     {
         let under = bx(first.x0, on.y1 + LABEL_CLEAR, first.size());
@@ -761,9 +759,7 @@ fn place_row(
             let at_first = authors(&units[u], k);
             // The row's own first places are not reserved against it: its members move together.
             let taken = reserved_except(units, placed, firsts, row, r);
-            let free = ground.clear(units[u].owner, r, (bodies(&units[u], at_first), at_first))
-                && labels_clear(units, placed, grid, u, (r, at_first))
-                && (at_first || taken == 0);
+            let free = unit_clear(ground, units, placed, grid, u, r, at_first) && (at_first || taken == 0);
             if free {
                 placed[u] = Some((r, k as u32, turned));
                 grid.insert(u, r);
@@ -825,12 +821,7 @@ fn own_places(ground: &Ground<'_>, units: &[Unit]) -> Vec<(LabelId, Rect)> {
         let Some((r, _)) = candidates(ground, unit, (&[], None)).first().copied() else {
             continue;
         };
-        for &(i, offset) in &unit.members {
-            let rect = if unit.members.len() == 1 {
-                r
-            } else {
-                Rect::sized(r.top_left().plus(offset), page.labels[i].size)
-            };
+        for (&(i, _), rect) in unit.members.iter().zip(lines(ground, unit, r)) {
             out.push((page.labels[i].id, rect));
         }
     }
@@ -879,63 +870,62 @@ fn authors(unit: &Unit, k: usize) -> bool {
     k == 0 && !unit.given.is_empty()
 }
 
-/// Whether two placed units of one owner stand where each one's author put it, one over the other or one of them a
-/// pin's number: the symbol author's layout, and they do not count against each other (their boxes may overlap by the
-/// fonts' line gaps; two texts that the author's layout, turned, sets on one row do count, and so does a text that
-/// prints more than its place was made for).
-fn both_authors(
-    units: &[Unit],
-    (u, at_u, r): (usize, bool, Rect),
-    (v, at_v, o): (usize, bool, Rect),
-) -> bool {
-    at_u && at_v
-        && units[u].owner == units[v].owner
-        && authors_layout(
-            (units[u].kind, r, units[u].overfull),
-            (units[v].kind, o, units[v].overfull),
-        )
+/// The box of each label of `unit` where the unit stands at `r`.
+fn lines<'a>(ground: &'a Ground<'_>, unit: &'a Unit, r: Rect) -> impl Iterator<Item = Rect> + 'a {
+    let one = unit.members.len() == 1;
+    unit.members.iter().map(move |&(i, offset)| match one {
+        true => r,
+        false => Rect::sized(r.top_left().plus(offset), ground.page.labels[i].size),
+    })
 }
 
-/// Whether two texts of one owner, both where their author put them, stand as the author's layout: one over the other,
-/// or one of them a pin's number. A text that prints more than its place was made for (the last of each) is no part of
-/// that layout: the two then share the fonts' line gaps at most.
-pub(crate) fn authors_layout(
-    (a, r, a_full): (LabelKind, Rect, bool),
-    (b, o, b_full): (LabelKind, Rect, bool),
-) -> bool {
-    if a_full || b_full {
-        return geom::line_gaps_only(r, o);
-    }
-    let pin = |k: LabelKind| matches!(k, LabelKind::PinNumber(_));
-    pin(a) || pin(b) || geom::stacked(r, o)
-}
-
-/// Whether `r` (its unit's author's place or not) keeps [`LABEL_CLEAR`] from every placed label but unit `u`. At its
-/// author's place it only must not lie on a label of its own part, and not even that where both stand at their
-/// author's places as the author laid them out ([`both_authors`]).
-fn labels_clear(
+/// Whether unit `u` is clear at `r`, at its author's place with `at_first`, against the ground and the labels placed. A
+/// block is asked line by line, as a held one is (§5.5): its box takes in the empty room beside its short lines, where
+/// a neighbour's pin may be named. Whether it reads as another part's is its whole box's to say.
+fn unit_clear(
+    ground: &Ground<'_>,
     units: &[Unit],
     placed: &[Option<(Rect, u32, bool)>],
     grid: &Buckets,
     u: usize,
-    (r, at_first): (Rect, bool),
+    r: Rect,
+    at_first: bool,
+) -> bool {
+    let unit = &units[u];
+    let mode = (bodies(unit, at_first), at_first);
+    ground.reads_as(unit.owner, r).is_empty()
+        && lines(ground, unit, r).all(|line| {
+            (ground.things(unit.owner, line, mode)).all(|t| matches!(t, Thing::ReadsAs(_)))
+                && labels_clear(ground, units, placed, grid, u, line)
+        })
+}
+
+/// Whether the line `r` of unit `u` lies on no placed label of its own part ([`geom::on_each_other`]) and keeps
+/// [`LABEL_CLEAR`] from every other but `u`'s.
+fn labels_clear(
+    ground: &Ground<'_>,
+    units: &[Unit],
+    placed: &[Option<(Rect, u32, bool)>],
+    grid: &Buckets,
+    u: usize,
+    r: Rect,
 ) -> bool {
     let g = r.grown(LABEL_CLEAR);
     !grid.near(g).into_iter().any(|v| {
-        let Some((o, k, _)) = placed[v] else { return false };
-        if v == u || both_authors(units, (u, at_first, r), (v, authors(&units[v], k as usize), o)) {
-            return false;
-        }
-        if at_first && units[v].owner == units[u].owner {
-            geom::texts_meet(o, r)
-        } else {
-            o.overlaps(g)
-        }
+        let Some((o, _, _)) = placed[v] else { return false };
+        v != u
+            && lines(ground, &units[v], o).any(|o| {
+                if units[v].owner == units[u].owner {
+                    geom::on_each_other(true, o, r)
+                } else {
+                    o.overlaps(g)
+                }
+            })
     })
 }
 
-/// What unit `u` costs at `r`, `k` places down its list, against the ground and the labels placed but itself: the texts
-/// it lies on, which are compared first (two texts on each other cannot be read, doc 06a-measure-model §1.2: no number
+/// What unit `u` costs at `r`, `k` places down its list (a block by its lines, as [`unit_clear`] asks it), against the
+/// ground and the labels placed but itself: the texts it lies on, which are compared first (two texts on each other cannot be read, doc 06a-measure-model §1.2: no number
 /// of wires across a text is worse), and the cost.
 fn unit_cost(
     ground: &Ground<'_>,
@@ -947,25 +937,17 @@ fn unit_cost(
     k: usize,
 ) -> (i64, i64) {
     let step = i64::from(TICKS_PER_STEP);
-    let on_labels = grid
-        .near(r)
-        .into_iter()
-        .filter(|&v| {
-            v != u
-                && placed[v].is_some_and(|(o, vk, _)| {
-                    !both_authors(
-                        units,
-                        (u, authors(&units[u], k), r),
-                        (v, authors(&units[v], vk as usize), o),
-                    ) && geom::texts_meet(o, r)
-                })
-        })
-        .count() as i64;
+    let boxes: Vec<Rect> = lines(ground, &units[u], r).collect();
+    let on_labels = met(grid, &boxes, |v, r| {
+        let own = units[v].owner == units[u].owner;
+        let on = |o| lines(ground, &units[v], o).any(|o| geom::on_each_other(own, o, r));
+        v != u && placed[v].is_some_and(|(o, _, _)| on(o))
+    });
     // Bound rank penalty strictly below TEXT_CROSSED so sliding clear along a candidate list always beats
     // crossing any wire (§5.3); ties at the cap still prefer earlier ranks via `min_by_key(..., k)`.
     let rank_cost = (k as i64 * LABEL_RANK * step).min(TEXT_CROSSED * step - 1);
-    let cost = ground.cost(units[u].owner, r) + on_labels * LABEL_CLASH * step + rank_cost;
-    (on_labels + ground.fixed_met(r), cost)
+    let cost = ground.cost(units[u].owner, &boxes) + on_labels * LABEL_CLASH * step + rank_cost;
+    (on_labels + ground.fixed_met(units[u].owner, &boxes), cost)
 }
 
 /// The labels' texts on texts and their cost on the page, every placed unit at its place ([`unit_cost`]).
@@ -990,12 +972,15 @@ fn repair(
     grid: &mut Buckets,
 ) {
     let clear_at = |placed: &[Option<(Rect, u32, bool)>], grid: &Buckets, u: usize, k: usize| {
-        let at_first = authors(&units[u], k);
-        ground.clear(
-            units[u].owner,
+        unit_clear(
+            ground,
+            units,
+            placed,
+            grid,
+            u,
             lists[u][k].0,
-            (bodies(&units[u], at_first), at_first),
-        ) && labels_clear(units, placed, grid, u, (lists[u][k].0, at_first))
+            authors(&units[u], k),
+        )
     };
     for &(u, wanted) in clashing {
         let Some((ur, _, _)) = placed[u] else { continue };

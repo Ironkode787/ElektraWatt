@@ -23,7 +23,8 @@ change here.
 - behaviour-change: Terminal… asks for Tag of a new strip only for a new strip.
 - behaviour-change: An interruption point placed level with a free pin close by joins it with a wire, as a symbol does; Alt places it free.
 - behaviour-change: A PLC card whose channels just miss the width of the page is drawn with its channels closer together, so eight channels on an A4 page of 4 mm grid stay one box.
-- behaviour-change: The lines of a symbol's text that stand close move together when a wire sends them to another place, and EW-CORE-075 no longer names them.
+- behaviour-change: No line of a symbol's text prints over another: where the symbol sets its lines nearer together than the letters are high, as a sensor's on the 2.65 mm grid, they stand a line's height apart, away from the tag. They move together when a wire sends them to another place, and EW-CORE-075 no longer names them.
+- behaviour-change: A page of an older project may look different where the lines of a symbol printed over each other: they open when the page is drawn. A text you set stays where it is, and the file is unchanged until an edit moves a text.
 - text-change: EW-CORE-075 and EW-CORE-076 say that a wire's number and a cable's texts cannot be dragged, and what moves them.
 - behaviour-change: Delete with the keyboard in Pages offers a page only when you chose its row there (Ctrl+click or the arrow keys); else it deletes what the drawing shows as selected. The card of a page's Delete closes when you choose something else.
 - behaviour-change: A new order in Junction sequence… turns the junction's bevel with it.

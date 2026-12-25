@@ -7,7 +7,6 @@
 use std::collections::BTreeMap;
 
 use crate::consts::{LABEL_CLEAR, LINE_GAP};
-use crate::geom::{self};
 use crate::model::{LabelId, LabelKind, Owner, PartId, Places, Pt, Rect, Side, TextAlign, Tick};
 
 use super::places::mark_name_beyond;
@@ -104,26 +103,19 @@ pub(super) fn units(ground: &Ground<'_>, kept: bool) -> Vec<Unit> {
     for (_, mut members) in sides {
         members.sort();
         let mut block: Vec<(usize, Rect)> = Vec::new();
-        let mut rest: Vec<usize> = Vec::new();
-        for (_, _, _, i, r) in members {
-            let joins = match block.iter().map(|(_, b)| *b).reduce(Rect::union) {
-                None => true,
-                // Line under line: beside none of the block, under or over it with at most a quarter step between, or
-                // sharing no more than the fonts' line gaps (lines set close, as a column that closed up is).
-                Some(u) => {
-                    let line = LINE_GAP;
-                    !(block.iter()).any(|(_, b)| geom::texts_meet(*b, r) && !geom::line_gaps_only(*b, r))
-                        && r.x0 < u.x1
-                        && u.x0 < r.x1
-                        && r.y0 <= u.y1 + line
-                        && u.y0 <= r.y1 + line
-                }
-            };
-            if joins {
-                block.push((i, r));
-            } else {
-                rest.push(i);
-            }
+        let mut rest: Vec<(usize, Rect)> = members.into_iter().map(|m| (m.3, m.4)).collect();
+        // Line under line: on none of the block, under or over it with at most a quarter step between. A line joins
+        // through the one between it and the first, which may come after it in the order.
+        while let Some(k) = rest.iter().position(|(_, r)| {
+            block.iter().map(|(_, b)| *b).reduce(Rect::union).is_none_or(|u| {
+                !block.iter().any(|(_, b)| b.overlaps(*r))
+                    && r.x0 < u.x1
+                    && u.x0 < r.x1
+                    && r.y0 <= u.y1 + LINE_GAP
+                    && u.y0 <= r.y1 + LINE_GAP
+            })
+        }) {
+            block.push(rest.remove(k));
         }
         if block.len() == 1 {
             out.push(alone(block[0].0));
@@ -144,7 +136,7 @@ pub(super) fn units(ground: &Ground<'_>, kept: bool) -> Vec<Unit> {
                 overfull: block.iter().any(|(i, _)| page.labels[*i].overfull),
             });
         }
-        out.extend(rest.into_iter().map(alone));
+        out.extend(rest.into_iter().map(|(i, _)| alone(i)));
     }
     for (p, members) in sensor_marks {
         let places: Vec<Vec<Rect>> = members
@@ -217,8 +209,9 @@ pub(super) fn kept_boxes(ground: &Ground<'_>) -> BTreeMap<usize, Rect> {
     out
 }
 
-/// The blocks of one part's texts as they stand (§5.5): the lines that stand one under the other, at most a quarter
-/// step apart, top to bottom; a pin's number alone; a sensor mark's texts always one.
+/// The blocks of one part's texts as they stand (§5.5): the lines in their order down the page, each at most a quarter
+/// step under the one before it; a pin's number alone; a sensor mark's texts always one. Lines an older version kept on
+/// each other join too: [`refit`] opens them.
 pub(super) fn blocks(lines: &[(LabelKind, Rect)]) -> Vec<Vec<usize>> {
     let mut order: Vec<usize> = (0..lines.len()).collect();
     order.sort_by_key(|&i| (lines[i].1.y0, lines[i].1.x0, i));
@@ -230,12 +223,7 @@ pub(super) fn blocks(lines: &[(LabelKind, Rect)]) -> Vec<Vec<usize>> {
             if kind == LabelKind::SensorMark || above == LabelKind::SensorMark {
                 return kind == above;
             }
-            kind.blocks()
-                && above.blocks()
-                && geom::stacked(a, r)
-                && a.x0 < r.x1
-                && r.x0 < a.x1
-                && r.y0 <= a.y1 + LINE_GAP
+            kind.blocks() && above.blocks() && a.x0 < r.x1 && r.x0 < a.x1 && r.y0 <= a.y1 + LINE_GAP
         });
         match home {
             Some(block) => block.push(i),
@@ -248,13 +236,14 @@ pub(super) fn blocks(lines: &[(LabelKind, Rect)]) -> Vec<Vec<usize>> {
 /// The lines of a block beside `body`, top to bottom, each with the box it stands in, its size now and its alignment,
 /// fitted to their sizes now (§5.5 rule 3): the block keeps the edge that faces the body (left of its middle its right
 /// edge, right of it its left edge, else each line its alignment) and its top, over the body its bottom; the gaps
-/// between its lines stay.
+/// between its lines stay, and a line on the one before it opens to where that ends, away from the body.
 pub(super) fn refit(body: Rect, lines: &[(Rect, (Tick, Tick), TextAlign)]) -> Vec<Rect> {
     let Some(was) = lines.iter().map(|l| l.0).reduce(Rect::union) else {
         return Vec::new();
     };
     let taller: Tick = lines.iter().map(|(r, size, _)| size.1 - r.h()).sum();
-    let mut dy = if was.y1 <= body.y0 { -taller } else { 0 };
+    let over = was.y1 <= body.y0;
+    let mut dy = if over { -taller } else { 0 };
     let mut out: Vec<Rect> = Vec::new();
     for &(r, (w, h), align) in lines {
         let x = match align {
@@ -264,6 +253,23 @@ pub(super) fn refit(body: Rect, lines: &[(Rect, (Tick, Tick), TextAlign)]) -> Ve
         };
         out.push(Rect::sized(Pt::new(x, r.y0 + dy), (w, h)));
         dy += h - r.h();
+    }
+    for k in 1..out.len() {
+        // From the line that stays: the last one over the body, else the first.
+        let (stays, gives) = if over {
+            (out.len() - k, out.len() - k - 1)
+        } else {
+            (k - 1, k)
+        };
+        let (a, b) = (out[stays], out[gives]);
+        if a.x0 < b.x1 && b.x0 < a.x1 {
+            let by = if over {
+                (a.y0 - b.y1).min(0)
+            } else {
+                (a.y1 - b.y0).max(0)
+            };
+            out[gives] = b.moved(Pt::new(0, by));
+        }
     }
     let now = out.iter().copied().reduce(Rect::union).unwrap_or(was);
     let middle = body.centre().x;

@@ -908,32 +908,3 @@ fn a_kept_text_makes_no_room_for_another() {
     label.expect("a label").kept = Some(own.moved(Pt::default().minus(p(10, 10))));
     assert_eq!(find(&settle_labels(&b.page), one).rect, own);
 }
-
-/// Lines a symbol's author set close, sharing the fonts' line gap, are one block: a wire through them sends them
-/// together to the other side, where they stand as their author set them and lie on nothing (the function text followed
-/// the rating alone, and the check named the two).
-#[test]
-fn lines_set_close_step_aside_together() {
-    let mut b = Page::new(40, 30);
-    let part = b.device("K1", p(20, 10));
-    let x = -s(1) - LABEL_CLEAR - TAG.0;
-    let close = TAG.1 - TAG.1 / 8;
-    let ids = [
-        text(&mut b, part, 0, LabelKind::Tag, Pt::new(x, 0), TAG),
-        text(&mut b, part, 1, LabelKind::Data, Pt::new(x, close), TAG),
-        text(&mut b, part, 2, LabelKind::Data, Pt::new(x, 2 * close), TAG),
-    ];
-    let before = b.page.clone();
-    down(&mut b, "W", s(20) + x + TAG.0 / 2, (2, 26));
-    let held = held(&before, &b.page);
-    let at = ids.map(|i| find(&held.settled, i).rect);
-    assert!(at.iter().all(|r| r.x0 > s(20)), "beside the wire: {at:?}");
-    assert_eq!(
-        [at[1].y0 - at[0].y0, at[2].y0 - at[1].y0],
-        [close, close],
-        "{at:?}"
-    );
-    let after = stored(&b.page, &held);
-    let found = ew_drafting::measure(&after).findings.texts_on_texts;
-    assert_eq!(found, [], "the block lies on nothing");
-}

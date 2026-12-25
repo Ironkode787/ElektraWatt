@@ -108,7 +108,8 @@ rectangles touch or overlap (`a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.
 with no inward `grown(-1)` shrink. Flush contact and 1–2 tick overlaps are therefore rejected in `Ground::clear` and
 `labels_clear` and counted as clashes in `unit_cost` and `measure` (`texts_on_texts`, `texts_on_parts`).
 `measure::parts_on_parts` checks interior body overlap (`overlaps`) so abutting part outlines are not conflated with
-text collisions.
+text collisions. Two texts of one symbol lie on each other only where their boxes overlap (§5.6.1):
+`geom::on_each_other` asks the one or the other.
 
 **Crossing a wire vs sliding clear.** When a label has no fully clear place (`unit_cost`) or moves during repair,
 crossing any wire costs strictly more than stepping down the label's candidate list to a slid clear position: the rank
@@ -416,15 +417,21 @@ rounded up to a whole tick of the symbol's grid. It works in two steps:
 So boxes of one symbol's lines may stand flush and never overlap, and that is the one test after it: **two texts of
 one symbol lie on each other when their boxes overlap** (`Rect::overlaps`), at home or away, whichever way they read.
 Texts of different owners keep the contact test of §5.3. A text's box is rounded from its symbol's origin, not from the
-page's, so flush lines stay flush on a symbol that stands off the grid. A pin's number at its author's place stays its
-pin's.
+page's, so flush lines stay flush on a symbol that stands off the grid; on a symbol drawn for another grid than its
+page's, where a line may end between two ticks, both ends go to the nearest tick. A pin's number at its author's place
+stays its pin's.
+
+**A block is judged by its lines.** At every place of its list each line of a block is clear, or lies on something, in
+its own box (`unit_clear`, `unit_cost`). The box round the block takes in the empty room beside its short lines: judged
+by that, a block of four or five lines never fits between two sensors of a card, where the neighbour's pin is named
+beside its short lines. Only whether a block reads as another symbol's (§5.3) is asked of its whole box.
 
 | Place today | Becomes |
 |---|---|
 | `slot_places`, `columns` (closes up, no height) | the two steps above; its callers (page, strip tag, anchor cell, preview in Parts, Drive a cylinder) give `high` |
 | `LINE` in `bus_symbol` (1.37 em for every typeface) | `line_height` |
 | slots 0.75 or 1 step apart (`proximity-sensor-pnp`, `cylinder-sensor`, `terminal`, `pn-port`, `valve-solenoid`, `blackbox`, and a tag over its text: `pe`, `fe`, `silencer`, `air-supply`) | unchanged: harmless, as in a symbol a person draws |
-| `units` (a block joins lines sharing up to a quarter) | joins lines whose boxes do not overlap, at most `LINE_GAP` apart |
+| `units` (a block joins lines sharing up to a quarter) | joins lines whose boxes do not overlap, at most `LINE_GAP` apart, also through a line between them |
 | `blocks`, `refit` (kept lines, sharing up to a half) | joins by order down the page; `refit` opens lines that overlap, away from the body |
 | `places_of` (`labels.rs:622`: a quarter, a half) | a text's first place is taken unless it overlaps a text of its own symbol |
 | `both_authors`, `authors_layout` (`labels.rs:893`, `:902`: a half; a quarter where `overfull`) | gone; `labels_clear`, `unit_cost` and `touch` ask the one test |
