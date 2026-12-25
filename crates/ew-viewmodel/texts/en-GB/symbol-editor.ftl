@@ -105,7 +105,6 @@ symbol-graphic-item = { $p0 } { $p1 }
 
 symbol-more-shapes = More shapes
 
-symbol-place-new-page = Place on a new page with its grid
 
 symbol-end-x = End x (mm)
 symbol-end-y = End y (mm)
@@ -162,7 +161,6 @@ symbol-not-saved = Not saved yet
 symbol-file-required = Choose a symbol file first.
 symbol-scratch-title = Symbol test: { $p0 }
 symbol-placed = Test copy placed on this page.
-symbol-not-published = The symbol is not in a library as drawn. Save it to a library first.
 symbol-confirm-title = Save the symbol { $p0 }?
 symbol-confirm-text = The symbol has changes that are not in a library. Leaving without saving drops them.
 symbol-save-symbol = Save symbol

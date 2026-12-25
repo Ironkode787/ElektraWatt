@@ -106,7 +106,6 @@ symbol-graphic-item = { $p0 } { $p1 }
 
 symbol-more-shapes = Meer vormen
 
-symbol-place-new-page = Op een nieuwe pagina met zijn raster plaatsen
 
 symbol-end-x = Eindpunt x (mm)
 symbol-end-y = Eindpunt y (mm)
@@ -160,7 +159,6 @@ symbol-not-saved = Nog niet opgeslagen
 symbol-file-required = Kies eerst een symboolbestand.
 symbol-scratch-title = Symbooltest: { $p0 }
 symbol-placed = Testkopie op deze pagina geplaatst.
-symbol-not-published = Het symbool staat niet zoals getekend in een bibliotheek. Sla het eerst op in een bibliotheek.
 symbol-confirm-title = Symbool { $p0 } opslaan?
 symbol-confirm-text = Het symbool heeft wijzigingen die niet in een bibliotheek staan. Weggaan zonder opslaan laat ze vervallen.
 symbol-save-symbol = Symbool opslaan

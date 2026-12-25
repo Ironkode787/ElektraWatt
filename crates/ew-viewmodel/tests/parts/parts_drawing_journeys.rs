@@ -657,6 +657,67 @@ fn the_ways_into_parts_drawing_work_from_a_page() {
     assert!(s.symbol_editor().is_some(), "the piece's drawing");
 }
 
+/// A part whose piece he drew himself on 4 mm, a polyline among its shapes, is saved and placed on a page of the 2.65 mm
+/// grid as any other part is: the page draws his symbol's copy on its own grid, for the function the part gives. A
+/// placed symbol of the same function is changed for his there too.
+#[test]
+fn a_part_drawn_with_a_symbol_of_his_own_is_placed_on_a_page_of_another_grid() {
+    let tmp = Tmp::new("drawing-own-piece-grid");
+    let mut s = project(&tmp);
+    own_contactor(&mut s, "MY-CON-7");
+    done(&mut s, "parts.draw", json!({"piece": 0, "from": "change"}));
+    let path = json!({"points": [[4, 4], [2, 4], [2, 8]], "closed": false});
+    done(&mut s, "symbol.path", path);
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    let fine = json!({"number": 102, "title": "Fine", "kind": "multi_line", "grid": {"num": 7_937_500, "den": 3}});
+    let page = json!({"cmd": "page.create", "params": fine});
+    done(&mut s, "command.run", page);
+    done(&mut s, "page.goto", json!({"folio": "102"}));
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "picker.filter", json!({"text": "MY-CON-7"}));
+    done(&mut s, "picker.choose", json!({}));
+    if s.picker().is_some() {
+        done(&mut s, "picker.choose", json!({}));
+    }
+    click(&mut s, (20, 20));
+    done(&mut s, "tool.select", json!({}));
+    let grid = ew_viewmodel::ew_api::symbols::units::Grid::QET_10PX;
+    let on_page = |s: &ShellModel| {
+        let tables = tables(s);
+        let near = |v: i64| {
+            let n = ew_viewmodel::ew_api::symbols::units::Nm(v);
+            grid.at(grid.snap(n)).is_some_and(|g| (g.0 - v).abs() <= 1)
+        };
+        assert!(tables.cps.iter().all(|c| near(c.at.0) && near(c.at.1)), "{:?}", tables.cps);
+        let labels: Vec<String> = tables.cps.iter().map(|c| c.label.clone()).collect();
+        (tables.reps.clone(), labels)
+    };
+    let (reps, labels) = on_page(&s);
+    assert_eq!(reps.len(), 1, "his part's coil");
+    assert!(labels[0].ends_with(":A1") && labels[1].ends_with(":A2"), "{labels:?}");
+    let his = reps[0].symbol_key.clone();
+    assert_ne!(his, "ew.iec.coil@qet10", "drawn with his symbol, not the starter's");
+    // A coil of the starter set, changed for his.
+    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "place.pick", json!({"symbol": "ew.iec.coil@qet10", "letter": "K"}));
+    click(&mut s, (40, 20));
+    done(&mut s, "tool.select", json!({}));
+    let placed = on_page(&s).0;
+    let coil = placed.iter().find(|r| r.symbol_key != his).expect("the starter's coil");
+    crate::common::select_ids(&mut s, &[coil.id.to_string()]);
+    done(&mut s, "rep.exchange", json!({}));
+    done(&mut s, "picker.filter", json!({"text": "MY-CON-7"}));
+    done(&mut s, "picker.choose", json!({}));
+    let centre = ((coil.body[0] + coil.body[2]) / 2, (coil.body[1] + coil.body[3]) / 2);
+    let at = s.canvas().unwrap().page().snapper.page_to_sheet(centre);
+    cursor(&mut s, at);
+    done(&mut s, "canvas.activate", json!({}));
+    done(&mut s, "ui.dismiss", json!({}));
+    assert!(on_page(&s).0.iter().all(|r| r.symbol_key == his), "{:?}", on_page(&s).0);
+}
+
 /// What the drawing's context menu greys says what the action itself says when it is refused (`Whole::symbol_refusal`):
 /// a starter symbol he only views refuses what changes it in the words of its lock and lets Copy go; nothing selected
 /// refuses what acts on the selection; Paste is refused until something was copied.

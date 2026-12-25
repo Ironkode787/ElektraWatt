@@ -674,7 +674,6 @@ error-history-changed = het project is gewijzigd onder de stap { $p0 }
 error-command-internal = Een interne fout stopte de opdracht: { $p0 }
 error-command-unrecorded = Een interne fout stopte de opdracht: de stap kon niet worden vastgelegd
 error-command-reference = Een element dat deze stap noemt staat niet in het project
-reason-symbol-grid = Dit symbool is getekend op het verbindingsraster { $p0 }, en deze pagina gebruikt { $p1 }. Plaats het op een pagina met zijn raster.
 reason-route = De routes worden eerst als voorbeeld getoond
 reason-eplan-no-change = Geen artikelkopie van het project zou veranderen
 reason-eplan-how-parts = Een EPLAN-artikelbestand wordt nu in Artikelen gelezen: parts.import met het bestand zet zijn artikelen daar als een set, Opslaan schrijft ze in Mijn artikelen, en Ze bijwerken… (parts.import met update) werkt de kopieën ervan in dit project bij

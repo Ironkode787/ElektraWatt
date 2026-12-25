@@ -125,8 +125,8 @@ A part drawn as pieces (a coil, a contact) shows in each piece's **Symbol** cell
 starter's marked as such, and offers the symbols of what the piece is. **Draw a new symbol…** opens a drawing of the
 piece's function with its pins standing on it already; **Change it for this part…** opens your copy of the symbol
 that draws the piece now. The symbol it came from stays as it is; yours is kept with your parts and draws this piece
-only. **Done** gives the piece the symbol; the part's Save keeps it, and a page draws the piece with it where the page
-has it (a page of another grid takes the first symbol of the piece's function).
+only. **Done** gives the piece the symbol; the part's Save keeps it, and a page draws the piece with it; a page of
+another connection grid takes a copy of it drawn on the page's grid.
 
 ## The box of a part
 
@@ -219,10 +219,9 @@ The window and `.ewui` scripts share these actions:
 | `symbol.scratch` | none; Test on a page |
 
 Action coordinates are **millimetres**, unlike JSON document coordinates. Placement snaps the insertion point to
-the destination page grid; it never moves a pin within the symbol. A different symbol/page grid is refused
-before changing the project, and the refusal offers a new page with the symbol's grid: **Place on a new page with
-its grid** (`symbol.new_page`) places the saved symbol there and selects it while the drawing is saved and unchanged
-since, and **Test on a new page** places a test copy otherwise. A new drawing or an import over a drawing with changes
+the destination page grid; it never moves a pin within the symbol. On a page of another connection grid than the
+symbol's the copy placed is drawn on the page's grid, every pin on a point of it. **Test on a page** makes a page
+with the symbol's own grid. A new drawing or an import over a drawing with changes
 not saved requires `discard: true` in a script. While a box is arranged, `parts.save`, `symbol.undo`, `symbol.redo`,
 `symbol.delete`, `symbol.nudge` and `symbol.prop` act on the box. `app.quit` with `discard: true` discards a drawing
 not saved. `ui.describe` and the script state expose the open drawing and its findings.

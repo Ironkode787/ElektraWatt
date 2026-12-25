@@ -154,8 +154,6 @@ pub struct SymbolEditor {
     pub tool: &'static str,
     /// Last operation's error, also shown under the editor controls.
     pub error: Option<Why>,
-    /// Whether that error is the page's other connection grid, which offers Place on a new page with its grid.
-    pub offer_new_page: bool,
     /// The draft as last published and the published symbol's picker address (`library:<library>:<item>`).
     pub(in crate::shell) published: Option<(SymbolDraft, String)>,
     /// The text style last chosen for a text of the draft, which a new text takes.
@@ -234,7 +232,6 @@ impl SymbolEditor {
             variant: 0,
             tool: TOOLS[0],
             error: None,
-            offer_new_page: false,
             published: None,
             text_style: None,
             candidates: Vec::new(),

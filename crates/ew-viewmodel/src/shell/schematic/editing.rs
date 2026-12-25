@@ -942,7 +942,7 @@ impl Area<State> {
         let mut row = cat
             .symbols
             .iter()
-            .find(|s| s.key == key)
+            .find(|s| s.key == key || s.copy.is_some_and(|c| c.to_string() == key))
             .cloned()
             .ok_or(no_row.clone())?;
         let project = self.project.as_ref().ok_or(no_row.clone())?;

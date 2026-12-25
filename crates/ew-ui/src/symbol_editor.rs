@@ -648,29 +648,6 @@ impl EditorView {
                                 t.error.color32(),
                                 strings::sentence_start(&strings::render(error)).as_ref(),
                             );
-                            // A page on another connection grid offers a new page with the symbol's grid: the
-                            // published symbol placed there, or a test copy.
-                            let (text, offer) = if editor.published().is_some() {
-                                (key!("symbol-place-new-page"), "symbol.new_page")
-                            } else {
-                                (key!("symbol-scratch"), "symbol.scratch")
-                            };
-                            // Greyed where the shell refuses the offer, with its reason.
-                            let refusal = ew_viewmodel::actions::find(offer)
-                                .and_then(|m| m.enabled_now(shell).err())
-                                .map(|r| strings::render(&r));
-                            if editor.offer_new_page
-                                && components::button(
-                                    ui,
-                                    Kind::Secondary,
-                                    label(text),
-                                    refusal.as_deref(),
-                                    0.0,
-                                )
-                                .clicked()
-                            {
-                                action(events, offer, json!({}));
-                            }
                         });
                 },
             );

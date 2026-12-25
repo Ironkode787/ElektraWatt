@@ -100,7 +100,6 @@ pub use macro_place::MacroTool;
 pub use marker::{MarkerTool, crossed_connections};
 pub use paste::PasteTool;
 pub(crate) use paste::counts_words;
-pub(crate) use picker::grid_words;
 pub use picker::{
     CellFill, FreeFunction, FreeFunctions, Node, PartChoice, PendingTerminal, Picker, PickerMode, PickerRow,
     Trade, category_words, function_categories, symbol_name, trade_of,

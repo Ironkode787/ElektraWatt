@@ -239,14 +239,6 @@ fn a_drawings_history_export_save_and_test_in_both_frontends() {
         done(&mut shell, "symbol.export", json!({"file":file}));
         done(&mut shell, "parts.save", json!({}));
         done(&mut shell, "symbol.variant", json!({"variant":7}));
-        // Page 1 is on the QET grid: the 4 mm symbol is refused there in words, both grids named.
-        let pages = shell.page_count();
-        assert_eq!(
-            failed(&mut shell, "symbol.place", json!({"x":80,"y":80})),
-            "This symbol is drawn on the 4 mm connection grid, and this page uses 2.65 mm. Place it on a page with \
-             its grid."
-        );
-        assert_eq!(shell.page_count(), pages);
         // Test on a page: a page of its grid shows; the drawing waits in hand.
         done(&mut shell, "symbol.scratch", json!({}));
         assert_eq!(shell.canvas().unwrap().page().snapper.grid(), (4_000_000, 1));
@@ -877,9 +869,8 @@ fn a_symbol_on_another_grid_is_placed_on_the_page_in_front_on_its_grid() {
     shell.shutdown();
 }
 
-/// On a QET-grid page placing a 4 mm drawing on the page in front is refused in the picker's words, both grids
-/// named, and offers Place on a new page with its grid; the picker's greyed row of the saved symbol places it on a
-/// new page with its grid, selected, and the picker closes.
+/// On a QET-grid page a test placement of a 4 mm drawing puts a copy drawn on the page's grid there; the picker's
+/// second choice for the saved symbol places it on a new page with its own grid, selected, and the picker closes.
 #[test]
 fn a_symbol_on_another_grid_is_placed_on_a_new_page_with_its_grid() {
     use ew_viewmodel::tools::PickerRow;
@@ -892,20 +883,17 @@ fn a_symbol_on_another_grid_is_placed_on_a_new_page_with_its_grid() {
     );
     let grid = |shell: &ShellModel| shell.canvas().unwrap().page().snapper.grid();
     drawn(&mut shell, "Offer block");
-    assert_eq!(
-        failed(&mut shell, "symbol.place", json!({"x":40,"y":40})),
-        "This symbol is drawn on the 4 mm connection grid, and this page uses 2.65 mm. Place it on a page with its \
-         grid."
-    );
-    assert!(shell.symbol_editor().unwrap().offer_new_page);
+    done(&mut shell, "symbol.place", json!({"x":40,"y":40}));
+    assert_eq!(grid(&shell), (7_937_500, 3), "the page in front");
+    assert_eq!(shell.canvas().unwrap().page().tables.reps.len(), 1);
+    done(&mut shell, "parts.open", json!({}));
     let pages = shell.page_labels().len();
     done(&mut shell, "symbol.scratch", json!({}));
     assert_eq!(grid(&shell), (4_000_000, 1));
     assert_eq!(shell.page_labels().len(), pages + 1);
     assert_eq!(shell.selection().items.len(), 1);
-    // The picker: the saved symbol's greyed row, made current, is placed on a new page of its grid.
+    // The picker: the saved symbol's row, made current, is placed on a new page of its grid.
     done(&mut shell, "parts.new_symbol", json!({"like": "hand"}));
-    assert!(!shell.symbol_editor().unwrap().offer_new_page);
     saved_and_left(&mut shell);
     done(&mut shell, "nav.goto", json!({"text": "1"}));
     assert_eq!(grid(&shell), (7_937_500, 3));
@@ -995,85 +983,6 @@ fn a_drawing_the_dxf_reader_refuses_says_why_in_dutch() {
         "bad.dxf kan niet als symbool worden gelezen: onjuiste invoer op regel 1: een groepscode is geen getal."
     );
     shell.shutdown();
-}
-
-/// Place on a new page with its grid makes the page for the symbol alone: when the placement is then refused (a
-/// terminal in a project without a terminal strip), the page is taken back, the page that was on show shows again,
-/// and the refusal is said in words.
-#[test]
-fn a_refused_placement_on_a_new_page_leaves_no_empty_page() {
-    let tmp = Tmp::new("symbol-new-page-refused");
-    let dir = tmp.0.join("project.ew");
-    let mut shell = tmp.empty_shell(Mode::Headless);
-    done(&mut shell, "file.new", json!({"dir":dir,"template":"builtin"}));
-    drawn(&mut shell, "Clamp");
-    done(
-        &mut shell,
-        "parts.field",
-        json!({"field":"symbol.what","value":"ew.fn.terminal"}),
-    );
-    done(&mut shell, "parts.save", json!({}));
-    let labels =
-        |shell: &ShellModel| -> Vec<String> { shell.page_labels().iter().map(ToString::to_string).collect() };
-    let pages = labels(&shell);
-    let folio = pages[shell.page_index()].clone();
-    let refusal = failed(&mut shell, "symbol.new_page", json!({}));
-    assert!(refusal.starts_with("No terminal strip to add to"), "{refusal}");
-    assert_eq!(labels(&shell), pages, "no page is left behind");
-    assert_eq!(
-        labels(&shell)[shell.page_index()],
-        folio,
-        "the page that was on show"
-    );
-    assert!(shell.symbol_editor().is_some_and(|e| e.error.is_some()));
-    shell.shutdown();
-}
-
-/// Place on a new page places the saved symbol while the drawing is as saved and selects it; for any other drawing
-/// it is refused in words.
-#[test]
-fn place_on_a_new_page_places_the_saved_symbol_only_while_the_drawing_is_as_saved() {
-    let tmp = Tmp::new("symbol-offer-published");
-    let dir = tmp.0.join("project.ew");
-    let mut shell = tmp.empty_shell(Mode::Headless);
-    done(&mut shell, "file.new", json!({"dir":dir,"template":"builtin"}));
-    drawn(&mut shell, "Offered");
-    let not_saved = "The symbol is not in a library as drawn. Save it to a library first.";
-    assert_eq!(shell.symbol_editor().unwrap().published(), None);
-    assert_eq!(failed(&mut shell, "symbol.new_page", json!({})), not_saved);
-    done(&mut shell, "parts.save", json!({}));
-    let key = shell.symbol_editor().unwrap().draft.key.clone();
-    assert!(
-        shell
-            .symbol_editor()
-            .unwrap()
-            .published()
-            .is_some_and(|a| a.starts_with("library:"))
-    );
-    // An edit makes it a drawing again; its undo makes it the saved one.
-    done(
-        &mut shell,
-        "symbol.draw",
-        json!({"tool":"line","x":0,"y":4,"x2":4,"y2":4}),
-    );
-    assert_eq!(shell.symbol_editor().unwrap().published(), None);
-    done(&mut shell, "symbol.undo", json!({}));
-    assert!(shell.symbol_editor().unwrap().published().is_some());
-    let pages = shell.page_labels().len();
-    let recorded = shell.recorded_commands().len();
-    done(&mut shell, "symbol.new_page", json!({}));
-    assert_eq!(shell.page_labels().len(), pages + 1);
-    assert_eq!(shell.canvas().unwrap().page().snapper.grid(), (4_000_000, 1));
-    let cmds: Vec<&str> = shell.recorded_commands()[recorded..]
-        .iter()
-        .map(|c| c.cmd.as_str())
-        .collect();
-    assert_eq!(cmds, ["page.create", "device.place"]);
-    assert_eq!(shell.selection().items.len(), 1);
-    done(&mut shell, "file.save", json!({}));
-    shell.shutdown();
-    // The project embeds the saved symbol under its own key, no test copy.
-    assert_eq!(project_keys(&dir, &key), [key]);
 }
 
 /// A new free text is centred on its click, in the small style pin designations use until a style is chosen for a

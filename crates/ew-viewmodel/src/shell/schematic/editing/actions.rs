@@ -271,12 +271,6 @@ impl Area<State> {
             return Outcome::refused(key!("reason-no-picker-row"));
         };
         if let Some(reason_key) = picker.disabled(row) {
-            // SM25b m3: the grids' reason names both grids.
-            if reason_key == key!("reason-symbol-grid") {
-                return Outcome::Failed {
-                    message: picker.disabled_words(row).unwrap_or_default(),
-                };
-            }
             return Outcome::Refused {
                 reason: reason_key.into(),
             };
@@ -666,7 +660,7 @@ impl Area<State> {
         let n = cat.symbols.len();
         let next = (1..n)
             .map(|k| &cat.symbols[(at + k) % n])
-            .find(|s| s.fndef_key == fndef && s.allowed && s.copy.is_some())
+            .find(|s| s.fndef_key == fndef && s.allowed && s.copy.is_some() && s.grid_mismatch.is_none())
             .cloned();
         let Some(row) = next else {
             return Outcome::refused(key!("reason-no-next-rep-type"));

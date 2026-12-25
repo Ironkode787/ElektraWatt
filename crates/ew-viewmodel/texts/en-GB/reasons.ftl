@@ -712,7 +712,6 @@ error-history-changed = the project changed under the step { $p0 }
 error-command-internal = An internal error stopped the command: { $p0 }
 error-command-unrecorded = An internal error stopped the command: its step could not be recorded
 error-command-reference = An item this step names is not in the project
-reason-symbol-grid = This symbol is drawn on the { $p0 } connection grid, and this page uses { $p1 }. Place it on a page with its grid.
 reason-route = The routes are previewed first
 reason-eplan-no-change = No part copy of the project would change
 reason-eplan-how-parts = An EPLAN parts file is read in Parts now: parts.import with the file puts its parts there as a set, Save writes them into My parts, and Update them… (parts.import with update) updates this project's copies of them

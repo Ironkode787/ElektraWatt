@@ -179,6 +179,26 @@ impl Area<State> {
         self.arm(cat, pick, &params.into_iter().collect())
     }
 
+    /// The catalogue row `row` as the page in front takes it: itself, or, for a symbol drawn on another connection grid,
+    /// its copy drawn on the page's grid, which the project then holds. Whatever names the symbol asks this, so none is
+    /// refused for the grid it was drawn on.
+    pub(super) fn row_on_page(&mut self, row: CatalogueSymbol) -> Result<CatalogueSymbol, Outcome> {
+        let Some([_, page]) = row.grid_mismatch else {
+            return Ok(row);
+        };
+        let copy = self
+            .symbol_on_page_grid(&row.key, page)
+            .map_err(|why| Outcome::Failed {
+                message: crate::strings::render(&why),
+            })?;
+        Ok(CatalogueSymbol {
+            copy: copy.parse().ok(),
+            key: copy,
+            grid_mismatch: None,
+            ..row
+        })
+    }
+
     pub(in crate::shell::schematic) fn arm(
         &mut self,
         cat: Arc<PlaceCatalogue>,
@@ -273,25 +293,7 @@ impl Area<State> {
         if !row.allowed {
             return Outcome::refused(key!("reason-rep-type-not-allowed"));
         }
-        // A symbol on another connection grid is placed here as its copy drawn on the page's grid, which the
-        // project keeps; a symbol a part draws keeps the refusal with both grids named.
-        if let Some(grids) = row.grid_mismatch {
-            if let Pick::Symbol(_) = &pick {
-                return match self.symbol_on_page_grid(&row.key, grids[1]) {
-                    Ok(copy) => {
-                        let mut again = p.clone();
-                        again.insert("symbol".to_owned(), json!(copy));
-                        self.act_place_pick(&again)
-                    }
-                    Err(why) => Outcome::Failed {
-                        message: crate::strings::render(&why),
-                    },
-                };
-            }
-            return Outcome::Failed {
-                message: crate::tools::grid_words(grids),
-            };
-        }
+        let row = or_return!(self.row_on_page(row));
         // A black box (a black-box symbol, or a template function that is one) arms the black box tool;
         // `tool.black_box` arms nothing else.
         let is_box = row.black_box || box_cps.is_some();
@@ -721,7 +723,7 @@ impl Area<State> {
         let Some(rep) = self.tools.exchange_rep else {
             return Outcome::refused(key!("reason-one-rep"));
         };
-        let key = cat.symbols[i].key.clone();
+        let key = or_return!(self.row_on_page(cat.symbols[i].clone())).key;
         // A starter symbol the project lacks travels in the exchange itself (one undo step).
         let (row, copies) = or_return!(self.starter_row(&key));
         let Some(shape) = self.row_shape(&row) else {

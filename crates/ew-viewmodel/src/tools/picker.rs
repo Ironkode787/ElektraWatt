@@ -915,9 +915,6 @@ impl Picker {
                 // on the page's grid (`grid_note`).
                 if !s.allowed {
                     Some(key!("reason-rep-type-not-allowed"))
-                } else if self.mode == PickerMode::Exchange && s.grid_mismatch.is_some() {
-                    // A symbol is changed for one of its own grid only.
-                    Some(key!("reason-symbol-grid"))
                 } else if self.mode != PickerMode::Exchange
                     && s.placed_by == PlacedBy::Device
                     && s.letter.is_none()
@@ -968,16 +965,9 @@ impl Picker {
         ))
     }
 
-    /// The words of the reason a row is disabled; `None` for an enabled row. A symbol on another connection grid
-    /// names both grids as the status bar does.
+    /// The words of the reason a row is disabled; `None` for an enabled row.
     pub fn disabled_words(&self, row: PickerRow) -> Option<String> {
         let reason = self.disabled(row)?;
-        if reason == key!("reason-symbol-grid")
-            && let PickerRow::Symbol(i) = row
-            && let Some(grids) = self.catalogue.symbols.get(i).and_then(|s| s.grid_mismatch)
-        {
-            return Some(grid_words(grids));
-        }
         // A symbol the page's type does not take names the page types that do, as New page lists them.
         if reason == key!("reason-rep-type-not-allowed")
             && let PickerRow::Symbol(i) = row
@@ -1013,16 +1003,6 @@ impl Picker {
         }
         Some(crate::strings::text(reason).to_owned())
     }
-}
-
-/// Why a symbol on another connection grid cannot be placed on the page, both grids named as the status bar names
-/// them ("4 mm", "2.65 mm"), the words New page and Properties offer. A sentence about a symbol, both grids in the
-/// window's mark: two marks in one sentence would read as a fault.
-pub(crate) fn grid_words([symbol, page]: [(u64, u64); 2]) -> String {
-    let words = |(num, den): (u64, u64)| {
-        crate::status::grid_words(num as i64, den as i64, crate::strings::LengthOf::Library)
-    };
-    crate::strings::format(key!("reason-symbol-grid"), &[&words(symbol), &words(page)])
 }
 
 impl Picker {

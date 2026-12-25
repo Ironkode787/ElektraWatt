@@ -767,12 +767,11 @@ In the Insert symbol picker a symbol of another connection grid says so, naming 
 status bar does ("4 mm", "2.65 mm"), and its Place puts it on the page in front: the project gets the
 symbol's copy drawn on the page's grid (`SymbolDraft::on_grid`: every length scaled by the ratio of the grid steps,
 every connection point on the page grid's point of its own index, as the starter library's QET edition), embedded
-once (`library.embed`), and the place tool is armed with it. Test on a page on such a page is refused
-in the same words and offers a new page with the symbol's grid: **Place on a new page with its grid** places the
-published symbol there at 40/40 mm and selects it, from the drawing while its symbol is saved and
-unchanged (`symbol.new_page`) and as the picker's second choice (`picker.new_page`); for any other drawing Parts
-offers Test on a new page. Each is one undo
-step for the page and one for the placement. New page (`page.new`) has a Connection grid, "4 mm" or "2.65 mm",
+once (`library.embed`), and the place tool is armed with it. One place decides this (`row_on_page`) for whatever names
+the symbol: the symbol itself, a part's piece drawn with a symbol of his own, a function not placed yet, a change of
+symbol; a test placement of the drawing in hand is brought to the grid by the same function. No symbol is refused for
+the grid it was drawn on. The picker's second choice, **Place on a new page with its grid** (`picker.new_page`),
+places it at 40/40 mm on a new page and selects it: one undo step for the page and one for the placement. New page (`page.new`) has a Connection grid, "4 mm" or "2.65 mm",
 the current page's by default; on a page whose grid is neither (an imported one) the field is empty and the new page
 still takes the current page's grid. A page's grid changes only while the page is empty.
 

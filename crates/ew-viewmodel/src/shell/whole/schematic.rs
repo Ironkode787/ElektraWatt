@@ -252,10 +252,6 @@ impl Whole {
     pub(in crate::shell) fn sync_ip_project(&mut self) {
         self.lens_mut::<schematic::State>().sync_ip_project()
     }
-    /// schematic's `take_back_new_page`.
-    pub(in crate::shell) fn take_back_new_page(&mut self, back: Option<&str>) {
-        self.lens_mut::<schematic::State>().take_back_new_page(back)
-    }
     /// schematic's `terminal_form_follow`.
     pub(in crate::shell) fn terminal_form_follow(&mut self, changed: &str) {
         self.lens_mut::<schematic::State>().terminal_form_follow(changed)
