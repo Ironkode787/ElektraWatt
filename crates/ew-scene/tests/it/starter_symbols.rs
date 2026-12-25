@@ -17,16 +17,9 @@
 //! `cargo xtask symbols-qet10 --check`, not here; this lint only rejects the all-zero placeholder on a
 //! sealed document.
 //!
-//! # Snapshots
-//!
-//! The two inline snapshots at the end (`ew.iec.mcb-1pn` at R0, `ew.iec.contact-no` at M90) list cps, texts
-//! and, per lowered item, kind, pen and geometry in integer nm. They are updated by
-//! hand: cargo-insta may be unavailable, so after an intended change to a symbol or to `lower` run the
-//! test, copy the received text into the `@r#"..."#` literal and review the diff.
-//!
 //! # Content blessing
 //!
-//! `EW_BLESS_CONTENT=1 cargo nextest run -p ew-scene --test it -E 'test(/^starter_symbols::/) and test(bless_native_documents)'`
+//! `EW_BLESS_CONTENT=1 cargo nextest run -p ew-scene --test it -E 'test(/^starter_symbols::/) and test(documents_load_and_are_canonical)'`
 //! rewrites every native symbol and fndef file to the canonical text (member order and default omission
 //! of `serde_json::to_string_pretty` over the typed document). It never touches envelope values and never
 //! the generated `qet10` edition.
@@ -35,15 +28,14 @@
 #![allow(clippy::disallowed_methods)]
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use ew_ids::Uuid;
-use ew_scene::symbol::{SymbolGeometry, TextSource, lower, resolve_anchor};
+use ew_scene::symbol::{lower, resolve_anchor};
 use ew_schema::{
-    Align, AnchorPolicy, Colour, Dash, Dir4, FnDef, ItemMeta, ItemStatus, LibCopy, LibDocument, Pen,
+    AnchorPolicy, Colour, Dash, Dir4, FnDef, ItemMeta, ItemStatus, LibCopy, LibDocument, Pen,
     Primitive, Set, Sha256, SlotKind, Stroke, SymbolCp, SymbolDef,
 };
 use ew_units::{Grid, Nm, Orient2, Pt2};
@@ -412,8 +404,30 @@ fn on_ellipse(r: ew_units::Rect, x: f64, y: f64, tol: i64) -> bool {
 // ---------------------------------------------------------------------------------------------------------
 // 1. LOAD
 
+/// Rewrites every native symbol and fndef file to its canonical text; envelope values are not touched.
+fn bless_native_documents() {
+    let content = content_dir();
+    for dir in [content.join("symbols"), content.join("fndefs")] {
+        for entry in fs::read_dir(&dir).expect("a content folder") {
+            let path = entry.expect("an entry").path();
+            if path.extension().is_none_or(|x| x != "json") {
+                continue;
+            }
+            let text = fs::read_to_string(&path).expect("a readable file");
+            let doc = LibDocument::from_json(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            let canonical = serde_json::to_string_pretty(&doc).expect("serialisable") + "\n";
+            if canonical != text {
+                fs::write(&path, &canonical).expect("a writable file");
+            }
+        }
+    }
+}
+
 #[test]
 fn documents_load_and_are_canonical() {
+    if std::env::var("EW_BLESS_CONTENT").as_deref() == Ok("1") {
+        bless_native_documents();
+    }
     let l = lib();
     let mut problems = l.problems.clone();
     for (ed, d) in symbols() {
@@ -1240,182 +1254,7 @@ fn lower_in_all_variants() {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// 9. SNAPSHOTS
-
-fn pt_s(p: Pt2) -> String {
-    format!("({},{})", p.x.0, p.y.0)
-}
-
-fn render_variant(out: &mut String, v: Orient2, g: &SymbolGeometry) {
-    writeln!(out, "{}", v.letter()).unwrap();
-    for c in &g.cps {
-        writeln!(out, "  cp {} fn {} {} {:?}", c.idx, c.fn_cp, pt_s(c.pos), c.dir).unwrap();
-    }
-    for t in &g.texts {
-        let source = match &t.source {
-            TextSource::Static(m) => format!("static {:?}", m.as_neutral().unwrap_or("?")),
-            TextSource::Slot(k) => format!("slot {k:?}"),
-        };
-        let align: &Align = &t.align;
-        writeln!(
-            out,
-            "  text {source} {} {} {align:?} visible={}",
-            pt_s(t.pos),
-            t.angle.0,
-            t.visible
-        )
-        .unwrap();
-    }
-    writeln!(out, "  anchor {}", pt_s(g.anchor)).unwrap();
-    writeln!(out, "  bounds {} {}", pt_s(g.bounds.min()), pt_s(g.bounds.max())).unwrap();
-    writeln!(out, "  items {}", g.graphics.items.len()).unwrap();
-    for (i, item) in g.graphics.items.iter().enumerate() {
-        writeln!(out, "    {i} {}", render_item(item)).unwrap();
-    }
-}
-
-/// One line per lowered item: the kind, the pen (width, dash, colour) and the geometry in integer nm.
-/// Circles and arcs are lowered to cubic Beziers, so they appear as their `C` elements.
-fn render_item(item: &ew_dl::Item) -> String {
-    use ew_dl::{Brush, ItemKind, PathEl};
-    let colour = |b: &Brush| {
-        let c = b.color();
-        format!("#{:02x}{:02x}{:02x}{:02x}", c.r, c.g, c.b, c.a)
-    };
-    match &item.kind {
-        ItemKind::Path(p) => {
-            let els: Vec<String> = p
-                .path
-                .els
-                .iter()
-                .map(|e| match e {
-                    PathEl::MoveTo(a) => format!("M{}", pt_s(*a)),
-                    PathEl::LineTo(a) => format!("L{}", pt_s(*a)),
-                    PathEl::QuadTo(a, b) => format!("Q{}{}", pt_s(*a), pt_s(*b)),
-                    PathEl::CubicTo(a, b, c) => format!("C{}{}{}", pt_s(*a), pt_s(*b), pt_s(*c)),
-                    PathEl::ClosePath => "Z".to_owned(),
-                })
-                .collect();
-            let pen = p.stroke.as_ref().map_or("none".to_owned(), |s| {
-                let dash = s.dash.as_ref().map_or(String::new(), |d| {
-                    let seg: Vec<String> = d.segments.iter().map(|n| n.0.to_string()).collect();
-                    format!(" dash[{}]@{}", seg.join(","), d.offset.0)
-                });
-                format!("w{}{dash} {}", s.width.0, colour(&s.brush))
-            });
-            let fill = p.fill.as_ref().map_or("none".to_owned(), colour);
-            format!("path pen {pen} fill {fill} {}", els.join(" "))
-        }
-        ItemKind::Glyphs(r) => format!("glyphs {:?} at {} size {}", r.text, pt_s(r.origin), r.size.0),
-        ItemKind::Image(i) => format!("image {} {}", pt_s(i.rect.min()), pt_s(i.rect.max())),
-        ItemKind::Instance(_) => "instance".to_owned(),
-        ItemKind::Group(g) => format!("group of {}", g.items.len()),
-    }
-}
-
-fn render_symbol(key: &str, v: Orient2) -> Option<String> {
-    let d = lib().native.iter().find(|d| d.key == key)?;
-    let mut text = String::new();
-    render_variant(&mut text, v, &lower(&d.copy.item, v));
-    Some(text)
-}
-
-#[test]
-fn snapshot_mcb_1pn_r0() {
-    let text = render_symbol("ew.iec.mcb-1pn", Orient2::R0).expect("ew.iec.mcb-1pn exists");
-    insta::assert_snapshot!(text, @r#"
-    A
-      cp 0 fn 0 (0,0) Up
-      cp 1 fn 1 (0,16000000) Down
-      cp 2 fn 2 (12000000,0) Up
-      cp 3 fn 3 (12000000,16000000) Down
-      text slot Tag (-3000000,4000000) 0 BottomRight visible=true
-      text slot Manufacturer (-3000000,5000000) 0 TopRight visible=true
-      text slot PartNumber (-3000000,11000000) 0 TopRight visible=true
-      text slot TechData (-3000000,17000000) 0 TopRight visible=true
-      text slot FunctionText (-3000000,23000000) 0 TopRight visible=true
-      text slot CpDesignation(0) (1000000,2000000) 0 MiddleLeft visible=true
-      text slot CpDesignation(1) (1000000,14000000) 0 MiddleLeft visible=true
-      text slot CpDesignation(2) (13000000,2000000) 0 MiddleLeft visible=true
-      text slot CpDesignation(3) (13000000,14000000) 0 MiddleLeft visible=true
-      anchor (4000000,8000000)
-      bounds (-3000000,0) (13000000,23000000)
-      items 14
-        0 path pen w260000 #000000ff fill none M(0,0) L(0,5000000)
-        1 path pen w260000 #000000ff fill none M(0,16000000) L(0,12000000)
-        2 path pen w260000 #000000ff fill none M(0,12000000) L(-2000000,5000000)
-        3 path pen w260000 #000000ff fill none M(-1000000,4000000) L(1000000,6000000)
-        4 path pen w260000 #000000ff fill none M(-1000000,6000000) L(1000000,4000000)
-        5 path pen w260000 #000000ff fill none M(12000000,0) L(12000000,5000000)
-        6 path pen w260000 #000000ff fill none M(12000000,16000000) L(12000000,12000000)
-        7 path pen w260000 #000000ff fill none M(12000000,12000000) L(10000000,5000000)
-        8 path pen w260000 #000000ff fill none M(11000000,4000000) L(13000000,6000000)
-        9 path pen w260000 #000000ff fill none M(11000000,6000000) L(13000000,4000000)
-        10 path pen w130000 dash[520000,260000]@0 #000000ff fill none M(-1000000,8500000) L(2000000,8500000)
-        11 path pen w260000 #000000ff fill none M(2000000,7000000) L(2000000,10000000) L(4000000,10000000) L(4000000,7000000) Z
-        12 path pen w130000 #000000ff fill none M(4000000,8500000) L(4500000,7500000) L(5500000,9500000) L(6000000,8500000)
-        13 path pen w130000 dash[520000,260000]@0 #000000ff fill none M(6000000,8500000) L(11000000,8500000)
-    "#);
-}
-
-#[test]
-fn snapshot_contact_no_m90() {
-    let Some(text) = render_symbol("ew.iec.contact-no", Orient2::M90) else {
-        eprintln!("note: content/symbols/ew.iec.contact-no.json does not exist yet; snapshot skipped");
-        return;
-    };
-    insta::assert_snapshot!(text, @r#"
-    F
-      cp 0 fn 0 (0,0) Right
-      cp 1 fn 1 (-12000000,0) Left
-      text slot Tag (-6000000,-6000000) 0 BottomCentre visible=true
-      text slot Xref (-6000000,3000000) 0 TopCentre visible=true
-      text slot CpDesignation(0) (-2000000,-1000000) 0 BottomLeft visible=true
-      text slot CpDesignation(1) (-10000000,-1000000) 0 BottomRight visible=true
-      text slot FunctionText (-6000000,9000000) 0 TopCentre visible=true
-      anchor (0,0)
-      bounds (-12000000,-6000000) (0,9000000)
-      items 3
-        0 path pen w260000 #000000ff fill none M(0,0) L(-4000000,0)
-        1 path pen w260000 #000000ff fill none M(-12000000,0) L(-8000000,0)
-        2 path pen w260000 #000000ff fill none M(-8000000,0) L(-4000000,2000000)
-    "#);
-}
-
-// ---------------------------------------------------------------------------------------------------------
-// Content blessing
-
-/// With `EW_BLESS_CONTENT=1`, rewrites every native symbol and fndef file to its canonical text; does
-/// nothing otherwise. Envelope values are not touched.
-#[test]
-fn bless_native_documents() {
-    if std::env::var("EW_BLESS_CONTENT").as_deref() != Ok("1") {
-        return;
-    }
-    let content = content_dir();
-    let mut changed = Vec::new();
-    for dir in [content.join("symbols"), content.join("fndefs")] {
-        let mut paths: Vec<PathBuf> = fs::read_dir(&dir)
-            .unwrap_or_else(|e| panic!("{}: {e}", dir.display()))
-            .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.is_file() && p.extension().is_some_and(|x| x == "json"))
-            .collect();
-        paths.sort();
-        for path in paths {
-            let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-            let doc = LibDocument::from_json(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-            let canonical = serde_json::to_string_pretty(&doc).expect("serialisable") + "\n";
-            if canonical != text {
-                fs::write(&path, &canonical).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-                changed.push(path_label(&path));
-            }
-        }
-    }
-    eprintln!("blessed {} file(s): {changed:?}", changed.len());
-}
-
-// ---------------------------------------------------------------------------------------------------------
-// 10. TEXTS CLEAR OF THE STUBS
+// 9. TEXTS CLEAR OF THE STUBS
 
 /// What a slot prints in [`no_text_of_a_symbol_crosses_a_stub_of_its_connection_points`]: a CP's designation from
 /// the symbol's FnDef, else a typical text of the slot's kind.

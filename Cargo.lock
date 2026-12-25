@@ -1895,7 +1895,6 @@ dependencies = [
  "ew-text",
  "ew-units",
  "hayro",
- "insta",
  "proptest",
  "serde_json",
  "sha2",

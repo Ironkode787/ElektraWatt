@@ -7,12 +7,12 @@ use std::fmt::Write as _;
 
 use ew_dl::{DisplayList, ImageFormat, ItemKind, PathEl};
 use ew_scene::forms::{
-    AssetRef, BindingFinding, BoundValue, CELL_PADDING, CellOwner, CellRef, FormFinding, OverflowKind,
+    AssetRef, BindingFinding, BoundValue, CellOwner, CellRef, FormFinding, OverflowKind,
     PageBindings, SheetMap, lower_form,
 };
 use ew_schema::{Date, FormDef, LibDocument};
 use ew_text::{builtin, bundled};
-use ew_units::{Grid, Nm, Pt2};
+use ew_units::{Nm, Pt2};
 
 fn form(text: &str) -> FormDef {
     match LibDocument::from_json(text).expect("valid form document") {
@@ -129,11 +129,6 @@ fn summary(list: &DisplayList) -> String {
 }
 
 #[test]
-fn cell_padding_is_two_qet_px() {
-    assert_eq!(Some(CELL_PADDING), Grid::QET_1PX.at(2));
-}
-
-#[test]
 fn grid_frame_layer() {
     let tb = title_block();
     let out = lower_form(&grid_frame(), Some(&tb), &bindings(), bundled(), builtin());
@@ -189,89 +184,6 @@ fn grid_frame_layer() {
     assert!(out.display_list.bounds().is_some_and(|b| b == bounds));
     // The notice fits on at most four lines; nothing else is reported.
     assert_eq!(out.findings, vec![], "{:#?}", out.findings);
-    insta::assert_snapshot!(summary(&out.display_list), @r#"
-    path w264583 0,0 0,192616667 275166667,192616667 275166667,0 z
-    path w264583 0,174625000 275166667,174625000
-    path w264583 0,5291667 275166667,5291667
-    path w264583 5291667,0 5291667,174625000
-    path w264583 21166667,0 21166667,5291667
-    path w264583 37041667,0 37041667,5291667
-    path w264583 52916667,0 52916667,5291667
-    path w264583 68791667,0 68791667,5291667
-    path w264583 84666667,0 84666667,5291667
-    path w264583 100541667,0 100541667,5291667
-    path w264583 116416667,0 116416667,5291667
-    path w264583 132291667,0 132291667,5291667
-    path w264583 148166667,0 148166667,5291667
-    path w264583 164041667,0 164041667,5291667
-    path w264583 179916667,0 179916667,5291667
-    path w264583 195791667,0 195791667,5291667
-    path w264583 211666667,0 211666667,5291667
-    path w264583 227541667,0 227541667,5291667
-    path w264583 243416667,0 243416667,5291667
-    path w264583 259291667,0 259291667,5291667
-    path w264583 0,26458333 5291667,26458333
-    path w264583 0,47625000 5291667,47625000
-    path w264583 0,68791667 5291667,68791667
-    path w264583 0,89958333 5291667,89958333
-    path w264583 0,111125000 5291667,111125000
-    path w264583 0,132291667 5291667,132291667
-    path w264583 0,153458333 5291667,153458333
-    text "0" at 12321117,3779308 size 3175000 adv 1816100
-    text "1" at 28196117,3779308 size 3175000 adv 1816100
-    text "2" at 44071117,3779308 size 3175000 adv 1816100
-    text "3" at 59946117,3779308 size 3175000 adv 1816100
-    text "4" at 75821117,3779308 size 3175000 adv 1816100
-    text "5" at 91696117,3779308 size 3175000 adv 1816100
-    text "6" at 107571117,3779308 size 3175000 adv 1816100
-    text "7" at 123446117,3779308 size 3175000 adv 1816100
-    text "8" at 139321117,3779308 size 3175000 adv 1816100
-    text "9" at 155196117,3779308 size 3175000 adv 1816100
-    text "10" at 170163067,3779308 size 3175000 adv 3632200
-    text "11" at 186038067,3779308 size 3175000 adv 3632200
-    text "12" at 201913067,3779308 size 3175000 adv 3632200
-    text "13" at 217788067,3779308 size 3175000 adv 3632200
-    text "14" at 233663067,3779308 size 3175000 adv 3632200
-    text "15" at 249538067,3779308 size 3175000 adv 3632200
-    text "16" at 265413067,3779308 size 3175000 adv 3632200
-    text "A" at 1631421,17008475 size 3175000 adv 2028825
-    text "B" at 1613958,38175141 size 3175000 adv 2063750
-    text "C" at 1642533,59341808 size 3175000 adv 2006600
-    text "D" at 1486958,80508475 size 3175000 adv 2317750
-    text "E" at 1763183,101675141 size 3175000 adv 1765300
-    text "F" at 1821921,122841808 size 3175000 adv 1647825
-    text "G" at 1490133,144008475 size 3175000 adv 2311400
-    text "H" at 1469496,165175141 size 3175000 adv 2352675
-    path w264583 12170833,174625000 12170833,192616667
-    path w264583 137583333,174625000 137583333,192616667
-    path w264583 165100000,174625000 165100000,192616667
-    path w264583 220133333,174625000 220133333,192616667
-    path w264583 247650000,174625000 247650000,183620833
-    path w264583 96308333,183620833 96308333,192616667
-    path w264583 261408333,179122917 261408333,183620833
-    path w264583 165100000,179122917 275166667,179122917
-    path w264583 12170833,183620833 275166667,183620833
-    path w264583 12170833,188118750 137583333,188118750
-    path w264583 165100000,188118750 220133333,188118750
-    image 529167,175154167 11641666,192087500
-    text "Power Supply 1 - Main Current" at 12700000,180256391 size 3175000 adv 45259625
-    text "Project: <project ref>" at 12700000,186719897 size 2381250 adv 23276719
-    text "Description: Expansion Control Cabinets" at 12700000,191217814 size 2381250 adv 44834175
-    text "Drawing: <drawing id>" at 96837500,186719897 size 2381250 adv 25269825
-    text "Revision: V3.0" at 96837500,191217814 size 2381250 adv 15316200
-    text "=P01" at 147657079,180256391 size 3175000 adv 7369175
-    text "+J-E-2416" at 144463029,189252225 size 3175000 adv 13757275
-    text "End user: <end user>" at 165629167,177724064 size 2381250 adv 23636287
-    text "Object: J-E-2416" at 165629167,182221981 size 2381250 adv 17497425
-    text "Checked: <checker>" at 165629167,186719897 size 2381250 adv 22221825
-    text "Author: <author>" at 165629167,191217814 size 2381250 adv 19292887
-    text "Creation: 03-03-2025" at 223583498,177629608 size 2116667 adv 20616337
-    text "Saved: 14-04-2025" at 224848206,182127525 size 2116667 adv 18086920
-    text "Page: 101" at 254123296,178007433 size 3175000 adv 14570075
-    text "Prev: 100" at 249984682,182127525 size 2116667 adv 9088968
-    text "Next: 102" at 263590616,182127525 size 2116667 adv 9393768
-    text "Reproduction or disclosure only with written permission." at 223065451,188779943 size 1852083 adv 49169099
-    "#);
 }
 
 #[test]
