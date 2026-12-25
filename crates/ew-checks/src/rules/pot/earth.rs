@@ -782,8 +782,7 @@ impl EarthGraph {
             for (at, to) in [(a, b), (b, a)] {
                 match at.kind {
                     EndKind::Device => {
-                        let clamp = ew_derive::joined_points(q, at.cp).first().copied();
-                        g.wires.entry(clamp.unwrap_or(at.cp)).or_default().push(to.cp);
+                        g.wires.entry(at.cp).or_default().push(to.cp);
                     }
                     EndKind::External => {
                         g.sources.insert(at.cp);
@@ -837,8 +836,7 @@ impl Rule for EarthThroughDevice {
             let Some(device) = device_of(clamp).filter(|_| !carries_earth(q, clamp.function)) else {
                 continue;
             };
-            let gone = ew_derive::joined_points(q, *clamp);
-            let (with, without) = (g.reached(&[]), g.reached(&gone));
+            let (with, without) = (g.reached(&[]), g.reached(&[*clamp]));
             let mut lost: BTreeMap<Id<Device>, bool> = with
                 .difference(&without)
                 .filter_map(|cp| Some((device_of(cp)?, carries_earth(q, cp.function))))
