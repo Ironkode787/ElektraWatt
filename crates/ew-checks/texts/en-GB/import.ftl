@@ -432,6 +432,7 @@ import-eplan-report-column-unmapped = the column “{ $header }” is not mapped
 import-eplan-not-designation = “{ $value }” is not a designation: row dropped
 import-eplan-listed-twice = “{ $value }” is listed twice: kept once
 import-eplan-not-strip-and-terminal = “{ $value }” is not a strip and a terminal: row dropped
+import-eplan-pen-terminal = “{ $terminal }” comes in as an ordinary terminal, as there is no PEN terminal: give its potential the type PEN
 import-eplan-level-folded = “{ $terminal }” level { $level } folded into one multi-level terminal
 import-eplan-multi-level-terminal = “{ $terminal }” is one multi-level terminal of the levels { $levels }
 import-eplan-connection-end-not-terminal = “{ $from }” to “{ $to }”: an end is no terminal of this list (a device's connection points need its part): connection dropped

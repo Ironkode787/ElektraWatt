@@ -433,6 +433,7 @@ import-eplan-report-column-unmapped = de kolom “{ $header }” is niet gekoppe
 import-eplan-not-designation = “{ $value }” is geen aanduiding: rij overgeslagen
 import-eplan-listed-twice = “{ $value }” staat dubbel in de lijst: eenmaal bewaard
 import-eplan-not-strip-and-terminal = “{ $value }” is geen klemmenstrook met klem: rij overgeslagen
+import-eplan-pen-terminal = “{ $terminal }” komt binnen als gewone klem, want er is geen PEN-klem: geef de potentiaal ervan het type PEN
 import-eplan-level-folded = “{ $terminal }” etage { $level } samengevoegd tot één etageklem
 import-eplan-multi-level-terminal = “{ $terminal }” is één etageklem met de etages { $levels }
 import-eplan-connection-end-not-terminal = “{ $from }” naar “{ $to }”: een uiteinde is geen klem van deze lijst (de aansluitpunten van een apparaat hebben zijn artikel nodig): verbinding weggelaten

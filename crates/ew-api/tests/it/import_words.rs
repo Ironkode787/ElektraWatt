@@ -114,6 +114,14 @@ fn an_eplan_report_says_what_it_left_out_in_both_languages() {
         "the level “x” of “-X1:2” is no number: taken as 1",
         "de etage “x” van “-X1:2” is geen getal: als 1 genomen",
     );
+    let input = ImportInput::new("terminals.csv", b"Terminal strip;Terminal\n-X1;PEN\n".to_vec()).unwrap();
+    let batch = eplan::report_batch(&input, &map, "terminals-en").unwrap();
+    reads(
+        &batch.report.entries,
+        "EW-IMP-008",
+        "“-X1:PEN” comes in as an ordinary terminal, as there is no PEN terminal: give its potential the type PEN",
+        "“-X1:PEN” komt binnen als gewone klem, want er is geen PEN-klem: geef de potentiaal ervan het type PEN",
+    );
 }
 
 /// A DXF drawing without a unit read in the unit its user chose: the unit is a word of the program, the file's name is

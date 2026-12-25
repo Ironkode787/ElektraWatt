@@ -256,6 +256,15 @@ fn tag_of(product: &str) -> Option<TagSpec> {
     })
 }
 
+/// Whether the terminal designation `text` is `name`, alone or with a number (`PE`, `PE1`, `PE.2`, `PE-3`, `PE 4`).
+fn is_numbered(text: &str, name: &str) -> bool {
+    text.split_at_checked(name.len()).is_some_and(|(head, rest)| {
+        let number = rest.strip_prefix(['-', '.', ' ']).unwrap_or(rest);
+        head.eq_ignore_ascii_case(name)
+            && (rest.is_empty() || !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()))
+    })
+}
+
 /// The terminal level in the cell `text` of the terminal `end` (`-X1:2`): 1 for an empty cell, and for a cell that is
 /// no number, which is said.
 fn level_of(text: &str, end: &str, line: usize, notes: &mut Notes) -> u8 {
@@ -598,7 +607,17 @@ pub fn read_report(
                 let n = seq.entry(strip.clone()).or_insert(0);
                 *n += 1;
                 let device: Id<Device> = ids.id(&tkey);
-                let pe = designation.eq_ignore_ascii_case("PE");
+                let pe = is_numbered(&designation, "PE");
+                if is_numbered(&designation, "PEN") {
+                    notes.push(
+                        Code::FOREIGN_VALUE,
+                        Severity::Warning,
+                        line,
+                        EplanSay::PenTerminal {
+                            terminal: ew_interop_api::Datum::from_file(format!("{strip}:{designation}")),
+                        },
+                    );
+                }
                 records.push(Record::Device(Device {
                     id: device,
                     v: 1,

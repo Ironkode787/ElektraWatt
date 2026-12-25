@@ -1632,6 +1632,8 @@ says! {
         ListedTwice { value } = "eplan-listed-twice",
         /// A row names no strip and terminal.
         NotStripAndTerminal { value } = "eplan-not-strip-and-terminal",
+        /// A terminal named PEN comes in as an ordinary one: there is no PEN terminal.
+        PenTerminal { terminal } = "eplan-pen-terminal",
         /// A level of a terminal is folded into one multi-level terminal.
         LevelFolded { terminal, level } = "eplan-level-folded",
         /// A terminal is one multi-level terminal (`levels` joined by commas).

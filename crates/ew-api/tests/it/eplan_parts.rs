@@ -528,6 +528,37 @@ fn the_pe_terminals_of_a_report_drawn_unconnected_are_a_pe_island() {
     assert_eq!(islands(&s), 0, "the person bonds them");
 }
 
+/// The names a report gives its earth terminals: `PE` with a number is a PE terminal, whose wire is green-yellow; `PEN`
+/// is none, and the import says so once.
+#[test]
+fn a_numbered_pe_terminal_of_a_report_has_an_earth_wire_and_a_pen_terminal_is_said() {
+    let wires = "Source;Target\n-X1:PE1;-X2:PE.2\n-X1:PE 3;-X2:pe-4\n-X1:PEN;-X2:1\n-X1:PEN;-X2:2\n";
+    let batch = report("wires.csv", wires, "connections-en");
+    let s = ew_api::import::session_from_batch(&batch, SessionOptions::default()).unwrap();
+    let list = ew_api::output::row_export(
+        &s.query(),
+        &ew_api::output::RowExport::Kind("wire_list".to_owned()),
+        None,
+    )
+    .expect("the wire list")
+    .csv;
+    for (end, earth) in [("-X1:PE1,", true), ("-X1:PE 3,", true), ("-X1:PEN,", false)] {
+        let wires: Vec<&str> = (list.lines())
+            .filter(|l| l.starts_with("data,") && l.contains(end))
+            .collect();
+        assert!(!wires.is_empty(), "{end} {list}");
+        for wire in wires {
+            assert_eq!(wire.contains(",GNYE,"), earth, "{wire}");
+        }
+    }
+    let pen: Vec<String> = (batch.report.entries.iter())
+        .map(|e| ew_api::import::said_by_default(&e.say))
+        .filter(|m| m.contains("PEN"))
+        .collect();
+    assert_eq!(pen.len(), 1, "{pen:?}");
+    assert!(pen[0].contains("“-X1:PEN”"), "{pen:?}");
+}
+
 /// The fluid rows of doc 14 §5.2 with the starter's function definitions, on made-up parts: a cylinder's type gives
 /// its sizes; a 5/2 valve's coil template makes it a valve part with its coil and solenoid 14, two make it bistable;
 /// a 4/2 valve, which no row maps, is generic pins (EW-IMP-202).
