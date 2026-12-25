@@ -37,6 +37,27 @@ pub enum TextRef {
     Fixed(ew_ids::Uuid, Rect),
 }
 
+/// What a part lies on (F7).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum LiesOn {
+    /// Nothing: it leaves the drawing area.
+    Outside,
+    /// The body of another part.
+    Body(PartId),
+    /// Another part with a pin of each on one point, whether the bodies overlap or not: its own pin, the other's.
+    Pin(PartId, [PinId; 2]),
+}
+
+impl LiesOn {
+    /// The other part, if there is one.
+    pub fn part(self) -> Option<PartId> {
+        match self {
+            LiesOn::Outside => None,
+            LiesOn::Body(p) | LiesOn::Pin(p, _) => Some(p),
+        }
+    }
+}
+
 /// The items behind the faults and costs, each list in a fixed order (wires, parts and labels by ID).
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Findings {
@@ -50,8 +71,8 @@ pub struct Findings {
     pub four_way: Vec<(JunctionId, usize, Pt)>,
     /// Two wires and the point where their corners meet.
     pub false_joints: Vec<([WireId; 2], Pt)>,
-    /// A part and the part it lies on, or `None` where it leaves the drawing area.
-    pub parts_on_parts: Vec<(PartId, Option<PartId>)>,
+    /// A part and what it lies on.
+    pub parts_on_parts: Vec<(PartId, LiesOn)>,
     /// Two wires and the point they cross at.
     pub crossings: Vec<([WireId; 2], Pt)>,
     /// Each wire with corners, and how many.
@@ -143,29 +164,47 @@ impl Quality {
     }
 }
 
-/// F7 of `page` (a part, and the part it lies on or none), by part ID: each part with pins (or drawn box) or a cylinder
-/// sensor's mark that leaves the drawing area, with `None`, and each pair whose bodies overlap, the outlines drawn round
-/// other parts and two parts with a pin on one point (an interruption point on a pin) left out.
-pub fn parts_on_parts(page: &DraftPage) -> Vec<(PartId, Option<PartId>)> {
+/// F7 of `page` (a part and what it lies on), by part ID: each part with pins (or drawn box) or a cylinder sensor's mark
+/// that leaves the drawing area, and each pair with a pin of each on one point or with bodies that overlap, the outlines
+/// drawn round other parts left out. Only a wire joins two pins, never that they stand on one point, and the page shows
+/// no wire there; so the one pair left out is an interruption point or supply mark on the pin a wire joins it to.
+pub fn parts_on_parts(page: &DraftPage) -> Vec<(PartId, LiesOn)> {
     let mut solid: Vec<_> = page
         .parts
         .iter()
         .filter(|p| !p.frame_only && (!p.pins.is_empty() || p.role == crate::model::Role::SensorMark))
         .collect();
     solid.sort_by_key(|p| p.id);
-    let pin_on_pin = |p: &crate::model::Part, o: &crate::model::Part| {
-        p.pins
-            .iter()
-            .any(|a| o.pins.iter().any(|b| p.at.plus(a.at) == o.at.plus(b.at)))
+    let mut at: BTreeMap<Pt, Vec<(usize, PinId)>> = BTreeMap::new();
+    for (i, p) in solid.iter().enumerate() {
+        for (pin, q) in p.pin_points() {
+            at.entry(q).or_default().push((i, pin.id));
+        }
+    }
+    // Of each two parts, the pins of theirs on one point.
+    let mut met: BTreeMap<(usize, usize), Vec<[PinId; 2]>> = BTreeMap::new();
+    for pins in at.values() {
+        for (n, &(i, a)) in pins.iter().enumerate() {
+            for &(k, b) in pins[n + 1..].iter().filter(|(k, _)| *k != i) {
+                met.entry((i, k)).or_default().push([a, b]);
+            }
+        }
+    }
+    let joined = |[a, b]: [PinId; 2]| {
+        let (a, b) = (End::Pin(a), End::Pin(b));
+        page.wires.iter().any(|w| w.ends == [a, b] || w.ends == [b, a])
     };
     let mut out = Vec::new();
     for (i, p) in solid.iter().enumerate() {
         if !page.area.holds(p.bounds()) {
-            out.push((p.id, None));
+            out.push((p.id, LiesOn::Outside));
         }
-        for o in &solid[i + 1..] {
-            if p.bounds().overlaps(o.bounds()) && !pin_on_pin(p, o) {
-                out.push((p.id, Some(o.id)));
+        for (k, o) in solid.iter().enumerate().skip(i + 1) {
+            match met.get(&(i, k)) {
+                Some(pins) if (p.role.is_mark() || o.role.is_mark()) && pins.iter().any(|m| joined(*m)) => {}
+                Some(pins) => out.push((p.id, LiesOn::Pin(o.id, pins[0]))),
+                None if p.bounds().overlaps(o.bounds()) => out.push((p.id, LiesOn::Body(o.id))),
+                None => {}
             }
         }
     }

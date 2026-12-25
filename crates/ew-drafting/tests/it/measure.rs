@@ -5,7 +5,7 @@
 
 use crate::kit::{Page, fixed, id, p, s};
 use ew_drafting::consts::MARK_JOG;
-use ew_drafting::{PartId, Quality, Rect, TextRef, Tick, measure};
+use ew_drafting::{LiesOn, PartId, Quality, Rect, TextRef, Tick, measure};
 
 /// The number of each fault list, F2 to F7.
 fn faults(q: &Quality) -> [usize; 6] {
@@ -124,7 +124,7 @@ fn f7_a_part_on_a_part_and_a_part_outside_the_drawing_area() {
     let mut c = clean();
     c.device("K3", p(60, 10));
     let q = measure(&c.page);
-    assert_eq!(q.findings.parts_on_parts, vec![(PartId(id("K3")), None)]);
+    assert_eq!(q.findings.parts_on_parts, vec![(PartId(id("K3")), LiesOn::Outside)]);
 }
 
 #[test]
@@ -252,4 +252,42 @@ fn abutting_parts_do_not_fault() {
     b.part("A", p(10, 10), (p(-1, 0), p(1, 4)), &[]);
     b.part("B", p(12, 10), (p(-1, 0), p(1, 4)), &[]);
     assert_eq!(measure(&b.page).findings.parts_on_parts, Vec::new());
+}
+
+/// F7: standing on one point joins no two pins, so each such pair is named with both pins, whether the bodies overlap or
+/// only the pins meet, and whether a wire joins the two or not (the page shows none). Only a mark on the pin it is
+/// joined to is right.
+#[test]
+fn two_pins_on_one_point_are_a_fault_but_for_a_joined_mark() {
+    let found = |other: &str, at: (i32, i32), pin: &str, joined: bool| {
+        let mut b = Page::new(60, 40);
+        b.device("K1", p(10, 10));
+        match other {
+            "mark" => b.mark_in("X", p(at.0, at.1)),
+            _ => b.device("X", p(at.0, at.1)),
+        };
+        if joined {
+            b.wire("w", b.pin("K1", pin), b.pin("X", "1"), &[]);
+        }
+        let on = measure(&b.page).findings.parts_on_parts;
+        (on.iter())
+            .map(|(_, on)| matches!(on, LiesOn::Pin(..)))
+            .collect::<Vec<_>>()
+    };
+    for (other, at, pin, joined, want) in [
+        ("device", (10, 14), "2", false, vec![true]),
+        ("device", (10, 14), "2", true, vec![true]),
+        ("device", (10, 15), "2", true, vec![]),
+        // Both upper pins on one point, the bodies on each other.
+        ("device", (10, 10), "1", false, vec![true]),
+        ("device", (10, 12), "1", false, vec![false]),
+        ("mark", (10, 10), "1", true, vec![]),
+        ("mark", (10, 10), "1", false, vec![true]),
+    ] {
+        assert_eq!(
+            found(other, at, pin, joined),
+            want,
+            "{other} at {at:?}, joined {joined}"
+        );
+    }
 }

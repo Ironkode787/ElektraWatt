@@ -18,6 +18,10 @@ place-target-new = new { $p0 }
 place-target-join = join { $p0 }
 place-target-function = function
 place-target-part = new device { $p0 }
+# The ghost's pins that stand on a pin of the page, after what is placed: "new device K · not connected: pin 13 on -K1:14".
+place-on-pins = not connected: { $p0 }
+place-on-pin = pin { $p0 } on { $p1 }
+place-on-pin-terminal = terminal { $p0 } on { $p1 }
 place-target-variant = { $p0 } · { $p1 }
 place-target-terminal = terminal { $p1 } on { $p0 }
 place-target-new-strip = the new strip (no tag yet)

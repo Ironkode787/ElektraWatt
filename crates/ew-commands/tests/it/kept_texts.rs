@@ -252,7 +252,7 @@ impl HoldTexts for KeepAll {
                 .filter(|(id, r)| !anew.contains(id) && r.kept_texts.is_empty())
                 .map(|(id, _)| (*id, 0, Some(place(0).rect)))
                 .collect(),
-            notice: Some(ew_commands::text!("notice-none")),
+            notices: vec![ew_commands::text!("notice-none")],
         }
     }
 }

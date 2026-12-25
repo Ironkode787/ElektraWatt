@@ -216,7 +216,7 @@ pub use ew_scene::forms::SheetMap;
 pub use ew_scene::page::SlotTextBox;
 pub use ew_scene::panel::LabelShow;
 pub(crate) use held_texts::WindowTexts;
-pub use held_texts::texts_stepped_aside;
+pub use held_texts::{pins_on_one_point, said_after_any_edit};
 pub(crate) use move_points::MovedPages;
 pub use natures::Natures;
 pub use navigators::{

@@ -260,8 +260,11 @@ toast-placed-in-wire = { $p0 }, verbonden in de draad waarop het is neergezet.
 toast-placed-in-tube = { $p0 }, verbonden in de slang waarop het is neergezet.
 toast-placed-moved = { $p1 } rasterstappen naar rechts: { $p0 } heeft een klem op het klikpunt.
 toast-placed-moved-down = { $p1 } rasterstappen naar beneden: { $p0 } heeft een klem op het klikpunt.
-# $p0 the pin of the part placed, $p1 the pin of the page it stands on; also after "Placed ... at ..., "
-toast-placed-on-pin = pin { $p0 } staat op { $p1 } en is er niet mee verbonden.
+# After the first few pins that stand on a pin of another symbol, each named in a sentence of its own.
+toast-more-pins-on-one-point = { $p0 ->
+        [one] Nog 1 pin staat zo
+       *[other] Nog { $p0 } pinnen staan zo
+    }.
 toast-placed-and-moved = { $p0 }, { $p1 }.
 toast-ip-connected = { $p0 } geplaatst op { $p1 }. Alt+klik of { $p2 } plaatst het los.
 toast-ip-external-connected = Extern punt { $p0 } geplaatst op { $p1 }. Alt+klik of { $p2 } plaatst het los.

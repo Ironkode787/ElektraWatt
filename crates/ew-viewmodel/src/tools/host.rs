@@ -223,7 +223,7 @@ pub(crate) struct ToolHost {
     /// The work the action's commits lost ([`ew_api::lost_work`]), until its end says it in a toast of its own
     /// (`Whole::say_lost`).
     pub commit_lost: Vec<ew_api::Text>,
-    /// What the commits of the action moved out of the way ([`ew_api::output::texts_stepped_aside`]) and the pages a move
+    /// What the commits of the action left to say of the pages ([`ew_api::output::said_after_any_edit`]) and the pages a move
     /// left worse ([`ew_api::left_worse`]), until the end of the action says it in a toast of its own (`Whole::say_aside`).
     pub commit_aside: Vec<ew_api::Text>,
     /// The last committed interruption point's name and direction, kept across tools.

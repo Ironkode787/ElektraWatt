@@ -2017,5 +2017,7 @@ ewz-pack-not-git = “{ $p0 }” is no git file an .ewz holds
 texts-stepped-aside = Moved the texts of { $p0 } to another place: something now stands where they stood.
 texts-stepped-aside-one-more = Moved the texts of { $p0 } and 1 more symbol to other places: something now stands where they stood.
 texts-stepped-aside-more = Moved the texts of { $p0 } and { $p1 } more symbols to other places: something now stands where they stood.
+pins-on-one-point = { $p0 } stands on { $p1 }, and the page shows no wire between them.
+pins-on-one-point-tube = { $p0 } stands on { $p1 }, and the page shows no tube between them.
 texts-of-ip = interruption point { $p0 }
 texts-of-sensor-mark = the mark of sensor { $p0 }

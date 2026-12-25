@@ -1979,5 +1979,7 @@ ewz-pack-not-git = “{ $p0 }” is geen git-bestand dat een .ewz bevat
 texts-stepped-aside = De teksten van { $p0 } zijn naar een andere plaats verplaatst: er staat nu iets waar ze stonden.
 texts-stepped-aside-one-more = De teksten van { $p0 } en nog 1 symbool zijn naar andere plaatsen verplaatst: er staat nu iets waar ze stonden.
 texts-stepped-aside-more = De teksten van { $p0 } en nog { $p1 } symbolen zijn naar andere plaatsen verplaatst: er staat nu iets waar ze stonden.
+pins-on-one-point = { $p0 } staat op { $p1 }, en de pagina toont geen draad ertussen.
+pins-on-one-point-tube = { $p0 } staat op { $p1 }, en de pagina toont geen slang ertussen.
 texts-of-ip = onderbrekingspunt { $p0 }
 texts-of-sensor-mark = de markering van sensor { $p0 }

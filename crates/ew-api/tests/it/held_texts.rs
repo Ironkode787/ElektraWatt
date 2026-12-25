@@ -497,3 +497,88 @@ fn a_symbol_from_another_page_moves_no_text_there() {
     }
     assert!(landed > 5, "{landed}");
 }
+
+/// Two pins set on one point are said at once, whatever command set them there, and by the check in the same words with
+/// what to do; an edit that finds them there says nothing. Only the wire that joins the two makes a mark on a pin right.
+#[test]
+fn an_edit_that_sets_a_pin_on_another_parts_pin_says_so() {
+    let options = SessionOptions {
+        hold_texts: true,
+        ids: Some(ew_testids::seeded_ids(69)),
+        ..SessionOptions::default()
+    };
+    let kind = NewProjectKind::Schematic;
+    let mut s = Session::new_project(ProjectTemplate::Builtin, kind, options).expect("a new project");
+    let page = s.page_tables("1").expect("page 1").page.to_string();
+    let coil = "ew.iec.coil@qet10";
+    let embed = s.starter_embed(coil).expect("the coil");
+    s.execute(&cmd("library.embed", json!(embed))).expect("embedded");
+    let coil = s.starter_symbol_copy(coil).expect("the coil").to_string();
+    let point = |c: i64, r: i64| [(c * 7_937_500 + 1) / 3, (r * 7_937_500 + 1) / 3];
+    // Two coils on one line, a coil's A2 four steps below its A1.
+    for row in [30, 40] {
+        let new = json!({"new_device": {"letter": "K"}});
+        s.execute(&cmd(
+            "device.place",
+            json!({"page": page, "symbol": coil, "pos": point(66, row), "target": new}),
+        ))
+        .expect("placed");
+    }
+    let said = |s: &mut Session, name: &str, params: Value| -> Vec<[String; 2]> {
+        let r = s.execute(&cmd(name, params)).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let words = |t: &ew_api::Text, l: &str| {
+            let lang = l.parse().expect("a language");
+            ew_api::catalogue().text_for(t, Some(&lang))
+        };
+        (r.outcome.notices.iter())
+            .filter(|n| n.key().starts_with("pins-on-one-point"))
+            .map(|n| ["en-GB", "nl-NL"].map(|l| words(n, l)))
+            .collect()
+    };
+    let (upper, lower) = {
+        let t = s.page_tables("1").expect("page 1");
+        let at = |r: i64| t.reps.iter().find(|x| x.pos.1 == point(66, r)[1]).expect("a coil").id;
+        (at(30), at(40))
+    };
+    let up = |reps: &[Uuid], n: i64| json!({"reps": reps.iter().map(ToString::to_string).collect::<Vec<_>>(), "steps": [0, n]});
+    let want = |a: &str, b: &str| {
+        vec![[
+            format!("{a} stands on {b}, and the page shows no wire between them."),
+            format!("{a} staat op {b}, en de pagina toont geen draad ertussen."),
+        ]]
+    };
+    let met = said(&mut s, "rep.move", up(&[lower], -6));
+    let either = [want("-1K1:A2", "-1K2:A1"), want("-1K2:A1", "-1K1:A2")];
+    assert!(either.contains(&met), "{met:?}");
+    let found: Vec<String> = s
+        .check(&ew_api::checks::DRAFTING, ew_api::checks::CheckMode::Online)
+        .findings
+        .iter()
+        .filter(|f| f.rule == "EW-CORE-077")
+        .map(|f| f.message().clone())
+        .collect();
+    let told = " Move one of them one grid step off and draw the wire.";
+    assert_eq!(found, [format!("{}{told}", met[0][0])]);
+    assert_eq!(said(&mut s, "rep.move", up(&[upper, lower], 2)), Vec::<[String; 2]>::new());
+    assert_eq!(said(&mut s, "rep.move", up(&[lower], 1)), Vec::<[String; 2]>::new());
+
+    // Pasted, with its A1 on the A2 of the lower coil.
+    let copied = s.copy_fragment(&[upper]).expect("copied").text;
+    let fragment = ew_api::window::parse_fragment(&copied).expect("the copy reads").params;
+    let paste = |at: [i64; 2]| json!({"page": page, "at": at, "fragment": fragment});
+    // The paste holds the copy at a point of its own: how many grid steps from the point given its A1 lands.
+    assert_eq!(said(&mut s, "edit.paste", paste(point(86, 41))), Vec::<[String; 2]>::new());
+    let (right, down) = {
+        let t = s.page_tables("1").expect("page 1");
+        let new = t.reps.iter().find(|r| ![upper, lower].contains(&r.id)).expect("pasted").id;
+        let pins = t.cps.iter().filter(|c| c.rep == new);
+        let a1 = pins.map(|c| c.at).min_by_key(|p| p.1).expect("a pin");
+        let steps = |nm: i64| (nm * 3 + 7_937_500 / 2) / 7_937_500;
+        (steps(a1.0) - 86, steps(a1.1) - 41)
+    };
+    s.undo(&Origin::Gui).expect("undone");
+    // The lower coil's A2 is on row 41 now.
+    let met = said(&mut s, "edit.paste", paste(point(66 - right, 41 - down)));
+    let either = [want("-1K2:A2", "-1K3:A1"), want("-1K3:A1", "-1K2:A2")];
+    assert!(either.contains(&met), "{met:?}");
+}

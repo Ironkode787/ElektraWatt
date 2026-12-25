@@ -1510,3 +1510,26 @@ pub fn part_on_part(
         .arg("other", other_name)
         .arg("page", folio)
 }
+
+/// EW-CORE-077: a pin of the representation `rep` and one of `other`, each named by its symbol word and the pin's label,
+/// stand on one point of the page labelled `folio` (measure F7). Targets both representations. `tube`: both are ports,
+/// which a tube joins.
+pub fn pin_on_pin(
+    page: Id<Page>,
+    folio: &str,
+    (rep, pin): (Id<Representation>, SymbolName<'_>),
+    (other, other_pin): (Id<Representation>, SymbolName<'_>),
+    tube: bool,
+) -> Finding {
+    let ((kind, name), (other_kind, other_name)) = (pin.parts(), other_pin.parts());
+    let targets = [rep, other].map(|r| Target::new(Kind::Representation, r));
+    Finding::new(&PART_ON_PART, targets, "pin", name)
+        .on_page(page)
+        .arg("form", "pin")
+        .arg("symbol", kind)
+        .arg("device", name)
+        .arg("other_symbol", other_kind)
+        .arg("other", other_name)
+        .arg("line", if tube { "tube" } else { "wire" })
+        .arg("page", folio)
+}

@@ -1067,13 +1067,16 @@ impl Frame {
 /// The most things the toast of lost work names before it counts the rest ([`Whole::say_lost`]).
 const LOST_FEW: usize = 3;
 
+/// The most pins on one point the toast names before it counts the rest ([`Whole::say_aside`]): a breaker's four poles.
+const PINS_FEW: usize = 4;
+
 impl Whole {
     /// Keeps the notices of the command just committed, whatever ran it: the work it lost ([`ew_api::lost_work`]) for
     /// its own toast at the end of the action ([`Self::say_lost`]; a later commit of the action, a fitted paste's
-    /// routes, keeps it), the texts that stepped aside and the pages a move left worse for theirs
+    /// routes, keeps it), the texts that stepped aside, the pins set on one point and the pages a move left worse for theirs
     /// ([`Self::say_aside`]), the rest in the window's words for the toasts that say them.
     pub(super) fn took_notices(&mut self, notices: &[ew_api::Text]) {
-        let aside = |n: &ew_api::Text| ew_api::output::texts_stepped_aside(n) || ew_api::left_worse(n);
+        let aside = |n: &ew_api::Text| ew_api::output::said_after_any_edit(n) || ew_api::left_worse(n);
         for n in notices.iter().filter(|n| aside(n)) {
             if !self.tools.commit_aside.contains(n) {
                 self.tools.commit_aside.push(n.clone());
@@ -1090,8 +1093,9 @@ impl Whole {
         self.tools.commit_notices = said.into_iter().map(rejected_words).collect();
     }
 
-    /// The texts of a symbol the person did not touch that stepped aside for what the action drew, and the new faults of
-    /// the pages it moved symbols from and to, as a toast of its own beneath the action's own toasts, whatever the action
+    /// The texts of a symbol the person did not touch that stepped aside for what the action drew, the pins it set on one
+    /// point (the first few, and how many more: Check project names each) and the new faults of the pages it moved
+    /// symbols from and to, as a toast of its own beneath the action's own toasts, whatever the action
     /// was (doc 06a §5.5 rule 9, §6.1 rule 7), with Undo of the step.
     pub(super) fn say_aside(&mut self) {
         let mut aside = std::mem::take(&mut self.tools.commit_aside);
@@ -1099,10 +1103,22 @@ impl Whole {
             return;
         }
         // What asks for work leads.
-        aside.sort_by_key(|n| !ew_api::left_worse(n));
-        let said: Vec<String> = (aside.iter())
+        aside.sort_by_key(|n| (!ew_api::left_worse(n), !ew_api::output::pins_on_one_point(n)));
+        let mut pins = 0;
+        aside.retain(|n| {
+            pins += usize::from(ew_api::output::pins_on_one_point(n));
+            pins <= PINS_FEW || !ew_api::output::pins_on_one_point(n)
+        });
+        let mut said: Vec<String> = (aside.iter())
             .map(|n| strings::sentence(&rejected_words(n)))
             .collect();
+        if pins > PINS_FEW {
+            said.push(strings::format_counted(
+                crate::count_key!("toast-more-pins-on-one-point"),
+                pins - PINS_FEW,
+                &[],
+            ));
+        }
         let undo = self.undo_offer();
         self.notes.push_beneath(
             Note::new("texts-aside", said.join(" "))

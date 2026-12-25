@@ -522,7 +522,7 @@ impl Engine {
                     CmdError::internal(format!("the kept text places cannot be written ({e})"))
                 })?;
             }
-            outcome.notices.extend(held.notice);
+            outcome.notices.extend(held.notices);
         }
         let mut faults: BTreeMap<Id<Page>, usize> = BTreeMap::new();
         if let Some(drawn) = drawn {

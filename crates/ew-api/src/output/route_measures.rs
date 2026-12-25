@@ -581,11 +581,44 @@ pub(super) fn symbol_words(
     let tables = PageTables::of(q, &super::folio_of(q, page)?)?;
     let mut words = String::new();
     let reader = reader(q, PageRef::Drawn(page), &tables);
-    Some(match reader.symbol_name(rep.as_uuid(), &mut words) {
+    Some(name_words(reader.symbol_name(rep.as_uuid(), &mut words)))
+}
+
+/// A symbol's or a pin's name in a sentence, in the reader's language.
+fn name_words(name: rules::SymbolName<'_>) -> crate::TextArg {
+    match name {
         rules::SymbolName::Device(tag) => tag.into(),
         rules::SymbolName::Ip(name) => text!("texts-of-ip", name).into(),
         rules::SymbolName::SensorMark(tag) => text!("texts-of-sensor-mark", tag).into(),
-    })
+    }
+}
+
+/// A sentence for each two of `pins`, which stand on one point of the drawn page `page` without a wire that shows,
+/// named as EW-CORE-077 names them, down the page and from left to right.
+pub(super) fn pins_words(
+    q: &Q,
+    page: Id<ew_schema::Page>,
+    pins: &[[ew_drafting::PinId; 2]],
+) -> Vec<crate::Text> {
+    let Some(tables) = super::folio_of(q, page).and_then(|folio| PageTables::of(q, &folio)) else {
+        return Vec::new();
+    };
+    let reader = reader(q, PageRef::Drawn(page), &tables);
+    let cp = |pin: ew_drafting::PinId| tables.cps.iter().find(|cp| cp.id == pin.0);
+    let mut met: Vec<_> = (pins.iter())
+        .filter_map(|[a, b]| Some((cp(*a)?, cp(*b)?)))
+        .collect();
+    met.sort_by_key(|(a, _)| (a.at.1, a.at.0));
+    (met.into_iter())
+        .map(|(a, b)| {
+            let [this, other] = [a, b].map(|cp| name_words(reader.pin_name(cp.rep, cp, &mut String::new())));
+            if a.fluid && b.fluid {
+                text!("pins-on-one-point-tube", this, other)
+            } else {
+                text!("pins-on-one-point", this, other)
+            }
+        })
+        .collect()
 }
 
 /// The text of `owner` in `runs` whose box fits `r` best (their shared area over the area both cover), the first of
@@ -837,6 +870,16 @@ impl Reader<'_> {
         }
     }
 
+    /// The pin `cp` of a representation as a layout rule names it: an interruption point by its name, else by `words`,
+    /// the pin's label.
+    fn pin_name<'b>(&'b self, rep: Uuid, cp: &TableCp, words: &'b mut String) -> rules::SymbolName<'b> {
+        if let Some(n) = self.ip_name(rep) {
+            return rules::SymbolName::Ip(n);
+        }
+        *words = cp_text(self.q, cp);
+        rules::SymbolName::Device(words)
+    }
+
     /// The owner of a text as a layout rule names it.
     fn owner<'b>(&'b self, owner: Uuid, words: &'b mut crate::checks::rules::Named) -> rules::TextOwner<'b> {
         if let Some(name) = self.ip_name(owner) {
@@ -964,7 +1007,7 @@ fn page_layout(r: &Reader<'_>, m: &Quality) -> PageLayout {
             .iter()
             .map(|(p, o)| LayoutParts {
                 symbol: r.symbol(p.0),
-                other: o.map(|o| r.symbol(o.0)).unwrap_or_default(),
+                other: o.part().map(|o| r.symbol(o.0)).unwrap_or_default(),
             })
             .collect(),
         through_texts: f
@@ -1135,8 +1178,22 @@ fn layout_findings(r: &Reader<'_>, m: &Quality, out: &mut Vec<crate::checks::Fin
     }
     for (p, o) in &f.parts_on_parts {
         let (mut a, mut b) = (String::new(), String::new());
+        if let ew_drafting::LiesOn::Pin(o, pins) = o {
+            let [this, other] = pins.map(|pin| tables.cps.iter().find(|cp| cp.id == pin.0));
+            let (Some(this), Some(other)) = (this, other) else {
+                continue;
+            };
+            out.push(rules::pin_on_pin(
+                page,
+                &tables.folio,
+                (Id::from_uuid(p.0), r.pin_name(p.0, this, &mut a)),
+                (Id::from_uuid(o.0), r.pin_name(o.0, other, &mut b)),
+                this.fluid && other.fluid,
+            ));
+            continue;
+        }
         let mut this = (Id::from_uuid(p.0), r.symbol_name(p.0, &mut a));
-        let mut other = o.map(|o| (Id::from_uuid(o.0), r.symbol_name(o.0, &mut b)));
+        let mut other = o.part().map(|o| (Id::from_uuid(o.0), r.symbol_name(o.0, &mut b)));
         // A sensor's mark leads, so that the sentence tells the person to drag it.
         if let Some(o) = other.as_mut()
             && matches!(o.1, rules::SymbolName::SensorMark(_))

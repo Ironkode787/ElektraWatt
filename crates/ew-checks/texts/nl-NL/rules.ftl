@@ -433,6 +433,13 @@ rule-ew-core-077 = { $symbol ->
             [sensor-mark] Sleep de markering binnen het kader; daar blijft ze staan.
            *[device] Verplaats het binnen het kader.
         }
+        [pin] staat op { $other_symbol ->
+            [ip] onderbrekingspunt { $other }
+           *[device] { $other }
+        }, en de pagina toont geen { $line ->
+            [tube] slang ertussen. Verplaats een van beide één rasterstap en teken de slang.
+           *[wire] draad ertussen. Verplaats een van beide één rasterstap en teken de draad.
+        }
        *[part] ligt op { $other_symbol ->
             [ip] onderbrekingspunt { $other }
             [sensor-mark] de markering van sensor { $other }

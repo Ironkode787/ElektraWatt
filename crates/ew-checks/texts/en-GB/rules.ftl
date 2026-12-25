@@ -432,6 +432,13 @@ rule-ew-core-077 = { $symbol ->
             [sensor-mark] Drag the mark into the frame; it stays where it is put.
            *[device] Move it into the frame.
         }
+        [pin] stands on { $other_symbol ->
+            [ip] interruption point { $other }
+           *[device] { $other }
+        }, and the page shows no { $line ->
+            [tube] tube between them. Move one of them one grid step off and draw the tube.
+           *[wire] wire between them. Move one of them one grid step off and draw the wire.
+        }
        *[part] lies on { $other_symbol ->
             [ip] interruption point { $other }
             [sensor-mark] the mark of sensor { $other }

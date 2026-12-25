@@ -46,8 +46,8 @@ use ew_dl::EntityRef;
 use serde_json::{Value, json};
 
 use super::autoconnect::{
-    GhostCp, Proposal, ProposalTarget, Proposals, dedup, is_strip_terminal, on_free_pin,
-    on_off_sheet_segment, proposals,
+    GhostCp, Proposal, ProposalTarget, Proposals, dedup, is_strip_terminal, on_off_sheet_segment, pins_met,
+    proposals,
 };
 use super::{
     Anchor, Button, CanvasEvent, Ghost, MarkerKind, Overlay, OverlayItem, PartChoice, PreviewInfo, Style,
@@ -127,7 +127,8 @@ pub struct PlaceTool {
     /// Where the placement at `at` lands (page nm) and how many grid steps past `at` that is: `at` itself, but for a
     /// terminal moved off a terminal of its strip ([`Self::stacked_pos`]). Set with the overlay.
     landing: Option<((i64, i64), i64)>,
-    /// What the ghost says of a pin that stands on a free pin of the page where it lands, joined to it by nothing.
+    /// What the ghost says of its pins, a whole row's, that stand on a pin of the page where they land: joined to it by
+    /// nothing. Set with the overlay.
     unjoined: Option<String>,
     /// The predicted tag of a fresh preview.
     tag: Option<String>,
@@ -448,13 +449,10 @@ impl PlaceTool {
     fn propose(&mut self, cx: &ToolCx<'_>) {
         self.proposals = Proposals::default();
         self.row_rest.clear();
-        let (Some((_, at)), Some((first, steps))) = (self.at, self.landing) else {
+        let Some((first, steps)) = self.landing else {
             return;
         };
-        let mut laid = vec![first];
-        while laid.len() < self.row as usize {
-            laid.push(self.free_pos(cx, at, &laid));
-        }
+        let laid = self.row_from(cx, first);
         let connects = self.autoconnect && !self.suppressed && steps == 0;
         let mut found: Vec<((i64, i64), Proposals)> = Vec::with_capacity(laid.len());
         for pos in laid {
@@ -662,33 +660,85 @@ impl PlaceTool {
         )
     }
 
-    /// The insertion point one grid step back from `at` where a pin of the ghost stands on a free pin of the page, so
-    /// that the line between the two has a length. `None` where none does, where that line is not the ghost's proposal
-    /// there (Alt, a page without autoconnect, two pins that are never joined), for a row, and without room: past the
-    /// drawing area, onto a body or a wire it does not touch at `at`, or onto another free pin.
+    /// Where the terminals of the row one click lays stand with its first at `first`: `first` alone for every other
+    /// placement.
+    fn row_from(&self, cx: &ToolCx<'_>, first: (i64, i64)) -> Vec<(i64, i64)> {
+        let mut laid = vec![first];
+        while laid.len() < self.row as usize {
+            laid.push(self.free_pos(cx, first, &laid));
+        }
+        laid
+    }
+
+    /// The insertion point one grid step back from `at` where a pin of the ghost, a whole row's, stands on a pin of the
+    /// page, so that the line between the two has a length. The row steps back as one: `None` unless each pin that
+    /// stands so gets its line there. So it stays with Alt, on a page without autoconnect, on a pin that is wired
+    /// already or never joined, and without room: past the drawing area, onto a body or a wire it does not touch at
+    /// `at`, or onto another pin.
     fn off_the_pin(&self, cx: &ToolCx<'_>, at: (i64, i64)) -> Option<(i64, i64)> {
-        if !self.autoconnect || self.suppressed || self.row != 1 {
+        if !self.autoconnect || self.suppressed {
             return None;
         }
         let tables = &cx.page.tables;
-        let here = self.ghost_cps(at, tables);
-        let (pin, on) = on_free_pin(&here, tables)?;
-        let pos = Self::step_back(cx, at, pin.dir);
-        let there = self.ghost_cps(pos, tables);
-        let joined = proposals(&there, tables, &[], super::wire::drawing_area(cx), 0)
-            .list
+        let row = |first| -> Vec<((i64, i64), Vec<GhostCp>)> {
+            (self.row_from(cx, first).into_iter())
+                .map(|pos| (pos, self.ghost_cps(pos, tables)))
+                .collect()
+        };
+        let here = row(at);
+        let dir = here
             .iter()
-            .any(|p| {
-                p.cp.symbol_cp == pin.symbol_cp
-                    && matches!(&p.target, ProposalTarget::Cp { function, idx, .. }
-                        if function.0 == on.function && *idx == on.idx)
-            });
-        let inside = super::area::fit_on_page(cx.page, pos, &self.outline(cx, false)).is_ok_and(|p| p == pos);
-        let free = on_free_pin(&there, tables).is_none()
-            && self
-                .touched(&there, tables, pos)
-                .is_subset(&self.touched(&here, tables, at));
+            .find_map(|(_, cps)| Some(pins_met(cps, tables).first()?.0.dir))?;
+        let pos = Self::step_back(cx, at, dir);
+        let there = row(pos);
+        let joined = here.iter().zip(&there).all(|((_, was), (_, now))| {
+            let found = proposals(now, tables, &[], super::wire::drawing_area(cx), 0);
+            pins_met(was, tables).iter().all(|(pin, on)| {
+                found.list.iter().any(|p| {
+                    p.cp.symbol_cp == pin.symbol_cp
+                        && matches!(&p.target, ProposalTarget::Cp { function, idx, .. }
+                            if function.0 == on.function && *idx == on.idx)
+                })
+            })
+        });
+        let inside = there.iter().all(|(pos, _)| {
+            super::area::fit_on_page(cx.page, *pos, &self.outline(cx, false)).is_ok_and(|p| p == *pos)
+        });
+        let touched = |row: &[((i64, i64), Vec<GhostCp>)]| -> BTreeSet<Uuid> {
+            (row.iter())
+                .flat_map(|(pos, cps)| self.touched(cps, tables, *pos))
+                .collect()
+        };
+        let free = there.iter().all(|(_, cps)| pins_met(cps, tables).is_empty())
+            && touched(&there).is_subset(&touched(&here));
         (joined && inside && free).then_some(pos)
+    }
+
+    /// What the ghost says of its pins that stand on a pin of the page where the placement lands, a terminal by its
+    /// name; `None` where none does. After [`Self::propose`].
+    fn unjoined_words(&self, tables: &PageTables) -> Option<String> {
+        let (first, _) = self.landing?;
+        let mut next = match &self.target {
+            PlaceTarget::Terminal { designation, .. } => Some(self.designation_label(designation)),
+            _ => None,
+        };
+        let mut names = self.names.iter().rev();
+        let mut said = Vec::new();
+        for pos in std::iter::once(first).chain(self.row_rest.iter().map(|(pos, _)| *pos)) {
+            let cps = self.ghost_cps(pos, tables);
+            for (pin, on) in pins_met(&cps, tables) {
+                let on = crate::describe::pin_in_sentence(&on.label);
+                said.push(match &next {
+                    Some(name) => strings::format(key!("place-on-pin-terminal"), &[name, &on]),
+                    None => strings::format(key!("place-on-pin"), &[&pin.designation, &on]),
+                });
+            }
+            next = next.map(|name| {
+                let given = names.next().cloned();
+                (given.or_else(|| next_designation(&name))).unwrap_or_else(|| "?".to_owned())
+            });
+        }
+        (!said.is_empty()).then(|| strings::format(key!("place-on-pins"), &[&said.join(", ")]))
     }
 
     /// The representations the ghost's body lies on and the wires its pins `cps` stand on, with the insertion point at
@@ -889,7 +939,10 @@ impl PlaceTool {
         }
         items.push(OverlayItem::Label {
             at: sheet,
-            text: self.label(cx, pos),
+            text: match &self.unjoined {
+                Some(pins) => format!("{} \u{b7} {pins}", self.label(cx, pos)),
+                None => self.label(cx, pos),
+            },
             anchor: Anchor::Beside,
         });
         items.extend(self.pin_numbers(cx, pos));
@@ -952,17 +1005,8 @@ impl PlaceTool {
             let steps = grid.index(free.0) - grid.index(at.0) + grid.index(free.1) - grid.index(at.1);
             (self.stacked_pos(cx, at), steps)
         });
-        let tables = &cx.page.tables;
-        self.unjoined = self.landing.and_then(|(pos, _)| {
-            let cps = self.ghost_cps(pos, tables);
-            let (pin, on) = on_free_pin(&cps, tables)?;
-            let on = crate::describe::pin_in_sentence(&on.label);
-            Some(strings::format(
-                key!("toast-placed-on-pin"),
-                &[&pin.designation, &on],
-            ))
-        });
         self.propose(cx);
+        self.unjoined = self.unjoined_words(&cx.page.tables);
         let o = self.overlay(cx);
         if let Some((_, pos)) = self.at {
             self.word = self.effective_target(cx, pos).1;
@@ -1212,6 +1256,13 @@ impl PlaceTool {
         let Some(cmd) = self.command(cx, alt || self.suppressed) else {
             return ToolOutput::None;
         };
+        // A row that stepped back from a pin goes on from there: its first terminal's pin is wired once it stands.
+        if self.row > 1
+            && let (Some((_, at)), Some((landing, 0))) = (self.at, self.landing)
+            && landing != at
+        {
+            self.at = Some((cx.snapper.page_to_sheet(landing), landing));
+        }
         self.tag = None;
         ToolOutput::Commit(cmd)
     }
@@ -1387,7 +1438,7 @@ impl Tool for PlaceTool {
     fn proposal_note(&self) -> Option<String> {
         let (PlaceTarget::Terminal { strip_tag, .. }, Some((_, steps @ 1..))) = (&self.target, self.landing)
         else {
-            return self.unjoined.clone();
+            return None;
         };
         let words = if self.lies_across() {
             key!("toast-placed-moved-down")

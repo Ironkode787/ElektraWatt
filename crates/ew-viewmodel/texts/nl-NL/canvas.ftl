@@ -19,6 +19,10 @@ place-target-new = nieuw { $p0 }
 place-target-join = bij { $p0 }
 place-target-function = functie
 place-target-part = nieuw apparaat { $p0 }
+# The ghost's pins that stand on a pin of the page, after what is placed: "new device K · not connected: pin 13 on -K1:14".
+place-on-pins = niet verbonden: { $p0 }
+place-on-pin = pin { $p0 } op { $p1 }
+place-on-pin-terminal = klem { $p0 } op { $p1 }
 place-target-variant = { $p0 } · { $p1 }
 place-target-terminal = klem { $p1 } op { $p0 }
 place-target-new-strip = de nieuwe klemmenstrook (nog geen kenmerk)

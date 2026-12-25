@@ -398,6 +398,7 @@ fn a_wire_leaves_a_pin_that_a_mark_is_set_on() {
     let mut b = Page::new(60, 40);
     b.part("A", p(6, 10), (p(0, 0), p(14, 12)), &[("L", p(7, 0), Side::Up)]);
     b.mark_in("24V", p(13, 10));
+    b.wire("24V", b.pin("24V", "1"), b.pin("A", "L"), &[]);
     b.part("B", p(24, 10), (p(0, 0), p(20, 6)), &[("L", p(0, 2), Side::Left)]);
     let w = b.wire("w", b.pin("B", "L"), b.pin("A", "L"), &[]);
     let done = routed(&b.page);

@@ -249,11 +249,14 @@ proposals(rep_ghost):
 A terminal's CP never proposes a CP of a terminal of its own strip: two terminals of one strip are joined by a bridge,
 never by an autoconnected wire.
 
-**Pin on pin.** A placement whose pin would stand on another part's free pin, which it may join, is set one grid step
-back along that pin's direction and gets its line: two pins on one point are joined by nothing, and the symbol would cover
-the other pin's number. Where there is no room (past the drawing area, onto a body or a wire, onto another free pin), with
-Alt, or where the two are never joined, it stays where it was put, and the ghost and the toast say that the pin is not
-connected (`PlaceTool::off_the_pin`). A move leaves the symbol where it is dropped.
+**Pin on pin.** Two pins on one point are a fault of the page ([06a](06a-measure-model.md) §1.2, F7): only a connection
+joins them, the page shows none there, and the symbol covers the other pin's number. A placement whose pin would stand on
+another part's pin is therefore set one grid step back along that pin's direction and gets its line. A row of terminals
+steps back as one, where each terminal that stands so gets its line (`PlaceTool::off_the_pin`). Where one of them would
+not (no room past the drawing area, onto a body, a wire or another pin; with Alt; a pin that is wired already or never
+joined) the placement stays where it was put, and the ghost names each such pin. A move, a turn, a paste and a macro leave
+the symbol where it is dropped. Whatever command set a pin on another part's pin, the window says it at once with Undo
+(`WindowTexts::hold`), and the check names the pair (EW-CORE-077).
 
 **Which side of a terminal a proposal lands on** is [08](08-connections-terminals-cables.md) §6.3's. The proposal is the
 facing end, as above. Where the terminal has no connection yet and the wire's other end asks for the other side, the

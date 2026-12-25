@@ -83,7 +83,7 @@ be routed without a fault stays unrouted (a dashed line).
 | F4 | A wire through the body of a part, except straight out of its own pin | D-3 | EW-CORE-069 |
 | F5 | A junction with four or more arms | D-7 | EW-CORE-072 |
 | F6 | A false joint: a corner on another wire's corner or end, a junction on a crossing, a wire end on a wire without a junction | D-7, R-14 | new check "Wires meet without joining" |
-| F7 | A part on another part, or outside the drawing area | — | new check "Part on a part" (same rule file) |
+| F7 | A part on another part, a pin of each of two parts on one point, or a part outside the drawing area | — | EW-CORE-077 |
 
 **Unrouted.** The number of wires without a route (EW-CORE-073).
 
@@ -129,8 +129,10 @@ pin together while they run the same way (the shared run of §3.4). F6 is a corn
 an end on another wire's end, a junction on a crossing and a wire's end on a wire are F2 by their geometry. C3 counts
 each point where two wires meet that is an end of neither, lies on no stretch they share and is no F6. F7
 leaves out an outline drawn round other parts, a part without pins but a cylinder sensor's mark (its role
-`SensorMark`, [11](11-actuators-sensors.md) §3.4 rule 3) and two parts on one pin's point (an interruption point on a
-pin). Two texts meet when they overlap by more than a tick (a text's box is rounded outward
+`SensorMark`, [11](11-actuators-sensors.md) §3.4 rule 3). Two pins of different parts on one point are connected only by
+a connection record ([ADR-0007](../adr/0007-explicit-connections-and-autoconnect.md)), never by standing there, and the page shows no line
+between them: every such pair is F7, joined or not, whether the bodies overlap or not (`LiesOn::Pin`). The one correct
+pair is an interruption point or supply mark and the pin that a connection joins it to. Two texts meet when they overlap by more than a tick (a text's box is rounded outward
 to ticks; two fixed texts by the outlines of their letters, [06a](06a-texts-window.md) §5.4); C4 does not count a wire across a text of a cable mark or of the wire itself. The measure counts a wire
 across a text (C4) only where it runs strictly inside the text's box, while the text placer keeps a label
 `LABEL_CLEAR` (an eighth of a step) clear of any wire when it weighs a place, so a label it settles beside a wire may

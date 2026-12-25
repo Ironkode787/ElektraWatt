@@ -252,12 +252,83 @@ fn a_pin_dropped_on_a_free_pin_steps_back_and_is_joined_or_says_it_is_not() {
         );
         assert_eq!(now.connections.len(), lines, "no line");
     }
+    let last = toasts(&s);
     assert!(
-        toasts(&s)
-            .iter()
-            .any(|(t, _)| t.contains("pin 13 stands on -101K3:14 and is not connected to it")),
-        "{:?}",
-        toasts(&s)
+        last.iter().any(|(t, _)| t.starts_with(
+            "-101K3:14 stands on -101K5:13, and the page shows no wire between them."
+        ) || t.starts_with(
+            "-101K5:13 stands on -101K3:14, and the page shows no wire between them."
+        )),
+        "{last:?}"
     );
     s.shutdown();
+}
+
+/// The row steps back as one, and each terminal gets its line; or it stays, and each pair is named once, under its own
+/// terminal: by the ghost before the click and by the notice after it.
+#[test]
+fn a_row_of_terminals_dropped_on_the_poles_of_a_breaker_gets_every_line_or_names_every_pair() {
+    // Where the first terminal is clicked (poles left of pole 2), with Alt, the poles a terminal then stands on.
+    for (left, alt, hit) in [
+        (0, false, vec!["2", "4", "6"]),
+        (2, false, vec!["2"]),
+        (0, true, vec!["2", "4", "6"]),
+        (1, true, vec!["2", "4"]),
+    ] {
+        let case = format!("{left} poles to the left, alt {alt}");
+        let tmp = Tmp::new("placement-row-on-poles");
+        let mut s = common::new_project(&tmp);
+        done(&mut s, "tool.place", json!({}));
+        done(&mut s, "place.pick", json!({"symbol": "ew.iec.mcb-3p@qet10", "letter": "F"}));
+        done(&mut s, "nav.goto", json!({ "text": "101-C6" }));
+        done(&mut s, "canvas.activate", json!({ "alt": true }));
+        done(&mut s, "ui.dismiss", json!({}));
+        let t = common::tables(&s);
+        let pole = |d: &str| {
+            let of = |c: &&ew_viewmodel::ew_api::output::TableCp| c.label.ends_with(&format!(":{d}"));
+            t.cps.iter().find(of).expect("a pole").at
+        };
+        let (apart, step) = (pole("4").0 - pole("2").0, t.grid.0 / t.grid.1.max(1));
+        let row = json!({"strip": "new", "from": "L1, L2, L3", "spacing": (apart + step / 2) / step});
+        // How far a terminal stands below its upper clamp, from a row laid clear of the breaker.
+        done(&mut s, "tool.place_terminal", row.clone());
+        done(&mut s, "nav.goto", json!({ "text": "101-A2" }));
+        done(&mut s, "canvas.activate", json!({ "alt": true }));
+        let laid = common::tables(&s);
+        let one = laid.reps.iter().find(|r| r.terminal).expect("a terminal");
+        let clamps = laid.cps.iter().filter(|c| c.rep == one.id).map(|c| c.at.1);
+        let down = one.pos.1 - clamps.min().expect("a clamp");
+        done(&mut s, "edit.undo", json!({}));
+        done(&mut s, "tool.place_terminal", row);
+        let first = (pole("2").0 - left * apart, pole("2").1 + down);
+        let sheet = common::sheet(&s, first);
+        done(&mut s, "canvas.pointer", common::at(sheet, json!({ "alt": alt })));
+        let ghost: String = (s.tool_overlay().items.iter())
+            .filter_map(|i| match i {
+                ew_viewmodel::tools::OverlayItem::Label { text, .. } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
+        common::click(&mut s, sheet, json!({ "alt": alt }));
+        let now = common::tables(&s);
+        let lines = if alt { 0 } else { hit.len() };
+        assert_eq!(now.connections.len(), lines, "{case}: {:?}", toasts(&s));
+        let said: Vec<String> = toasts(&s).into_iter().map(|(t, _)| t).collect();
+        let said = said.join(" ");
+        for (i, name) in ["L1", "L2", "L3"].iter().enumerate() {
+            let on = i64::try_from(i).expect("few") - left;
+            let pole = usize::try_from(on).ok().and_then(|i| ["2", "4", "6"].get(i));
+            let named = pole.is_some_and(|p| {
+                let (a, b) = (format!(":{name}"), format!("-101F1:{p}"));
+                said.split(". ").any(|s| {
+                    s.contains(&a) && s.contains(&b) && s.contains("the page shows no wire between them")
+                })
+            });
+            assert_eq!(named, alt && pole.is_some(), "{case}, {name}: {said}");
+            let shown = pole.is_some_and(|p| ghost.contains(&format!("terminal {name} on -101F1:{p}")));
+            assert_eq!(shown, named, "{case}, {name}: {ghost}");
+        }
+        s.shutdown();
+    }
 }
