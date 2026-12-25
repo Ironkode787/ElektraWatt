@@ -56,10 +56,6 @@ fn saved(s: &mut Session, copy: Uuid, typed: &[(&str, &str)]) -> (Value, Value) 
     let mut after = item(s, copy);
     for v in [&mut before, &mut after] {
         v.as_object_mut().expect("an object").remove("description");
-        // A variant's own words go with the part's, as the sheet shows none that would contradict them.
-        for variant in (v["variants"].as_array_mut()).into_iter().flatten() {
-            variant.as_object_mut().expect("a variant").remove("description");
-        }
     }
     (before, after)
 }

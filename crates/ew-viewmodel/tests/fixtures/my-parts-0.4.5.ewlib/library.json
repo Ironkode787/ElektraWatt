@@ -1,0 +1,15 @@
+{
+  "id": "01a2ac78-82b6-76b1-8e12-6c142a9fff32",
+  "key": "user-parts",
+  "name": "My parts",
+  "version": "0.1.0",
+  "licence": "NOASSERTION",
+  "format": "0.1",
+  "min_reader": "0.1",
+  "generation": 2,
+  "depends": [],
+  "files": {
+    "manufacturers.2.jsonl": "sha256:e295ae9999ce94790e975f39f9193b86f8224dd1fe8427cc32839b927df29ddb",
+    "parts/64.2.jsonl": "sha256:8ec1dae34282d653c39440843e220ca043ba993b25e1079c3c82043415b87930"
+  }
+}

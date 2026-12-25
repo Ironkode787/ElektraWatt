@@ -1860,7 +1860,7 @@ pub static PART_FIELDS: &[PartField] = &[
         key!("part-field-variants-description"),
         G::GoesWith,
         Has::Mounted,
-        Shown,
+        Column("variants"),
         VARIANTS,
     ),
     stored(

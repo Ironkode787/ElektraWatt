@@ -2951,7 +2951,7 @@
       "properties": {
         "description": {
           "$ref": "#/$defs/MlText",
-          "description": "Its own description, as a library gives it; a part of a person's own has none ([`Part::with_variant`])."
+          "description": "Its own description; empty, it follows the part's ([`Part::with_variant`])."
         },
         "gtin": {
           "anyOf": [

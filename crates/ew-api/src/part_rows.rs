@@ -14,6 +14,7 @@ use std::sync::OnceLock;
 use ew_derive::Q;
 use ew_derive::part_fields::{Entry, Form, Group, Limit, PART_FIELDS, PartField};
 use ew_ids::Id;
+use ew_mltext::MlText;
 use ew_schema::{Hole, HoleKind, Kind, LibCopy, LibDocument, LibRef, Part, PartKind};
 use serde_json::{Map, Value};
 
@@ -876,7 +877,7 @@ pub(crate) fn cell(field: &str) -> Option<(&str, usize, &str)> {
 
 impl Session {
     /// The text of value `v` of the part member at `path`, of type `ty`, in a row or a cell: a part's number for a
-    /// reference to a part.
+    /// reference to a part, a text of several languages in the project's language (doc 09 §4.7), as a list prints it.
     fn value_text(&self, q: &Q, path: &str, ty: &FieldType, v: &Value) -> String {
         if is_part_ref(ty) {
             return serde_json::from_value::<LibRef>(v.clone())
@@ -884,24 +885,21 @@ impl Session {
                 .and_then(|r| self.ref_number(q, &r))
                 .unwrap_or_default();
         }
+        if let (FieldType::MlText, Ok(text)) = (ty.inner(), serde_json::from_value::<MlText>(v.clone())) {
+            return ew_derive::printed_text(q, &text).to_owned();
+        }
         display(path, ty, v)
     }
 
     /// The text of value `v` of the part member at `path` (`mech.width`, `cp_pattern[].csa_min`, `accessories[].part`)
     /// as the sheet shows it, outside the sheet (Update library's preview): its row's or its cell's text, a hole by its
-    /// size, a text of several languages in the project's language (doc 09 §4.7); a member the schema does not type as
-    /// compact JSON; empty for none.
+    /// size; a member the schema does not type as compact JSON; empty for none.
     pub(crate) fn member_text(&self, q: &Q, path: &str, v: &Value) -> String {
         let ty = field_type(path).unwrap_or(FieldType::Any);
         if v.is_null() {
             String::new()
         } else if path.ends_with(&format!("[].{HOLE}")) {
             hole_cell(&serde_json::json!({ HOLE: v }), HOLE_SIZE)
-        } else if let (FieldType::MlText, Ok(text)) =
-            (ty.inner(), serde_json::from_value::<ew_mltext::MlText>(v.clone()))
-        {
-            let language = q.project().languages.as_ref().map(|l| l.source.clone());
-            ew_derive::text_in(&text, language.as_ref()).to_owned()
         } else {
             self.value_text(q, path, &ty, v)
         }
@@ -1361,17 +1359,26 @@ impl Session {
                     }
                     let field = format!("{}[{i}].{m}", d.path);
                     let positive = above_zero(&format!("{}[].{m}", d.path));
-                    let value = self
+                    let mut value = self
                         .row_value(&q, &field, ty, positive, text, &mut docs)
                         .map_err(PartDraftError::Field)?;
+                    // A variant's own words are written as the part's are; emptied, the variant follows the part's.
+                    if (d.path, *m) == ("variants", "description")
+                        && let (Some(typed), Some(held)) = (value.as_str(), item.get(*m))
+                        && let Ok(held) = serde_json::from_value::<MlText>(held.clone())
+                    {
+                        let words = self.described(&held, draft.new, &[(None, typed)]);
+                        value = serde_json::to_value(words).expect("a text has a JSON form");
+                    }
                     set_at(&mut item, m, value);
                 }
                 // A row that lacks a value its item needs (an accessory's quantity, a variant's name) is refused at
-                // that cell, which names it.
+                // that cell, which names it. A variant without a description of its own follows the part's.
                 if let Some((m, _)) = d.columns.iter().find(|(m, ty)| {
                     !ty.is_optional()
                         && !matches!(ty.inner(), FieldType::Bool)
                         && !matches!(*m, HOLE_KIND | HOLE_SIZE)
+                        && (d.path, *m) != ("variants", "description")
                         && value_at(&item, m).is_none_or(Value::is_null)
                 }) {
                     return Err(PartDraftError::Field(message(

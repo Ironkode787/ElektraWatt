@@ -656,9 +656,10 @@ designation, GTIN, description and technical values (the colour among them, the 
 where it is the part's. It changes nothing of the pins, the template, the size, the sections or the accessories, so
 a device keeps its connection points when its variant changes. A list tells it from the part by its name: a variant
 without a description of its own prints the part's with its name after it ("Feed-through terminal, Blue"), in the
-document's language. Only a library's own file gives a variant a description. A part of a person's own has none, for
-its sheet shows none: Save takes out the one a part made from another came with, and those of a part whose own
-description was changed, so a document prints for his part only words that he can see and correct.
+document's language. The sheet shows a variant's own description in its row, where a person changes or empties it;
+emptied, the variant follows the part's. A new part made from another takes none of the other's. A part made in an
+earlier version keeps its variants' own words: neither opening nor Save rewrites them, so what a document prints is
+what the sheet shows.
 Every list prints a variant's numbers where it gives them, else the part's, and its technical
 values where the device has none of its own (a device's own value wins over its variant's, which wins over its
 part's). One function hands out what a part use prints, `ew_derive::printed_part` (number, order number, type,

@@ -605,7 +605,8 @@ impl Session {
     /// project does not hold, [`Session::library_part_draft`]) but who it is and where it comes from: Make my own and
     /// New part like this; Save makes it a part of his own. Of the other part's facts (`meta`) it keeps where the data
     /// came from and the licence; its key is its own number's and its status a new part's. The numbers that order an
-    /// article are the other's: neither the draft nor a variant of it has one, so a list prints his number for both.
+    /// article are the other's: neither the draft nor a variant of it has one, so a list prints his number for both. Nor
+    /// has a variant the other's description: it follows the draft's (`Part::with_variant`).
     ///
     /// # Errors
     ///
@@ -644,7 +645,7 @@ impl Session {
         }
         let variants = sheet.table("variants").map_or(0, |t| t.rows.len());
         for row in 0..variants {
-            for column in ["part_number", "order_number", "gtin"] {
+            for column in ["part_number", "order_number", "gtin", "description"] {
                 let _ = self.set_draft_field(&mut sheet, &format!("variants[{row}].{column}"), "");
             }
         }

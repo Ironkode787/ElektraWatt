@@ -38,6 +38,12 @@ fn controls(ty: &ew_viewmodel::ew_api::output::FieldType) -> Option<f32> {
     }
 }
 
+/// The shares a free-text cell of column `member` takes of the room its table's texts divide: a description, a sentence
+/// among names and numbers, two.
+fn text_shares(member: &str) -> f32 {
+    if member == "description" { 2.0 } else { 1.0 }
+}
+
 /// The width of a table cell of value type `ty` at `scale` of a sheet table's: [`controls`], a text seven.
 pub(super) fn cell_width(
     t: &crate::theme::Tokens,
@@ -223,13 +229,14 @@ pub(super) fn declared_table(
             + t.icon_sm
             + ui.spacing().item_spacing.x;
         let mut fixed = key_w;
-        let mut texts = 0usize;
+        // The texts' columns: the shares of each and how wide its head is.
+        let mut texts: Vec<(f32, f32)> = Vec::new();
         for ((member, ty), _) in table.columns.iter().zip(&shown).filter(|(_, s)| **s) {
             let hw = measure(&header(member), theme::font(&t.type_small));
             if controls(ty).is_some() {
                 fixed += cell_width(&t, ty, scale).max(hw);
             } else {
-                texts += 1;
+                texts.push((text_shares(member), hw));
                 if editable
                     && !table.rows.is_empty()
                     && !open.offers(&format!("{}[].{member}", table.path)).is_empty()
@@ -252,15 +259,23 @@ pub(super) fn declared_table(
             + usize::from(editable && table.path == "accessories")
             + usize::from(editable && table.key.is_none());
         fixed += spacing.x * grid_cols.saturating_sub(1) as f32;
-        let text_width = if texts > 0 {
-            ((room - fixed) / texts as f32).clamp((t.size_control * 2.0).min(full), full)
-        } else {
-            full
+        let share = |fixed: f32, texts: &[(f32, f32)]| {
+            let shares: f32 = texts.iter().map(|(n, _)| n).sum();
+            ((room - fixed) / shares.max(1.0)).clamp((t.size_control * 2.0).min(full), full)
         };
-        let scale_of = |ty: &ew_viewmodel::ew_api::output::FieldType| match controls(ty) {
-            Some(_) => scale,
-            None => text_width / (t.size_control * TEXT_CONTROLS),
-        };
+        // A column is as wide as its head at least; the others divide what is left.
+        let first = share(fixed, &texts);
+        let (wide, rest): (Vec<_>, Vec<_>) = texts.into_iter().partition(|(n, head)| *head > first * n);
+        let text_width = share(fixed + wide.iter().map(|(_, head)| head).sum::<f32>(), &rest);
+        let scales: Vec<f32> = (table.columns.iter())
+            .map(|(member, ty)| match controls(ty) {
+                Some(_) => scale,
+                None => {
+                    let head = measure(&header(member), theme::font(&t.type_small));
+                    (text_shares(member) * text_width).max(head) / (t.size_control * TEXT_CONTROLS)
+                }
+            })
+            .collect();
         let ports = table.path == PORTS;
         egui::Grid::new(("part-table", table.path))
             .num_columns(table.columns.len() + 3)
@@ -294,7 +309,7 @@ pub(super) fn declared_table(
                             // A cell that names another part: typed by its number, or chosen among those it names.
                             ui.horizontal(|ui| {
                                 let r =
-                                    table_cell_scaled(ui, &field, &name, ty, (text, None), (scale_of(ty), None), events);
+                                    table_cell_scaled(ui, &field, &name, ty, (text, None), (scales[c], None), events);
                                 if c == 0 {
                                     super::focus_added_row(&r, table.path, i);
                                 }
@@ -313,7 +328,7 @@ pub(super) fn declared_table(
                                 .flatten();
                             let read = read.as_deref();
                             let r =
-                                table_cell_scaled(ui, &field, &name, ty, (text, read), (scale_of(ty), None), events);
+                                table_cell_scaled(ui, &field, &name, ty, (text, read), (scales[c], None), events);
                             if c == 0 {
                                 super::focus_added_row(&r, table.path, i);
                             }

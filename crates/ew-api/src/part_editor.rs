@@ -1689,17 +1689,6 @@ impl Session {
         p.unit = serde_json::from_value(Value::String(text("unit"))).expect("checked");
         let mut docs = check.manufacturer.1;
         docs.extend(self.apply_rows(draft, &mut p)?);
-        // The sheet shows no description of a variant: a new part has none (it would be the words of the part it was made
-        // like), and none is left beside a description of the part that changed. A list then says the part's words with
-        // the variant's name (`Part::with_variant`).
-        let words_changed = draft.new || p.description != draft.original.description;
-        if words_changed && p.variants.iter().any(|v| !v.description.is_empty()) {
-            let mut variants = std::mem::take(&mut p.variants).into_vec();
-            for v in &mut variants {
-                v.description = MlText::new();
-            }
-            p.variants = ew_schema::KeyedList::from_vec(variants).expect("the keys it had");
-        }
         // His own bus symbol as the sheet names it now: the one it had, another of a library (which comes into the
         // project with the part's Save where the project holds the part), or none.
         let named = draft.bus_symbol.trim();
@@ -1752,7 +1741,7 @@ impl Session {
     }
 
     /// The description `held` with the texts `written` for it, each in its language or, typed on a sheet, in none (doc 07
-    /// §5.5): the one way a part's description is written. On a `new` part they are all there is, whatever the part it was
+    /// §5.5): the one way the description of a part, and of a variant of it, is written. On a `new` part they are all there is, whatever the part it was
     /// made from says. On a saved part a text without a language is written over the one the sheet shows, and the other
     /// languages stay, but for one that is still a starter part's own words, which the person never wrote. Nothing
     /// written, or a held text without a language written again, gives `held`.
@@ -1779,7 +1768,14 @@ impl Session {
             for tag in others {
                 let words = out.get(&tag);
                 let a_starters = (starters.iter())
-                    .any(|d| matches!(d, LibDocument::Part(c) if c.item.description.get(&tag) == words));
+                    .filter_map(|d| match d {
+                        LibDocument::Part(c) => Some(&c.item),
+                        _ => None,
+                    })
+                    .flat_map(|p| {
+                        std::iter::once(&p.description).chain(p.variants.iter().map(|v| &v.description))
+                    })
+                    .any(|d| d.get(&tag) == words);
                 if a_starters {
                     out.remove_lang(&tag);
                 }

@@ -315,7 +315,7 @@ pub struct PartVariant {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<IdentS>")]
     pub gtin: Option<Ident>,
-    /// Its own description, as a library gives it; a part of a person's own has none ([`Part::with_variant`]).
+    /// Its own description; empty, it follows the part's ([`Part::with_variant`]).
     #[serde(default, skip_serializing_if = "MlText::is_empty")]
     #[schemars(with = "MlTextS")]
     pub description: MlText,
