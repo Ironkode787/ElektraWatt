@@ -721,7 +721,7 @@ refusal-items-image-as-data = een afbeelding die als data is gegeven
 # rep.exchange_symbol.
 refusal-exchange-no-function = de representatie tekent geen functie; er is niets te behouden
 refusal-exchange-ip = een onderbrekingspunt houdt zijn onderbrekingspuntsymbool; zijn symbool kan niet worden gewisseld
-refusal-exchange-no-counterpart = aansluitpunt { $p0 } van het nieuwe symbool heeft geen tegenhanger met dezelfde aanduiding en zou functieaansluitpunt { $p1 } tekenen; geef `pin_map` op
+refusal-exchange-no-counterpart = het nieuwe symbool tekent aansluitpunt “{ $p0 }” en het apparaat heeft { $p1 }. Kies eerst het artikel van het apparaat, of een symbool met zijn aansluitpunten (een script geeft `pin_map` op)
 refusal-exchange-out-of-range = het nieuwe symbool zet een aansluitpunt buiten het tekenbereik; plaats de representatie dichter bij de oorsprong van de pagina
 refusal-exchange-cp-connected = functieaansluitpunt { $p0 } is op deze pagina verbonden en het nieuwe symbool tekent het niet; kies een symbool dat het tekent of geef `pin_map` op
 refusal-exchange-too-far = de wissel verplaatst een aansluitpunt te ver

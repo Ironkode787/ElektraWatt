@@ -724,7 +724,7 @@ refusal-items-image-as-data = an image given as data
 # rep.exchange_symbol.
 refusal-exchange-no-function = the representation draws no function; there is nothing to keep
 refusal-exchange-ip = an interruption point keeps its interruption-point symbol; its symbol cannot be exchanged
-refusal-exchange-no-counterpart = connection point { $p0 } of the new symbol has no counterpart by designation and would draw function CP { $p1 }; give `pin_map`
+refusal-exchange-no-counterpart = the new symbol draws connection point “{ $p0 }”, and the device has { $p1 }. Choose the device's part first, or a symbol with its connection points (a script gives `pin_map`)
 refusal-exchange-out-of-range = the new symbol puts a connection point outside the drawable range; place the representation nearer the page origin
 refusal-exchange-cp-connected = function CP { $p0 } is connected on this page and the new symbol does not draw it; pick a symbol that draws it or give `pin_map`
 refusal-exchange-too-far = the exchange moves a connection point too far
