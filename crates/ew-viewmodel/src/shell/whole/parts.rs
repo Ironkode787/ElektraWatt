@@ -57,6 +57,14 @@ impl Whole {
     pub fn device_part_card(&self, device: ew_api::output::Uuid) -> Option<crate::part_card::PartCardView> {
         self.lens::<parts::State>().device_part_card(device)
     }
+    /// parts' `part_dialog_devices`.
+    pub(in crate::shell) fn part_dialog_devices(&self) -> Vec<Uuid> {
+        self.lens::<parts::State>().part_dialog_devices()
+    }
+    /// parts' `part_element_link`.
+    pub fn part_element_link(&self) -> Option<crate::actions::ActionItem> {
+        self.lens::<parts::State>().part_element_link()
+    }
     /// parts' `drawing_parts`.
     pub fn drawing_parts(&self) -> Vec<ew_api::piece_symbols::DrawnPart> {
         self.lens::<parts::State>().drawing_parts()

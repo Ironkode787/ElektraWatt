@@ -24,7 +24,10 @@ fn place(s: &mut Session, key: &str, col: i64, target: &Value) {
     let symbol = s.starter_symbol_copy(key).expect("a starter symbol").to_string();
     let page = s.query().pages().iter().next().expect("a page").0.to_string();
     let step = ew_units::Grid::QET_10PX;
-    let pos = [step.at(col).expect("on the page"), step.at(40).expect("on the page")];
+    let pos = [
+        step.at(col).expect("on the page"),
+        step.at(40).expect("on the page"),
+    ];
     common::run_cmd(
         s,
         "device.place",
@@ -61,7 +64,9 @@ fn drawn() -> (Session, Id<Device>) {
 }
 
 fn pins(v: &[[&str; 2]]) -> Vec<Vec<String>> {
-    v.iter().map(|p| p.iter().map(|s| (*s).to_owned()).collect()).collect()
+    v.iter()
+        .map(|p| p.iter().map(|s| (*s).to_owned()).collect())
+        .collect()
 }
 
 #[test]
@@ -70,7 +75,10 @@ fn a_contact_joined_to_a_relay_takes_pins_the_relay_has_not() {
     let (mut s, k) = drawn();
     join(&mut s, k, 30);
     join(&mut s, k, 40);
-    assert_eq!(drawn_pins(&s, k), pins(&[["13", "14"], ["23", "24"], ["A1", "A2"]]));
+    assert_eq!(
+        drawn_pins(&s, k),
+        pins(&[["13", "14"], ["23", "24"], ["A1", "A2"]])
+    );
     assert_eq!(doubled(&s), Vec::<String>::new());
 
     // With a part of one's own whose one contact is drawn.
@@ -79,9 +87,17 @@ fn a_contact_joined_to_a_relay_takes_pins_the_relay_has_not() {
     choose(&mut s, k, "K-1NO");
     let free = s.unplaced_contacts(k.as_uuid());
     assert_eq!(free.len(), 1, "the part's contact is offered: {free:?}");
-    place(&mut s, CONTACT, 30, &json!({"existing_function": {"function": free[0].0.to_string()}}));
+    place(
+        &mut s,
+        CONTACT,
+        30,
+        &json!({"existing_function": {"function": free[0].0.to_string()}}),
+    );
     join(&mut s, k, 40);
-    assert_eq!(drawn_pins(&s, k), pins(&[["13", "14"], ["23", "24"], ["A1", "A2"]]));
+    assert_eq!(
+        drawn_pins(&s, k),
+        pins(&[["13", "14"], ["23", "24"], ["A1", "A2"]])
+    );
 
     // Imported, with a part whose contacts are both drawn.
     let mut s = imported("joined", &relay());
@@ -89,7 +105,10 @@ fn a_contact_joined_to_a_relay_takes_pins_the_relay_has_not() {
     own_relay(
         &mut s,
         "K-2NO",
-        &[("ew.fn.contact-no", ["13", "14"]), ("ew.fn.contact-no", ["23", "24"])],
+        &[
+            ("ew.fn.contact-no", ["13", "14"]),
+            ("ew.fn.contact-no", ["23", "24"]),
+        ],
     );
     choose(&mut s, k, "K-2NO");
     join(&mut s, k, 60);
@@ -116,7 +135,11 @@ fn two_contacts_with_the_same_pins_are_a_finding() {
                 ],
             );
             choose(&mut s, k, "K-3NO");
-            let free: Vec<Uuid> = s.unplaced_contacts(k.as_uuid()).into_iter().map(|f| f.0).collect();
+            let free: Vec<Uuid> = s
+                .unplaced_contacts(k.as_uuid())
+                .into_iter()
+                .map(|f| f.0)
+                .collect();
             for (i, f) in free[..2].iter().enumerate() {
                 let target = json!({"existing_function": {"function": f.to_string()}});
                 place(&mut s, CONTACT, 30 + 10 * i as i64, &target);
@@ -132,9 +155,14 @@ fn two_contacts_with_the_same_pins_are_a_finding() {
             .0;
         let rename = |s: &mut Session, names: [&str; 2]| {
             let q = s.query();
-            let idx: Vec<u16> = q.get::<ew_derive::FunctionCps>(second).iter().map(|c| c.idx).collect();
+            let idx: Vec<u16> = q
+                .get::<ew_derive::FunctionCps>(second)
+                .iter()
+                .map(|c| c.idx)
+                .collect();
             drop(q);
-            let value = json!([{"idx": idx[0], "designation": names[0]}, {"idx": idx[1], "designation": names[1]}]);
+            let value =
+                json!([{"idx": idx[0], "designation": names[0]}, {"idx": idx[1], "designation": names[1]}]);
             let cmd = ew_api::AnyCommand {
                 name: "fields.set".into(),
                 params: json!({"kind": "function", "targets": [second.to_string()],

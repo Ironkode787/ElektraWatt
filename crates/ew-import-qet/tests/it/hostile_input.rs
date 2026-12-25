@@ -33,7 +33,14 @@ fn read(text: &str, limits: &Limits) -> Result<ElementImport, ImportError> {
         id: Id::from_uuid(Uuid::from_u128(1)),
         namespace: Uuid::from_u128(2),
     };
-    read_element(text, &src, &lineage, Id::from_uuid(Uuid::from_u128(1)), limits, &|_| None)
+    read_element(
+        text,
+        &src,
+        &lineage,
+        Id::from_uuid(Uuid::from_u128(1)),
+        limits,
+        &|_| None,
+    )
 }
 
 /// The shared checks of the two finding-flood tests.

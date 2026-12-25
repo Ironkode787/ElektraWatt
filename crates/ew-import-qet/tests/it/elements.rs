@@ -40,10 +40,15 @@ fn starter_text(key: &str) -> Option<String> {
 
 /// The element importer over the shipped function definitions the fixtures' elements are.
 fn importer() -> QetElementImporter {
-    let docs = ["ew.fn.contact-no", "ew.fn.coil", "ew.fn.terminal-pe", "ew.fn.blackbox"]
-        .into_iter()
-        .filter_map(starter_text)
-        .filter_map(|text| LibDocument::from_json(&text).ok());
+    let docs = [
+        "ew.fn.contact-no",
+        "ew.fn.coil",
+        "ew.fn.terminal-pe",
+        "ew.fn.blackbox",
+    ]
+    .into_iter()
+    .filter_map(starter_text)
+    .filter_map(|text| LibDocument::from_json(&text).ok());
     QetElementImporter::with_library(docs)
 }
 

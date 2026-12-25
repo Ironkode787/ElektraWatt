@@ -39,7 +39,14 @@ const NO: &[(&str, &str)] = &[("type", "simple"), ("state", "NO")];
 pub(crate) fn relay() -> String {
     let ends = |a, b| [(0, -10, "n", a), (0, 10, "s", b)];
     let defs = [
-        def("", "coil", "master", &kind(&[("type", "coil")]), 1, &ends("A1", "A2")),
+        def(
+            "",
+            "coil",
+            "master",
+            &kind(&[("type", "coil")]),
+            1,
+            &ends("A1", "A2"),
+        ),
         def("", "contact", "slave", &kind(NO), 2, &ends("", "")),
         def("40_signaling", "lamp", "simple", "", 3, &ends("X1", "X2")),
     ]
@@ -61,16 +68,23 @@ pub(crate) fn relay() -> String {
 
 /// The project of the QET file `text`, imported.
 pub(crate) fn imported(name: &str, text: &str) -> Session {
-    import_qet_file(&qet_folder(&format!("ew-qet-elements-{name}"), "drawn.qet", text, ""))
-        .session
-        .expect("a session")
+    import_qet_file(&qet_folder(
+        &format!("ew-qet-elements-{name}"),
+        "drawn.qet",
+        text,
+        "",
+    ))
+    .session
+    .expect("a session")
 }
 
 /// A relay of one's own, made on the sheet of Parts: a coil A1, A2 and a contact per row of `contacts`.
 pub(crate) fn own_relay(s: &mut Session, number: &str, contacts: &[(&str, [&str; 2])]) {
     let start = ew_api::parts::start_named("device").expect("a device");
     let mut d = s.start_sheet(start).expect("a sheet");
-    let pieces = [("ew.fn.coil", ["A1", "A2"])].into_iter().chain(contacts.iter().copied());
+    let pieces = [("ew.fn.coil", ["A1", "A2"])]
+        .into_iter()
+        .chain(contacts.iter().copied());
     for (f, v) in [("manufacturer", "Example"), ("part_number", number)] {
         s.set_draft_field(&mut d, f, v).expect(f);
     }
@@ -81,7 +95,8 @@ pub(crate) fn own_relay(s: &mut Session, number: &str, contacts: &[(&str, [&str;
             (format!("pieces[{i}].pins[0]"), pins[0]),
             (format!("pieces[{i}].pins[1]"), pins[1]),
         ] {
-            s.set_draft_field(&mut d, &f, v).unwrap_or_else(|e| panic!("{f}: {e:?}"));
+            s.set_draft_field(&mut d, &f, v)
+                .unwrap_or_else(|e| panic!("{f}: {e:?}"));
         }
     }
     let made = s.new_part_command(&d).expect("the part saves");
@@ -103,7 +118,12 @@ pub(crate) fn tagged(s: &Session, tag: &str) -> Id<Device> {
 pub(crate) fn functions(s: &Session, device: Id<Device>) -> Vec<(Id<Function>, Vec<String>, bool)> {
     let q = s.query();
     let mut f: Vec<_> = q.idx().functions_of_device(device).collect();
-    f.sort_by_key(|f| (q.functions().get(*f).map(|f| f.role != ew_schema::FnRole::Main), *f));
+    f.sort_by_key(|f| {
+        (
+            q.functions().get(*f).map(|f| f.role != ew_schema::FnRole::Main),
+            *f,
+        )
+    });
     f.into_iter()
         .map(|f| {
             let pins = q.get::<ew_derive::FunctionCps>(f);
@@ -164,7 +184,9 @@ fn wires(s: &Session) -> Vec<(String, String)> {
 }
 
 fn strs(v: &[&[&str]]) -> Vec<Vec<String>> {
-    v.iter().map(|p| p.iter().map(|s| (*s).to_owned()).collect()).collect()
+    v.iter()
+        .map(|p| p.iter().map(|s| (*s).to_owned()).collect())
+        .collect()
 }
 
 /// Doc 14 §4.18: relays can stand at the coil, a lamp cannot; once the relay is chosen, one a person made himself, the
@@ -177,21 +199,35 @@ fn an_imported_relay_takes_a_part_of_ones_own_and_offers_its_free_contacts() {
     assert!(offer(&s, k1, "K-22").stands, "his relay can stand there");
     assert!(offer(&s, k1, "EW-GEN-CON-1").stands, "one of the starter too");
     let lamp = offer(&s, k1, "EW-GEN-LMP-1");
-    assert!(!lamp.stands && lamp.misfit.is_some(), "a lamp cannot, with the reason: {lamp:?}");
+    assert!(
+        !lamp.stands && lamp.misfit.is_some(),
+        "a lamp cannot, with the reason: {lamp:?}"
+    );
     let drawing = |s: &Session| -> Vec<_> {
         let q = s.query();
-        q.reps().iter().map(|(_, r)| (r.symbol, r.pos, r.orient)).collect()
+        q.reps()
+            .iter()
+            .map(|(_, r)| (r.symbol, r.pos, r.orient))
+            .collect()
     };
     let before = drawing(&s);
 
     choose(&mut s, k1, "K-22");
-    assert_eq!(drawn_pins(&s, k1), strs(&[&["13", "14"], &["43", "44"], &["A1", "A2"]]));
-    let free: Vec<String> = (s.unplaced_contacts(k1.as_uuid()).into_iter()).map(|(_, slot)| slot).collect();
+    assert_eq!(
+        drawn_pins(&s, k1),
+        strs(&[&["13", "14"], &["43", "44"], &["A1", "A2"]])
+    );
+    let free: Vec<String> = (s.unplaced_contacts(k1.as_uuid()).into_iter())
+        .map(|(_, slot)| slot)
+        .collect();
     assert_eq!(free.len(), 2, "{free:?}");
     assert!(free[0].contains("21") && free[1].contains("31"), "{free:?}");
     let ends: Vec<String> = wires(&s).into_iter().flat_map(|(a, b)| [a, b]).collect();
     assert_eq!(ends.len(), 4);
-    assert!(ends.contains(&"A1".to_owned()) && ends.contains(&"X1".to_owned()), "{ends:?}");
+    assert!(
+        ends.contains(&"A1".to_owned()) && ends.contains(&"X1".to_owned()),
+        "{ends:?}"
+    );
     assert_eq!(drawing(&s), before, "the page looks as before");
     // The lamp takes a lamp.
     assert!(offer(&s, tagged(&s, "-P1"), "EW-GEN-LMP-1").stands);
@@ -228,12 +264,16 @@ fn a_project_an_earlier_version_imported_opens_as_the_importer_writes_it() {
             _ => None,
         })
         .expect("a project");
-    let rows = batch.records.into_iter().filter(|r| !matches!(r, Record::Project(_)));
-    let raw = (batch.lib.iter()).any(|d| matches!(d, LibDocument::Fndef(c) if c.item.category.1.as_str() == "QET"));
+    let rows = batch
+        .records
+        .into_iter()
+        .filter(|r| !matches!(r, Record::Project(_)));
+    let raw =
+        (batch.lib.iter()).any(|d| matches!(d, LibDocument::Fndef(c) if c.item.category.1.as_str() == "QET"));
     assert!(raw, "an element in QElectroTech's words");
     // The steps on open run where a session is made of records.
-    let older =
-        Session::from_records(project, rows, batch.lib.clone(), SessionOptions::default()).expect("a session");
+    let older = Session::from_records(project, rows, batch.lib.clone(), SessionOptions::default())
+        .expect("a session");
     let of = |s: &Session| -> Vec<_> { own_defs(s).into_iter().map(|c| (c.item, c.sha256)).collect() };
     assert_eq!(of(&older), of(&today), "what a re-import would write");
     assert!(offer(&older, tagged(&older, "-P1"), "EW-GEN-LMP-1").stands);
@@ -279,7 +319,11 @@ fn a_person_says_what_an_unknown_element_is() {
 
     // A pin given to two points is refused in words, by its name.
     let twice = s
-        .set_element_function(element.definition, SUPPLY, vec![Some(0), Some(0), None, None, None])
+        .set_element_function(
+            element.definition,
+            SUPPLY,
+            vec![Some(0), Some(0), None, None, None],
+        )
         .expect("a command");
     let why = s.execute(&twice).expect_err("refused").to_string();
     assert!(why.contains("Pin L"), "{why}");
@@ -298,14 +342,29 @@ fn a_person_says_what_an_unknown_element_is() {
     run(&mut s, &said);
     for tag in ["-G1", "-G2", "-G3"] {
         let device = tagged(&s, tag);
-        assert!(offer(&s, device, "EW-GEN-PSU-1").stands, "a supply can stand at {tag}");
-        assert_eq!(functions(&s, device)[0].1[..2], ["N", "L"], "a point is the pin he said");
+        assert!(
+            offer(&s, device, "EW-GEN-PSU-1").stands,
+            "a supply can stand at {tag}"
+        );
+        assert_eq!(
+            functions(&s, device)[0].1[..2],
+            ["N", "L"],
+            "a point is the pin he said"
+        );
     }
-    assert_eq!(wires(&s), [("N".to_owned(), "N".to_owned())], "the wire stays on its point");
+    assert_eq!(
+        wires(&s),
+        [("N".to_owned(), "N".to_owned())],
+        "the wire stays on its point"
+    );
     assert_eq!(before, 1);
     let now = s.imported_element(main).expect("still an imported element");
     assert_eq!(now.function, SUPPLY);
-    assert_eq!(s.proposed_element_pins(&now, SUPPLY), pins, "the form opens on what was said");
+    assert_eq!(
+        s.proposed_element_pins(&now, SUPPLY),
+        pins,
+        "the form opens on what was said"
+    );
     choose(&mut s, g1, "EW-GEN-PSU-1");
 
     // The file again: nothing new, and what he said is kept.
@@ -402,11 +461,19 @@ fn lamps(numbers: [&str; 2]) -> String {
     let defs = def("40_signaling", "lamp", "simple", "", 1, &ends);
     let place = |id: u32| {
         let tag = format!("-P{id}");
-        placed("40_signaling/lamp.elmt", id, (100 * id, 100), 2, &tag, true, "", &[])
+        placed(
+            "40_signaling/lamp.elmt",
+            id,
+            (100 * id, 100),
+            2,
+            &tag,
+            true,
+            "",
+            &[],
+        )
     };
-    let numbered = |a: u32, n: &str| {
-        wire(a, 1, 0, a + 1, 1, 0, &[]).replace(r#"num="""#, &format!(r#"num="{n}""#))
-    };
+    let numbered =
+        |a: u32, n: &str| wire(a, 1, 0, a + 1, 1, 0, &[]).replace(r#"num="""#, &format!(r#"num="{n}""#));
     let f = diagram(
         1,
         &[place(1), place(2), place(3)],
@@ -443,7 +510,10 @@ fn wires_that_share_the_number_of_their_potential_are_numbered_by_potential() {
     assert!(found(&s, "EW-POT-015").is_empty());
 
     // One number each: nothing to propose.
-    assert!(!ew_api::import::numbers_by_potential(&imported("numbered-own", &lamps(["1", "2"]))));
+    assert!(!ew_api::import::numbers_by_potential(&imported(
+        "numbered-own",
+        &lamps(["1", "2"])
+    )));
 }
 
 /// The migration report names the device by its tag, not by the ID it had in the file, and the pin numbers of an
@@ -455,7 +525,10 @@ fn the_report_names_a_device_by_its_tag_and_its_pins_can_be_read() {
     assert!(!kept.is_empty(), "the labels fit no rule");
     for f in &kept {
         let subject = f.subject_english();
-        assert!(subject.ends_with(" -P01") || subject.ends_with(" -K1"), "{subject}");
+        assert!(
+            subject.ends_with(" -P01") || subject.ends_with(" -K1"),
+            "{subject}"
+        );
     }
     assert!(found(&s, "EW-CORE-061").is_empty());
 }

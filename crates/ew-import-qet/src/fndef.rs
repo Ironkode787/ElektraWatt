@@ -52,7 +52,7 @@ pub enum Told {
     /// Reference the built-in FnDef with this key; generate nothing.
     Builtin(&'static str),
     /// Generate a FnDef.
-    Generated(Generated),
+    Generated(Box<Generated>),
 }
 
 /// The members of a generated FnDef that QElectroTech's words decide.
@@ -75,13 +75,13 @@ pub struct Generated {
 pub fn read(link_type: &str, kind: &BTreeMap<String, String>, path: Option<&str>, points: usize) -> Told {
     let made = |category: [&str; 3], contact_kind, inside, potential_role| {
         let (internal, box_say) = links(inside, points);
-        Told::Generated(Generated {
+        Told::Generated(Box::new(Generated {
             category: key(category),
             contact_kind,
             internal,
             potential_role,
             box_say,
-        })
+        }))
     };
     let ty = kind.get("type").map(String::as_str);
     let names = |words: &[&str]| path.is_some_and(|p| path_names(p, words));
@@ -219,7 +219,7 @@ mod tests {
             .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
             .collect();
         match read(link, &kind, path, points) {
-            Told::Generated(g) => g,
+            Told::Generated(g) => *g,
             Told::Builtin(k) => panic!("builtin {k}"),
         }
     }

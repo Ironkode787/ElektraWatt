@@ -216,10 +216,6 @@ impl Whole {
     pub fn element_link(&self) -> Option<ActionItem> {
         self.lens::<schematic::State>().element_link()
     }
-    /// schematic's `part_element_link`.
-    pub fn part_element_link(&self) -> Option<ActionItem> {
-        self.lens::<schematic::State>().part_element_link()
-    }
     /// schematic's `element_to_say`.
     pub(crate) fn element_to_say(&self) -> bool {
         self.lens::<schematic::State>().element_to_say()

@@ -5,20 +5,17 @@
 //! where the import could not tell. The form asks what it is and which pin each of its points is, both proposed; it is
 //! about the elements selected, or about the devices of the part dialog it is opened from.
 
+use ew_api::commands::{Command as _, SetSymbolFunction};
 use ew_api::element_function::{BOX, ImportedElement, element_kinds, element_pins};
 use ew_api::output::Uuid;
 use serde_json::{Map, Value};
 
 use super::State;
 use crate::actions::ActionItem;
-use crate::shell::parts::dialogs::PartsDialog;
 use crate::shell::whole::Area;
 use crate::shell::{Dialog, FormDialog, FormField, FormRow, FormTable, Mode, Outcome, failed, string_param};
 use crate::strings;
 use crate::{count_key, key};
-
-/// The action, its command's name.
-pub(in crate::shell) const SET_FUNCTION: &str = "symbol.set_function";
 
 /// What an element may be, the box first, then by the words of the window's language.
 fn functions() -> Vec<(String, String)> {
@@ -60,11 +57,8 @@ impl Area<State> {
     fn element_asked(&self) -> Option<(Uuid, ImportedElement)> {
         let session = self.project_session()?;
         let records: Vec<Uuid> = match &self.dialog {
-            Some(Dialog::Parts(PartsDialog::PartChoose(c))) => match &c.target {
-                ew_api::PartTarget::Devices { devices, .. } => devices.clone(),
-                _ => return None,
-            },
-            Some(Dialog::Form(f)) if f.action == SET_FUNCTION => {
+            Some(Dialog::Parts(_)) => self.part_dialog_devices(),
+            Some(Dialog::Form(f)) if f.action == SetSymbolFunction::NAME => {
                 let said = f.fields.iter().find(|f| f.name == "element")?;
                 vec![said.value.parse().ok()?]
             }
@@ -84,18 +78,7 @@ impl Area<State> {
     /// right-click menu); `None` for anything that no import made.
     pub fn element_link(&self) -> Option<ActionItem> {
         self.element_asked()?;
-        self.menu_item(SET_FUNCTION)
-    }
-
-    /// [`Self::element_link`] in the part dialog, where no part of the element's kind can stand there: another kind may
-    /// be what it is.
-    pub fn part_element_link(&self) -> Option<ActionItem> {
-        let Some(Dialog::Parts(PartsDialog::PartChoose(c))) = &self.dialog else {
-            return None;
-        };
-        let of_its_kind = (c.offers.iter().enumerate())
-            .any(|(i, o)| o.fit != ew_api::Fit::Other && c.cannot_stand(i).is_none());
-        if of_its_kind { None } else { self.element_link() }
+        self.menu_item(SetSymbolFunction::NAME)
     }
 
     /// The form's table for function `key`: the element's points, each with the pin it is proposed as.
@@ -124,10 +107,7 @@ impl Area<State> {
             fixed: true,
             key_label: key!("form-element-point"),
             add_key: key!("form-element-points"),
-            columns: vec![(
-                strings::text(key!("form-element-pin")).to_owned(),
-                String::new(),
-            )],
+            columns: vec![(strings::text(key!("form-element-pin")).to_owned(), String::new())],
             rows,
             lists: vec![Vec::new(), lists],
             supply: Default::default(),
@@ -162,9 +142,10 @@ impl Area<State> {
     pub(crate) fn act_set_element_function(&mut self, p: &Map<String, Value>) -> Outcome {
         let asked = match or_return!(string_param(p, "element")) {
             Some(id) => {
-                let found = id.parse().ok().and_then(|id| {
-                    self.project_session()?.imported_element_of(&[id])
-                });
+                let found = id
+                    .parse()
+                    .ok()
+                    .and_then(|id| self.project_session()?.imported_element_of(&[id]));
                 match found {
                     Some(found) => Some(found),
                     None => return failed(key!("error-bad-param"), &["element"]),
@@ -201,23 +182,24 @@ impl Area<State> {
             return failed(key!("error-bad-param"), &["function"]);
         };
         let out = self.commit_from_host(&cmd);
-        self.form_done(SET_FUNCTION, out)
+        self.form_done(SetSymbolFunction::NAME, out)
     }
 
     /// The form What it is… for `element`, drawn as function `id` is: what it is now, its points' pins, and how many
     /// elements the answer is for.
     fn open_element_form(&mut self, id: Uuid, element: &ImportedElement) -> Outcome {
-        let field = |name: &'static str, label_key, options: Vec<(String, String)>, value: String| FormField {
-            name: name.into(),
-            label: None,
-            label_key,
-            choices: &crate::shell::choices::NONE,
-            options,
-            value,
-        };
+        let field =
+            |name: &'static str, label_key, options: Vec<(String, String)>, value: String| FormField {
+                name: name.into(),
+                label: None,
+                label_key,
+                choices: &crate::shell::choices::NONE,
+                options,
+                value,
+            };
         let all = strings::format_count(count_key!("form-element-all"), element.drawn);
         let form = FormDialog {
-            action: SET_FUNCTION,
+            action: SetSymbolFunction::NAME,
             title_key: key!("action-symbol-set-function"),
             ok_key: key!("dialog-apply"),
             fields: vec![

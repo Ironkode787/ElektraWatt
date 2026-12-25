@@ -313,7 +313,8 @@ fn an_older_projects_cabinet_size_goes_to_disk_with_the_first_saved_edit() {
     let (again, _) =
         Session::open(&dir, store(), SessionOptions::default(), Recovery::Keep).expect("it opens again");
     assert_eq!(own(&again), Some(section));
-    let (_, stepped) = ew_commands::normalise::steps_on_open(again.world().model.clone(), &|_, _| None, &|_| None);
+    let (_, stepped) =
+        ew_commands::normalise::steps_on_open(again.world().model.clone(), &|_, _| None, &|_| None);
     assert!(
         !stepped.iter().any(|k| k.0 == ew_schema::Kind::Enclosure),
         "the step has nothing to do"

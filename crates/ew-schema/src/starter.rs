@@ -216,13 +216,15 @@ pub fn stands_for(def: &FnDef) -> Option<&'static str> {
 /// point beyond the function's pins.
 pub fn pins_of(points: &[&str], pins: &[&str], contact: bool) -> Vec<Option<usize>> {
     let mut out: Vec<Option<usize>> = vec![None; points.len()];
-    let same = |a: &str, b: &str| a.eq_ignore_ascii_case(b);
-    let any = |_: &str, _: &str| true;
-    let rules: [&dyn Fn(&str, &str) -> bool; 3] = [&same, &|a, b| contact && figure(a, b), &any];
+    let fits = |pass: usize, a: &str, b: &str| match pass {
+        0 => a.eq_ignore_ascii_case(b),
+        1 => contact && figure(a, b),
+        _ => true,
+    };
     let mut free = vec![true; pins.len()];
-    for rule in rules {
+    for pass in 0..3 {
         for (point, at) in points.iter().zip(&mut out).filter(|(_, at)| at.is_none()) {
-            *at = (0..pins.len()).find(|k| free[*k] && rule(point, pins[*k]));
+            *at = (0..pins.len()).find(|k| free[*k] && fits(pass, point, pins[*k]));
             if let Some(k) = *at {
                 free[k] = false;
             }

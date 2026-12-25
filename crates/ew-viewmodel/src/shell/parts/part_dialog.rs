@@ -25,6 +25,7 @@ use ew_api::{
 };
 use serde_json::{Map, Value};
 
+use crate::actions::ActionItem;
 use crate::key;
 use crate::shell::part_chooser::PartChooser;
 use crate::shell::parts_place_state::{BusPart, declared_text, declared_word, field_label};
@@ -695,6 +696,23 @@ impl Area<State> {
             Some(Dialog::Parts(PartsDialog::PartChoose(c))) => Some(c),
             _ => None,
         }
+    }
+
+    /// The devices the open part dialog chooses for; none where it is about something else.
+    pub(in crate::shell) fn part_dialog_devices(&self) -> Vec<Uuid> {
+        match self.part_chooser().map(|c| &c.target) {
+            Some(PartTarget::Devices { devices, .. }) => devices.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// What it is… in the part dialog, where no part of the imported element's kind can stand there: another kind may
+    /// be what it is.
+    pub fn part_element_link(&self) -> Option<ActionItem> {
+        let c = self.part_chooser()?;
+        let of_its_kind =
+            (c.offers.iter().enumerate()).any(|(i, o)| o.fit != Fit::Other && c.cannot_stand(i).is_none());
+        if of_its_kind { None } else { self.element_link() }
     }
 
     /// The device tag of `d`, else its ID text.

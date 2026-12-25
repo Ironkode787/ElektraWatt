@@ -222,7 +222,12 @@ pub(crate) fn bound_project() -> String {
 
 /// The QET file and the symbol map `map` (none when empty) in a folder of their own, named for `name`.
 fn folder(name: &str, map: &str) -> QetFolder {
-    qet_folder(&format!("ew-qet-bound-{name}"), "bound.qet", &bound_project(), map)
+    qet_folder(
+        &format!("ew-qet-bound-{name}"),
+        "bound.qet",
+        &bound_project(),
+        map,
+    )
 }
 
 fn library() -> StarterLibrary {

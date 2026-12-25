@@ -67,8 +67,11 @@ impl Session {
             if q.functions().get(Id::from_uuid(*record)).is_some() {
                 return Some(Id::from_uuid(*record));
             }
-            (q.idx().functions_of_device(Id::from_uuid(*record)))
-                .find(|f| q.functions().get(*f).is_some_and(|f| f.role == ew_schema::FnRole::Main))
+            (q.idx().functions_of_device(Id::from_uuid(*record))).find(|f| {
+                q.functions()
+                    .get(*f)
+                    .is_some_and(|f| f.role == ew_schema::FnRole::Main)
+            })
         };
         let mut found = None;
         for record in records {
