@@ -170,7 +170,10 @@ fn a_file_without_a_language_has_the_projects() {
         ok(&t.ew(&args));
     };
     let gvl = t.path("io.xml");
-    for (lang, printed) in [(&[][..], "Deel aanwezig"), (&["--lang", "en"][..], "Part present")] {
+    for (lang, printed) in [
+        (&[][..], "Deel aanwezig"),
+        (&["--lang", "en"][..], "Part present"),
+    ] {
         export("plcopen", &gvl, lang);
         let text = std::fs::read_to_string(&gvl).unwrap();
         assert!(text.contains(&format!(">{printed} · ")), "{lang:?}: {text}");

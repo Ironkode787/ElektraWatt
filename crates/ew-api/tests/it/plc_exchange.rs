@@ -1722,7 +1722,11 @@ fn a_comment_in_one_language_never_replaces_the_others() {
         json!({"kind": "channel", "targets": [channel.to_string()], "path": "comment",
             "value": {"en-GB": "Feed line", "nl-NL": "Toevoer"}}),
     );
-    assert_eq!(comments(&s, &e.bytes), [], "the English changed in the project alone");
+    assert_eq!(
+        comments(&s, &e.bytes),
+        [],
+        "the English changed in the project alone"
+    );
     // The export that prints the new English records it: that table too comes back as no change.
     let again = s
         .plc_export(PlcFormat::TiaXlsx, &german)
