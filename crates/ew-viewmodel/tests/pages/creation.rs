@@ -714,7 +714,7 @@ fn structure_designations_are_refused_when_unknown_wrong_or_ambiguous() {
     );
     assert_eq!(
         m,
-        "Location “Q” is not in the project. One below another is written after it, such as +A1+B2."
+        "Location “Q” is not in the project. Make it in Project structure first; one below another is written after it, such as +A1+B2."
     );
     // A node of another aspect is no parent, and a location is the only place of an external reference.
     done(
@@ -729,7 +729,7 @@ fn structure_designations_are_refused_when_unknown_wrong_or_ambiguous() {
     );
     assert_eq!(
         m,
-        "Location “P01” is not in the project. One below another is written after it, such as +A1+B2."
+        "Location “P01” is not in the project. Make it in Project structure first; one below another is written after it, such as +A1+B2."
     );
     let m = failed(
         &mut shell,
@@ -738,7 +738,7 @@ fn structure_designations_are_refused_when_unknown_wrong_or_ambiguous() {
     );
     assert_eq!(
         m,
-        "Location “P01” is not in the project. One below another is written after it, such as +A1+B2."
+        "Location “P01” is not in the project. Make it in Project structure first; one below another is written after it, such as +A1+B2."
     );
     let m = failed(
         &mut shell,
@@ -837,7 +837,7 @@ fn a_second_aspect_sign_is_refused_and_one_sign_still_creates() {
     ] {
         assert_eq!(
             failed(&mut shell, action, params),
-            "Location “+K1+K2” is not in the project. One below another is written after it, such as +A1+B2.",
+            "Location “+K1+K2” is not in the project. Make it in Project structure first; one below another is written after it, such as +A1+B2.",
             "{action}"
         );
     }

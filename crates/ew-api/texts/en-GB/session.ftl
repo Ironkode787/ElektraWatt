@@ -114,7 +114,7 @@ refusal-input-above = { $p0 } is above { $p1 }
 refusal-input-no-unit = “{ $p0 }” has no unit; units: { $p1 }
 refusal-input-ac-dc = “{ $p0 }”: type the number and its unit alone, such as 24 V; DC or AC is a potential's type, set at its definition
 # A typed function or location that is not read ($p0 its aspect, a noun with a capital; $p1 as typed).
-typed-node-missing = { $p0 } “{ $p1 }” is not in the project. One below another is written after it, such as { $p2 }A1{ $p2 }B2.
+typed-node-missing = { $p0 } “{ $p1 }” is not in the project. Make it in Project structure first; one below another is written after it, such as { $p2 }A1{ $p2 }B2.
 typed-node-several = { $p0 } “{ $p1 }” is more than one in the project: write one of { $p2 } whole.
 typed-node-other-aspect = “{ $p0 }” starts with { $p1 }, the sign of { $p2 }; { $p3 } starts with { $p4 }.
 refusal-input-form = no form of the project is called “{ $p0 }”; its forms: { $p1 }
