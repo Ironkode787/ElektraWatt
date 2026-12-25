@@ -102,3 +102,4 @@ change here.
 - behaviour-change: The Actuator table opens without Air/min, so that it shows whole at 1920 × 1080 with the locations in its names; Columns adds it, and the Air consumption table has it.
 - behaviour-change: The cut list says from where to where a wire, a cable or a tube runs, in the columns From and To, beside its number.
 - behaviour-change: The rework list names each wire end that comes off a replaced device or terminal and goes back on the new one, as Take off and connect again, and on the row of a replaced cable the gland that is opened and closed again. Where the new part names the clamp another way, the row says both names; the line under the list says that a tube or a bus cable that stays has no row.
+- format-variant: revision release.page_digest_recipe: which recipe made the page digests of a release, optional; an older project opens unchanged.
