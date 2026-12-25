@@ -498,12 +498,21 @@ fn the_pe_terminals_of_a_report_drawn_unconnected_are_a_pe_island() {
     let terminals = tags.map(|t| s.resolve_reference(&format!("tag:{t}")).expect(t));
     for (i, terminal) in (1..).zip(terminals) {
         let pe = i <= 2;
-        let key = if pe { "ew.iec.terminal-pe@qet10" } else { "ew.iec.terminal@qet10" };
+        let key = if pe {
+            "ew.iec.terminal-pe@qet10"
+        } else {
+            "ew.iec.terminal@qet10"
+        };
         if let Some(embed) = s.starter_embed(key) {
             common::run_cmd(&mut s, "library.embed", json!(embed));
         }
         let symbol = s.starter_symbol_copy(key).expect("the terminal's symbol");
-        let function = (s.query().idx().functions_of_device(Id::from_uuid(terminal)).next()).expect("its function");
+        let function = (s
+            .query()
+            .idx()
+            .functions_of_device(Id::from_uuid(terminal))
+            .next())
+        .expect("its function");
         common::run_cmd(
             &mut s,
             "device.place",

@@ -635,7 +635,11 @@ fn a_station_the_project_lacks_is_created_under_its_whole_name() {
             .filter(|(d, _)| !before.contains(d))
             .map(|(id, d)| (ew_derive::short_tag(&q, id), d.tag.letter.to_string()))
             .collect();
-        assert_eq!(made, [(tag.to_owned(), letter.to_owned())], "{name} {designation}");
+        assert_eq!(
+            made,
+            [(tag.to_owned(), letter.to_owned())],
+            "{name} {designation}"
+        );
     }
 }
 
@@ -934,7 +938,13 @@ fn an_instrument_list_is_read_by_dutch_column_names_and_the_more_exact_one() {
             .instrument_list(None, "list.csv", list.as_bytes())
             .expect("the list is read");
         let r = command.rows[0].clone();
-        [r.description, r.signal.word().to_owned(), r.range, r.location, r.station]
+        [
+            r.description,
+            r.signal.word().to_owned(),
+            r.range,
+            r.location,
+            r.station,
+        ]
     };
     assert_eq!(
         row("Tag;Omschrijving;Type\nCV-V-40;Klep 40;DO\n"),

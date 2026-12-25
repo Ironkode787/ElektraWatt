@@ -314,10 +314,17 @@ fn an_eplan_symbol_has_the_pins_of_its_part() {
         let names = (d.function.cps.as_slice().iter())
             .map(|c| c.designation.to_string())
             .collect();
-        let places: std::collections::BTreeSet<_> = d.symbol.cps.as_slice().iter().map(|c| (c.pos.x, c.pos.y)).collect();
+        let places: std::collections::BTreeSet<_> = d
+            .symbol
+            .cps
+            .as_slice()
+            .iter()
+            .map(|c| (c.pos.x, c.pos.y))
+            .collect();
         (names, places.len())
     };
-    let names = |of: &[&str]| -> (Vec<String>, usize) { (of.iter().map(|n| (*n).to_owned()).collect(), of.len()) };
+    let names =
+        |of: &[&str]| -> (Vec<String>, usize) { (of.iter().map(|n| (*n).to_owned()).collect(), of.len()) };
     let part = br#"<partsmanagement><part P_ARTICLE_PARTNR="Example"><variant P_ARTICLE_VARIANT="1"><functiontemplate connectionDesignation="1&#10;2"/></variant><variant P_ARTICLE_VARIANT="2"><functiontemplate connectionDesignation="1&#10;2&#10;3"/></variant></part></partsmanagement>"#;
     assert_eq!(pins(part, "parts.xml"), names(&["1", "2"]));
     let coil = br#"<EplanPxfRoot PxfVersion="1.23"><MacroVariant><O31 A531="0/0" A532="4/0"/><O17 A185="A1;A2"><S40x1201 A762="0/0"/></O17><O17 A185=";14"><S40x1201 A762="20/0"/></O17><O17 A185=";"><S40x1201 A762="40/0"/></O17></MacroVariant></EplanPxfRoot>"#;
