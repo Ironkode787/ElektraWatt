@@ -264,7 +264,9 @@ fn sheet_lines(s: &ShellModel) -> Vec<String> {
         .map(
             |l| match (l.split_once(" part_number "), l.split_once(" order_number ")) {
                 (Some((variant, _)), Some((_, rest))) if l.starts_with("  variants ") => {
-                    let rest = rest.split_once(" description ").map_or(rest, |(before, _)| before);
+                    let rest = rest
+                        .split_once(" description ")
+                        .map_or(rest, |(before, _)| before);
                     format!("{variant} order_number {rest}")
                 }
                 _ => (*l).to_owned(),

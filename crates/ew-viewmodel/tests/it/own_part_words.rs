@@ -190,9 +190,17 @@ fn a_variant_of_an_own_terminal_prints_his_words_and_its_name() {
     let starters = "Feed-through terminal, blue";
     let steps = [
         (None, starters, [starters, "Doorgangsklem, blauw"]),
-        (Some(("order_number", "O-1")), starters, [starters, "Doorgangsklem, blauw"]),
+        (
+            Some(("order_number", "O-1")),
+            starters,
+            [starters, "Doorgangsklem, blauw"],
+        ),
         (Some((own, "Blue, 10 mm²")), "Blue, 10 mm²", ["Blue, 10 mm²"; 2]),
-        (Some((own, "")), "", ["Terminal 10 mm2, grey, Blue", "Doorgangsklem, Blauw"]),
+        (
+            Some((own, "")),
+            "",
+            ["Terminal 10 mm2, grey, Blue", "Doorgangsklem, Blauw"],
+        ),
     ];
     for (typed, shown, printed) in steps {
         done(&mut s, "parts.open", json!({"part": "OLD-T10"}));

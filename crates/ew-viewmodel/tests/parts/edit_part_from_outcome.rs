@@ -131,11 +131,7 @@ fn a_refusal_for_his_cabinet_without_a_depth_opens_parts_at_depth() {
         |s| s.dispatch("layout.surface_page", &json!({"surface": bottom})),
         |_| false,
     );
-    assert_ne!(
-        out,
-        Outcome::Done,
-        "a bottom without a depth"
-    );
+    assert_ne!(out, Outcome::Done, "a bottom without a depth");
     let toast = s.toast().cloned().expect("the refusal's toast");
     assert_eq!(toast.actions(), ["edit_part"]);
     assert_eq!(toast.label("edit_part"), "Edit part\u{2026}");
@@ -372,7 +368,10 @@ fn save_gives_a_part_only_to_devices_that_can_take_it() {
         panic!("back in the part dialog")
     };
     let greyed = c.misfit(0).expect("greyed there");
-    assert!(why.starts_with("Does not fit 2 of 2") && why == greyed, "{why} / {greyed}");
+    assert!(
+        why.starts_with("Does not fit 2 of 2") && why == greyed,
+        "{why} / {greyed}"
+    );
     done(&mut s, "ui.dismiss", json!({}));
     assert_eq!(users_of(&mut s, "OWN-EP"), Vec::<String>::new());
     done(&mut s, "parts.open", json!({"part": "EW-GEN-MCB-1"}));
