@@ -465,8 +465,8 @@ potential_flow(potential):                              // memo per potential; t
   the terminal or the bar to join at instead. A terminal, a bar and an earth symbol may carry an earth on, and so may
   the two earth screws of one device, which are one piece of metal: they count as one earth for EW-POT-008 too. The
   wire lists follow the drawing and reorder nothing. Where the program itself orders a junction of a protective
-  conductor, it puts no device's clamp in the middle of the chain while one of the junction's wires ends at a terminal
-  or a bar: the devices come last, and where two would be left they start from the terminal as a star, drawn as a dot.
+  conductor, it puts no device's clamp in the middle of the chain while a terminal or a bar is joined to it, over other
+  junctions too: the devices come last, and where two would be left they start from the terminal as a star, drawn as a dot.
 - **Rail bonding at MVP.** Each location node (`+J-E-2416`) has a virtual "location PE node". The PE CPs of every
   rail-bonded terminal of that location join it as a POTENTIAL edge (FR-CON-015, FR-TRM-017). In the example
   1X1:PE (USLKG 5) and -X1032:1–5 are rail-bonded. -X1032 therefore joins 1X1:PE, and through W6 the PE bar -XPE, in

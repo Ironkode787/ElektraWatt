@@ -35,6 +35,28 @@ fn drawn(tmp: &Tmp) -> (ShellModel, [String; 2], [String; 2]) {
     (s, lower, motors)
 }
 
+/// The middle of the longest stretch of the wires drawn that `of` takes by its ends.
+fn longest(s: &ShellModel, of: impl Fn(&[(i64, i64)]) -> bool) -> (i64, i64) {
+    let t = tables(s);
+    let stretches = (t.connections.iter())
+        .filter(|c| of(&c.polyline))
+        .flat_map(|c| c.polyline.windows(2).map(|p| (p[0], p[1])));
+    let (a, b) = stretches
+        .max_by_key(|(a, b)| (a.0 - b.0).abs() + (a.1 - b.1).abs())
+        .expect("a line");
+    (a.0.midpoint(b.0), a.1.midpoint(b.1))
+}
+
+/// A wire from the pin `from` onto the wire at `on`.
+fn tap(s: &mut ShellModel, from: &str, on: (i64, i64)) {
+    done(s, "tool.wire", json!({}));
+    done(s, "cursor.set", json!({ "pin": from }));
+    done(s, "canvas.activate", json!({}));
+    cursor(s, on);
+    done(s, "canvas.activate", json!({}));
+    done(s, "tool.select", json!({}));
+}
+
 /// The motor's earth over the clamp of another device is named with both devices and the terminal to join at; taken from
 /// the terminal it is no finding, nor is a chain over a terminal.
 #[test]
@@ -83,22 +105,8 @@ fn a_junction_of_an_earth_leads_through_no_device() {
         let (mut s, [first, second], [one, two]) = drawn(&tmp);
         wire(&mut s, &[&first, &format!("{one}:PE1")]);
         let from = if to_terminal { second } else { format!("{two}:PE1") };
-        let line = tables(&s)
-            .connections
-            .iter()
-            .max_by_key(|c| c.polyline.iter().map(|p| p.1).max())
-            .cloned()
-            .expect("the wire");
-        let (a, b) = (line.polyline.windows(2))
-            .map(|p| (p[0], p[1]))
-            .max_by_key(|(a, b)| (a.0 - b.0).abs() + (a.1 - b.1).abs())
-            .expect("a line");
-        done(&mut s, "tool.wire", json!({}));
-        done(&mut s, "cursor.set", json!({ "pin": from }));
-        done(&mut s, "canvas.activate", json!({}));
-        cursor(&mut s, (a.0.midpoint(b.0), a.1.midpoint(b.1)));
-        done(&mut s, "canvas.activate", json!({}));
-        done(&mut s, "tool.select", json!({}));
+        let on = longest(&s, |_| true);
+        tap(&mut s, &from, on);
         assert_eq!(tables(&s).junctions.len(), 1, "a junction");
         assert_eq!(
             found(&tmp, &mut s, "EW-POT-026"),
@@ -108,4 +116,57 @@ fn a_junction_of_an_earth_leads_through_no_device() {
         s.shutdown();
         std::fs::remove_dir_all(tmp.0.join("new.ew")).expect("the project goes");
     }
+}
+
+/// Devices tapped one after another off one earth wire, from a terminal to the first of them, each onto the stretch that
+/// ends at the first device: none of the junctions leads the earth through a device, also after the fourth.
+#[test]
+fn an_earth_trunk_with_a_tap_for_each_device_leads_through_none() {
+    let tmp = Tmp::new("earth-trunk");
+    let (mut s, [first, _], [one, two]) = drawn(&tmp);
+    let more = [64, 76].map(|x| place(&mut s, "MOTOR", (x, 36)));
+    let clamp = format!("{one}:PE1");
+    wire(&mut s, &[&first, &clamp]);
+    let end = |s: &ShellModel| {
+        tables(s)
+            .cps
+            .iter()
+            .find(|c| c.label == clamp)
+            .expect("the clamp")
+            .at
+    };
+    for (n, tag) in [&two, &more[0], &more[1]].into_iter().enumerate() {
+        let at = end(&s);
+        let on = longest(&s, |line| line.first() == Some(&at) || line.last() == Some(&at));
+        tap(&mut s, &format!("{tag}:PE1"), on);
+        assert_eq!(tables(&s).junctions.len(), n + 1, "a junction for each");
+        assert_eq!(found(&tmp, &mut s, "EW-POT-026"), Vec::<String>::new(), "{tag}");
+        assert_eq!(found(&tmp, &mut s, "EW-POT-011"), Vec::<String>::new(), "{tag}");
+        assert_eq!(found(&tmp, &mut s, "EW-POT-008"), Vec::<String>::new(), "{tag}");
+    }
+    s.shutdown();
+}
+
+/// Three devices joined before any terminal is: the wire that brings the earth orders the junction it does not end at too.
+#[test]
+fn an_earth_brought_last_orders_the_junctions_before_it() {
+    let tmp = Tmp::new("earth-last");
+    let (mut s, [first, _], [one, two]) = drawn(&tmp);
+    let three = place(&mut s, "MOTOR", (64, 36));
+    wire(&mut s, &[&format!("{one}:PE1"), &format!("{two}:PE1")]);
+    let on = longest(&s, |_| true);
+    tap(&mut s, &format!("{three}:PE1"), on);
+    let clamp = format!("{one}:PE1");
+    let at = tables(&s)
+        .cps
+        .iter()
+        .find(|c| c.label == clamp)
+        .expect("the clamp")
+        .at;
+    let on = longest(&s, |line| line.first() == Some(&at) || line.last() == Some(&at));
+    tap(&mut s, &first, on);
+    assert_eq!(tables(&s).junctions.len(), 2, "two junctions");
+    assert_eq!(found(&tmp, &mut s, "EW-POT-011"), Vec::<String>::new());
+    assert_eq!(found(&tmp, &mut s, "EW-POT-026"), Vec::<String>::new());
+    s.shutdown();
 }
