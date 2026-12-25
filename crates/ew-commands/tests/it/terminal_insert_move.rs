@@ -730,11 +730,16 @@ fn a_move_to_another_strip_is_refused_in_words() {
         ..Default::default()
     };
     let t5 = terminal(&e, "5");
-    let rows: [(MoveTerminals, &str); 4] = [
+    let rows: [(MoveTerminals, &str); 5] = [
         // The bridge's other terminal stays.
         (to(vec![DEV_T1], &[]), "refusal-terminal-strip-bridge"),
         // The typed number is taken.
         (to(vec![t5], &["4"]), "refusal-terminal-strip-number-used"),
+        // One number typed for two.
+        (
+            to(vec![t5, terminal(&e, "6")], &["7", "7"]),
+            "refusal-terminal-strip-number-used",
+        ),
         // Only the strip's segment draws it, with a wire and a core on it.
         (to(vec![DEV_T2], &[]), "refusal-terminal-strip-segment"),
         // A typed number for each, or none.

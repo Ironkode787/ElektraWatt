@@ -780,8 +780,8 @@ fn reorder(
 /// its terminal `before` or at its end (doc 08 §6.11): the one function by which a terminal changes its strip, for
 /// `terminal.move` and for a paste that goes on with a strip.
 ///
-/// - **Number.** `given` names a terminal's designation; a taken one is refused, naming the terminal that has it. The
-///   others keep theirs, their levels' too, by [`numbers_there`].
+/// - **Number.** `given` names a terminal's designation; one that is taken, or given to another of them too, is refused,
+///   naming the terminal that has it. The others keep theirs, their levels' too, by [`numbers_there`].
 /// - **Place.** [`make_room`], so it takes the group of that place; the structure of the strip; the strip pushes what
 ///   stands after it on its rail.
 /// - **Bridges.** One between moved terminals comes along under the lowest group number `strip` does not use; one to a
@@ -812,17 +812,29 @@ pub(crate) fn move_to_strip(
                 crate::words::device(tx, own.strip)
             ));
         }
-        if let Some(d) = given.get(t)
-            && let Some((_, holder)) = strip_order(tx, strip).into_iter().find(|(_, h)| {
+        if let Some(d) = given.get(t) {
+            let on_strip = strip_order(tx, strip).into_iter().map(|(_, h)| h).find(|h| {
                 (tx.get::<Device>(*h).and_then(|h| h.aspects.terminal.clone()))
                     .is_some_and(|h| h.designations().any(|n| n == d))
-            })
-        {
-            return tx.reject(text!(
-                "refusal-terminal-strip-number-used",
-                crate::words::device(tx, holder),
-                next_number(used_on_strip(tx, strip).iter().map(String::as_str)).to_string()
-            ));
+            });
+            let given_before = || {
+                terminals
+                    .iter()
+                    .take_while(|o| *o != t)
+                    .find(|o| given.get(o) == Some(d))
+            };
+            if let Some(holder) = on_strip.or_else(|| given_before().copied()) {
+                let used = used_on_strip(tx, strip);
+                let used = used
+                    .iter()
+                    .map(String::as_str)
+                    .chain(given.values().map(Ident::as_str));
+                return tx.reject(text!(
+                    "refusal-terminal-strip-number-used",
+                    crate::words::device(tx, holder),
+                    next_number(used).to_string()
+                ));
+            }
         }
     }
     let bridges = bridges_along(tx, terminals, strip)?;
