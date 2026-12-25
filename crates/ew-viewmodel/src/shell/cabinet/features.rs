@@ -167,8 +167,9 @@ impl Area<State> {
                 {
                     key!("reason-glands-already-placed").into()
                 } else {
-                    gland_why(&diag, strings::LengthOf::Project(session.decimal_comma()))
-                        .unwrap_or_else(|| key!("reason-no-glands").into())
+                    let located = session.unlocated_drawn_devices().is_empty();
+                    let of = strings::LengthOf::Project(session.decimal_comma());
+                    gland_why(&diag, of, located).unwrap_or_else(|| key!("reason-no-glands").into())
                 }
             } else {
                 key!("reason-no-glands").into()
@@ -200,9 +201,11 @@ impl Area<State> {
         if lacking.is_empty() && !diag.waiting.is_empty() {
             return None;
         }
+        let located = session.unlocated_drawn_devices().is_empty();
         let summary = strings::render(&gland_why(
             &diag,
             strings::LengthOf::Project(session.decimal_comma()),
+            located,
         )?);
         // Each cable without its gland in the words of its Gland row in Properties.
         let each = lacking
@@ -233,7 +236,7 @@ impl Area<State> {
         } else if !diag.location_mismatch.is_empty()
             && diag.already_placed.is_empty()
             && diag.pre_assembled.is_empty()
-            && self.has_devices_to_locate()
+            && !located
         {
             Some(button(
                 strings::text(key!("action-layout-locate-devices")),
@@ -415,9 +418,14 @@ fn field(
 /// Why no gland of a cabinet waits to be placed, from its diagnostics on one surface: no cable in the project, a cable
 /// without an outer diameter, one that no gland of the stock seals, pre-assembled cables alone, or no cable that leaves
 /// the cabinet; `None` where a
-/// gland waits or every one is placed (the refusal and the note say their own words for those).
+/// gland waits or every one is placed (the refusal and the note say their own words for those). With no cable that
+/// leaves, `located` says that no device drawn waits for its location: one left over gets it by Give location….
 /// A cable's diameter is a length of the project, in its mark `of`.
-fn gland_why(diag: &ew_api::output::GlandDiagnostics, of: strings::LengthOf) -> Option<ew_api::Text> {
+fn gland_why(
+    diag: &ew_api::output::GlandDiagnostics,
+    of: strings::LengthOf,
+    located: bool,
+) -> Option<ew_api::Text> {
     if diag.no_cables_in_project {
         Some(key!("reason-glands-no-cables").into())
     } else if !diag.no_diameter.is_empty() {
@@ -442,7 +450,11 @@ fn gland_why(diag: &ew_api::output::GlandDiagnostics, of: strings::LengthOf) -> 
             vec![diag.cabinet.clone().into()],
         ))
     } else if !diag.location_mismatch.is_empty() {
-        Some(key!("reason-glands-location-mismatch").into())
+        Some(if located {
+            key!("reason-glands-all-located").into()
+        } else {
+            key!("reason-glands-location-mismatch").into()
+        })
     } else {
         None
     }

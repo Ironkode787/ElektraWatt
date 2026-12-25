@@ -490,7 +490,8 @@ reason-glands-none-seals = { $p0 ->
         [one] 1 kabel die deze kast verlaat heeft een buitendiameter ({ $p1 } mm) waarvoor geen wartel in de werkvoorraad past.
        *[other] { $p0 } kabels die deze kast verlaten hebben een buitendiameter waarvoor geen wartel in de werkvoorraad past.
     }
-reason-glands-location-mismatch = Geen kabel verlaat deze kast: van elke kabel liggen de einden in één locatie, of is een einde niet aangesloten. Geef de apparaten buiten de kast een andere locatie: Locatie geven…, of Locatie in Eigenschappen.
+reason-glands-location-mismatch = Geen kabel verlaat deze kast: van elke kabel liggen de einden in één locatie, of is een einde niet aangesloten of zit het op een apparaat zonder locatie. Geef de apparaten buiten de kast hun locatie.
+reason-glands-all-located = Geen kabel verlaat deze kast: van elke kabel liggen de einden in één locatie, of is een einde niet aangesloten. Geef de apparaten buiten de kast een andere locatie: Locatie in Eigenschappen.
 reason-glands-pre-assembled = De kabels die { $p0 } verlaten zijn voorgemonteerd, dus er wordt geen wartel voor gevraagd: kies er een in de eigenschappen van een kabel (Wartel) als die een eigen wartel neemt.
 reason-glands-already-placed = Alle kabelwartels van deze kast zijn al geplaatst.
 gland-note-new-gland = Nieuwe kabelwartel…
