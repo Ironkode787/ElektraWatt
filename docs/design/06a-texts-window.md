@@ -585,13 +585,14 @@ shared run (§3.4): of two wires that turn away from each other there, the one t
 of one going on and one turning, the turning one; a run or a way on shorter than a step keeps its corner. A
 symbol dropped on a shared run is refused ("two wires run here; place the symbol where they have parted").
 
-*The straight line.* Between two ends on one line the tool takes the straight line where it crosses
-nothing (`ew_drafting::route`, `crosses_nothing`): it leaves a pin end along its side and enters the other against
-it, takes no turn back after a fixed bend, and on it lies no pin or junction but at its ends, no wire (along it, across
-it, or meeting it but at its ends), no body but its ends' own parts' (nor a body's edge) and no text that cannot step
-aside, nor along the wire's own route so far. A pin's stub and the step round a body close nothing here, as they do
+*The straight line.* Between two ends on one line the tool takes the straight line where nothing stands in
+its way (`ew_drafting::route`, `runs_straight`): it leaves a pin end along its side and enters the other against
+it, takes no turn back after a fixed bend, and on it lies no pin or junction but at its ends, no wire along it and none
+that ends or turns on it, no body but its ends' own parts' (nor a body's edge) and no text that cannot step
+aside, nor anything of the wire's own route so far. It crosses other wires at a right angle, however many, from one grid
+step outside their pins onwards. A free pin's stub and the step round a body close nothing here, as they do
 to the search (§3.6): a person who draws
-a rail one step over a row of pins gets it as drawn, and each tap he then draws drops down a stub onto it. Where something stands on the straight line the tool goes round, and its hint says so ("Something stands on
+a rail one step over a row of pins, wired or not, gets it as drawn, and each tap he then draws drops down a stub onto it. Where something stands on the straight line the tool goes round, and its hint says so ("Something stands on
 the straight line between these two points, so the wire goes round it"). Route keeps such a rail and its taps: no way
 round costs less (§3.9).
 

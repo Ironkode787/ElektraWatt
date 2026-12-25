@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 
 use ew_ids::Uuid;
 
+use crate::consts::STUB;
 use crate::geom;
 use crate::model::{DraftPage, End, JunctionId, Owner, PartId, PinId, Pt, Rect, Side, WireId, grid_down};
 use crate::search::{self, Ask, Relax, Tip, heading};
@@ -72,14 +73,15 @@ fn tool_router(page: &DraftPage, without: &[PartId]) -> Option<Router> {
     Router::new(&page, &[])
 }
 
-/// Whether the straight line between the Wire tool's ends `a` and `b` crosses nothing on `page` (§7.4): the two ends on
-/// one line, a pin end left along its side and entered against it, no turn back after a fixed bend (`arrive`); on the
-/// line no pin or junction but at its ends, no wire along it, across it or meeting it but at its ends, no body it runs
-/// through or along but an end's own part's (an outline drawn round other parts that holds an end included), no text
-/// that cannot step aside, and none along the wire's own route so far (`before`). A pin's stub and the gap round a
-/// body close nothing here as they do to the search: a person who draws a rail one step over a row of pins drops each
-/// tap down a stub.
-fn crosses_nothing(page: &DraftPage, a: &Tip, b: &Tip, arrive: Option<Side>, before: &[Pt]) -> bool {
+/// Whether the straight line between the Wire tool's ends `a` and `b` is the way on `page` (§7.4): the two ends on one
+/// line, a pin end left along its side and entered against it, no turn back after a fixed bend (`arrive`); on the line
+/// no pin or junction but at its ends, no wire along it and none that ends or turns on it but at its ends, no body it
+/// runs through or along but an end's own part's (an outline drawn round other parts that holds an end included), no
+/// text that cannot step aside, and nothing of the wire's own route so far (`before`). It may cross other wires at a
+/// right angle, however many, from one step outside their pins onwards. A free pin's stub and the gap round a body
+/// close nothing here as they do to the search: a person who draws a rail one step over a row of pins drops each tap
+/// down a stub.
+fn runs_straight(page: &DraftPage, a: &Tip, b: &Tip, arrive: Option<Side>, before: &[Pt]) -> bool {
     let (Some(h), Some(back)) = (heading(a.at, b.at), heading(b.at, a.at)) else {
         return false;
     };
@@ -107,16 +109,22 @@ fn crosses_nothing(page: &DraftPage, a: &Tip, b: &Tip, arrive: Option<Side>, bef
         };
         solid && geom::crosses(line, body.grown(1))
     });
-    let on_wire = page
-        .wires
-        .iter()
-        .map(|w| w.route.as_slice())
-        .chain([before])
-        .any(|route| {
-            geom::segments(&geom::clean(route))
-                .into_iter()
-                .any(|s| geom::overlap(line, s).is_some() || geom::meet(line, s).is_some_and(|p| !end(p)))
-        });
+    let meets = |route: &[Pt], open: &dyn Fn(Pt) -> bool| {
+        geom::segments(route).into_iter().any(|s| {
+            geom::overlap(line, s).is_some() || geom::meet(line, s).is_some_and(|p| !end(p) && !open(p))
+        })
+    };
+    let on_wire = page.wires.iter().any(|w| {
+        let route = geom::clean(&w.route);
+        // A crossing: no corner and no end of the wire, nor nearer than a step to a pin it ends at.
+        let near = |e: &End, q: Option<&Pt>, p: Pt| {
+            matches!(e, End::Pin(_))
+                && q.is_some_and(|q| (q.x - p.x).abs() < STUB && (q.y - p.y).abs() < STUB)
+        };
+        meets(&route, &|p| {
+            !route.contains(&p) && !near(&w.ends[0], route.first(), p) && !near(&w.ends[1], route.last(), p)
+        })
+    }) || meets(&geom::clean(before), &|_| false);
     let on_text = page
         .fixed_texts
         .iter()
@@ -124,8 +132,8 @@ fn crosses_nothing(page: &DraftPage, a: &Tip, b: &Tip, arrive: Option<Side>, bef
     !in_body && !on_wire && !on_text
 }
 
-/// The Wire tool's route from `from` to `to` (§7.4): the straight line between them where it crosses nothing
-/// ([`crosses_nothing`]), else the search of [`route`](super::route) against the page as drawn, every routed wire fixed, a wire of
+/// The Wire tool's route from `from` to `to` (§7.4): the straight line between them where nothing stands in
+/// its way ([`runs_straight`]), else the search of [`route`](super::route) against the page as drawn, every routed wire fixed, a wire of
 /// the same pin's run shared where that is the better way. `before` is the wire's own route so far, ending at a free
 /// first end (its fixed bends; empty for a wire from its start): the route goes on from the heading it arrived with and
 /// runs along none of it, so that it never runs back over itself. `None` where no route keeps free of faults, and where
@@ -140,7 +148,7 @@ pub fn route_wire(page: &DraftPage, from: WireEnd, to: WireEnd, before: &[Pt]) -
         r.occ.lay(before, true);
     }
     let (a, b) = (wire_tip(&r, from)?, wire_tip(&r, to)?);
-    if crosses_nothing(&r.page, &a, &b, arrive, before) {
+    if runs_straight(&r.page, &a, &b, arrive, before) {
         return Some(WireRoute {
             route: vec![a.at, b.at],
             over_text: false,

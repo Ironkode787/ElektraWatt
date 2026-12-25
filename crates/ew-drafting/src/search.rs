@@ -22,7 +22,8 @@
 //! first one outside) and inside a body that holds a first end that is a bend reached over one of its pins a step behind
 //! it (the person led the wire through the part); a node that a
 //! pin, a pin's stub or a junction
-//! reserves that is not the route's (a stub of a pin no wire ends at is free to an end whose own stub lies there); a
+//! reserves that is not the route's (a stub of a pin no wire ends at is free to an end whose own stub lies there; the
+//! node one step from a pin is free to cross once the pin's wire runs straight out over it); a
 //! node of another wire's vertex; a move along another wire; a turn back; on the half grid, a move along a line
 //! between the grid's lines but strictly between the two ends, inside their box.
 //!
@@ -270,7 +271,10 @@ impl<'a> Space<'a> {
                             .any(|d| node_of(t.at.plus(Pt::new(u.x * d, u.y * d))) == n)
                     })
                 });
-                if !own && !shared_stub {
+                // The pin's wire has run straight out over the node one step from the pin (one that turns there has a
+                // vertex on it): there is no more room to keep, and a wire may cross it.
+                let run_over = matches!(h, Holder::Pin { out: Some(out), .. } if ask.occ.along(*out) > 0);
+                if !own && !shared_stub && !run_over {
                     return true;
                 }
             }
