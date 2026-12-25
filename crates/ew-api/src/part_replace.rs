@@ -589,7 +589,8 @@ impl Session {
     /// draw it after the change, else, where the pages still draw it as before, the symbol its new part is drawn with and
     /// its old one was not ([`Session::drawn_with`]); `None` where both draw it alike, and for a valve terminal drawn as its positions,
     /// which its box draws whichever terminal part it uses (doc 11 §3.2). A function no named symbol draws is named by
-    /// its definition in words.
+    /// its definition in words. A drawing an import brought stays on the pages, whatever part the device gets (§3.3.1): the
+    /// change then says so, and which numbers in it the part prints otherwise ([`ew_derive::imported_numbers`]).
     pub(crate) fn drawn_change(
         &self,
         q: &ew_derive::Q,

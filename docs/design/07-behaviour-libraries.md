@@ -377,9 +377,9 @@ member and prints the same.
 ones, so they read as a person's: opening changes nothing. When such a device gets a part, the part can stand, the names
 stay, and the step says which and what the part prints; Reset gives the part's.
 
-**Left out:** a new command; a check rule for typed names; a step on open that guesses whose a name is; part numbers printed into an
-imported drawing (exchange the symbol for that); a part in another's place at pins of other names, refused as before
-([07-algorithms](07-algorithms.md) §4.3).
+**Left out:** a new command; a check rule for typed names; a step on open that guesses whose a name is; part numbers
+printed into an imported drawing (change the symbol for that); a part in another's place at pins of other names, refused
+as before ([07-algorithms](07-algorithms.md) §4.3).
 
 ### 3.4 What a part lacks
 
