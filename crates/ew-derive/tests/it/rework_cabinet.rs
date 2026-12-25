@@ -576,7 +576,7 @@ fn a_device_waits_for_the_one_in_its_place() {
     });
     let mounted: &ReworkItem = items.iter().find(|i| i.action == A::MountDevice).expect("a row");
     assert_eq!(mounted.reasons, [ReworkReason::Waits(ew_l10n::Text::bare("-F2"))]);
-    let words = ew_derive::text::rework_reasons(&Q::new(&release().build()), &mounted.reasons);
+    let words = reasons_text(&Q::new(&release().build()), &mounted.reasons);
     assert_eq!(words.english(), "-F2 stands there: take it out first, step 2");
 }
 
@@ -708,7 +708,7 @@ fn a_wire_at_a_moved_device_is_checked() {
     let rows = of_wire(&items);
     assert_eq!(rows.len(), 1, "{rows:?}");
     assert_eq!(rows[0].0, A::Replace);
-    let words = ew_derive::text::rework_reasons(&Q::new(&release().build()), &rows[0].1);
+    let words = reasons_text(&Q::new(&release().build()), &rows[0].1);
     assert_eq!(
         words.english(),
         "-E1 is moved; it is 150 mm too short to reach -E1:1: a new wire is cut"
@@ -945,7 +945,8 @@ fn a_new_strip_is_one_row_with_its_terminals_and_its_brackets() {
             "terminals 1 to 4, 4 in all; End bracket: 2 × BRK-6; End plate: 1 × PLT-2"
         )]
     );
-    let words = ew_derive::text::device_places(&Q::new(&closed.build()), &items[0].places).english();
+    let m = closed.build();
+    let words = ew_derive::text::device_places(&Q::new(&m), &items[0].places, &|_, _| String::new()).english();
     assert!(words.starts_with(place), "{words}");
     let (_, rows) = work_on(&closed, |fx| *fx = base.clone());
     assert_eq!(rows.len(), 1, "{rows:?}");
@@ -992,12 +993,17 @@ fn a_part_with_a_place_of_its_own_says_where() {
     );
 }
 
+/// The reasons of a row in words, the devices of a stale way by their short tags.
+fn reasons_text(now: &Q, reasons: &[ReworkReason]) -> ew_l10n::Text {
+    ew_derive::text::rework_reasons(now, reasons, &ew_derive::short_names(now))
+}
+
 /// What the rows of `action` wait for, each by its words.
 fn waits(base: &Fx, action: A, change: impl FnOnce(&mut Fx)) -> Vec<String> {
     let (items, _) = work_on(base, change);
     let now = Q::new(&base.build());
     (items.iter().filter(|i| i.action == action))
-        .map(|i| ew_derive::text::rework_reasons(&now, &i.reasons).english())
+        .map(|i| reasons_text(&now, &i.reasons).english())
         .collect()
 }
 
@@ -1136,7 +1142,7 @@ fn a_wire_that_went_along_with_a_rail_is_checked() {
         .map(|i| {
             (
                 i.action,
-                ew_derive::text::rework_reasons(&q, &i.reasons).english(),
+                reasons_text(&q, &i.reasons).english(),
             )
         })
         .collect()
@@ -1362,7 +1368,7 @@ fn judge(base: &Fx, what: &str, now: Fx, says: &Says) {
             assert_eq!(of.len(), 1, "{at}: {of:?}");
             let moved: Vec<String> = (of[0].reasons.iter())
                 .filter(|r| matches!(r, ReworkReason::Moved(_) | ReworkReason::Carrier(..)))
-                .map(|r| ew_derive::text::rework_reason(&q, r).english())
+                .map(|r| reasons_text(&q, std::slice::from_ref(r)).english())
                 .collect();
             let longer = is.get(&wire).zip(was.get(&wire)).map(|(is, was)| is - was);
             if moved.is_empty() {
@@ -1834,7 +1840,7 @@ fn says(base: &Fx, n: u128, change: impl FnOnce(&mut Fx)) -> Option<String> {
         .filter(|r| !matches!(r, ReworkReason::LengthUnknown(_)))
         .cloned()
         .collect();
-    Some(ew_derive::text::rework_reasons(&Q::new(&now.build()), &moved).english())
+    Some(reasons_text(&Q::new(&now.build()), &moved).english())
 }
 
 fn stretch(duct: u128, from: i64, to: i64) -> Value {
@@ -2124,7 +2130,7 @@ fn a_wire_in_a_moved_duct_says_what_moved() {
         let q = Q::new(&now.build());
         (
             of.action,
-            ew_derive::text::rework_reasons(&q, &of.reasons).english(),
+            reasons_text(&q, &of.reasons).english(),
         )
     };
     let mut base = laid_release();

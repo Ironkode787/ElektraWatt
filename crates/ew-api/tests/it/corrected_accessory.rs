@@ -35,7 +35,7 @@ fn strip_rows(s: &Session, tag: &str) -> Vec<String> {
     let all = lines(s, "assembly_list");
     let at = all
         .iter()
-        .position(|l| l.starts_with(&format!("heading,{tag} ")))
+        .position(|l| l.starts_with(&format!("heading,+CAB{tag} ")))
         .unwrap_or_else(|| panic!("no heading of {tag}: {all:#?}"));
     let mut rows = vec![all[at].clone()];
     rows.extend(
@@ -113,7 +113,7 @@ fn a_corrected_end_plate_is_counted_listed_and_drawn_by_its_own_copy() {
     assert!(
         parts
             .iter()
-            .any(|l| l.starts_with("data,-X1031,1,pc,Generic,OWN-EP-3,")),
+            .any(|l| l.starts_with("data,+CAB-X1031,1,pc,Generic,OWN-EP-3,")),
         "{parts:#?}"
     );
     assert!(!parts.iter().any(|l| l.contains("EW-GEN-EP-1")), "{parts:#?}");
@@ -213,7 +213,7 @@ fn a_terminal_of_ones_own_brings_an_end_plate_of_ones_own() {
     assert!(
         parts
             .iter()
-            .any(|l| l.starts_with("data,-X1031,1,pc,Acme,OWN-EP,")),
+            .any(|l| l.starts_with("data,+CAB-X1031,1,pc,Acme,OWN-EP,")),
         "{parts:#?}"
     );
 }

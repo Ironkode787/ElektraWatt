@@ -219,7 +219,8 @@ fn without_a_location_the_strip_s_setting_names_its_sides_and_the_check_says_not
     };
     assert_eq!(sides(&s), Some(true));
     let said = |s: &Session| {
-        let notes = ew_reports::kinds::reading_notes(&s.query(), true);
+        let q = s.query();
+        let notes = ew_reports::kinds::reading_notes(&q, true, &ew_derive::short_names(&q));
         (notes.iter())
             .map(|t| ew_derive::text_in(&ew_reports::words::in_languages(t), None).to_owned())
             .find(|t| t.contains("-X1031") || t.starts_with("On a terminal"))
@@ -356,7 +357,8 @@ fn a_terminal_turns_when_all_its_wires_are_new() {
 #[test]
 fn the_papers_say_where_the_field_is_whatever_the_project_has() {
     let notes = |s: &Session| -> Vec<String> {
-        (ew_reports::kinds::reading_notes(&s.query(), true).iter())
+        let q = s.query();
+        (ew_reports::kinds::reading_notes(&q, true, &ew_derive::short_names(&q)).iter())
             .map(|t| ew_derive::text_in(&ew_reports::words::in_languages(t), None).to_owned())
             .collect()
     };

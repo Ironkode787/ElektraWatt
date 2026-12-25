@@ -44,3 +44,6 @@ ew-l10n = { path = "../ew-l10n" }
 [dev-dependencies]
 automod.workspace = true
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+# The sample project, read from its folder for the walk over every list.
+ew-format = { path = "../ew-format" }
+ew-testdir = { path = "../ew-testdir" }

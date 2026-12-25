@@ -1115,12 +1115,18 @@ fn the_shops_lists_tell_one_story_of_two_locations() {
             out.dedup();
             out
         };
-        // The door, and a compartment in the door: the lists of the sample, to the letter; the cut list's From and To
-        // name the lamp's new place, so of it the heads and the pieces count.
+        // The door, and a compartment in the door: the lists of the sample, to the letter but for the lamp's new
+        // place in its name; the cut list's From and To name it too, so of it the heads and the pieces count.
         let told = |s: &Session| {
             let mut heads = lines(s, "cut_list");
             heads.retain(|l| l.starts_with("heading,"));
-            let bought = ["consumables", "order_list"].map(|k| lines(s, k));
+            let bought = ["consumables", "order_list"].map(|k| {
+                let of = |place: &str| format!("{place}{lamp}");
+                (lines(s, k).iter())
+                    .map(|l| l.replace(&of("+CAB+DOOR+LID"), &of("+CAB")))
+                    .map(|l| l.replace(&of("+CAB+DOOR"), &of("+CAB")))
+                    .collect::<Vec<_>>()
+            });
             (heads, ew_derive::cut_rows(&s.query()), bought)
         };
         let mut s = fresh();

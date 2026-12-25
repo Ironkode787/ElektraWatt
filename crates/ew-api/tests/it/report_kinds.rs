@@ -179,7 +179,7 @@ fn the_terminal_overview_lists_the_four_strips() {
         [
             want([
                 "data",
-                "-X1011",
+                "+CAB-X1011",
                 "5",
                 "5",
                 "0",
@@ -189,7 +189,7 @@ fn the_terminal_overview_lists_the_four_strips() {
             ]),
             want([
                 "data",
-                "-X1021",
+                "+CAB-X1021",
                 "8",
                 "8",
                 "0",
@@ -199,7 +199,7 @@ fn the_terminal_overview_lists_the_four_strips() {
             ]),
             want([
                 "data",
-                "-X1031",
+                "+CAB-X1031",
                 "5",
                 "5",
                 "0",
@@ -209,7 +209,7 @@ fn the_terminal_overview_lists_the_four_strips() {
             ]),
             want([
                 "data",
-                "-X1041",
+                "+CAB-X1041",
                 "8",
                 "8",
                 "0",
@@ -303,7 +303,7 @@ fn a_reserved_terminal_counts_in_other_and_a_renumber_keeps_the_row() {
     assert_eq!(
         texts[..7],
         [
-            "-X1031",
+            "+CAB-X1031",
             "+CAB",
             "5",
             "4",
@@ -325,7 +325,7 @@ fn a_reserved_terminal_counts_in_other_and_a_renumber_keeps_the_row() {
         .iter()
         .position(|r| r.id == id_before)
         .expect("the row keeps its ID");
-    assert_eq!(row_texts(&q, &set, renamed)[0], "-X1041");
+    assert_eq!(row_texts(&q, &set, renamed)[0], "+CAB-X1041");
 }
 
 /// The four refusals as `RowsError::to_string()`, whole.

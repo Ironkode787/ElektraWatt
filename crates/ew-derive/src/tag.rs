@@ -360,19 +360,19 @@ pub fn short_names(q: &Q) -> impl Fn(Id<Device>, Option<u8>) -> String + '_ {
 
 /// The tag of `device`, a terminal's at the level `level`, where a list names it in a text: without the structure
 /// `heading` its page prints ([`crate::list_display_structure`]), so a location is left out only where the heading says
-/// it; with its location where there is no heading (a CSV). Empty for a device without a tag.
-pub fn list_tag(q: &Q, device: Id<Device>, level: Option<u8>, heading: Option<&ResolvedStructure>) -> String {
-    let Some(tag) = level_tag(q, device, level) else {
-        return String::new();
-    };
-    match heading {
-        Some(heading) => tag.displayed(heading),
-        None => {
-            let mut own = tag.structure.clone();
-            own.slots.remove(&Aspect::Location);
-            tag.displayed(&own)
-        }
-    }
+/// it (doc 09 §3.6); a CSV has no heading, the empty structure. Empty for a device without a tag.
+pub fn list_tag(q: &Q, device: Id<Device>, level: Option<u8>, heading: &ResolvedStructure) -> String {
+    level_tag(q, device, level)
+        .map(|t| t.displayed(heading))
+        .unwrap_or_default()
+}
+
+/// The [`Naming`] of a list under `heading` ([`list_tag`]).
+pub fn list_names<'a>(
+    q: &'a Q,
+    heading: &'a ResolvedStructure,
+) -> impl Fn(Id<Device>, Option<u8>) -> String + 'a {
+    |device, level| list_tag(q, device, level, heading)
 }
 
 /// `tag`, of one end of a wire that a marker names, without the structure it shares with the device `other` at the other end; its location only where

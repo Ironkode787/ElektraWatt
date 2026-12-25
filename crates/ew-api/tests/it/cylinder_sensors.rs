@@ -766,7 +766,7 @@ fn a_sensor_plugs_into_the_input_module_of_the_terminal_that_drives_it() {
     let set = q.get::<ew_reports::BlockRows>(block);
     let rows: Vec<Vec<String>> = (0..set.rows.len())
         .map(|i| ew_reports::csv::row_texts(&q, &set, i))
-        .filter(|r| r.iter().any(|c| c == &held))
+        .filter(|r| r.contains(&format!("+FLD{held}")))
         .collect();
     // Station, slot, address, target and state.
     let cells: Vec<[&str; 5]> = (rows.iter())
@@ -774,7 +774,13 @@ fn a_sensor_plugs_into_the_input_module_of_the_terminal_that_drives_it() {
         .collect();
     assert_eq!(
         cells,
-        [["-201K1", "1", first.address.as_str(), held.as_str(), "used"]]
+        [[
+            "+CAB-201K1",
+            "1",
+            first.address.as_str(),
+            &format!("+FLD{held}"),
+            "used"
+        ]]
     );
     drop(q);
     // The module deleted: the sensor is free again, and EW-FL-017 names it; one undo brings both back.
@@ -1047,7 +1053,7 @@ fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
         !keys.contains(&"tubes"),
         "the printed list keeps the tubes: {keys:?}"
     );
-    assert_eq!(table_cell(&s, m1, "retracted"), b1_tag);
+    assert_eq!(table_cell(&s, m1, "retracted"), format!("+FLD{b1_tag}"));
     assert_eq!(table_cell(&s, m1, "retracted_input"), "not connected");
     assert_eq!(table_cell(&s, m1, "sensor_part"), "OWN-CYS-1");
     // The Sensor part cell: the starter's mountable part replaces the sensor's own.

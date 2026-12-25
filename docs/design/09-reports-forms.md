@@ -580,44 +580,35 @@ page and CSV: a cell that is a device or devices is `Cell::Tag` or `Cell::Range`
 `level_short_tag`, `cp_label` and `short_names` stay for sort keys, for comparing two states, for messages and dialogs;
 no list prints what they return.
 
-**The places.** *Asks* is whether the place asks `list_tag` before this change; the column goes when the change is in.
-Files without a crate are in `crates/ew-reports/src`, a list's in `kinds/`.
+**The places** that write a device's name into a list. Files without a crate are in `crates/ew-reports/src`, a list's in
+`kinds/`.
 
-| # | Place | Writes | Asks | Must do |
-|---|---|---|---|---|
-| 1 | `render.rs` `tag` | every `Cell::Tag` and `Cell::Range` | no: right on a page, bare in a CSV, an Excel file and a table of the window | `list_tag` against `heading`, as `Cell::Named` does; only the full form keeps its own arm |
-| 2 | `names.rs` `Names`, `Named` | every device within a text | yes | **stays**, the one writer of such texts |
-| 3 | `arrange.rs` `group_text` | group headings | no for a `Tag` or `Range` key (a closure of its own), yes for `Named` | `list_tag` against the group's heading; the closure goes |
-| 4 | `queries.rs` `resolve_title` | `{strip}` and `{device}` in a page title, so the contents and the outline | yes | stays |
-| 5 | `conn.rs` `end_cells`, `end_mltext` | wire and cable ends | yes | stays |
-| 6 | `fluid.rs` `end_cell`, for `tube_row` | From and To of the tube list | **no** | goes: one tube end cell, written by `Names`, for the tube list and the cut list; "tee" as now |
-| 7 | `fluid.rs` `named_end_cell`, for `cut_list.rs` `piece_ends` | From and To of the cut list | yes | becomes that one cell |
-| 8 | `TubeRow::name_arg` and `TubeEnd::arg` (`ew-derive`), for `cut_list.rs` `cut_row` and `labels.rs` `label_for` | a tube without a line tag, by its two ends | no | the list writes the two ends by `Names`; `CutFor::Tube` holds the tube, not its text |
-| 9 | `ActuatorRow::tubes` (`ew-derive`, `sensors.rs`) | the actuator list's Tubes, a tube without a line tag by its two ends | no | takes a `Naming` |
-| 10 | `MediumRow::sources` (`ew-derive`, `fluid_rows.rs`), for the medium overview and `air.rs` `supply_head`, `supply_rows` | Sources; "from …" in the heading and the Note | no | holds connection points; the lists write them by `Names` |
-| 11 | `cable_overview.rs`: headings, cable and core rows, `comes_with`, `cable_end_cells` | cables, their ends, what a cable comes with | yes | stays |
-| 12 | `device_list.rs` and `structure_overview.rs`, calling `comes_with` | "comes with …" in the part cell | no: `short_names` | `Names` |
-| 13 | `wire_list.rs` `wire_no`, also for `labels.rs` and `rework.rs` | a core's No. (`-103W1 BN`), a twin's partner, a wire joined on site | no | `Names` |
-| 14 | `wire_list.rs` `side_notes` | the strips in the notes at the head, which the package's Contents repeats | no | takes a `Naming`: the list's head row is a cell by `Names`, Contents keeps short tags |
-| 15 | `fluid.rs` `tube_notes` | the notes at the head of the tube list | yes | stays |
-| 16 | `cut_list.rs` `cut_row` | "length missing": the device without a location | no | `Names` (prints the same) |
-| 17 | `terminal_diagram.rs` `SideWires`, `target_text` | the targets of a terminal | yes | stays |
-| 18 | `terminal_overview.rs` `rows` | the strip, beside its Location column | no | `Cell::Tag` |
-| 19 | `plc_overview.rs` `rows` | what a channel is wired to | yes | stays |
-| 20 | `plc_bus_lists.rs`: bus cable ends, test pulse | ports of stations | yes | stays |
-| 21 | `numbering_report.rs` `rows` | the devices of a finding | yes | stays |
-| 22 | `parts.rs` `counted_phrase`, also for the order list | what a counted part belongs to | yes | stays |
-| 23 | `fluid.rs`, actuator list: input, through, intermediates | a sensor's way | yes | stays |
-| 24 | `assembly_list.rs` `strip_block`, `heading_words` | the strip, the strip it stands against, what closes it, "Bridges of …" | no | `Names` |
-| 25 | `assembly_list.rs` `rail_block`, `surface_block`, `plate_block`, `on_parent_blocks`, `unplaced_blocks` | devices, enclosures, a gland's cable, the notes about a device | no | `Cell::Tag`, in a text `Names` |
-| 26 | `text::on_device`, `text::device_place` (`ew-derive`), for the assembly list, the labels and the rework list | "on -201K1, position 2", "on the tube from -201K1:3" | no | take a `Naming` |
-| 27 | `hole_table.rs` `owner_words`, also for the rework list and the drilling sheets | what a hole is for | no | takes a `Naming`; a drilling sheet, which is no list, keeps short tags |
-| 28 | `labels.rs` `label_for`, `device_label_for` | the For column | no | `Names`; the Text columns keep the marker's rule ([13](13-markers-labels.md) §5.2) |
-| 29 | `rework.rs` `rework_rows`, wire rows | the ends of a wire | yes, against the row's own state | against the project as it stands now |
-| 30 | `rework.rs` `rework_rows` (device, label), `tube_cell`, `bus_cell` | "Replace device -102F1"; tube and bus ends, a bus cable | **no** | `Names`, closed in the row's state |
-| 31 | `rework.rs` `face` | a face by its cabinet | no: two cabinets with one typed tag read alike | goes: `text::surface_words` |
-| 32 | `ew-derive`, `rework.rs` and `rework/`: `end_label`, `seat_words`, `core_of`, `plug_at` and every reason and change that holds a tag | the columns Change and Because | no | names printed against the list's heading; a comparison of the two states stays on the short tag, so that a new location alone is no new clamp |
-| 33 | `text::enclosure_tag`, under `surface_words` and `surface_heading` (`ew-derive`) | "-UC1 door" in the assembly list, the hole table and the rework list | no | **stays**, the one exception: it prints the full designation where two enclosures share a short tag, so no two faces read alike, on papers that are no list too |
+| Place | Writes | How |
+|---|---|---|
+| `render.rs` `tag` | every `Cell::Tag` and `Cell::Range` | `list_tag` against `heading`; only the full form has its own arm |
+| `names.rs` `Names`, `Named` | every device within a text | the one writer of such texts |
+| `arrange.rs` `group_text` | group headings | `list_tag` against the heading of the block's pages |
+| `queries.rs` `resolve_title` | `{strip}` and `{device}` in a page title, so the contents and the outline | `list_tag` |
+| `conn.rs` `end_cells`, `end_mltext` | wire and cable ends | `Names` |
+| `fluid.rs` `end_cell` | From and To of the tube list and of a tube in the cut list, "tee" for a junction | `Names` |
+| `TubeRow::name_arg` and `TubeEnd::arg` (`ew-derive`), for the cut list and the labels list | a tube without a line tag, by its two ends | takes a `Naming` |
+| `ActuatorRow::tube_words` (`ew-derive`, `sensors.rs`) | the actuator list's Tubes | takes a `Naming` |
+| `fluid.rs` `sources_text`, for the medium overview and the air consumption's heading and Note | the points a medium is defined at (`MediumRow::sources`) | takes a `Naming` |
+| `cable_overview.rs`: headings, cable and core rows, `comes_with` (the device list and the structure overview too), `cable_end_cells` | cables, their ends, what a cable comes with | `Names` |
+| `wire_list.rs` `wire_no`, also for the labels list | a core's No. (`-103W1 BN`), a twin's partner, a wire joined on site | takes a `Naming` |
+| `wire_list.rs` `side_notes` | the strips in the notes at the head | takes a `Naming`: the page's; the package's Contents gives short tags |
+| `fluid.rs` `tube_notes`; the actuator list's inputs, through and intermediates | the notes at the head of the tube list; a sensor's way | `Names` |
+| `cut_list.rs` `cut_row` | "length missing": the device without a location | `Names` |
+| `terminal_diagram.rs`, `plc_overview.rs`, `plc_bus_lists.rs`, `numbering_report.rs`, `parts.rs` `counted_phrase` (the order list too) | the targets of a terminal and of a channel, ports of stations, the devices of a finding, what a counted part belongs to | `Names` |
+| `terminal_overview.rs` | the strip, beside its Location column | `Cell::Tag` |
+| `assembly_list.rs` | devices, enclosures, a gland's cable; the strip's heading, "Bridges of …", the notes about a device | `Cell::Tag`; `Names` |
+| `text::on_device`, `text::device_place` (`ew-derive`), for the assembly list, the labels and the rework list | "on -201K1, position 2", "on the tube from -201K1:3" | take a `Naming` |
+| `hole_table.rs` `owner_words`, also for the rework list and the drilling sheets | what a hole is for | takes a `Naming`; a drilling sheet, which is no list, gives short tags |
+| `labels.rs` `label_for`, `device_label_for` | the For column | `Names`; the Text columns keep the marker's rule ([13](13-markers-labels.md) §5.2) |
+| `rework.rs` `rework_rows` | the ends of a wire, a tube and a bus cable; "Replace device -102F1" | each cell written out in its row's state, against the one heading (`project_heading` of the project as it stands now) |
+| `ew-derive`, `rework.rs` and `rework/` | the columns Change and Because | `Cabinet::names`, against that heading; a comparison of the two states is on the short tag, so that a new location alone is no new clamp |
+| `text::enclosure_tag`, under `surface_words` and `surface_heading` (`ew-derive`) | "-UC1 door" in the assembly list, the hole table and the rework list | the one exception: it prints the full designation where two enclosures share a short tag, so no two faces read alike, on papers that are no list too |
+| `ew-api` `output/rows.rs` `terminals` | the strip that heads its rows in the CSV of every strip, and names its sheet in the Excel file | `list_tag`; `--strip` takes this name, the short tag or the full designation |
 
 Not in the table, because they print no device's displayed tag: the full designation of the device list and the
 structure overview; the open items, which repeat a finding as Check project words it; a potential's name; a marker's
@@ -647,14 +638,8 @@ window, whose rows are no list's.
 **An older project** stores nothing of this and opens unchanged; its lists print the new names at once, and list pages
 that print other words, or another heading, count as changed since a release whose archive is not beside the project.
 The CSVs frozen in a release stay as they are. An I/O list exported before the change still comes back in by its row
-IDs: its Station cells, which no import reads, are reported as different and left. The line of the release notes, in
-place of the two that say this of single lists:
-
-> behaviour-change: Every list names a device with its location unless the heading of its page prints it (+FLD-102F1),
-> the tube list, the sources of the medium overview and the air consumption, the assembly list, the hole table, the
-> labels list and the rework list too; the CSV and Excel files print the location of every device, in the tag columns
-> as well (+CAB-102F1), the rework list's as its dialog does. A list page prints the location it leaves out in its
-> title block.
+IDs, and one without IDs by station, slot and channel, the station by its short tag too: its Station cells, which no
+import reads, are reported as different and left.
 
 #### Tag ranges and empty cells
 

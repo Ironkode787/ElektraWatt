@@ -13,7 +13,7 @@ use ew_derive::layout::{
 };
 use ew_derive::{
     AssemblyItem, AssemblyItemKind, BracketFrom, DerivedAccessory, LabelRows, LabelSet, Q, StripAssembly,
-    assembly_rows, mm_tenth_short, short_tag, strip_bracket,
+    assembly_rows, mm_tenth_short, strip_bracket,
 };
 use ew_ids::Id;
 use ew_l10n::{Text, TextArg};
@@ -32,6 +32,7 @@ use super::parts::part_number_cell;
 use super::terminal_diagram::strips_of;
 use super::terminal_overview::first_segment_position;
 use crate::kind::ReportKindDef;
+use crate::names::Names;
 use crate::rowset::{Cell, CellType, ColumnDef, MissingReason, QtyUnit, Row, RowId, RowKey, RowKind, RowSet};
 use crate::words::selecting;
 
@@ -62,7 +63,7 @@ impl ReportKindDef for AssemblyList {
         true
     }
 
-    fn head(&self, q: &Q) -> Vec<Text> {
+    fn head(&self, q: &Q, _: &ew_derive::Naming) -> Vec<Text> {
         let has_carriers = surfaces_in_page_order(q).into_iter().any(|(surface, _)| {
             carrier_labels(q, surface)
                 .iter()
@@ -79,7 +80,7 @@ impl ReportKindDef for AssemblyList {
         vec![
             ColumnDef::new("pos", CellType::Number, text!("column-pos")).weighted(3),
             ColumnDef::new("item", CellType::Text, text!("column-item")).weighted(9),
-            ColumnDef::new("device", CellType::Ident, text!("column-device")).weighted(8),
+            ColumnDef::new("device", CellType::Tag, text!("column-device")).weighted(8),
             ColumnDef::new("terminal", CellType::Ident, text!("column-terminal")).weighted(5),
             ColumnDef::new("part_number", CellType::Ident, text!("column-part-number")).weighted(12),
             ColumnDef::new("description", CellType::Text, text!("column-description")).weighted(34),
@@ -174,10 +175,9 @@ fn strip_block(q: &Q, set: &mut RowSet, a: &StripAssembly, ctx: &StripContext) {
     let strip = a.strip;
     let by_cp = wires_by_cp(&ctx.wires);
     set.rows.push(heading(
-        q,
         &set.columns,
         RowId::entity(strip).with(RowKey::Name("heading".to_owned())),
-        &heading_words(q, a),
+        Names::measured(q, |name| heading_words(q, a, name)),
     ));
     let dev = q.devices().get(strip).cloned();
     for (n, item) in a.items.iter().enumerate() {
@@ -221,10 +221,9 @@ fn strip_block(q: &Q, set: &mut RowSet, a: &StripAssembly, ctx: &StripContext) {
         return;
     }
     set.rows.push(heading(
-        q,
         &set.columns,
         RowId::entity(strip).with(RowKey::Name("bridges".to_owned())),
-        &text!("cell-bridges-of", short_tag(q, strip)),
+        Names::words(q, |name| text!("cell-bridges-of", name(strip, None))),
     ));
     for b in own {
         set.rows.push(bridge_row(q, &set.columns, b));
@@ -318,10 +317,9 @@ fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
         .with("start", TextArg::Text(ew_derive::text::rail_start(r.start)));
     let id = |key: RowKey| RowId::entity(r.rail).with(key);
     set.rows.push(heading(
-        q,
         &set.columns,
         id(RowKey::Name("heading".to_owned())),
-        &words,
+        measured_cell(q, &words),
     ));
     let columns = set.columns.clone();
     let mut cells = vec![Cell::Empty; columns.len()];
@@ -337,7 +335,7 @@ fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
         &r.with,
     );
     // A gap between two places known; `None`: after an item without a width, whose end is not known.
-    let gap = |set: &mut RowSet, n: u32, span: Option<(i128, i128)>, note: Option<Text>| {
+    let gap = |set: &mut RowSet, n: u32, span: Option<(i128, i128)>, note: Option<Cell>| {
         let mut cells = vec![Cell::Empty; columns.len()];
         put(&columns, &mut cells, "item", words_cell(&text!("cell-gap")));
         if let Some((from, to)) = span {
@@ -345,21 +343,22 @@ fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
             put(&columns, &mut cells, "position", from_to(q, from, to));
         }
         if let Some(note) = note {
-            put(&columns, &mut cells, "note", words_cell(&note));
+            put(&columns, &mut cells, "note", note);
         }
         set.rows
             .push(Row::data(id(RowKey::Name(format!("gap {n}"))), cells));
     };
+    let after = |d: Id<Device>| Names::words(q, |name| text!("cell-gap-not-known", name(d, None)));
     // Where the last item ends; `None` after one without a width, whose place is the page's placeholder: the gap
     // after a run of such items says the place after the last of them is not known.
     let mut at = Some(0);
-    let mut unknown: Option<(u32, String)> = None;
+    let mut unknown: Option<(u32, Id<Device>)> = None;
     for (n, item) in r.items.iter().enumerate() {
         let n32 = u32::try_from(n).unwrap_or(u32::MAX);
         if !item.unknown
-            && let Some((k, tag)) = unknown.take()
+            && let Some((k, device)) = unknown.take()
         {
-            gap(set, k, None, Some(text!("cell-gap-not-known", tag)));
+            gap(set, k, None, Some(after(device)));
         }
         if let Some(at) = at
             && !item.unknown
@@ -369,14 +368,13 @@ fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
                 set,
                 n32,
                 Some((at, item.from)),
-                (at == 0).then(|| text!("cell-gap-from-start")),
+                (at == 0).then(|| words_cell(&text!("cell-gap-from-start"))),
             );
         }
         let strip = q
             .devices()
             .get(item.device)
             .is_some_and(|d| d.aspects.strip.is_some());
-        let tag = short_tag(q, item.device);
         let mut cells = vec![Cell::Empty; columns.len()];
         put(&columns, &mut cells, "pos", Cell::Number(i64::from(n32) + 1));
         let kind = if strip {
@@ -385,14 +383,10 @@ fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
             text!("cell-device")
         };
         put(&columns, &mut cells, "item", words_cell(&kind));
-        put(&columns, &mut cells, "device", Cell::ident(&tag));
+        put(&columns, &mut cells, "device", Cell::Tag(item.device));
         if strip {
-            put(
-                &columns,
-                &mut cells,
-                "note",
-                words_cell(&text!("cell-strip-block", tag.clone())),
-            );
+            let note = Names::words(q, |name| text!("cell-strip-block", name(item.device, None)));
+            put(&columns, &mut cells, "note", note);
         } else {
             part_cells(q, &columns, &mut cells, item.part.as_ref());
         }
@@ -417,14 +411,14 @@ fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
             brings_rows(q, set, &id(RowKey::Index(n32)), item.device.cast(), &with);
         }
         if item.unknown {
-            unknown = Some((n32, tag));
+            unknown = Some((n32, item.device));
             at = None;
         } else {
             at = Some(at.map_or(item.to, |a| a.max(item.to)));
         }
     }
-    if let Some((k, tag)) = unknown {
-        gap(set, k, None, Some(text!("cell-gap-not-known", tag)));
+    if let Some((k, device)) = unknown {
+        gap(set, k, None, Some(after(device)));
     }
     if let Some(at) = at
         && r.length > at
@@ -433,7 +427,7 @@ fn rail_block(q: &Q, set: &mut RowSet, r: &RailAssembly, folio: &str) {
             set,
             u32::MAX,
             Some((at, r.length)),
-            Some(text!("cell-gap-to-end")),
+            Some(words_cell(&text!("cell-gap-to-end"))),
         );
     }
 }
@@ -459,17 +453,16 @@ fn surface_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &
     );
     let id = |key: RowKey| RowId::entity(surface).with(key);
     set.rows.push(heading(
-        q,
         &set.columns,
         id(RowKey::Name("devices".to_owned())),
-        &words,
+        measured_cell(q, &words),
     ));
     let columns = set.columns.clone();
     let mut push_entry = |pos: usize,
                           row_id: RowId,
                           source: ew_schema::AnyId,
                           kind: Text,
-                          tag: String,
+                          device: Id<Device>,
                           part: Option<&PartRef>,
                           width: Option<i128>,
                           at_nm: (i128, i128),
@@ -483,7 +476,7 @@ fn surface_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &
             Cell::Number(i64::try_from(pos).unwrap_or(i64::MAX)),
         );
         put(&columns, &mut cells, "item", words_cell(&kind));
-        put(&columns, &mut cells, "device", Cell::ident(&tag));
+        put(&columns, &mut cells, "device", Cell::Tag(device));
         part_cells(q, &columns, &mut cells, part);
         let width_cell = width.map_or_else(|| words_cell(&text!("cell-width-missing")), width_cell);
         put(&columns, &mut cells, "width", width_cell);
@@ -502,7 +495,7 @@ fn surface_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &
             id(RowKey::Index(n32)),
             item.device.cast(),
             text!("cell-device"),
-            short_tag(q, item.device),
+            item.device,
             item.part.as_ref(),
             item.size.map(|(w, _)| w),
             item.at,
@@ -516,7 +509,7 @@ fn surface_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &
             id(RowKey::Entity(gland.feature.as_uuid())),
             gland.feature.cast(),
             text!("cell-cable-gland"),
-            short_tag(q, gland.cable),
+            gland.cable,
             gland.part.as_ref(),
             gland.width,
             gland.at,
@@ -550,20 +543,14 @@ fn plate_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &st
     );
     let id = |key: RowKey| RowId::entity(surface).with(key);
     set.rows.push(heading(
-        q,
         &set.columns,
         id(RowKey::Name("enclosure".to_owned())),
-        &words,
+        measured_cell(q, &words),
     ));
     let columns = set.columns.clone();
     let mut cells = vec![Cell::Empty; columns.len()];
     put(&columns, &mut cells, "item", words_cell(&text!("cell-enclosure")));
-    put(
-        &columns,
-        &mut cells,
-        "device",
-        Cell::ident(&short_tag(q, p.enclosure)),
-    );
+    put(&columns, &mut cells, "device", Cell::Tag(p.enclosure));
     part_cells(q, &columns, &mut cells, device_part(q, p.enclosure).as_ref());
     if let Some(w) = p.enclosure_width {
         put(&columns, &mut cells, "width", width_cell(w));
@@ -589,7 +576,7 @@ fn plate_block(q: &Q, set: &mut RowSet, surface: Id<MountingSurface>, folio: &st
         words_cell(&text!("cell-mounting-plate")),
     );
     if let Some(plate) = p.plate {
-        put(&columns, &mut cells, "device", Cell::ident(&short_tag(q, plate)));
+        put(&columns, &mut cells, "device", Cell::Tag(plate));
         part_cells(q, &columns, &mut cells, device_part(q, plate).as_ref());
     }
     put(&columns, &mut cells, "width", width_cell(p.width));
@@ -657,10 +644,9 @@ fn duct_block(q: &Q, set: &mut RowSet, d: &DuctAssembly, folio: &str) {
         .with("height", mm_tenth_short(d.size.1));
     let id = |key: RowKey| RowId::entity(d.duct).with(key);
     set.rows.push(heading(
-        q,
         &set.columns,
         id(RowKey::Name("heading".to_owned())),
-        &words,
+        measured_cell(q, &words),
     ));
     let columns = set.columns.clone();
     let mut cells = vec![Cell::Empty; columns.len()];
@@ -743,10 +729,9 @@ fn on_parent_blocks(q: &Q, set: &mut RowSet) {
         }
         let id = |key: RowKey| RowId::entity(space).with(key);
         set.rows.push(heading(
-            q,
             &columns,
             id(RowKey::Name("on parent".to_owned())),
-            &text!("cell-on-parent-heading", cabinet_name(q, space)),
+            measured_cell(q, &text!("cell-on-parent-heading", cabinet_name(q, space))),
         ));
         for (n, (device, part, on)) in devices.iter().enumerate() {
             let mut cells = vec![Cell::Empty; columns.len()];
@@ -757,19 +742,10 @@ fn on_parent_blocks(q: &Q, set: &mut RowSet) {
                 Cell::Number(i64::try_from(n + 1).unwrap_or(i64::MAX)),
             );
             put(&columns, &mut cells, "item", words_cell(&text!("cell-device")));
-            put(
-                &columns,
-                &mut cells,
-                "device",
-                Cell::ident(&short_tag(q, *device)),
-            );
+            put(&columns, &mut cells, "device", Cell::Tag(*device));
             part_cells(q, &columns, &mut cells, part.as_ref());
-            put(
-                &columns,
-                &mut cells,
-                "position",
-                words_cell(&ew_derive::text::on_device(q, on)),
-            );
+            let on = Names::words(q, |name| ew_derive::text::on_device(q, on, name));
+            put(&columns, &mut cells, "position", on);
             let key = RowKey::Name(format!("on parent {n}"));
             set.rows.push(sourced(id(key.clone()), cells, device.cast()));
             brings_rows(
@@ -796,22 +772,16 @@ fn unplaced_blocks(q: &Q, set: &mut RowSet) {
         let id = |key: RowKey| RowId::entity(space).with(key);
         let words = text!("cell-unplaced-heading", cabinet_name(q, space));
         set.rows.push(heading(
-            q,
             &columns,
             id(RowKey::Name("unplaced".to_owned())),
-            &words,
+            measured_cell(q, &words),
         ));
         for (n, waiting) in unplaced.iter().enumerate() {
             let (device, used) = (&waiting.device, &waiting.part);
             let part = used.as_ref().map(|u| u.part.clone());
             let mut cells = vec![Cell::Empty; columns.len()];
             put(&columns, &mut cells, "item", words_cell(&text!("cell-device")));
-            put(
-                &columns,
-                &mut cells,
-                "device",
-                Cell::ident(&short_tag(q, *device)),
-            );
+            put(&columns, &mut cells, "device", Cell::Tag(*device));
             part_cells(q, &columns, &mut cells, part.as_ref());
             put(
                 &columns,
@@ -840,10 +810,10 @@ fn unplaced_blocks(q: &Q, set: &mut RowSet) {
     }
 }
 
-/// A heading row: `words` in the first cell, their decimals as the list writes them.
-fn heading(q: &Q, columns: &[ColumnDef], id: RowId, words: &Text) -> Row {
+/// A heading row: `words` in the first cell.
+fn heading(columns: &[ColumnDef], id: RowId, words: Cell) -> Row {
     let mut cells = vec![Cell::Empty; columns.len()];
-    cells[0] = measured_cell(q, words);
+    cells[0] = words;
     Row {
         id,
         kind: RowKind::Heading,
@@ -855,8 +825,9 @@ fn heading(q: &Q, columns: &[ColumnDef], id: RowId, words: &Text) -> Row {
 
 /// The heading of a strip (doc 13 §6.1): its tag, where it goes (the rail, with its surface where the project has more
 /// than one enclosure), the rail's cut length, the strip its start bracket stands against and the strip whose start
-/// bracket closes it, whether it is turned, its terminals and its length with its end brackets, as one text.
-fn heading_words(q: &Q, a: &StripAssembly) -> Text {
+/// bracket closes it, whether it is turned, its terminals and its length with its end brackets, as one text, the strips
+/// written by `name`.
+fn heading_words(q: &Q, a: &StripAssembly, name: &ew_derive::Naming) -> Text {
     let none = || "none".to_owned();
     let surface = (a.on.as_ref())
         .filter(|_| ew_derive::text::names_enclosures(q))
@@ -871,8 +842,8 @@ fn heading_words(q: &Q, a: &StripAssembly) -> Text {
             mm_tenth_short(on.from),
             mm_tenth_short(on.to),
             on.cut.map_or_else(none, ew_derive::mm_exact),
-            on.abuts.map_or_else(none, |s| short_tag(q, s)),
-            on.closed_by.map_or_else(none, |s| short_tag(q, s)),
+            on.abuts.map_or_else(none, |s| name(s, None)),
+            on.closed_by.map_or_else(none, |s| name(s, None)),
             if on.turned { "yes" } else { "no" },
         ),
         None => (0, String::new(), String::new(), none(), none(), none(), "no"),
@@ -886,7 +857,7 @@ fn heading_words(q: &Q, a: &StripAssembly) -> Text {
         (true, _) => "least-brackets",
     };
     selecting(key!("cell-assembly-heading"))
-        .with("strip", short_tag(q, a.strip))
+        .with("strip", name(a.strip, None))
         .with("rail", TextArg::Number(rail))
         .with("surface", surface)
         .with("from", from)

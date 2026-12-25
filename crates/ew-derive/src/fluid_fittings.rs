@@ -377,10 +377,9 @@ pub fn open_tees(q: &Q, tubes: &[Id<Connection>]) -> (Vec<OpenTee>, Vec<ew_l10n:
             ods,
         })
     });
-    (
-        tees.collect(),
-        unsized_tubes.into_iter().map(|i| rows[i].name_arg()).collect(),
-    )
+    let short = crate::short_names(q);
+    let names = unsized_tubes.into_iter().map(|i| rows[i].name_arg(q, &short));
+    (tees.collect(), names.collect())
 }
 
 /// Whether a fitting part's data fits a tee of the tubes `ods`, the smallest first: it takes these tubes and no other,

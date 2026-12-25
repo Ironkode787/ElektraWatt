@@ -322,7 +322,7 @@ pub use strip_bridges::{BridgeGroup, StripBridges, bridge_designations, bridge_g
 pub use structure::{
     DevicesByStructure, NodePath, PAGE_ASPECTS, PageDisplayStructure, PageStructure, ResolvedSlot,
     ResolvedStructure, SlotSource, StructureOf, StructurePath, list_display_structure, page_assignment,
-    structure_order, structure_parent, structure_without_mount,
+    project_heading, structure_order, structure_parent, structure_without_mount,
 };
 pub use supply::{
     FedFrom, Feed, OutputVoltage, UnfedDevice, UnfedDevices, conductor_of_name, fed_from, first_drawn_at,
@@ -331,7 +331,7 @@ pub use supply::{
 };
 pub use tag::{
     DeviceTag, DisplayedTag, FormatIssue, MainFunction, MainRep, MainRepRows, Naming, Tag, TagSource,
-    cable_connects, cable_core_page, format_issue, level_short_tag, list_tag, main_rep_with,
+    cable_connects, cable_core_page, format_issue, level_short_tag, list_names, list_tag, main_rep_with,
     numbering_format, part_levels, rep_level, rule_product, short_names, short_tag, tag_against,
 };
 pub use terminal_side::{StripSides, asked_side, field_side, strip_sides, told_side};

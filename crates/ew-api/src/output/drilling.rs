@@ -292,7 +292,9 @@ impl Session {
                 let list: Vec<TextArg> = f
                     .owners
                     .iter()
-                    .filter_map(|o| ew_reports::hole_owner_words(&q, o, &labels, &f.hole))
+                    .filter_map(|o| {
+                        ew_reports::hole_owner_words(&q, o, &labels, &f.hole, &ew_derive::short_names(&q))
+                    })
                     .collect();
                 let between = || Text::bare(TextArg::Plain(", ".to_owned()));
                 words(&Text::bare(List::new(list, between(), between())))

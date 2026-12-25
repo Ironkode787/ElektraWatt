@@ -1329,6 +1329,7 @@ pub(crate) fn media(s: &Source<'_>) -> Vec<Row> {
         .iter()
         .filter_map(|m| {
             let rec = media.get(m.medium)?;
+            let sources: Vec<String> = m.sources.iter().map(|cp| ew_derive::cp_label(q, *cp)).collect();
             let mut r = Row::new(&MEDIUM);
             r.set("id", uuid(m.medium))
                 .set("name", rec.name.neutral_or_first().unwrap_or_default().to_owned())
@@ -1336,7 +1337,7 @@ pub(crate) fn media(s: &Source<'_>) -> Vec<Row> {
                 .set("discipline", enum_text(&rec.discipline))
                 .set("p_nom", rec.p_nom.to_string())
                 .set("quality", rec.quality.as_ref().map(|c| c.as_str().to_owned()))
-                .set("source_cps", json_array(&m.sources))
+                .set("source_cps", json_array(&sources))
                 .set("consumer_count", m.consumers.len())
                 .set(
                     "default_tube",

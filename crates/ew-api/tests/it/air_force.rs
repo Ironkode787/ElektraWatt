@@ -85,12 +85,12 @@ fn give_medium(s: &mut Session) {
     );
 }
 
-/// The row of `table` whose label is `tag`.
+/// The row of `table` that is labelled `tag`, with its location where the table prints it.
 fn row<'a>(table: &'a NavTable, tag: &str) -> &'a NavNode {
     table
         .nodes
         .iter()
-        .find(|n| n.table_row && n.label == tag)
+        .find(|n| n.table_row && n.label.trim_start_matches("+FLD") == tag)
         .unwrap_or_else(|| panic!("no row {tag}"))
 }
 
@@ -240,7 +240,7 @@ fn the_air_consumption_lists_a_supply_its_cylinders_and_its_leakage_in_the_repor
     let rows: Vec<&NavNode> = table.nodes.iter().filter(|n| n.table_row).collect();
     let at = |label: &str| {
         rows.iter()
-            .position(|n| n.label == label)
+            .position(|n| n.label.trim_start_matches("+FLD") == label)
             .unwrap_or_else(|| panic!("no row {label}"))
     };
     // The supply's row heads its cylinders, then its leakage.
@@ -579,7 +579,7 @@ fn the_printed_air_lists_cut_no_text_and_print_at_one_size() {
     assert!(offered.contains("air_min") && !offered.contains("tubes"));
     assert_eq!(
         ew_reports::csv::row_texts(&q, &set, head)[0],
-        "Compressed air · 6 bar · 19.6 Nl/min · from -201X1:1"
+        "Compressed air · 6 bar · 19.6 Nl/min · from +CAB-201X1:1"
     );
 }
 
@@ -615,7 +615,7 @@ fn a_cushioned_magnetic_cylinder_counts_as_the_plain_double_acting_one() {
     };
     let plain = tables("ew.fn.cylinder-double-acting");
     let counted = |label: &str| {
-        let rows = plain[1].iter().find(|(l, _)| l == label);
+        let rows = plain[1].iter().find(|(l, _)| l.ends_with(label));
         rows.expect("in the air consumption")
             .1
             .iter()

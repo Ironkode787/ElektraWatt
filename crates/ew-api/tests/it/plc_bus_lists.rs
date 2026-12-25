@@ -34,7 +34,7 @@ fn the_network_address_and_bus_cable_lists() {
     assert_eq!(net.len(), 3, "{net:#?}");
     let row = |station: &str, address: &str| {
         net.iter()
-            .find(|l| l.contains(&format!(",{station},")) && l.contains(&format!(",{address},")))
+            .find(|l| l.contains(&format!(",+CAB{station},")) && l.contains(&format!(",{address},")))
             .unwrap_or_else(|| panic!("no row of {station} at {address}: {net:#?}"))
     };
     assert!(row("-104A1", "2").contains(",yes,"), "the CPU is the DP master");
@@ -76,7 +76,7 @@ fn the_plc_card_list() {
     let card = |module: &str| {
         cards
             .iter()
-            .find(|l| l.contains(&format!(",{module},")))
+            .find(|l| l.contains(&format!(",+CAB{module},")))
             .unwrap_or_else(|| panic!("no row of {module}"))
     };
     assert!(card("-104A1-A1").contains(",IB1,"), "{}", card("-104A1-A1"));

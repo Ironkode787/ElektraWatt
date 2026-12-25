@@ -83,7 +83,7 @@ fn a_filter_keeps_its_supplys_frame_and_drops_a_supply_with_nothing_that_matches
     );
     assert_eq!(
         shown(&s),
-        ["Compressed air", "-201M1", leakage.as_str(), "-201X1"]
+        ["Compressed air", "+FLD-201M1", leakage.as_str(), "-201X1"]
     );
     // A supply's own name keeps its frame and none of its cylinders.
     done(

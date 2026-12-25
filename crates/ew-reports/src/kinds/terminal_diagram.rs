@@ -89,7 +89,7 @@ impl ReportKindDef for TerminalDiagram {
     }
 
     /// Which clamp is which, as the wire list says it, then the levels of a block.
-    fn head(&self, q: &Q) -> Vec<Text> {
+    fn head(&self, q: &Q, _: &ew_derive::Naming) -> Vec<Text> {
         let clamps = (!ew_derive::strip_sides(q).is_empty()).then(|| text!("read-clamps"));
         clamps.into_iter().chain(multi_level_deck_note(q)).collect()
     }

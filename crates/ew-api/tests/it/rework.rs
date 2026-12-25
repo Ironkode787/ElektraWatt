@@ -1036,10 +1036,10 @@ fn the_labels_for_the_changes_are_named() {
             .unwrap_or_default()
     };
     let devices = names(ew_derive::LabelSet::DeviceLabels);
-    assert!(devices.iter().any(|n| n == "-102S3 · -102S3"), "{devices:?}");
+    assert!(devices.iter().any(|n| n == "+CAB-102S3 · -102S3"), "{devices:?}");
     let wires = names(ew_derive::LabelSet::WireMarkers);
     assert!(
-        wires.iter().any(|n| n == "102.10 at -X1021:3/a · -102S3:13"),
+        wires.iter().any(|n| n == "102.10 at +CAB-X1021:3/a · -102S3:13"),
         "{wires:?}"
     );
     // A file of the change is named so, and none is taken for a file of every label.

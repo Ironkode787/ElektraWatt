@@ -92,7 +92,7 @@ impl ReportKindDef for PartsSummary {
         }]
     }
 
-    fn head(&self, q: &Q) -> Vec<ew_l10n::Text> {
+    fn head(&self, q: &Q, _: &ew_derive::Naming) -> Vec<ew_l10n::Text> {
         tube_allowance_note(q).into_iter().collect()
     }
 

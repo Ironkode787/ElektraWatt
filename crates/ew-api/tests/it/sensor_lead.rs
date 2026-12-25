@@ -574,8 +574,8 @@ fn a_lead_without_a_part_comes_with_its_sensor() {
     set(&mut s, cable, "cable.pre_assembled", json!(true));
     assert_eq!(findings(&s, "EW-CORE-041", &name), Vec::<String>::new());
     // The cable overview says it in the cable's row and in the heading over its cores.
-    let named = |list: &str| lines(&s, list, words);
     let words_there = "comes with +FLD-201B1";
+    let named = |list: &str| lines(&s, list, words_there);
     let overview = lines(&s, "cable_overview_diagrams", words_there);
     assert_eq!(overview.len(), 2, "{overview:?}");
     assert!(

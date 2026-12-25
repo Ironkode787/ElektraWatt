@@ -680,7 +680,7 @@ fn commented(csv: &str, comments: [&str; 3], keep_id: bool) -> String {
 /// `ew export report --kind io_list --preset excel-nl` is the committed preset (a byte-order mark,
 /// `;`, the `id` column, a row per channel the list holds); three Comment cells changed in Dutch and imported with `--table kind:io_list
 /// --apply` change exactly three `comment` fields; without the `id` column the rows match by station, slot and
-/// channel with the same result; the I/O list's workbook round-trips the same way.
+/// channel with the same result, the station by its short tag too; the I/O list's workbook round-trips the same way.
 #[test]
 fn the_io_list_round_trips_by_id_and_by_point() {
     let t = Tmp::new("ew-tables");
@@ -743,18 +743,27 @@ fn the_io_list_round_trips_by_id_and_by_point() {
         "{lines}3 changed, 0 kept, 0 conflicts, 0 refused, 0 unknown, 0 missing; applied in one step; saved\n"
     );
     let before = records(&p);
-    for (name, keep_id) in [("by-id", true), ("by-point", false)] {
+    // A table of a person's own: the point and the comment, the stations by their short tags (each said to differ).
+    let own: String = (commented(&csv, comments, false).trim_start_matches('\u{feff}').lines())
+        .map(|l| {
+            let cells: Vec<&str> = l.split(';').collect();
+            [2, 4, 7, 13].map(|i| cells[i]).join(";").replace("+CAB-", "-") + "\r\n"
+        })
+        .collect();
+    assert!(own.starts_with("Station;Slot;Channel;Comment\r\n'-201K1;"), "{own}");
+    for (name, file) in [
+        ("by-id", commented(&csv, comments, true)),
+        ("by-point", commented(&csv, comments, false)),
+        ("by-short-tag", own),
+    ] {
         let copy = t.sample(&format!("{name}.ew"));
-        let file = put(
-            &t,
-            &format!("{name}.csv"),
-            commented(&csv, comments, keep_id).as_bytes(),
-        );
-        assert_eq!(
-            import(&t, &file, &copy, &["--table", "kind:io_list", "--apply"]),
-            text,
-            "{name}"
-        );
+        let file = put(&t, &format!("{name}.csv"), file.as_bytes());
+        let said = import(&t, &file, &copy, &["--table", "kind:io_list", "--apply"]);
+        if name == "by-short-tag" {
+            assert!(lines.lines().all(|l| said.contains(l)), "{said}");
+        } else {
+            assert_eq!(said, text, "{name}");
+        }
         let mut got = changes(&before, &records(&copy));
         got.sort_by_key(|(id, _, _)| id.clone());
         let mut want = want.clone();

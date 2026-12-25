@@ -177,7 +177,7 @@ fn a_module_selection_lists_that_module_only_and_a_station_selection_its_cards()
     let both = overview_box(&["-104A1-A1", "-201K1"]);
     let q = session_with(module.clone()).query();
     let modules: Vec<String> = rows(&q, module.id).into_iter().map(|r| r[0].clone()).collect();
-    assert_eq!(modules, vec!["-104A1-A1".to_owned(); 8]);
+    assert_eq!(modules, vec!["+CAB-104A1-A1".to_owned(); 8]);
     let q = session_with(station.clone()).query();
     let page_908 = q
         .report_blocks()
@@ -187,15 +187,15 @@ fn a_module_selection_lists_that_module_only_and_a_station_selection_its_cards()
         .expect("the PLC overview");
     let cards: Vec<Vec<String>> = rows(&q, page_908)
         .into_iter()
-        .filter(|r| r[0].starts_with("-104A1-"))
+        .filter(|r| r[0].starts_with("+CAB-104A1-"))
         .collect();
     assert_eq!(cards.len(), 16, "two cards of eight channels");
     assert_eq!(rows(&q, station.id), cards);
     let q = session_with(both.clone()).query();
     let modules: Vec<String> = rows(&q, both.id).into_iter().map(|r| r[0].clone()).collect();
-    let mut expected = vec!["-104A1-A1".to_owned(); 8];
-    expected.extend(vec!["-201K1".to_owned(); 8]);
-    expected.extend(vec!["-201K1-K1".to_owned(); 8]);
+    let mut expected = vec!["+CAB-104A1-A1".to_owned(); 8];
+    expected.extend(vec!["+CAB-201K1".to_owned(); 8]);
+    expected.extend(vec!["+CAB-201K1-K1".to_owned(); 8]);
     assert_eq!(modules, expected, "in plc_rows order");
 }
 

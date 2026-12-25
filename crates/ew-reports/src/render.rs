@@ -18,8 +18,8 @@ use std::sync::Arc;
 
 use ew_derive::text::writes_comma;
 use ew_derive::{
-    DeviceTag, DisplayedTag, DrawnPageOrder, PageDisplayStructure, PageOrder, PageRef, Policy, Q, Query,
-    ResolvedStructure, folio_label,
+    DeviceTag, DrawnPageOrder, PageDisplayStructure, PageOrder, PageRef, Policy, Q, Query, ResolvedStructure,
+    folio_label,
 };
 use ew_ids::Id;
 use ew_mltext::{LangTag, MlText, NaturalKey, natural_key};
@@ -50,8 +50,8 @@ pub struct RenderOptions {
     pub tbd: Option<String>,
     /// The page being drawn, for the displayed form of tags (the structure of that page is omitted).
     pub page: Option<PageRef>,
-    /// Whether a table of the window is filled, which has no page: a [`Cell::Named`] then leaves out what a list of the
-    /// whole project prints in its heading ([`ew_derive::list_display_structure`]). A CSV, which prints it, sets neither.
+    /// Whether a table of the window is filled, which has no page: its tags then leave out what a list of the
+    /// whole project prints in its heading ([`ew_derive::project_heading`]). A CSV, which prints it, sets neither.
     pub window: bool,
 }
 
@@ -87,10 +87,10 @@ fn render_with(q: &Q, cell: &Cell, opts: &RenderOptions, paginate: bool) -> Stri
     match cell {
         Cell::Text(ml) => text(ml, opts.lang.as_ref()),
         Cell::Ident(s) | Cell::Address(s) => s.clone(),
-        Cell::Named(n) => n.print(q, opts.lang.as_ref(), heading(q, opts).as_ref()),
+        Cell::Named(n) => n.print(q, opts.lang.as_ref(), &heading(q, opts)),
         Cell::Number(n) => n.to_string(),
         Cell::Bool(b) => words(&if *b { text!("cell-yes") } else { text!("cell-no") }, opts),
-        Cell::Tag(id) => tag(q, *id, opts),
+        Cell::Tag(id) => tag(q, *id, opts, &heading(q, opts)),
         Cell::Folio(p) => folio_with(q, *p, paginate),
         Cell::Folios(ps) => folios_with(q, ps, paginate),
         Cell::CellRef(p, c) => format!("{}-{c}", folio_with(q, *p, paginate)),
@@ -113,7 +113,10 @@ fn render_with(q: &Q, cell: &Cell, opts: &RenderOptions, paginate: bool) -> Stri
         }
         Cell::Colour(c) => ew_derive::colour_text(c),
         Cell::Date(d) => q.project().settings.formatting.date_format().format(*d),
-        Cell::Range(ds) => compress_range(q, ds, &|d| tag(q, d, opts)),
+        Cell::Range(ds) => {
+            let heading = heading(q, opts);
+            compress_range(q, ds, &|d| tag(q, d, opts, &heading))
+        }
         Cell::Tbd => match &opts.tbd {
             Some(own) => own.clone(),
             None => words(&text!("cell-tbd"), opts),
@@ -144,40 +147,24 @@ fn text(ml: &MlText, lang: Option<&LangTag>) -> String {
     ew_derive::text_in(ml, lang).to_owned()
 }
 
-/// The structure that a text's reader has before him where it names a device ([`ew_derive::list_tag`]): none in full, the
-/// page's, the project's in a table of the window; `None` in a CSV.
-fn heading(q: &Q, opts: &RenderOptions) -> Option<ResolvedStructure> {
+/// The structure that the reader has before him where a list names a device ([`ew_derive::list_tag`]): the page's, the
+/// project's in a table of the window; empty in full and in a CSV or an Excel file.
+fn heading(q: &Q, opts: &RenderOptions) -> ResolvedStructure {
     match (opts.tag_form, opts.page) {
-        (TagForm::Full, _) => Some(ResolvedStructure::default()),
-        (TagForm::Displayed, Some(PageRef::Drawn(p))) => {
-            Some(q.get::<PageDisplayStructure>(p).as_ref().clone())
-        }
-        (TagForm::Displayed, Some(page)) => Some(ew_derive::list_display_structure(q, page)),
-        (TagForm::Displayed, None) => opts.window.then(|| project_structure(q)),
+        (TagForm::Displayed, Some(PageRef::Drawn(p))) => q.get::<PageDisplayStructure>(p).as_ref().clone(),
+        (TagForm::Displayed, Some(page)) => ew_derive::list_display_structure(q, page),
+        (TagForm::Displayed, None) if opts.window => ew_derive::project_heading(q),
+        (TagForm::Displayed, None) | (TagForm::Full, _) => ResolvedStructure::default(),
     }
 }
 
-/// What a list of the whole project `q` prints in its heading: the page of a block that stands in no section, as
-/// `project_rows` makes the rows of a table.
-pub(crate) fn project_structure(q: &Q) -> ResolvedStructure {
-    let block = Id::from_uuid(ew_ids::Uuid::nil());
-    ew_derive::list_display_structure(q, PageRef::Generated { block, index: 0 })
-}
-
-fn tag(q: &Q, id: Id<Device>, opts: &RenderOptions) -> String {
-    let t = q.get::<DeviceTag>(id);
-    let Some(t) = t.as_ref() else {
-        return String::new();
-    };
-    match (opts.tag_form, opts.page) {
-        (TagForm::Full, _) => t.full.clone(),
-        (TagForm::Displayed, Some(PageRef::Drawn(p))) => (*q.get::<DisplayedTag>((id, p))).clone(),
-        // A list's page omits the structure it prints its tags against (`list_display_structure`), so that a device of
-        // another location carries its location (`+FLD-102H1` on a list of +CAB) and reads where it sorts.
-        (TagForm::Displayed, Some(page @ PageRef::Generated { .. })) => {
-            t.displayed(&ew_derive::list_display_structure(q, page))
+/// A device's tag in full, else as a list under `heading` names it.
+fn tag(q: &Q, id: Id<Device>, opts: &RenderOptions, heading: &ResolvedStructure) -> String {
+    match opts.tag_form {
+        TagForm::Full => {
+            (q.get::<DeviceTag>(id).as_ref().as_ref()).map_or_else(String::new, |t| t.full.clone())
         }
-        (TagForm::Displayed, _) => t.short(),
+        TagForm::Displayed => ew_derive::list_tag(q, id, None, heading),
     }
 }
 

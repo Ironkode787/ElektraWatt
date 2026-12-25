@@ -7,10 +7,10 @@
 use std::collections::BTreeMap;
 
 use ew_derive::layout::Owner;
-use ew_derive::{BusCable, Q, ReworkAction, ReworkItem, ReworkSubject, TubeEnd, TubeRow};
+use ew_derive::{BusCable, Naming, Q, ReworkAction, ReworkItem, ReworkSubject, TubeEnd, TubeRow};
 use ew_ids::Id;
 use ew_l10n::Text;
-use ew_schema::{AnyId, Device, Enclosure, LengthSource, MountingSurface, SurfaceFeature};
+use ew_schema::{AnyId, Device, LengthSource, SurfaceFeature};
 use ew_units::Dec3;
 
 use super::conn::Wires;
@@ -46,6 +46,8 @@ pub fn rework_rows(base: &Q, now: &Q, items: &[ReworkItem]) -> RowSet {
     columns.push(ColumnDef::new(LAST_PRINTED, CellType::Text, text!("column-reason")).weighted(20));
     columns.extend(ends.iter().map(|i| list[*i].clone()));
     let (base_wires, now_wires) = (Wires::of(base), Wires::of(now));
+    // One heading for the rows of both states, as the project stands now (doc 09 §3.6).
+    let heading_now = ew_derive::project_heading(now);
     let words = |t: &Text| words(now, t);
     let mut set = RowSet::new(columns);
     let data: Vec<Row> = items
@@ -69,8 +71,10 @@ pub fn rework_rows(base: &Q, now: &Q, items: &[ReworkItem]) -> RowSet {
             } else {
                 (now, &now_wires)
             };
+            let name = ew_derive::list_names(q, &heading_now);
             // Where a thing goes in or comes out, then what else the row says.
-            let places = (!item.places.is_empty()).then(|| ew_derive::text::device_places(q, &item.places));
+            let places =
+                (!item.places.is_empty()).then(|| ew_derive::text::device_places(q, &item.places, &name));
             let changes = (!item.changes.is_empty()).then(|| ew_derive::text::rework_changes(&item.changes));
             let change = match (places, changes) {
                 (Some(p), Some(c)) => words(&text!("cell-place-and-change", p, c)),
@@ -80,7 +84,11 @@ pub fn rework_rows(base: &Q, now: &Q, items: &[ReworkItem]) -> RowSet {
             let reason = if item.reasons.is_empty() {
                 Cell::Empty
             } else {
-                words(&ew_derive::text::rework_reasons(now, &item.reasons))
+                words(&ew_derive::text::rework_reasons(
+                    now,
+                    &item.reasons,
+                    &ew_derive::list_names(now, &heading_now),
+                ))
             };
             let action = words(&ew_derive::text::rework_action(item.action));
             // The row whose cell of the wire list's column `i` is `cell(i)`.
@@ -123,42 +131,47 @@ pub fn rework_rows(base: &Q, now: &Q, items: &[ReworkItem]) -> RowSet {
                         _ => RowId::entity(record.wire.id),
                     };
                     let mut row = row(id, &|i| match &wire.cells[i] {
-                        Cell::Named(ends) => ends.closed(q),
+                        Cell::Named(ends) => ends.closed(q, &heading_now),
                         cell => cell.clone(),
                     });
                     row.sources = wire.sources;
                     row
                 }
                 ReworkSubject::Tube(tube) => {
-                    let mut row = row(RowId::entity(tube.id), &|i| tube_cell(q, tube, &list[i].key));
+                    let mut row = row(RowId::entity(tube.id), &|i| {
+                        tube_cell(q, tube, &list[i].key, &name)
+                    });
                     row.sources = tube.constituents.iter().map(|c| c.cast()).collect();
                     row
                 }
                 ReworkSubject::Bus(bus) => {
-                    let mut row = row(RowId::entity(bus.id), &|i| bus_cell(q, bus, &list[i].key));
+                    let mut row = row(RowId::entity(bus.id), &|i| bus_cell(bus, &list[i].key, &name));
                     row.sources = vec![bus.id.cast()];
                     row
                 }
-                ReworkSubject::Label(_, ew_derive::LabelTarget::TerminalLevel(d, l)) => named(
-                    Cell::Ident(ew_derive::level_short_tag(q, *d, Some(*l))),
-                    Some(d.cast()),
-                ),
+                ReworkSubject::Label(_, ew_derive::LabelTarget::TerminalLevel(d, l)) => {
+                    named(Cell::Ident(name(*d, Some(*l))), Some(d.cast()))
+                }
                 ReworkSubject::Label(_, target) => named(
-                    (target.device()).map_or(Cell::Empty, |d| Cell::Ident(ew_derive::short_tag(q, d))),
+                    (target.device()).map_or(Cell::Empty, |d| Cell::Ident(name(d, None))),
                     target.device().map(|d| d.cast()),
                 ),
-                ReworkSubject::Device(d) => named(Cell::Ident(ew_derive::short_tag(q, *d)), Some(d.cast())),
+                ReworkSubject::Device(d) => named(Cell::Ident(name(*d, None)), Some(d.cast())),
                 ReworkSubject::Carrier(c) => {
                     let label = ew_derive::layout::carrier_label(q, *c);
                     let no = label.map_or(Cell::Empty, |l| words(&ew_derive::text::carrier_label(l)));
                     named(no, Some(c.cast()))
                 }
-                ReworkSubject::Face(s) => named(words(&face(q, *s)), Some(s.cast())),
+                ReworkSubject::Face(s) => {
+                    let face = Text::bare(ew_derive::text::surface_words(q, *s));
+                    named(words(&face), Some(s.cast()))
+                }
                 ReworkSubject::Hole(f) => {
                     let feature = q.table::<SurfaceFeature>().get(*f);
                     let owner = Owner::ByHand { feature: *f };
-                    let what = feature
-                        .and_then(|x| super::hole_table::owner_words(q, &owner, &BTreeMap::new(), &x.hole));
+                    let what = feature.and_then(|x| {
+                        super::hole_table::owner_words(q, &owner, &BTreeMap::new(), &x.hole, &name)
+                    });
                     named(
                         what.map_or(Cell::Empty, |w| words(&Text::bare(w))),
                         Some(f.cast()),
@@ -207,11 +220,11 @@ pub fn rework_rows(base: &Q, now: &Q, items: &[ReworkItem]) -> RowSet {
 
 /// The cell `key` (a column of the wire list) of the row of a tube: its number, its two ends each with the port, its
 /// colour, its length in millimetres (after "≈" an estimate), its fittings as an end's part and its markers. What it
-/// is stands in the Change column: the wire list's size column counts square millimetres.
-fn tube_cell(q: &Q, t: &TubeRow, key: &str) -> Cell {
+/// is stands in the Change column: the wire list's size column counts square millimetres. A device is written by `name`.
+fn tube_cell(q: &Q, t: &TubeRow, key: &str, name: &Naming) -> Cell {
     let end = |e: &TubeEnd| match e.device {
-        Some(d) => Cell::Ident(ew_derive::short_tag(q, d)),
-        None => Cell::Text(e.words()),
+        Some(d) => Cell::Ident(name(d, None)),
+        None => words(q, &Text::bare(e.arg(q, name))),
     };
     let part = |e: &TubeEnd| ew_derive::tube_end_part(q, e).map_or(Cell::Empty, Cell::Ident);
     let marker = |i: u8| {
@@ -252,16 +265,14 @@ fn cable_length(q: &Q, cable: Id<Device>) -> Cell {
 }
 
 /// The cell `key` (a column of the wire list) of the row of a bus cable: its cable's number and its two ends, each the
-/// device and the port, an end that is no port of a device as the bus lists name it.
-fn bus_cell(q: &Q, b: &BusCable, key: &str) -> Cell {
+/// device, written by `name`, and the port, an end that is no port of a device as the bus lists name it.
+fn bus_cell(b: &BusCable, key: &str, name: &Naming) -> Cell {
     let device = |i: usize| match b.ends[i].device {
-        Some(d) => Cell::ident(&ew_derive::short_tag(q, d)),
+        Some(d) => Cell::ident(&name(d, None)),
         None => Cell::ident(&b.ends[i].text),
     };
     match key {
-        "no" => b
-            .cable
-            .map_or(Cell::Empty, |d| Cell::ident(&ew_derive::short_tag(q, d))),
+        "no" => b.cable.map_or(Cell::Empty, |d| Cell::ident(&name(d, None))),
         "from" => device(0),
         "from_cp" => Cell::ident(&b.ends[0].port),
         "to" => device(1),
@@ -270,18 +281,6 @@ fn bus_cell(q: &Q, b: &BusCable, key: &str) -> Cell {
         "to_part" => Cell::ident(b.plugs[1].as_deref().unwrap_or_default()),
         _ => Cell::Empty,
     }
-}
-
-/// A face as a row names it: after its cabinet's tag ("-UC1 left door").
-fn face(q: &Q, surface: Id<MountingSurface>) -> Text {
-    let tag = (q.table::<MountingSurface>().get(surface))
-        .and_then(|s| q.table::<Enclosure>().get(s.enclosure))
-        .map(|e| ew_derive::short_tag(q, e.device))
-        .unwrap_or_default();
-    ew_derive::layout::face_of(q, surface).map_or_else(
-        || Text::bare(tag.clone()),
-        |f| ew_derive::text::surface_of(&tag, &f.kind, f.door, f.doors),
-    )
 }
 
 /// Words of `ew-derive` as a cell, in every language of its text files, their measured values as the lists of the project

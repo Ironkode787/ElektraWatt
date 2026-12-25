@@ -1,37 +1,37 @@
 [plc_overview]
 id	Module	Part	Address	Channel	Clamp	Designation	Kind	Symbol	Function text	Process tag	Terminal	Target	State	Page
-e:<id 1>/n:channel	-104A1-A1	EW-GEN-DI-1	I1.0	0	1	0	DI						spare	
-e:<id 2>/n:channel	-104A1-A1	EW-GEN-DI-1	I1.1	1	2	1	DI				+CAB-X1041:2	-104B1	used	104-F3
-e:<id 3>/n:channel	-104A1-A1	EW-GEN-DI-1	I1.2	2	3	2	DI						spare	
-e:<id 4>/n:channel	-104A1-A1	EW-GEN-DI-1	I1.3	3	4	3	DI						spare	
-e:<id 5>/n:channel	-104A1-A1	EW-GEN-DI-1	I1.4	4	5	4	DI		Clamp retracted		+CAB-X1041:4	-201B1	used	104-F6
-e:<id 6>/n:channel	-104A1-A1	EW-GEN-DI-1	I1.5	5	6	5	DI						spare	
-e:<id 7>/n:channel	-104A1-A1	EW-GEN-DI-1	I1.6	6	7	6	DI		Clamp extended		+CAB-X1041:7	-201B2	used	104-F9
-e:<id 8>/n:channel	-104A1-A1	EW-GEN-DI-1	I1.7	7	8	7	DI						spare	
-e:<id 9>/n:channel	-104A1-A2	EW-GEN-DO-1	Q1.0	0	1	0	DO						spare	
-e:<id 10>/n:channel	-104A1-A2	EW-GEN-DO-1	Q1.1	1	2	1	DO					-104E1	used	104-C2
-e:<id 11>/n:channel	-104A1-A2	EW-GEN-DO-1	Q1.2	2	3	2	DO					-104E2	used	104-C4
-e:<id 12>/n:channel	-104A1-A2	EW-GEN-DO-1	Q1.3	3	4	3	DO						spare	
-e:<id 13>/n:channel	-104A1-A2	EW-GEN-DO-1	Q1.4	4	5	4	DO						spare	
-e:<id 14>/n:channel	-104A1-A2	EW-GEN-DO-1	Q1.5	5	6	5	DO						spare	
-e:<id 15>/n:channel	-104A1-A2	EW-GEN-DO-1	Q1.6	6	7	6	DO						spare	
-e:<id 16>/n:channel	-104A1-A2	EW-GEN-DO-1	Q1.7	7	8	7	DO						spare	
-e:<id 17>/n:channel	-201K1	EX-VTM-8	Q0.0	0		0	DO		Clamp			-201K1-Q1	used	201-E4
-e:<id 18>/n:channel	-201K1	EX-VTM-8	Q0.1	1		1	DO						deactivated	
-e:<id 19>/n:channel	-201K1	EX-VTM-8	Q0.2	2		2	DO		Eject			-201K1-Q2	used	201-E6
-e:<id 20>/n:channel	-201K1	EX-VTM-8	Q0.3	3		3	DO						deactivated	
-e:<id 21>/n:channel	-201K1	EX-VTM-8	Q0.4	4		4	DO		Spare			-201K1-Q3	spare	201-E8
-e:<id 22>/n:channel	-201K1	EX-VTM-8	Q0.5	5		5	DO						deactivated	
-e:<id 23>/n:channel	-201K1	EX-VTM-8	Q0.6	6		6	DO		Spare			-201K1-Q4	spare	201-E9
-e:<id 24>/n:channel	-201K1	EX-VTM-8	Q0.7	7		7	DO						deactivated	
-e:<id 25>/n:channel	-201K1-K1	EW-GEN-VTI-1	I0.0	0	X1	0	DI		Eject retracted			-201B3	used	201-B6
-e:<id 26>/n:channel	-201K1-K1	EW-GEN-VTI-1	I0.1	1	X2	1	DI		Eject extended			-201B4	used	201-B6
-e:<id 27>/n:channel	-201K1-K1	EW-GEN-VTI-1	I0.2	2	X3	2	DI						spare	
-e:<id 28>/n:channel	-201K1-K1	EW-GEN-VTI-1	I0.3	3	X4	3	DI						spare	
-e:<id 29>/n:channel	-201K1-K1	EW-GEN-VTI-1	I0.4	4	X5	4	DI						spare	
-e:<id 30>/n:channel	-201K1-K1	EW-GEN-VTI-1	I0.5	5	X6	5	DI						spare	
-e:<id 31>/n:channel	-201K1-K1	EW-GEN-VTI-1	I0.6	6	X7	6	DI						spare	
-e:<id 32>/n:channel	-201K1-K1	EW-GEN-VTI-1	I0.7	7	X8	7	DI						spare	
+e:<id 1>/n:channel	+CAB-104A1-A1	EW-GEN-DI-1	I1.0	0	1	0	DI						spare	
+e:<id 2>/n:channel	+CAB-104A1-A1	EW-GEN-DI-1	I1.1	1	2	1	DI				+CAB-X1041:2	+FLD-104B1	used	104-F3
+e:<id 3>/n:channel	+CAB-104A1-A1	EW-GEN-DI-1	I1.2	2	3	2	DI						spare	
+e:<id 4>/n:channel	+CAB-104A1-A1	EW-GEN-DI-1	I1.3	3	4	3	DI						spare	
+e:<id 5>/n:channel	+CAB-104A1-A1	EW-GEN-DI-1	I1.4	4	5	4	DI		Clamp retracted		+CAB-X1041:4	+FLD-201B1	used	104-F6
+e:<id 6>/n:channel	+CAB-104A1-A1	EW-GEN-DI-1	I1.5	5	6	5	DI						spare	
+e:<id 7>/n:channel	+CAB-104A1-A1	EW-GEN-DI-1	I1.6	6	7	6	DI		Clamp extended		+CAB-X1041:7	+FLD-201B2	used	104-F9
+e:<id 8>/n:channel	+CAB-104A1-A1	EW-GEN-DI-1	I1.7	7	8	7	DI						spare	
+e:<id 9>/n:channel	+CAB-104A1-A2	EW-GEN-DO-1	Q1.0	0	1	0	DO						spare	
+e:<id 10>/n:channel	+CAB-104A1-A2	EW-GEN-DO-1	Q1.1	1	2	1	DO					+CAB-104E1	used	104-C2
+e:<id 11>/n:channel	+CAB-104A1-A2	EW-GEN-DO-1	Q1.2	2	3	2	DO					+CAB-104E2	used	104-C4
+e:<id 12>/n:channel	+CAB-104A1-A2	EW-GEN-DO-1	Q1.3	3	4	3	DO						spare	
+e:<id 13>/n:channel	+CAB-104A1-A2	EW-GEN-DO-1	Q1.4	4	5	4	DO						spare	
+e:<id 14>/n:channel	+CAB-104A1-A2	EW-GEN-DO-1	Q1.5	5	6	5	DO						spare	
+e:<id 15>/n:channel	+CAB-104A1-A2	EW-GEN-DO-1	Q1.6	6	7	6	DO						spare	
+e:<id 16>/n:channel	+CAB-104A1-A2	EW-GEN-DO-1	Q1.7	7	8	7	DO						spare	
+e:<id 17>/n:channel	+CAB-201K1	EX-VTM-8	Q0.0	0		0	DO		Clamp			+CAB-201K1-Q1	used	201-E4
+e:<id 18>/n:channel	+CAB-201K1	EX-VTM-8	Q0.1	1		1	DO						deactivated	
+e:<id 19>/n:channel	+CAB-201K1	EX-VTM-8	Q0.2	2		2	DO		Eject			+CAB-201K1-Q2	used	201-E6
+e:<id 20>/n:channel	+CAB-201K1	EX-VTM-8	Q0.3	3		3	DO						deactivated	
+e:<id 21>/n:channel	+CAB-201K1	EX-VTM-8	Q0.4	4		4	DO		Spare			+CAB-201K1-Q3	spare	201-E8
+e:<id 22>/n:channel	+CAB-201K1	EX-VTM-8	Q0.5	5		5	DO						deactivated	
+e:<id 23>/n:channel	+CAB-201K1	EX-VTM-8	Q0.6	6		6	DO		Spare			+CAB-201K1-Q4	spare	201-E9
+e:<id 24>/n:channel	+CAB-201K1	EX-VTM-8	Q0.7	7		7	DO						deactivated	
+e:<id 25>/n:channel	+CAB-201K1-K1	EW-GEN-VTI-1	I0.0	0	X1	0	DI		Eject retracted			+FLD-201B3	used	201-B6
+e:<id 26>/n:channel	+CAB-201K1-K1	EW-GEN-VTI-1	I0.1	1	X2	1	DI		Eject extended			+FLD-201B4	used	201-B6
+e:<id 27>/n:channel	+CAB-201K1-K1	EW-GEN-VTI-1	I0.2	2	X3	2	DI						spare	
+e:<id 28>/n:channel	+CAB-201K1-K1	EW-GEN-VTI-1	I0.3	3	X4	3	DI						spare	
+e:<id 29>/n:channel	+CAB-201K1-K1	EW-GEN-VTI-1	I0.4	4	X5	4	DI						spare	
+e:<id 30>/n:channel	+CAB-201K1-K1	EW-GEN-VTI-1	I0.5	5	X6	5	DI						spare	
+e:<id 31>/n:channel	+CAB-201K1-K1	EW-GEN-VTI-1	I0.6	6	X7	6	DI						spare	
+e:<id 32>/n:channel	+CAB-201K1-K1	EW-GEN-VTI-1	I0.7	7	X8	7	DI						spare	
 [_ew]
 format	ew-table/1
 project	<id 33>

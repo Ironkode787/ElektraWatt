@@ -6,14 +6,14 @@
 
 use std::collections::BTreeMap;
 
-use ew_derive::{CutFor, CutGroup, CutRow, CutWhat, OrderLength, Q, colour_text, short_tag};
+use ew_derive::{CutFor, CutGroup, CutRow, CutWhat, OrderLength, Q, colour_text};
 use ew_l10n::{List, Text, TextArg};
 use ew_schema::{AnyId, ReportBlock, ReportKind};
 use ew_units::Dec3;
 
 use super::cable_overview::cable_end_cells;
 use super::conn::{end_mltext, measured_cell, ml_cell, put, wire_type_cell, words_cell};
-use super::fluid::named_end_cell;
+use super::fluid::end_cell;
 use super::parts::part_number_cell;
 use super::wire_list::{cut_on_site, ends_on_site, stale_note};
 use crate::kind::ReportKindDef;
@@ -231,7 +231,7 @@ fn piece_ends(q: &Q) -> BTreeMap<AnyId, [Cell; 2]> {
     out.extend(
         q.get::<ew_derive::TubeRows>(())
             .iter()
-            .map(|t| (t.id.cast(), [&t.from, &t.to].map(|e| named_end_cell(q, e)))),
+            .map(|t| (t.id.cast(), [&t.from, &t.to].map(|e| end_cell(q, e)))),
     );
     out
 }
@@ -277,7 +277,7 @@ fn cut_row(
         CutFor::Carrier(c) => ew_derive::text::carrier_on_page(q, *c).map_or(Cell::Empty, |t| words_cell(&t)),
         CutFor::Cable(c) => Cell::Tag(*c),
         CutFor::Wire(number) => Cell::ident(number),
-        CutFor::Tube(name) => words_cell(&Text::bare(name.clone())),
+        CutFor::Tube(t) => Names::words(q, |name| Text::bare(t.name_arg(q, name))),
         CutFor::Order(order) => return order_row(columns, cells, r, order),
     };
     set("for", what_for);
@@ -310,7 +310,7 @@ fn cut_row(
         None => set(
             "piece_length",
             r.no_location.map_or(Cell::Missing(MissingReason::Length), |d| {
-                words_cell(&text!("cell-length-missing-no-location", short_tag(q, d)))
+                Names::words(q, |name| text!("cell-length-missing-no-location", name(d, None)))
             }),
         ),
     }

@@ -368,13 +368,16 @@ fn page_scope(out: &mut Out, q: &Q, project: &Project, page: PageRef) {
         "page.function",
         &structure.render_aspect(Aspect::Function, &syntax),
     );
-    // A drawn page without a location of its own says the one its devices share once, as its tags leave it
-    // out.
+    // A drawn page without a location of its own says the one its devices share once, and a list's page the project's
+    // one cabinet, as their tags leave it out.
     let location = match page {
         PageRef::Drawn(p) => q
             .get::<crate::structure::PageDisplayStructure>(p)
             .render_aspect(Aspect::Location, &syntax),
-        _ => structure.render_aspect(Aspect::Location, &syntax),
+        PageRef::Generated { .. } => {
+            crate::list_display_structure(q, page).render_aspect(Aspect::Location, &syntax)
+        }
+        PageRef::Divider(_) => structure.render_aspect(Aspect::Location, &syntax),
     };
     out.text("page.location", &location);
     out.text(

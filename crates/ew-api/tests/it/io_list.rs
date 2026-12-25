@@ -98,7 +98,7 @@ fn key_cells(r: &[String]) -> [&str; 7] {
 /// The row of the position switch's input: -104B1's contact 14 on the input card, drawn at 104-F2.
 fn switch_row(rows: &[Vec<String>]) -> &Vec<String> {
     rows.iter()
-        .find(|r| r[16] == "-104B1")
+        .find(|r| r[16] == "+FLD-104B1")
         .expect("the position switch's input")
 }
 
@@ -116,7 +116,7 @@ fn the_default_io_list_lists_the_used_and_spare_channels() {
     assert!(rows.iter().any(|r| state(r) == "spare"), "{rows:?}");
     assert_eq!(
         key_cells(switch_row(&rows)),
-        ["-104A1-A1", "EW-GEN-DI-1", "DI", "-104B1", "14", "104-F3", "used"]
+        ["+CAB-104A1-A1", "EW-GEN-DI-1", "DI", "+FLD-104B1", "14", "104-F3", "used"]
     );
     // Every row names the configuration project and its module; the modules in station order, each module's channels
     // in channel order.
@@ -125,10 +125,10 @@ fn the_default_io_list_lists_the_used_and_spare_channels() {
     modules.dedup();
     assert_eq!(modules.len(), 4, "{modules:?}");
     assert!(
-        modules.contains(&"-104A1-A1")
-            && modules.contains(&"-104A1-A2")
-            && modules.contains(&"-201K1")
-            && modules.contains(&"-201K1-K1")
+        modules.contains(&"+CAB-104A1-A1")
+            && modules.contains(&"+CAB-104A1-A2")
+            && modules.contains(&"+CAB-201K1")
+            && modules.contains(&"+CAB-201K1-K1")
     );
     for module in &modules {
         let channels: Vec<u32> = rows
@@ -141,10 +141,10 @@ fn the_default_io_list_lists_the_used_and_spare_channels() {
     // The valve terminal's four valves, each on its coil.
     let valves: Vec<&str> = rows
         .iter()
-        .filter(|r| r[5] == "-201K1")
+        .filter(|r| r[5] == "+CAB-201K1")
         .map(|r| r[16].as_str())
         .collect();
-    assert_eq!(valves, ["-201K1-Q1", "-201K1-Q2", "-201K1-Q3", "-201K1-Q4"]);
+    assert_eq!(valves, ["+CAB-201K1-Q1", "+CAB-201K1-Q2", "+CAB-201K1-Q3", "+CAB-201K1-Q4"]);
 }
 
 #[test]
@@ -172,7 +172,7 @@ fn include_deactivated_lists_every_channel_in_place() {
     );
     let terminal: Vec<&str> = rows
         .iter()
-        .filter(|r| r[5] == "-201K1")
+        .filter(|r| r[5] == "+CAB-201K1")
         .map(|r| r[7].as_str())
         .collect();
     assert_eq!(terminal, ["0", "1", "2", "3", "4", "5", "6", "7"]);
@@ -211,7 +211,7 @@ fn the_export_by_block_writes_the_header_and_its_rows() {
     );
     let switch = rows
         .iter()
-        .position(|r| r[16] == "-104B1")
+        .position(|r| r[16] == "+FLD-104B1")
         .expect("the switch's row");
     assert_eq!(lines[switch + 1], format!("data,{}", rows[switch].join(",")));
 }

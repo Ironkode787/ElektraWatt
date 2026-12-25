@@ -1,52 +1,52 @@
 row,Pos,Qty,Unit,Manufacturer,Part number,Description,Tags,Folios,Order number,Type,GTIN,Counted from
-data,1,22,pc,Generic,EW-GEN-TRM-1,Feed-through terminal,"-X1011:L1 … L3, -X1021:1 … 8, -X1031:U … W, -X1041:1 … 8",101–104,,,,22 tags
-data,2,3,pc,Generic,EW-GEN-TRM-2,Protective earth terminal,"-X1011:PE, -X1031:PE, -X1031:SH","101, 103",,,,3 tags
-data,3,1,pc,Generic,EW-GEN-TRM-1-BU,"Feed-through terminal, blue",-X1011:N,101,,,,1 tag
-data,4,1,pc,Generic,EW-GEN-HDL-1,Door coupling handle for a main switch,-101Q1,101,,,,1 tag
-data,5,1,pc,Generic,EW-GEN-SW-3,"Main switch, 3 poles",-101Q1,101,,,,1 tag
-data,6,2,pc,Generic,EW-GEN-EST-6,"Earth stud M6 × 20 for a tapped hole M6, with nuts and washers","-101W2, -103W2","101, 103",,,,2 tags
-data,7,1,pc,Generic,EW-GEN-MCB-4,"Miniature circuit breaker, 2 poles",-101F1,101,,,,1 tag
-data,8,1,pc,Generic,EW-GEN-PSU-1,"Power supply unit, AC to DC",-101G1,101,,,,1 tag
-data,9,1,pc,Generic,EW-GEN-MCB-1,"Miniature circuit breaker, 1 pole",-102F1,102,,,,1 tag
-data,10,1,pc,Generic,EW-GEN-PB-2,Pushbutton with one normally closed contact,-102S2,102,,,,1 tag
-data,11,1,pc,Generic,EW-GEN-PB-1,Pushbutton with one normally open contact,-102S1,102,,,,1 tag
-data,12,1,pc,Generic,EW-GEN-CON-1,Contactor with three main contacts and one auxiliary normally open contact,-102Q1,102,,,,1 tag
-data,13,1,pc,Generic,EW-GEN-LMP-1,Pilot lamp,-102E1,102,,,,1 tag
-data,14,1,pc,Generic,EW-GEN-MCB-3,"Miniature circuit breaker, 3 poles",-103F1,103,,,,1 tag
-data,15,1,pc,Generic,EW-GEN-MOT-1,Three-phase motor,-103M1,103,,,,1 tag
-data,16,1,pc,Generic,EW-GEN-DO-1,"PLC digital output card, 8 channels",-104A1-A2,104,,,,1 tag
-data,17,1,pc,Generic,EW-GEN-DI-1,"PLC digital input card, 8 channels",-104A1-A1,104,,,,1 tag
-data,18,1,pc,Generic,EW-GEN-LMP-3,"Signal lamp, green",-104E1,104,,,,1 tag
-data,19,1,pc,Generic,EW-GEN-POS-1,Position switch with one normally open contact,-104B1,104,,,,1 tag
-data,20,1,pc,Generic,EW-GEN-LMP-2,"Signal lamp, red",-104E2,104,,,,1 tag
-data,21,1,pc,Generic,EW-GEN-CPU-2,"PLC CPU with PROFINET and PROFIBUS DP interfaces, without on-board I/O",-104A1,104,,,,1 tag
-data,22,1,pc,Generic,EW-GEN-VTI-1,"Input module for a valve terminal, 8 inputs M8",-201K1-K1,105.1,,,,1 tag
-data,23,13.93,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue","-201K1, -201K1-Q1, -201K1-Q2, -201X1, -201X4, -201X5, -201X6, -201X7",201,,,,"11 tubes, lengths summed and 15 mm more at each end"
-data,24,1,pc,Example,EX-VTM-8,"Valve terminal with PROFIBUS DP bus node, 4 to 8 valve positions, 2 outputs each",-201K1,201,,,,1 tag
-data,25,1,pc,Generic,EW-GEN-AIR-1,Air supply: service unit G1/4 with shut-off valve and filter regulator,-201X1,201,,,,1 tag
-data,26,2,pc,Generic,EW-GEN-SIL-1,Silencer G1/8,"-201X2, -201X3",201,,,,2 tags
-data,27,4,pc,Generic,EW-GEN-CYS-1,"Cylinder sensor, magnetic, PNP, three-wire, normally open, M8 plug","-201B1, -201B2, -201B3, -201B4",201,,,,4 tags
-data,28,2,pc,Generic,EW-GEN-CYL-3,"Cylinder double-acting, magnetic piston, bore 32 mm, stroke 100 mm","-201M1, -201M2",201,,,,2 tags
-data,29,4,pc,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,"-201X4, -201X5, -201X6, -201X7",201,,,,4 tags
-data,30,4,pc,Generic,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",-201K1-Q1 … -201K1-Q4,201,,,,4 tags
-data,31,4,pc,Generic,EW-GEN-STP-2,Blanking plug for a 6 mm push-in port,"-201K1-Q3, -201K1-Q4",201,,,,2 tags
-data,32,1,pc,Generic,EW-GEN-ENC-1,Wall enclosure 600 × 800 × 250 mm,-UC1,902,,,,1 tag
-data,33,1,pc,Generic,EW-GEN-PLT-1,Mounting plate 520 × 720 mm,-UC1-U1,902,,,,1 tag
-data,34,0.94,m,Generic,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,-UC1,902,,,,"2 rails, lengths summed"
-data,35,0.47,m,Generic,EW-GEN-DUCT-1,Wiring duct 40 × 60 mm,-UC1,902,,,,"1 duct, its length"
-data,36,2,pc,Generic,EW-GEN-BRG-4,"Plug-in bridge, 4 poles, for 5.2 mm terminals",-X1021,102,,,,2 bridges of +CAB-X1021
+data,1,22,pc,Generic,EW-GEN-TRM-1,Feed-through terminal,"+CAB-X1011:L1 … L3, +CAB-X1021:1 … 8, +CAB-X1031:U … W, +CAB-X1041:1 … 8",101–104,,,,22 tags
+data,2,3,pc,Generic,EW-GEN-TRM-2,Protective earth terminal,"+CAB-X1011:PE, +CAB-X1031:PE, +CAB-X1031:SH","101, 103",,,,3 tags
+data,3,1,pc,Generic,EW-GEN-TRM-1-BU,"Feed-through terminal, blue",+CAB-X1011:N,101,,,,1 tag
+data,4,1,pc,Generic,EW-GEN-HDL-1,Door coupling handle for a main switch,+CAB-101Q1,101,,,,1 tag
+data,5,1,pc,Generic,EW-GEN-SW-3,"Main switch, 3 poles",+CAB-101Q1,101,,,,1 tag
+data,6,2,pc,Generic,EW-GEN-EST-6,"Earth stud M6 × 20 for a tapped hole M6, with nuts and washers","+CAB-101W2, +CAB-103W2","101, 103",,,,2 tags
+data,7,1,pc,Generic,EW-GEN-MCB-4,"Miniature circuit breaker, 2 poles",+CAB-101F1,101,,,,1 tag
+data,8,1,pc,Generic,EW-GEN-PSU-1,"Power supply unit, AC to DC",+CAB-101G1,101,,,,1 tag
+data,9,1,pc,Generic,EW-GEN-MCB-1,"Miniature circuit breaker, 1 pole",+CAB-102F1,102,,,,1 tag
+data,10,1,pc,Generic,EW-GEN-PB-2,Pushbutton with one normally closed contact,+CAB-102S2,102,,,,1 tag
+data,11,1,pc,Generic,EW-GEN-PB-1,Pushbutton with one normally open contact,+CAB-102S1,102,,,,1 tag
+data,12,1,pc,Generic,EW-GEN-CON-1,Contactor with three main contacts and one auxiliary normally open contact,+CAB-102Q1,102,,,,1 tag
+data,13,1,pc,Generic,EW-GEN-LMP-1,Pilot lamp,+CAB-102E1,102,,,,1 tag
+data,14,1,pc,Generic,EW-GEN-MCB-3,"Miniature circuit breaker, 3 poles",+CAB-103F1,103,,,,1 tag
+data,15,1,pc,Generic,EW-GEN-MOT-1,Three-phase motor,+FLD-103M1,103,,,,1 tag
+data,16,1,pc,Generic,EW-GEN-DO-1,"PLC digital output card, 8 channels",+CAB-104A1-A2,104,,,,1 tag
+data,17,1,pc,Generic,EW-GEN-DI-1,"PLC digital input card, 8 channels",+CAB-104A1-A1,104,,,,1 tag
+data,18,1,pc,Generic,EW-GEN-LMP-3,"Signal lamp, green",+CAB-104E1,104,,,,1 tag
+data,19,1,pc,Generic,EW-GEN-POS-1,Position switch with one normally open contact,+FLD-104B1,104,,,,1 tag
+data,20,1,pc,Generic,EW-GEN-LMP-2,"Signal lamp, red",+CAB-104E2,104,,,,1 tag
+data,21,1,pc,Generic,EW-GEN-CPU-2,"PLC CPU with PROFINET and PROFIBUS DP interfaces, without on-board I/O",+CAB-104A1,104,,,,1 tag
+data,22,1,pc,Generic,EW-GEN-VTI-1,"Input module for a valve terminal, 8 inputs M8",+CAB-201K1-K1,105.1,,,,1 tag
+data,23,13.93,m,Generic,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue","+CAB-201K1, +CAB-201K1-Q1, +CAB-201K1-Q2, +CAB-201X1, +CAB-201X4, +CAB-201X5, +CAB-201X6, +CAB-201X7",201,,,,"11 tubes, lengths summed and 15 mm more at each end"
+data,24,1,pc,Example,EX-VTM-8,"Valve terminal with PROFIBUS DP bus node, 4 to 8 valve positions, 2 outputs each",+CAB-201K1,201,,,,1 tag
+data,25,1,pc,Generic,EW-GEN-AIR-1,Air supply: service unit G1/4 with shut-off valve and filter regulator,+CAB-201X1,201,,,,1 tag
+data,26,2,pc,Generic,EW-GEN-SIL-1,Silencer G1/8,"+CAB-201X2, +CAB-201X3",201,,,,2 tags
+data,27,4,pc,Generic,EW-GEN-CYS-1,"Cylinder sensor, magnetic, PNP, three-wire, normally open, M8 plug","+FLD-201B1, +FLD-201B2, +FLD-201B3, +FLD-201B4",201,,,,4 tags
+data,28,2,pc,Generic,EW-GEN-CYL-3,"Cylinder double-acting, magnetic piston, bore 32 mm, stroke 100 mm","+FLD-201M1, +FLD-201M2",201,,,,2 tags
+data,29,4,pc,Generic,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,"+CAB-201X4, +CAB-201X5, +CAB-201X6, +CAB-201X7",201,,,,4 tags
+data,30,4,pc,Generic,EW-GEN-VLV-3,"Solenoid valve 5/2 for a valve terminal, spring return",+CAB-201K1-Q1 … +CAB-201K1-Q4,201,,,,4 tags
+data,31,4,pc,Generic,EW-GEN-STP-2,Blanking plug for a 6 mm push-in port,"+CAB-201K1-Q3, +CAB-201K1-Q4",201,,,,2 tags
+data,32,1,pc,Generic,EW-GEN-ENC-1,Wall enclosure 600 × 800 × 250 mm,+CAB-UC1,902,,,,1 tag
+data,33,1,pc,Generic,EW-GEN-PLT-1,Mounting plate 520 × 720 mm,+CAB-UC1-U1,902,,,,1 tag
+data,34,0.94,m,Generic,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,+CAB-UC1,902,,,,"2 rails, lengths summed"
+data,35,0.47,m,Generic,EW-GEN-DUCT-1,Wiring duct 40 × 60 mm,+CAB-UC1,902,,,,"1 duct, its length"
+data,36,2,pc,Generic,EW-GEN-BRG-4,"Plug-in bridge, 4 poles, for 5.2 mm terminals",+CAB-X1021,102,,,,2 bridges of +CAB-X1021
 data,37,0.8,m,Generic,EW-GEN-CBL-2,"PROFIBUS cable, 2 cores green and red, shielded",-105W1,105,,,,length of -105W1
 data,38,6,m,Generic,EW-GEN-CBL-6,"Cable 4G0.75 mm², cores brown, black, grey and green-yellow",-104W1,104,,,,length of -104W1
 data,39,10,m,Generic,EW-GEN-CBL-17,"Cable 5G2.5 mm², cores brown, black, grey, blue and green-yellow",-101W1,101,,,,length of -101W1
 data,40,5,m,Generic,EW-GEN-CBL-25,"Cable 4G2.5 mm², cores brown, black, grey and green-yellow, shielded",-103W1,103,,,,length of -103W1
-data,41,0.47,m,Generic,EW-GEN-COV-40,"Duct cover, 40 mm wide",-UC1,902,,,,"with EW-GEN-DUCT-1, per metre: 0.47 m"
-data,42,8,pc,Generic,EW-GEN-EB-1,End bracket for TS 35,"-X1011, -X1021, -X1031, -X1041",902,,,,"with EW-GEN-TRM-1, per rail group: 4 strips + 4 groups"
-data,43,4,pc,Generic,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals,"-X1011, -X1021, -X1031, -X1041",101–104,,,,"with EW-GEN-TRM-1 and EW-GEN-TRM-2, per strip: 4 strips"
-data,44,4,pc,Generic,EW-GEN-FIT-6,Push-in fitting G1/8 for tube 6 mm,"-201M1, -201M2",201,,,,2 tags
-data,45,4,pc,Generic,EW-GEN-FIT-G14-6,Push-in fitting G1/4 for tube 6 mm,"-201K1, -201X1",201,,,,2 tags
-data,46,2,pc,Generic,EW-GEN-FIT-I-G18-6,Push-in fitting internal G1/8 for tube 6 mm,"-201X2, -201X3",201,,,,2 tags
+data,41,0.47,m,Generic,EW-GEN-COV-40,"Duct cover, 40 mm wide",+CAB-UC1,902,,,,"with EW-GEN-DUCT-1, per metre: 0.47 m"
+data,42,8,pc,Generic,EW-GEN-EB-1,End bracket for TS 35,"+CAB-X1011, +CAB-X1021, +CAB-X1031, +CAB-X1041",902,,,,"with EW-GEN-TRM-1, per rail group: 4 strips + 4 groups"
+data,43,4,pc,Generic,EW-GEN-EP-1,End plate for 5.2 mm feed-through and PE terminals,"+CAB-X1011, +CAB-X1021, +CAB-X1031, +CAB-X1041",101–104,,,,"with EW-GEN-TRM-1 and EW-GEN-TRM-2, per strip: 4 strips"
+data,44,4,pc,Generic,EW-GEN-FIT-6,Push-in fitting G1/8 for tube 6 mm,"+FLD-201M1, +FLD-201M2",201,,,,2 tags
+data,45,4,pc,Generic,EW-GEN-FIT-G14-6,Push-in fitting G1/4 for tube 6 mm,"+CAB-201K1, +CAB-201X1",201,,,,2 tags
+data,46,2,pc,Generic,EW-GEN-FIT-I-G18-6,Push-in fitting internal G1/8 for tube 6 mm,"+CAB-201X2, +CAB-201X3",201,,,,2 tags
 data,47,1,pc,Generic,EW-GEN-GLD-M16,"Cable gland M16, polyamide",-104W1,905,,,,1 cable that leaves +CAB
 data,48,2,pc,Generic,EW-GEN-GLD-M20,"Cable gland M20, polyamide","-101W1, -103W1",905,,,,2 cables that leave +CAB
 data,49,1,pc,Generic,EW-GEN-LKN-M16,"Locknut M16, polyamide",-104W1,905,,,,"with EW-GEN-GLD-M16, per piece: 1"
 data,50,2,pc,Generic,EW-GEN-LKN-M20,"Locknut M20, polyamide","-101W1, -103W1",905,,,,"with EW-GEN-GLD-M20, per piece: 2"
-data,51,2,pc,Generic,EW-GEN-PLG-1,"PROFIBUS plug, switchable termination","-104A1, -201K1","104, 201",,,,2 ends of the bus cable -105W1
+data,51,2,pc,Generic,EW-GEN-PLG-1,"PROFIBUS plug, switchable termination","+CAB-104A1, +CAB-201K1","104, 201",,,,2 ends of the bus cable -105W1

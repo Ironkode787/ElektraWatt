@@ -390,13 +390,13 @@ impl Rule for StaleWay {
                         None => (
                             Target::new(Kind::Carrier, c),
                             "gone",
-                            ew_derive::text::stale_why(q, why).into(),
+                            ew_derive::text::stale_why(q, why, &ew_derive::short_names(q)).into(),
                         ),
                     },
                     StaleWhy::DuctGone(c) => (
                         Target::new(Kind::Carrier, c),
                         "gone",
-                        ew_derive::text::stale_why(q, why).into(),
+                        ew_derive::text::stale_why(q, why, &ew_derive::short_names(q)).into(),
                     ),
                     StaleWhy::EndChanged { from, to } => {
                         let (form, _, _) = end_changed_form(q, from, to);

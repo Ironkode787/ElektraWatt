@@ -547,8 +547,8 @@ fn export_wires_lists_the_wires_and_the_bridges() {
     assert!(data_rows(wires) > 0, "{want}");
     let bridges: Vec<&str> = bridges.lines().filter(|l| l.starts_with("data,")).collect();
     assert_eq!(bridges.len(), 2, "{want}");
-    assert!(bridges[0].starts_with("data,BR1,-X1021:1,,-X1021:4,"), "{want}");
-    assert!(bridges[1].starts_with("data,BR2,-X1021:5,,-X1021:8,"), "{want}");
+    assert!(bridges[0].starts_with("data,BR1,+CAB-X1021:1,,+CAB-X1021:4,"), "{want}");
+    assert!(bridges[1].starts_with("data,BR2,+CAB-X1021:5,,+CAB-X1021:8,"), "{want}");
     // By its folio, to a file.
     let out = t.0.join("wires.csv");
     let o = t.ew(&args([
@@ -696,7 +696,8 @@ fn export_package_writes_the_draft_and_refuses_a_release_with_an_error() {
 }
 
 /// Without `--strip` `ew export terminals` writes the sample's four strips -X1011, -X1021, -X1031 and -X1041 one after
-/// the other, each after a heading row, with the rows `--strip` writes for it: 5, 8, 5 and 2 terminals.
+/// the other, each after a heading row that names it with its location, with the rows `--strip` writes for it by that name or by
+/// its short tag: 5, 8, 5 and 2 terminals.
 #[test]
 fn export_terminals_writes_one_strip_or_every_strip() {
     let t = Tmp::new("ew-outputs");
@@ -705,7 +706,12 @@ fn export_terminals_writes_one_strip_or_every_strip() {
     assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
     let all = stdout(&o);
     let mut want = String::new();
-    for tag in ["-X1011", "-X1021", "-X1031", "-X1041"] {
+    for (tag, named) in [
+        ("-X1011", "+CAB-X1011"),
+        ("+CAB-X1021", "+CAB-X1021"),
+        ("-X1031", "+CAB-X1031"),
+        ("-X1041", "+CAB-X1041"),
+    ] {
         let o = t.ew(&args([&"export", &"terminals", &p, &"--strip", &tag]));
         assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
         let text = stdout(&o);
@@ -715,7 +721,7 @@ fn export_terminals_writes_one_strip_or_every_strip() {
             want.push('\n');
         }
         let columns = header.split(',').count();
-        want.push_str(&format!("heading,{tag}{}\n", ",".repeat(columns - 2)));
+        want.push_str(&format!("heading,{named}{}\n", ",".repeat(columns - 2)));
         want.push_str(body);
     }
     assert_eq!(all, want);

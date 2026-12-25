@@ -281,9 +281,9 @@ fn derived(set: RowSet, kind: &str) -> Result<RowSet, RowsError> {
 enum Body {
     /// A whole row set.
     Whole(RowSet),
-    /// One strip's rows (`--strip`) and its printed tag.
+    /// One strip's rows (`--strip`) and its tag as the file prints it.
     Strip(RowSet, String),
-    /// Every strip: the blocks' columns (no rows), and each strip's printed tag and rows, in output order.
+    /// Every strip: the blocks' columns (no rows), and each strip's tag as the file prints it and its rows, in output order.
     Strips(RowSet, Vec<(String, Vec<Row>)>),
 }
 
@@ -668,10 +668,19 @@ fn terminals(
             })
             .collect()
     };
+    // The strip as the file names it, which has no heading: with its location (doc 09 §3.6).
+    let named = |s| ew_derive::list_tag(q, s, None, &ew_derive::ResolvedStructure::default());
     if let Some(tag) = strip {
         let tags: Vec<(String, String)> = strips
             .iter()
-            .map(|(s, t, _, _)| (t.clone(), strip_full_tag(q, *s)))
+            .map(|(s, t, _, _)| {
+                let named = named(*s);
+                // As the file of every strip names it, else its short tag.
+                (
+                    if named == tag { named } else { t.clone() },
+                    strip_full_tag(q, *s),
+                )
+            })
             .collect();
         let Some(i) = pick_strip(tag, &tags)? else {
             return Err(RowsError::UnknownStrip(
@@ -679,15 +688,15 @@ fn terminals(
                 strips.into_iter().map(|(_, t, _, _)| t).collect(),
             ));
         };
-        let (id, name, _, rows) = strips[i].clone();
+        let (id, _, _, rows) = strips[i].clone();
         let notices = notices_of(Some(id));
-        return Ok((Body::Strip(with_rows(template, rows), name), notices));
+        return Ok((Body::Strip(with_rows(template, rows), named(id)), notices));
     }
     let notices = notices_of(None);
     let empty = with_rows(template, Vec::new());
     let strips = strips
         .into_iter()
-        .map(|(_, name, _, rows)| (name, rows))
+        .map(|(s, _, _, rows)| (named(s), rows))
         .collect();
     Ok((Body::Strips(empty, strips), notices))
 }

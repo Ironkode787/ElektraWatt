@@ -6,16 +6,15 @@
 //! labels ([`label_row_id`]), with that record as its source: a block's manual exclusion and opening a row's record read
 //! it.
 
-use ew_derive::{
-    LabelColumn, LabelRecord, LabelRows, LabelSet, LabelTarget, Q, WireRecordSet, cp_label, short_tag,
-};
+use ew_derive::{LabelColumn, LabelRecord, LabelRows, LabelSet, LabelTarget, Q, WireRecordSet};
 use std::collections::BTreeMap;
 
 use ew_ids::Id;
 use ew_schema::{AnyId, Connection, ExportProfile, Part, ReportBlock, ReportKind};
 
-use super::conn::{measured_cell, put, words_cell};
+use super::conn::{put, words_cell};
 use crate::kind::ReportKindDef;
+use crate::names::Names;
 use crate::render::{RenderOptions, render};
 use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowSet};
 
@@ -148,24 +147,26 @@ fn label_for(
                 return Cell::Empty;
             };
             // A core has no number: its cable and core name it, as the wire list's No. does.
-            let no = super::wire_list::wire_no(q, r).unwrap_or_default();
-            let at = cp_label(q, r.wire.ends[usize::from(*end)].cp);
-            words_cell(&text!("cell-label-for", no, at))
+            Names::words(q, |name| {
+                let no = super::wire_list::wire_no(q, r, name).unwrap_or_default();
+                let at = ew_derive::cp_label_with(q, r.wire.ends[usize::from(*end)].cp, name);
+                text!("cell-label-for", no, at)
+            })
         }
         LabelTarget::Device(d) if l.set == LabelSet::DeviceLabels => device_label_for(q, *d),
-        LabelTarget::Device(d) => Cell::Ident(short_tag(q, *d)),
+        LabelTarget::Device(d) => Cell::Tag(*d),
         // Each deck of a terminal of several carries its own marker: For names the deck.
-        LabelTarget::TerminalLevel(d, level) => words_cell(&text!(
-            "cell-label-for-level",
-            ew_derive::level_short_tag(q, *d, Some(*level)),
-            level.to_string()
-        )),
+        LabelTarget::TerminalLevel(d, level) => Names::words(q, |name| {
+            text!("cell-label-for-level", name(*d, Some(*level)), level.to_string())
+        }),
         LabelTarget::TubeEnd(tube, end) => {
             let Some(t) = tubes.get(tube) else {
                 return Cell::Empty;
             };
             let at = if *end == 0 { &t.from } else { &t.to };
-            words_cell(&text!("cell-label-for", t.name_arg(), at.arg()))
+            Names::words(q, |name| {
+                text!("cell-label-for", t.name_arg(q, name), at.arg(q, name))
+            })
         }
     }
 }
@@ -175,26 +176,22 @@ fn label_for(
 /// cabinet holds says that it is fitted elsewhere ("-103M1 · in +FLD, not fitted in the cabinet", "-203M1 · on the
 /// machine, …"); a device without a place, its tag.
 fn device_label_for(q: &Q, device: Id<ew_schema::Device>) -> Cell {
-    let tag = short_tag(q, device);
     if let Some(place) = ew_derive::layout::label_place(q, device) {
-        return measured_cell(
-            q,
-            &text!(
-                "cell-label-for-place",
-                tag,
-                ew_derive::text::device_place(q, &place)
-            ),
-        );
+        return Names::measured(q, |name| {
+            let at = ew_derive::text::device_place(q, &place, name);
+            text!("cell-label-for-place", name(device, None), at)
+        });
     }
     use ew_derive::layout::{Elsewhere, fitted_elsewhere};
     match fitted_elsewhere(q, device) {
-        Some(Elsewhere::In(location)) => words_cell(&text!(
-            "cell-label-for-elsewhere",
-            tag,
-            ew_derive::layout::location_text(q, location)
-        )),
-        Some(Elsewhere::OnMachine) => words_cell(&text!("cell-label-for-machine", tag)),
-        None => Cell::Ident(tag),
+        Some(Elsewhere::In(location)) => Names::words(q, |name| {
+            let location = ew_derive::layout::location_text(q, location);
+            text!("cell-label-for-elsewhere", name(device, None), location)
+        }),
+        Some(Elsewhere::OnMachine) => {
+            Names::words(q, |name| text!("cell-label-for-machine", name(device, None)))
+        }
+        None => Cell::Tag(device),
     }
 }
 

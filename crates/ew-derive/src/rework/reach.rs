@@ -152,7 +152,7 @@ pub(super) fn reach(cabinet: &Cabinet<'_>, run: &Run<'_>) -> Reach {
             continue;
         }
         to = to.or(Some(name));
-        let moved = ReworkReason::Moved(crate::short_tag(cabinet.now(), at));
+        let moved = ReworkReason::Moved(cabinet.tag(cabinet.now(), at));
         if !out.moved.contains(&moved) {
             out.moved.push(moved);
         }

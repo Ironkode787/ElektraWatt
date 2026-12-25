@@ -772,8 +772,8 @@ pub struct ActuatorRow {
     pub outputs: String,
     /// Its sensors in position order (retracted, intermediates, extended).
     pub sensors: Vec<SensorCell>,
-    /// The tubes at its ports with their size ("A 201.3 6×4"), joined by ", ".
-    pub tubes: String,
+    /// The tubes at its ports, each with the port ([`ActuatorRow::tube_words`]).
+    pub tubes: Vec<(String, crate::TubeRow)>,
     /// The page of its main representation.
     pub page: Option<Id<Page>>,
     /// Where it is drawn ("201-C4"); empty when it is drawn nowhere.
@@ -781,6 +781,28 @@ pub struct ActuatorRow {
 }
 
 impl ActuatorRow {
+    /// The tubes at its ports with their size ("A 201.3 6×4"), joined by ", "; the devices at the ends of a tube without
+    /// a number are written by `name`.
+    pub fn tube_words(&self, q: &Q, name: &crate::Naming) -> ew_l10n::Text {
+        use ew_l10n::{List, Text, TextArg};
+        let joined = |items: Vec<TextArg>, between: &str| {
+            let between = || Text::bare(between.to_owned());
+            Text::bare(List::new(items, between(), between()))
+        };
+        let tubes = self.tubes.iter().map(|(port, t)| {
+            let size = match (&t.props.od, &t.props.id) {
+                (Some(od), Some(id)) => {
+                    let size = format!("{}×{}", crate::mm_micro(od.value), crate::mm_micro(id.value));
+                    Some(TextArg::Plain(size))
+                }
+                _ => None,
+            };
+            let words = [TextArg::Plain(port.clone()), t.name_arg(q, name)];
+            joined(words.into_iter().chain(size).collect(), " ").into()
+        });
+        joined(tubes.collect(), ", ")
+    }
+
     /// The sensor at `at`.
     pub fn at(&self, at: &SensorPosition) -> Option<&SensorCell> {
         self.sensors.iter().find(|s| s.at.as_ref() == Some(at))
@@ -1092,26 +1114,11 @@ impl Query for ActuatorRows {
                     |b: &&(String, Id<Device>, crate::CpRef)| end.device == Some(b.1) && end.at != b.2.key();
                 behind.iter().find(far).map(|b| b.0.clone())
             };
-            let tube_text = tubes
+            let at_ports = tubes
                 .iter()
                 .flat_map(|t| [(&t.from, t), (&t.to, t)])
-                .filter_map(|(end, t)| Some((port_of(end)?, t)))
-                .map(|(port, t)| {
-                    let size = match (&t.props.od, &t.props.id) {
-                        (Some(od), Some(id)) => {
-                            format!(" {}×{}", crate::mm_micro(od.value), crate::mm_micro(id.value))
-                        }
-                        _ => String::new(),
-                    };
-                    let name = if t.tag.is_empty() {
-                        t.from.text.clone() + " → " + &t.to.text
-                    } else {
-                        t.tag.clone()
-                    };
-                    format!("{port} {name}{size}")
-                })
-                .collect::<Vec<_>>()
-                .join(", ");
+                .filter_map(|(end, t)| Some((port_of(end)?, t.clone())))
+                .collect();
             rows.push((
                 pos,
                 ActuatorRow {
@@ -1121,7 +1128,7 @@ impl Query for ActuatorRows {
                     valves,
                     outputs,
                     sensors,
-                    tubes: tube_text,
+                    tubes: at_ports,
                     page,
                     place: rep.and_then(|r| rep_place_text(q, r)).unwrap_or_default(),
                 },

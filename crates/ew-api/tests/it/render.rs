@@ -33,13 +33,13 @@ fn tag_ranges_compress_runs_and_list_the_rest() {
     let s = common::sample();
     let q = s.query();
     for (part_number, want) in [
-        ("EW-GEN-VLV-3", "-201K1-Q1 … -201K1-Q4"),
+        ("EW-GEN-VLV-3", "+CAB-201K1-Q1 … +CAB-201K1-Q4"),
         (
             "EW-GEN-TRM-1",
-            "-X1011:L1 … L3, -X1021:1 … 8, -X1031:U … W, -X1041:1 … 8",
+            "+CAB-X1011:L1 … L3, +CAB-X1021:1 … 8, +CAB-X1031:U … W, +CAB-X1041:1 … 8",
         ),
-        ("EW-GEN-TRM-2", "-X1011:PE, -X1031:PE, -X1031:SH"),
-        ("EW-GEN-CYL-3", "-201M1, -201M2"),
+        ("EW-GEN-TRM-2", "+CAB-X1011:PE, +CAB-X1031:PE, +CAB-X1031:SH"),
+        ("EW-GEN-CYL-3", "+FLD-201M1, +FLD-201M2"),
     ] {
         let row = bom_row(&q, part_number);
         assert_eq!(
@@ -203,15 +203,14 @@ fn values_render_by_kind_language_and_form() {
     for (name, got, want) in &cases {
         assert_eq!(got, want, "case {name}");
     }
-    // The tag forms: the displayed tag, and the full tag that ends with it.
+    // The tag forms: the displayed tag, with the location that no heading prints, and the full tag.
     let dev = bom_row(&q, "EW-GEN-VLV-3").devices[0];
     let full = RenderOptions {
         tag_form: TagForm::Full,
         ..RenderOptions::default()
     };
-    let short_text = render(&q, &Cell::Tag(dev), &d);
+    let displayed = render(&q, &Cell::Tag(dev), &d);
     let full_text = render(&q, &Cell::Tag(dev), &full);
-    assert_eq!(short_text, "-201K1-Q1", "case tag displayed");
-    // The full tag adds the location the valve stands in.
+    assert_eq!(displayed, "+CAB-201K1-Q1", "case tag displayed");
     assert_eq!(full_text, "+CAB-201K1-Q1", "case tag full");
 }

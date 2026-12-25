@@ -118,9 +118,9 @@ pub enum CutFor {
     Cable(Id<Device>),
     /// A wire, by its number; empty for a wire without one.
     Wire(String),
-    /// A tube, by its name ([`crate::TubeRow::name_arg`]: the line tag, else the two ends, as the tube markers name the
-    /// tube).
-    Tube(ew_l10n::TextArg),
+    /// A tube, which the list names as the tube markers do ([`crate::TubeRow::name_arg`]: the line tag, else the two
+    /// ends).
+    Tube(Box<crate::TubeRow>),
     /// The order row after the pieces of a tube part (else of a material, size and colour; doc 11 §8.2): the pieces
     /// with a length, those cut on site with them, their total and the order length, and the pieces without a length,
     /// which it does not count.
@@ -492,7 +492,7 @@ fn tube_pieces(q: &Q) -> Vec<(bool, CutRow)> {
                 t.site,
                 CutRow {
                     what,
-                    what_for: CutFor::Tube(t.name_arg()),
+                    what_for: CutFor::Tube(Box::new(t.clone())),
                     length,
                     pieces: 1,
                     nth: 0,

@@ -269,7 +269,7 @@ fn the_actuator_table_offers_its_sensors_and_delete_takes_the_marks() {
     let node = s
         .nav(NavKind::Actuators)
         .and_then(|n| n.table())
-        .and_then(|t| t.nodes.iter().find(|n| n.label == "-201M1").cloned())
+        .and_then(|t| t.nodes.iter().find(|n| n.label == "+FLD-201M1").cloned())
         .expect("the row of -201M1");
     let menu = navigator_row_menu(&s, NavKind::Actuators, &node);
     let ids_of: Vec<&str> = menu.iter().map(|i| i.id).collect();

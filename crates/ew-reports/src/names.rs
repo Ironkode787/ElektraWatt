@@ -9,12 +9,14 @@
 
 use std::cell::RefCell;
 
-use ew_derive::{CpRef, Q, ResolvedStructure};
+use ew_derive::{CpRef, Naming, Q, ResolvedStructure};
 use ew_ids::Id;
+use ew_l10n::Text;
 use ew_mltext::{LangTag, MlText};
 use ew_schema::Device;
 
 use crate::rowset::Cell;
+use crate::words::{in_languages, in_languages_measured};
 
 /// The place of a text's first device; the next ones follow it. A private-use character, which no text of a project
 /// has a meaning for.
@@ -30,15 +32,14 @@ pub struct Named {
 
 impl Named {
     /// The text in `lang` with each device as a list names it under `heading` ([`ew_derive::list_tag`]).
-    pub(crate) fn print(&self, q: &Q, lang: Option<&LangTag>, heading: Option<&ResolvedStructure>) -> String {
+    pub(crate) fn print(&self, q: &Q, lang: Option<&LangTag>, heading: &ResolvedStructure) -> String {
         self.filled(q, ew_derive::text_in(&self.text, lang), heading)
     }
 
-    /// The text with its devices as they are named in the project `q`, for a list that holds rows of another state of
-    /// the project, which would not know them (the rework list's rows of the release).
-    pub(crate) fn closed(&self, q: &Q) -> Cell {
-        let heading = crate::render::project_structure(q);
-        let filled = |text: &str| self.filled(q, text, Some(&heading));
+    /// The text with the devices of the project `q` named under `heading`, for a list that holds rows of two states of
+    /// the project under one heading (the rework list), of which the other would not know them.
+    pub(crate) fn closed(&self, q: &Q, heading: &ResolvedStructure) -> Cell {
+        let filled = |text: &str| self.filled(q, text, heading);
         Cell::Text(match self.text.as_neutral() {
             Some(text) => MlText::neutral(&filled(text)),
             None => MlText::from_langs(
@@ -47,7 +48,7 @@ impl Named {
         })
     }
 
-    fn filled(&self, q: &Q, text: &str, heading: Option<&ResolvedStructure>) -> String {
+    fn filled(&self, q: &Q, text: &str, heading: &ResolvedStructure) -> String {
         let mut out = String::new();
         for c in text.chars() {
             let place = u32::from(c)
@@ -69,6 +70,20 @@ pub(crate) struct Names<'q> {
 }
 
 impl<'q> Names<'q> {
+    /// The cell of the program's words that `text` makes with the names it is given.
+    pub(crate) fn words(q: &'q Q, text: impl FnOnce(&Naming) -> Text) -> Cell {
+        let names = Names::new(q);
+        let text = in_languages(&text(&|device, level| names.name(device, level)));
+        names.cell(text)
+    }
+
+    /// [`Names::words`] that hold measured values too ([`in_languages_measured`]).
+    pub(crate) fn measured(q: &'q Q, text: impl FnOnce(&Naming) -> Text) -> Cell {
+        let names = Names::new(q);
+        let text = in_languages_measured(q, &text(&|device, level| names.name(device, level)));
+        names.cell(text)
+    }
+
     pub(crate) fn new(q: &'q Q) -> Names<'q> {
         Names {
             q,

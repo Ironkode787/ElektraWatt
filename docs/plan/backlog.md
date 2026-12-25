@@ -214,6 +214,7 @@ mend.
 - FT-2799 `ew-commands` (review of the QElectroTech import): A relay's part replaced by one with fewer contacts goes by place: two NO and two NC replaced by two NO prints 33 and 34 on a contact and keeps the old part's other contacts, which EW-CORE-045 names; with wires on them the part is refused. Wanted: the contacts of the same kind first, and the ones left over named before the choice.
 - FT-2800 `ew-viewmodel` (review of the QElectroTech import): Change symbol shows a symbol by its key in the tool bar (`ew.iec.heater@qet10`), and one that only the project holds by its bare ID. Wanted: its name, as the picker shows it. The same in 0.4.5.
 - FT-2801 `crates/*/texts/nl-NL` (review of the QElectroTech import): Dutch calls a connection's pin both "pen, pennen" and "pin, pinnen", now and then in one dialog. One word in every text.
+- FT-2870 `ew-derive, ew-checks` (rule for names in lists): On a list page and in the rework list, a device without a location reads like one in the heading's location with the same typed tag (both `-102F1`); the list's CSV and Excel file tell them apart. A row because only a location for the first one helps, and no check asks for it: a rule could, as EW-RDS-004 does for one full designation.
 
 ## M6
 

@@ -11,7 +11,6 @@ use ew_schema::{AccessoryKind, Carrier, CarrierRef, Corner, Device, MountingSurf
 use ew_units::{Dec3, Nm, Pt2};
 
 use super::LeftOut;
-use crate::Q;
 use crate::layout::{
     CarrierLabel, CarrierLabelKind, DevicePlace, Feature, GroupAccessories, Made, Mounted, StripItemKind,
     StripLayout, duct_assembly, face_of, from_datum, rail_assembly, strip_terminals, surface_datum,
@@ -19,6 +18,7 @@ use crate::layout::{
 use crate::text::{
     carrier_label, corner_in_sentence, made, mm, mm_tenth_short, rail_start, surface_folio, surface_on_page,
 };
+use crate::{Naming, Q};
 
 /// The holes of one thing in one face that are made alike.
 pub(super) struct HoleGroup {
@@ -60,7 +60,7 @@ fn measured(q: &Q, surface: Id<MountingSurface>, at: (i128, i128)) -> (i128, i12
 
 /// A device that passed a neighbour on its rail: the rail once, from where to where, `was` from the end the rail is
 /// measured from now.
-pub(super) fn along_rail(now: &Q, to: &DevicePlace, was: (i128, i128)) -> Text {
+pub(super) fn along_rail(now: &Q, to: &DevicePlace, was: (i128, i128), name: &Naming) -> Text {
     let DevicePlace::Rail {
         surface,
         number,
@@ -69,7 +69,7 @@ pub(super) fn along_rail(now: &Q, to: &DevicePlace, was: (i128, i128)) -> Text {
         to: end,
     } = to
     else {
-        return crate::text::device_place(now, to);
+        return crate::text::device_place(now, to, name);
     };
     let rail = carrier_label(CarrierLabel {
         kind: CarrierLabelKind::Rail,
@@ -88,9 +88,9 @@ pub(super) fn along_rail(now: &Q, to: &DevicePlace, was: (i128, i128)) -> Text {
 }
 
 /// A device that went across its face: the face once, from where to where, `was` its centre in the face's frame.
-pub(super) fn across_face(now: &Q, to: &DevicePlace, was: (i128, i128)) -> Text {
+pub(super) fn across_face(now: &Q, to: &DevicePlace, was: (i128, i128), name: &Naming) -> Text {
     let DevicePlace::Surface { surface, at, holes } = to else {
-        return crate::text::device_place(now, to);
+        return crate::text::device_place(now, to, name);
     };
     let was = measured(now, *surface, was);
     text!(
@@ -117,15 +117,16 @@ pub(super) fn turn(quarters: u8, alone: bool) -> Text {
     }
 }
 
-/// A run of neighbours of the rail `rail` that slid by `by` from its start; `None` without the rail.
-pub(super) fn slide(now: &Q, rail: Id<Carrier>, by: i128, items: &[Mounted]) -> Option<Text> {
+/// A run of neighbours of the rail `rail` that slid by `by` from its start, each written by `name`; `None` without the
+/// rail.
+pub(super) fn slide(now: &Q, rail: Id<Carrier>, by: i128, items: &[Mounted], name: &Naming) -> Option<Text> {
     let assembly = rail_assembly(now, rail)?;
     let face = surface_on_page(now, assembly.surface);
     let end = rail_start(assembly.start);
     let items = joined(
         items
             .iter()
-            .map(|i| text!("rework-slide-item", crate::short_tag(now, i.device), mm(i.from))),
+            .map(|i| text!("rework-slide-item", name(i.device, None), mm(i.from))),
         ", ",
     );
     Some(if by > 0 {

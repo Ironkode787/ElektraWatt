@@ -1488,11 +1488,14 @@ impl Session {
             .iter()
             .map(|w| {
                 if let Some(r) = set.iter().find(|r| r.wire.id.as_uuid() == *w) {
-                    return Some([0, 1].map(|i| ew_derive::end_label(&q, r, r.wire.ends[i].cp)));
+                    return Some([0, 1].map(|i| {
+                        ew_derive::end_label(&q, r, r.wire.ends[i].cp, &ew_derive::short_names(&q))
+                    }));
                 }
                 let tubes = q.get::<ew_derive::TubeRows>(());
                 let t = tubes.iter().find(|t| t.id.as_uuid() == *w)?;
-                Some([&t.from, &t.to].map(|e| ew_derive::text_in(&e.words(), None).to_owned()))
+                let short = ew_derive::short_names(&q);
+                Some([&t.from, &t.to].map(|e| ew_l10n::Text::bare(e.arg(&q, &short)).english()))
             })
             .collect()
     }

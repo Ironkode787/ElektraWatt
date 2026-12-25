@@ -13,7 +13,6 @@ use ew_derive::{
 use ew_ids::Id;
 use ew_l10n::{List, Text, TextArg};
 use ew_mltext::{LangTag, MlText};
-use ew_model::EndpointKey;
 use ew_schema::{DeviceState, LibCopy, Medium, Part, ReportBlock, ReportKind, SensorPosition, Unit};
 
 use super::conn::{ml_cell, put, words_cell};
@@ -23,24 +22,16 @@ use crate::rowset::{Cell, CellType, ColumnDef, QtyUnit, Row, RowId, RowKey, RowK
 use crate::words::in_languages;
 
 /// A tube end: its `DT:port`, or "tee" in the reader's language for a junction.
-pub(super) fn end_cell(end: &TubeEnd) -> Cell {
-    if matches!(end.at, EndpointKey::Junction(_)) {
-        ml_cell(end.words())
-    } else {
-        Cell::ident(&end.text)
-    }
+pub(super) fn end_cell(q: &Q, end: &TubeEnd) -> Cell {
+    Names::words(q, |name| Text::bare(end.arg(q, name)))
 }
 
-/// [`end_cell`] in a list without a Location change column, which names the end's device by the page.
-pub(super) fn named_end_cell(q: &Q, end: &TubeEnd) -> Cell {
-    match ew_derive::CpRef::of(end.at) {
-        Some(cp) => {
-            let names = Names::new(q);
-            let text = names.cp(cp);
-            names.neutral(&text)
-        }
-        None => end_cell(end),
-    }
+/// The points a medium is defined at (`MediumRow::sources`), written by `name`.
+pub(super) fn sources_text(q: &Q, sources: &[ew_derive::CpRef], name: &ew_derive::Naming) -> String {
+    (sources.iter())
+        .map(|cp| ew_derive::cp_label_with(q, *cp, name))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// The part number of a part copy; empty when the copy is absent.
@@ -203,8 +194,8 @@ pub fn tube_notes(q: &Q) -> Vec<Cell> {
 fn tube_row(q: &Q, columns: &[ColumnDef], r: &TubeRow) -> Row {
     let mut cells = vec![Cell::Empty; columns.len()];
     put(columns, &mut cells, "tag", Cell::ident(&r.tag));
-    put(columns, &mut cells, "from", end_cell(&r.from));
-    put(columns, &mut cells, "to", end_cell(&r.to));
+    put(columns, &mut cells, "from", end_cell(q, &r.from));
+    put(columns, &mut cells, "to", end_cell(q, &r.to));
     if let Some(role) = &r.from.role {
         put(columns, &mut cells, "from_role", ml_cell(port_role_text(role)));
     }
@@ -467,7 +458,8 @@ impl ReportKindDef for MediumOverview {
             let c = &set.columns;
             let mut cells = vec![Cell::Empty; c.len()];
             put(c, &mut cells, "medium", ml_cell(m.name.clone()));
-            put(c, &mut cells, "sources", Cell::ident(&r.sources.join(", ")));
+            let sources = Names::words(q, |name| Text::bare(sources_text(q, &r.sources, name)));
+            put(c, &mut cells, "sources", sources);
             put(
                 c,
                 &mut cells,
@@ -667,7 +659,12 @@ impl ReportKindDef for ActuatorList {
                 }
             }
             put(c, &mut cells, "intermediate", intermediates(q, r));
-            put(c, &mut cells, "tubes", Cell::ident(&r.tubes));
+            put(
+                c,
+                &mut cells,
+                "tubes",
+                Names::words(q, |name| r.tube_words(q, name)),
+            );
             if let Some(a) = air.actuators.get(&r.device) {
                 super::air::actuator_cells(q, c, &mut cells, a);
             }

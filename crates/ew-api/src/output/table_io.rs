@@ -828,20 +828,32 @@ impl Merge<'_> {
         let point_of = |cells: &dyn Fn(&str) -> Option<String>| -> Option<(String, String, String)> {
             Some((cells("station")?, cells("slot")?, cells("channel")?))
         };
-        let by_point: BTreeMap<(String, String, String), usize> = if io_list {
-            let col = |k: &str| table.columns.iter().position(|c| c.key == k);
-            table
-                .rows
-                .iter()
-                .enumerate()
-                .filter_map(|(i, r)| {
-                    let get = |k: &str| -> Option<String> { Some(r.cells.get(col(k)?)?.text().to_owned()) };
-                    Some((point_of(&get)?, i))
+        // The station by its name in the list and by its short tag, which a file of a person's own may hold.
+        let mut by_point: BTreeMap<(String, String, String), Vec<usize>> = BTreeMap::new();
+        if io_list {
+            let q = self.session.query();
+            let none = ew_derive::ResolvedStructure::default();
+            let short: BTreeMap<String, String> = (q.devices().ids())
+                .map(|d| {
+                    (
+                        ew_derive::list_tag(&q, d, None, &none),
+                        ew_derive::short_tag(&q, d),
+                    )
                 })
-                .collect()
-        } else {
-            BTreeMap::new()
-        };
+                .collect();
+            let col = |k: &str| table.columns.iter().position(|c| c.key == k);
+            for (i, r) in table.rows.iter().enumerate() {
+                let get = |k: &str| -> Option<String> { Some(r.cells.get(col(k)?)?.text().to_owned()) };
+                let Some((station, slot, channel)) = point_of(&get) else {
+                    continue;
+                };
+                let tag = short.get(&station).filter(|t| **t != station).cloned();
+                for station in tag.into_iter().chain([station]) {
+                    let point = (station, slot.clone(), channel.clone());
+                    by_point.entry(point).or_default().push(i);
+                }
+            }
+        }
         let mut import = TableImport {
             table: self.key.to_owned(),
             rev: self.session.world().rev.0,
@@ -863,8 +875,8 @@ impl Merge<'_> {
                     let f = columns.iter().position(|x| *x == Some(c))?;
                     Some(self.text(file_row.get(f).map_or("", String::as_str), &table.columns[c]))
                 };
-                match point_of(&get).and_then(|p| by_point.get(&p).copied()) {
-                    Some(r) if io_list => r,
+                match point_of(&get).and_then(|p| by_point.get(&p)).map(Vec::as_slice) {
+                    Some([r]) => *r,
                     _ => continue,
                 }
             } else {

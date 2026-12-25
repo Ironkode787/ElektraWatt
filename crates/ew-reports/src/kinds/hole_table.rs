@@ -9,6 +9,7 @@ use ew_l10n::{List, Text, TextArg};
 use ew_schema::{Carrier, MountingSurface, Placement, ReportBlock, ReportKind, SurfaceFeature};
 
 use crate::kind::ReportKindDef;
+use crate::names::Names;
 use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowKind, RowSet};
 
 /// The hole table: for each surface a layout page shows, in the order of its first such page, a heading row that says
@@ -125,12 +126,13 @@ fn surface_rows(
     let labels: std::collections::BTreeMap<_, _> = carrier_labels(q, s.id).into_iter().collect();
     for f in features.iter() {
         let (x, y) = from_datum(q, s, (i128::from(f.at.x.0), i128::from(f.at.y.0)));
-        let owners: Vec<TextArg> = f
-            .owners
-            .iter()
-            .filter_map(|o| owner_words(q, o, &labels, &f.hole))
-            .collect();
-        let between = || Text::bare(TextArg::Plain(", ".to_owned()));
+        let owners = Names::words(q, |name| {
+            let owners = (f.owners.iter())
+                .filter_map(|o| owner_words(q, o, &labels, &f.hole, name))
+                .collect();
+            let between = || Text::bare(TextArg::Plain(", ".to_owned()));
+            Text::bare(List::new(owners, between(), between()))
+        });
         let mut r = Row::data(
             RowId::entity(surface).with(RowKey::Name(format!("H{}", f.no))),
             vec![
@@ -143,7 +145,7 @@ fn surface_rows(
                     &ew_derive::text::made(&f.made),
                 )),
                 words(&ew_derive::text::hole_what(&f.hole)),
-                words(&Text::bare(List::new(owners, between(), between()))),
+                owners,
             ],
         );
         r.sources = std::iter::once(surface.cast())
@@ -168,23 +170,24 @@ fn tenth(nm: i128) -> Cell {
 }
 
 /// An owner of a hole in words (doc 12 §10.4): a device by its tag, a rail or a duct by its label, a hole by hand
-/// by its purpose, a gland by its cable, else by its kind ("Gland M20").
+/// by its purpose, a gland by its cable, else by its kind ("Gland M20"); a device is written by `name`.
 pub fn owner_words(
     q: &Q,
     owner: &Owner,
     labels: &std::collections::BTreeMap<ew_ids::Id<Carrier>, ew_derive::layout::CarrierLabel>,
     hole: &ew_schema::Hole,
+    name: &ew_derive::Naming,
 ) -> Option<TextArg> {
     Some(match owner {
         Owner::Placement { p, .. } => {
             let device = q.table::<Placement>().get(*p)?.device;
-            TextArg::Plain(ew_derive::short_tag(q, device))
+            TextArg::Plain(name(device, None))
         }
         Owner::Carrier { c, .. } => TextArg::Text(ew_derive::text::carrier_label(*labels.get(c)?)),
         Owner::ByHand { feature } => {
             let f = q.table::<SurfaceFeature>().get(*feature)?;
             match (f.cable, f.purpose.is_empty()) {
-                (Some(cable), _) => TextArg::Plain(ew_derive::short_tag(q, cable)),
+                (Some(cable), _) => TextArg::Plain(name(cable, None)),
                 (None, false) => TextArg::Ml(f.purpose.clone()),
                 (None, true) => TextArg::Text(ew_derive::text::hole_what(hole)),
             }

@@ -99,6 +99,8 @@ pub(super) struct Cabinet<'a> {
     kept: BTreeSet<Id<Device>>,
     /// Those that went to another location, seat or strip.
     elsewhere: BTreeSet<Id<Device>>,
+    /// The heading the list names its devices against, in both states ([`crate::project_heading`] of now).
+    heading: crate::ResolvedStructure,
 }
 
 /// A placement of a kept device that is gone, new or stands elsewhere: what the fitter does with it.
@@ -384,6 +386,7 @@ impl<'a> Cabinet<'a> {
             slides: Vec::new(),
             kept: BTreeSet::new(),
             elsewhere: BTreeSet::new(),
+            heading: crate::project_heading(now),
         };
         // A strip that holds its first terminals, or none any more, goes in or comes out.
         let (stood, stand) = (super::strips(base), super::strips(now));
@@ -395,9 +398,19 @@ impl<'a> Cabinet<'a> {
         }
         out.pair_rails();
         out.pair_strips();
-        let went = |d: &Id<Device>| moved::moves(base, now, *d).next().is_some();
+        let went = |d: &Id<Device>| moved::moves(&out, base, now, *d).next().is_some();
         out.elsewhere = out.kept.iter().copied().filter(went).collect();
         out
+    }
+
+    /// How the list names the devices of the state `q`, the release or now: against the one heading of both.
+    pub(super) fn names<'q>(&'q self, q: &'q Q) -> impl Fn(Id<Device>, Option<u8>) -> String + 'q {
+        crate::list_names(q, &self.heading)
+    }
+
+    /// The device `d` of the state `q` as the list names it ([`Cabinet::names`]).
+    pub(super) fn tag(&self, q: &Q, d: Id<Device>) -> String {
+        self.names(q)(d, None)
     }
 
     /// The project as it is now.
@@ -523,7 +536,7 @@ impl<'a> Cabinet<'a> {
     /// main switch and its door handle), each then named by its part. A part beside the device's own that comes or goes
     /// says where it stands as a change of its parts.
     pub(super) fn moves(&self, d: Id<Device>) -> Vec<ReworkChange> {
-        let mut out: Vec<ReworkChange> = moved::moves(self.base, self.now, d).collect();
+        let mut out: Vec<ReworkChange> = moved::moves(self, self.base, self.now, d).collect();
         let device = self.now.devices().get(d);
         if let Some(t) = device.and_then(|x| x.aspects.terminal.clone()) {
             let strip = self
@@ -557,7 +570,7 @@ impl<'a> Cabinet<'a> {
             .any(|q| q.idx().placements_of_device(d).count() > 1);
         let mut out = Vec::new();
         for (b, a) in pairs {
-            let place = |q: &Q, p| place_of(q, p).map(|p| crate::text::device_place(q, &p));
+            let place = |q: &Q, p| place_of(q, p).map(|p| self.place_words(q, &p));
             let missing = || text!("rework-place-missing");
             let (action, words) = match (b, a) {
                 (Some(b), Some(a)) => (ReworkAction::MoveDevice, self.went(b, a)),
@@ -638,7 +651,12 @@ impl<'a> Cabinet<'a> {
                 && let Some(x) = (rail_b.map(|c| mounted_from(self.base, c, assembly.start)))
                     .and_then(|items| items.into_iter().find(|i| i.placement == b))
             {
-                out.push(words::along_rail(self.now, &to, (x.from, x.to)));
+                out.push(words::along_rail(
+                    self.now,
+                    &to,
+                    (x.from, x.to),
+                    &self.names(self.now),
+                ));
             }
         } else if rail_b.is_none() && rail_a.is_none() && was.surface == is.surface {
             // A part of another size on the same place is not moved: its placement says so.
@@ -650,18 +668,23 @@ impl<'a> Cabinet<'a> {
             let same_pose = matches!((at(self.base, b), at(self.now, a)), (Some(x), Some(y)) if meet(x, y));
             let (cb, ca) = (centre(was.footprint), centre(is.footprint));
             if !meets(cb, ca) && !(same_pose && was.part != is.part && was.turn == is.turn) {
-                out.push(words::across_face(self.now, &to, cb));
+                out.push(words::across_face(self.now, &to, cb, &self.names(self.now)));
             }
         } else {
             out.push(words::from_to(
-                crate::text::device_place(self.base, &from),
-                crate::text::device_place(self.now, &to),
+                self.place_words(self.base, &from),
+                self.place_words(self.now, &to),
             ));
         }
         if was.turn != is.turn && (one_rail || was.surface == is.surface) {
             out.push(words::turn((is.turn + 4 - was.turn) % 4, out.is_empty()));
         }
         (!out.is_empty()).then_some(out)
+    }
+
+    /// A place of a device of the state `q` in words.
+    fn place_words(&self, q: &Q, place: &DevicePlace) -> Text {
+        crate::text::device_place(q, place, &self.names(q))
     }
 
     /// What a thing on a face says whose part gives no holes; `None` for one on a rail, or whose part gives them.
@@ -687,8 +710,8 @@ impl<'a> Cabinet<'a> {
             .position(|x| x.id == t)
             .and_then(|i| terminals.get(i.checked_sub(1)?));
         match before {
-            Some(x) => text!("rework-after", crate::short_tag(self.now, x.id)),
-            None => text!("rework-first-on", crate::short_tag(self.now, strip)),
+            Some(x) => text!("rework-after", self.tag(self.now, x.id)),
+            None => text!("rework-first-on", self.tag(self.now, strip)),
         }
     }
 
@@ -715,9 +738,9 @@ impl<'a> Cabinet<'a> {
         };
         let places = device_places(q, d);
         if places.is_empty() {
-            if let Some(seat) = moved::seat_words(q, d) {
+            if let Some(seat) = moved::seat_words(self, q, d) {
                 item.changes.push(ReworkChange::Seat(None, Some(seat)));
-            } else if let Some(t) = stands_in(q, d) {
+            } else if let Some(t) = stands_in(q, d, &self.names(q)) {
                 say(t);
             } else if q.get::<crate::layout::Mountable>(d).is_mountable() {
                 say(text!("rework-place-missing"));
@@ -951,7 +974,7 @@ impl<'a> Cabinet<'a> {
             .into_iter()
             .find(|s| metal(self.base, self.now, *s) == Metal::New);
         Some(match new.and_then(|s| bearer(self.now, s)) {
-            Some(d) => (Text::bare(crate::short_tag(self.now, d)), CarrierFate::Replaced),
+            Some(d) => (Text::bare(self.tag(self.now, d)), CarrierFate::Replaced),
             None => {
                 let hinge = text!("rework-reason-hinge", crate::text::surface_words(self.now, door));
                 (hinge, CarrierFate::Moved)
@@ -1047,7 +1070,7 @@ impl<'a> Cabinet<'a> {
         }
         for s in &self.slides {
             let subject = ReworkSubject::Carrier(s.rail);
-            let t = words::slide(self.now, s.rail, s.by, &s.items);
+            let t = words::slide(self.now, s.rail, s.by, &s.items, &self.names(self.now));
             out.extend(t.map(|t| row(ReworkAction::Slide, subject, vec![t])));
         }
         for surface in faces(self.base) {
@@ -1454,10 +1477,7 @@ impl Going {
         let (Some(spot), Some(row)) = (spot(base, cabinet.now, p), base.table::<Placement>().get(p)) else {
             return;
         };
-        let name = now.map_or_else(
-            || crate::short_tag(base, row.device),
-            |d| crate::short_tag(cabinet.now, d),
-        );
+        let name = now.map_or_else(|| cabinet.tag(base, row.device), |d| cabinet.tag(cabinet.now, d));
         self.leaves.push(Leaves {
             name: Text::bare(name),
             at: vec![(spot.surface, spot.footprint)],
@@ -1602,14 +1622,14 @@ fn step(b: Rect, a: Rect) -> i128 {
 
 /// Where a device stands that the layout does not place: a plate in its enclosure, an enclosure in its location, a
 /// device outside every cabinet in its location or on the machine.
-fn stands_in(q: &Q, d: Id<Device>) -> Option<Text> {
+fn stands_in(q: &Q, d: Id<Device>, name: &crate::Naming) -> Option<Text> {
     let plate = q
         .table::<MountingSurface>()
         .iter()
         .find(|(_, s)| s.device == Some(d));
     if let Some((_, s)) = plate {
         let enclosure = q.table::<Enclosure>().get(s.enclosure)?.device;
-        return Some(text!("rework-in", crate::short_tag(q, enclosure)));
+        return Some(text!("rework-in", name(enclosure, None)));
     }
     let at = |node| text!("rework-in", crate::layout::location_text(q, node));
     if let Some((_, e)) = q.table::<Enclosure>().iter().find(|(_, e)| e.device == d) {

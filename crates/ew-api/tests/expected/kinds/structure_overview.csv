@@ -6,8 +6,8 @@ data,+CAB,Structure,,,
 data,-101W1,Device,,EW-GEN-CBL-17,
 data,-103W1,Device,,EW-GEN-CBL-25,
 data,-104W1,Device,,EW-GEN-CBL-6,
-data,-104W2,Device,,comes with -201B1,
-data,-104W3,Device,,comes with -201B2,
+data,-104W2,Device,,comes with +FLD-201B1,
+data,-104W3,Device,,comes with +FLD-201B2,
 data,-105W1,Device,,EW-GEN-CBL-2,
 data,+CAB-101F1,Device,,EW-GEN-MCB-4,+CAB
 data,+CAB-101G1,Device,,EW-GEN-PSU-1,+CAB

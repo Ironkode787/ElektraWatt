@@ -678,7 +678,7 @@ fn stale_why_end_changed_avoids_empty_endpoints() {
             to: (fn_gone, 2),
         },
     ] {
-        let t = stale_why(&q, why);
+        let t = stale_why(&q, why, &ew_derive::short_names(&q));
         let en_text = ew_derive::catalogue().text_for(&t, Some(&en));
         let nl_text = ew_derive::catalogue().text_for(&t, Some(&nl));
         assert!(

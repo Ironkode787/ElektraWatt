@@ -367,6 +367,13 @@ pub fn list_display_structure(q: &Q, page: crate::PageRef) -> ResolvedStructure 
     out
 }
 
+/// [`list_display_structure`] of a list of the whole project: the page of a block that stands in no section. A table of
+/// the window reads as such a page, and the rework list, which has none, is named against it (doc 09 §3.6).
+pub fn project_heading(q: &Q) -> ResolvedStructure {
+    let block = Id::from_uuid(ew_ids::Uuid::nil());
+    list_display_structure(q, crate::PageRef::Generated { block, index: 0 })
+}
+
 /// The location of the one cabinet whose devices `page` draws (doc 12 §5.6 rule 3): of the locations its devices have the
 /// only one; else the only one that a cabinet holds; else, where one cabinet holds all of those (+CAB1 and its door
 /// +CAB1+DOOR), that cabinet's own. A device without a location does not count.

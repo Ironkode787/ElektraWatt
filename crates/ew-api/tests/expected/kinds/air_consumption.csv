@@ -1,9 +1,9 @@
 row,Consumer,Function text,Part,Cylinder,Pressure bar,Force adv. N,Force retr. N,Cycles/min,Cylinder Nl,Tubes Nl,Air/cycle Nl,Air/min Nl/min,Nominal l/min,Note
-heading,Compressed air · 6 bar · 40.1 Nl/min · from -201X1:1,,,,6,,,,,,,40.1,,from -201X1:1
-data,-201M1,Clamp,EW-GEN-CYL-3,"32/12 × 100 mm, double-acting",6,483,415,12,1.035,0.447,1.482,17.8,,
-data,-201M2,Eject,EW-GEN-CYL-3,"32/12 × 100 mm, double-acting",6,483,415,12,1.035,0.521,1.556,18.7,,
+heading,Compressed air · 6 bar · 40.1 Nl/min · from +CAB-201X1:1,,,,6,,,,,,,40.1,,from +CAB-201X1:1
+data,+FLD-201M1,Clamp,EW-GEN-CYL-3,"32/12 × 100 mm, double-acting",6,483,415,12,1.035,0.447,1.482,17.8,,
+data,+FLD-201M2,Eject,EW-GEN-CYL-3,"32/12 × 100 mm, double-acting",6,483,415,12,1.035,0.521,1.556,18.7,,
 data,Leakage 10 %,,,,,,,,,,,3.6,,
-data,-201X1,,EW-GEN-AIR-1,,,,,,,,,40.1,1500,3 %
+data,+CAB-201X1,,EW-GEN-AIR-1,,,,,,,,,40.1,1500,3 %
 data,All supplies,,,,,,,,,,,40.1,,
 heading,"Average demand at the cycles per minute typed for each actuator, in litres of free air at 1.013 bar (Nl), at the working pressure that reaches each port.",,,,,,,,,,,,,
 heading,"Per cycle: the cylinder's swept volume each way × (p + 1.013)/1.013, the inner volume of its working tubes × p/1.013, each once. Force: p × area, theoretical; a single-acting cylinder's spring is not deducted.",,,,,,,,,,,,,

@@ -145,20 +145,12 @@ pub struct TubeRow {
 }
 
 impl TubeEnd {
-    /// The end in words, en-GB and nl-NL: its `DT:port`, which prints alike in every language, or "tee" ("T-stuk")
-    /// for a junction.
-    pub fn words(&self) -> MlText {
-        match self.at {
-            EndpointKey::Junction(_) => crate::text::in_languages(&crate::text::tube_end_junction()),
-            EndpointKey::Cp(..) => langs(&self.text, &self.text),
-        }
-    }
-
-    /// The end as a text's argument: its `DT:port` as it is, or the words for a junction.
-    pub fn arg(&self) -> ew_l10n::TextArg {
-        match self.at {
-            EndpointKey::Junction(_) => crate::text::tube_end_junction().into(),
-            EndpointKey::Cp(..) => self.text.clone().into(),
+    /// The end as a text's argument: its `DT:port` with the device written by `name`, or "tee" ("T-stuk") for a
+    /// junction.
+    pub fn arg(&self, q: &Q, name: &crate::Naming) -> ew_l10n::TextArg {
+        match CpRef::of(self.at) {
+            Some(cp) => crate::cp_label_with(q, cp, name).into(),
+            None => crate::text::tube_end_junction().into(),
         }
     }
 }
@@ -203,20 +195,11 @@ impl TubeRow {
         (places[0] != places[1]).then_some(places)
     }
 
-    /// The tube as the lists and messages name it, en-GB and nl-NL: its line tag, else its two ends
-    /// (`-201U3-Q1:2 → -203Q1:A`, "tee → -203Q1:A").
-    pub fn name(&self) -> MlText {
-        if !self.tag.is_empty() {
-            return langs(&self.tag, &self.tag);
-        }
-        crate::text::in_languages(&crate::text::tube_ends(self.from.arg(), self.to.arg()))
-    }
-
-    /// The tube's name ([`TubeRow::name`]) as a text's argument, so that a text that names it prints it in its own
-    /// language.
-    pub fn name_arg(&self) -> ew_l10n::TextArg {
+    /// The tube as a text names it, in the text's own language: its line tag, else its two ends
+    /// (`-201U3-Q1:2 → -203Q1:A`, "tee → -203Q1:A"), their devices written by `name`.
+    pub fn name_arg(&self, q: &Q, name: &crate::Naming) -> ew_l10n::TextArg {
         if self.tag.is_empty() {
-            crate::text::tube_ends(self.from.arg(), self.to.arg()).into()
+            crate::text::tube_ends(self.from.arg(q, name), self.to.arg(q, name)).into()
         } else {
             self.tag.clone().into()
         }
@@ -658,8 +641,8 @@ impl Query for ValveTerminalRows {
 pub struct MediumRow {
     /// The medium.
     pub medium: Id<Medium>,
-    /// Its definition points, as `DT:port`, in natural order.
-    pub sources: Vec<String>,
+    /// Its definition points, in natural order of their labels.
+    pub sources: Vec<CpRef>,
     /// The valves whose port 1 and the actuators whose consumer port lie in a net carrying it (not as exhaust), in
     /// natural tag order.
     pub consumers: Vec<Id<Device>>,
@@ -709,16 +692,13 @@ impl Query for MediumRows {
         }
         let mut rows: Vec<(String, MediumRow)> = Vec::new();
         for (id, m) in q.table::<Medium>().iter() {
-            let mut sources: Vec<String> = q
+            let mut sources: Vec<CpRef> = q
                 .table::<MediumDef>()
                 .iter()
                 .filter(|(_, d)| d.medium == id)
-                .filter_map(|(_, d)| match EndpointKey::of(&d.at)? {
-                    EndpointKey::Cp(f, idx) => Some(cp_label(q, CpRef::new(f, idx))),
-                    EndpointKey::Junction(_) => None,
-                })
+                .filter_map(|(_, d)| CpRef::of(EndpointKey::of(&d.at)?))
                 .collect();
-            sources.sort_by_key(|s| natural_key(s));
+            sources.sort_by_cached_key(|cp| natural_key(&cp_label(q, *cp)));
             let consumers: BTreeSet<Id<Device>> = supply
                 .iter()
                 .filter(|(_, n)| carries(*n, id))

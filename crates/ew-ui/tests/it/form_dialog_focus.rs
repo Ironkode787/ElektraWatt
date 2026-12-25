@@ -426,7 +426,7 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
             .shell()
             .nav(NavKind::Actuators)
             .and_then(|n| n.table())
-            .and_then(|t| t.nodes.iter().find(|n| n.label == "-201M1").cloned())
+            .and_then(|t| t.nodes.iter().find(|n| n.label == "+FLD-201M1").cloned())
             .expect("the row of -201M1")
     };
     let m1 = actuator_row(&h).records[0].to_string();

@@ -270,9 +270,9 @@ fn the_row_exports_and_sql_write_workbooks() {
     );
     assert_eq!(
         sheet_names(&terminals, &table_limits()).unwrap(),
-        ["-X1011", "-X1021", "-X1031", "-X1041", "_ew"]
+        ["+CAB-X1011", "+CAB-X1021", "+CAB-X1031", "+CAB-X1041", "_ew"]
     );
-    let x1031 = sheet(&terminals, Some("-X1031"));
+    let x1031 = sheet(&terminals, Some("+CAB-X1031"));
     let want = csv_table(&printed(
         &t,
         &args([&"export", &"terminals", &p, &"--strip", &"-X1031"]),
@@ -507,7 +507,7 @@ fn the_json_results_name_format_preset_and_revision() {
     );
     assert_eq!(
         v["strips"],
-        serde_json::json!(["-X1011", "-X1021", "-X1031", "-X1041"])
+        serde_json::json!(["+CAB-X1011", "+CAB-X1021", "+CAB-X1031", "+CAB-X1041"])
     );
     assert!(v["csv"].as_str().unwrap().starts_with("id,Strip,Terminal,"));
     let v = json(args([&"export", &"wires", &p, &"--json"]));

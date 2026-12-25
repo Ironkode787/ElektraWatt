@@ -199,7 +199,7 @@ fn a_cores_marker_is_for_its_cable_and_core() {
     let fors: Vec<String> = (0..set.rows.len())
         .map(|i| ew_reports::csv::row_texts(&q, &set, i)[at].clone())
         .collect();
-    assert!(fors.iter().any(|f| f == "-101W1 BN at -X1011:L1/b"), "{fors:?}");
+    assert!(fors.iter().any(|f| f == "-101W1 BN at +CAB-X1011:L1/b"), "{fors:?}");
     assert!(fors.iter().all(|f| !f.starts_with(' ')), "{fors:?}");
 }
 
@@ -226,13 +226,13 @@ fn a_device_labels_for_says_where_it_goes() {
             .cloned()
             .collect::<Vec<_>>()
     };
-    let switch = of("-101Q1");
+    let switch = of("+CAB-101Q1");
     assert_eq!(switch.len(), 1, "one label: {devices:#?}");
     assert!(
-        switch[0].starts_with("-101Q1 · Rail 1 · Mounting plate, page 902 · 78.2–132.2 mm"),
+        switch[0].starts_with("+CAB-101Q1 · Rail 1 · Mounting plate, page 902 · 78.2–132.2 mm"),
         "{switch:?}"
     );
-    for field in ["-103M1", "-104B1", "-201M1", "-201M2"] {
+    for field in ["+FLD-103M1", "+FLD-104B1", "+FLD-201M1", "+FLD-201M2"] {
         assert_eq!(
             of(field),
             [format!("{field} · in +FLD, not fitted in the cabinet")],
@@ -240,8 +240,8 @@ fn a_device_labels_for_says_where_it_goes() {
         );
     }
     assert_eq!(
-        of("-201X2"),
-        ["-201X2 · on the tube from -201K1:3"],
+        of("+CAB-201X2"),
+        ["+CAB-201X2 · on the tube from +CAB-201K1:3"],
         "{devices:#?}"
     );
 }

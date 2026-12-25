@@ -103,7 +103,7 @@ fn with_added_rows(mut rows: RowSet, block: &ReportBlock) -> RowSet {
 /// `rows` after the block's manual selection, filter, sort and grouping: the tail of [`BlockRows`], shared
 /// with the exports that bring their own rows (`ew export bom --mode`).
 pub fn arranged(q: &Q, block: &ReportBlock, rows: RowSet) -> RowSet {
-    let how = Arrangement::of_block(block).with_group_context(q, block);
+    let how = Arrangement::of_block(block).with_heading(q, block);
     arrange(q, rows, &how)
 }
 
@@ -302,7 +302,7 @@ fn resolve_title(q: &Q, block: &ReportBlock, title: &ew_mltext::MlText) -> ew_ml
         index: 0,
     };
     let heading = ew_derive::list_display_structure(q, page);
-    let tag = |d: Id<Device>| ew_derive::list_tag(q, d, None, Some(&heading));
+    let tag = |d: Id<Device>| ew_derive::list_tag(q, d, None, &heading);
     let strip = devices
         .iter()
         .find(|d| q.devices().get(**d).is_some_and(|x| x.aspects.strip.is_some()))

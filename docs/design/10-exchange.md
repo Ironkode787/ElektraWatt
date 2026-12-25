@@ -310,8 +310,8 @@ The I/O-list row source (§5) exports with the FR-PLC-023 columns, one row per c
 XLSX with a hidden `id` column and the hidden `_ew` and `_ew_base` sheets (FR-EXP-004,
 [14](14-interop.md) §8.1).
 
-- **Keys.** The row ID is the channel ID. Re-import matches by ID, then by (station, slot, channel number)
-  (FR-PLC-038).
+- **Keys.** The row ID is the channel ID. Re-import matches by ID, then by (station, slot, channel number),
+  the station by its name in the list or by its short tag (FR-PLC-038).
 - **Three-way in XLSX.** The hidden `_ew_base` sheet holds the exported cell values of the editable columns:
   symbol, comment, signal range and state. Re-import then compares file, base and current model per cell. It
   reports EW edits made since the export without any project-side storage, as FR-EXP-004 asks. CSV has no hidden

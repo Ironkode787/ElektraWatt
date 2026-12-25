@@ -11,6 +11,7 @@ use ew_schema::{Device, ReportBlock, ReportKind};
 
 use super::conn::{is_listed_device, words_cell};
 use crate::kind::ReportKindDef;
+use crate::names::Names;
 use crate::rowset::{Cell, CellType, ColumnDef, LinkRef, LinkTarget, Row, RowId, RowSet};
 
 /// The structure-identifier and device-tag overview.
@@ -73,9 +74,9 @@ impl ReportKindDef for StructureOverview {
             } else {
                 Cell::Text(dev.function_text.clone())
             };
-            // By its short tag: the device stands in this list itself, with its location.
-            let part = match super::cable_overview::comes_with(q, id, &ew_derive::short_names(q)) {
-                Some(words) => Cell::Text(words),
+            let names = Names::new(q);
+            let part = match super::cable_overview::comes_with(q, id, &|d, level| names.name(d, level)) {
+                Some(words) => names.cell(words),
                 None => (q.get::<DevicePartLines>(id).iter())
                     .find(|l| l.is_own())
                     .and_then(|l| l.part_number(q))

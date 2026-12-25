@@ -139,5 +139,5 @@ data,-104W3 BN,+CAB-X1041:6,b,+FLD-201B2,BN,24V,BN,0.25,core,,,104,cable,cable,"
 data,-104W3 BK,+CAB-X1041:7,b,+FLD-201B2,BK,I1.6,BK,0.25,core,,,104,cable,cable,"ferrule 0.25, violet collar",—,EW-GEN-FER-0.25,,8,,,
 data,-104W3 BU,+CAB-X1041:8,b,+FLD-201B2,BU,0V,BU,0.25,core,,,104,cable,cable,"ferrule 0.25, violet collar",—,EW-GEN-FER-0.25,,8,,,
 heading,Bridges,,,,,,,,,,,,,,,,,,,,,
-data,BR1,-X1021:1,,-X1021:4,,24V/102F1:2,,,,,EW-GEN-BRG-4,,,,"plug-in bridge, terminals 1–4",,,,,,,
-data,BR2,-X1021:5,,-X1021:8,,0V,,,,,EW-GEN-BRG-4,,,,"plug-in bridge, terminals 5–8",,,,,,,
+data,BR1,+CAB-X1021:1,,+CAB-X1021:4,,24V/102F1:2,,,,,EW-GEN-BRG-4,,,,"plug-in bridge, terminals 1–4",,,,,,,
+data,BR2,+CAB-X1021:5,,+CAB-X1021:8,,0V,,,,,EW-GEN-BRG-4,,,,"plug-in bridge, terminals 5–8",,,,,,,

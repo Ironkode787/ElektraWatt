@@ -13,9 +13,8 @@
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
-use ew_derive::{DeviceTag, PageRef, Q, ResolvedStructure, SectionStructure, folio_label};
+use ew_derive::{DeviceTag, PageRef, Q, ResolvedStructure, folio_label};
 use ew_ids::Id;
 use ew_mltext::{MlText, NaturalKey, natural_key};
 use ew_schema::{AnyId, ContinuationPolicy, Date, Device, GroupSpec, ReportBlock, Set, SortKey};
@@ -36,10 +35,9 @@ pub struct Arrangement<'a> {
     pub include: &'a Set<AnyId>,
     /// Entities whose rows are excluded.
     pub exclude: &'a Set<AnyId>,
-    /// The structure the generated pages print: the block's section structure, absent without a section or
-    /// when it is empty. Group texts print a tag in its displayed form for this context (else its short
-    /// form); the grouping order keeps using the full tag.
-    pub group_context: Option<Arc<ResolvedStructure>>,
+    /// The heading of the block's pages, against which a group text names a device ([`ew_derive::list_tag`]); the
+    /// grouping order keeps using the full tag.
+    pub heading: ResolvedStructure,
 }
 
 impl<'a> Arrangement<'a> {
@@ -50,17 +48,18 @@ impl<'a> Arrangement<'a> {
             group: block.group.as_ref(),
             include: &block.manual.include,
             exclude: &block.manual.exclude,
-            group_context: None,
+            heading: ResolvedStructure::default(),
         }
     }
 
-    /// Sets the group-text context from the block's section structure (see [`Arrangement::group_context`]).
+    /// Sets the heading of the pages of `block` (see [`Arrangement::heading`]).
     #[must_use]
-    pub fn with_group_context(mut self, q: &Q, block: &ReportBlock) -> Arrangement<'a> {
-        self.group_context = block
-            .section
-            .map(|s| q.get::<SectionStructure>(s))
-            .filter(|st| **st != ResolvedStructure::default());
+    pub fn with_heading(mut self, q: &Q, block: &ReportBlock) -> Arrangement<'a> {
+        let page = PageRef::Generated {
+            block: block.id,
+            index: 0,
+        };
+        self.heading = ew_derive::list_display_structure(q, page);
         self
     }
 }
@@ -295,25 +294,15 @@ fn group_rows(
     (rows, groups)
 }
 
-/// The text of a group key: a tag prints in its displayed form for the generated pages' structure
-/// (`how.group_context`), else its short form; other cells print as [`cell_text`].
+/// The text of a group key: a device as the pages name it (`how.heading`); other cells print as [`cell_text`].
 fn group_text(q: &Q, how: &Arrangement<'_>, key: &Cell) -> String {
-    let tag = |id: Id<Device>| {
-        let tag = q.get::<DeviceTag>(id);
-        match (*tag).as_ref() {
-            Some(t) => match &how.group_context {
-                Some(ctx) => t.displayed(ctx),
-                None => t.short(),
-            },
-            None => String::new(),
-        }
-    };
+    let tag = |id: Id<Device>| ew_derive::list_tag(q, id, None, &how.heading);
     match peel(key) {
         Cell::Tag(id) => tag(*id),
         Cell::Range(ids) => ids.iter().map(|id| tag(*id)).collect::<Vec<_>>().join(", "),
         Cell::Named(n) => {
             let lang = q.project().languages.as_ref().map(|l| &l.source);
-            n.print(q, lang, how.group_context.as_deref())
+            n.print(q, lang, &how.heading)
         }
         other => cell_text(q, other),
     }
@@ -401,7 +390,10 @@ pub fn cell_text(q: &Q, cell: &Cell) -> String {
     match cell {
         Cell::Text(t) => source_text(q, t),
         Cell::Ident(s) | Cell::Address(s) => s.clone(),
-        Cell::Named(n) => n.print(q, q.project().languages.as_ref().map(|l| &l.source), None),
+        Cell::Named(n) => {
+            let lang = q.project().languages.as_ref().map(|l| &l.source);
+            n.print(q, lang, &ResolvedStructure::default())
+        }
         Cell::Number(n) => n.to_string(),
         Cell::Tag(id) => tag_text(q, *id),
         Cell::Folio(p) => folio_text(q, *p),

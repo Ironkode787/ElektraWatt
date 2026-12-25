@@ -108,7 +108,7 @@ fn every_continuation_page_of_every_list_says_so_in_its_title() {
 
 /// A list's page prints a tag without the structure its pages print (doc 13 §3.2): on a page of the sample's parts
 /// list, whose pages are +CAB's, a device of +FLD carries its location (`+FLD-103M1`), as it sorts among +FLD's at the
-/// foot of the parts list, and a device of +CAB prints without it; a CSV, which is no page, prints both short.
+/// foot of the parts list, and a device of +CAB prints without it; a CSV, which has no heading, prints both locations.
 #[test]
 fn a_list_page_prints_a_device_of_another_location_with_its_location() {
     use ew_reports::render::{RenderOptions, render};
@@ -129,7 +129,8 @@ fn a_list_page_prints_a_device_of_another_location_with_its_location() {
     };
     assert_eq!(on(Some(page), "-103M1"), "+FLD-103M1");
     assert_eq!(on(Some(page), "-101Q1"), "-101Q1");
-    assert_eq!(on(None, "-103M1"), "-103M1");
+    assert_eq!(on(None, "-103M1"), "+FLD-103M1");
+    assert_eq!(on(None, "-101Q1"), "+CAB-101Q1");
 }
 
 /// A block's own columns print in its order, each with its width and its heading (or the kind's), and its
@@ -562,7 +563,7 @@ fn the_wire_lists_first_page_says_how_to_read_it_from_the_settings() {
 /// paper that prints markers.
 fn reading(s: &Session, markers: bool) -> Vec<String> {
     let q = s.query();
-    ew_reports::kinds::reading_notes(&q, markers)
+    ew_reports::kinds::reading_notes(&q, markers, &ew_derive::short_names(&q))
         .iter()
         .map(|t| text_in(&ew_reports::words::in_languages(t), None).to_owned())
         .collect()
@@ -927,7 +928,7 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
     let nl_tag: ew_mltext::LangTag = "nl-NL".parse().expect("a tag");
     let notes_nl = |s: &Session| -> Vec<String> {
         let q = s.query();
-        ew_reports::kinds::reading_notes(&q, true)
+        ew_reports::kinds::reading_notes(&q, true, &ew_derive::short_names(&q))
             .iter()
             .map(|t| text_in(&ew_reports::words::in_languages(t), Some(&nl_tag)).to_owned())
             .collect()
@@ -1453,4 +1454,21 @@ fn each_list_is_measured_once_for_all_its_pages() {
         lists,
         "a free text on a schematic page measures no list again"
     );
+}
+
+/// The location that a list page leaves out of its names stands in its title block, though its section has none.
+#[test]
+fn a_list_page_prints_the_location_it_leaves_out() {
+    let s = common::sample();
+    let q = s.query();
+    let order = q.get::<PageOrder>(());
+    let lists: Vec<PageRef> = (order.entries.iter().map(|e| e.page))
+        .filter(|p| matches!(p, PageRef::Generated { .. }))
+        .collect();
+    assert!(!lists.is_empty());
+    for page in lists {
+        let block = q.get::<ew_derive::TitleBlockValues>(page);
+        let place = block.get("page.location").cloned();
+        assert_eq!(place, Some(ew_derive::TbValue::Text("+CAB".to_owned())), "{page:?}");
+    }
 }

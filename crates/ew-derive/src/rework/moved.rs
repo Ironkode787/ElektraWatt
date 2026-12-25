@@ -66,6 +66,8 @@ type CoreKey = (Id<Device>, String, bool);
 /// A core as a Change cell names it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct CoreAt {
+    /// The cable.
+    pub device: Id<Device>,
     /// The cable's tag.
     pub cable: String,
     /// The core.
@@ -141,11 +143,12 @@ pub(super) fn seat(q: &Q, d: Id<Device>) -> Option<(Id<Device>, SeatAt)> {
 }
 
 /// Where `d` sits on another device, in the words of `q`; `None` for one that does not.
-pub(super) fn seat_words(q: &Q, d: Id<Device>) -> Option<Seat> {
+pub(super) fn seat_words(cabinet: &Cabinet<'_>, q: &Q, d: Id<Device>) -> Option<Seat> {
     let (on, at) = seat(q, d)?;
+    let name = cabinet.names(q);
     let on = match at {
-        SeatAt::Port(port) => crate::cp_label(q, port),
-        _ => crate::short_tag(q, on),
+        SeatAt::Port(port) => crate::cp_label_with(q, port, &name),
+        _ => name(on, None),
     };
     Some(Seat { on, at })
 }
@@ -161,7 +164,7 @@ fn kept_rank(q: &Q, other: &Q, module: Id<Device>, station: Id<Device>) -> Optio
 }
 
 /// The move of a kept device to another device, or to another place on it; `None` where it sits as it did.
-fn seat_change(base: &Q, now: &Q, d: Id<Device>) -> Option<ReworkChange> {
+fn seat_change(cabinet: &Cabinet<'_>, base: &Q, now: &Q, d: Id<Device>) -> Option<ReworkChange> {
     let (was, is) = (seat(base, d), seat(now, d));
     let same = match (&was, &is) {
         (Some((s, SeatAt::Slot(Slot::Positional(_)))), Some((t, SeatAt::Slot(Slot::Positional(_))))) => {
@@ -169,7 +172,7 @@ fn seat_change(base: &Q, now: &Q, d: Id<Device>) -> Option<ReworkChange> {
         }
         _ => was == is,
     };
-    (!same).then(|| ReworkChange::Seat(seat_words(base, d), seat_words(now, d)))
+    (!same).then(|| ReworkChange::Seat(seat_words(cabinet, base, d), seat_words(cabinet, now, d)))
 }
 
 /// The location of `d`: its node with the nodes above it, and as it is printed.
@@ -206,8 +209,13 @@ fn location_change(base: &Q, now: &Q, d: Id<Device>) -> Option<ReworkChange> {
 }
 
 /// Where the kept device `d` goes: to another location, to another device, to another place on it.
-pub(super) fn moves(base: &Q, now: &Q, d: Id<Device>) -> impl Iterator<Item = ReworkChange> {
-    (location_change(base, now, d).into_iter()).chain(seat_change(base, now, d))
+pub(super) fn moves(
+    cabinet: &Cabinet<'_>,
+    base: &Q,
+    now: &Q,
+    d: Id<Device>,
+) -> impl Iterator<Item = ReworkChange> + use<> {
+    (location_change(base, now, d).into_iter()).chain(seat_change(cabinet, base, now, d))
 }
 
 /// The closed ports of `d`, each with how it is closed.
@@ -225,7 +233,7 @@ fn closures(q: &Q, now: &Q, d: Id<Device>) -> BTreeMap<CpRef, (ClosureKind, Opti
 }
 
 /// The ports of the kept device `d` that are closed another way, closed now or opened.
-pub(super) fn closure_changes(base: &Q, now: &Q, d: Id<Device>) -> Vec<ReworkChange> {
+pub(super) fn closure_changes(cabinet: &Cabinet<'_>, base: &Q, now: &Q, d: Id<Device>) -> Vec<ReworkChange> {
     let (was, is) = (closures(base, now, d), closures(now, now, d));
     let ports: BTreeSet<&CpRef> = was.keys().chain(is.keys()).collect();
     let words = |c: Option<&(ClosureKind, Option<PartKey>)>| {
@@ -240,7 +248,8 @@ pub(super) fn closure_changes(base: &Q, now: &Q, d: Id<Device>) -> Vec<ReworkCha
         .map(|p| {
             // A port that went with its function is named as the release has it.
             let there = now.functions().get(p.function).is_some();
-            let at = crate::joins::cp_label(if there { now } else { base }, *p);
+            let q = if there { now } else { base };
+            let at = crate::cp_label_with(q, *p, &cabinet.names(q));
             ReworkChange::Closure(at, words(was.get(p)), words(is.get(p)))
         })
         .collect()
@@ -268,12 +277,12 @@ fn plugs(q: &Q) -> BTreeMap<Id<Device>, BTreeSet<Id<Channel>>> {
 }
 
 /// The input `channel` in the words of `q`.
-fn plug_at(q: &Q, channel: Id<Channel>) -> Option<PlugAt> {
+fn plug_at(cabinet: &Cabinet<'_>, q: &Q, channel: Id<Channel>) -> Option<PlugAt> {
     let c = q.table::<Channel>().get(channel)?.clone();
     let station = crate::station_of(q, c.module).unwrap_or(c.module);
     Some(PlugAt {
         input: crate::channel_address_text(q, channel).unwrap_or_else(|| (c.number + 1).to_string()),
-        station: crate::short_tag(q, station),
+        station: cabinet.tag(q, station),
     })
 }
 
@@ -305,8 +314,8 @@ pub(super) fn plug_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q) -> Vec<ReworkI
                 (None, None) => break,
             };
             let change = ReworkChange::Plug(
-                x.and_then(|c| plug_at(base, *c)),
-                y.and_then(|c| plug_at(now, *c)),
+                x.and_then(|c| plug_at(cabinet, base, *c)),
+                y.and_then(|c| plug_at(cabinet, now, *c)),
             );
             let mut item = ReworkItem::new(action, ReworkSubject::Device(d), vec![change]);
             // Its lead must reach the other input, and has no length in the project.
@@ -319,7 +328,7 @@ pub(super) fn plug_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q) -> Vec<ReworkI
         for c in b.intersection(a) {
             let module = now.table::<Channel>().get(*c).map(|x| x.module);
             let end = |d: Option<Id<Device>>| {
-                let tag = d.map(|d| crate::short_tag(now, d)).unwrap_or_default();
+                let tag = d.map(|d| cabinet.tag(now, d)).unwrap_or_default();
                 End {
                     device: d,
                     function: None,
@@ -348,18 +357,24 @@ pub(super) fn plug_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q) -> Vec<ReworkI
 
 /// The core a wire runs over: the cable, the core and whether it is the shield, and its words; `None` for a wire of its
 /// own.
-pub(super) fn core_of(q: &Q, wire: &crate::wires::PhysicalWire) -> Option<(CoreKey, CoreAt)> {
+pub(super) fn core_of(
+    q: &Q,
+    wire: &crate::wires::PhysicalWire,
+    name: &crate::Naming,
+) -> Option<(CoreKey, CoreAt)> {
     let c = q.table::<ew_schema::Conductor>().get(wire.core?)?.clone();
     let core = c.core.as_str().to_owned();
     let words = CoreAt {
-        cable: crate::short_tag(q, c.cable),
+        device: c.cable,
+        cable: name(c.cable, None),
         core: core.clone(),
     };
     Some(((c.cable, core, c.shield), words))
 }
 
 /// The bus cables of a state, in the order of their cables' tags, then by line.
-pub(super) fn bus_cables(q: &Q) -> Vec<BusCable> {
+pub(super) fn bus_cables(cabinet: &Cabinet<'_>, q: &Q) -> Vec<BusCable> {
+    let name = cabinet.names(q);
     let end = |e: &Endpoint| -> Option<BusEnd> {
         let at = EndpointKey::of(e)?;
         let function = match at {
@@ -375,7 +390,7 @@ pub(super) fn bus_cables(q: &Q) -> Vec<BusCable> {
                 .map(|p| p.interface.to_string())
                 .unwrap_or_default(),
             text: function
-                .map(|f| crate::bus_end_label(q, f.id, &crate::short_names(q)))
+                .map(|f| crate::bus_end_label(q, f.id, &name))
                 .unwrap_or_default(),
         })
     };
@@ -414,7 +429,7 @@ pub(super) fn bus_ends(b: &BusCable) -> Vec<End> {
 /// line whose cable `items` takes out or puts in is that cable's row, which then says between which ports, and so is one
 /// that must be shown to reach; a line without a cable of its own says that itself.
 pub(super) fn bus_work(cabinet: &Cabinet<'_>, base: &Q, now: &Q, items: &mut Vec<ReworkItem>) {
-    let (before, after) = (bus_cables(base), bus_cables(now));
+    let (before, after) = (bus_cables(cabinet, base), bus_cables(cabinet, now));
     let ends = |b: &BusCable| {
         let mut ends = [b.ends[0].at, b.ends[1].at];
         ends.sort();

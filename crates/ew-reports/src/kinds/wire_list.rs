@@ -127,8 +127,8 @@ impl ReportKindDef for WireList {
     }
 
     /// How to read it, where the fitter starts (doc 13 §3.1): [`reading_notes`] above the first wire.
-    fn head(&self, q: &Q) -> Vec<Text> {
-        reading_notes(q, true)
+    fn head(&self, q: &Q, name: &ew_derive::Naming) -> Vec<Text> {
+        reading_notes(q, true, name)
     }
 
     fn rows(&self, q: &Q, _block: &ReportBlock) -> RowSet {
@@ -200,7 +200,7 @@ pub(super) fn wire_row(q: &Q, wires: &Wires, rec: &WireRecord) -> Row {
         .map_or(Cell::Empty, |c| {
             super::parts::part_number_cell(c.item.part_number.as_str())
         });
-    let no = wire_no(q, rec).map_or(Cell::Empty, Cell::Ident);
+    let no = Names::words(q, |name| Text::bare(wire_no(q, rec, name).unwrap_or_default()));
     let columns = WireList.columns();
     let mut cells = vec![Cell::Empty; columns.len()];
     let mut set = |key: &str, cell: Cell| put(&columns, &mut cells, key, cell);
@@ -235,20 +235,19 @@ pub(super) fn wire_row(q: &Q, wires: &Wires, rec: &WireRecord) -> Row {
     ]) {
         let copy = end.part.and_then(|p| q.parts().get(p));
         let ferrule = copy.and_then(|c| c.item.sections.ferrule.as_ref());
+        let names = Names::new(q);
+        let no_of = |r: &WireRecord| wire_no(q, r, &|d, level| names.name(d, level));
         let partner = match end.treatment {
             EndTreatment::TwinFerrule {
                 partner: Some(partner),
                 ..
-            } => wires.get(partner).and_then(|r| wire_no(q, r)),
+            } => wires.get(partner).and_then(no_of),
             _ => None,
         };
         // The size in the end's words as the list prints a quantity in each language ("huls 1,5, kraag zwart"); the partner's
         // number keeps its point.
         // A wire made on site that joins the clamp is named after the end's own ferrule (doc 13 §4.3).
-        let joined = end
-            .joined_on_site
-            .and_then(|w| wires.get(w))
-            .and_then(|r| wire_no(q, r));
+        let joined = end.joined_on_site.and_then(|w| wires.get(w)).and_then(no_of);
         let words = ew_derive::text::end_treatment(
             &end.treatment,
             rec.csa.as_ref().map(|c| &c.value),
@@ -264,7 +263,7 @@ pub(super) fn wire_row(q: &Q, wires: &Wires, rec: &WireRecord) -> Row {
             treatment,
             words.map_or_else(
                 || Cell::ident("—"),
-                |t| Cell::Text(crate::words::in_languages_sized(q, &t)),
+                |t| names.cell(crate::words::in_languages_sized(q, &t)),
             ),
         );
         set(
@@ -290,11 +289,11 @@ pub(super) fn wire_row(q: &Q, wires: &Wires, rec: &WireRecord) -> Row {
     r
 }
 
-/// The No. of a wire: its number; a core, which has none, its cable and core (`-103W1 BN`).
-pub(super) fn wire_no(q: &Q, rec: &WireRecord) -> Option<String> {
+/// The No. of a wire: its number; a core, which has none, its cable, written by `name`, and core (`-103W1 BN`).
+pub(super) fn wire_no(q: &Q, rec: &WireRecord, name: &ew_derive::Naming) -> Option<String> {
     match (&rec.number, rec.wire.core.and_then(|c| q.conductors().get(c))) {
         (Some(n), _) => Some(n.clone()),
-        (None, Some(core)) => Some(format!("{} {}", short_tag(q, core.cable), core.core.as_str())),
+        (None, Some(core)) => Some(format!("{} {}", name(core.cable, None), core.core.as_str())),
         (None, None) => None,
     }
 }
@@ -383,8 +382,8 @@ pub(super) fn stale_note(stale: bool) -> Option<Text> {
 /// typed one; ≈ and —, where a length prints them), what a marker says (`markers`: on a paper that prints markers, how
 /// one of two lines is written there) and which wires carry none, the colour codes its wires print with their words,
 /// which side of a terminal is which where it has strips ([`side_notes`]), what is made on site where a wire is, and
-/// the order of the work. None names a thing of one project but the strips a side's sentence names.
-pub fn reading_notes(q: &Q, markers: bool) -> Vec<Text> {
+/// the order of the work. None names a thing of one project but the strips a side's sentence names, by `name`.
+pub fn reading_notes(q: &Q, markers: bool, name: &ew_derive::Naming) -> Vec<Text> {
     use ew_schema::Marking;
     let ws = &q.project().settings.workshop;
     let records = q.get::<ew_derive::WireRecordSet>(());
@@ -484,7 +483,7 @@ pub fn reading_notes(q: &Q, markers: bool) -> Vec<Text> {
     }
     // Which side is which, and once how the wire list names a terminal's two clamps (a fitter read the wire list's
     // a and b without the terminal diagram's Side 1 and Side 2).
-    let sides = side_notes(q);
+    let sides = side_notes(q, name);
     if !sides.is_empty() {
         out.extend(sides);
         out.push(text!("read-clamps"));
@@ -525,8 +524,8 @@ pub(super) fn ends_on_site(c: &ew_derive::Consumables) -> Option<Text> {
 
 /// Which side of a strip's terminals is which (doc 13 §3.1), for each strip with terminals of the cabinet the package
 /// builds (a strip of a location fitted elsewhere, `fitted_elsewhere`, is not named), as [`ew_derive::strip_sides`]
-/// reads it. One sentence per kind, naming its strips unless every strip is of one kind.
-fn side_notes(q: &Q) -> Vec<Text> {
+/// reads it. One sentence per kind, naming its strips by `name` unless every strip is of one kind.
+fn side_notes(q: &Q, name: &ew_derive::Naming) -> Vec<Text> {
     use std::collections::BTreeMap;
     // The strips of each kind, in natural order of their tags.
     let mut kinds: BTreeMap<StripSides, Vec<(ew_mltext::NaturalKey, String)>> = BTreeMap::new();
@@ -538,7 +537,7 @@ fn side_notes(q: &Q) -> Vec<Text> {
         kinds
             .entry(kind)
             .or_default()
-            .push((ew_mltext::natural_key(&tag), tag));
+            .push((ew_mltext::natural_key(&tag), name(strip, None)));
     }
     let every = kinds.len() == 1;
     let side = |on_2: bool| {

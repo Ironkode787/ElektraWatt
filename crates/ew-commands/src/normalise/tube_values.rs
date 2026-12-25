@@ -230,7 +230,10 @@ impl<'q> Tubes<'q> {
 fn name(q: &Q, own: Line) -> TextArg {
     let rows = q.get::<TubeRows>(());
     let row = rows.iter().find(|r| r.id == own);
-    row.map_or_else(|| String::new().into(), |r| r.name_arg())
+    row.map_or_else(
+        || String::new().into(),
+        |r| r.name_arg(q, &ew_derive::short_names(q)),
+    )
 }
 
 /// What the lines of one tube hold: its length on one of them, its tube and its line kind on all.
