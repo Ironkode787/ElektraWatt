@@ -778,7 +778,7 @@ fn the_cable_form_knows_a_sensors_lead_and_the_next_one_is_apply_alone() {
         (form.cable, form.pre_assembled, form.length.as_str()),
         (None, false, "")
     );
-    assert!(form.type_text.starts_with("3X"), "{}", form.type_text);
+    assert_eq!(form.type_text, "EW-GEN-CBL-29");
     let named = |s: &Session, t: &str| {
         let (cores, _) = s.cable_type(None, &mixed, t).expect(t);
         s.assign_cores(&cores, &mixed.map(|w| (w, String::new())))
@@ -884,11 +884,11 @@ fn a_lead_from_the_reel_is_proposed_the_cable_of_the_pins_colours_and_the_next_o
         });
     };
     let first = uuids(&wires(&s, b1));
-    let bare = s.cable_form(&first).type_text;
-    assert!(bare.starts_with("3X"), "no cable part has these colours: {bare}");
-    let size = bare.trim_start_matches("3X").to_owned();
-    own(&mut s, "OWN-SENS-A", 60, &size);
-    own(&mut s, "OWN-SENS-B", 61, &size);
+    assert_eq!(s.cable_form(&first).type_text, "EW-GEN-CBL-29");
+    let size = "0.75";
+    let bare = format!("3X{size}");
+    own(&mut s, "OWN-SENS-A", 60, size);
+    own(&mut s, "OWN-SENS-B", 61, size);
     assert_eq!(s.cable_form(&first).type_text, "OWN-SENS-A");
     let of = |s: &mut Session, wires: &[ew_ids::Uuid], number: &str| {
         let form = s.cable_form(wires);
@@ -1189,7 +1189,7 @@ fn a_mark_names_the_part_of_a_cable_whose_cores_give_no_cross_section() {
 #[test]
 fn every_place_that_shows_a_cable_s_type_names_the_part_its_cores_say_nothing_of() {
     let (mut s, [b1, _]) = sample();
-    let bus = own_part_with(&mut s, "EW-GEN-CBL-29", "OWN-CBL-BUS", 42, |_| {});
+    let bus = own_part_with(&mut s, "EW-GEN-CBL-27", "OWN-CBL-BUS", 42, |_| {});
     let mixed = own_part_with(&mut s, "EW-GEN-CBL-29", "OWN-CBL-MIX", 43, |p| {
         let cores = [("BN", "0.34"), ("BK", "0.34"), ("BU", "0.75")];
         p["sections"]["cable_cores"] = (cores.into_iter())
@@ -1368,4 +1368,80 @@ fn a_cable_marked_in_two_places_names_every_core_on_its_page() {
     mark_anew(&mut s, &[id], &[ids(phases), ids(rest)]);
     assert_eq!(marks_of(&s, wire, "-103W1").len(), 2);
     assert_eq!(printed(&s), before, "no name less, no type more");
+}
+
+/// Starter sensor cable EW-GEN-CBL-29 states 3 × 0.25 mm²: giving both sensors EW-GEN-CBL-29 from the Cable form's
+/// offers prints 0.25 on page 906, prints 0.25 and a 0.25 ferrule on the wire list, and counts the 0.25 ferrule (not
+/// the wire rule's 0.75) in consumables.
+#[test]
+fn starter_sensor_cable_prints_its_own_size_and_ferrule_on_lists_and_consumables() {
+    let (mut s, [b1, b2]) = sample();
+    for sensor in [b1, b2] {
+        let ws = uuids(&wires(&s, sensor));
+        let form = s.cable_form(&ws);
+        let offers = s.cable_type_offers(&ws, &form.type_text);
+        let c29 = offers
+            .iter()
+            .find(|o| o.number == "EW-GEN-CBL-29")
+            .expect("EW-GEN-CBL-29 offered");
+        assert!(c29.skip.is_none(), "EW-GEN-CBL-29 must fit: {c29:?}");
+        assert!(
+            !c29.missing_csa,
+            "EW-GEN-CBL-29 must state its cross-section: {c29:?}"
+        );
+        let (cores, _) = s.cable_type(None, &ws, "EW-GEN-CBL-29").expect("type");
+        let rows = s.assign_cores(&cores, &form.rows);
+        let cmd = s
+            .cable_apply(None, None, "EW-GEN-CBL-29", &rows, None, Some(false))
+            .expect("applies")
+            .expect("command");
+        s.execute(&cmd).expect("execute");
+    }
+    let csv = |kind: &str| -> String {
+        ew_api::output::row_export(&s.query(), &ew_api::output::RowExport::Kind(kind.to_owned()), None)
+            .unwrap_or_else(|e| panic!("{kind}: {e}"))
+            .csv
+    };
+    let cable_csv = csv("cable_overview_diagrams");
+    for line in cable_csv
+        .lines()
+        .filter(|l| l.contains("-104W2") || l.contains("-104W3"))
+    {
+        if line.starts_with("data,") {
+            assert!(
+                line.contains(",0.25,"),
+                "page 906 row must print 0.25 mm²: {line}"
+            );
+            assert!(
+                !line.contains(",0.75,"),
+                "page 906 row must not print wire rule's 0.75: {line}"
+            );
+        }
+    }
+    let wire_csv = csv("wire_list");
+    let sensor_wires: Vec<&str> = wire_csv
+        .lines()
+        .filter(|l| l.starts_with("data,-104W2 ") || l.starts_with("data,-104W3 "))
+        .collect();
+    assert_eq!(sensor_wires.len(), 6, "six sensor cores in wire list");
+    for line in sensor_wires {
+        assert!(line.contains(",0.25,"), "wire list must print 0.25: {line}");
+        assert!(
+            line.contains("ferrule 0.25") && line.contains("EW-GEN-FER-0.25"),
+            "wire list must propose 0.25 ferrule: {line}"
+        );
+    }
+    let cons_csv = csv("consumables");
+    assert!(
+        cons_csv
+            .lines()
+            .any(|l| l.starts_with("data,EW-GEN-FER-0.25,") && l.contains(",6,pc,")),
+        "consumables must count 6 of 0.25 ferrule:\n{cons_csv}"
+    );
+    assert!(
+        cons_csv
+            .lines()
+            .any(|l| l.starts_with("data,EW-GEN-FER-0.75,") && l.contains(",24,pc,")),
+        "consumables must not add sensor cores to 0.75 ferrule:\n{cons_csv}"
+    );
 }

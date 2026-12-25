@@ -113,7 +113,8 @@ const VERSION: &str = "0.1.0";
 /// 0.35.0 since the white 2.5 mm² wire EW-GEN-WIRE-2.5-WH was added: the 0 V that returns a circuit behind a C16 breaker.
 /// 0.35.1 since the output card EW-GEN-DO-1 says what its outputs carry and give, as a supply does: their wires had
 /// neither a type nor a voltage and took the default colour.
-const LIBRARY_VERSION: &str = "0.35.1";
+/// 0.35.2 since the IO-Link sensor cable EW-GEN-CBL-29 states its cores' cross-section (3 × 0.25 mm²).
+const LIBRARY_VERSION: &str = "0.35.2";
 /// The version of a part not in [`BUMPED`]: 0.1.1 since every part gained its Dutch description.
 const PART_VERSION: &str = "0.1.1";
 /// The parts whose content changed after 0.1.0, at their next patch version (the selector switch on a
@@ -175,6 +176,7 @@ const BUMPED: &[(&str, &str)] = &[
     ("EW-GEN-CBL-17", "0.1.3"),
     ("EW-GEN-CBL-25", "0.1.3"),
     ("EW-GEN-CBL-6", "0.1.2"),
+    ("EW-GEN-CBL-29", "0.1.2"),
     ("EW-GEN-SIL-1", "0.1.3"),
     ("EW-GEN-STP-1", "0.1.2"),
     ("EW-GEN-VLV-3", "0.1.4"),

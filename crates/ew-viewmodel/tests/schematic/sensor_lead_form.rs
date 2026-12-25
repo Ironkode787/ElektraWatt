@@ -60,8 +60,8 @@ fn the_form_opens_on_a_sensors_lead_and_apply_alone_makes_the_next() {
     }
     done(&mut s, "cable.from_wires", json!({}));
     let f = form(&s);
-    // No power cable is proposed for a lead: the size, to be typed.
-    assert_eq!(value(&f, "part"), "");
+    // The starter sensor cable (matching the pins' colours) is proposed, never a power cable.
+    assert_eq!(value(&f, "part"), "EW-GEN-CBL-29");
     // Nothing says that a maker made its ends: a person does.
     assert_eq!(value(&f, "pre_assembled"), "false");
     s.set_form_field("pre_assembled", "true");

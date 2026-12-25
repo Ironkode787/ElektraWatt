@@ -317,7 +317,7 @@ fn cable_type_list_shows_shielded_omitted_reasons_new_in_sight_and_typed_number(
     select_both(&mut d, &pixel);
     d.input(&click(d.find("Cable").expect("Cable on the Draw tab")));
     shown(&mut d);
-    let (options, proposed_part, cbl8, cbl23, cbl29, cbl29_disabled, cbl8_pos, cbl29_pos) =
+    let (options, proposed_part, cbl8, cbl23, cbl27, cbl27_disabled, cbl8_pos, cbl27_pos) =
         match d.shell_mut().dialog().cloned() {
             Some(Dialog::Form(f)) => {
                 let opts = f.fields[0].options.clone();
@@ -328,9 +328,9 @@ fn cable_type_list_shows_shielded_omitted_reasons_new_in_sight_and_typed_number(
                 };
                 let (i8, c8) = find("EW-GEN-CBL-8").expect("EW-GEN-CBL-8 in list");
                 let (_, c23) = find("EW-GEN-CBL-23").expect("EW-GEN-CBL-23 in list");
-                let (i29, c29) = find("EW-GEN-CBL-29").expect("EW-GEN-CBL-29 in list");
-                let dis29 = d.shell_mut().form_option_disabled(&f, "part", &c29.0);
-                (opts, f.fields[0].value.clone(), c8, c23, c29, dis29, i8, i29)
+                let (i27, c27) = find("EW-GEN-CBL-27").expect("EW-GEN-CBL-27 in list");
+                let dis27 = d.shell_mut().form_option_disabled(&f, "part", &c27.0);
+                (opts, f.fields[0].value.clone(), c8, c23, c27, dis27, i8, i27)
             }
             other => panic!("not the Cable form: {other:?}"),
         };
@@ -349,21 +349,21 @@ fn cable_type_list_shows_shielded_omitted_reasons_new_in_sight_and_typed_number(
         cbl8.1
     );
     assert!(
-        !cbl29_disabled,
+        !cbl27_disabled,
         "missing cross-section is not a refusal: {:?}",
-        cbl29
+        cbl27
     );
     assert!(
-        cbl29.1.contains("no cross-section"),
+        cbl27.1.contains("no cross-section"),
         "missing cross-section noted as fact: {}",
-        cbl29.1
+        cbl27.1
     );
     assert!(
-        cbl8_pos < cbl29_pos,
-        "cables without cross-section rank after sized cables: {cbl8_pos} vs {cbl29_pos}"
+        cbl8_pos < cbl27_pos,
+        "cables without cross-section rank after sized cables: {cbl8_pos} vs {cbl27_pos}"
     );
     assert_ne!(
-        proposed_part, "EW-GEN-CBL-29",
+        proposed_part, "EW-GEN-CBL-27",
         "missing-csa cable is not auto-proposed for non-lead wires"
     );
     // Typing an existing cable part number selects that part rather than falling back to "No part".
@@ -431,7 +431,7 @@ fn sensor_lead_offers_sensor_cable_reopens_on_second_sensor_and_refuses_too_few_
         shown(d);
     };
 
-    // First sensor (-201B1): EW-GEN-CBL-29 is offered (not greyed) with "no cross-section" as a fact.
+    // First sensor (-201B1): EW-GEN-CBL-29 is offered (not greyed) with its 3X0.25 cross-section.
     open_sensor_cable(&mut d, "-201B1");
     match d.shell_mut().dialog().cloned() {
         Some(Dialog::Form(f)) => {
@@ -445,7 +445,7 @@ fn sensor_lead_offers_sensor_cable_reopens_on_second_sensor_and_refuses_too_few_
                 !d.shell_mut().form_option_disabled(&f, "part", &c29.0),
                 "EW-GEN-CBL-29 must be choosable on sensor wires: {c29:?}"
             );
-            assert!(c29.1.contains("no cross-section"), "fact shown: {}", c29.1);
+            assert!(c29.1.contains("3X0.25"), "size shown: {}", c29.1);
         }
         other => panic!("not the Cable form: {other:?}"),
     }
