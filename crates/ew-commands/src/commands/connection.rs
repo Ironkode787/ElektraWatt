@@ -479,8 +479,10 @@ impl Connect {
         };
         let (kind, joint) = super::port_ends::drawn_kind(tx, &line)?;
         line.kind = kind;
+        let ends = [line.a.clone(), line.b.clone()];
         tx.insert(line)?;
         settle_joins(tx, &made)?;
+        super::earth_order::order_earth(tx, &ends)?;
         Ok((new_id, joint))
     }
 }
@@ -1475,6 +1477,7 @@ impl Command for DrawToIp {
         let b = Endpoint::Cp(function, idx);
         require_route(tx, self.page, &a, &b, &self.route, "/route")?;
         let key = (Kind::Connection, new_id.cast());
+        let start = a.clone();
         tx.insert(Connection {
             id: new_id,
             v: 1,
@@ -1490,6 +1493,7 @@ impl Command for DrawToIp {
             extra: Extra::new(),
         })?;
         settle_joins(tx, &made)?;
+        super::earth_order::order_earth(tx, &[start])?;
         Ok(Outcome::primary(key))
     }
 }

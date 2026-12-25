@@ -531,3 +531,17 @@ impl Query for PotentialFlow {
         Arc::new(flow.entries.get(key).cloned())
     }
 }
+
+/// The final type of a potential: its flow entry's (own or propagated), else its own.
+pub fn final_type(q: &Q, p: PotentialId) -> Option<PotentialType> {
+    q.get::<PotentialFlow>(p)
+        .as_ref()
+        .as_ref()
+        .and_then(|e| e.ptype.as_ref().map(|a| a.value.clone()))
+        .or_else(|| {
+            q.get::<crate::PotentialAttrsOf>(p)
+                .ptype
+                .as_ref()
+                .map(|a| a.value.clone())
+        })
+}

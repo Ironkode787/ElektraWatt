@@ -642,14 +642,14 @@ fn hint_wire(
     if let Some(joint) = joint {
         super::port_ends::say_joint(tx, joint)?;
     }
-    match (to, joins_sequence) {
+    match (&to, joins_sequence) {
         (Endpoint::Junction(j), true) => {
-            tx.update::<Junction>(j, |j| j.sequence.push(id))?;
+            tx.update::<Junction>(*j, |j| j.sequence.push(id))?;
         }
-        (Endpoint::Junction(j), false) => crate::commands::connection::settle_joins(tx, &[j])?,
+        (Endpoint::Junction(j), false) => crate::commands::connection::settle_joins(tx, &[*j])?,
         _ => {}
     }
-    Ok(())
+    super::earth_order::order_earth(tx, &[to])
 }
 
 /// What a hint names that does not exist (any more), as a phrase for a notice.

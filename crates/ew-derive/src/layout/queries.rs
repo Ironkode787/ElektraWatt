@@ -17,9 +17,9 @@ use ew_ids::Id;
 use ew_mltext::{NaturalKey, natural_key};
 use ew_rds::Aspect;
 use ew_schema::{
-    Carrier, CarrierKind, CarrierParams, CarrierRef, CategoryKey, Device, Enclosure, LayoutSpace, LibCopy,
-    MechData, MountKind, MountingSurface, Page, Part, PartRef, PartUse, Placement, Realisation, Realised,
-    StructureNode,
+    Carrier, CarrierKind, CarrierParams, CarrierRef, CategoryKey, Device, Enclosure, Function, LayoutSpace,
+    LibCopy, MechData, MountKind, MountingSurface, Page, Part, PartRef, PartUse, Placement, Realisation,
+    Realised, StructureNode,
 };
 use ew_units::{Nm, Pt2, Rect};
 
@@ -40,6 +40,22 @@ pub const UNKNOWN_SIDE: i64 = 20_000_000;
 pub fn is_earth_point(category: &CategoryKey) -> bool {
     let (a, _, c) = category;
     a.as_str() == "EarthingBar" && c.as_str() == "Point"
+}
+
+/// Whether the function `f` is a bar or a point of the family `EarthingBar`.
+pub fn is_earthing(q: &Q, f: Id<Function>) -> bool {
+    let def = q.functions().get(f).and_then(|f| q.fndefs().get(f.def));
+    def.is_some_and(|d| d.item.category.0.as_str() == "EarthingBar")
+}
+
+/// Whether the device of the function `f` may carry an earth on to others (doc 08 §3.7): a terminal, an earthing bar or
+/// an earth symbol. Any other device takes the earth of those behind it along when it is taken out.
+pub fn carries_earth(q: &Q, f: Id<Function>) -> bool {
+    is_earthing(q, f)
+        || q.functions()
+            .get(f)
+            .and_then(|f| q.devices().get(f.device?))
+            .is_some_and(|d| d.aspects.terminal.is_some())
 }
 
 /// Whether a device is an earth connection (D8 case 8): it has functions, every one drawn with an earth point

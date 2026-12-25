@@ -215,7 +215,7 @@ pub use bus_symbol::{
     part_bus_symbol, socket_mismatch, texts_clear,
 };
 pub use drive_column::{FieldFit, Growth, field_fit};
-pub use flow::{Feeder, Flow, FlowBfs, FlowEntry, Load, PotentialFlow, Upstream};
+pub use flow::{Feeder, Flow, FlowBfs, FlowEntry, Load, PotentialFlow, Upstream, final_type};
 pub use flow_distance::{CpFlowDistanceOf, CpFlowDistances};
 pub use fluid::{
     FluidNets, FluidTube, FluidTubes, Galleries, PartPositions, PositionCount, SetOnTube, ValvePort,

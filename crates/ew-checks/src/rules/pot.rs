@@ -31,6 +31,8 @@ use ew_schema::{
 };
 use ew_units::Dec3;
 
+pub(crate) use ew_derive::final_type;
+
 use crate::finding::{Finding, QuickFix, Severity, Target};
 use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 use crate::rules::term::{full_tag, location_text};
@@ -189,20 +191,6 @@ fn owner(q: &Q, candidates: impl IntoIterator<Item = PotentialId>) -> Option<Pot
 /// reported by the one that prints first.
 pub(crate) fn owns_wire(q: &Q, p: PotentialId, wire: &PhysicalWire) -> bool {
     owner(q, wire.potentials.iter().copied()) == Some(p)
-}
-
-/// The final type of a potential: its flow entry's (own or propagated), else its own.
-pub(crate) fn final_type(q: &Q, p: PotentialId) -> Option<PotentialType> {
-    q.get::<PotentialFlow>(p)
-        .as_ref()
-        .as_ref()
-        .and_then(|e| e.ptype.as_ref().map(|a| a.value.clone()))
-        .or_else(|| {
-            q.get::<PotentialAttrsOf>(p)
-                .ptype
-                .as_ref()
-                .map(|a| a.value.clone())
-        })
 }
 
 /// A wire as a message prints it: its wire number (`101.3`), a core as `<cable>/<core>` (`-3W1/BU`), else its two

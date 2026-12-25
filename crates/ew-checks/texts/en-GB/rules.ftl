@@ -1463,6 +1463,19 @@ rule-ew-pot-025 = { $count ->
     .title = Wires before the first protection
     .hint = Type the rated current of the protection before the supply point in Project properties (Supply, Upstream rating), or draw the protective device that stands before these wires.
 
+rule-ew-pot-026 = Clamp { $clamp } carries the protective earth on to { $lost }{ $more ->
+        [none] {""}
+       *[other] {" "}and { $more } more
+    }, which { $count ->
+        [one] loses
+       *[many] lose
+    } it when { $device } is taken out. Join the wires at { $form ->
+        [named] { $join }
+       *[none] a PE terminal or a PE bar
+    } instead, and take one wire from there to { $device }.
+    .title = Earth carried on by a device
+    .hint = Join the protective conductors at a PE terminal, a PE bar or an earth symbol, and take one wire from there to each device.
+
 ## EW-RDS (EW-IEC81346): reference designations
 
 rule-ew-rds-001 = { $device } does not parse as an IEC 81346 designation: { $reason ->

@@ -987,7 +987,7 @@
 {"action":"canvas.press","params":{"x_mm":161.143,"y_mm":67.2}}
 {"action":"canvas.release","params":{"x_mm":161.143,"y_mm":67.2}}
 {"action":"junction.open","params":{}}
-{"action":"junction.member","params":{"from":2,"to":0}}
+{"action":"junction.member","params":{"from":1,"to":0}}
 {"action":"junction.wiring","params":{"wiring":"star"}}
 {"action":"ui.dismiss","params":{}}
 {"action":"page.goto","params":{"folio":"902"}}

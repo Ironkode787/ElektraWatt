@@ -39,6 +39,7 @@ change here.
 - behaviour-change: A wire behind a device drawn as a box, a filter or a drive, takes the size of the largest feeder of that device, and Properties names it; it fell back to 0.75 or 2.5 mm².
 - behaviour-change: The wires from the supply to the first breaker take their size from the Upstream rating of the supply in Project properties. Where that is empty, the check names them (EW-POT-025), and so does the step that raises the rating of a breaker they are too thin for.
 - behaviour-change: A second supply no longer becomes the origin of the project's supply while the first one stands in the drawing.
+- behaviour-change: The check warns where a device's clamp carries the protective earth on to another device (EW-POT-026), and says where to join instead. A wire drawn onto a protective conductor puts the device last in the chain, or starts both devices from the terminal.
 - behaviour-change: The two earth screws of one device count as one earth: what is wired to the second is no PE island.
 - behaviour-change: The arrows of a supply that stands free have the spacing of a strip's terminals, so a strip drawn beside them meets every arrow. A terminal placed alone steps off its neighbour by the same spacing.
 - behaviour-change: The Page column of the PLC overview and the I/O list is the place of a channel's target. A spare channel leaves it empty, unless its card is drawn over several pages; it gave its card's own place.

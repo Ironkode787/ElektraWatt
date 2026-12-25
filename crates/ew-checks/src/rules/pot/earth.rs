@@ -2,9 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The EW-POT rules of the earth (doc 15 §4.3; content in doc 08 §8.1): EW-POT-002 (a PELV or SELV potential's
-//! bond), EW-POT-003 (an FE pin on PE), EW-POT-006 (PE undersized, with its sizing table) and EW-POT-008 (PE island).
+//! bond), EW-POT-003 (an FE pin on PE), EW-POT-006 (PE undersized, with its sizing table), EW-POT-008 (PE island) and
+//! EW-POT-026 (an earth that a device's clamp carries on).
 
 use super::*;
+use ew_derive::layout::{carries_earth, is_earthing};
+
+use crate::rules::system::{SHOWN_DEVICES, counted, named, one_or_many};
 
 // ---------------------------------------------------------------------------------------------------------
 // EW-POT-002
@@ -695,6 +699,191 @@ fn first_point(q: &Q, partition: &ew_derive::Partition, p: PotentialId) -> Optio
                 .then_with(|| a.cmp(b))
                 .then_with(|| natural_cmp(pa, pb))
         })
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// EW-POT-026
+
+/// EW-POT-026 "Earth carried on by a device" (doc 08 §3.7): safety, o r, warning, potential.
+pub const EARTH_THROUGH_DEVICE: RuleMeta = RuleMeta {
+    id: "EW-POT-026",
+    message: key!("rule-ew-pot-026"),
+    code: "005026",
+    kind: RuleKind::Safety,
+    modes: Modes::letters("or"),
+    severity: Severity::Warning,
+    release_severity: None,
+    scope: ScopeKind::Potential,
+    supersedes: &[],
+    release: Release::Mvp,
+};
+
+/// EW-POT-026 (doc 08 §3.7): a clamp of a device with two protective wires or more, over which alone the earth reaches
+/// another device, which loses it when this one is taken out. A terminal, a bar and an earth symbol may carry an earth
+/// on ([`carries_earth`]). The earth of the potential comes from the incoming PE, an earth symbol or the rail of a bonded
+/// terminal, else from its bars; without any of these nothing is judged here. One finding per clamp, targets the device
+/// and those that would lose their earth.
+#[derive(Clone, Copy, Debug)]
+pub struct EarthThroughDevice;
+
+/// The conductors of one PE potential, between its connection points.
+struct EarthGraph {
+    /// What each point is joined to: by a wire, by a bridge, on its device, or over the rail.
+    joined: BTreeMap<CpRef, BTreeSet<CpRef>>,
+    /// The points where the earth comes from.
+    sources: BTreeSet<CpRef>,
+    /// The points at the other ends of the wires at each clamp, one per wire.
+    wires: BTreeMap<CpRef, Vec<CpRef>>,
+}
+
+impl EarthGraph {
+    fn of(q: &Q, p: PotentialId) -> EarthGraph {
+        let mut g = EarthGraph {
+            joined: BTreeMap::new(),
+            sources: BTreeSet::new(),
+            wires: BTreeMap::new(),
+        };
+        let partition = q.get::<PotentialPartition>(());
+        let Some(potential) = partition.get(p) else {
+            return g;
+        };
+        let mut on_device: BTreeMap<Id<Device>, CpRef> = BTreeMap::new();
+        for cp in &potential.cps {
+            let function = q.functions().get(cp.function);
+            if let Some(device) = function.and_then(|f| f.device) {
+                let first = *on_device.entry(device).or_insert(*cp);
+                g.join(first, *cp);
+            }
+            let def = function.and_then(|f| q.fndefs().get(f.def));
+            if def.is_some_and(|d| ew_derive::layout::is_earth_point(&d.item.category)) {
+                g.sources.insert(*cp);
+            }
+            for c in q.idx().connections_at(cp.key()) {
+                if let Some(c) = q.connections().get(c)
+                    && matches!(c.kind, ew_schema::ConnectionKind::Bridge(_))
+                    && let (Some(EndpointKey::Cp(f, a)), Some(EndpointKey::Cp(g2, b))) =
+                        (EndpointKey::of(&c.a), EndpointKey::of(&c.b))
+                {
+                    g.join(CpRef::new(f, a), CpRef::new(g2, b));
+                }
+            }
+        }
+        for rail in q.get::<ew_derive::RailBondsQ>(()).by_location.values() {
+            let mut on: Vec<CpRef> = rail.clone();
+            on.retain(|cp| potential.cps.binary_search(cp).is_ok());
+            g.sources.extend(on);
+        }
+        for w in &q.get::<PhysicalWiresOf>(p).wires {
+            let [a, b] = w.ends;
+            if w.bond.is_some() {
+                continue;
+            }
+            g.join(a.cp, b.cp);
+            for (at, to) in [(a, b), (b, a)] {
+                match at.kind {
+                    EndKind::Device => {
+                        let clamp = ew_derive::joined_points(q, at.cp).first().copied();
+                        g.wires.entry(clamp.unwrap_or(at.cp)).or_default().push(to.cp);
+                    }
+                    EndKind::External => {
+                        g.sources.insert(at.cp);
+                    }
+                    EndKind::Open => {}
+                }
+            }
+        }
+        if g.sources.is_empty() {
+            let bars = potential.cps.iter().filter(|cp| is_earthing(q, cp.function));
+            g.sources = bars.copied().collect();
+        }
+        g
+    }
+
+    fn join(&mut self, a: CpRef, b: CpRef) {
+        self.joined.entry(a).or_default().insert(b);
+        self.joined.entry(b).or_default().insert(a);
+    }
+
+    /// The points the earth reaches without `gone`.
+    fn reached(&self, gone: &[CpRef]) -> BTreeSet<CpRef> {
+        let mut out: BTreeSet<CpRef> = BTreeSet::new();
+        let mut next: Vec<CpRef> = self.sources.iter().copied().collect();
+        while let Some(cp) = next.pop() {
+            if gone.contains(&cp) || !out.insert(cp) {
+                continue;
+            }
+            next.extend(self.joined.get(&cp).into_iter().flatten());
+        }
+        out
+    }
+}
+
+impl Rule for EarthThroughDevice {
+    fn meta(&self) -> &'static RuleMeta {
+        &EARTH_THROUGH_DEVICE
+    }
+
+    fn run(&self, q: &Q, scope: &Scope) -> Vec<Finding> {
+        let Scope::Potential(p) = *scope else {
+            return Vec::new();
+        };
+        if final_type(q, p) != Some(PotentialType::Pe) {
+            return Vec::new();
+        }
+        let device_of = |cp: &CpRef| q.functions().get(cp.function).and_then(|f| f.device);
+        let g = EarthGraph::of(q, p);
+        let mut out = Vec::new();
+        for (clamp, others) in g.wires.iter().filter(|(_, others)| others.len() > 1) {
+            let Some(device) = device_of(clamp).filter(|_| !carries_earth(q, clamp.function)) else {
+                continue;
+            };
+            let gone = ew_derive::joined_points(q, *clamp);
+            let (with, without) = (g.reached(&[]), g.reached(&gone));
+            let mut lost: BTreeMap<Id<Device>, bool> = with
+                .difference(&without)
+                .filter_map(|cp| Some((device_of(cp)?, carries_earth(q, cp.function))))
+                .filter(|(d, _)| *d != device)
+                .collect();
+            // The terminals between are named only where no device stands behind them.
+            if lost.values().any(|holder| !holder) {
+                lost.retain(|_, holder| !*holder);
+            }
+            if lost.is_empty() {
+                continue;
+            }
+            let name = |d: Id<Device>| full_tag(q, d, ew_derive::text::record(Kind::Device));
+            let mut losing: Vec<(Named, Id<Device>)> = lost.into_keys().map(|d| (name(d), d)).collect();
+            losing.sort_by(|a, b| a.0.order(&b.0));
+            // Where to join instead: a terminal or a bar that keeps its earth, the one wired to the clamp first.
+            let holders = |cps: &mut dyn Iterator<Item = &CpRef>| -> Option<Named> {
+                let kept = cps.filter(|cp| without.contains(cp) && carries_earth(q, cp.function));
+                kept.filter_map(device_of).map(name).min_by(|a, b| a.order(b))
+            };
+            let join = holders(&mut others.iter()).or_else(|| holders(&mut without.iter()));
+            let more = losing.len().saturating_sub(SHOWN_DEVICES);
+            let shown = losing.iter().take(SHOWN_DEVICES).map(|(n, _)| n.clone());
+            let tag = name(device);
+            let mut finding = Finding::new(
+                &EARTH_THROUGH_DEVICE,
+                std::iter::once(device)
+                    .chain(losing.iter().map(|(_, d)| *d))
+                    .map(|d| Target::new(Kind::Device, d)),
+                cp_label(q, *clamp),
+                tag.clone(),
+            )
+            .arg("device", tag)
+            .arg("clamp", cp_label(q, *clamp))
+            .arg("lost", named(shown, more))
+            .arg("more", counted(more))
+            .arg("count", one_or_many(losing.len()))
+            .arg("form", if join.is_some() { "named" } else { "none" });
+            if let Some(join) = join {
+                finding = finding.arg("join", join);
+            }
+            out.push(finding);
+        }
+        out
+    }
 }
 
 #[cfg(test)]

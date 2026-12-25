@@ -1434,6 +1434,19 @@ rule-ew-pot-025 = { $count ->
     .title = Draden vóór de eerste beveiliging
     .hint = Vul in de projecteigenschappen de nominale stroom in van de beveiliging vóór het voedingspunt (Voeding, Voorbeveiliging), of teken het beveiligingsapparaat dat vóór deze draden staat.
 
+rule-ew-pot-026 = Klem { $clamp } voert de beschermingsaarde door naar { $lost }{ $more ->
+        [none] {""}
+       *[other] {" "}en nog { $more }
+    }, { $count ->
+        [one] die zijn aarde kwijt is
+       *[many] die hun aarde kwijt zijn
+    } als { $device } wordt weggenomen. Verbind de draden op { $form ->
+        [named] { $join }
+       *[none] een PE-klem of een PE-rail
+    }, met één draad vandaar naar { $device }.
+    .title = Aarde doorgevoerd door een apparaat
+    .hint = Verbind de beschermingsleidingen op een PE-klem, een PE-rail of een aardsymbool, met vandaar één draad naar elk apparaat.
+
 rule-ew-rds-001 = { $device } is geen geldige IEC 81346-aanduiding: { $reason ->
         [empty] lege referentieaanduiding
         [prefix] het voorteken ontbreekt (zoals '-' of '+')
