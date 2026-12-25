@@ -224,6 +224,19 @@ form-accessory-where-start = at the start
 form-accessory-where-after = after terminal { $p0 }
 form-accessory-where-end = at the end
 form-accessory-ok = Add
+
+# What it is… of an imported element (doc 14 §4.18).
+form-element-what = What it is
+form-element-applies = Applies to
+form-element-points = Its points
+form-element-point = Point
+form-element-pin = Pin
+form-element-no-pin = no pin of it
+form-element-point-unnamed = point { $p0 }
+form-element-all = { $p0 ->
+        [one] the 1 element drawn with this symbol
+       *[other] all { $p0 } elements drawn with this symbol
+    }
 form-template-folder = Folder
 form-template-pages = Also keep its pages and their devices
 form-template-use = New projects start from it

@@ -110,6 +110,7 @@ command-edit-delete = Verwijderen
 command-edit-paste = Plakken
 command-external_ref-create = Externe verwijzing maken
 command-ip-supply_in = Markeren waar de voeding binnenkomt
+command-symbol-set_function = Zeggen wat een geïmporteerd element is
 command-fields-set = Eigenschap instellen
 command-fields-set_many = Eigenschappen instellen
 command-ip-arrange = Onderbrekingspunten schikken
@@ -291,6 +292,7 @@ action-ip-name-hint = Enter of Tab beëindigt de naam en geeft de toetsen terug 
 action-ip-external = Externe verwijzing
 action-ip-continue-on = Voortzetten op pagina…
 action-ip-supply-in = Voeding komt hier binnen…
+action-symbol-set-function = Wat het is…
 action-ui-app-menu = App-menu
 action-ui-context-menu = Contextmenu
 # Supply on the Draw tab: what comes in, placed as supply marks in one go.

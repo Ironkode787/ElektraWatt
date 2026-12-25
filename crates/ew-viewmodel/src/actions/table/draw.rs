@@ -1531,6 +1531,19 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
             ),
         ))),
     )),
+    // What it is… of an imported element (its right-click menu, Properties and the part dialog).
+    keeps_banner(with_params(
+        "function?:text, points?:json, element?:text",
+        act(
+            "symbol.set_function",
+            Command,
+            Menu::Draw,
+            &[],
+            element_to_say,
+            grp(Group::Connect),
+            |s, p| s.lens_mut::<schematic::State>().act_set_element_function(p),
+        ),
+    )),
     // Supply comes in here… on the selected terminals or interruption points (their right-click menu and Properties).
     keeps_banner(with_params(
         "system?:enum(@SUPPLY_SYSTEMS), names?:text, voltage?:text, conductors?:json, location?:text, device?:text, remove?:bool, group?:bool",

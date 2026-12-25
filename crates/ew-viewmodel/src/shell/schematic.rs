@@ -13,6 +13,8 @@ mod terminals;
 mod supply_form;
 // Supply comes in here… on terminals and interruption points.
 mod supply_in;
+// What it is… of an imported element.
+mod element_function;
 // The notice above the canvas tool bar while no supply reaches a protective device.
 mod supply_notice;
 // The Draw tab's Supply: its marks float on the pointer.

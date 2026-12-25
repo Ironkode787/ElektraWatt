@@ -219,6 +219,19 @@ form-accessory-where-start = aan het begin
 form-accessory-where-after = na klem { $p0 }
 form-accessory-where-end = aan het eind
 form-accessory-ok = Toevoegen
+
+# What it is… of an imported element (doc 14 §4.18).
+form-element-what = Wat het is
+form-element-applies = Geldt voor
+form-element-points = De punten
+form-element-point = Punt
+form-element-pin = Pen
+form-element-no-pin = geen pen ervan
+form-element-point-unnamed = punt { $p0 }
+form-element-all = { $p0 ->
+        [one] het ene element dat met dit symbool is getekend
+       *[other] alle { $p0 } elementen die met dit symbool zijn getekend
+    }
 form-template-folder = Map
 form-template-pages = Ook de pagina's en hun apparaten bewaren
 form-template-use = Nieuwe projecten beginnen ermee

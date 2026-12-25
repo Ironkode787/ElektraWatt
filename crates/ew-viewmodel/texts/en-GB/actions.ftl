@@ -57,6 +57,7 @@ command-edit-delete = Delete
 command-edit-paste = Paste
 command-external_ref-create = Create external reference
 command-ip-supply_in = Mark where the supply comes in
+command-symbol-set_function = Say what an imported element is
 command-fields-set = Set property
 command-fields-set_many = Set properties
 command-ip-arrange = Arrange interruption points
@@ -251,6 +252,7 @@ action-ip-external = External reference
 action-ip-continue-on = Continue on page…
 # The selected interruption points are where the supply comes in from another drawing set.
 action-ip-supply-in = Supply comes in here…
+action-symbol-set-function = What it is…
 action-ui-app-menu = App menu
 action-ui-context-menu = Context menu
 # Supply on the Draw tab: what comes in, placed as supply marks in one go.

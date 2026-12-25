@@ -369,8 +369,8 @@ supply. The fit rule was right; what it was given was wrong. It does not change 
 fills it: `ew_schema::starter::stands_for(&FnDef) -> Option<key>`, beside `form_stands_for`: which starter function
 QElectroTech's kind, state, path and number of points tell. The FnDef then takes that function's category, contact kind
 and inner links, and each point the side and level of its pin. A point keeps its index, so no wire moves, and a name the
-element gives it; a point without a name takes the pin's. Points pair with pins by name; where none has a name, by
-order. The symbol map (§4.17) still comes first and binds as it did.
+element gives it; a point without a name takes the pin's, and so does one a person says the pin of (What it is…), since
+a part goes by the names of its pins. Points pair with pins by name; where none has a name, by order. The symbol map (§4.17) still comes first and binds as it did.
 
 | QElectroTech says | It is |
 |---|---|
@@ -383,7 +383,7 @@ order. The symbol map (§4.17) still comes first and binds as it did.
 
 **A person says it in the window:** **What it is…** ("Wat het is…") in the Properties of an imported element, and as a
 link in the part dialog where no part can stand because of its kind. A small form: the list of the symbol editor's What
-it is (`symbol_kinds`), one row per point with its pin, and "for all 6 elements drawn with this symbol". Apply is one
+it is (`symbol_kinds`, those with an electrical pin), one row per point with its pin, and "for all 6 elements drawn with this symbol". Apply is one
 new command, `symbol.set_function`, one undo step; it writes the same record by the same filling. The library commands
 refuse a project's own copies, hence the new one. A pin given twice is refused in words, and so is a terminal made of
 something else or the reverse: a terminal stands on a strip, and the symbol map at the import does that.

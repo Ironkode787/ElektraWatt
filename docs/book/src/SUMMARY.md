@@ -191,6 +191,7 @@
     - [`structure.delete_node`](reference/commands/structure.delete_node.md)
     - [`structure.merge_nodes`](reference/commands/structure.merge_nodes.md)
     - [`structure.move_node`](reference/commands/structure.move_node.md)
+    - [`symbol.set_function`](reference/commands/symbol.set_function.md)
     - [`terminal.add`](reference/commands/terminal.add.md)
     - [`terminal.designate`](reference/commands/terminal.designate.md)
     - [`terminal.face_card`](reference/commands/terminal.face_card.md)

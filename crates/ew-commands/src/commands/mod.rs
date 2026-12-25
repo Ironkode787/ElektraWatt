@@ -78,6 +78,7 @@ mod structure;
 pub(crate) mod structure_box;
 mod supply;
 mod swap_sides;
+mod symbol_function;
 mod terminal;
 mod terminal_parts;
 mod typeface;
@@ -270,6 +271,8 @@ commands! {
     bus::CreatePhysicalNet,
     bus::SetBusCable,
     library::EmbedLibraryCopies,
+    // What it is…: the function an imported element is (doc 14 §4.18)
+    symbol_function::SetSymbolFunction,
     revision::CreateRevision,
     revision::SetRevisionAuthor,
     revision::WithdrawRevision,

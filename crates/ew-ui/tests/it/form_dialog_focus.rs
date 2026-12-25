@@ -644,6 +644,41 @@ fn every_form_dialog_focuses_its_first_text_field_or_its_primary() {
     h.state_mut().shell_mut().shutdown();
     drop(h);
 
+    // The tutorial's QElectroTech file, imported: What it is… of one of its elements.
+    let qet = tmp.0.join("lamp-circuit.qet");
+    std::fs::copy(
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../docs/book/src/tutorials/files/lamp-circuit.qet"
+        ),
+        &qet,
+    )
+    .unwrap();
+    let dir = tmp.0.join("lamp-circuit.ew");
+    let mut s = ShellModel::new(Mode::Gui, tmp.config());
+    let from = json!({ "file": qet.to_string_lossy(), "dir": dir.to_string_lossy() });
+    assert_eq!(s.dispatch("file.import_qet", &from), Outcome::Done);
+    assert!(s.wait_jobs().is_empty());
+    let create = json!({ "confirm": true });
+    assert_eq!(s.dispatch("file.import_qet_apply", &create), Outcome::Done);
+    s.shutdown();
+    let mut h = harness(&tmp, Scripted::default(), Some(dir));
+    wait_for_page(&mut h);
+    let reps: Vec<String> = {
+        let canvas = h.state().shell().canvas().expect("the imported page");
+        let reps = canvas.page().tables.reps.iter().filter(|r| r.device.is_some());
+        reps.map(|r| r.id.to_string()).collect()
+    };
+    for rep in reps {
+        dispatch(&mut h, "select.set", json!({ "ids": [rep] }));
+        if h.state().shell().element_link().is_some() {
+            checked.insert(check_form(&mut h, "symbol.set_function", json!({})));
+            break;
+        }
+    }
+    h.state_mut().shell_mut().shutdown();
+    drop(h);
+
     // The release fixture (one open revision V1.0): Approve, Release (blocked), Set author; then, released by the
     // person at the window, Withdraw.
     let dir = tmp.0.join("release-min");

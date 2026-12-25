@@ -200,6 +200,7 @@ impl Whole {
                             here: Some(rep),
                         };
                         self.thing_fits(&Thing::Device(device, at), &mut out);
+                        out.extend(self.element_link());
                         if self.lens::<fluid::State>().selected_to_turn_round().is_some() {
                             out.extend(self.menu_item("fluid.turn_round"));
                         }

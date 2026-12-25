@@ -819,6 +819,10 @@ impl Whole {
         if self.in_form_of("strip.add_accessory") {
             self.accessory_form_follow(name);
         }
+        // What it is…'s pins follow the function.
+        if self.in_form_of("symbol.set_function") {
+            self.element_form_follow(name);
+        }
         if let Some((folio, _)) = refolio {
             let at = self.tools.page_proposal.as_ref().and_then(|p| p.1.clone());
             self.tools.page_proposal = Some((folio, at));

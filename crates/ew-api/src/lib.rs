@@ -118,7 +118,10 @@ mod cmdlog;
 // DXF and DWG import and underlays.
 pub mod dxf;
 pub mod eplan;
+// What an imported element is
+pub mod element_function;
 // External change
+
 mod external_change;
 pub mod fmt;
 pub mod geometry;

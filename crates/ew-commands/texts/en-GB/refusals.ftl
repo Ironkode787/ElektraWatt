@@ -1009,6 +1009,10 @@ refusal-words-section-titled = Section “{ $p0 }”
 refusal-words-section-number = Section { $p0 }
 # library.embed and library.update.
 refusal-library-embed-held = the project holds { $p0 } already; take another version of it with update from library
+refusal-symbol-function-not-imported = What it is… is for an element that came in with a drawing of another program. Change this symbol in Parts.
+refusal-symbol-function-terminal = A terminal stands on a strip: a terminal does not become something else here, nor something else a terminal. A symbol-map.csv beside the drawing's file says it when the file is imported.
+refusal-symbol-function-pin-twice = Pin { $p0 } is given to two points. Give each point a pin of its own.
+refusal-symbol-function-pins = the pins do not fit: one for each point of the element, and each a pin of the function
 refusal-library-update-cp-twice = two updated copies map CP { $p0 } of function { $p1 } differently ({ $p2 } and { $p3 })
 refusal-library-update-blocked = the update takes away pins that something is connected to; keep those pins in the part, or remove what is connected first: { $p0 }
 refusal-library-update-missing = no library holds what the new versions name: { $p0 }; make it in Parts (New part… or New symbol), then try again

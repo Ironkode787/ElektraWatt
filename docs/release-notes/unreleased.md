@@ -73,3 +73,5 @@ change here.
 - behaviour-change: The check of a letter against its function (EW-RDS-003) now also judges the coils, contacts and lamps of an imported project, so it can name devices it passed over before.
 - behaviour-change: A part chosen for a device that was drawn or imported without one gives each of its functions a piece of the part, two contacts two different pairs of pins, and offers the part's other contacts to draw.
 - behaviour-change: A contact placed onto a relay that has no free contact left takes free pins (23 and 24 where 13 and 14 are taken), as one that joins it with Join device… does, and the message says so; EW-CORE-045 names two contacts of one device that print the same pins.
+- behaviour-change: What it is… in the Properties, the right-click menu and the part dialog of an element imported from QElectroTech says which function it is where the import could not tell, and which pin each of its points is: every element drawn with that symbol follows, and the parts of that kind can stand there. It stayed a box that took no such part.
+- api-add: The command `symbol.set_function` says which starter function an imported element is.

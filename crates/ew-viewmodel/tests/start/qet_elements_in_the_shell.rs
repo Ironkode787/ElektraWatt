@@ -1,0 +1,199 @@
+// SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! An imported QElectroTech element in the window (doc 14 §4.18): What it is… says what an element the import does not
+//! know is, from Properties and from the part dialog, and an imported terminal is a terminal.
+
+use crate::common::{Tmp, done, form, refused, select_ids, tables};
+use ew_viewmodel::shell::parts::dialogs::PartsDialog;
+use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellModel};
+use serde_json::json;
+
+const SUPPLY: &str = "ew.fn.psu-ac-dc";
+const SAY: &str = "symbol.set_function";
+
+/// An element definition `name` with a point per entry of `points` (x, whether it is at the top, its name).
+fn definition(name: &str, link: &str, n: usize, points: &[(i32, bool, &str)]) -> String {
+    let points: String = (points.iter().enumerate())
+        .map(|(i, (x, top, name))| {
+            let (y, o) = if *top { (-10, "n") } else { (10, "s") };
+            format!(r#"<terminal x="{x}" y="{y}" orientation="{o}" name="{name}" uuid="{{00000000-0000-4000-9000-0000000{n}000{i}}}"/>"#)
+        })
+        .collect();
+    format!(
+        r#"<element name="{name}.elmt"><definition type="element" version="0.80" link_type="{link}" width="60" height="20" hotspot_x="30" hotspot_y="10"><uuid uuid="{{00000000-0000-4000-8000-00000000000{n}}}"/><names><name lang="en">{name}</name></names><kindInformations/><description><rect x="-25" y="-5" width="50" height="10" rx="0" ry="0" style="line-style:normal;line-weight:normal;filling:none;color:black" antialias="false"/>{points}</description></definition></element>"#
+    )
+}
+
+/// The element `name` placed at `x` with the label `label`.
+fn placed(name: &str, id: usize, x: u32, label: &str) -> String {
+    format!(
+        r#"<element type="embed://import/{name}.elmt" uuid="{{00000000-0000-4000-a000-00000000000{id}}}" x="{x}" y="200" orientation="0"><terminals/><elementInformations><elementInformation name="label">{label}</elementInformation></elementInformations><dynamic_texts/><links_uuids/></element>"#
+    )
+}
+
+/// The window on a file with three elements of one symbol no one knows, with five points, and two terminals.
+fn window(tmp: &Tmp) -> ShellModel {
+    let things: String = (1..=3)
+        .map(|i| placed("thing", i, 100 * i as u32, &format!("-G{i}")))
+        .collect();
+    let terminals: String = (1..=2)
+        .map(|i| placed("terminal", 3 + i, 500 + 50 * i as u32, &format!("X1:{i}")))
+        .collect();
+    let points = [
+        (-20, true, "1"),
+        (-10, true, "2"),
+        (0, true, "3"),
+        (-10, false, "4"),
+        (10, false, "5"),
+    ];
+    let known = definition("thing", "simple", 1, &points)
+        + &definition("terminal", "terminal", 2, &[(0, true, ""), (0, false, "")]);
+    let file = format!(
+        r#"<project version="0.80" title="Unknown"><diagram order="1" folio="1" title="Supply" cols="17" colsize="60" rows="8" rowsize="80" height="660" displaycols="true" displayrows="true"><elements>{things}{terminals}</elements><conductors/></diagram><collection><category name="import">{known}</category></collection></project>"#
+    );
+    let qet = tmp.0.join("drawn.qet");
+    std::fs::write(&qet, file).expect("the file");
+    let dir = tmp.0.join("imported.ew");
+    let text = |p: &std::path::Path| p.to_string_lossy().into_owned();
+    let mut s = tmp.empty_shell(Mode::Gui);
+    done(&mut s, "file.import_qet", json!({ "file": text(&qet), "dir": text(&dir) }));
+    assert!(s.wait_jobs().is_empty());
+    done(&mut s, "file.import_qet_apply", json!({ "confirm": true }));
+    assert!(s.wait_jobs().is_empty());
+    done(&mut s, "page.goto", json!({ "folio": "1" }));
+    s
+}
+
+/// The symbols of the page that are terminals, or that are not.
+fn symbols(s: &ShellModel, terminal: bool) -> Vec<String> {
+    (tables(s).reps.iter())
+        .filter(|r| r.terminal == terminal && !r.functions.is_empty())
+        .map(|r| r.id.to_string())
+        .collect()
+}
+
+/// The pin of each point of the open form, in the words of its list.
+fn pins(s: &ShellModel) -> Vec<String> {
+    let table = form(s).table.expect("the points");
+    let words = |v: &String| table.lists[1].iter().find(|(value, _)| value == v);
+    (table.rows.iter())
+        .map(|r| words(&r.cells[0]).expect("a pin of the list").1.clone())
+        .collect()
+}
+
+/// Chooses the pin `pin`, by its words, for point `row` of the open form.
+fn give(s: &mut ShellModel, row: usize, pin: &str) {
+    let list = form(s).table.expect("the points").lists[1].clone();
+    let (value, _) = list.iter().find(|(_, w)| w == pin).expect("a pin of the list");
+    s.set_form_table_cell(row, Some(0), value);
+}
+
+/// The labels the page prints at the points of the symbol `rep`, in their order.
+fn printed(s: &ShellModel, rep: &str) -> Vec<String> {
+    let all = tables(s);
+    let mut points: Vec<_> = (all.cps.iter()).filter(|c| c.rep.to_string() == rep).collect();
+    points.sort_by_key(|c| c.idx);
+    (points.iter())
+        .map(|c| c.label.rsplit(':').next().unwrap_or_default().to_owned())
+        .collect()
+}
+
+/// Whether a supply part can stand in the open part dialog.
+fn supply_stands(s: &mut ShellModel) -> bool {
+    done(s, "part.search", json!({ "text": "EW-GEN-PSU-1" }));
+    match s.dialog() {
+        Some(Dialog::Parts(PartsDialog::PartChoose(c))) => c.standing > 0,
+        other => panic!("no part dialog: {other:?}"),
+    }
+}
+
+/// A person selects an element the import took for a box and says in Properties what it is: the form proposes the pins,
+/// follows the function, says for how many elements it is, and refuses a pin given twice in words. All three elements
+/// follow, in one step that Undo takes back.
+#[test]
+fn what_it_is_is_said_in_properties_for_every_element_of_the_symbol() {
+    let tmp = Tmp::new("qet-what-it-is");
+    let mut s = window(&tmp);
+    let things = symbols(&s, false);
+    assert_eq!(things.len(), 3);
+    assert!(s.element_link().is_none(), "nothing is selected");
+    select_ids(&mut s, &things[..1]);
+    let link = s.element_link().expect("the link in Properties");
+    assert!(link.enabled);
+    done(&mut s, link.id, link.params);
+
+    let open = form(&s);
+    assert!(open.table.is_none(), "a box has points of its own");
+    let applies = open.fields.iter().find(|f| f.name == "element").expect("the line");
+    assert!(applies.fixed().expect("a line").contains('3'));
+
+    s.set_form_field("function", SUPPLY);
+    assert_eq!(pins(&s), ["L", "N", "PE", "+ (1)", "+ (2)"], "as the function has them");
+    give(&mut s, 4, "- (1)");
+    give(&mut s, 0, "N");
+    let _ = s.submit_form();
+    let why = form(&s).error.expect("refused in the form");
+    assert!(format!("{why:?}").contains('N'), "{why:?}");
+    give(&mut s, 1, "L");
+    assert_eq!(s.submit_form(), Outcome::Done);
+    assert!(s.dialog().is_none(), "the form closes");
+    for thing in &things {
+        assert_eq!(printed(&s, thing), ["N", "L", "PE", "+", "-"]);
+    }
+    // It opens again on what was said.
+    done(&mut s, SAY, json!({}));
+    assert_eq!(pins(&s), ["N", "L", "PE", "+ (1)", "- (1)"]);
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(printed(&s, &things[2]), ["1", "2", "3", "4", "5"]);
+}
+
+/// The part dialog of a box offers no part of its kind and has the link to What it is…; what is said there lets a
+/// supply stand.
+#[test]
+fn the_part_dialog_leads_to_what_it_is_where_no_part_of_its_kind_stands() {
+    let tmp = Tmp::new("qet-what-in-parts");
+    let mut s = window(&tmp);
+    let things = symbols(&s, false);
+    select_ids(&mut s, &things[..1]);
+    done(&mut s, "part.choose", json!({}));
+    assert!(!supply_stands(&mut s), "a box is no supply");
+    let link = s.part_element_link().expect("the link in the part dialog");
+    done(&mut s, link.id, link.params);
+    s.set_form_field("function", SUPPLY);
+    assert_eq!(s.submit_form(), Outcome::Done);
+    done(&mut s, "part.choose", json!({}));
+    assert!(supply_stands(&mut s));
+    done(&mut s, "part.search", json!({ "text": "" }));
+    assert!(s.part_element_link().is_none(), "supplies are of its kind");
+}
+
+/// Imported terminals are terminals: Supply comes in here… opens on them, they take a terminal's part and keep their
+/// numbers. What it is… is not theirs.
+#[test]
+fn a_supply_comes_in_at_imported_terminals() {
+    let tmp = Tmp::new("qet-terminals");
+    let mut s = window(&tmp);
+    let terminals = symbols(&s, true);
+    assert_eq!(terminals.len(), 2);
+    select_ids(&mut s, &terminals);
+    assert!(s.element_link().is_none());
+    refused(&mut s, SAY, json!({}));
+    let numbers = |s: &ShellModel| -> Vec<Vec<String>> {
+        terminals.iter().map(|t| printed(s, t)).collect()
+    };
+    let before = numbers(&s);
+    done(&mut s, "part.choose", json!({}));
+    done(&mut s, "part.pick", json!({ "part": "EW-GEN-TRM-1" }));
+    assert!(s.dialog().is_none(), "the part is chosen");
+    assert_eq!(numbers(&s), before);
+    done(&mut s, "ip.supply_in", json!({}));
+    assert_eq!(form(&s).action, "ip.supply_in");
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "ip.supply_in", json!({ "names": "L1, N" }));
+    let marks = (tables(&s).reps.iter())
+        .filter(|r| r.ip.as_ref().is_some_and(|ip| ip.external))
+        .count();
+    assert_eq!(marks, 2, "a mark at each terminal");
+}

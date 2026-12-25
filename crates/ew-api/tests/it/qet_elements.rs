@@ -238,3 +238,141 @@ fn a_project_an_earlier_version_imported_opens_as_the_importer_writes_it() {
     assert_eq!(of(&older), of(&today), "what a re-import would write");
     assert!(offer(&older, tagged(&older, "-P1"), "EW-GEN-LMP-1").stands);
 }
+
+/// Three elements of one symbol QElectroTech says nothing of (-G1, -G2, -G3), with five points named 1 to 5, the first
+/// wired from -G1 to -G2.
+pub(crate) fn unknown() -> String {
+    let points: [(i32, i32, &str, &str); 5] = [
+        (-20, -10, "n", "1"),
+        (-10, -10, "n", "2"),
+        (0, -10, "n", "3"),
+        (-10, 10, "s", "4"),
+        (10, 10, "s", "5"),
+    ];
+    let defs = def("", "thing", "simple", "", 1, &points);
+    let place = |id: u32, x: u32, tag: &str| placed("thing.elmt", id, (x, 200), 5, tag, true, "", &[]);
+    let f = diagram(
+        1,
+        &[place(1, 100, "-G1"), place(2, 300, "-G2"), place(3, 500, "-G3")],
+        &[wire(1, 1, 0, 2, 1, 0, &[])],
+    );
+    format!(
+        r#"<project version="0.80" title="Unknown">{f}<collection><category name="import">{defs}</category></collection></project>"#
+    )
+}
+
+/// Doc 14 §4.18, What it is…: said once, it holds for every element of the symbol; supplies can stand there, the wire
+/// stays, one Undo takes it back, and a re-import of the file finds nothing new and keeps it.
+#[test]
+fn a_person_says_what_an_unknown_element_is() {
+    use ew_schema::starter::FN_BLACKBOX;
+    const SUPPLY: &str = "ew.fn.psu-ac-dc";
+    let folder = qet_folder("ew-qet-elements-unknown", "drawn.qet", &unknown(), "");
+    let mut s = import_qet_file(&folder).session.expect("a session");
+    let g1 = tagged(&s, "-G1");
+    let main = functions(&s, g1)[0].0.as_uuid();
+    let element = s.imported_element(main).expect("an imported element");
+    assert_eq!((element.function, element.drawn), (FN_BLACKBOX, 3));
+    assert_eq!(element.points, ["1", "2", "3", "4", "5"]);
+    assert!(!offer(&s, g1, "EW-GEN-PSU-1").stands, "a box is no supply");
+    assert!(ew_api::element_function::element_kinds().any(|k| k.key == SUPPLY));
+
+    // A pin given to two points is refused in words, by its name.
+    let twice = s
+        .set_element_function(element.definition, SUPPLY, vec![Some(0), Some(0), None, None, None])
+        .expect("a command");
+    let why = s.execute(&twice).expect_err("refused").to_string();
+    assert!(why.contains("Pin L"), "{why}");
+    // Nor does it become a terminal.
+    let terminal = s
+        .set_element_function(element.definition, "ew.fn.terminal", vec![None; 5])
+        .expect("a command");
+    assert!(s.execute(&terminal).is_err());
+
+    // The points 1 and 2 turned round: 1 is N, 2 is L.
+    let pins = vec![Some(1), Some(0), Some(2), Some(3), Some(4)];
+    let said = s
+        .set_element_function(element.definition, SUPPLY, pins.clone())
+        .expect("a command");
+    let before = wires(&s).len();
+    run(&mut s, &said);
+    for tag in ["-G1", "-G2", "-G3"] {
+        let device = tagged(&s, tag);
+        assert!(offer(&s, device, "EW-GEN-PSU-1").stands, "a supply can stand at {tag}");
+        assert_eq!(functions(&s, device)[0].1[..2], ["N", "L"], "a point is the pin he said");
+    }
+    assert_eq!(wires(&s), [("N".to_owned(), "N".to_owned())], "the wire stays on its point");
+    assert_eq!(before, 1);
+    let now = s.imported_element(main).expect("still an imported element");
+    assert_eq!(now.function, SUPPLY);
+    assert_eq!(s.proposed_element_pins(&now, SUPPLY), pins, "the form opens on what was said");
+    choose(&mut s, g1, "EW-GEN-PSU-1");
+
+    // The file again: nothing new, and what he said is kept.
+    let library = ew_api::import::StarterLibrary::from_dir(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content"),
+    )
+    .expect("the starter content");
+    let detected = ew_api::import::detect_qet_reimport(
+        &s.qet_lineages().expect("the lineages"),
+        "drawn.qet",
+        unknown().into_bytes(),
+        &library,
+    )
+    .expect("an import of this project")
+    .0;
+    let ew_api::import::Detected::Lineage(lineage) = detected else {
+        panic!("{detected:?}")
+    };
+    let again = s
+        .reimport_qet("drawn.qet", unknown().into_bytes(), &library, &lineage)
+        .expect("the re-import");
+    if let Some(preview) = again.preview {
+        s.commit(preview).expect("applied");
+    }
+    assert_eq!(s.imported_element(main).expect("the element").function, SUPPLY);
+
+    // One Undo takes it back.
+    let mut s = import_qet_file(&qet_folder("ew-qet-elements-undo", "drawn.qet", &unknown(), ""))
+        .session
+        .expect("a session");
+    run(&mut s, &said);
+    s.undo(&ew_api::Origin::Gui).expect("undone");
+    assert_eq!(s.imported_element(main).map(|e| e.function), Some(FN_BLACKBOX));
+}
+
+/// A box of a person's own, five pins and no kind, takes his own part drawn as a box with those pins; a part without a
+/// wired pin is refused by that pin. A terminal and a function drawn here have no What it is….
+#[test]
+fn a_box_takes_a_part_with_its_pins() {
+    let mut s = imported("box", &unknown());
+    let g1 = tagged(&s, "-G1");
+    let own_box = |s: &mut Session, number: &str, pins: &[&str]| {
+        let start = ew_api::parts::start_named("box").expect("a box");
+        let mut d = s.start_sheet(start).expect("a sheet");
+        for (f, v) in [("manufacturer", "Example"), ("part_number", number)] {
+            s.set_draft_field(&mut d, f, v).expect(f);
+        }
+        for pin in pins {
+            d.add_pin(Some(*pin));
+        }
+        let made = s.new_part_command(&d).expect("the part saves");
+        run(s, &made.command);
+    };
+    own_box(&mut s, "BOX-5", &["1", "2", "3", "4", "5"]);
+    own_box(&mut s, "BOX-4", &["2", "3", "4", "5"]);
+    assert!(offer(&s, g1, "BOX-5").stands);
+    let short = offer(&s, g1, "BOX-4");
+    assert!(!short.stands && short.misfit.is_some(), "{short:?}");
+    choose(&mut s, g1, "BOX-5");
+    assert_eq!(functions(&s, g1)[0].1, ["1", "2", "3", "4", "5"]);
+
+    let mut s = imported("no-element", &relay());
+    own_relay(&mut s, "K-22", TWO_AND_TWO);
+    let k1 = tagged(&s, "-K1");
+    let coil = functions(&s, k1)[0].0.as_uuid();
+    let element = s.imported_element(coil).expect("an imported coil");
+    assert_eq!(element.function, "ew.fn.coil");
+    choose(&mut s, k1, "K-22");
+    assert_eq!(s.imported_element(coil), None, "drawn as its part says now");
+}

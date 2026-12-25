@@ -217,9 +217,8 @@ pub fn stands_for(def: &FnDef) -> Option<&'static str> {
 pub fn pins_of(points: &[&str], pins: &[&str], contact: bool) -> Vec<Option<usize>> {
     let mut out: Vec<Option<usize>> = vec![None; points.len()];
     let same = |a: &str, b: &str| a.eq_ignore_ascii_case(b);
-    let figure = |a: &str, b: &str| contact && a.chars().last() == b.chars().last();
     let any = |_: &str, _: &str| true;
-    let rules: [&dyn Fn(&str, &str) -> bool; 3] = [&same, &figure, &any];
+    let rules: [&dyn Fn(&str, &str) -> bool; 3] = [&same, &|a, b| contact && figure(a, b), &any];
     let mut free = vec![true; pins.len()];
     for rule in rules {
         for (point, at) in points.iter().zip(&mut out).filter(|(_, at)| at.is_none()) {
@@ -232,9 +231,19 @@ pub fn pins_of(points: &[&str], pins: &[&str], contact: bool) -> Vec<Option<usiz
     out
 }
 
+/// Whether contact pins `a` and `b` have one last figure, which tells the pin of a contact (23 is 13's pin).
+fn figure(a: &str, b: &str) -> bool {
+    a.chars().last() == b.chars().last()
+}
+
 /// Whether contact kind `kind` is a contact's: normally open, normally closed or change-over.
 fn is_contact(kind: &ContactKind) -> bool {
     matches!(kind, ContactKind::No | ContactKind::Nc | ContactKind::Co)
+}
+
+/// Whether an import made `def` for an element of another drawing program: it says what that program says of it.
+pub fn imported(def: &FnDef) -> bool {
+    def.meta.sources.iter().any(|s| s.starts_with("qet.file:"))
 }
 
 /// Whether QElectroTech gives connection point `cp` of an imported element no name that can be printed: its designation
@@ -257,14 +266,15 @@ fn paired(def: &FnDef, function: &FnDef) -> Vec<Option<u16>> {
 /// The imported definition `def` written as the program's own function `function` (doc 14 §4.18), the one filling of the
 /// importer, the step on open and `symbol.set_function`: it takes the function's category, contact kind, flags and inner
 /// links, and each point what its pin is (side, level, clamp, role). `pins` gives the pin (its index in `function`) of
-/// each point in order; absent, they pair by name, else in order ([`pins_of`]). A point keeps its index, so that no wire
-/// moves, and the name the element gives it; one without a name takes its pin's. A point without a pin keeps its inner
-/// links; a function without pins (the box) leaves the points and their inner links as they are.
+/// each point in order, as a person says it; absent, they pair by name, else in order ([`pins_of`]). A point keeps its
+/// index, so that no wire moves, and the name the element gives it; one without a name takes its pin's, and so does one a
+/// person gives a pin of another name, by which a part is matched to it. A point without a pin keeps its inner links; a function without pins (the box) leaves the points and their inner links as they are.
 pub fn filled(def: &FnDef, function: &FnDef, pins: Option<&[Option<u16>]>) -> FnDef {
     let mut out = def.clone();
     out.category = function.category.clone();
     out.contact_kind = function.contact_kind.clone();
     out.flags = function.flags.clone();
+    let said = pins.is_some();
     let pins = pins.map_or_else(|| paired(def, function), <[Option<u16>]>::to_vec);
     let pin_at = |k: usize| {
         let idx = pins.get(k).copied().flatten()?;
@@ -274,7 +284,11 @@ pub fn filled(def: &FnDef, function: &FnDef, pins: Option<&[Option<u16>]>) -> Fn
         .map(|(k, cp)| {
             let pin = pin_at(k);
             let mut cp = cp.clone();
-            if unnamed(&cp) {
+            let tells = |p: &CpDef| {
+                let (own, pin) = (cp.designation.as_str(), p.designation.as_str());
+                own.eq_ignore_ascii_case(pin) || is_contact(&function.contact_kind) && figure(own, pin)
+            };
+            if unnamed(&cp) || said && pin.is_some_and(|p| !tells(p)) {
                 let number = || Ident::from_input(&(k + 1).to_string()).ok();
                 if let Some(name) = pin.map(|p| p.designation.clone()).or_else(number) {
                     cp.designation = name;

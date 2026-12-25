@@ -212,6 +212,22 @@ impl Whole {
     pub fn supply_in_link(&self) -> Option<ActionItem> {
         self.lens::<schematic::State>().supply_in_link()
     }
+    /// schematic's `element_link`.
+    pub fn element_link(&self) -> Option<ActionItem> {
+        self.lens::<schematic::State>().element_link()
+    }
+    /// schematic's `part_element_link`.
+    pub fn part_element_link(&self) -> Option<ActionItem> {
+        self.lens::<schematic::State>().part_element_link()
+    }
+    /// schematic's `element_to_say`.
+    pub(crate) fn element_to_say(&self) -> bool {
+        self.lens::<schematic::State>().element_to_say()
+    }
+    /// schematic's `element_form_follow`.
+    pub(in crate::shell) fn element_form_follow(&mut self, changed: &str) {
+        self.lens_mut::<schematic::State>().element_form_follow(changed)
+    }
     /// schematic's `potential_picked`.
     pub(crate) fn potential_picked(&self) -> Option<Uuid> {
         self.lens::<schematic::State>().potential_picked()

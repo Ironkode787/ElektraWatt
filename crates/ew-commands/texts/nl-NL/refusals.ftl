@@ -1006,6 +1006,10 @@ refusal-words-section-titled = Sectie „{ $p0 }”
 refusal-words-section-number = Sectie { $p0 }
 # library.embed and library.update.
 refusal-library-embed-held = het project bevat { $p0 } al; neem een andere versie ervan met bijwerken vanuit de bibliotheek
+refusal-symbol-function-not-imported = Wat het is… is voor een element dat met een tekening van een ander programma is meegekomen. Wijzig dit symbool in Artikelen.
+refusal-symbol-function-terminal = Een klem staat op een klemmenstrook: een klem wordt hier niet iets anders, en iets anders wordt geen klem. Een symbooltabel naast het bestand van de tekening zegt dat bij het importeren.
+refusal-symbol-function-pin-twice = Pen { $p0 } is aan twee punten gegeven. Geef elk punt een eigen pen.
+refusal-symbol-function-pins = de pennen passen niet: één voor elk punt van het element, en elk een pen van de functie
 refusal-library-update-cp-twice = twee bijgewerkte kopieën koppelen aansluitpunt { $p0 } van functie { $p1 } verschillend ({ $p2 } en { $p3 })
 refusal-library-update-blocked = de bijwerking neemt pennen weg waarop iets is aangesloten; houd die pennen in het artikel, of verwijder eerst wat erop is aangesloten: { $p0 }
 refusal-library-update-missing = geen bibliotheek bevat wat de nieuwe versies noemen: { $p0 }; maak het in Artikelen (Nieuw artikel… of Nieuw symbool) en probeer het opnieuw

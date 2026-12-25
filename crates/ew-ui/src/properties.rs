@@ -258,6 +258,7 @@ impl PropertiesPane {
                 self.filter_open = false;
             }
             let links: Vec<ew_viewmodel::actions::ActionItem> = [
+                shell.element_link(),
                 shell.supply_in_link(),
                 shell.text_style_link(),
                 shell.screw_in_link(),

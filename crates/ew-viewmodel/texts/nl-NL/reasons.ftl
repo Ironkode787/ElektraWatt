@@ -65,6 +65,7 @@ reason-not-fluid-page = Slangen worden op een pagina met een fluïdumschema gete
 reason-no-junction-editor = De editor voor de volgorde van de aftakking is niet open
 reason-junction-member = Geen lid op deze positie
 reason-supply-in-select = Selecteer eerst de klemmen of de onderbrekingspunten waar de voeding binnenkomt
+reason-element-select = Selecteer eerst een element dat met een tekening van een ander programma is meegekomen
 reason-supply-in-points = Selecteer eerst onderbrekingspunten: alleen een markering wordt verwijderd of gegroepeerd
 reason-supply-both-sides = { $p0 } heeft aan beide kanten een draad. Haal hem uit de selectie, of plaats de voeding op de pagina met Tekenen ▸ Voeding….
 reason-pin-name-empty = Typ een naam voor de aansluiting

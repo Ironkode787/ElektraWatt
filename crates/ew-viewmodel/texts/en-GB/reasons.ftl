@@ -72,6 +72,7 @@ reason-not-fluid-page = Tubes are drawn on a fluid page
 reason-no-junction-editor = The junction sequence editor is not open
 reason-junction-member = No such member position
 reason-supply-in-select = Select the terminals or the interruption points where the supply comes in first
+reason-element-select = Select an element that came in with a drawing of another program first
 reason-supply-in-points = Select interruption points first: only a mark is removed or grouped
 reason-supply-both-sides = { $p0 } has a wire on both sides. Take it out of the selection, or place the supply on the page with Draw ▸ Supply….
 reason-pin-name-empty = Type a name for the pin
