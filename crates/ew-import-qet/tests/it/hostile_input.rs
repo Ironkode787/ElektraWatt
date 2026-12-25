@@ -78,22 +78,14 @@ fn a_text_above_a_limit_is_refused_before_it_is_parsed() {
 }
 
 /// The importer reads an element under the element-definition preset, whatever wider limits its context has: at the
-/// shipped limits a flood of nodes and an oversized file are refused by the preset's figures.
+/// shipped limits 262,144 nodes below the root and a file above 16 MiB are refused.
 #[test]
 fn the_importer_applies_the_element_preset() {
-    let preset = Limits::element_definition();
-    let flood = format!(
-        "<definition type=\"element\">{}</definition>",
-        "<x/>".repeat(preset.max_xml_nodes as usize)
-    );
-    let oversized = vec![b' '; usize::try_from(preset.max_input_bytes).unwrap() + 1];
+    let flood = format!("<definition type=\"element\">{}</definition>", "<x/>".repeat(262_144));
+    let oversized = vec![b' '; 16 * 1024 * 1024 + 1];
     for (bytes, what, limit) in [
-        (
-            flood.into_bytes(),
-            LimitWhat::XmlNodeCount,
-            u64::from(preset.max_xml_nodes),
-        ),
-        (oversized, LimitWhat::InputSize, preset.max_input_bytes),
+        (flood.into_bytes(), LimitWhat::XmlNodeCount, 262_144),
+        (oversized, LimitWhat::InputSize, 16 * 1024 * 1024),
     ] {
         let input = ImportInput::new("x.elmt", bytes).unwrap();
         let mut ctx = ImportContext::new(Id::from_uuid(Uuid::from_u128(1)));
