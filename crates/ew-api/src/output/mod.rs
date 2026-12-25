@@ -249,7 +249,9 @@ pub use rack::{
 pub use rack_parts::{PartsChange, RackPart};
 pub use raster::{DEFAULT_DPI, DPI_RANGE, page_png, sheet_image};
 pub(crate) use release_digests::Provider;
-pub use revisions::{PageDigest, changed_now, changed_pages, last_changed_in, page_digest, page_digests};
+pub use revisions::{
+    PAGE_DIGEST_RECIPE, PageDigest, changed_now, changed_pages, last_changed_in, page_digest, page_digests,
+};
 pub use route_measures::{
     Landing, LayoutBends, LayoutCrossing, LayoutError, LayoutJunction, LayoutPair, LayoutParts, LayoutTexts,
     LayoutThrough, LayoutTouch, PageLayout, Relocated,

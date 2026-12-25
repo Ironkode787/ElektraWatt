@@ -156,7 +156,7 @@
     },
     "ReleaseRecord": {
       "additionalProperties": true,
-      "description": "The release record of a revision released by ElektraWatt (doc 03 §18; FR-REV-006, FR-REV-020, FR-REV-022),\nwritten in the same atomic step as the as-built archive (doc 05 §14.1).\n\nEvery member is optional, so a partial record written while the member was untyped loads and writes back as\nit is; members in byte order of their names, the order of the untyped form.",
+      "description": "The release record of a revision released by ElektraWatt (doc 03 §18; FR-REV-006, FR-REV-020, FR-REV-022),\nwritten in the same atomic step as the as-built archive (doc 05 §14.1).\n\nEvery member is optional, so a partial record written while the member was untyped loads and writes back as\nit is; members in byte order of their names, the order of the untyped form, then the ones added since.",
       "properties": {
         "approval": {
           "anyOf": [
@@ -231,6 +231,15 @@
             }
           ],
           "description": "The git tag `ew/rev/<label>`, when the project is a git repository."
+        },
+        "page_digest_recipe": {
+          "description": "The recipe that made `page_digests` (doc 15 §5.6); absent for the first, whose digests hold every page's place\nand the count of pages. Appended after the released members.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "page_digests": {
           "additionalProperties": {

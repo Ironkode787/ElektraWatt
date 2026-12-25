@@ -619,6 +619,9 @@ pub struct ReleaseRevision {
     #[serde(default)]
     #[schemars(with = "BTreeMap<String, ew_schema::Digest128>")]
     pub page_digests: BTreeMap<Id<Page>, Digest128>,
+    /// The recipe that made them; absent for the first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_digest_recipe: Option<u32>,
     /// The pages the release changed, in page order.
     #[serde(default)]
     #[schemars(with = "Vec<UuidS>")]
@@ -708,6 +711,7 @@ impl Command for ReleaseRevision {
                     })
                     .collect(),
             ),
+            page_digest_recipe: self.page_digest_recipe,
             extra: Extra::new(),
         };
         let released_on = self.released_on;

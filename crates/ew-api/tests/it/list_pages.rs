@@ -1014,7 +1014,7 @@ fn revised() -> Session {
                 let mut v = serde_json::to_value(&*rev).expect("a revision");
                 v["state"] = json!("released");
                 v["page_notes"] = json!(notes);
-                v["release"] = json!({"page_digests": digests});
+                v["release"] = json!({"page_digests": digests, "page_digest_recipe": ew_api::output::PAGE_DIGEST_RECIPE});
                 *rev = serde_json::from_value(v).expect("the released V1.0");
             }
         }

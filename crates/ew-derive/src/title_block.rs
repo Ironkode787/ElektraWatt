@@ -408,6 +408,19 @@ pub fn placeholder_paths(template: &str) -> Vec<String> {
     out
 }
 
+/// Whether a cell of `form` prints a path for which `is` holds: by its value or by its text, in any of the text's
+/// languages.
+pub fn form_shows(form: &ew_schema::FormDef, is: &dyn Fn(&str) -> bool) -> bool {
+    let names = |text: &str| placeholder_paths(text).iter().any(|p| is(p));
+    form.cells.iter().any(|c| {
+        c.value.as_deref().is_some_and(names)
+            || c.label.as_ref().is_some_and(|l| {
+                l.as_neutral().is_some_and(names)
+                    || l.languages().any(|lang| l.get(lang).is_some_and(names))
+            })
+    })
+}
+
 /// The order of revision labels everywhere they are ranked (the title block's current revision, `r_last`, the
 /// revision overview's rows; doc 15 §5.2, FR-REV-002): a label in the project's label `format` by
 /// [`LabelFormat::order_key`] (`Y < Z < AA` in the `letter` format), after every label outside the format, which

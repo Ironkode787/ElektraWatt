@@ -235,7 +235,7 @@ pub struct PackVersion {
 /// written in the same atomic step as the as-built archive (doc 05 §14.1).
 ///
 /// Every member is optional, so a partial record written while the member was untyped loads and writes back as
-/// it is; members in byte order of their names, the order of the untyped form.
+/// it is; members in byte order of their names, the order of the untyped form, then the ones added since.
 #[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize, JsonSchema)]
 pub struct ReleaseRecord {
     /// The sign-off, copied at release (FR-REV-020).
@@ -273,6 +273,10 @@ pub struct ReleaseRecord {
     /// The rule packs of the gate's run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rule_packs: Option<Vec<PackVersion>>,
+    /// The recipe that made `page_digests` (doc 15 §5.6); absent for the first, whose digests hold every page's place
+    /// and the count of pages. Appended after the released members.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_digest_recipe: Option<u32>,
     /// Unknown members.
     #[serde(flatten, deserialize_with = "de_extra")]
     pub extra: Extra,

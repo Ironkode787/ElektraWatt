@@ -6,15 +6,16 @@
 //!
 //! **The digest** ([`page_digest`], [`page_digests`]). The first 128 bits of the SHA-256 of
 //!
-//! 1. the prefix `ew-page-digest/1\n` and the `ew_dl` encoding version ([`ew_dl::canonical::CANONICAL_VERSION`]);
+//! 1. the prefix `ew-page-digest/2\n` and the `ew_dl` encoding version ([`ew_dl::canonical::CANONICAL_VERSION`]);
 //! 2. per layer of the page's kind except `frame`, `highlights` and the derived `revision` layer, in paint order: the
 //!    layer's name, its display list and its symbol geometry in key order ([`ew_dl::Canonical`]), so that a changed
 //!    symbol definition changes every page that places it;
 //! 3. the title-block values (`title_block(page)`) except every `revision.*` value (label, state, date, author and
-//!    checker of the current revision), `page.last_changed_in`, every date (`project.created`, `project.edited`) and the
-//!    counts of the whole project (`doc.page_count`, `doc.page_index`): their path and their value in path order. A
-//!    page is not changed because the project grew elsewhere; `page.prev` and `page.next` stay, as a page added beside
-//!    this one makes the reference it prints wrong.
+//!    checker of the current revision), `page.last_changed_in`, every date (`project.created`, `project.edited`), the
+//!    count of the project's pages (`doc.page_count`) and, unless the page's frame prints it, the page's place among
+//!    them (`doc.page_index`): their path and their value in path order. A page is not changed because the project grew
+//!    elsewhere; one that prints its place is when that place is another, and `page.prev` and `page.next` stay, as a
+//!    page added beside this one makes the reference it prints wrong.
 //!
 //! The frame layer is left out because it prints the title block, whose values step 3 takes without the ones a new
 //! revision changes on every page. A page of a `revision_overview` block leaves out its `tables` layer too: its rows
@@ -26,6 +27,10 @@
 //! The digest reads the memoised layers and the memoised title block, so it is a function of `Q` (Class I), whatever
 //! the thread that encodes it; [`page_digest`] is itself memoised ([`PageDigest`]), so the change status
 //! reads each page's digest once per revision ([`page_digests`] encodes on [`ew_export::par_map`]).
+//!
+//! **The recipe.** The steps above are recipe 2 ([`PAGE_DIGEST_RECIPE`]), which a release stores beside its digests
+//! (`ReleaseRecord.page_digest_recipe`). A stored digest is compared by the recipe that made it: a release without the
+//! member holds digests of the first recipe, which took every page's place and the count ([`first_recipe`]).
 //!
 //! **The change status.** `r_last` is the latest released revision that is not withdrawn
 //! ([`ew_derive::last_released_revision`]), `o` the open revision ([`ew_derive::open_revision`]):
@@ -61,15 +66,25 @@ use ew_schema::{AssetFormat, Digest128, Page, ReportKind, ReportSource, Revision
 use sha2::{Digest, Sha256};
 
 use super::layers::{PageLayer, page_kind, page_layer};
-use super::view::page_uuid;
+use super::view::{PageFrameOf, page_uuid};
 
-/// The prefix of every page digest's input (version 1 of this module's layout).
-const DIGEST_PREFIX: &[u8] = b"ew-page-digest/1\n";
+/// The recipe of the digests [`page_digests`] makes, which a release stores beside them.
+pub const PAGE_DIGEST_RECIPE: u32 = 2;
 
-/// What one page digest reads: its digested layers and its title-block values.
+/// The prefix of a page digest's input ([`PAGE_DIGEST_RECIPE`]).
+const DIGEST_PREFIX: &[u8] = b"ew-page-digest/2\n";
+
+/// The title-block path of a page's place among the project's pages.
+const PLACE: &str = "doc.page_index";
+
+/// The title-block path of the count of the project's pages.
+const COUNT: &str = "doc.page_count";
+
+/// What one page digest reads: its digested layers, its title-block values and whether its frame prints its place.
 struct DigestInput {
     layers: Vec<(Layer, Arc<PageLayer>)>,
     title: Arc<TitleBlock>,
+    prints_place: bool,
 }
 
 /// Whether `page` is a page of a `revision_overview` block.
@@ -82,12 +97,21 @@ fn is_revision_overview(q: &Q, page: PageRef) -> bool {
         .is_some_and(|b| matches!(b.source, ReportSource::Kind(ReportKind::RevisionOverview)))
 }
 
-/// Whether the digest leaves out the title-block value at `path`: the current revision's values, the page's own
-/// change status, every date and the counts of the project's pages.
+/// Whether the digest leaves out the title-block value at `path` on every page: the current revision's values, the
+/// page's own change status, every date, and the page's place and the count, which each recipe takes its own way.
 fn excluded(path: &str, value: &TbValue) -> bool {
     path.starts_with("revision.")
-        || matches!(path, "page.last_changed_in" | "doc.page_count" | "doc.page_index")
+        || matches!(path, "page.last_changed_in" | COUNT | PLACE)
         || matches!(value, TbValue::Date(_))
+}
+
+/// Whether a frame that `page` draws with prints the page's place.
+fn prints_place(q: &Q, page: PageRef) -> bool {
+    (q.get::<PageFrameOf>(page).as_ref().as_ref()).is_some_and(|frame| {
+        std::iter::once(&frame.form)
+            .chain(frame.title_block.as_ref())
+            .any(|form| ew_derive::form_shows(form, &|path| path == PLACE))
+    })
 }
 
 fn digest_input(q: &Q, entry: &PageEntry) -> DigestInput {
@@ -103,13 +127,32 @@ fn digest_input(q: &Q, entry: &PageEntry) -> DigestInput {
     DigestInput {
         layers,
         title: q.get::<TitleBlockValues>(entry.page),
+        prints_place: prints_place(q, entry.page),
     }
 }
 
 /// The digest of one input (see the module documentation).
 fn digest(input: &DigestInput) -> Digest128 {
+    let place = (input.title.values.get_key_value(PLACE)).filter(|_| input.prints_place);
+    hashed(DIGEST_PREFIX, input, place)
+}
+
+/// The digest of one input by the first recipe, for a page that stood at place `place` of `count`: both were in every
+/// page's digest. It stays for the releases made with it: without their archive beside the project their stored
+/// digests are all there is to compare with.
+fn first_recipe(input: &DigestInput, place: usize, count: usize) -> Digest128 {
+    let then = [(PLACE, place), (COUNT, count)].map(|(p, n)| (p.to_owned(), TbValue::Text(n.to_string())));
+    hashed(b"ew-page-digest/1\n", input, then.iter().map(|(p, v)| (p, v)))
+}
+
+/// The digest of the layers and the title-block values of `input`, and of the values `also`, after `prefix`.
+fn hashed<'a>(
+    prefix: &[u8],
+    input: &'a DigestInput,
+    also: impl IntoIterator<Item = (&'a String, &'a TbValue)>,
+) -> Digest128 {
     let mut c = Canonical::new();
-    c.fixed(DIGEST_PREFIX);
+    c.fixed(prefix);
     c.u32(CANONICAL_VERSION);
     c.count(input.layers.len());
     for (layer, l) in &input.layers {
@@ -117,11 +160,9 @@ fn digest(input: &DigestInput) -> Digest128 {
         c.display_list(&l.list);
         c.geometry(&l.geometry);
     }
-    let values: Vec<(&String, &TbValue)> = input
-        .title
-        .values
-        .iter()
+    let values: BTreeMap<&String, &TbValue> = (input.title.values.iter())
         .filter(|(p, v)| !excluded(p, v))
+        .chain(also)
         .collect();
     c.count(values.len());
     for (path, value) in values {
@@ -226,10 +267,25 @@ pub fn page_digests(q: &Q, parallelism: Parallelism) -> BTreeMap<Id<Page>, Diges
         .collect()
 }
 
-/// The page digests of `r_last`, when it carries them: the digest branch of doc 15 §5.6.
-fn last_digests(q: &Q) -> Option<BTreeMap<Id<Page>, Digest128>> {
-    ew_derive::last_released_revision(q)
-        .and_then(|r| r.release.as_ref().and_then(|rel| rel.page_digests.clone()))
+/// The page digests of `r_last` and the recipe that made them, when it carries them: the digest branch of doc 15 §5.6.
+fn last_digests(q: &Q) -> Option<(BTreeMap<Id<Page>, Digest128>, Option<u32>)> {
+    let release = ew_derive::last_released_revision(q)?.release.clone()?;
+    Some((release.page_digests?, release.page_digest_recipe))
+}
+
+/// Whether `page` prints as the release whose digests `digests` the first recipe made ([`first_recipe`]): at its place
+/// among the release's pages, of which the ones that are gone may have stood before it.
+fn as_by_first_recipe(q: &Q, page: PageRef, digests: &BTreeMap<Id<Page>, Digest128>) -> bool {
+    let order = q.get::<PageOrder>(());
+    let id = |e: &PageEntry| Id::from_uuid(page_uuid(e.page));
+    let kept = |e: &&PageEntry| digests.contains_key(&id(e));
+    let Some((entry, then)) = order.entry(page).and_then(|e| Some((e, digests.get(&id(e))?))) else {
+        return false;
+    };
+    let before = (order.entries.iter().take_while(|e| e.page != page).filter(kept)).count();
+    let gone = digests.len() - order.entries.iter().filter(kept).count();
+    let input = digest_input(q, entry);
+    (before + 1..=before + 1 + gone).any(|place| first_recipe(&input, place, digests.len()) == *then)
 }
 
 /// `changed_now(p)` of doc 15 §5.6 (see the module documentation).
@@ -240,13 +296,17 @@ pub fn changed_now(q: &Q, page: PageRef) -> bool {
     let id: Id<Page> = Id::from_uuid(page_uuid(page));
     match last_digests(q) {
         // The digest branch takes `o`'s noted pages too, as the release's `changed_pages(r)` will.
-        Some(digests) => {
+        Some((digests, recipe)) => {
             open.page_notes.iter().any(|n| n.page == id) || is_revision_overview(q, page) || {
                 let now = page_digest(q, page);
                 let of_release = |d: &BTreeMap<Id<Page>, Digest128>| d.get(&id).copied() == now;
                 // Another digest than the release's: the page changed, or an older version of the program placed its
                 // texts otherwise, and the release's archive printed by this one tells which.
-                !of_release(&digests)
+                let as_stored = match recipe {
+                    None => as_by_first_recipe(q, page, &digests),
+                    Some(_) => of_release(&digests),
+                };
+                !as_stored
                     && !ew_derive::last_released_revision(q)
                         .and_then(|r| ew_derive::release_digests(q, &r))
                         .is_some_and(|d| of_release(&d))

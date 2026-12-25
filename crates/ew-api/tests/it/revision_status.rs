@@ -12,7 +12,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ew_api::output::{
-    PageDigest, Parallelism, changed_now, changed_pages, last_changed_in, page_digest, page_digests,
+    PAGE_DIGEST_RECIPE, PageDigest, Parallelism, changed_now, changed_pages, last_changed_in, page_digest, page_digests,
     page_layer, page_uuid,
 };
 use ew_api::{AnyCommand, Origin, Recovery, Session, SessionOptions, Submit};
@@ -134,12 +134,18 @@ fn frame_texts(q: &Q, page: PageRef) -> Vec<String> {
 /// The sample with a revision history: its open V1.0 released on 2025-03-03 (historic: no page digests), and an open
 /// V2.0 of 2025-04-14 whose page notes name 101 and 105.
 fn history() -> Session {
-    history_variant(false, None)
+    history_variant(None, None)
 }
 
-/// [`history`] with its title block's "Revision:" cell bound to `{page.last_changed_in}` (a fixture title block),
-/// and, when given, V1.0 released with these page digests (a digest-based release).
-fn history_variant(placeholder: bool, digests: Option<BTreeMap<Id<Page>, Digest128>>) -> Session {
+/// The binding of a page's "Changed in".
+const CHANGED_IN: &str = "{page.last_changed_in}";
+
+/// [`history`] with its title block's "Revision:" cell bound to `cell`, when given (a fixture title block), and V1.0
+/// released with these page digests of this recipe, when given (a digest-based release).
+fn history_variant(
+    cell: Option<&str>,
+    digests: Option<(BTreeMap<Id<Page>, Digest128>, Option<u32>)>,
+) -> Session {
     let pages: BTreeMap<String, String> = common::sample()
         .page_rows()
         .into_iter()
@@ -164,8 +170,8 @@ fn history_variant(placeholder: bool, digests: Option<BTreeMap<Id<Page>, Digest1
         }))
         .expect("V2.0"),
     );
-    let rebind = |text: String| text.replace("\"{revision.current.label}\"", "\"{page.last_changed_in}\"");
-    if placeholder {
+    if let Some(cell) = cell {
+        let rebind = |text: String| text.replace("\"{revision.current.label}\"", &format!("\"{cell}\""));
         let mut hits = 0;
         for d in &mut lib {
             let text = serde_json::to_string(&*d).expect("a document serialises");
@@ -177,13 +183,14 @@ fn history_variant(placeholder: bool, digests: Option<BTreeMap<Id<Page>, Digest1
         }
         assert!(hits > 0, "the sample's title block binds the revision label");
     }
-    if let Some(digests) = digests {
+    if let Some((digests, recipe)) = digests {
         for r in &mut records {
             if let Record::Revision(rev) = r
                 && rev.label.as_str() == "V1.0"
             {
                 rev.release = Some(ReleaseRecord {
                     page_digests: Some(digests.clone()),
+                    page_digest_recipe: recipe,
                     ..ReleaseRecord::default()
                 });
             }
@@ -286,7 +293,7 @@ fn a_move_on_101_changes_101_only_and_a_label_changes_none() {
 #[test]
 fn a_page_added_changes_no_page_but_those_that_name_it() {
     let digests = page_digests(&history().query(), Parallelism::Serial);
-    let mut s = history_variant(false, Some(digests));
+    let mut s = history_variant(None, Some((digests, Some(PAGE_DIGEST_RECIPE))));
     let v2 = revision(&s.query(), "V2.0").id.as_uuid().to_string();
     s.execute(&cmd(
         "fields.set",
@@ -315,6 +322,120 @@ fn a_page_added_changes_no_page_but_those_that_name_it() {
     assert!(others.is_empty(), "{others:?} of {changed:?}");
     assert!(expected.iter().all(|f| changed.contains(f)), "{changed:?}");
     assert!(changed.iter().any(|f| contents(f)), "{changed:?}");
+}
+
+/// The digest of every page as the first recipe made it, which took each page's place and the count of pages, and whose
+/// number no release stored.
+fn digests_of_the_first_recipe(q: &Q) -> BTreeMap<Id<Page>, Digest128> {
+    use ew_derive::TbValue;
+    use sha2::{Digest as _, Sha256};
+    let digest = |e: &ew_derive::PageEntry| {
+        let own = |b: &ew_schema::ReportBlock| {
+            matches!(b.source, ew_schema::ReportSource::Kind(ew_schema::ReportKind::RevisionOverview))
+        };
+        let overview = matches!(e.page, PageRef::Generated { block, .. }
+            if q.report_blocks().get(block).is_some_and(|b| own(b)));
+        let layers: Vec<Layer> = (ew_api::output::page_kind(e).layers().iter().copied())
+            .filter(|l| !matches!(l, Layer::Frame | Layer::Highlights | Layer::Revision))
+            .filter(|l| !(overview && *l == Layer::Tables))
+            .collect();
+        let mut c = ew_dl::Canonical::new();
+        c.fixed(b"ew-page-digest/1\n");
+        c.u32(ew_dl::canonical::CANONICAL_VERSION);
+        c.count(layers.len());
+        for layer in layers {
+            let l = page_layer(q, e.page, layer);
+            c.str(layer.name());
+            c.display_list(&l.list);
+            c.geometry(&l.geometry);
+        }
+        let title = q.get::<ew_derive::TitleBlockValues>(e.page);
+        let values: Vec<_> = (title.values.iter())
+            .filter(|(p, _)| !p.starts_with("revision.") && *p != "page.last_changed_in")
+            .filter(|(_, v)| !matches!(v, TbValue::Date(_)))
+            .collect();
+        c.count(values.len());
+        for (path, value) in values {
+            c.str(path);
+            match value {
+                TbValue::Text(t) => {
+                    c.u8(0);
+                    c.str(t);
+                }
+                TbValue::Ml(m) => {
+                    c.u8(1);
+                    c.flag(!m.is_neutral());
+                    if let Some(text) = m.as_neutral() {
+                        c.str(text);
+                    } else {
+                        c.count(m.languages().count());
+                        for lang in m.languages() {
+                            c.str(lang.as_str());
+                            c.str(m.get(lang).expect("its text"));
+                        }
+                    }
+                }
+                TbValue::Tag { full, displayed } => {
+                    c.u8(3);
+                    c.str(full);
+                    c.str(displayed);
+                }
+                other => panic!("the sample's title blocks print no {other:?}"),
+            }
+        }
+        let sha = Sha256::digest(c.as_bytes());
+        Digest128(u128::from_be_bytes(sha[..16].try_into().expect("16 bytes")))
+    };
+    (q.get::<PageOrder>(()).entries.iter())
+        .map(|e| (id_of(e.page), digest(e)))
+        .collect()
+}
+
+/// A project an older version of the program released, whose digests hold every page's place and the count of pages,
+/// opened without that release's archive: a page added marks the pages it marks in a project released by this version,
+/// not every page after it.
+#[test]
+fn a_release_of_the_older_recipe_is_compared_by_it() {
+    let added = |digests, recipe| {
+        let mut s = history_variant(None, Some((digests, recipe)));
+        let nothing = changed_folios(&s.query());
+        s.execute(&cmd("page.create", json!({"number": 203, "title": "Added"})))
+            .expect("a page added");
+        (nothing, changed_folios(&s.query()))
+    };
+    let s = history();
+    let older = added(digests_of_the_first_recipe(&s.query()), None);
+    let now = added(
+        page_digests(&s.query(), Parallelism::Serial),
+        Some(PAGE_DIGEST_RECIPE),
+    );
+    assert_eq!(older.0, ["101", "105", "911"], "the noted pages and the overview");
+    assert_eq!(older, now);
+}
+
+/// A title block that prints the page's place among the project's pages: a page added before a page makes what it prints
+/// wrong, so every page after it is changed, and before it no page more. The place alone does it: where the title block
+/// prints the count of pages instead, only the pages that name the new one are, as with the sample's own frames.
+#[test]
+fn a_page_that_prints_its_place_is_changed_when_that_is_another() {
+    let changed = |cell: Option<&str>| {
+        let digests = page_digests(&history_variant(cell, None).query(), Parallelism::Serial);
+        let mut s = history_variant(cell, Some((digests, Some(PAGE_DIGEST_RECIPE))));
+        s.execute(&cmd("page.create", json!({"number": 203, "title": "Added"})))
+            .expect("a page added");
+        let q = s.query();
+        let order = q.get::<PageOrder>(());
+        let folios: Vec<String> = order.entries.iter().map(|e| e.folio.clone()).collect();
+        let at = folios.iter().position(|f| f == "203").expect("the page");
+        let is_changed = |f: &String| changed_folios(&q).contains(f);
+        let before: Vec<String> = folios[..at].iter().filter(|f| is_changed(f)).cloned().collect();
+        let kept: Vec<String> = folios[at..].iter().filter(|f| !is_changed(f)).cloned().collect();
+        (before, kept)
+    };
+    let own = changed(None);
+    assert!(!own.1.is_empty(), "a page after it that keeps its paper");
+    assert_eq!(changed(Some("Sheet {doc.page_index}")), (own.0.clone(), Vec::new()));
+    assert_eq!(changed(Some("Of {doc.page_count}")), own);
 }
 
 /// V1.0 is historic (no digests), so V2.0's changes are its page notes, 101 and 105; folio 911 lists V1.0
@@ -398,7 +519,7 @@ fn the_history_changes_101_and_105_in_v2() {
 #[test]
 fn a_digest_based_release_follows_the_digests_and_the_page_notes() {
     let digests = page_digests(&history().query(), Parallelism::Serial);
-    let mut s = history_variant(false, Some(digests));
+    let mut s = history_variant(None, Some((digests, Some(PAGE_DIGEST_RECIPE))));
     let q = s.query();
     assert_eq!(
         changed_folios(&q),
@@ -450,7 +571,7 @@ fn a_digest_based_release_follows_the_digests_and_the_page_notes() {
 /// pages 101 and 105 stay V2.0) and an unnoted, unchanged page keeps V1.0.
 #[test]
 fn the_placeholder_prints_the_revision_that_last_changed_the_page() {
-    let s = history_variant(true, None);
+    let s = history_variant(Some(CHANGED_IN), None);
     let q = s.query();
     for e in q.get::<PageOrder>(()).entries.iter() {
         let PageRef::Drawn(_) = e.page else {
@@ -467,7 +588,7 @@ fn the_placeholder_prints_the_revision_that_last_changed_the_page() {
     drop(q);
 
     let digests = page_digests(&history().query(), Parallelism::Serial);
-    let mut s = history_variant(true, Some(digests));
+    let mut s = history_variant(Some(CHANGED_IN), Some((digests, Some(PAGE_DIGEST_RECIPE))));
     move_within_cell(&mut s, "102");
     let q = s.query();
     for (f, want) in [
@@ -497,7 +618,7 @@ fn the_placeholder_prints_the_revision_that_last_changed_the_page() {
 #[test]
 fn the_digest_is_memoised_per_page() {
     let digests = page_digests(&history().query(), Parallelism::Serial);
-    let mut s = history_variant(false, Some(digests));
+    let mut s = history_variant(None, Some((digests, Some(PAGE_DIGEST_RECIPE))));
     let runs = |s: &Session| {
         s.memo()
             .expect("a memoising session")

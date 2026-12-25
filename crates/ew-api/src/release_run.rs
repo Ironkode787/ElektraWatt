@@ -59,7 +59,7 @@ use ew_store::{Changes, GenerationError, SaveError, Vfs};
 use ew_zip::ZipLimits;
 
 use crate::output::{
-    ExportOptions, OutputError, Parallelism, PdfDate, changed_pages, page_digests, page_uuid,
+    ExportOptions, OutputError, PAGE_DIGEST_RECIPE, Parallelism, PdfDate, changed_pages, page_digests, page_uuid,
 };
 use crate::release::{Gate, GateError};
 use crate::{CmdError, OpenError, OpenReport, Origin, Session, Sha256, Submit, checks};
@@ -1272,6 +1272,7 @@ impl Session {
                     })
                     .collect(),
             ),
+            page_digest_recipe: Some(PAGE_DIGEST_RECIPE),
             extra: ew_schema::Extra::new(),
         }
     }
@@ -1429,6 +1430,7 @@ impl Session {
                 })
                 .collect(),
             page_digests: record.page_digests.clone().unwrap_or_default(),
+            page_digest_recipe: record.page_digest_recipe,
             changed_pages: record.changed_pages.clone().unwrap_or_default(),
             archive: ReleasedArchive { name, sha256 },
             git_tag: tag.and_then(|t| t.parse().ok()),
