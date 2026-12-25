@@ -42,16 +42,36 @@ fn lines() -> impl Iterator<Item = String> {
     all.into_iter().flatten().map(|l| fill(l))
 }
 
-/// What a value keeps without knowing it, from its debug text: the first member of every `extra` that is not empty, and
-/// `Unknown` for every word it does not know.
-fn unread(debug: &str) -> Vec<&str> {
-    let extra = debug
-        .split("extra: {")
-        .skip(1)
-        .filter(|rest| !rest.starts_with('}'))
-        .map(|rest| rest.split('"').nth(1).unwrap_or(rest));
-    let words = debug.matches("Unknown(").map(|_| "Unknown");
-    extra.chain(words).collect()
+/// What a value keeps without knowing it, from its debug text: the members of every `extra`, and `Unknown` for every word
+/// it does not know.
+fn unread(debug: &str) -> Vec<String> {
+    let mut out = vec!["Unknown".to_owned(); debug.matches("Unknown(").count()];
+    for extra in debug.split("extra: {").skip(1) {
+        // a name of the map itself follows its `{` or a `, ` at its own depth
+        let (mut depth, mut name) = (0, true);
+        let mut texts = extra.split('"');
+        while let Some(plain) = texts.next() {
+            for c in plain.chars() {
+                match c {
+                    '{' | '[' | '(' => depth += 1,
+                    '}' | ']' | ')' => depth -= 1,
+                    ',' if depth == 0 => name = true,
+                    _ => {}
+                }
+                if depth < 0 {
+                    break;
+                }
+            }
+            let Some(text) = texts.next().filter(|_| depth >= 0) else {
+                break;
+            };
+            if depth == 0 && name {
+                out.push(text.to_owned());
+                name = false;
+            }
+        }
+    }
+    out
 }
 
 /// The members of the example lines that no type reads, kept as they stand.
@@ -74,7 +94,7 @@ fn every_member_of_every_line_is_read_typed_and_written_back() {
         let (debug, written) = read(&line).unwrap_or_else(|e| panic!("{e}: {line}"));
         assert_eq!(written, line, "not canonical");
         for member in unread(&debug) {
-            kept.insert(member.to_owned(), line.clone());
+            kept.insert(member, line.clone());
         }
     }
     let names: Vec<&str> = kept.keys().map(String::as_str).collect();

@@ -334,12 +334,16 @@ fn the_audit_names_each_failure() {
         ),
         (
             format!("{parts}/04.1.jsonl"),
-            format!(r#"{{"$k":"part","meta":{{"key":"FX",{licensed}}},{named},"sections":{{"plc":{{"bit_of":"n-1"}}}}}}"#),
+            format!(
+                r#"{{"$k":"part","meta":{{"key":"FX",{licensed}}},{named},"sections":{{"plc":{{"bit_of":"n-1"}}}}}}"#
+            ),
             "bit_of = \"n-1\" is no map expression: `{n-1}` is not an expression in n (`n`, `2n`, `n+1`, `2n+1`)",
         ),
         (
             format!("{parts}/05.1.jsonl"),
-            format!(r#"{{"$k":"part","meta":{{"key":"FX",{licensed}}},{named},"sections":{{"plc":{{"pin_of":"X2:{{n+1"}}}}}}"#),
+            format!(
+                r#"{{"$k":"part","meta":{{"key":"FX",{licensed}}},{named},"sections":{{"plc":{{"pin_of":"X2:{{n+1"}}}}}}"#
+            ),
             "pin_of = \"X2:{n+1\" is no map expression: a `{` is not closed",
         ),
         // Licensed as its kind wants, in a folder whose row of the licence map allows another licence.
@@ -359,7 +363,10 @@ fn the_audit_names_each_failure() {
         write(path, &std::fs::read_to_string(repo().join(path)).unwrap());
     }
     write("content/unlisted/README.md", "");
-    write("content/unlisted/fx.json", "{\"$k\":\"form\",\"meta\":{\"key\":\"FX\",\"licence\":\"CC-BY-SA-4.0\",\"sources\":[\"x\"]}}");
+    write(
+        "content/unlisted/fx.json",
+        "{\"$k\":\"form\",\"meta\":{\"key\":\"FX\",\"licence\":\"CC-BY-SA-4.0\",\"sources\":[\"x\"]}}",
+    );
     let mut want: Vec<String> = Vec::new();
     for (path, doc, failure) in &rows {
         write(path, doc);

@@ -35,8 +35,8 @@ use std::sync::OnceLock;
 use ew_ids::Uuid;
 use ew_scene::symbol::{lower, resolve_anchor};
 use ew_schema::{
-    AnchorPolicy, Colour, Dash, Dir4, FnDef, ItemMeta, ItemStatus, LibCopy, LibDocument, Pen,
-    Primitive, Set, Sha256, SlotKind, Stroke, SymbolCp, SymbolDef,
+    AnchorPolicy, Colour, Dash, Dir4, FnDef, ItemMeta, ItemStatus, LibCopy, LibDocument, Pen, Primitive, Set,
+    Sha256, SlotKind, Stroke, SymbolCp, SymbolDef,
 };
 use ew_units::{Grid, Nm, Orient2, Pt2};
 

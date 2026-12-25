@@ -207,7 +207,10 @@ fn incremental_save_equals_full_save() {
         let (vfs, root) = mem_project(DirSync::Explicit);
         let opened = Store::open(&root, options(&vfs, 1)).map_err(|e| format!("open: {e}"))?;
         if !opened.report.findings.is_empty() {
-            return Err(format!("the fixture opens with findings: {:?}", opened.report.findings));
+            return Err(format!(
+                "the fixture opens with findings: {:?}",
+                opened.report.findings
+            ));
         }
         let mut fresh = 0;
         steps_save_as_a_full_save(&vfs, opened.store, opened.model, steps, |model, edit, si| {

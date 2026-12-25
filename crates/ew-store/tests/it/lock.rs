@@ -152,7 +152,11 @@ fn first_open_takes_the_lock() {
     assert_eq!(rec.host, "<host>");
     assert_eq!(rec.pid, 1001);
     assert_eq!(rec.app_version, "ElektraWatt test");
-    assert_eq!(s.lock_bytes(), rec.to_text().into_bytes(), "the file is the record's line");
+    assert_eq!(
+        s.lock_bytes(),
+        rec.to_text().into_bytes(),
+        "the file is the record's line"
+    );
 }
 
 #[test]

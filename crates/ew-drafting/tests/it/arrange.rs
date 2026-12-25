@@ -90,7 +90,11 @@ fn every_fixture_untidy_comes_out_tidy() {
         let at = |page: &DraftPage, id| page.parts.iter().find(|p| p.id == id).map(|p| p.at);
         let moved = |id| at(&untidy, id) != at(&f.hand, id);
         assert!(f.wrong_side.iter().all(|(id, _)| moved(*id)), "{}", f.name);
-        assert!(f.hand.parts.iter().filter(|p| moved(p.id)).count() > f.hand.parts.len() / 2, "{}", f.name);
+        assert!(
+            f.hand.parts.iter().filter(|p| moved(p.id)).count() > f.hand.parts.len() / 2,
+            "{}",
+            f.name
+        );
         let (_, done) = run(&untidy, &[]);
         let q = measure(&done);
         assert_eq!(q.faults, 0, "{}: {:?}", f.name, q.findings);

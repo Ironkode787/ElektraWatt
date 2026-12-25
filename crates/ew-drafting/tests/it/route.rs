@@ -203,7 +203,12 @@ fn every_fixture_as_wired_by_hand_gives_an_empty_plan() {
             "{}: {on:?}",
             f.name
         );
-        assert_eq!(q.labels.len(), f.hand.labels.len(), "{}: a label without a place", f.name);
+        assert_eq!(
+            q.labels.len(),
+            f.hand.labels.len(),
+            "{}: a label without a place",
+            f.name
+        );
         let plan = route(&f.hand, &jobs(&f.hand, Scope::Page));
         assert!(plan.is_empty(), "{}: {:?}", f.name, plan.routes);
         // The empty plan still says how the page stands.
@@ -235,7 +240,13 @@ fn every_fixture_with_its_parts_in_line_routes_straight_with_trunks_and_no_fault
         // Every wire runs between its ends; one between two pins that face each other on one line is straight.
         for w in &done.wires {
             let (a, b) = (point(&done, w.ends[0]), point(&done, w.ends[1]));
-            assert_eq!((w.route.first(), w.route.last()), (Some(&a), Some(&b)), "{}: {:?}", f.name, w.id);
+            assert_eq!(
+                (w.route.first(), w.route.last()),
+                (Some(&a), Some(&b)),
+                "{}: {:?}",
+                f.name,
+                w.id
+            );
             let side = |e: End| match e {
                 End::Pin(pin) => done
                     .parts
@@ -522,7 +533,10 @@ fn a_tap_may_stand_on_a_line_across_between_a_pin_and_the_pins_that_face_it() {
 /// finds is asserted tidy.
 #[test]
 fn a_job_that_would_be_a_fourth_arm_keeps_its_route_and_is_named_so() {
-    for stored in [vec![p(10, 10), p(16, 10)], vec![p(10, 10), p(13, 10), p(13, 10), p(16, 10)]] {
+    for stored in [
+        vec![p(10, 10), p(16, 10)],
+        vec![p(10, 10), p(13, 10), p(13, 10), p(16, 10)],
+    ] {
         let mut b = Page::new(30, 24);
         let j = b.junction("J", p(10, 10));
         b.device("above", p(10, 4));

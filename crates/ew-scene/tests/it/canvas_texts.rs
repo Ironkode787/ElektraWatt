@@ -207,7 +207,11 @@ fn a_wire_number_on_a_vertical_stretch_prints_turned() {
     let r = runs(&view(vec![k(0x31, 10), k(0x32, 50)], vec![wire]));
     let number = run(&r, 0x41, "101.3");
     assert!(!upright(number));
-    assert!(number.rect.min().x.0 > g(40), "right of the wire: {:?}", number.rect);
+    assert!(
+        number.rect.min().x.0 > g(40),
+        "right of the wire: {:?}",
+        number.rect
+    );
 }
 
 /// A valve placed four grid steps right of a vertical wire would have its tag on

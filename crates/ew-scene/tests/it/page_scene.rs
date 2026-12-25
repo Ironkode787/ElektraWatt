@@ -1227,7 +1227,11 @@ fn bevel_junction_trims_wire_arms_cleanly_without_protruding_through_junction() 
         (0x22, 0xF2, at, right),
         (0x23, 0xF3, at, down),
     ];
-    let upright = [(0x21, 0xF4, up, at), (0x22, 0xF3, at, down), (0x23, 0xF1, left, at)];
+    let upright = [
+        (0x21, 0xF4, up, at),
+        (0x22, 0xF3, at, down),
+        (0x23, 0xF1, left, at),
+    ];
     let corner = [(0x21, 0xF1, left, at), (0x23, 0xF3, at, down)];
     type Row<'a> = (&'a str, &'a [ArmSpec], &'a [((i64, i64), (i64, i64))]);
     let rows: [Row<'_>; 4] = [

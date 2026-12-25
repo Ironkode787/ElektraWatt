@@ -6,8 +6,7 @@
 use crate::kit::{Page, TAG, find, fixed, id, p, s, tag_of};
 use ew_drafting::consts::LABEL_CLEAR;
 use ew_drafting::{
-    DraftPage, FixedText, LabelId, LabelKind, Owner, PartId, Places, Pt, Rect, Settled, Side,
-    settle_labels,
+    DraftPage, FixedText, LabelId, LabelKind, Owner, PartId, Places, Pt, Rect, Settled, Side, settle_labels,
 };
 
 /// Whether no two settled labels come nearer than [`LABEL_CLEAR`].
@@ -577,7 +576,12 @@ fn a_tag_without_a_clear_place_crosses_wires_rather_than_a_text() {
         for n in 0..wires {
             let x = second.rect.x0 + (n + 1) * second.rect.size().0 / (wires + 1);
             let (part, end) = (format!("K{}", n + 2), format!("j{n}"));
-            b.part(&part, Pt::new(x, s(14)), (p(-1, 0), p(1, 4)), &[("1", p(0, 0), Side::Up)]);
+            b.part(
+                &part,
+                Pt::new(x, s(14)),
+                (p(-1, 0), p(1, 4)),
+                &[("1", p(0, 0), Side::Up)],
+            );
             let (a, c) = (b.pin(&part, "1"), b.junction(&end, Pt::new(x, s(4))));
             b.wire(&format!("w{n}"), a, c, &[Pt::new(x, s(14)), Pt::new(x, s(4))]);
         }
@@ -611,7 +615,15 @@ fn a_text_flush_against_another_moves() {
     let first = find(&settle_labels(&b.page), label);
     assert_eq!(first.rank, 0);
     let Rect { x1, y0, y1, .. } = first.rect;
-    b.page.fixed_texts.push(fixed(id("flush"), Rect { x0: x1, y0, x1: x1 + 40, y1 }));
+    b.page.fixed_texts.push(fixed(
+        id("flush"),
+        Rect {
+            x0: x1,
+            y0,
+            x1: x1 + 40,
+            y1,
+        },
+    ));
     assert!(find(&settle_labels(&b.page), label).rank > 0);
 }
 
