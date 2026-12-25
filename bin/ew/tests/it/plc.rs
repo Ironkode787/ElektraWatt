@@ -147,6 +147,45 @@ fn the_tag_table_and_the_gvl_are_written_under_both_names() {
     );
 }
 
+/// Without `--lang` the files have their comments in the project's language, as the window writes them, and the tag
+/// table read back without it is no change (doc 10 §4.5).
+#[test]
+fn a_file_without_a_language_has_the_projects() {
+    let t = Tmp::new("ew-plc-test");
+    let project = t.sample("sample.ew");
+    let log = t.path("texts.jsonl");
+    std::fs::write(
+        &log,
+        r#"{"$schema":"ew.cmdlog/1","label":"a Dutch project"}
+{"cmd":"project.settings.set","params":{"member":"languages","value":{"source":"nl"}}}
+{"cmd":"fields.set","params":{"kind":"device","targets":[{"ref":"tag:-104B1"}],"path":"function_text","value":{"en-GB":"Part present","nl-NL":"Deel aanwezig"}}}
+"#,
+    )
+    .unwrap();
+    ok(&t.ew(&["apply".as_ref(), project.as_os_str(), log.as_os_str()]));
+    let export = |word: &str, out: &Path, lang: &[&str]| {
+        let mut args: Vec<&OsStr> = vec!["export".as_ref(), word.as_ref(), project.as_os_str()];
+        args.extend(["--out".as_ref(), out.as_os_str()]);
+        args.extend(lang.iter().map(OsStr::new));
+        ok(&t.ew(&args));
+    };
+    let gvl = t.path("io.xml");
+    for (lang, printed) in [(&[][..], "Deel aanwezig"), (&["--lang", "en"][..], "Part present")] {
+        export("plcopen", &gvl, lang);
+        let text = std::fs::read_to_string(&gvl).unwrap();
+        assert!(text.contains(&format!(">{printed} · ")), "{lang:?}: {text}");
+    }
+    let table = t.path("tags.xlsx");
+    export("plc-xlsx", &table, &[]);
+    let text = ok(&t.ew(&[
+        "import".as_ref(),
+        "plc-xlsx".as_ref(),
+        table.as_os_str(),
+        project.as_os_str(),
+    ]));
+    assert!(text.contains("0 change(s), 0 parked, 0 removed"), "{text}");
+}
+
 #[test]
 fn an_instrument_list_is_previewed_and_applied() {
     let t = Tmp::new("ew-plc-test");
