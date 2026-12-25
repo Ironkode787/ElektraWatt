@@ -685,7 +685,7 @@ impl PropertiesPane {
         };
         // A value with a link beside it (Label file's Change…) stays on one line and elides, so the link keeps its place
         // after it and before the chip: wrapped, the link stood over the chip.
-        let prose = (!editing && !header && !is_link(row) && row.link.is_none())
+        let prose = (!editing && !header && row.link.is_none())
             .then(|| {
                 let value_w = width - 2.0 * t.space_4 - label_width - t.space_3 - reserve;
                 if whole_uses(row) {
@@ -1394,7 +1394,7 @@ impl PropertiesPane {
             Some(p.chip.to_owned()).filter(|c| !c.is_empty())
         } else if link {
             // The canvas link's hint: "Click or F: go to -201U7", the key from the keymap.
-            Some(ew_viewmodel::status::follow_hint(shell, value, "props.follow"))
+            ew_viewmodel::properties::link_hint(shell, row, value)
         } else if let Some(reference) = profile_reference(row) {
             // The Address profile row reads the profile's name; its reference, the
             // chooser's secondary line, is the tooltip.
@@ -1823,10 +1823,9 @@ pub(crate) fn choices_placement(
     }
 }
 
-/// Whether `row` is a link the grid follows: a device link with a value.
+/// Whether `row` is a link the grid follows: whatever `props.follow` follows.
 fn is_link(row: &PropRow) -> bool {
-    matches!(row.ty.inner(), FieldType::Link { kind } if kind == "device")
-        && matches!(&row.value, RowValue::One { json, .. } if json.is_string())
+    ew_viewmodel::properties::link_goal(row).is_some()
 }
 
 /// Whether the row `key` of the shell's sheet is a link the grid follows ([`is_link`]) or offers one beside its value.

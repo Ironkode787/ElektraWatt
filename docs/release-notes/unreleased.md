@@ -146,3 +146,4 @@ change here.
 - behaviour-change: A contact or another function that no page draws yet has Place on canvas… (Insert) on its row in Devices, as dragging the row does, and a double click on the row says so.
 - behaviour-change: The filter of Devices keeps what stands under a device it finds: filtering on K1 shows its contacts too, those not drawn yet as well.
 - behaviour-change: A row dropped on a page takes the keyboard with it, so that R turns what was dropped; the filter it was found with kept the keys.
+- behaviour-change: In Properties a valve's solenoid and a valve terminal's plug that say "not drawn: draw itâ€¦" draw it on a click and on F, and every other row that names a place goes there; only a row naming a device did.

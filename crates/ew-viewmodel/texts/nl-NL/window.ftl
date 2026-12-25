@@ -129,6 +129,7 @@ tab-close-name = { $p0 } sluiten
 status-cursor-cell = { $p0 } · x { $p1 } y { $p2 } mm
 status-hint-link = Klik om naar { $p0 } te gaan
 status-hint-follow = Klik of { $p1 }: naar { $p0 }
+status-hint-draw = Klik of { $p0 }: tekenen
 status-hint-follow-none = Klik of gebruik Pagina ▸ Kruisverwijzing volgen: naar { $p0 }
 status-hint-link-external = Koppeling naar een ander project
 pane-preview = Voorbeeld

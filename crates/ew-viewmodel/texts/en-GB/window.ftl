@@ -147,6 +147,7 @@ status-hint-link = Click to go to { $p0 }
 
 # The status bar's link hint, with the key of `nav.follow` from the keymap.
 status-hint-follow = Click or { $p1 }: go to { $p0 }
+status-hint-draw = Click or { $p0 }: draw it
 status-hint-follow-none = Click or use Page ▸ Follow cross-reference: go to { $p0 }
 status-hint-link-external = Link to another project
 

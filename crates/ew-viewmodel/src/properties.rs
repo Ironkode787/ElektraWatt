@@ -633,6 +633,60 @@ pub fn solenoid_seat_words(seat: &Value) -> Option<String> {
     })
 }
 
+/// Where a link row leads: what `props.follow` (F) and a click on its value do. The one answer to whether a row is such
+/// a link, for the grid too.
+pub enum LinkGoal<'a> {
+    /// A station of a signal's way: its place.
+    Place(&'a Value),
+    /// A multipin terminal's plug: where it is drawn, or draws it.
+    Plug(&'a Value),
+    /// A valve's solenoid: its coil, its output or its plug pin, or draws the coil or the plug.
+    Solenoid(&'a Value),
+    /// A device, with its tag.
+    Device(ew_api::output::Uuid, &'a str),
+}
+
+/// The [`LinkGoal`] of `row`; `None` for a row that is no link of this kind, or that names nothing.
+pub fn link_goal(row: &PropRow) -> Option<LinkGoal<'_>> {
+    let (FieldType::Link { kind }, RowValue::One { json, text }) = (row.ty.inner(), &row.value) else {
+        return None;
+    };
+    let device = |id: &Value| id.as_str().and_then(|id| id.parse().ok());
+    match kind.as_str() {
+        "place" => Some(LinkGoal::Place(json)),
+        "plug" => Some(LinkGoal::Plug(json)),
+        "solenoid" => Some(LinkGoal::Solenoid(json)),
+        "device" => Some(LinkGoal::Device(device(json)?, text)),
+        "valve" => Some(LinkGoal::Device(
+            device(&json["device"])?,
+            json["tag"].as_str().unwrap_or_default(),
+        )),
+        _ => None,
+    }
+}
+
+/// The hint of the link row `row` whose value reads `value`: "Click or F: go to 102-C3", or "Click or F: draw it" where
+/// nothing draws yet what it names. `None` for a row that is no link.
+pub fn link_hint(model: &crate::shell::Frame, row: &PropRow, value: &str) -> Option<String> {
+    let goal = match link_goal(row)? {
+        LinkGoal::Place(_) => Some(value),
+        LinkGoal::Device(_, tag) => Some(tag),
+        LinkGoal::Plug(json) => json["drawn"].as_str(),
+        LinkGoal::Solenoid(json) => match json["seat"]["kind"].as_str() {
+            Some("terminal") => json["seat"]["output"].as_str().or(json["seat"]["terminal"].as_str()),
+            Some(_) => json["seat"]["plug"].as_str(),
+            None => json["drawn"].as_str(),
+        },
+    };
+    Some(match goal {
+        Some(goal) => crate::status::follow_hint(model, goal, "props.follow"),
+        None => strings::format(
+            key!("status-hint-draw"),
+            &[&crate::command_bar::key_of(model, "props.follow")],
+        ),
+    })
+}
+
 /// Whether a row is a connection point row (its value names the point: `function`, `idx`, `unused`).
 pub fn is_cp_row(row: &PropRow) -> bool {
     row.key.starts_with("device/derived.cp[") || row.key.starts_with("function/derived.cp[")

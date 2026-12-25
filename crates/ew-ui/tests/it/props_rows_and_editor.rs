@@ -93,6 +93,45 @@ fn the_device_row_is_a_link_that_a_click_follows() {
     assert_eq!(shell.property_grid().sheet().unwrap().header.title, "-102F1");
 }
 
+/// A valve's solenoid that no page draws yet reads "not drawn: draw it…" in its Properties: a click and F ask on which
+/// electrical page it goes, as Draw solenoid in the valve's menu does, and its tooltip says so.
+#[test]
+fn a_solenoid_not_drawn_yet_is_a_link_that_draws_it() {
+    let tmp = Tmp::new();
+    let mut h = support::on_sample(&tmp, "201");
+    let reps = |h: &Harness<'_, App>| h.state().shell().canvas().unwrap().page().tables.reps.clone();
+    let before = reps(&h);
+    dispatch(&mut h, "place.pick", json!({"part": "EW-GEN-VLV-1", "template": 0}));
+    let (x, y) = {
+        let sn = &h.state().shell().canvas().unwrap().page().snapper;
+        sn.page_to_sheet((sn.page_of_index(60), sn.page_of_index(50)))
+    };
+    let at = json!({"x_mm": x as f64 / 1e6, "y_mm": y as f64 / 1e6, "alt": true});
+    dispatch(&mut h, "canvas.press", at.clone());
+    dispatch(&mut h, "canvas.release", at);
+    dispatch(&mut h, "tool.select", json!({}));
+    let valve = reps(&h).into_iter().find(|r| before.iter().all(|b| b.id != r.id)).expect("the valve");
+    dispatch(&mut h, "select.set", json!({"ids": [valve.id.to_string()]}));
+    dispatch(&mut h, "props.focus", json!({}));
+    dispatch(&mut h, "props.row", json!({"to": "device/derived.solenoid[0]"}));
+    settle(&mut h);
+    let asks = |h: &Harness<'_, App>| h.state().shell().dialog().is_some();
+    type_f(&mut h);
+    assert!(asks(&h), "F asks for the page");
+    dispatch(&mut h, "ui.dismiss", json!({}));
+    settle(&mut h);
+    let link = |h: &Harness<'_, App>| {
+        h.get_by_role_and_label(egui::Role::Link, "not drawn: draw it\u{2026}").rect().center()
+    };
+    let over = link(&h);
+    h.hover_at(over);
+    h.run_steps(40);
+    assert!(h.query_by_label("Click or F: draw it").is_some(), "the link's tooltip");
+    h.get_by_role_and_label(egui::Role::Link, "not drawn: draw it\u{2026}").click();
+    settle(&mut h);
+    assert!(asks(&h), "a click asks for the page");
+}
+
 /// "... a click or F (`props.follow`, in the properties context of every keymap ...; typed, not
 /// followed, while an editor field has the focus)". F on another row starts its edit with the letter; F in an open
 /// field is typed; F on the Device row follows it and types nothing.

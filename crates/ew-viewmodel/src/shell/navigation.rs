@@ -1307,36 +1307,10 @@ impl Whole {
         if self.cable_row(&key).is_some() {
             return self.props_go_to_source(&key);
         }
-        let solenoid = self
-            .props_find(&key)
-            .and_then(|(_, row)| match (row.ty.inner(), &row.value) {
-                (
-                    crate::properties::FieldType::Link { kind },
-                    crate::properties::RowValue::One { json, .. },
-                ) if kind == "solenoid" => Some(json.clone()),
-                _ => None,
-            });
-        // A multipin terminal's plug row: where it is drawn, or draws it while it is not.
-        let plug = self
-            .props_find(&key)
-            .and_then(|(_, row)| match (row.ty.inner(), &row.value) {
-                (
-                    crate::properties::FieldType::Link { kind },
-                    crate::properties::RowValue::One { json, .. },
-                ) if kind == "plug" => Some(json.clone()),
-                _ => None,
-            });
-        // A station of a signal's way (the Signal group): its place, as Go to lands.
-        let place = self
-            .props_find(&key)
-            .and_then(|(_, row)| match (row.ty.inner(), &row.value) {
-                (
-                    crate::properties::FieldType::Link { kind },
-                    crate::properties::RowValue::One { json, .. },
-                ) if kind == "place" => Some(json.clone()),
-                _ => None,
-            });
-        if let Some(json) = place {
+        use crate::properties::LinkGoal;
+        let row = self.props_find(&key).map(|(_, row)| row.clone());
+        let goal = row.as_ref().and_then(crate::properties::link_goal);
+        if let Some(LinkGoal::Place(json)) = goal {
             let uuid = |v: &Value| v.as_str().and_then(|s| s.parse::<ew_api::output::Uuid>().ok());
             let Some(page) = uuid(&json["page"]).map(|p| PageId(Destination::Page(p))) else {
                 return Outcome::refused(key!("reason-nav-not-placed"));
@@ -1359,7 +1333,7 @@ impl Whole {
         }
         // The electrical page a draw goes to (`page`, as the window's form asks it; a script names it).
         let page = p.get("page").cloned().unwrap_or(Value::Null);
-        if let Some(json) = plug {
+        if let Some(LinkGoal::Plug(json)) = goal {
             return match json.get("drawn").and_then(Value::as_str) {
                 Some(place) => self.dispatch("nav.goto", &serde_json::json!({ "text": place })),
                 None => {
@@ -1371,7 +1345,7 @@ impl Whole {
                 }
             };
         }
-        if let Some(json) = solenoid {
+        if let Some(LinkGoal::Solenoid(json)) = goal {
             let mut params = Map::new();
             // A terminal valve's solenoid: its output in the PLC list, or its plug pin on the page.
             let seat = &json["seat"];
@@ -1419,35 +1393,7 @@ impl Whole {
                 }
             };
         }
-        let device = self
-            .props_find(&key)
-            .and_then(|(_, row)| match (row.ty.inner(), &row.value) {
-                (
-                    crate::properties::FieldType::Link { kind },
-                    crate::properties::RowValue::One { json, text },
-                ) if kind == "device" => json
-                    .as_str()
-                    .and_then(|id| id.parse::<ew_api::output::Uuid>().ok())
-                    .map(|id| (id, text.clone())),
-                (
-                    crate::properties::FieldType::Link { kind },
-                    crate::properties::RowValue::One { json, .. },
-                ) if kind == "valve" => json
-                    .get("device")
-                    .and_then(Value::as_str)
-                    .and_then(|id| id.parse::<ew_api::output::Uuid>().ok())
-                    .map(|id| {
-                        (
-                            id,
-                            json.get("tag")
-                                .and_then(Value::as_str)
-                                .unwrap_or_default()
-                                .to_owned(),
-                        )
-                    }),
-                _ => None,
-            });
-        let Some((device, tag)) = device else {
+        let Some(LinkGoal::Device(device, tag)) = goal else {
             return Outcome::refused(key!("reason-row-no-link"));
         };
         let project = or_return!(crate::shell::gated(&self.project));
@@ -1465,7 +1411,7 @@ impl Whole {
                     .and_then(|n| n.open)
             });
         let Some(open) = open else {
-            return failed(key!("error-device-not-drawn"), &[&tag]);
+            return failed(key!("error-device-not-drawn"), &[tag]);
         };
         let page = PageId(Destination::Page(open.page));
         let Some(g) = self.area.as_ref().map(|a| a.focused) else {
