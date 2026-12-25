@@ -1317,9 +1317,7 @@ fn every_table_names_a_field_device_with_its_location() {
     };
     let mut bare = std::collections::BTreeSet::new();
     for kind in NavKind::ALL.into_iter().filter(|k| k.has_table()) {
-        let table = s
-            .table_export(&format!("nav:{}", kind.word()))
-            .expect("a table");
+        let table = s.table_export(&format!("nav:{}", kind.word())).expect("a table");
         for row in &table.rows {
             for (column, cell) in table.columns.iter().zip(&row.cells) {
                 let own_words = column.key.ends_with("_marker");

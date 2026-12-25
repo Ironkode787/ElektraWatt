@@ -293,7 +293,9 @@ fn contents_tells_two_strips_of_one_tag_apart() {
     let contents = String::from_utf8(entry(&entries, |n| n == "Contents.txt").data.clone()).expect("UTF-8");
     let sides: Vec<&str> = contents.lines().filter(|l| l.starts_with("  On ")).collect();
     assert!(
-        ["+CAB-X1021", "+FLD-X1021"].iter().all(|t| sides.iter().any(|l| l.contains(t))),
+        ["+CAB-X1021", "+FLD-X1021"]
+            .iter()
+            .all(|t| sides.iter().any(|l| l.contains(t))),
         "{sides:#?}"
     );
     assert!(!sides.iter().any(|l| l.contains(" -X1021")), "{sides:#?}");
