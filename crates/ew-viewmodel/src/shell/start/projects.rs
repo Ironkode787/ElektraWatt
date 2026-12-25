@@ -733,12 +733,8 @@ impl Area<State> {
             key!("error-import-write"),
             Some(pending.banner),
         );
-        // The new project opens on its migration report in Messages.
         if outcome == Outcome::Done {
-            let mut on = Map::new();
-            on.insert("on".into(), Value::from(true));
-            let _ = self.act_messages_show(&on);
-            let _ = self.act_messages_migration(&on);
+            self.show_import_findings();
             // QElectroTech's wires of one potential share its number: the switch that keeps it, offered.
             if self
                 .project_session()
@@ -755,6 +751,14 @@ impl Area<State> {
             }
         }
         outcome
+    }
+
+    /// What an import into the open project found, in view: Messages on the migration report.
+    pub(super) fn show_import_findings(&mut self) {
+        let mut on = Map::new();
+        on.insert("on".into(), Value::from(true));
+        let _ = self.act_messages_show(&on);
+        let _ = self.act_messages_migration(&on);
     }
 
     /// The question of a way out open now says `note` in a toast when it is cancelled.
@@ -1050,6 +1054,9 @@ impl Area<State> {
             Err(e) => self.fail_banner(Banner::of(key!("error-import"), &[&file, &apply_error_words(&e)])),
         };
         self.refresh_rows();
+        if outcome == Outcome::Done {
+            self.show_import_findings();
+        }
         outcome
     }
 

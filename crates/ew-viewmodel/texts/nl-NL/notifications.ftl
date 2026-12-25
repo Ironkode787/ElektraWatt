@@ -622,7 +622,7 @@ toast-underlay-placed = { $p0 } onder pagina { $p1 } gelegd.
 toast-parts-set-saved = { $p0 } opgeslagen in Mijn artikelen: { $p1 } nieuw, { $p2 } gewijzigd.
 toast-parts-set-saved-map-not = { $p0 } opgeslagen in Mijn artikelen: { $p1 } nieuw, { $p2 } gewijzigd. De toewijzing van de kolommen is niet bewaard ({ $p3 }), dus de volgende tabel van deze bron wordt opnieuw toegewezen.
 toast-parts-map-left-out = De voor { $p0 } bewaarde toewijzing van de kolommen laat een kolom weg: { $p1 }.
-toast-eplan-report-imported = { $p0 } geïmporteerd als nieuw project met { $p1 } apparaten.
+toast-eplan-report-imported = { $p0 } geïmporteerd als nieuw project: { $p1 }, { $p2 } in het migratierapport.
 # het project veranderde terwijl een rapport werd gelezen, en Annuleren hield het open.
 toast-report-read-dropped = Het rapport is niet geïmporteerd: het project veranderde terwijl het werd gelezen en blijft open; importeer het rapport opnieuw om zijn project te maken.
 toast-plc-freeze = { $p0 } van { $p1 } vastgezet; reservekanalen houden hun automatische adres.

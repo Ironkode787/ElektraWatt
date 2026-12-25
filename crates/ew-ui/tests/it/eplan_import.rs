@@ -157,9 +157,11 @@ fn a_report_that_fits_a_mapping_becomes_a_new_project_and_a_pageless_project_jud
     support::finish_jobs(&mut h);
     assert!(dir.join("manifest.json").is_file());
     let toast = h.state().shell().toast().map(|t| t.text.clone());
-    assert_eq!(
-        toast.as_deref(),
-        Some("Imported klemmen.csv as a new project with 3 devices.")
+    assert!(
+        toast
+            .as_deref()
+            .is_some_and(|t| t.starts_with("Imported klemmen.csv as a new project: 3 devices, ")),
+        "{toast:?}"
     );
 }
 

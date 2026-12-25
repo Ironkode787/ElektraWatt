@@ -7,6 +7,7 @@
 
 use crate::common::{SAMPLE, Tmp, copy_dir, done, library_tiers};
 
+use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::shell::{Dialog, EplanStep, Mode, ShellModel};
 use ew_viewmodel::{key, strings};
 use serde_json::json;
@@ -75,6 +76,46 @@ fn an_edz_under_another_name_stops_at_the_terms_through_either_door() {
     s.wait_jobs();
     assert!(s.dialog().is_none(), "{:?}", s.dialog());
     assert!(s.import_set().is_some());
+    s.shutdown();
+}
+
+/// A report import that found something leaves the person with it: the toast counts the findings, and the new project
+/// opens on its migration report, as a QElectroTech project does. The wire of a PEN terminal comes in black, so the
+/// finding is what tells of it.
+#[test]
+fn a_report_with_findings_opens_on_them() {
+    let tmp = Tmp::new("eplan-report-findings");
+    let list = tmp.0.join("wires.csv");
+    std::fs::write(&list, "Source;Target\n-X1:PEN;-X2:2\n").unwrap();
+    let mut s = ShellModel::new(Mode::Gui, tmp.config());
+    for (locale, toast, finding) in [
+        (
+            "en",
+            "Imported wires.csv as a new project: 4 devices, ",
+            "“-X1:PEN” comes in as an ordinary terminal, as there is no PEN terminal: give its potential the type PEN",
+        ),
+        (
+            "nl",
+            "wires.csv geïmporteerd als nieuw project: 4 apparaten, ",
+            "“-X1:PEN” komt binnen als gewone klem, want er is geen PEN-klem: geef de potentiaal ervan het type PEN",
+        ),
+    ] {
+        assert!(strings::set_locale(locale));
+        done(
+            &mut s,
+            "file.import_eplan",
+            json!({"file": list.to_string_lossy(), "how": "report", "preset": "connections-en",
+                   "dir": tmp.0.join(locale).to_string_lossy(), "discard": true}),
+        );
+        s.wait_jobs();
+        let said = s.toast().map(|t| t.text.clone()).unwrap_or_default();
+        assert!(said.starts_with(toast), "{said}");
+        assert!(s.messages_shows_migration(), "{locale}: the report is open");
+        let table = s.nav(NavKind::Messages).and_then(|n| n.table()).expect("the Messages table");
+        let row = table.nodes.iter().find(|n| n.cells.iter().any(|c| c.contains(finding)));
+        assert!(row.is_some(), "{locale}: {:?}", table.nodes);
+    }
+    assert!(strings::set_locale("en"));
     s.shutdown();
 }
 
