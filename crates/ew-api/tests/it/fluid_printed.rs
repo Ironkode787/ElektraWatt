@@ -331,9 +331,9 @@ fn the_tube_list_ends_with_what_is_no_tube() {
     run(&mut s, "fluid.port.close", bare);
     let list = csv(&s, "tube_list");
     let has = |text: &str| assert!(list.contains(text), "{text} in {list}");
-    has("Closed with plug EW-GEN-STP-1: -201K1-Q3:2, -201K1-Q3:4.");
-    has("Closed with plug EW-GEN-STP-2: -201K1-Q4:2.");
-    has("Closed with a plug, no part: -201K1-Q4:4.");
+    has("Closed with plug EW-GEN-STP-1: +CAB-201K1-Q3:2, +CAB-201K1-Q3:4.");
+    has("Closed with plug EW-GEN-STP-2: +CAB-201K1-Q4:2.");
+    has("Closed with a plug, no part: +CAB-201K1-Q4:4.");
     has("\"Compressed air, 6 bar\"");
     assert!(!list.contains("Compressed air →"), "{list}");
 }

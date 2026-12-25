@@ -193,7 +193,7 @@ pub use items::{
     effective_marker_text, free_text, group_marker, grouped_connections, live_connections, marker_mode,
     outline_area2, outline_contains, shows_marker, strips_named_on,
 };
-pub use joins::{JoinWiring, cp_label, cp_label_from, cp_pin, cp_tag_from, wire_join};
+pub use joins::{JoinWiring, cp_device, cp_label, cp_label_with, cp_pin, cp_tag_from, wire_join};
 pub use links::{
     BondPathsQ, DeclaredLink, FunctionLinksOf, RailBondsQ, RailLocation, RailTerminalOf, device_location,
     joined_points, own_locations,
@@ -306,8 +306,9 @@ pub use sensors::{
     ActuatorRow, ActuatorRows, DrivenBy, FreeInput, MarkPlace, Mount, Mounts, SensorCell, SensorInput,
     SensorMounts, SensorWay, auto_function_text, channel_address_text, connecting_cables, driving_station,
     driving_valves, electrical_function, electrical_place, field_location, free_inputs, held_by, input_rep,
-    input_words, is_actuator, is_actuator_def, leaves_at, mark_function, mount_of, mountable, part_mountable,
-    position_rank, rep_place_text, round_free, sensor_input, sensor_mark_place, sensors_of, socket_text,
+    input_text, input_words, is_actuator, is_actuator_def, leaves_at, mark_function, mount_of, mountable,
+    part_mountable, position_rank, rep_place_text, round_free, sensor_input, sensor_mark_place, sensors_of,
+    socket_text, through_words,
 };
 pub use signal_way::{WayStation, signal_ways, ways_of};
 pub use slot_place::{
@@ -329,9 +330,9 @@ pub use supply::{
     supply_origin,
 };
 pub use tag::{
-    DeviceTag, DisplayedTag, FormatIssue, MainFunction, MainRep, MainRepRows, Tag, TagSource, cable_connects,
-    cable_core_page, end_tag, format_issue, level_short_tag, main_rep_with, numbering_format, part_levels,
-    rep_level, rule_product, short_tag, tag_against,
+    DeviceTag, DisplayedTag, FormatIssue, MainFunction, MainRep, MainRepRows, Naming, Tag, TagSource,
+    cable_connects, cable_core_page, format_issue, level_short_tag, list_tag, main_rep_with,
+    numbering_format, part_levels, rep_level, rule_product, short_names, short_tag, tag_against,
 };
 pub use terminal_side::{StripSides, asked_side, field_side, strip_sides, told_side};
 // How a value of the domain is printed.
@@ -352,8 +353,8 @@ pub use text::{
 };
 pub use text_frame::{TextFrame, shown_by_hand, slot_shown, tag_slot_shown, terminal_symbol, text_frame};
 pub use title_block::{
-    TbValue, TitleBlock, TitleBlockValues, current_revision, form_shows, last_changed_in, last_released_revision,
-    open_revision, placeholder_paths, recorded_changed_pages, revision_label_key,
+    TbValue, TitleBlock, TitleBlockValues, current_revision, form_shows, last_changed_in,
+    last_released_revision, open_revision, placeholder_paths, recorded_changed_pages, revision_label_key,
 };
 pub use toc::{TocRow, TocRows};
 pub use tracker::{DepKey, Recorded, RecordingTracker};

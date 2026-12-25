@@ -375,7 +375,7 @@ pub(super) fn bus_cables(q: &Q) -> Vec<BusCable> {
                 .map(|p| p.interface.to_string())
                 .unwrap_or_default(),
             text: function
-                .map(|f| crate::bus_end_label(q, f.id, None))
+                .map(|f| crate::bus_end_label(q, f.id, &crate::short_names(q)))
                 .unwrap_or_default(),
         })
     };

@@ -1,11 +1,11 @@
 row,Part number,Description,For,From,To,Pieces,Length mm,Total m,Order m
 heading,Tubes with an end outside the cabinet are cut on site and are not in this list: the tube list names them. An order length counts them.,,,,,,,,
 heading,A tube's piece is its length and a cut allowance of 15 mm at each end.,,,,,,,,
-data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",201.10,-201K1:3,-201X2:1,1,130,0.13,
-data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",201.11,-201K1:5,-201X3:1,1,130,0.13,
-data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",201.9,-201X1:1,-201K1:1,1,430,0.43,
-data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",201.1,-201K1-Q1:4,-201X4:1,1,530,0.53,
-data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",201.3,-201K1-Q1:2,-201X5:1,1,530,0.53,
-data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",201.5,-201K1-Q2:4,-201X6:1,1,530,0.53,
-data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",201.7,-201K1-Q2:2,-201X7:1,1,530,0.53,
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",201.10,+CAB-201K1:3,+CAB-201X2:1,1,130,0.13,
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",201.11,+CAB-201K1:5,+CAB-201X3:1,1,130,0.13,
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",201.9,+CAB-201X1:1,+CAB-201K1:1,1,430,0.43,
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",201.1,+CAB-201K1-Q1:4,+CAB-201X4:1,1,530,0.53,
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",201.3,+CAB-201K1-Q1:2,+CAB-201X5:1,1,530,0.53,
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",201.5,+CAB-201K1-Q2:4,+CAB-201X6:1,1,530,0.53,
+data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue",201.7,+CAB-201K1-Q2:2,+CAB-201X7:1,1,530,0.53,
 data,EW-GEN-TUB-6,"Tube PU 6 × 4 mm, blue","Order length · 4 pieces cut on site, counted here",,,11,,13.93,13.93

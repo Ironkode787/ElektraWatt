@@ -129,10 +129,10 @@ Open `out/cables.csv` in a text editor or a spreadsheet. It starts like this:
 ```text
 row,Cable,Cable type,Core,Colour,mm²,From,To,Length m
 heading,Cable overview,,,,,,,
-data,-101W1,EW-GEN-CBL-17,5 ×,,2.5,+UP / -Q0,-X1011,10
+data,-101W1,EW-GEN-CBL-17,5 ×,,2.5,+UP / -Q0,+CAB-X1011,10
 data,-103W1,EW-GEN-CBL-25,4 ×,,2.5,+CAB-X1031,+FLD-103M1,5
 data,-104W1,EW-GEN-CBL-6,4 ×,,0.75,+CAB-X1041,+FLD-104B1,6
-data,-104W2,comes with -201B1,3 ×,,0.25,+CAB-X1041,+FLD-201B1,2
+data,-104W2,comes with +FLD-201B1,3 ×,,0.25,+CAB-X1041,+FLD-201B1,2
 ```
 
 The supply cable `-101W1` comes in from outside the cabinet: its From end is the supply it comes from, `-Q0` at `+UP`; the motor cable `-103W1` runs from
@@ -197,8 +197,8 @@ Open `out/wires.csv` in a text editor or a spreadsheet. It starts like this:
 
 ```text
 row,No.,From,CP at From,To,CP at To,Potential,Colour,mm²,Source,Via,Wire part,Pages,Length mm,Length from,From end,To end,From part,To part,From strip length mm,To strip length mm,From marker,To marker
-data,101.1,-X1011:L1,a,-101Q1,1,L1,BK,2.5,potential/rule,,EW-GEN-WIRE-2.5-BK,101,180,routed,"ferrule 2.5, blue collar","ferrule 2.5, blue collar",EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:1,-X1011:L1
-data,101.2,-X1011:L2,a,-101Q1,3,L2,BK,2.5,potential/rule,,EW-GEN-WIRE-2.5-BK,101,190,routed,"ferrule 2.5, blue collar","ferrule 2.5, blue collar",EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:3,-X1011:L2
+data,101.1,+CAB-X1011:L1,a,+CAB-101Q1,1,L1,BK,2.5,potential/rule,,EW-GEN-WIRE-2.5-BK,101,180,routed,"ferrule 2.5, blue collar","ferrule 2.5, blue collar",EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:1,-X1011:L1
+data,101.2,+CAB-X1011:L2,a,+CAB-101Q1,3,L2,BK,2.5,potential/rule,,EW-GEN-WIRE-2.5-BK,101,190,routed,"ferrule 2.5, blue collar","ferrule 2.5, blue collar",EW-GEN-FER-2.5,EW-GEN-FER-2.5,10,10,-101Q1:3,-X1011:L2
 ```
 
 The wires stand page by page in the order of their numbers; the cores of a cable follow the numbered wires of their

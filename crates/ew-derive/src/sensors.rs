@@ -753,15 +753,8 @@ pub struct SensorCell {
     pub at: Option<SensorPosition>,
     /// The sensor.
     pub sensor: Id<Device>,
-    /// Its tag ("-201B1").
-    pub tag: String,
-    /// Its input.
+    /// Its input ([`input_text`], [`through_words`]).
     pub input: Option<SensorInput>,
-    /// The input as the list's input cell prints it, in every language (doc 11 §8.2): its address alone ("I0.3"),
-    /// the terminals it leaves this project at ([`leaves_at`]: "to -X101:4"), "not connected" without either.
-    pub input_text: MlText,
-    /// How the signal reaches that input, in every language ([`through_words`]); empty without an input.
-    pub through: MlText,
 }
 
 /// One row of the actuator list and the Actuator table (doc 11 §8.2, FR-FLU-036).
@@ -769,16 +762,12 @@ pub struct SensorCell {
 pub struct ActuatorRow {
     /// The actuator.
     pub device: Id<Device>,
-    /// Its tag.
-    pub tag: String,
     /// Its function text (FR-DEV-011 as built).
     pub function_text: MlText,
     /// Its part's number; empty without.
     pub part: String,
     /// The valves whose tracked target it is, in tag order.
     pub valves: Vec<Id<Device>>,
-    /// Their tags, joined by ", ".
-    pub valve_text: String,
     /// Their outputs by solenoid ("14 Q0.0 / 12 Q0.1"), the valves' joined by ", ".
     pub outputs: String,
     /// Its sensors in position order (retracted, intermediates, extended).
@@ -809,9 +798,9 @@ pub fn electrical_place(q: &Q, sensor: Id<Device>) -> Option<String> {
 
 /// The socket of a channel a sensor is plugged into (doc 11 §8.4 rule 16): its module and the pin the module's part gives
 /// the channel ([`crate::channel_pin`]), else the channel's designation: "-201K1-K1:X1"; the module alone where neither
-/// names one. The one name of it on the page, in Properties, in the actuator list and, beside the sensor `other` at the
-/// line's other end ([`crate::end_tag`]), in the cable overview.
-pub fn socket_text(q: &Q, channel: Id<Channel>, other: Option<Id<Device>>) -> String {
+/// names one, the module written by `name`. The one name of it on the page, in Properties, in the actuator list and in the
+/// cable overview.
+pub fn socket_text(q: &Q, channel: Id<Channel>, name: &crate::Naming) -> String {
     let Some(c) = q.table::<Channel>().get(channel).cloned() else {
         return String::new();
     };
@@ -821,7 +810,7 @@ pub fn socket_text(q: &Q, channel: Id<Channel>, other: Option<Id<Device>>) -> St
             let texts = q.get::<crate::ChannelTexts>(c.module);
             texts.iter().find(|(id, _)| *id == channel)?.1.designation.clone()
         });
-    let module = crate::end_tag(q, c.module, other);
+    let module = name(c.module, None);
     match pin {
         Some(pin) => format!("{module}:{pin}"),
         None => module,
@@ -832,8 +821,8 @@ pub fn socket_text(q: &Q, channel: Id<Channel>, other: Option<Id<Device>>) -> St
 /// as [`wired_terminals`] names them: those of each pin of its electrical symbol whose potential no definition and no
 /// role names (a supply is no signal), that passes a strip's terminal, and on which nothing but terminals and the
 /// sensor stands. Empty where every pin ends before a strip or on a device of this project, and while a pin that
-/// takes a wire has none: that pin may be the signal.
-pub fn leaves_at(q: &Q, sensor: Id<Device>) -> Vec<String> {
+/// takes a wire has none: that pin may be the signal. The strips are written by `name`.
+pub fn leaves_at(q: &Q, sensor: Id<Device>, name: &crate::Naming) -> Vec<String> {
     let Some(f) = electrical_function(q, sensor) else {
         return Vec::new();
     };
@@ -873,13 +862,28 @@ pub fn leaves_at(q: &Q, sensor: Id<Device>) -> Vec<String> {
         return Vec::new();
     }
     let out: Vec<u16> = wired.into_iter().filter(|idx| leaves(*idx)).collect();
-    wired_terminals(q, f, &out)
+    wired_terminals(q, f, &out, name)
+}
+
+/// The input of a sensor as the actuator list's input cell prints it, in every language (doc 11 §8.2): its address alone
+/// ("I0.3"), the terminals it leaves this project at ([`leaves_at`]: "to -X101:4"), "not connected" without either.
+pub fn input_text(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>, name: &crate::Naming) -> MlText {
+    if let Some(i) = input {
+        let address = channel_address_text(q, i.channel).unwrap_or_else(|| "?".to_owned());
+        return crate::langs(&address, &address);
+    }
+    let at = leaves_at(q, sensor, name);
+    crate::text::in_languages(&if at.is_empty() {
+        text!("sensor-input-none")
+    } else {
+        text!("sensor-input-to", at.join(", "))
+    })
 }
 
 /// The input of a sensor in words (doc 11 §8.2), in every language.
 pub fn input_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> MlText {
     let Some(input) = input else {
-        let at = leaves_at(q, sensor);
+        let at = leaves_at(q, sensor, &crate::short_names(q));
         return crate::text::in_languages(&if at.is_empty() {
             text!("sensor-input-none")
         } else {
@@ -891,7 +895,7 @@ pub fn input_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> Ml
         SensorWay::Plugged => text!(
             "sensor-input-plugged",
             address,
-            socket_text(q, input.channel, None)
+            socket_text(q, input.channel, &crate::short_names(q))
         ),
         SensorWay::Wired => match electrical_place(q, sensor) {
             Some(place) => text!("sensor-input-wired", address, place),
@@ -905,13 +909,14 @@ pub fn input_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> Ml
 /// sensor, with its connecting cable where its part names one ("with SC-M8-5"); for a wired one the cable its wires are
 /// cores of ([`wired_cables`]: "by -104W2"), then the terminals its electrical symbol's wires land on
 /// ([`wired_terminals`]: "through -X1041:3,4,5"), or "wired directly" where they land on none; empty without an input.
-pub fn through_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> MlText {
+/// The devices are written by `name`.
+pub fn through_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>, name: &crate::Naming) -> MlText {
     let Some(input) = input else {
         return MlText::default();
     };
     let t = match input.way {
         SensorWay::Plugged => {
-            let socket = socket_text(q, input.channel, None);
+            let socket = socket_text(q, input.channel, name);
             let cables = connecting_cables(q, sensor);
             if cables.is_empty() {
                 text!("sensor-through-plugged", socket)
@@ -922,10 +927,10 @@ pub fn through_words(q: &Q, sensor: Id<Device>, input: Option<&SensorInput>) -> 
         SensorWay::Wired => {
             let strips = electrical_function(q, sensor).map(|f| {
                 let pins: Vec<u16> = q.get::<FunctionCps>(f).iter().map(|cp| cp.idx).collect();
-                wired_terminals(q, f, &pins)
+                wired_terminals(q, f, &pins, name)
             });
             let (cables, strips) = (
-                wired_cables(q, sensor).join(", "),
+                wired_cables(q, sensor, name).join(", "),
                 strips.unwrap_or_default().join(", "),
             );
             match (cables.is_empty(), strips.is_empty()) {
@@ -952,27 +957,27 @@ pub fn connecting_cables(q: &Q, sensor: Id<Device>) -> Vec<String> {
 }
 
 /// The tags of the cables whose cores the wires at a sensor's electrical symbol are, in tag order: its lead.
-fn wired_cables(q: &Q, sensor: Id<Device>) -> Vec<String> {
+fn wired_cables(q: &Q, sensor: Id<Device>, name: &crate::Naming) -> Vec<String> {
     let Some(f) = electrical_function(q, sensor) else {
         return Vec::new();
     };
-    let cables: std::collections::BTreeSet<Id<Device>> = (q.idx().connected_cps_of_function(f).into_iter())
+    let mut cables: Vec<Id<Device>> = (q.idx().connected_cps_of_function(f).into_iter())
         .flat_map(|(_, connections)| connections)
         .filter_map(|c| match q.connections().get(c)?.kind {
             ew_schema::ConnectionKind::Core(core) => Some(q.conductors().get(core)?.cable),
             _ => None,
         })
         .collect();
-    let mut tags: Vec<String> = cables.into_iter().map(|c| short_tag(q, c)).collect();
-    tags.sort_by_cached_key(|t| ew_mltext::natural_key(t));
-    tags
+    cables.sort_by_cached_key(|c| (ew_mltext::natural_key(&short_tag(q, *c)), *c));
+    cables.dedup();
+    cables.into_iter().map(|c| name(c, None)).collect()
 }
 
 /// The terminals the pins `pins` of a sensor's electrical function `f` are wired to, one text per strip in the strips' tag order, each with its
 /// terminals in the strip's order ("-X1041:3,4,5"). Its wires are followed through junctions, interruption-point
 /// pairs, cable cores and plugs (a pin of a function of contact kind terminal that stands on no strip) to the first
 /// terminal of a strip on each way; never through a terminal, a bridge or any other device.
-fn wired_terminals(q: &Q, f: Id<Function>, pins: &[u16]) -> Vec<String> {
+fn wired_terminals(q: &Q, f: Id<Function>, pins: &[u16], name: &crate::Naming) -> Vec<String> {
     use crate::stitch::{EdgeKind, Level};
     let devices = q.devices();
     let functions = q.functions();
@@ -999,14 +1004,14 @@ fn wired_terminals(q: &Q, f: Id<Function>, pins: &[u16]) -> Vec<String> {
         .filter_map(|idx| graph.node_of(crate::CpRef::new(f, *idx).key()))
         .collect();
     let mut queue: Vec<usize> = seen.iter().copied().collect();
-    let mut by_strip: BTreeMap<String, Vec<(u32, String)>> = BTreeMap::new();
+    let mut by_strip: BTreeMap<Id<Device>, Vec<(u32, String)>> = BTreeMap::new();
     while let Some(n) = queue.pop() {
         for t in (graph.nodes[n].members.iter())
             .filter_map(|m| crate::CpRef::of(*m))
             .filter_map(|cp| strip_terminal(cp.function))
         {
             let entry = (t.seq, t.designation.to_string());
-            let list = by_strip.entry(short_tag(q, t.strip)).or_default();
+            let list = by_strip.entry(t.strip).or_default();
             if !list.contains(&entry) {
                 list.push(entry);
             }
@@ -1017,12 +1022,13 @@ fn wired_terminals(q: &Q, f: Id<Function>, pins: &[u16]) -> Vec<String> {
             }
         }
     }
-    by_strip
-        .into_iter()
+    let mut strips: Vec<_> = by_strip.into_iter().collect();
+    strips.sort_by_cached_key(|(strip, _)| short_tag(q, *strip));
+    (strips.into_iter())
         .map(|(strip, mut terminals)| {
             terminals.sort();
             let names: Vec<String> = terminals.into_iter().map(|(_, d)| d).collect();
-            format!("{strip}:{}", names.join(","))
+            format!("{}:{}", name(strip, None), names.join(","))
         })
         .collect()
 }
@@ -1053,11 +1059,6 @@ impl Query for ActuatorRows {
                 .and_then(|p| order.position(PageRef::Drawn(p)))
                 .unwrap_or(usize::MAX);
             let valves = driving_valves(q, device);
-            let valve_text = valves
-                .iter()
-                .map(|v| short_tag(q, *v))
-                .collect::<Vec<_>>()
-                .join(", ");
             let outputs = valves
                 .iter()
                 .filter_map(|v| {
@@ -1075,30 +1076,10 @@ impl Query for ActuatorRows {
                 .join(", ");
             let sensors = sensors_of(q, device)
                 .into_iter()
-                .map(|m| {
-                    let input = sensor_input(q, m.sensor);
-                    SensorCell {
-                        at: m.at,
-                        sensor: m.sensor,
-                        tag: short_tag(q, m.sensor),
-                        input_text: match &input {
-                            Some(i) => {
-                                let address =
-                                    channel_address_text(q, i.channel).unwrap_or_else(|| "?".to_owned());
-                                crate::langs(&address, &address)
-                            }
-                            None => {
-                                let at = leaves_at(q, m.sensor);
-                                crate::text::in_languages(&if at.is_empty() {
-                                    text!("sensor-input-none")
-                                } else {
-                                    text!("sensor-input-to", at.join(", "))
-                                })
-                            }
-                        },
-                        through: through_words(q, m.sensor, input.as_ref()),
-                        input,
-                    }
+                .map(|m| SensorCell {
+                    at: m.at,
+                    sensor: m.sensor,
+                    input: sensor_input(q, m.sensor),
                 })
                 .collect();
             let behind = behind_joints(q, &joints, device);
@@ -1135,11 +1116,9 @@ impl Query for ActuatorRows {
                 pos,
                 ActuatorRow {
                     device,
-                    tag: short_tag(q, device),
                     function_text: auto_function_text(q, device),
                     part: crate::part_number(q, device),
                     valves,
-                    valve_text,
                     outputs,
                     sensors,
                     tubes: tube_text,
@@ -1150,7 +1129,7 @@ impl Query for ActuatorRows {
         }
         rows.sort_by(|a, b| {
             a.0.cmp(&b.0)
-                .then_with(|| ew_mltext::natural_cmp(&a.1.tag, &b.1.tag))
+                .then_with(|| ew_mltext::natural_cmp(&short_tag(q, a.1.device), &short_tag(q, b.1.device)))
                 .then(a.1.device.cmp(&b.1.device))
         });
         Arc::new(rows.into_iter().map(|(_, r)| r).collect())

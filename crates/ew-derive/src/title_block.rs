@@ -415,8 +415,7 @@ pub fn form_shows(form: &ew_schema::FormDef, is: &dyn Fn(&str) -> bool) -> bool 
     form.cells.iter().any(|c| {
         c.value.as_deref().is_some_and(names)
             || c.label.as_ref().is_some_and(|l| {
-                l.as_neutral().is_some_and(names)
-                    || l.languages().any(|lang| l.get(lang).is_some_and(names))
+                l.as_neutral().is_some_and(names) || l.languages().any(|lang| l.get(lang).is_some_and(names))
             })
     })
 }

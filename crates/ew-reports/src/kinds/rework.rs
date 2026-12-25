@@ -122,7 +122,10 @@ pub fn rework_rows(base: &Q, now: &Q, items: &[ReworkItem]) -> RowSet {
                         }
                         _ => RowId::entity(record.wire.id),
                     };
-                    let mut row = row(id, &|i| wire.cells[i].clone());
+                    let mut row = row(id, &|i| match &wire.cells[i] {
+                        Cell::Named(ends) => ends.closed(q),
+                        cell => cell.clone(),
+                    });
                     row.sources = wire.sources;
                     row
                 }

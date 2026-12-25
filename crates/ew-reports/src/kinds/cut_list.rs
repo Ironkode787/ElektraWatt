@@ -13,10 +13,11 @@ use ew_units::Dec3;
 
 use super::cable_overview::cable_end_cells;
 use super::conn::{end_mltext, measured_cell, ml_cell, put, wire_type_cell, words_cell};
-use super::fluid::end_cell;
+use super::fluid::named_end_cell;
 use super::parts::part_number_cell;
 use super::wire_list::{cut_on_site, ends_on_site, stale_note};
 use crate::kind::ReportKindDef;
+use crate::names::Names;
 use crate::rowset::{Cell, CellType, ColumnDef, MissingReason, QtyUnit, Row, RowId, RowKey, RowKind, RowSet};
 use crate::words::{in_languages, selecting};
 
@@ -214,8 +215,11 @@ fn group_id(group: CutGroup) -> RowId {
 fn piece_ends(q: &Q) -> BTreeMap<AnyId, [Cell; 2]> {
     let wires = q.get::<ew_derive::WireRecordSet>(());
     let of_wire = |w: &ew_derive::WireRecord| {
-        let [a, b] = &w.wire.ends;
-        [(a, b), (b, a)].map(|(end, other)| Cell::Text(end_mltext(q, end, other.cp)))
+        [0, 1].map(|i| {
+            let names = Names::new(q);
+            let text = end_mltext(q, &w.wire.ends[i], &names);
+            names.cell(text)
+        })
     };
     let mut out: BTreeMap<AnyId, [Cell; 2]> =
         (wires.iter()).map(|w| (w.wire.id.cast(), of_wire(w))).collect();
@@ -227,7 +231,7 @@ fn piece_ends(q: &Q) -> BTreeMap<AnyId, [Cell; 2]> {
     out.extend(
         q.get::<ew_derive::TubeRows>(())
             .iter()
-            .map(|t| (t.id.cast(), [end_cell(&t.from), end_cell(&t.to)])),
+            .map(|t| (t.id.cast(), [&t.from, &t.to].map(|e| named_end_cell(q, e)))),
     );
     out
 }

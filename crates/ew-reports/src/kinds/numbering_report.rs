@@ -4,7 +4,7 @@
 //! `numbering_report`: frozen tags with their rule-derived values and the wires' numbers of their own with the
 //! wires' ends (FR-REP-022, FR-NUM-022, doc 08 §5.5, doc 09 §2.4).
 
-use ew_derive::{Q, WireRecordSet, cp_label_from, rule_product};
+use ew_derive::{Q, WireRecordSet, rule_product};
 use ew_ids::Id;
 use ew_l10n::Text;
 use ew_mltext::NaturalKey;
@@ -12,6 +12,7 @@ use ew_schema::{Device, ReportBlock, ReportKind};
 
 use super::conn::{tag_key, words_cell};
 use crate::kind::ReportKindDef;
+use crate::names::Names;
 use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowSet};
 
 /// The numbering report.
@@ -76,15 +77,16 @@ impl ReportKindDef for NumberingReport {
             }) else {
                 continue;
             };
+            let names = Names::new(q);
             let ends = format!(
                 "{} – {}",
-                cp_label_from(q, r.wire.ends[0].cp, Some(r.wire.ends[1].cp)),
-                cp_label_from(q, r.wire.ends[1].cp, Some(r.wire.ends[0].cp))
+                names.cp(r.wire.ends[0].cp),
+                names.cp(r.wire.ends[1].cp)
             );
             set.rows.push(Row::data(
                 RowId::entity(r.wire.id),
                 vec![
-                    Cell::Ident(ends),
+                    names.neutral(&ends),
                     words_cell(&text!("cell-item-wire-number")),
                     Cell::Ident(frozen),
                     Cell::Empty,

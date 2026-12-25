@@ -198,14 +198,13 @@ fn daisy_ends(q: &Q, w: &PhysicalWire) -> Vec<CpRef> {
 /// level, `level_short_tag`) with `#n` where the
 /// function's clamps of one level repeat a letter (a third-party FnDef: `-X1:1/a#2`), an interruption
 /// point its name; empty for an unknown function. The tag prints without structure: a list names a wire's end by
-/// [`cp_label_from`].
+/// [`cp_label_with`].
 pub fn cp_label(q: &Q, cp: CpRef) -> String {
-    cp_label_from(q, cp, None)
+    cp_label_with(q, cp, &crate::short_names(q))
 }
 
-/// [`cp_label`] as a list names the end of a wire or a cable whose other end is at `other`: its tag as [`cp_tag_from`]
-/// prints it, so that an end in another location carries its location (`+FLD-103M1:U`).
-pub fn cp_label_from(q: &Q, cp: CpRef, other: Option<CpRef>) -> String {
+/// [`cp_label`] with its device or terminal written by `name`.
+pub fn cp_label_with(q: &Q, cp: CpRef, name: &crate::Naming) -> String {
     let Some(f) = q.functions().get(cp.function) else {
         return String::new();
     };
@@ -215,7 +214,7 @@ pub fn cp_label_from(q: &Q, cp: CpRef, other: Option<CpRef>) -> String {
             _ => String::new(),
         };
     }
-    let short = cp_tag_from(q, cp, other);
+    let short = cp_device(q, cp).map_or_else(String::new, |(d, level)| name(d, level));
     match cp_pin_parts(q, cp) {
         Some(Pin::Clamp(clamp)) => format!("{short}/{clamp}"),
         Some(Pin::Designation(pin)) if !pin.is_empty() => {
@@ -241,26 +240,27 @@ pub fn cp_pin(q: &Q, cp: CpRef) -> String {
     }
 }
 
-/// The device or terminal at a CP by its tag, as a wire's end prints it against its other end at `other`
-/// (doc 13 §3.2): without the structure the two ends' devices share, so a wire inside one location reads
+/// The device or terminal at a CP and, for a terminal, the CP's level: what [`crate::Naming`] names; `None` for a CP of no
+/// device.
+pub fn cp_device(q: &Q, cp: CpRef) -> Option<(Id<ew_schema::Device>, Option<u8>)> {
+    let device = q.functions().get(cp.function)?.device?;
+    let level = (q.get::<crate::FunctionCps>(cp.function).iter())
+        .find(|c| c.idx == cp.idx)
+        .and_then(|c| c.level);
+    Some((device, level))
+}
+
+/// The device or terminal at a CP by its tag, as a wire's marker prints it against its other end at `other`
+/// (doc 13 §5.2; a list names it by [`crate::list_tag`]): without the structure the two ends' devices share, so a wire inside one location reads
 /// `-104A1-A2` and an end in another location `+FLD-104B1`. A terminal prints its level's own number
 /// (`level_short_tag`). An end prints its location only where the other end has one of its own: a device without a
 /// location is no site end, the wire is made where this end is (`-101F2` to `-102K2`, not `+CAB-101F2`). Without a
 /// device at `other` (an external end, or `None`) the tag prints without structure; empty for a CP of no device.
 pub fn cp_tag_from(q: &Q, cp: CpRef, other: Option<CpRef>) -> String {
-    let device_at = |cp: CpRef| q.functions().get(cp.function).and_then(|f| f.device);
-    let Some(device) = device_at(cp) else {
+    let Some(tag) = cp_device(q, cp).and_then(|(d, level)| crate::tag::level_tag(q, d, level)) else {
         return String::new();
     };
-    let level = q
-        .get::<crate::FunctionCps>(cp.function)
-        .iter()
-        .find(|c| c.idx == cp.idx)
-        .and_then(|c| c.level);
-    let Some(tag) = crate::tag::level_tag(q, device, level) else {
-        return String::new();
-    };
-    crate::tag::beside(q, &tag, other.and_then(device_at))
+    crate::tag::beside(q, &tag, other.and_then(|o| Some(cp_device(q, o)?.0)))
 }
 
 /// The pin part of a CP's label (see [`cp_label`], [`cp_pin`]).

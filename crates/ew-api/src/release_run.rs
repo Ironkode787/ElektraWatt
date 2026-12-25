@@ -59,7 +59,8 @@ use ew_store::{Changes, GenerationError, SaveError, Vfs};
 use ew_zip::ZipLimits;
 
 use crate::output::{
-    ExportOptions, OutputError, PAGE_DIGEST_RECIPE, Parallelism, PdfDate, changed_pages, page_digests, page_uuid,
+    ExportOptions, OutputError, PAGE_DIGEST_RECIPE, Parallelism, PdfDate, changed_pages, page_digests,
+    page_uuid,
 };
 use crate::release::{Gate, GateError};
 use crate::{CmdError, OpenError, OpenReport, Origin, Session, Sha256, Submit, checks};

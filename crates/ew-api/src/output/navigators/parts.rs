@@ -26,7 +26,7 @@ pub(super) fn parts_table(q: &Q, b: &mut Builder) {
         if r.kind != ew_reports::RowKind::Data {
             continue;
         }
-        let texts = ew_reports::csv::row_texts(q, &set, i);
+        let texts = ew_reports::csv::window_texts(q, &set, i);
         // A part without a manufacturer under "(none)", its key in English.
         let label = match cell_of(&set, &texts, "manufacturer") {
             "" => text!("nav-none"),

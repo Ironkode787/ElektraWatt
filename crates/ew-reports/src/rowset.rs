@@ -539,6 +539,8 @@ pub enum Cell {
     Number(i64),
     /// A device, printed in full or displayed form per the column setting.
     Tag(Id<Device>),
+    /// A text that names devices (a wire's end, a cable's ends), each printed as the page leaves its location out or not.
+    Named(crate::Named),
     /// A page of the page order (drawn, divider or generated), printed as its folio label.
     Folio(PageRef),
     /// Several pages, in page order (the "Folios" column of the BOM).

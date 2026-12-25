@@ -16,13 +16,14 @@ use std::sync::Arc;
 use ew_derive::{
     CpRef, DeviceTag, EndKind, FunctionCps, PageRef, Partition, PhysicalWire, PotentialId, PotentialNameOf,
     PotentialNames, PotentialPartition, PropSource, Q, WireEnd, WireRecord, WireRecordSet, bridge_groups,
-    cp_label_from, cp_pin, cp_tag_from,
+    cp_pin,
 };
 use ew_ids::Id;
 use ew_l10n::Text;
 use ew_mltext::{MlText, NaturalKey, natural_key};
 use ew_schema::{BridgeKind, ColourSpec, Connection, Csa, Device, DeviceState, Function, FunctionKind, Page};
 
+use crate::names::Names;
 use crate::rowset::{Cell, ColumnDef, QtyUnit};
 
 /// Sets the cell of column `key`. A key the kind's columns do not have is a programming error and stops the
@@ -193,16 +194,22 @@ pub(super) fn external_of(q: &Q, f: Id<Function>) -> Option<String> {
     Some(ew_derive::external_partner_text(q, ip.external?)).filter(|t| !t.is_empty())
 }
 
-/// A wire end as the tag cell and the CP cell of the wire list (doc 13 §3.2), read against the wire's other end
-/// `other`: a device end is its tag without the structure the two ends share (`ew_derive::cp_tag_from`) and its pin
+/// A wire end as the tag cell and the CP cell of the wire list (doc 13 §3.2): a device end is its device or terminal,
+/// with "(door)" after it on a door, so that the fitter takes the wire through the hinge loop, and its pin
 /// (`ew_derive::cp_pin`: a repeated pin with `#n`, a terminal's clamp letter); an external end `ext. <name>` with no
 /// CP; an open end `open <name>`.
-pub(super) fn end_cells(q: &Q, end: &WireEnd, other: &WireEnd) -> (Cell, Cell) {
+pub(super) fn end_cells(q: &Q, end: &WireEnd) -> (Cell, Cell) {
     match end.kind {
-        EndKind::Device => (
-            Cell::ident(&cp_tag_from(q, end.cp, Some(other.cp))),
-            Cell::ident(&cp_pin(q, end.cp)),
-        ),
+        EndKind::Device => {
+            let names = Names::new(q);
+            let tag = (ew_derive::cp_device(q, end.cp)).map_or_else(String::new, |(d, l)| names.name(d, l));
+            let text = if !tag.is_empty() && ew_derive::layout::in_door(q, end.cp.function) {
+                crate::words::in_languages(&text!("cell-end-in-door", tag))
+            } else {
+                MlText::neutral(&tag)
+            };
+            (names.cell(text), Cell::ident(&cp_pin(q, end.cp)))
+        }
         EndKind::External => (
             words_cell(&text!("cell-end-external", ip_name(q, end.cp.function))),
             Cell::Empty,
@@ -214,12 +221,11 @@ pub(super) fn end_cells(q: &Q, end: &WireEnd, other: &WireEnd) -> (Cell, Cell) {
     }
 }
 
-/// A wire end as multi-language text, read against the wire's other end at `other` as [`end_cells`] reads it:
-/// `-101F1:2`, in another location `+FLD-103M1:U`, a repeated pin `-101G1:+#1`, a terminal `-X1031:1/b`
-/// (`ew_derive::cp_label_from`), or localized `ext. <name>` / `open <name>`.
-pub(super) fn end_mltext(q: &Q, end: &WireEnd, other: CpRef) -> MlText {
+/// A wire end as multi-language text, its device written by `names`: `-101F1:2`, a repeated pin `-101G1:+#1`, a
+/// terminal `-X1031:1/b` (`ew_derive::cp_label`), or localized `ext. <name>` / `open <name>`.
+pub(super) fn end_mltext(q: &Q, end: &WireEnd, names: &Names) -> MlText {
     match end.kind {
-        EndKind::Device => MlText::neutral(&cp_label_from(q, end.cp, Some(other))),
+        EndKind::Device => MlText::neutral(&names.cp(end.cp)),
         EndKind::External => {
             crate::words::in_languages(&text!("cell-end-external", ip_name(q, end.cp.function)))
         }
@@ -254,11 +260,11 @@ pub(super) fn multi_level_deck_note(q: &Q) -> Option<Text> {
 /// How a wire is joined (doc 08 §3.2, FR-CON-005, FR-CON-006; D-20), as the Via column prints it: the junction it
 /// passes by its place and wiring, `"<folio>-<cell> star at <CP>"` or `"… chain on <CP>[, <CP>]"` (the wiring without
 /// CPs when none decides), then its daisy chains, `"chain on <CP>[, <CP>]"`; each `None` when absent. The junction's
-/// style (dot, bevel) is drawing notation and stays on the page.
-pub(super) fn join_texts(q: &Q, w: &PhysicalWire) -> (Option<Text>, Option<Text>) {
+/// style (dot, bevel) is drawing notation and stays on the page. The CPs' devices are written by `names`.
+pub(super) fn join_texts(q: &Q, w: &PhysicalWire, names: &Names) -> (Option<Text>, Option<Text>) {
     let join = ew_derive::wire_join(q, w);
     // `#n` where printed designations repeat, so the star centres of J5 and J6 stay apart.
-    let cp_text = |cp: &CpRef| ew_derive::cp_label(q, *cp);
+    let cp_text = |cp: &CpRef| names.cp(*cp);
     let junction = join.junction.map(|j| {
         let folio = q
             .get::<ew_derive::DrawnPageOrder>(())
@@ -505,21 +511,18 @@ pub(super) fn bridge_span_from_to(q: &Q, b: &Bridge) -> Text {
     }
 }
 
-/// Several texts as one cell, joined by `, ` in each language; `Empty` for none.
-pub(super) fn text_cell_ml(items: Vec<MlText>) -> Cell {
-    if items.is_empty() {
-        return Cell::Empty;
-    }
+/// Several texts as one, joined by `, ` in each language; empty for none.
+pub(super) fn joined(items: &[MlText]) -> MlText {
     if items.iter().all(|m| m.as_neutral().is_some()) {
         let joined: Vec<&str> = items.iter().filter_map(|m| m.as_neutral()).collect();
-        return Cell::Text(MlText::neutral(&joined.join(", ")));
+        return MlText::neutral(&joined.join(", "));
     }
     let mut langs = std::collections::BTreeSet::new();
-    for m in &items {
+    for m in items {
         langs.extend(m.languages().cloned());
     }
-    Cell::Text(MlText::from_langs(langs.into_iter().map(|lang| {
+    MlText::from_langs(langs.into_iter().map(|lang| {
         let joined: Vec<&str> = items.iter().map(|m| ew_derive::text_in(m, Some(&lang))).collect();
         (lang, joined.join(", "))
-    })))
+    }))
 }

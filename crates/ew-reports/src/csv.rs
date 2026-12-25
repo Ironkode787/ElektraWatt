@@ -38,12 +38,25 @@ pub fn csv_field(s: &str) -> String {
 /// The printed cells of row `i` of `set` (neutral language, no page); a gauge as given, as every export writes it
 /// ([`QtyUnit::Gauge`]).
 pub fn row_texts(q: &Q, set: &RowSet, i: usize) -> Vec<String> {
+    texts(q, set, i, &RenderOptions::default())
+}
+
+/// [`row_texts`] for a table of the window ([`RenderOptions::window`]).
+pub fn window_texts(q: &Q, set: &RowSet, i: usize) -> Vec<String> {
+    let options = RenderOptions {
+        window: true,
+        ..RenderOptions::default()
+    };
+    texts(q, set, i, &options)
+}
+
+fn texts(q: &Q, set: &RowSet, i: usize, options: &RenderOptions) -> Vec<String> {
     set.rows[i]
         .cells
         .iter()
         .map(|c| match c {
             Cell::Qty(_, QtyUnit::Gauge(gauge)) => gauge.clone(),
-            c => render(q, c, &RenderOptions::default()),
+            c => render(q, c, options),
         })
         .collect()
 }

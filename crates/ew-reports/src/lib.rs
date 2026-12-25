@@ -53,6 +53,7 @@ mod kind;
 pub mod kinds;
 pub mod layout;
 pub mod lines;
+mod names;
 pub mod paginate;
 pub mod per_end;
 pub mod printed;
@@ -71,6 +72,7 @@ pub use kind::{
 };
 pub use kinds::{air, cable_length_words, hole_owner_words, length_source_cell};
 pub use layout::{Layouts, PageLayout};
+pub use names::Named;
 pub use paginate::{BlockSpec, Break, Continuation, Measure, Slice, paginate};
 pub use per_end::{EndColumn, EndLine, per_end};
 pub use printed::{in_file, printed};

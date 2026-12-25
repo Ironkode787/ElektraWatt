@@ -404,7 +404,7 @@ fn contents_says_a_wire_outside_the_built_cabinets_is_not_the_fitters_to_measure
 }
 
 /// The contactor -102Q1 of the sample's cabinet without a location, and no way laid: its wires are made in the shop, so
-/// the wire list prints neither end with +CAB, as if the wire left the cabinet; the cut list says that -102Q1 has no
+/// the wire list of the one cabinet prints neither end with +CAB, as if the wire left it; the cut list says that -102Q1 has no
 /// location where it would say only that the length is missing, and Contents says so of the cabinet's wires.
 #[test]
 fn a_wire_to_a_device_without_a_location_stays_in_the_cabinet_and_the_lists_say_why_it_has_no_length() {
@@ -436,10 +436,13 @@ fn a_wire_to_a_device_without_a_location_stays_in_the_cabinet_and_the_lists_say_
             .map(str::to_owned)
             .collect::<Vec<_>>()
     };
-    let wires: Vec<String> = lines("wire_list")
-        .into_iter()
+    let q = s.query();
+    let list = ew_reports::project_rows(&q, &ew_schema::ReportKind::WireList, None).expect("the wire list");
+    let wires: Vec<String> = (0..list.rows.len())
+        .map(|i| ew_reports::csv::window_texts(&q, &list, i).join(","))
         .filter(|l| l.contains("-102Q1,"))
         .collect();
+    drop(q);
     assert!(!wires.is_empty());
     assert!(wires.iter().all(|l| !l.contains("+CAB")), "{wires:#?}");
     let cut = lines("cut_list");

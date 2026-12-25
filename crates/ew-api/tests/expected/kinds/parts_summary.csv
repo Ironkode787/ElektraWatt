@@ -34,7 +34,7 @@ data,32,1,pc,Generic,EW-GEN-ENC-1,Wall enclosure 600 × 800 × 250 mm,-UC1,902,,
 data,33,1,pc,Generic,EW-GEN-PLT-1,Mounting plate 520 × 720 mm,-UC1-U1,902,,,,1 tag
 data,34,0.94,m,Generic,EW-GEN-RAIL-1,DIN rail TS 35 × 7.5,-UC1,902,,,,"2 rails, lengths summed"
 data,35,0.47,m,Generic,EW-GEN-DUCT-1,Wiring duct 40 × 60 mm,-UC1,902,,,,"1 duct, its length"
-data,36,2,pc,Generic,EW-GEN-BRG-4,"Plug-in bridge, 4 poles, for 5.2 mm terminals",-X1021,102,,,,2 bridges of -X1021
+data,36,2,pc,Generic,EW-GEN-BRG-4,"Plug-in bridge, 4 poles, for 5.2 mm terminals",-X1021,102,,,,2 bridges of +CAB-X1021
 data,37,0.8,m,Generic,EW-GEN-CBL-2,"PROFIBUS cable, 2 cores green and red, shielded",-105W1,105,,,,length of -105W1
 data,38,6,m,Generic,EW-GEN-CBL-6,"Cable 4G0.75 mm², cores brown, black, grey and green-yellow",-104W1,104,,,,length of -104W1
 data,39,10,m,Generic,EW-GEN-CBL-17,"Cable 5G2.5 mm², cores brown, black, grey, blue and green-yellow",-101W1,101,,,,length of -101W1

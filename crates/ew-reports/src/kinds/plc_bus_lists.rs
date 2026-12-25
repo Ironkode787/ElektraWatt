@@ -25,6 +25,7 @@ use ew_schema::{
 use super::cable_overview::length_cell;
 use super::conn::{put, text_cell, words_cell};
 use crate::kind::ReportKindDef;
+use crate::names::Names;
 use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowSet};
 
 /// The configuration projects of the project's stations, in station order, each once.
@@ -454,7 +455,7 @@ impl ReportKindDef for BusOverview {
                                     c,
                                     &mut cells,
                                     "station",
-                                    Cell::ident(&ew_derive::bus_end_label(q, *f, None)),
+                                    text_cell(ew_derive::bus_end_label(q, *f, &ew_derive::short_names(q))),
                                 );
                             }
                         }
@@ -521,8 +522,8 @@ impl ReportKindDef for BusCableList {
             ColumnDef::new("bus", CellType::Text, text!("column-bus-system")).weighted(10),
             ColumnDef::new("part", CellType::Ident, text!("column-part")).weighted(10),
             ColumnDef::new("length", CellType::Qty, text!("column-length")).weighted(7),
-            ColumnDef::new("from", CellType::Ident, text!("column-from")).weighted(12),
-            ColumnDef::new("to", CellType::Ident, text!("column-to")).weighted(12),
+            ColumnDef::new("from", CellType::Tag, text!("column-from")).weighted(12),
+            ColumnDef::new("to", CellType::Tag, text!("column-to")).weighted(12),
             ColumnDef::new("segment", CellType::Ident, text!("column-segment")).weighted(9),
         ]
     }
@@ -579,15 +580,20 @@ impl ReportKindDef for BusCableList {
                 .and_then(|d| d.own_part().map(|u| ew_derive::printed_number(q, &u.part)));
             put(c, &mut cells, "part", Cell::ident(&part.unwrap_or_default()));
             put(c, &mut cells, "length", length_cell(q, cable));
-            let end = |f: Id<Function>, other: Id<Function>, plug: Option<Id<Part>>| {
-                let words = ew_derive::bus_end_label(q, f, Some(other));
+            let end = |f: Id<Function>, plug: Option<Id<Part>>| {
+                let names = Names::new(q);
+                let words = ew_derive::bus_end_label(q, f, &|d, level| names.name(d, level));
                 match plug.and_then(|p| q.parts().get(p)) {
-                    Some(p) => words_cell(&text!("cell-end-plug", words, p.item.part_number.to_string())),
-                    None => Cell::ident(&words),
+                    Some(p) => names.cell(crate::words::in_languages(&text!(
+                        "cell-end-plug",
+                        words,
+                        p.item.part_number.to_string()
+                    ))),
+                    None => names.neutral(&words),
                 }
             };
-            put(c, &mut cells, "from", end(a, b, plug_a));
-            put(c, &mut cells, "to", end(b, a, plug_b));
+            put(c, &mut cells, "from", end(a, plug_a));
+            put(c, &mut cells, "to", end(b, plug_b));
             set.rows.push(Row::data(
                 RowId::entity(cable).with(RowKey::Name("cable".to_owned())),
                 cells,
@@ -732,7 +738,7 @@ impl ReportKindDef for SafetyIoList {
             ColumnDef::new("pair", CellType::Number, text!("column-pair")).weighted(5),
             ColumnDef::new("target", CellType::Tag, text!("column-sensor-or-actuator")).weighted(12),
             ColumnDef::new("requirement", CellType::Ident, text!("column-requirement")).weighted(8),
-            ColumnDef::new("test_pulse", CellType::Ident, text!("column-test-pulse")).weighted(10),
+            ColumnDef::new("test_pulse", CellType::Tag, text!("column-test-pulse")).weighted(10),
         ]
     }
 
@@ -782,17 +788,14 @@ impl ReportKindDef for SafetyIoList {
                             .find(|cp| cp.idx == *idx)
                             .map(|cp| cp.designation.clone())
                             .unwrap_or_default();
-                        let device = q
-                            .functions()
-                            .get(*f)
-                            .and_then(|x| x.device)
-                            .map(|d| ew_derive::end_tag(q, d, Some(m.module)))
-                            .unwrap_or_default();
+                        let names = Names::new(q);
+                        let device = (q.functions().get(*f).and_then(|x| x.device))
+                            .map_or_else(String::new, |d| names.device(d));
                         put(
                             c,
                             &mut cells,
                             "test_pulse",
-                            Cell::ident(&format!("{device}:{pin}")),
+                            names.neutral(&format!("{device}:{pin}")),
                         );
                     }
                     set.rows.push(Row::data(

@@ -898,16 +898,19 @@ fn an_input_cell_holds_its_address_and_connected_through_names_the_way() {
         let lang: ew_mltext::LangTag = lang.parse().expect("a language");
         t.text_for(&lang).map(|w| w.to_string()).unwrap_or_default()
     };
+    let short = ew_derive::short_names(&q);
     let cells: Vec<[String; 5]> = (q.get::<ew_derive::ActuatorRows>(()).iter())
         .flat_map(|r| r.sensors.iter().map(move |c| (r, c)))
         .filter(|(_, c)| c.at == Some(SensorPosition::Retracted))
         .map(|(r, c)| {
+            let input = ew_derive::input_text(&q, c.sensor, c.input.as_ref(), &short);
+            let through = ew_derive::through_words(&q, c.sensor, c.input.as_ref(), &short);
             [
-                r.tag.clone(),
-                words(&c.input_text, "en-GB"),
-                words(&c.input_text, "nl-NL"),
-                words(&c.through, "en-GB"),
-                words(&c.through, "nl-NL"),
+                ew_derive::short_tag(&q, r.device),
+                words(&input, "en-GB"),
+                words(&input, "nl-NL"),
+                words(&through, "en-GB"),
+                words(&through, "nl-NL"),
             ]
         })
         .collect();
@@ -931,7 +934,6 @@ fn an_input_cell_holds_its_address_and_connected_through_names_the_way() {
         ]
         .map(|r| r.map(str::to_owned))
     );
-    drop(q);
     let m2 = device(&s, "-201M2");
     assert_eq!(
         ["retracted_input", "retracted_through"].map(|c| table_cell(&s, m2, c)),
@@ -994,7 +996,7 @@ fn connected_through_follows_a_wire_through_its_junction() {
         .find(|r| r.device == m1)
         .and_then(|r| r.sensors.iter().find(|c| c.at == Some(SensorPosition::Retracted)))
         .and_then(|c| {
-            c.through
+            ew_derive::through_words(&q, c.sensor, c.input.as_ref(), &ew_derive::short_names(&q))
                 .text_for(&"en-GB".parse().expect("a language"))
                 .map(|w| w.to_string())
         })

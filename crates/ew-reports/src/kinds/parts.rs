@@ -17,6 +17,7 @@ use ew_units::Dec3;
 
 use super::conn::tag_key;
 use crate::kind::{ParamDef, ParamKind, ParamValue, ReportKindDef, kind_params};
+use crate::names::Names;
 use crate::rowset::{
     Cell, CellType, ColumnDef, LinkRef, LinkTarget, MissingReason, QtyUnit, Row, RowId, RowKey, RowSet,
 };
@@ -462,7 +463,7 @@ pub(super) fn count_arg(n: usize) -> ew_l10n::TextArg {
 }
 
 /// The phrase of one way a row's quantity is counted (doc 13 §3.7's table).
-fn counted_phrase(q: &Q, fact: &CountedFrom) -> ew_l10n::Text {
+fn counted_phrase(q: &Q, fact: &CountedFrom, names: &Names) -> ew_l10n::Text {
     use crate::words::selecting;
     use ew_schema::AccessoryPer;
     let parts = q.parts();
@@ -521,7 +522,7 @@ fn counted_phrase(q: &Q, fact: &CountedFrom) -> ew_l10n::Text {
         CountedFrom::Chosen { strips, units } => {
             let brackets = usize::try_from(units.0 / 1000).unwrap_or(0);
             let tags: Vec<ew_l10n::TextArg> = (strips.iter())
-                .map(|s| ew_l10n::TextArg::Plain(ew_derive::short_tag(q, *s)))
+                .map(|s| ew_l10n::TextArg::Plain(names.device(*s)))
                 .collect();
             selecting(key!("cell-counted-chosen-rail-group"))
                 .with(
@@ -544,7 +545,7 @@ fn counted_phrase(q: &Q, fact: &CountedFrom) -> ew_l10n::Text {
         CountedFrom::CableLength { cables } => {
             let tags: Vec<ew_l10n::TextArg> = cables
                 .iter()
-                .map(|c| ew_l10n::TextArg::Plain(ew_derive::short_tag(q, *c)))
+                .map(|c| ew_l10n::TextArg::Plain(names.device(*c)))
                 .collect();
             selecting(key!("cell-counted-cable")).with(
                 "cables",
@@ -576,13 +577,13 @@ fn counted_phrase(q: &Q, fact: &CountedFrom) -> ew_l10n::Text {
         CountedFrom::Bridges { n, strips } => match strips.as_slice() {
             [one] => selecting(key!("cell-counted-bridges-of"))
                 .with("count", count_arg(*n))
-                .with("strip", ew_derive::short_tag(q, *one)),
+                .with("strip", names.device(*one)),
             _ => selecting(key!("cell-counted-bridges")).with("count", count_arg(*n)),
         },
         CountedFrom::Plugs { n, cables } => match cables.as_slice() {
             [one] => selecting(key!("cell-counted-plugs-of"))
                 .with("count", count_arg(*n))
-                .with("cable", ew_derive::short_tag(q, *one)),
+                .with("cable", names.device(*one)),
             _ => selecting(key!("cell-counted-plugs")).with("count", count_arg(*n)),
         },
     }
@@ -593,15 +594,18 @@ pub(super) fn counted_cell(q: &Q, facts: &[CountedFrom]) -> Cell {
     if facts.is_empty() {
         return Cell::Empty;
     }
-    let phrases: Vec<ew_l10n::TextArg> = facts.iter().map(|f| counted_phrase(q, f).into()).collect();
-    super::conn::measured_cell(
+    let names = Names::new(q);
+    let phrases: Vec<ew_l10n::TextArg> = (facts.iter())
+        .map(|f| counted_phrase(q, f, &names).into())
+        .collect();
+    names.cell(crate::words::in_languages_measured(
         q,
         &ew_l10n::Text::bare(ew_l10n::List::new(
             phrases,
             text!("cell-counted-join"),
             text!("cell-counted-join"),
         )),
-    )
+    ))
 }
 
 /// The manufacturer, part-number and description cells of a part.

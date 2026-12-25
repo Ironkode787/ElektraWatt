@@ -68,7 +68,7 @@ fn swap_cores_moves_the_assignment_in_one_step() {
     let (bn_from, bn_to) = (cell(&s, "-103W1", "BN", "from"), cell(&s, "-103W1", "BN", "to"));
     assert_eq!(
         (bk_from.as_str(), bn_from.as_str()),
-        ("+CAB-X1031:V/b", "+CAB-X1031:U/b")
+        ("-X1031:V/b", "-X1031:U/b")
     );
     // Not two marked cores: refused.
     assert_eq!(

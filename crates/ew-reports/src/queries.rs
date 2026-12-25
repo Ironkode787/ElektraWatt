@@ -5,9 +5,7 @@
 
 use std::sync::Arc;
 
-use ew_derive::{
-    Cycle, GeneratedPage, Policy, Q, Query, ReportPagesProvider, folio_label, map_ml, short_tag,
-};
+use ew_derive::{Cycle, GeneratedPage, Policy, Q, Query, ReportPagesProvider, folio_label, map_ml};
 use ew_ids::Id;
 use ew_schema::{Device, ManualSelection, ReportBlock, ReportKind, ReportSource};
 
@@ -285,8 +283,8 @@ fn profile_tables_fit_one_page(q: &Q, block: &ReportBlock, rows: &RowSet, layout
     ew_scene::embedded::cover_fits_height(units, height)
 }
 
-/// The page-title format with `{strip}`, `{device}` and `{layout}` resolved: the short tag of the first device of the
-/// block's manual selection (the first strip for `{strip}`), so that renaming or renumbering the device renames the
+/// The page-title format with `{strip}`, `{device}` and `{layout}` resolved: the first device of the block's
+/// manual selection (the first strip for `{strip}`) as the list names it ([`ew_derive::list_tag`]), so that renaming or renumbering the device renames the
 /// pages ("Terminal Diagram {strip}"), and the folio of the layout page a legend list follows ("Legend of layout
 /// {layout}"). A
 /// placeholder without such a device or page stays as written.
@@ -299,7 +297,12 @@ fn resolve_title(q: &Q, block: &ReportBlock, title: &ew_mltext::MlText) -> ew_ml
         .map(|a| Id::<Device>::from_uuid(a.as_uuid()))
         .filter(|d| q.devices().contains(*d))
         .collect();
-    let tag = |d: Id<Device>| short_tag(q, d);
+    let page = ew_derive::PageRef::Generated {
+        block: block.id,
+        index: 0,
+    };
+    let heading = ew_derive::list_display_structure(q, page);
+    let tag = |d: Id<Device>| ew_derive::list_tag(q, d, None, Some(&heading));
     let strip = devices
         .iter()
         .find(|d| q.devices().get(**d).is_some_and(|x| x.aspects.strip.is_some()))

@@ -666,7 +666,7 @@ impl Rule for SensorWithoutInput {
         .arg("sensor", device_tag(q, d))
         .arg("actuator", device_tag(q, actuator))
         .arg("position", ew_derive::text::sensor_position(&at));
-        let leaves = ew_derive::leaves_at(q, d);
+        let leaves = ew_derive::leaves_at(q, d, &ew_derive::short_names(q));
         if !leaves.is_empty() {
             return vec![
                 f.arg("form", "leaves")

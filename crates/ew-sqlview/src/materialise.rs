@@ -802,7 +802,7 @@ pub(crate) fn cables(s: &Source<'_>) -> Vec<Row> {
                 // An end of no device (an external point) by its name, after the devices, as the cable overview has it.
                 let point = |f: Option<Id<ew_schema::Function>>| {
                     f.filter(|f| device_of(q, *f).is_none())
-                        .map(|f| ew_derive::bus_end_label(q, f, None))
+                        .map(|f| ew_derive::bus_end_label(q, f, &ew_derive::short_names(q)))
                         .filter(|t| !t.is_empty())
                 };
                 (point_a, point_b) = (point(line.a.function()), point(line.b.function()));
@@ -906,7 +906,13 @@ pub(crate) fn conductors(s: &Source<'_>) -> Vec<Row> {
                 .set("wire_id", by_core.get(&id).map(|w| uuid(w.wire.id)));
             // A bus cable's core over which no wire runs is used by the cable's bus line.
             if !by_core.contains_key(&id) {
-                let [a, b] = ew_derive::bus_core_ends(q, c.cable, c.core.as_str(), c.shield);
+                let [a, b] = ew_derive::bus_core_ends(
+                    q,
+                    c.cable,
+                    c.core.as_str(),
+                    c.shield,
+                    &ew_derive::short_names(q),
+                );
                 r.set("bus_end_a", a).set("bus_end_b", b);
             }
             if let Some((value, unit)) = c.csa.as_ref().and_then(csa_parts) {

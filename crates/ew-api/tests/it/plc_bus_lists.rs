@@ -47,7 +47,7 @@ fn the_network_address_and_bus_cable_lists() {
     assert_eq!(cables.len(), 1, "{cables:#?}");
     assert!(cables[0].starts_with("data,-105W1,PROFIBUS DP,"), "{}", cables[0]);
     assert!(
-        cables[0].contains(",-104A1:DP · plug EW-GEN-PLG-1,-201K1:DP · plug EW-GEN-PLG-1,"),
+        cables[0].contains(",+CAB-104A1:DP · plug EW-GEN-PLG-1,+CAB-201K1:DP · plug EW-GEN-PLG-1,"),
         "{}",
         cables[0]
     );

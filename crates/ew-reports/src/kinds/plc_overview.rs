@@ -14,6 +14,7 @@ use ew_schema::{Channel, ChannelKind, Device, Endpoint, ReportBlock, ReportKind,
 
 use super::conn::{put, words_cell};
 use crate::kind::{EmbeddedLayout, ReportKindDef};
+use crate::names::Names;
 use crate::rowset::{Cell, CellType, ColumnDef, LinkRef, LinkTarget, Row, RowId, RowKey, RowSet};
 
 /// The PLC overview.
@@ -56,7 +57,7 @@ impl ReportKindDef for PlcOverview {
             ColumnDef::new("symbol", CellType::Ident, text!("column-symbol")).weighted(9),
             ColumnDef::new("function", CellType::Text, text!("column-function-text")).weighted(12),
             ColumnDef::new("process_tag", CellType::Ident, text!("column-process-tag")).weighted(11),
-            ColumnDef::new("terminal", CellType::Ident, text!("column-terminal")).weighted(9),
+            ColumnDef::new("terminal", CellType::Tag, text!("column-terminal")).weighted(9),
             ColumnDef::new("target", CellType::Tag, text!("column-target")).weighted(11),
             ColumnDef::new("state", CellType::Text, text!("column-state")).weighted(10),
             ColumnDef::new("page", CellType::CellRef, text!("column-page")).weighted(8),
@@ -230,15 +231,13 @@ fn plc_row(q: &Q, columns: &[ColumnDef], r: &PlcRow) -> Row {
         "process_tag",
         ident(r.text.process_tag.as_deref()),
     );
+    let names = Names::new(q);
     // The terminals on the way, each once: the trace names both clamps it passes.
     let mut passed: Vec<String> = (r.passed.iter())
-        .filter_map(|cp| {
-            let terminal = super::conn::device_of(q, cp.function)?;
-            Some(ew_derive::end_tag(q, terminal, Some(r.module)))
-        })
+        .filter_map(|cp| Some(names.device(super::conn::device_of(q, cp.function)?)))
         .collect();
     passed.dedup();
-    put(columns, &mut cells, "terminal", Cell::ident(&passed.join(", ")));
+    put(columns, &mut cells, "terminal", names.neutral(&passed.join(", ")));
     if let Some(d) = r.target_device {
         put(columns, &mut cells, "target", Cell::Tag(d));
     }

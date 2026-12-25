@@ -81,7 +81,8 @@ impl ReportKindDef for DeviceList {
                     Cell::Text(dev.function_text.clone()),
                 );
             }
-            let parts = match super::cable_overview::comes_with(q, id) {
+            // By its short tag: the device stands in this list itself, with its location.
+            let parts = match super::cable_overview::comes_with(q, id, &ew_derive::short_names(q)) {
                 Some(words) => Cell::Text(words),
                 None => Cell::ident(&parts_text(q, id)),
             };

@@ -14,6 +14,7 @@ use super::conn::{
     multi_level_deck_note, pages_cell, put, source_text, words_cell,
 };
 use crate::kind::ReportKindDef;
+use crate::names::Names;
 use crate::rowset::{Cell, CellType, ColumnDef, QtyUnit, Row, RowId, RowKey, RowKind, RowSet};
 use crate::words::selecting;
 
@@ -161,20 +162,10 @@ impl ReportKindDef for WireList {
 /// The wire list's row of one wire.
 pub(super) fn wire_row(q: &Q, wires: &Wires, rec: &WireRecord) -> Row {
     let w = &rec.wire;
-    let (from, from_cp) = end_cells(q, &w.ends[0], &w.ends[1]);
-    let (to, to_cp) = end_cells(q, &w.ends[1], &w.ends[0]);
-    // A door end prints "(door)" after its tag (doc 13 §3.2), so that the fitter takes the wire through the hinge loop.
-    let door_end = |cell: Cell, end: &ew_derive::WireEnd| match cell {
-        Cell::Ident(tag)
-            if end.kind == ew_derive::EndKind::Device && ew_derive::layout::in_door(q, end.cp.function) =>
-        {
-            words_cell(&text!("cell-end-in-door", tag))
-        }
-        other => other,
-    };
-    let (from, to) = (door_end(from, &w.ends[0]), door_end(to, &w.ends[1]));
+    let [(from, from_cp), (to, to_cp)] = [0, 1].map(|i| end_cells(q, &w.ends[i]));
     // The parts of the Via column: only the junction's and the chains' words are in a language.
-    let (junction, daisy) = join_texts(q, w);
+    let names = Names::new(q);
+    let (junction, daisy) = join_texts(q, w, &names);
     let mut via: Vec<TextArg> = junction.into_iter().chain(daisy).map(TextArg::from).collect();
     // The interruption points the wire passes, by name (the two points of a pair share one), not the
     // external point it ends at.
@@ -196,7 +187,11 @@ pub(super) fn wire_row(q: &Q, wires: &Wires, rec: &WireRecord) -> Row {
         Cell::Empty
     } else {
         let between = || text!("cell-via-between");
-        words_cell(&ew_l10n::Text::bare(List::new(via, between(), between())))
+        names.cell(crate::words::in_languages(&ew_l10n::Text::bare(List::new(
+            via,
+            between(),
+            between(),
+        ))))
     };
     let part = rec
         .wire_part

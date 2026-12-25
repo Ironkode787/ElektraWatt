@@ -349,16 +349,33 @@ pub fn tag_against(q: &Q, device: Id<Device>, context: Id<Device>) -> String {
     }
 }
 
-/// The tag of `device` as a list names one end of a cable or a line whose other end is on `other`: the rule of a wire's
-/// ends ([`crate::cp_tag_from`]) for a device or a strip without its pin. Empty for a device without a tag.
-pub fn end_tag(q: &Q, device: Id<Device>, other: Option<Id<Device>>) -> String {
-    match q.get::<DeviceTag>(device).as_ref() {
-        Some(tag) => beside(q, tag, other),
-        None => String::new(),
+/// How a text writes the devices it names, a terminal's at a level: by their short tags ([`short_names`]), or as places
+/// that a list fills where it is printed ([`list_tag`]). Empty for a device without a tag.
+pub type Naming<'a> = dyn Fn(Id<Device>, Option<u8>) -> String + 'a;
+
+/// The [`Naming`] by short tags ([`level_short_tag`]).
+pub fn short_names(q: &Q) -> impl Fn(Id<Device>, Option<u8>) -> String + '_ {
+    |device, level| level_short_tag(q, device, level)
+}
+
+/// The tag of `device`, a terminal's at the level `level`, where a list names it in a text: without the structure
+/// `heading` its page prints ([`crate::list_display_structure`]), so a location is left out only where the heading says
+/// it; with its location where there is no heading (a CSV). Empty for a device without a tag.
+pub fn list_tag(q: &Q, device: Id<Device>, level: Option<u8>, heading: Option<&ResolvedStructure>) -> String {
+    let Some(tag) = level_tag(q, device, level) else {
+        return String::new();
+    };
+    match heading {
+        Some(heading) => tag.displayed(heading),
+        None => {
+            let mut own = tag.structure.clone();
+            own.slots.remove(&Aspect::Location);
+            tag.displayed(&own)
+        }
     }
 }
 
-/// `tag`, of one end, without the structure it shares with the device `other` at the other end; its location only where
+/// `tag`, of one end of a wire that a marker names, without the structure it shares with the device `other` at the other end; its location only where
 /// that one has a location of its own. Without a tag at the other end, without structure.
 pub(crate) fn beside(q: &Q, tag: &Tag, other: Option<Id<Device>>) -> String {
     let Some(far) = other.and_then(|d| q.get::<DeviceTag>(d).as_ref().clone()) else {

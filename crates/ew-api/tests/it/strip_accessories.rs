@@ -180,7 +180,7 @@ fn a_bracket_chosen_on_a_declared_or_an_undeclared_strip_counts_alike() {
             .find(|l| l.starts_with("data,") && l.contains(",TBD,") && l.contains("-X1021"))
             .unwrap_or_else(|| panic!("TBD's row: {csv}"));
         assert!(
-            row.contains("chosen for -X1021, per rail group: 1 strip + 1 group"),
+            row.contains("chosen for +CAB-X1021, per rail group: 1 strip + 1 group"),
             "declared: {declared}: {row}"
         );
     }

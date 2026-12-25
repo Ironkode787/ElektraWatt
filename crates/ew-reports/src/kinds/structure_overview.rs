@@ -73,7 +73,8 @@ impl ReportKindDef for StructureOverview {
             } else {
                 Cell::Text(dev.function_text.clone())
             };
-            let part = match super::cable_overview::comes_with(q, id) {
+            // By its short tag: the device stands in this list itself, with its location.
+            let part = match super::cable_overview::comes_with(q, id, &ew_derive::short_names(q)) {
                 Some(words) => Cell::Text(words),
                 None => (q.get::<DevicePartLines>(id).iter())
                     .find(|l| l.is_own())

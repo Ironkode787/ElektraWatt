@@ -311,6 +311,10 @@ fn group_text(q: &Q, how: &Arrangement<'_>, key: &Cell) -> String {
     match peel(key) {
         Cell::Tag(id) => tag(*id),
         Cell::Range(ids) => ids.iter().map(|id| tag(*id)).collect::<Vec<_>>().join(", "),
+        Cell::Named(n) => {
+            let lang = q.project().languages.as_ref().map(|l| &l.source);
+            n.print(q, lang, how.group_context.as_deref())
+        }
         other => cell_text(q, other),
     }
 }
@@ -372,6 +376,7 @@ pub fn cell_key(q: &Q, cell: &Cell) -> CellKey {
     CellKey(match cell {
         Cell::Text(t) => Class::Value(Val::Text(natural_key(&source_text(q, t)))),
         Cell::Ident(s) => Class::Value(Val::Ident(natural_key(s))),
+        Cell::Named(_) => Class::Value(Val::Text(natural_key(&cell_text(q, cell)))),
         Cell::Number(n) => Class::Value(Val::Number(*n)),
         Cell::Tag(id) => Class::Value(Val::Tag(tag_key(q, *id))),
         Cell::Folio(p) => Class::Value(Val::Folio(folio_key(q, *p))),
@@ -396,6 +401,7 @@ pub fn cell_text(q: &Q, cell: &Cell) -> String {
     match cell {
         Cell::Text(t) => source_text(q, t),
         Cell::Ident(s) | Cell::Address(s) => s.clone(),
+        Cell::Named(n) => n.print(q, q.project().languages.as_ref().map(|l| &l.source), None),
         Cell::Number(n) => n.to_string(),
         Cell::Tag(id) => tag_text(q, *id),
         Cell::Folio(p) => folio_text(q, *p),

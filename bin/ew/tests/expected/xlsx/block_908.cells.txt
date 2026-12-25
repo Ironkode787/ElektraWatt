@@ -1,12 +1,12 @@
 [plc_overview]
 id	Module	Part	Address	Channel	Clamp	Designation	Kind	Symbol	Function text	Process tag	Terminal	Target	State	Page
 e:<id 1>/n:channel	-104A1-A1	EW-GEN-DI-1	I1.0	0	1	0	DI						spare	
-e:<id 2>/n:channel	-104A1-A1	EW-GEN-DI-1	I1.1	1	2	1	DI				-X1041:2	-104B1	used	104-F3
+e:<id 2>/n:channel	-104A1-A1	EW-GEN-DI-1	I1.1	1	2	1	DI				+CAB-X1041:2	-104B1	used	104-F3
 e:<id 3>/n:channel	-104A1-A1	EW-GEN-DI-1	I1.2	2	3	2	DI						spare	
 e:<id 4>/n:channel	-104A1-A1	EW-GEN-DI-1	I1.3	3	4	3	DI						spare	
-e:<id 5>/n:channel	-104A1-A1	EW-GEN-DI-1	I1.4	4	5	4	DI		Clamp retracted		-X1041:4	-201B1	used	104-F6
+e:<id 5>/n:channel	-104A1-A1	EW-GEN-DI-1	I1.4	4	5	4	DI		Clamp retracted		+CAB-X1041:4	-201B1	used	104-F6
 e:<id 6>/n:channel	-104A1-A1	EW-GEN-DI-1	I1.5	5	6	5	DI						spare	
-e:<id 7>/n:channel	-104A1-A1	EW-GEN-DI-1	I1.6	6	7	6	DI		Clamp extended		-X1041:7	-201B2	used	104-F9
+e:<id 7>/n:channel	-104A1-A1	EW-GEN-DI-1	I1.6	6	7	6	DI		Clamp extended		+CAB-X1041:7	-201B2	used	104-F9
 e:<id 8>/n:channel	-104A1-A1	EW-GEN-DI-1	I1.7	7	8	7	DI						spare	
 e:<id 9>/n:channel	-104A1-A2	EW-GEN-DO-1	Q1.0	0	1	0	DO						spare	
 e:<id 10>/n:channel	-104A1-A2	EW-GEN-DO-1	Q1.1	1	2	1	DO					-104E1	used	104-C2
@@ -50,7 +50,7 @@ column	kind	Kind	Text	false
 column	symbol	Symbol	Ident	false
 column	function	Function text	Text	false
 column	process_tag	Process tag	Ident	false
-column	terminal	Terminal	Ident	false
+column	terminal	Terminal	Tag	false
 column	target	Target	Tag	false
 column	state	State	Text	false
 column	page	Page	CellRef	false

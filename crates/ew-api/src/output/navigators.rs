@@ -993,7 +993,7 @@ fn row_segment(id: &ew_reports::RowId) -> String {
 /// are the program's words (a device's kind, a terminal's state): those read in every language of the list texts.
 fn report_cells(q: &Q, set: &ew_reports::RowSet, i: usize, words: &[&str]) -> Vec<crate::Text> {
     let worded: Vec<usize> = words.iter().filter_map(|k| set.column(k)).collect();
-    let neutral = ew_reports::csv::row_texts(q, set, i);
+    let neutral = ew_reports::csv::window_texts(q, set, i);
     (neutral.into_iter().enumerate())
         .map(|(c, text)| match set.rows[i].cells.get(c) {
             Some(cell) if worded.contains(&c) => cell_words(q, cell),
@@ -1008,6 +1008,7 @@ fn cell_words(q: &Q, cell: &ew_reports::Cell) -> crate::Text {
         let lang: ew_mltext::LangTag = tag.parse().ok()?;
         let opts = ew_reports::render::RenderOptions {
             lang: Some(lang.clone()),
+            window: true,
             ..Default::default()
         };
         Some((lang, ew_reports::render::render(q, cell, &opts)))

@@ -78,7 +78,7 @@ pub(super) fn wire_list_rows(q: &Q) -> Vec<WireListRow> {
             after_heading = true;
             continue;
         }
-        let mut texts = ew_reports::csv::row_texts(q, &set, i);
+        let mut texts = ew_reports::csv::window_texts(q, &set, i);
         let wire_rec = (!after_heading)
             .then(|| row_entity(&r.id, 0).and_then(|w| by_wire.get(&w).copied()))
             .flatten();

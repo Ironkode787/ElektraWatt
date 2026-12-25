@@ -13,10 +13,11 @@ use ew_mltext::{MlText, NaturalKey, natural_key};
 use ew_schema::{Device, Endpoint, ReportBlock, ReportKind, Side};
 
 use super::conn::{
-    Bridge, Wires, bridges, colour_cell, csas_cell, device_of, end_mltext, external_of,
-    multi_level_deck_note, pages_cell, terminal_state, terminal_wired, text_cell_ml, wires_by_cp, words_cell,
+    Bridge, Wires, bridges, colour_cell, csas_cell, device_of, end_mltext, external_of, joined,
+    multi_level_deck_note, pages_cell, terminal_state, terminal_wired, wires_by_cp, words_cell,
 };
 use crate::kind::ReportKindDef;
+use crate::names::Names;
 use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowSet};
 
 /// The terminal diagram.
@@ -148,7 +149,7 @@ impl ReportKindDef for TerminalDiagram {
                         .iter()
                         .filter(|(_, c)| level.is_none() || c.level == level || (first && c.level.is_none()))
                         .collect();
-                    let (mut side1, mut side2) = (SideWires::default(), SideWires::default());
+                    let (mut side1, mut side2) = (SideWires::new(q), SideWires::new(q));
                     let mut potential = Cell::Empty;
                     let mut text = dev.function_text.clone();
                     for (r, cp) in &here {
@@ -165,7 +166,8 @@ impl ReportKindDef for TerminalDiagram {
                         };
                         let on_field = matches!(cp.side, Some(Side::Side2)) == field_on_2;
                         for rec in recs {
-                            target.targets.push(target_text(q, rec, *r));
+                            let far = target_text(q, rec, *r, &target.names);
+                            target.targets.push(far);
                             target.wires.push(rec);
                             if text.is_empty() && on_field {
                                 text = served_text(q, rec, *r);
@@ -201,11 +203,11 @@ impl ReportKindDef for TerminalDiagram {
                             // The block's one part, on its first row.
                             if first { part.clone() } else { Cell::Empty },
                             potential,
-                            text_cell_ml(side1.targets),
+                            side1.names.cell(joined(&side1.targets)),
                             size1,
                             colour1,
                             pages1,
-                            text_cell_ml(side2.targets),
+                            side2.names.cell(joined(&side2.targets)),
                             size2,
                             colour2,
                             pages2,
@@ -228,13 +230,22 @@ impl ReportKindDef for TerminalDiagram {
 }
 
 /// What is wired to one side of a terminal: the far ends as printed and their wires, in one order.
-#[derive(Default)]
 struct SideWires<'a> {
     targets: Vec<MlText>,
+    /// The devices the targets name.
+    names: Names<'a>,
     wires: Vec<&'a WireRecord>,
 }
 
-impl SideWires<'_> {
+impl<'a> SideWires<'a> {
+    fn new(q: &'a Q) -> SideWires<'a> {
+        SideWires {
+            targets: Vec::new(),
+            names: Names::new(q),
+            wires: Vec::new(),
+        }
+    }
+
     /// The size, the colour and the pages of the side's wires. One value where they all have it; else a size and a
     /// colour for each wire in the order of the far ends, `—` for a wire without one.
     fn properties(&self, q: &Q) -> [Cell; 3] {
@@ -311,9 +322,9 @@ fn served_text(q: &Q, rec: &WireRecord, at: CpRef) -> MlText {
         .unwrap_or_default()
 }
 
-/// What the wire `rec` ending at `at` leads to: the far end, with its location where that is not the terminal's, an external point with where it comes from ("ext. L1
+/// What the wire `rec` ending at `at` leads to: the far end, an external point with where it comes from ("ext. L1
 /// (+Supply / -X0)"), and the cable and core when it is a core.
-fn target_text(q: &Q, rec: &WireRecord, at: CpRef) -> MlText {
+fn target_text(q: &Q, rec: &WireRecord, at: CpRef, names: &Names) -> MlText {
     let far = rec
         .wire
         .ends
@@ -321,13 +332,13 @@ fn target_text(q: &Q, rec: &WireRecord, at: CpRef) -> MlText {
         .find(|e| e.cp != at)
         .or_else(|| rec.wire.ends.first());
     let mut text = far
-        .map(|e| end_mltext(q, e, at))
+        .map(|e| end_mltext(q, e, names))
         .unwrap_or_else(|| MlText::neutral(""));
     if let Some(from) = far.and_then(|e| external_of(q, e.cp.function)) {
         text = ew_derive::map_ml(&text, |s| format!("{s} ({from})"));
     }
     if let Some(core) = rec.wire.core.and_then(|c| q.conductors().get(c)) {
-        let cable = ew_derive::end_tag(q, core.cable, device_of(q, at.function));
+        let cable = names.device(core.cable);
         let via = format!(" via {cable} {}", core.core.as_str());
         ew_derive::map_ml(&text, |s| format!("{s}{via}"))
     } else {

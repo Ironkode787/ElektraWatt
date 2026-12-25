@@ -464,7 +464,7 @@ fn a_sensor_wired_out_of_the_project_says_where_it_leaves() {
     assert_eq!(found.severity, ew_api::checks::Severity::Info);
     let list = row_export(&s.query(), &RowExport::Kind("actuator_list".to_owned()), None).expect("the list");
     assert!(
-        list.csv.contains(",\"to -X1041:4\",") || list.csv.contains(",to -X1041:4,"),
+        list.csv.contains(",to +CAB-X1041:4,"),
         "{}",
         list.csv
     );

@@ -18,6 +18,7 @@ use ew_schema::{DeviceState, LibCopy, Medium, Part, ReportBlock, ReportKind, Sen
 
 use super::conn::{ml_cell, put, words_cell};
 use crate::kind::ReportKindDef;
+use crate::names::Names;
 use crate::rowset::{Cell, CellType, ColumnDef, QtyUnit, Row, RowId, RowKey, RowKind, RowSet};
 use crate::words::in_languages;
 
@@ -27,6 +28,18 @@ pub(super) fn end_cell(end: &TubeEnd) -> Cell {
         ml_cell(end.words())
     } else {
         Cell::ident(&end.text)
+    }
+}
+
+/// [`end_cell`] in a list without a Location change column, which names the end's device by the page.
+pub(super) fn named_end_cell(q: &Q, end: &TubeEnd) -> Cell {
+    match ew_derive::CpRef::of(end.at) {
+        Some(cp) => {
+            let names = Names::new(q);
+            let text = names.cp(cp);
+            names.neutral(&text)
+        }
+        None => end_cell(end),
     }
 }
 
@@ -114,7 +127,7 @@ impl ReportKindDef for TubeList {
         }
         for (i, note) in (0u32..).zip(tube_notes(q)) {
             let mut cells = vec![Cell::Empty; set.columns.len()];
-            cells[0] = ml_cell(in_languages(&note));
+            cells[0] = note;
             set.rows.push(Row {
                 id: RowId(vec![RowKey::Name(super::air::NOTE.to_owned()), RowKey::Index(i)]),
                 kind: RowKind::GroupFooter,
@@ -131,11 +144,11 @@ impl ReportKindDef for TubeList {
 /// ("Closed with plug EW-GEN-STP-2: -201K1-Q3:2, -201K1-Q3:4."), then the ports closed with a plug without a part; the
 /// same of the silencers; then the devices screwed into a port and those pushed into one (§2.8 rule 9). A sentence with
 /// nothing to name is left out. The window's Tube table shows them under its rows.
-pub fn tube_notes(q: &Q) -> Vec<Text> {
+pub fn tube_notes(q: &Q) -> Vec<Cell> {
     use ew_schema::ClosureKind;
     // By what closes them: plugs before silencers, a part in natural order before none.
     type By = (bool, bool, ew_mltext::NaturalKey, String);
-    let mut closed: std::collections::BTreeMap<By, Vec<String>> = std::collections::BTreeMap::new();
+    let mut closed: std::collections::BTreeMap<By, Vec<ew_derive::CpRef>> = std::collections::BTreeMap::new();
     for p in ew_derive::all_closed_ports(q) {
         let number = (p.part.as_ref()).map_or_else(String::new, |r| ew_derive::printed_number(q, r));
         let by = (
@@ -144,34 +157,46 @@ pub fn tube_notes(q: &Q) -> Vec<Text> {
             ew_mltext::natural_key(&number),
             number,
         );
-        closed.entry(by).or_default().push(p.text);
+        closed
+            .entry(by)
+            .or_default()
+            .push(ew_derive::CpRef::new(p.function, p.idx));
     }
-    let mut out: Vec<Text> = closed
+    let mut out: Vec<Cell> = closed
         .into_iter()
         .map(|((silencer, _, _, number), ports)| {
-            let ports = ports.join(", ");
-            match (silencer, number.is_empty()) {
+            let names = Names::new(q);
+            let ports = (ports.into_iter().map(|cp| names.cp(cp)))
+                .collect::<Vec<_>>()
+                .join(", ");
+            names.cell(in_languages(&match (silencer, number.is_empty()) {
                 (false, false) => text!("tube-note-plug", number, ports),
                 (false, true) => text!("tube-note-plug-no-part", ports),
                 (true, false) => text!("tube-note-silencer", number, ports),
                 (true, true) => text!("tube-note-silencer-no-part", ports),
-            }
+            }))
         })
         .collect();
     let (pushed, screwed): (Vec<_>, Vec<_>) = ew_derive::joints(q).into_iter().partition(|j| j.pushed);
-    let named = |joints: Vec<ew_derive::Joint>| {
+    let named = |joints: Vec<ew_derive::Joint>, note: fn(Text) -> Text| {
+        let names = Names::new(q);
         let words: Vec<TextArg> = (joints.into_iter())
             .filter_map(|j| {
                 let device = ew_derive::port_device(q, j.end)?;
-                let tag = ew_derive::end_tag(q, device, ew_derive::port_device(q, j.port));
-                Some(text!("tube-note-mounted-one", tag, ew_derive::cp_label(q, j.port)).into())
+                Some(text!("tube-note-mounted-one", names.device(device), names.cp(j.port)).into())
             })
             .collect();
         let between = || Text::bare(", ");
-        (!words.is_empty()).then(|| Text::bare(List::new(words, between(), between())))
+        (!words.is_empty()).then(|| {
+            names.cell(in_languages(&note(Text::bare(List::new(
+                words,
+                between(),
+                between(),
+            )))))
+        })
     };
-    out.extend(named(screwed).map(|w| text!("tube-note-mounted", w)));
-    out.extend(named(pushed).map(|w| text!("tube-note-pushed", w)));
+    out.extend(named(screwed, |w| text!("tube-note-mounted", w)));
+    out.extend(named(pushed, |w| text!("tube-note-pushed", w)));
     out
 }
 
@@ -500,24 +525,32 @@ impl ReportKindDef for MediumOverview {
 pub struct ActuatorList;
 
 /// The intermediate sensors of a row with their inputs ("-201B5 I4.4"), in every language; empty without one.
-fn intermediates(r: &ActuatorRow) -> MlText {
+fn intermediates(q: &Q, r: &ActuatorRow) -> Cell {
     let cells: Vec<&SensorCell> = r
         .sensors
         .iter()
         .filter(|s| matches!(s.at, Some(SensorPosition::Intermediate(_))))
         .collect();
     if cells.is_empty() {
-        return MlText::default();
+        return Cell::Empty;
     }
+    let names = Names::new(q);
+    let texts: Vec<(String, MlText)> = (cells.iter())
+        .map(|s| (names.device(s.sensor), input(q, s, &names)))
+        .collect();
     let in_lang = |lang: &str| {
         let tag: LangTag = lang.parse().expect("a language tag");
-        cells
-            .iter()
-            .map(|s| format!("{} {}", s.tag, s.input_text.text_for(&tag).unwrap_or_default()))
+        (texts.iter())
+            .map(|(sensor, input)| format!("{sensor} {}", input.text_for(&tag).unwrap_or_default()))
             .collect::<Vec<_>>()
             .join(", ")
     };
-    langs(&in_lang("en-GB"), &in_lang("nl-NL"))
+    names.cell(langs(&in_lang("en-GB"), &in_lang("nl-NL")))
+}
+
+/// The input of a row's sensor, its devices written by `names`.
+fn input(q: &Q, s: &SensorCell, names: &Names) -> MlText {
+    ew_derive::input_text(q, s.sensor, s.input.as_ref(), &|d, level| names.name(d, level))
 }
 
 impl ReportKindDef for ActuatorList {
@@ -601,12 +634,14 @@ impl ReportKindDef for ActuatorList {
         for r in q.get::<ActuatorRows>(()).iter() {
             let c = &set.columns;
             let mut cells = vec![Cell::Empty; c.len()];
-            put(c, &mut cells, "tag", Cell::ident(&r.tag));
+            put(c, &mut cells, "tag", Cell::Tag(r.device));
             put(c, &mut cells, "function", ml_cell(r.function_text.clone()));
             put(c, &mut cells, "part", Cell::ident(&r.part));
-            put(c, &mut cells, "valve", Cell::ident(&r.valve_text));
+            if !r.valves.is_empty() {
+                put(c, &mut cells, "valve", Cell::Range(r.valves.clone()));
+            }
             put(c, &mut cells, "outputs", Cell::ident(&r.outputs));
-            for (at, tag, input, through) in [
+            for (at, tag, input_key, through) in [
                 (
                     SensorPosition::Retracted,
                     "retracted",
@@ -621,12 +656,17 @@ impl ReportKindDef for ActuatorList {
                 ),
             ] {
                 if let Some(s) = r.at(&at) {
-                    put(c, &mut cells, tag, Cell::ident(&s.tag));
-                    put(c, &mut cells, input, ml_cell(s.input_text.clone()));
-                    put(c, &mut cells, through, ml_cell(s.through.clone()));
+                    put(c, &mut cells, tag, Cell::Tag(s.sensor));
+                    let names = Names::new(q);
+                    let text = input(q, s, &names);
+                    put(c, &mut cells, input_key, names.cell(text));
+                    let names = Names::new(q);
+                    let name = |d, level| names.name(d, level);
+                    let text = ew_derive::through_words(q, s.sensor, s.input.as_ref(), &name);
+                    put(c, &mut cells, through, names.cell(text));
                 }
             }
-            put(c, &mut cells, "intermediate", ml_cell(intermediates(r)));
+            put(c, &mut cells, "intermediate", intermediates(q, r));
             put(c, &mut cells, "tubes", Cell::ident(&r.tubes));
             if let Some(a) = air.actuators.get(&r.device) {
                 super::air::actuator_cells(q, c, &mut cells, a);

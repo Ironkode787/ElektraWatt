@@ -551,11 +551,13 @@ fn both(t: &ew_mltext::MlText) -> [String; 2] {
 
 /// The actuator list's Connected through cell of `sensor`, in English and in Dutch.
 fn through(s: &Session, sensor: Id<Device>) -> [String; 2] {
-    let rows = s.query().get::<ew_derive::ActuatorRows>(());
+    let q = s.query();
+    let rows = q.get::<ew_derive::ActuatorRows>(());
     let cell = (rows.iter().flat_map(|r| r.sensors.iter()))
         .find(|c| c.sensor == sensor)
         .expect("a sensor of an actuator");
-    both(&cell.through)
+    let short = ew_derive::short_names(&q);
+    both(&ew_derive::through_words(&q, sensor, cell.input.as_ref(), &short))
 }
 
 /// Rule 3 of doc 08 §7.3: a lead without a part comes with its sensor, in the cable overview, the device list, the
@@ -573,10 +575,11 @@ fn a_lead_without_a_part_comes_with_its_sensor() {
     assert_eq!(findings(&s, "EW-CORE-041", &name), Vec::<String>::new());
     // The cable overview says it in the cable's row and in the heading over its cores.
     let named = |list: &str| lines(&s, list, words);
-    let overview = named("cable_overview_diagrams");
+    let words_there = "comes with +FLD-201B1";
+    let overview = lines(&s, "cable_overview_diagrams", words_there);
     assert_eq!(overview.len(), 2, "{overview:?}");
     assert!(
-        overview[1].starts_with(&format!("heading,{name} {words},")),
+        overview[1].starts_with(&format!("heading,{name} {words_there},")),
         "{overview:?}"
     );
     assert_eq!(named("device_list").len(), 1);
@@ -595,7 +598,7 @@ fn a_lead_without_a_part_comes_with_its_sensor() {
         "part.assign",
         json!({"devices": [cable.to_string()], "part": part.to_string(), "mode": "replace"}),
     );
-    assert!(lines(&s, "cable_overview_diagrams", words).is_empty());
+    assert!(lines(&s, "cable_overview_diagrams", words_there).is_empty());
     assert!(!lines(&s, "cable_overview_diagrams", "OWN-CBL-M8").is_empty());
     // The sample's supply cable, without its part and ticked, belongs to no device.
     let free = device(&s, "-101W1");

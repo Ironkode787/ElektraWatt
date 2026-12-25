@@ -557,7 +557,12 @@ impl Session {
     pub fn table_notes(&self, kind: NavKind) -> Vec<Text> {
         match kind {
             NavKind::Air => ew_reports::air::notes().to_vec(),
-            NavKind::Tubes => ew_reports::kinds::tube_notes(&self.query()),
+            NavKind::Tubes => {
+                let q = self.query();
+                (ew_reports::kinds::tube_notes(&q).iter())
+                    .map(|n| cell_words(&q, n))
+                    .collect()
+            }
             _ => Vec::new(),
         }
     }
