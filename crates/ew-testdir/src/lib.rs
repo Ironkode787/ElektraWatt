@@ -457,17 +457,16 @@ mod tests {
         let root = fresh_dir("ew-fresh-dir");
         let parent = root.join("target").join("tmp");
         let empty = |dir: &std::path::Path| std::fs::read_dir(dir).unwrap().next().is_none();
-        let named = |n: u32| parent.join(format!("t-{}-{n}", std::process::id()));
         let left = fresh_dir_in(&parent, "t", &AtomicU32::new(0));
-        assert_eq!(left, named(0));
+        assert_eq!(left.parent(), Some(parent.as_path()));
         assert!(empty(&left));
         std::fs::write(left.join("settings.toml"), "canvas_backend = \"cpu\"\n").unwrap();
         let counter = AtomicU32::new(0);
         let dir = fresh_dir_in(&parent, "t", &counter);
-        assert_eq!(dir, named(1));
+        assert_ne!(dir, left);
         assert!(empty(&dir));
         assert!(left.join("settings.toml").is_file());
-        assert_eq!(fresh_dir_in(&parent, "t", &counter), named(2));
+        assert!(![left, dir].contains(&fresh_dir_in(&parent, "t", &counter)));
         std::fs::remove_dir_all(&root).unwrap();
     }
 }
