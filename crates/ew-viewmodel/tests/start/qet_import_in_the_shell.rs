@@ -461,7 +461,10 @@ fn a_qelectrotech_file_is_re_imported_into_the_open_project() {
         shell.toast().map(|t| t.text.as_str()),
         Some("Re-imported example.qet.")
     );
-    assert!(shell.messages_shows_migration(), "what the re-import found is in view");
+    assert!(
+        shell.messages_shows_migration(),
+        "what the re-import found is in view"
+    );
     assert_ne!(shell.revision(), rev);
     assert!(shell.is_dirty());
     done(&mut shell, "edit.undo", json!({}));

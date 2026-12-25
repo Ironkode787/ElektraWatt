@@ -111,8 +111,14 @@ fn a_report_with_findings_opens_on_them() {
         let said = s.toast().map(|t| t.text.clone()).unwrap_or_default();
         assert!(said.starts_with(toast), "{said}");
         assert!(s.messages_shows_migration(), "{locale}: the report is open");
-        let table = s.nav(NavKind::Messages).and_then(|n| n.table()).expect("the Messages table");
-        let row = table.nodes.iter().find(|n| n.cells.iter().any(|c| c.contains(finding)));
+        let table = s
+            .nav(NavKind::Messages)
+            .and_then(|n| n.table())
+            .expect("the Messages table");
+        let row = table
+            .nodes
+            .iter()
+            .find(|n| n.cells.iter().any(|c| c.contains(finding)));
         assert!(row.is_some(), "{locale}: {:?}", table.nodes);
     }
     assert!(strings::set_locale("en"));

@@ -144,7 +144,11 @@ fn an_eplan_file_says_how_many_findings_it_does_not_list() {
     let tube = r#"<part P_ARTICLE_PARTNR="TUB-1" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_PRODUCTSUBGROUP="82">
         <functiontemplate connectionDesignation="BL" functiondefinition="4.1.15"/></part>"#;
     let parts: String = (1..=1004)
-        .map(|n| format!(r#"<part P_ARTICLE_PARTNR="P-{n}" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_WIDTH="wide"/>"#))
+        .map(|n| {
+            format!(
+                r#"<part P_ARTICLE_PARTNR="P-{n}" P_ARTICLE_MANUFACTURER="Acme" P_ARTICLE_WIDTH="wide"/>"#
+            )
+        })
         .collect();
     let xml = format!("<partsmanagement>{tube}{parts}</partsmanagement>");
     let input = ImportInput::new("parts.xml", xml.into_bytes()).unwrap();
