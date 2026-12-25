@@ -15,6 +15,7 @@
 //! **Host commits** go through the tool's commit path: `Session::execute_with` in the window,
 //! `Session::run_script` headless. A failed host commit leaves the tool unarmed and shows the message in the banner.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ew_api::commands::{Connect, EndpointParam};
@@ -389,7 +390,8 @@ impl Area<State> {
                 unplaced,
                 undrawn,
                 cables,
-            } => self.say_deleted(now, names, wires, others, unplaced, undrawn, cables),
+                removed,
+            } => self.say_deleted(now, names, wires, others, unplaced, undrawn, cables, removed),
             // A cut says what it took and the wires it removed with it; the paste brings the cut items back.
             ResultNote::Cut {
                 symbols,
@@ -607,6 +609,46 @@ impl Area<State> {
         self.notes.push(Note::of("edit", sentences).offering([undo]));
     }
 
+    /// What was removed with terminals: their parts, and each bridge that is gone or joins fewer.
+    fn removed_words(&self, r: &crate::tools::RemovedTerminals) -> Vec<String> {
+        let mut out = vec![strings::format_counted(
+            crate::count_key!("toast-terminals-removed"),
+            r.count,
+            &[&r.words],
+        )];
+        if !r.parts.is_empty() {
+            let mut counted: BTreeMap<&str, usize> = BTreeMap::new();
+            for p in &r.parts {
+                *counted.entry(p).or_default() += 1;
+            }
+            let parts: Vec<String> = (counted.into_iter())
+                .map(|(p, n)| if n == 1 { p.to_owned() } else { format!("{n} × {p}") })
+                .collect();
+            out.push(strings::format_counted(
+                crate::count_key!("toast-terminals-removed-parts"),
+                r.parts.len(),
+                &[&parts.join(", ")],
+            ));
+        }
+        let Some(session) = self.project_session() else {
+            return out;
+        };
+        let now = session.bridges();
+        for (was, members) in &r.bridges {
+            let left: Vec<String> = (now.iter())
+                .map(|b| b.terminals.iter().map(|(t, _)| *t).collect::<Vec<_>>())
+                .filter(|b| b.iter().any(|t| members.contains(t)))
+                .map(|b| session.terminals_in_words(&b))
+                .collect();
+            out.push(if left.is_empty() {
+                strings::format(key!("toast-terminals-removed-bridge"), &[was])
+            } else {
+                strings::format(key!("toast-terminals-removed-bridge-left"), &[was, &left.join("; ")])
+            });
+        }
+        out
+    }
+
     /// A delete says the interruption points and the wires it took, the devices it left without a symbol, the
     /// terminals it left drawn nowhere and the cables it left connecting nothing, the last two with Remove them from the
     /// project (it, for one) beside its Undo.
@@ -620,6 +662,7 @@ impl Area<State> {
         unplaced: Vec<(EntityRef, String, bool)>,
         undrawn: Vec<EntityRef>,
         cables: Vec<(EntityRef, String)>,
+        removed: Option<crate::tools::RemovedTerminals>,
     ) {
         let gone = wires
             .iter()
@@ -667,8 +710,9 @@ impl Area<State> {
                 &[&tags.join(", ")],
             )
         });
-        let sentences: Vec<String> = ips
-            .into_iter()
+        let removed = removed.map(|r| self.removed_words(&r)).unwrap_or_default();
+        let sentences: Vec<String> = (removed.into_iter())
+            .chain(ips)
             .chain(others)
             .chain(unplaced)
             .chain(terminals)

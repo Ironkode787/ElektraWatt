@@ -74,6 +74,47 @@ fn kind_parts<'a>(cat: &'a PlaceCatalogue, kind: &'a CatalogueSymbol) -> impl It
     (0..cat.parts.len()).filter(move |&i| part_fndef(cat, i) == Some(kind.fndef_key.as_str()))
 }
 
+/// Terminal…'s Strip "New strip" with the tag it gets: the one typed, else the one the page proposes.
+fn new_strip_words(tag: Option<&str>) -> String {
+    match tag {
+        Some(tag) => strings::format(key!("form-terminal-strip-new"), &[tag]),
+        None => strings::text(key!("form-terminal-strip-new-plain")).to_owned(),
+    }
+}
+
+/// The names typed into Terminal…: with commas between them, one for each terminal of the row.
+fn typed_names(from: &str) -> Vec<String> {
+    (from.split(',').map(str::trim))
+        .filter(|n| !n.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Whether a terminal of this name is the protective earth's.
+fn earth_name(name: &str) -> bool {
+    ew_api::output::conductor_of_name(name).is_some_and(|(t, _)| t == ew_api::PotentialType::Pe)
+}
+
+/// The kind a terminal named PE has: the protective-earth terminal of `kinds`.
+fn earth_kind<'a>(kinds: &[&'a CatalogueSymbol]) -> Option<&'a CatalogueSymbol> {
+    kinds.iter().find(|k| k.category == "TerminalEarth").copied()
+}
+
+/// Terminal…'s choice for the PE of a row, its field `earth`: a protective-earth terminal of its own (the kind's key),
+/// or a terminal as the others.
+const EARTH_AS_OTHERS: &str = "same";
+
+/// Whether the names typed into Terminal…'s `form` hold a PE beside others and its kind is not the PE's already.
+pub(in crate::shell) fn asks_for_earth(form: &crate::shell::FormDialog) -> bool {
+    let field = |name: &str| form.fields.iter().find(|f| f.name == name);
+    let names = field("from").map(|f| typed_names(&f.value)).unwrap_or_default();
+    let own = field("earth").and_then(|f| Some(f.options.first()?.0.clone()));
+    names.iter().any(|n| earth_name(n))
+        && !names.iter().all(|n| earth_name(n))
+        && field("levels").is_some_and(|f| f.value == "1")
+        && own.is_some_and(|k| field("kind").is_some_and(|f| f.value != k))
+}
+
 /// Whether the catalogue's part `i` is a terminal of two levels (its pins carry two), the part Terminal…'s Levels 2
 /// proposes.
 fn two_level_part(cat: &PlaceCatalogue, i: usize) -> bool {
@@ -349,11 +390,9 @@ impl Area<State> {
         let page_strip: Option<String> = self.page_terminal_strip();
         if p.is_empty() && self.mode == crate::shell::Mode::Gui {
             self.tools.terminal_part_note = None;
+            self.tools.terminal_before_earth = None;
             let example = self.tag_example("strip", "X");
-            let new_words = match &example {
-                Some(tag) => strings::format(key!("form-terminal-strip-new"), &[tag]),
-                None => strings::text(key!("form-terminal-strip-new-plain")).to_owned(),
-            };
+            let new_words = new_strip_words(example.as_deref());
             let mut strips: Vec<(String, String)> = cat
                 .strips
                 .iter()
@@ -381,6 +420,8 @@ impl Area<State> {
             offer_part(&cat, &mut parts, proposal);
             let proposal = proposal.map_or_else(|| NO_PART.to_owned(), |c| c.to_string());
             let levels = levels_choices(&cat, &proposal);
+            let earth = self.earth_options(&cat, strip);
+            let earth_value = earth.first().map(|(v, _)| v.clone()).unwrap_or_default();
             let field = |name: &'static str, label_key, options: Vec<(String, String)>, value: String| {
                 crate::shell::FormField {
                     label: None,
@@ -414,6 +455,8 @@ impl Area<State> {
                     field("part", key!("form-terminal-part"), parts, proposal),
                     field("count", key!("form-terminal-count"), Vec::new(), "1".to_owned()),
                     field("from", key!("form-terminal-from"), Vec::new(), String::new()),
+                    // A PE among the names is a protective-earth terminal, unless the person says otherwise.
+                    field("earth", key!("form-terminal-earth"), earth.clone(), earth_value),
                     field(
                         "spacing",
                         key!("form-terminal-spacing"),
@@ -442,8 +485,10 @@ impl Area<State> {
             .filter(|s| !s.is_empty())
             .or(page_strip)
             .unwrap_or_else(|| "new".to_owned());
-        let mut kind = Some(text("kind"))
-            .filter(|k| !k.is_empty())
+        let mut names = typed_names(&text("from"));
+        let earth = earth_kind(&kinds).filter(|_| names.iter().any(|n| earth_name(n)));
+        let mut kind = (Some(text("kind")).filter(|k| !k.is_empty()))
+            .or_else(|| Some(earth.filter(|_| names.iter().all(|n| earth_name(n)))?.key.clone()))
             .unwrap_or_else(|| kinds[0].key.clone());
         let most = ew_api::part_pieces::MOST_LEVELS;
         let levels: u8 = match text("levels").as_str() {
@@ -512,11 +557,11 @@ impl Area<State> {
             Ok(s) => s,
             Err(message) => return self.form_failed(ACTION, message),
         };
+        // The PE of a row of other names is a protective-earth terminal with a part of its own kind.
+        let earth = earth
+            .filter(|k| levels == 1 && k.key != kind && text("earth") != EARTH_AS_OTHERS)
+            .map(|k| k.key.clone());
         // One name counts on (1, L1); several, with commas between them, name every terminal of the row.
-        let mut names: Vec<String> = (text("from").split(','))
-            .map(|n| n.trim().to_owned())
-            .filter(|n| !n.is_empty())
-            .collect();
         let from = if names.is_empty() {
             String::new()
         } else {
@@ -586,8 +631,56 @@ impl Area<State> {
             Some(part) => Pick::PartSymbol(PartChoice::of(part), symbol),
             None => Pick::Symbol(symbol),
         };
-        let out = self.arm(cat, pick, &params);
+        let strip = params["strip"].as_str().and_then(|s| s.parse().ok());
+        let out = self.arm(Arc::clone(&cat), pick, &params);
+        if out == Outcome::Done
+            && let Some(key) = earth
+        {
+            let armed = self.arm_earth(&cat, &key, strip);
+            if armed != Outcome::Done {
+                return self.form_done(ACTION, armed);
+            }
+        }
         self.form_done(ACTION, out)
+    }
+
+    /// The Place tool's row lays its terminals named PE with the symbol of kind `key` and the part Terminal… proposes
+    /// for it.
+    fn arm_earth(&mut self, cat: &PlaceCatalogue, key: &str, strip: Option<Uuid>) -> Outcome {
+        let Some(row) = cat.symbols.iter().find(|s| s.key == key) else {
+            return Outcome::Done;
+        };
+        let part = self.terminal_part_proposal(cat, strip, row, 1);
+        let (row, copies) = match self.row_embedded(row.clone(), part) {
+            Ok(r) => r,
+            Err(out) => return out,
+        };
+        let Some(shape) = self.row_shape(&row) else {
+            return Outcome::refused(key!("reason-unknown-symbol"));
+        };
+        let part = (part.and_then(|copy| cat.parts.iter().find(|r| r.copy == copy))).map(PartChoice::of);
+        let _ = self.with_tool(|t, _| {
+            if let Some(p) = t.as_any_mut().and_then(|a| a.downcast_mut::<PlaceTool>()) {
+                p.set_earth(shape, part, copies, earth_name);
+            }
+        });
+        Outcome::Done
+    }
+
+    /// The choices for the PE of a row on strip `strip`: the PE kind with the part it gets, and as the others; none
+    /// where the page has no PE kind.
+    fn earth_options(&self, cat: &PlaceCatalogue, strip: Option<Uuid>) -> Vec<(String, String)> {
+        let Some(kind) = earth_kind(&terminal_kinds(cat)) else {
+            return Vec::new();
+        };
+        let part = (self.terminal_part_proposal(cat, strip, kind, 1))
+            .and_then(|c| cat.parts.iter().position(|r| r.copy == c));
+        let words = match part {
+            Some(i) => format!("{} \u{b7} {}", kind.name, terminal_part_words(cat, i)),
+            None => kind.name.clone(),
+        };
+        let others = strings::text(key!("form-terminal-earth-same")).to_owned();
+        vec![(kind.key.clone(), words), (EARTH_AS_OTHERS.to_owned(), others)]
     }
 
     /// The spacing of the next terminal row in grid steps: the one last chosen, in this session or an earlier one
@@ -791,7 +884,8 @@ impl Area<State> {
     /// Terminal…'s form after a choice (`changed`, the field's name): a part chosen sets the kind it draws; another kind
     /// or number of levels keeps the part while it is of that kind and has that many levels, else proposes its part
     /// again, which the line under Part says ([`Self::terminal_part_note`]), so that Kind and Part never
-    /// contradict each other. Another strip changes no other field: a part fits every strip.
+    /// contradict each other. Another strip changes no other field: a part fits every strip. The tag typed for a new strip
+    /// is the one New strip says; the name PE alone proposes the PE's kind and part, and another name takes them back.
     pub(in crate::shell) fn terminal_form_follow(&mut self, changed: &str) {
         let Some(cat) = self.catalogue() else { return };
         if !matches!(self.dialog, Some(crate::shell::Dialog::Form(_))) {
@@ -799,6 +893,24 @@ impl Area<State> {
         }
         if matches!(changed, "kind" | "levels" | "part") {
             self.tools.terminal_part_note = None;
+            self.tools.terminal_before_earth = None;
+        }
+        if changed == "tag" {
+            let example = self.tag_example("strip", "X");
+            if let Some(crate::shell::Dialog::Form(form)) = &mut self.dialog {
+                let typed = (form.fields.iter().find(|f| f.name == "tag"))
+                    .map(|f| f.value.trim().to_owned())
+                    .filter(|t| !t.is_empty());
+                let words = new_strip_words(typed.or(example).as_deref());
+                let options = form.fields.iter_mut().find(|f| f.name == "strip");
+                if let Some(o) = options.and_then(|f| f.options.iter_mut().find(|(v, _)| v == "new")) {
+                    o.1 = words;
+                }
+            }
+            return;
+        }
+        if changed == "from" {
+            return self.terminal_form_earth(&cat);
         }
         // A part chosen says how many levels a terminal of it has; without one, Levels offers one or two again.
         if changed == "part"
@@ -879,6 +991,47 @@ impl Area<State> {
                 offer_part(&cat, &mut f.options, new.parse().ok());
             }
             f.value = new;
+        }
+    }
+
+    /// The names of Terminal…'s form changed: PE alone (and nothing else) proposes the PE's kind and part; other names put
+    /// back the kind and part that stood there, unless the person chose them since.
+    fn terminal_form_earth(&mut self, cat: &PlaceCatalogue) {
+        let kinds = terminal_kinds(cat);
+        let before = self.tools.terminal_before_earth.take();
+        let Some(crate::shell::Dialog::Form(form)) = &self.dialog else {
+            return;
+        };
+        let value = |name: &str| {
+            let field = form.fields.iter().find(|f| f.name == name);
+            field.map(|f| f.value.clone()).unwrap_or_default()
+        };
+        let names = typed_names(&value("from"));
+        let alone = !names.is_empty() && names.iter().all(|n| earth_name(n));
+        let (kind, part) = match (earth_kind(&kinds), before) {
+            (Some(k), None) if alone && value("kind") != k.key && value("levels") == "1" => {
+                let strip = Self::catalogue_strip(cat, &value("strip")).map(|i| cat.strips[i].id);
+                let part = self.terminal_part_proposal(cat, strip, k, 1);
+                self.tools.terminal_before_earth = Some((value("kind"), value("part")));
+                (k.key.clone(), part.map_or_else(|| NO_PART.to_owned(), |c| c.to_string()))
+            }
+            (_, Some(before)) if !alone => before,
+            (_, before) => {
+                self.tools.terminal_before_earth = before;
+                return;
+            }
+        };
+        if let Some(crate::shell::Dialog::Form(form)) = &mut self.dialog {
+            for f in &mut form.fields {
+                match &*f.name {
+                    "kind" => f.value.clone_from(&kind),
+                    "part" => {
+                        offer_part(cat, &mut f.options, part.parse().ok());
+                        f.value.clone_from(&part);
+                    }
+                    _ => {}
+                }
+            }
         }
     }
 

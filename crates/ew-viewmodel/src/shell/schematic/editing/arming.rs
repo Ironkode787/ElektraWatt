@@ -317,20 +317,10 @@ impl Area<State> {
         // template function (part-first), every FnDef the part's
         // template needs and a library part's closure. The tool names a starter symbol by the copy ID its embedding
         // gives it.
-        let copies: Vec<Value> = match &self.project {
-            None => Vec::new(),
-            Some(project) => match embedding(&project.session, &row.key, part_copy) {
-                Ok(copies) => copies,
-                Err(out) => return out,
-            },
+        let (row, copies) = match self.row_embedded(row, part_copy) {
+            Ok(r) => r,
+            Err(out) => return out,
         };
-        let mut row = row;
-        if row.copy.is_none() {
-            row.copy = self
-                .project
-                .as_ref()
-                .and_then(|p| p.session.starter_symbol_copy(&row.key));
-        }
         if is_box {
             return self.arm_black_box(
                 &row,
@@ -402,6 +392,21 @@ impl Area<State> {
             }
         };
         self.arm_place_tool(shape, target, p, copies, levels)
+    }
+
+    /// A symbol row as a placement names it, by the copy its embedding gives it, and the library documents the placement
+    /// embeds for it and the part `part`.
+    pub(in crate::shell::schematic) fn row_embedded(
+        &self,
+        mut row: CatalogueSymbol,
+        part: Option<Uuid>,
+    ) -> Result<(CatalogueSymbol, Vec<Value>), Outcome> {
+        let Some(project) = &self.project else {
+            return Ok((row, Vec::new()));
+        };
+        let copies = embedding(&project.session, &row.key, part)?;
+        row.copy = row.copy.or_else(|| project.session.starter_symbol_copy(&row.key));
+        Ok((row, copies))
     }
 
     /// Arms the Place tool with `shape` for `target`: its autoconnect hints, the Join chooser where the symbol's FnDef

@@ -101,6 +101,18 @@ pub enum PlaceTarget {
     },
 }
 
+/// The second kind of terminal of a row: the one of its PE.
+#[derive(Clone, Debug)]
+struct OtherKind {
+    shape: Arc<SymbolShape>,
+    part: Option<PartChoice>,
+    copies: Vec<Value>,
+    /// Which name is the PE's.
+    earth: fn(&str) -> bool,
+    /// Whether the PE's is in use now.
+    on: bool,
+}
+
 /// The Place tool.
 #[derive(Clone, Debug)]
 pub struct PlaceTool {
@@ -149,6 +161,9 @@ pub struct PlaceTool {
     /// The library documents the placement embeds: the starter symbol, its FnDef and a part's closure the
     /// project lacked when the tool armed. The host sends only those the project still lacks.
     copies: Vec<Value>,
+    /// What the row's terminals named PE are placed with, else what the others are, whichever is not in use now
+    /// ([`Self::set_earth`]).
+    other_kind: Option<OtherKind>,
     /// How many terminals one click lays in a row (Terminal…'s count); 1 for every other placement.
     row: u32,
     /// How many grid steps right of a terminal of its strip the next terminal lands (Terminal…'s Spacing).
@@ -244,6 +259,7 @@ impl PlaceTool {
             joinable: false,
             base: None,
             copies: Vec::new(),
+            other_kind: None,
             row: 1,
             spacing: 2,
             row_due: false,
@@ -282,6 +298,38 @@ impl PlaceTool {
     pub fn with_spacing(mut self, spacing: u32) -> PlaceTool {
         self.spacing = spacing.max(1);
         self
+    }
+
+    /// Lays the terminals whose name `earth` takes for a PE with `shape` and the part `part`, embedding `copies`.
+    pub fn set_earth(
+        &mut self,
+        shape: Arc<SymbolShape>,
+        part: Option<PartChoice>,
+        copies: Vec<Value>,
+        earth: fn(&str) -> bool,
+    ) {
+        self.other_kind = Some(OtherKind {
+            shape,
+            part,
+            copies,
+            earth,
+            on: false,
+        });
+        self.take_kind();
+    }
+
+    /// The kind of terminal the name of the next one asks for ([`Self::set_earth`]).
+    fn take_kind(&mut self) {
+        if let (Some(k), PlaceTarget::Terminal { designation, part, .. }) =
+            (&mut self.other_kind, &mut self.target)
+            && (k.earth)(designation) != k.on
+        {
+            k.on = !k.on;
+            std::mem::swap(&mut self.shape, &mut k.shape);
+            std::mem::swap(part, &mut k.part);
+            std::mem::swap(&mut self.copies, &mut k.copies);
+            self.outline = self.shape.outline.clone().into();
+        }
     }
 
     /// How many more terminals the last commit's row takes (0 for a single placement or when already taken); the
@@ -1190,6 +1238,7 @@ impl Tool for PlaceTool {
             self.row_due = true;
             if let Some(name) = self.names.pop() {
                 *designation = name;
+                self.take_kind();
                 return;
             }
             match next_designation(designation) {

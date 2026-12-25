@@ -318,7 +318,7 @@ pub use ew_schema::{
 pub use ew_schema::{Conflict, ConflictBody, FILE_CONFLICT_KIND};
 /// The project's decimal separator (`settings.formatting.decimal_separator`): the shell writes millimetres
 /// with it.
-pub use ew_schema::{DecimalSeparator, Delimiter, FileForm};
+pub use ew_schema::{DecimalSeparator, Delimiter, FileForm, PotentialType};
 /// The text styles (ADR-0032): what a new project starts with, the effective table, the faces, the groups and the
 /// cap height the Text styles page shows and edits.
 pub use ew_schema::{

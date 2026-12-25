@@ -138,7 +138,10 @@ fn delete_in_the_strips_table_deletes_whole_rows() {
     done(&mut s, "table.clear", json!({}));
     assert_eq!(
         s.toast().map(|t| t.text.as_str()),
-        Some("1 wire that ended at the deleted symbols was deleted with them.")
+        Some(
+            "-1X1:2 is removed from its strip and the project. The part EW-GEN-TRM-1 went with it. 1 wire that \
+             ended at the deleted symbols was deleted with them."
+        )
     );
     assert_eq!(
         tables(&s).reps.iter().filter(|r| r.terminal).count(),

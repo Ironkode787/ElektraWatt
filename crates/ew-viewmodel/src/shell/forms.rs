@@ -226,7 +226,7 @@ impl FormDialog {
     /// Whether the field `field` shows for what the form holds now: Label file…'s Delimiter for a CSV only;
     /// Wire colours and sizes…' First page for a separate page only; New page…'s section, place, grid and structure
     /// for a page only, not for a list (a list's pages are in the section that holds its folio); Terminal…'s Tag of a new
-    /// strip for a new strip only; Move to location…'s
+    /// strip for a new strip only, and its PE for a PE beside other names; Move to location…'s
     /// mark of the layout page's selection never; every other field always.
     pub fn shows(&self, field: &str) -> bool {
         match (self.action, field) {
@@ -241,6 +241,8 @@ impl FormDialog {
             ("tool.place_terminal", "tag") => {
                 self.fields.iter().any(|f| f.name == "strip" && f.value == "new")
             }
+            // A PE beside other names: which kind it is.
+            ("tool.place_terminal", "earth") => super::schematic::asks_for_earth(self),
             ("report_block.wire_standard", "folio") => {
                 self.fields.iter().any(|f| f.name == "place" && f.value == "page")
             }

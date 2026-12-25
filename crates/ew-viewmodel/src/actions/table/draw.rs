@@ -66,7 +66,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // Draw ▸ Place ▸ Terminal…: its own small form (strip, kind, part, how many, from which number, a new strip's tag),
     // then the Place tool floating the first terminal; a click lays the row. Terminals are placed this way only.
     keeps_banner(with_params(
-        "strip?:text, kind?:text, part?:text, count?:uint, from?:text, tag?:text, spacing?:uint",
+        "strip?:text, kind?:text, part?:text, count?:uint, from?:text, earth?:text, tag?:text, spacing?:uint",
         in_canvas(placed(
             place(Group::Place, 3, CommandSize::Small, Some(key!("bar-terminal"))),
             "ew-terminal-strip",

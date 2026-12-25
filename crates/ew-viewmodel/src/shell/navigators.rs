@@ -498,6 +498,15 @@ impl Whole {
             {
                 ("edit.delete_selection", Value::Null)
             }
+            // A terminal's row of Terminal strips goes by one way, in the tree as in the table.
+            "table.clear"
+                if strips
+                    && self.generic(NavKind::Strips).is_some_and(|n| n.table_mode.is_none())
+                    && (self.acted_rows(NavKind::Strips))
+                        .is_ok_and(|(t, rows)| rows.iter().all(|i| t.nodes[*i].role == NavRole::Terminal)) =>
+            {
+                ("strip.take_off", Value::Null)
+            }
             // In tree mode, Delete and F2 delete and rename the rows.
             "table.clear" | "table.edit"
                 if let Some(k) = self.focused_navigator()

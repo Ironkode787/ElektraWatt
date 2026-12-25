@@ -378,12 +378,9 @@ impl Area<State> {
     }
 
     /// `strip.take_off` (Take off on an accessory row of its own, Leave off on one the terminals' parts bring or an
-    /// End bracket row): the acted accessory rows go, as Delete takes them.
+    /// End bracket row, Delete on a terminal's): the acted rows go, as Delete takes them.
     pub(crate) fn act_strip_take_off(&mut self) -> Outcome {
-        let rows = or_return!(self.strip_rows());
-        if rows.rows.iter().any(|i| rows.node(*i).role != NavRole::Accessory) {
-            return Outcome::refused(key!("reason-strip-accessory-rows"));
-        }
+        or_return!(self.strip_rows());
         self.delete_strip_rows()
             .unwrap_or(Outcome::refused(key!("reason-strip-accessory-rows")))
     }

@@ -1793,24 +1793,26 @@ impl Frame {
 
 impl Whole {
     /// `table.clear` (Delete): the cursor column of the marked rows (else the cursor row) cleared; in the Strips table
-    /// with the cursor in its key column (Strip), their terminals deleted.
+    /// with the cursor in its key column (Strip) or in no cell, their terminals deleted.
     pub(crate) fn act_table_clear(&mut self, p: &Map<String, Value>) -> Outcome {
         let kind = or_return!(self.table_kind(p));
         let Some(view) = self.table_view(kind) else {
             return Outcome::Done;
         };
+        // Without a cell, or with the cursor in the Strips table's key column, the rows are chosen whole: Delete
+        // deletes them.
+        if kind == NavKind::Strips
+            && !view.acted.is_empty()
+            && view.cursor_col.is_none_or(|c| view.table.columns[c].key_column)
+            && let Some(out) = self.delete_strip_rows()
+        {
+            return out;
+        }
         let Some(col) = view.cursor_col else {
             return Outcome::Done;
         };
         if view.acted.is_empty() {
             return Outcome::refused(key!("reason-no-nav-row"));
-        }
-        // With the cursor in the Strips table's key column the rows are chosen whole: Delete deletes them.
-        if kind == NavKind::Strips
-            && view.table.columns[col].key_column
-            && let Some(out) = self.delete_strip_rows()
-        {
-            return out;
         }
         let cells: Vec<GestureCell> = view
             .acted
@@ -1865,9 +1867,27 @@ impl Whole {
                 id: Id::from_uuid(w.0),
             }))
             .collect();
+        let removed = {
+            let q = session.query();
+            let uses = (terminals.iter())
+                .filter_map(|t| q.devices().get(Id::from_uuid(*t)))
+                .flat_map(|d| d.parts.iter());
+            crate::tools::RemovedTerminals {
+                count: terminals.len(),
+                words: session.terminals_in_words(terminals),
+                parts: uses
+                    .filter_map(|u| Some(q.parts().get(u.part.copy)?.item.part_number.to_string()))
+                    .collect(),
+                bridges: (session.bridges().into_iter())
+                    .map(|b| b.terminals.into_iter().map(|(t, _)| t).collect::<Vec<_>>())
+                    .filter(|b| b.iter().any(|t| terminals.contains(t)))
+                    .map(|b| (session.terminals_in_words(&b), b))
+                    .collect(),
+            }
+        };
         let cables = self.cables_of(wires.iter().map(|w| w.0));
         let out = self.commit_from_host(&DeleteSelection { targets });
-        if out == Outcome::Done && !wires.is_empty() {
+        if out == Outcome::Done {
             self.tools.result_note = Some(crate::tools::ResultNote::Deleted {
                 names: Vec::new(),
                 wires: Vec::new(),
@@ -1875,6 +1895,7 @@ impl Whole {
                 unplaced: Vec::new(),
                 undrawn: Vec::new(),
                 cables,
+                removed: Some(removed),
             });
         }
         out

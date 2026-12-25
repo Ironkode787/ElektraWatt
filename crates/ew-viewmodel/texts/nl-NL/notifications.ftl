@@ -198,6 +198,16 @@ toast-cut-annotation-left = { $p0 ->
         [one] 1 draad verlaat een draadaanduiding die op pagina { $p1 } blijft
        *[other] { $p0 } draden verlaten een draadaanduiding die op pagina { $p1 } blijft
     }.
+toast-terminals-removed = { $p0 ->
+        [one] { $p1 } is uit de strook en het project verwijderd
+       *[other] { $p1 } zijn uit de strook en het project verwijderd
+    }.
+toast-terminals-removed-parts = { $p0 ->
+        [one] Het artikel { $p1 } is mee verwijderd
+       *[other] De artikelen zijn mee verwijderd: { $p1 }
+    }.
+toast-terminals-removed-bridge = De brug over { $p0 } is weg.
+toast-terminals-removed-bridge-left = De brug over { $p0 } verbindt nu { $p1 }.
 toast-terminals-undrawn = { $p0 ->
         [one] 1 klem is nergens meer getekend; hij blijft in het project en in de lijsten
        *[other] { $p0 } klemmen zijn nergens meer getekend; ze blijven in het project en in de lijsten

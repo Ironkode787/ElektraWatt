@@ -380,7 +380,7 @@ fn family_topic(action: &str) -> Option<&'static str> {
         "cable" => Thing::Cable.topic(),
         "devices" | "place" | "rep" | "cp" => Thing::Device.topic(),
         "ip" => Thing::InterruptionPoint.topic(),
-        "strip" | "terminals" => Thing::Terminal.topic(),
+        "strip" | "terminal" | "terminals" => Thing::Terminal.topic(),
         "junction" => Thing::Wire.topic(),
         "marker" => Thing::WireMarker.topic(),
         "text" => Thing::Text.topic(),

@@ -211,6 +211,8 @@ pub(crate) struct ToolHost {
     /// The line under Terminal…'s Part after a choice of Kind or Levels replaced a part that was not of them;
     /// cleared by the next choice and when the form opens.
     pub terminal_part_note: Option<ew_api::Text>,
+    /// Terminal…'s kind and part before the name PE proposed those of a protective-earth terminal.
+    pub terminal_before_earth: Option<(String, String)>,
     /// The devices the last Cut left unplaced (a terminal's strip, not the terminal), with their tags as they read
     /// before it: a paste that brings them back to another page says how their tags followed it (doc 06 §3.6). It
     /// outlives the clipboard's content: an Undo of the Cut and a later copy leave it until the next paste.
@@ -317,6 +319,19 @@ pub enum TubeChoice {
     Part(ew_api::output::Uuid),
 }
 
+/// Terminals removed from the project, as they were before (doc 08 §6.7): the toast says what went with them.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct RemovedTerminals {
+    /// How many.
+    pub count: usize,
+    /// Their names, `-X1021:5, 6`.
+    pub words: String,
+    /// The number of each part they had.
+    pub parts: Vec<String>,
+    /// Each bridge that joined one of them: the terminals it joined, by name and by ID.
+    pub bridges: Vec<(String, Vec<ew_api::output::Uuid>)>,
+}
+
 /// A commit's result line, said in the toast once the page tables show the result.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ResultNote {
@@ -369,6 +384,8 @@ pub enum ResultNote {
         /// The cables that connected something before the delete, each with its tag then: the toast names those that
         /// connect nothing now, and offers to remove them as the terminals.
         cables: Vec<(EntityRef, String)>,
+        /// The terminals removed from the project by their rows of Terminal strips.
+        removed: Option<RemovedTerminals>,
     },
     /// A cut (Ctrl+X): how many symbols it took, whether all are terminals, the wires drawn to their pins that it
     /// removes with them (a paste brings back only the wires between the cut items), the page folio and the page's

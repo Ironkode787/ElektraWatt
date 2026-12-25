@@ -140,7 +140,7 @@ impl Frame {
     }
 
     /// The acted rows of the generic navigator `kind`: the marked rows, else the cursor row; in node order.
-    fn acted_rows(&self, kind: NavKind) -> Result<(Arc<NavTable>, Vec<usize>), Outcome> {
+    pub(super) fn acted_rows(&self, kind: NavKind) -> Result<(Arc<NavTable>, Vec<usize>), Outcome> {
         let nav = self
             .generic(kind)
             .ok_or_else(|| failed(key!("error-nav-closed"), &[kind.word()]))?;

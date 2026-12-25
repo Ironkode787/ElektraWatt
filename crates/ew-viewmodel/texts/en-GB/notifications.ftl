@@ -243,6 +243,16 @@ toast-cut-annotation-left = { $p0 ->
         [one] 1 wire leaves a wire annotation that stays on page { $p1 }
        *[other] { $p0 } wires leave a wire annotation that stays on page { $p1 }
     }.
+toast-terminals-removed = { $p0 ->
+        [one] { $p1 } is removed from its strip and the project
+       *[other] { $p1 } are removed from their strip and the project
+    }.
+toast-terminals-removed-parts = { $p0 ->
+        [one] The part { $p1 } went with it
+       *[other] The parts went with them: { $p1 }
+    }.
+toast-terminals-removed-bridge = The bridge over { $p0 } is gone.
+toast-terminals-removed-bridge-left = The bridge over { $p0 } now joins { $p1 }.
 toast-terminals-undrawn = { $p0 ->
         [one] 1 terminal is no longer drawn; it stays in the project and its lists
        *[other] { $p0 } terminals are no longer drawn; they stay in the project and its lists

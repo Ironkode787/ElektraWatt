@@ -82,6 +82,7 @@ fn delete_note(
         unplaced,
         undrawn,
         cables,
+        removed: None,
     })
 }
 

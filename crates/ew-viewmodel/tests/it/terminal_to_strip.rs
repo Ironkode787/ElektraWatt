@@ -9,6 +9,8 @@ use crate::common;
 use std::collections::BTreeSet;
 
 use common::{Tmp, done, toast};
+use ew_viewmodel::command_bar::navigator_row_menu;
+use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::shell::{Dialog, Mode, Outcome, ShellModel};
 use serde_json::{Value, json};
 
@@ -176,5 +178,42 @@ fn a_pasted_copy_goes_on_with_its_strip_or_takes_a_new_one() {
         assert_eq!(after, now, "{folio} {other}");
         done(&mut s, "edit.undo", json!({}));
         assert_eq!(on_page(&s), was, "one undo step");
+    }
+}
+
+/// A terminal drawn on no page goes from Terminal strips by its row's menu and by Delete, and the toast says what went
+/// with it.
+#[test]
+fn an_undrawn_terminal_is_removed_from_terminal_strips() {
+    for by_menu in [true, false] {
+        let tmp = Tmp::new("undrawn-terminal-row");
+        let mut s = tmp.sample_in(Mode::Headless, true, "102");
+        select(&mut s, &["-X1021:6"]);
+        done(&mut s, "edit.delete_selection", json!({}));
+        assert!(toast(&s).contains("no longer drawn"), "{}", toast(&s));
+        done(&mut s, "strip.edit", json!({"strip": "-X1021"}));
+        let row = common::strip_row(&s, "Terminal", "6");
+        done(&mut s, "navigator.select", json!({"kind": "strips", "keys": [row]}));
+        if by_menu {
+            let node = (s.nav(NavKind::Strips).and_then(|n| n.table()))
+                .and_then(|t| t.nodes.iter().find(|n| n.key == row).cloned())
+                .expect("its row");
+            let menu = navigator_row_menu(&s, NavKind::Strips, &node);
+            let delete = menu.iter().find(|i| i.label == "Delete").expect("Delete in the menu");
+            done(&mut s, delete.id, delete.params.clone());
+        } else {
+            let (action, params) = s.shortcut_action("table.clear");
+            done(&mut s, action, params);
+        }
+        let said = toast(&s);
+        for words in [
+            "-X1021:6 is removed",
+            "EW-GEN-TRM-1",
+            "The bridge over -X1021:5, 6, 7, 8 now joins",
+        ] {
+            assert!(said.contains(words), "{words}: {said}");
+        }
+        let left = common::strip_texts(&s, "Terminal");
+        assert!(!left.contains(&"6".to_owned()), "{left:?}");
     }
 }

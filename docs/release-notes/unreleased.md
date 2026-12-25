@@ -21,6 +21,13 @@ change here.
 - behaviour-change: A wire that taps a line is wired before the rest of that line, so the wire list follows the order in which the taps stand on it, not the order in which they were drawn; Junction sequence… still changes it, and a junction drawn before keeps its order.
 - behaviour-change: Junction sequence… stands in a junction's right-click menu and opens from its Wiring and Sequence rows in Properties.
 - behaviour-change: Terminal… asks for Tag of a new strip only for a new strip.
+- behaviour-change: A terminal goes to another strip or to a new one: Move to strip… in its menu, the row Terminal strip in Properties, or the strip and number typed as its Tag. Its part, wires and cores come along, and a number that is taken counts on.
+- behaviour-change: A terminal is named by its strip and number in every list, also where an older project holds a tag typed on it; such a tag printed in the lists and not on the page.
+- behaviour-change: A copied terminal goes on with its strip on a page that draws it, and takes a new strip on another page; the line at the pointer says which, and S changes it before the click.
+- api-add: `terminal.move` takes `strip`, `new_strip` and `designations`, and `edit.paste` takes `strips`: the strip of the project that the copied terminals of a strip go on with.
+- behaviour-change: Terminal… proposes a protective-earth terminal and its part for the name PE, alone or among other names (L1, N, PE); The terminal named PE says which it is and can be set to as the others.
+- text-change: New strip in Terminal… says the tag typed for it.
+- behaviour-change: Delete stands in the menu of a terminal's row in Terminal strips, also for one no page draws; the message says which part and bridge went with it.
 - behaviour-change: An interruption point placed level with a free pin close by joins it with a wire, as a symbol does; Alt places it free.
 - behaviour-change: A PLC card whose channels just miss the width of the page is drawn with its channels closer together, so eight channels on an A4 page of 4 mm grid stay one box.
 - behaviour-change: No line of a symbol's text prints over another: where the symbol sets its lines nearer together than the letters are high, as a sensor's on the 2.65 mm grid, they stand a line's height apart, away from the tag. They move together when a wire sends them to another place, and EW-CORE-075 no longer names them.
