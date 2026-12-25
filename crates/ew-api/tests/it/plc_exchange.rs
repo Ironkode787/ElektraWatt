@@ -1708,22 +1708,33 @@ fn a_comment_in_one_language_never_replaces_the_others() {
         .plc_export(PlcFormat::TiaXlsx, &german)
         .expect("the German table");
     s.execute(e.record.as_ref().unwrap()).unwrap();
-    let comments = |s: &Session| {
-        let plan = s.plc_import("plc.aml", &e.bytes, &german).unwrap().plan;
+    let comments = |s: &Session, table: &[u8]| {
+        let plan = s.plc_import("plc.aml", table, &german).unwrap().plan;
         (plan.changes.into_iter())
             .filter(|c| c.field.starts_with("comment"))
             .collect::<Vec<_>>()
     };
     edited_table(&e.bytes, |rows| assert_eq!(row_of(rows, FIRST)[4], "Feed"));
-    assert_eq!(comments(&s), []);
+    assert_eq!(comments(&s, &e.bytes), []);
     run(
         &mut s,
         "fields.set",
         json!({"kind": "channel", "targets": [channel.to_string()], "path": "comment",
             "value": {"en-GB": "Feed line", "nl-NL": "Toevoer"}}),
     );
-    assert_eq!(comments(&s), [], "the English changed in the project alone");
-    s.undo(&Origin::Gui).expect("undo");
+    assert_eq!(comments(&s, &e.bytes), [], "the English changed in the project alone");
+    // The export that prints the new English records it: that table too comes back as no change.
+    let again = s
+        .plc_export(PlcFormat::TiaXlsx, &german)
+        .expect("the German table again");
+    s.execute(again.record.as_ref().unwrap()).unwrap();
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "channel", "targets": [channel.to_string()], "path": "comment",
+            "value": {"en-GB": "Feed", "nl-NL": "Toevoer"}}),
+    );
+    assert_eq!(comments(&s, &again.bytes), [], "what the last export printed");
     let edited = edited_table(&e.bytes, |rows| row_of(rows, FIRST)[4] = "Zufuhr".to_owned());
     let applied = s.plc_import("plc.aml", &edited, &german).unwrap().apply;
     bulk(&mut s, &applied);
