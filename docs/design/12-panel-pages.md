@@ -329,11 +329,11 @@ for a rail inside.
 | The user guide (Panel layout), the release lines of Give location… and Create enclosure | Say the above; the line on the page's tick goes |
 
 **Which location Create enclosure… means** is one question too, `proposed_cabinet_location(q, page)`, for a person does
-not choose what the program knows. First match wins: that of the enclosure the page shows; the one typed for the page
-or its section; the one most devices on the wiring pages have; the only one with an enclosure; the project's first. A
-supply's counts only where its enclosure is on the page. Where several have an enclosure and nothing before that
-decides, the list stays empty and the form names them: the one case a person answers. Change its cabinet… takes the
-location chosen in the form.
+not choose what the program knows. First match wins: that of the enclosure the page shows; the one the page prints in
+its title block (typed or derived, `PageDisplayStructure`); the one most devices on the wiring pages have; the only one
+with an enclosure; the project's first. A supply's counts only where its enclosure is on the page. Where several have an
+enclosure and nothing before that decides, the list stays empty and the form names them: the one case a person answers.
+Change its cabinet… takes the location chosen in the form.
 
 The walk: page 101 has no location and draws -101F1, -101K1 and strip -X1 for the cabinet, motor -101M1 on a cable, and
 -101B1, a field device whose part is not mounted.

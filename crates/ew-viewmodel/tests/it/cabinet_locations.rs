@@ -658,3 +658,48 @@ fn create_enclosure_names_no_supply_location_among_enclosures() {
         Some("Choose a location. These have an enclosure: +CAB1, +CAB2.")
     );
 }
+
+/// Create enclosure proposes the location the page prints (typed or derived) before the one most devices have:
+/// on a wiring page that prints +CAB1 while +FIELD holds more devices it proposes +CAB1, whereas on a layout page
+/// that prints no location it still proposes the devices' location (+FIELD).
+#[test]
+fn create_enclosure_proposes_the_pages_printed_location_before_the_devices() {
+    let mut w = Walk::new("loc-printed-before-most");
+    w.enclosure("CAB1");
+    w.new_location("FIELD");
+    // 2 devices in +CAB1 (-101F1, -101K1) and 3 devices in +FIELD (-101M1, -101B1, -101M2).
+    w.go("101");
+    let extra_motor = put(&mut w.s, "EW-GEN-MOT-1", (90, 60));
+    w.reps.push(("-101M2", extra_motor));
+    for (tag, at) in [
+        ("-101F1", "+CAB1"),
+        ("-101K1", "+CAB1"),
+        ("-101M1", "+FIELD"),
+        ("-101B1", "+FIELD"),
+        ("-101M2", "+FIELD"),
+    ] {
+        assert_eq!(w.typed(tag, at), Outcome::Done);
+    }
+    let before = w.printed();
+    assert_eq!(before.1, located("+CAB1"), "page 101 prints +CAB1");
+
+    // On page 101: Create enclosure proposes +CAB1 (the location the page prints), not +FIELD.
+    done(&mut w.s, "layout.enclosure_new", json!({}));
+    assert_eq!(w.form().0, "+CAB1");
+    w.press();
+    assert_eq!(
+        w.printed(),
+        before,
+        "accepting leaves page 101's title block and tags unchanged"
+    );
+
+    // On an empty panel layout page (prints no location): Create enclosure still proposes the devices' (+FIELD).
+    done(
+        &mut w.s,
+        "page.new",
+        json!({"folio": "900", "type": "panel_layout", "title": "Empty layout"}),
+    );
+    w.go("900");
+    done(&mut w.s, "layout.enclosure_new", json!({}));
+    assert_eq!(w.form().0, "+FIELD");
+}

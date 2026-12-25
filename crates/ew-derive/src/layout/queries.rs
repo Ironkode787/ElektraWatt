@@ -738,7 +738,7 @@ fn location_of_most(q: &Q, of: impl Fn(Id<StructureNode>) -> bool) -> Option<Id<
 /// the first:
 ///
 /// 1. that of the enclosure the page shows;
-/// 2. the one typed for the page or its section;
+/// 2. the one the page prints in its title block ([`PageDisplayStructure`], typed or derived);
 /// 3. the one most devices on the wiring pages have ([`location_of_most`]);
 /// 4. the only one with an enclosure; with several none, which is the person's to choose;
 /// 5. the first in the structure's order.
@@ -747,8 +747,9 @@ pub fn proposed_cabinet_location(q: &Q, page: Option<Id<Page>>) -> Option<Id<Str
         return Some(shown);
     }
     let supplies = supply_locations(q);
-    let typed = page.and_then(|p| q.get::<crate::PageStructure>(p).node(Aspect::Location));
-    if let Some(known) = (typed.filter(|l| !supplies.contains(l))).or_else(|| location_of_most(q, |_| true)) {
+    let printed = page.and_then(|p| q.get::<PageDisplayStructure>(p).node(Aspect::Location));
+    if let Some(known) = (printed.filter(|l| !supplies.contains(l))).or_else(|| location_of_most(q, |_| true))
+    {
         return Some(known);
     }
     let laid = super::laid_locations(q);
