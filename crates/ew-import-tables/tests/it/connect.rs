@@ -138,9 +138,7 @@ fn a_junction_missing_a_connection_is_dropped_with_its_connections() {
             "003 connections|W3 tables-junction-dropped: value=J1"
         ]
     );
-    assert!(
-        !(batch.records.iter()).any(|r| matches!(r, Record::Junction(_) | Record::Connection(_)))
-    );
+    assert!(!(batch.records.iter()).any(|r| matches!(r, Record::Junction(_) | Record::Connection(_))));
 }
 
 /// Doc 10 §2.7: a bus connection carries its cable device, or none for the plug-on mating; it may
@@ -394,10 +392,7 @@ fn a_bad_connectivity_row_is_dropped() {
             ),
             (
                 "a connection key twice",
-                &[(
-                    "connections.csv",
-                    "key,a,b\nW1,-1F1:1,-2F1:1\nW1,-1F1:2,-2F1:2\n",
-                )],
+                &[("connections.csv", "key,a,b\nW1,-1F1:1,-2F1:1\nW1,-1F1:2,-2F1:2\n")],
                 &["002 connections|W1 tables-row-key-duplicate"],
                 &["connections|W1"],
             ),
@@ -452,10 +447,7 @@ fn a_bad_connectivity_row_is_dropped() {
             ),
             (
                 "a conductor of a device that is no cable or unknown",
-                &[(
-                    "conductors.csv",
-                    "key,cable,core\nx:A,-1F1,A\ny:A,-9W9,A\n",
-                )],
+                &[("conductors.csv", "key,cable,core\nx:A,-1F1,A\ny:A,-9W9,A\n")],
                 &[
                     "003 conductors|x:A tables-not-cable-device: value=-1F1",
                     "003 conductors|y:A tables-not-cable-device: value=-9W9",

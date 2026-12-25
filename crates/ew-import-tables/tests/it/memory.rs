@@ -67,14 +67,38 @@ fn the_bootstrap_runs_strict_under_its_own_limits() {
 fn the_importer_refuses_a_table_above_a_limit() {
     let d = TableLimits::default();
     for (limits, said) in [
-        (TableLimits { max_cells: 3, ..d }, "cell-count, file=project.csv, limit=3"),
-        (TableLimits { max_rows: 0, ..d }, "row-count, file=project.csv, limit=0"),
-        (TableLimits { max_columns: 1, ..d }, "column-count, file=project.csv, limit=1"),
-        (TableLimits { max_cell_bytes: 17, ..d }, "cell-size, file=project.csv, limit=17"),
-        (TableLimits { max_file_bytes: 16, ..d }, "file-size, file=project.csv, limit=16"),
+        (
+            TableLimits { max_cells: 3, ..d },
+            "cell-count, file=project.csv, limit=3",
+        ),
+        (
+            TableLimits { max_rows: 0, ..d },
+            "row-count, file=project.csv, limit=0",
+        ),
+        (
+            TableLimits { max_columns: 1, ..d },
+            "column-count, file=project.csv, limit=1",
+        ),
+        (
+            TableLimits {
+                max_cell_bytes: 17,
+                ..d
+            },
+            "cell-size, file=project.csv, limit=17",
+        ),
+        (
+            TableLimits {
+                max_file_bytes: 16,
+                ..d
+            },
+            "file-size, file=project.csv, limit=16",
+        ),
     ] {
         let importer = TablesImporter::new(common::library()).with_limits(limits);
-        let r = importer.import(&common::inputs(&[("project.csv", common::PROJECT_CSV)]), &common::context());
+        let r = importer.import(
+            &common::inputs(&[("project.csv", common::PROJECT_CSV)]),
+            &common::context(),
+        );
         match r {
             Err(ImportError::LimitExceeded { say }) => {
                 assert_eq!(say.to_string(), format!("refused-limit-of: limit_what={said}"));

@@ -429,7 +429,11 @@ fn hostile_files_are_refused() {
             kind("a.edz", b"PK\x03\x04 not a zip"),
             kind("a.edz", &nested),
         ],
-        ["refused-eplan-file-no-part", "refused-eplan-archive-damaged", "refused-eplan-archive-entry-name"]
+        [
+            "refused-eplan-file-no-part",
+            "refused-eplan-archive-damaged",
+            "refused-eplan-archive-entry-name"
+        ]
     );
 }
 

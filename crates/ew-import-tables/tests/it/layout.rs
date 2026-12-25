@@ -318,9 +318,7 @@ fn a_bad_layout_row_is_dropped() {
             (
                 "a cabinet view of an unknown enclosure",
                 &[("pages.csv", &views[1])],
-                &[
-                    "003 pages|902 tables-unknown-in: what=enclosure, value=-UC9, column=view_surface",
-                ],
+                &["003 pages|902 tables-unknown-in: what=enclosure, value=-UC9, column=view_surface"],
                 &["pages|101", "pages|902"],
             ),
             (
@@ -334,7 +332,10 @@ fn a_bad_layout_row_is_dropped() {
     // The page of a bad view stays, without the view.
     for pages in &views {
         let b = common::run(&[&CABINET[..], &[("pages.csv", pages)]].concat());
-        assert!(!b.records.iter().any(|r| matches!(r, Record::PageItem(_))), "{pages}");
+        assert!(
+            !b.records.iter().any(|r| matches!(r, Record::PageItem(_))),
+            "{pages}"
+        );
     }
 }
 

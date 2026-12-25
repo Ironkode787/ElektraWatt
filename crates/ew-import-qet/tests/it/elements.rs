@@ -577,20 +577,13 @@ fn fixed_lineage() -> LineageInfo {
 #[test]
 fn more_than_65535_terminals_are_refused() {
     let terminals = "<terminal x=\"0\" y=\"0\" orientation=\"n\"/>".repeat(65_536);
-    let definition = format!("<definition type=\"element\"><description>{terminals}</description></definition>");
+    let definition =
+        format!("<definition type=\"element\"><description>{terminals}</description></definition>");
     let src = ElementSource::new("big.elmt", None).unwrap();
     let project = Id::from_uuid(PROJECT);
     // The project-file default: 65,535 terminals of 3 attributes exceed the element preset's attribute cap.
     let limits = Limits::default();
-    let err = read_element(
-        &definition,
-        &src,
-        &fixed_lineage(),
-        project,
-        &limits,
-        &starter,
-    )
-    .unwrap_err();
+    let err = read_element(&definition, &src, &fixed_lineage(), project, &limits, &starter).unwrap_err();
     assert!(matches!(
         &err,
         ImportError::LimitExceeded { say } if say.to_string() == "refused-limit: limit_what=terminals-per-definition, limit=65535"

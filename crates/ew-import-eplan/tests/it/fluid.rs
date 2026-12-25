@@ -291,11 +291,18 @@ fn a_valve_takes_its_coils_and_a_users_row_wins() {
     let generic = ("ew.fn.blackbox".to_owned(), true, pins(&["A1", "A2"]));
     let expected = [
         (
-            vec![coil(&["A1", "A2"]), main("ew.fn.valve-5-2-sol-sol"), coil(&["B1", "B2"])],
+            vec![
+                coil(&["A1", "A2"]),
+                main("ew.fn.valve-5-2-sol-sol"),
+                coil(&["B1", "B2"]),
+            ],
             json!(["14", "12"]),
         ),
         (vec![main("ew.fn.valve-5-3-cc")], Value::Null),
-        (vec![coil(&["A1", "A2"]), main("ew.fn.valve-5-3-cc")], json!(["14"])),
+        (
+            vec![coil(&["A1", "A2"]), main("ew.fn.valve-5-3-cc")],
+            json!(["14"]),
+        ),
         (vec![generic], Value::Null),
     ];
     assert_eq!(read.drafts.len(), expected.len());
@@ -307,11 +314,16 @@ fn a_valve_takes_its_coils_and_a_users_row_wins() {
     }
     let kept = said(&read, 202);
     assert_eq!(
-        kept.iter().filter(|kind| **kind == "eplan-valve-coils-kept").count(),
+        kept.iter()
+            .filter(|kind| **kind == "eplan-valve-coils-kept")
+            .count(),
         2,
         "of V2 and V3: {kept:?}"
     );
-    assert!(kept.iter().any(|kind| *kind != "eplan-valve-coils-kept"), "of R1: {kept:?}");
+    assert!(
+        kept.iter().any(|kind| *kind != "eplan-valve-coils-kept"),
+        "of R1: {kept:?}"
+    );
 }
 
 /// A cylinder's sizes come from its type, without a type from its part number; a type that reads nothing writes nothing.

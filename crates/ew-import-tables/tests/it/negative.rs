@@ -11,8 +11,8 @@ use ew_ids::Uuid;
 use ew_import_tables::{TablesImporter, ids};
 use ew_interop_api::{ImportBatch, ImportError, LineageInfo};
 use ew_schema::{
-    AddrSpec, Channel, ChannelKind, ChannelState, Device, DeviceLinkKind, Endpoint, IoClass, IoDir, LibDocument,
-    MapSpec, Part, PlcRole, Project, Record, StationRole,
+    AddrSpec, Channel, ChannelKind, ChannelState, Device, DeviceLinkKind, Endpoint, IoClass, IoDir,
+    LibDocument, MapSpec, Part, PlcRole, Project, Record, StationRole,
 };
 
 /// The base tables import without a single finding.
@@ -108,9 +108,7 @@ const BLOCKS: &str = "key,kind,form,first_folio,include,embedded_page,embedded_r
 #[test]
 fn a_bad_project_row_is_dropped() {
     let rep = |head: &str, tail: &str| format!("{REPS}{head}\n-1F1,-1F1,101,ew.iec.mcb-1pn@qet10,{tail}\n");
-    let blocks = |bad: &str| {
-        format!("{BLOCKS}R1,{bad}\nR2,toc,ew.frame.qet-a4-landscape-nogrid,3,,,\n")
-    };
+    let blocks = |bad: &str| format!("{BLOCKS}R1,{bad}\nR2,toc,ew.frame.qet-a4-landscape-nogrid,3,,,\n");
     let slot = |cell: &str| rep("slot_pos", &format!("B2,{cell}"));
     check_defects(
         &[],
@@ -150,19 +148,15 @@ fn a_bad_project_row_is_dropped() {
             (
                 "an arrangement the symbol does not define",
                 &[("representations.csv", &rep("arrangement", "B2,nonexistent"))],
-                &[
-                    "002 representations|-1F1 tables-symbol-no-arrangement: \
-                     symbol=ew.iec.mcb-1pn@qet10, arrangement=nonexistent",
-                ],
+                &["002 representations|-1F1 tables-symbol-no-arrangement: \
+                     symbol=ew.iec.mcb-1pn@qet10, arrangement=nonexistent"],
                 &[],
             ),
             (
                 "an arrangement that is no identifier",
                 &[("representations.csv", &rep("arrangement", "B2,not an ident!"))],
-                &[
-                    "002 representations|-1F1 tables-symbol-no-arrangement: \
-                     symbol=ew.iec.mcb-1pn@qet10, arrangement=not an ident!",
-                ],
+                &["002 representations|-1F1 tables-symbol-no-arrangement: \
+                     symbol=ew.iec.mcb-1pn@qet10, arrangement=not an ident!"],
                 &[],
             ),
             (
@@ -307,9 +301,7 @@ fn a_bad_project_row_is_dropped() {
                     "report_blocks.csv",
                     &blocks("toc,ew.frame.qet-a4-landscape-nogrid,2,-1F1;-9Z9,,"),
                 )],
-                &[
-                    "003 report_blocks|R1 tables-unknown-in: what=device, value=-9Z9, column=include",
-                ],
+                &["003 report_blocks|R1 tables-unknown-in: what=device, value=-9Z9, column=include"],
                 &["report_blocks|R2"],
             ),
             (
@@ -385,7 +377,10 @@ fn a_bad_cell_of_a_device_drops_it() {
 #[test]
 fn a_revision_row_that_breaks_an_invariant_is_dropped() {
     check_defects(
-        &[("parties.csv", "key,role,name\neng,engineer,<engineer>\nchk,checker,<checker>\n")],
+        &[(
+            "parties.csv",
+            "key,role,name\neng,engineer,<engineer>\nchk,checker,<checker>\n",
+        )],
         &[(
             "revisions",
             &[(
@@ -466,10 +461,7 @@ fn a_bad_part_row_is_dropped() {
         &[
             (
                 "a part without its manufacturer",
-                &[(
-                    "parts.csv",
-                    "key,manufacturer,part_number\nP1,,N1\nP2,ACME,N2\n",
-                )],
+                &[("parts.csv", "key,manufacturer,part_number\nP1,,N1\nP2,ACME,N2\n")],
                 &["002 parts|P1 tables-cell-empty: column=manufacturer"],
                 &["parts|P2"],
             ),
@@ -541,19 +533,13 @@ fn a_bad_part_row_is_dropped() {
             ),
             (
                 "a core without its name",
-                &[(
-                    "cable_cores.csv",
-                    "key,part,n,core\nP1:A,P1,0,\nP1:B,P1,1,B\n",
-                )],
+                &[("cable_cores.csv", "key,part,n,core\nP1:A,P1,0,\nP1:B,P1,1,B\n")],
                 &["002 cable_cores|P1:A tables-cell-empty: column=core"],
                 &["cable_cores|P1 x1"],
             ),
             (
                 "a core of an unknown part",
-                &[(
-                    "cable_cores.csv",
-                    "key,part,n,core\nP1:A,P1,0,A\nX:A,NOPE,0,A\n",
-                )],
+                &[("cable_cores.csv", "key,part,n,core\nP1:A,P1,0,A\nX:A,NOPE,0,A\n")],
                 &["003 cable_cores|X:A tables-unknown: what=part, value=NOPE"],
                 &["cable_cores|P1 x1"],
             ),
@@ -615,7 +601,10 @@ fn a_report_block_row_takes_every_report_kind() {
         let csv = format!("{BLOCKS}R1,{kind},ew.frame.qet-a4-landscape-nogrid,3,,,\n");
         let b = run(&[("report_blocks.csv", &csv)]);
         assert_clean(&b);
-        assert!(b.records.iter().any(|r| matches!(r, Record::ReportBlock(_))), "{kind}");
+        assert!(
+            b.records.iter().any(|r| matches!(r, Record::ReportBlock(_))),
+            "{kind}"
+        );
     }
 }
 
@@ -644,7 +633,8 @@ fn a_profile_table_gives_the_project_its_profile() {
 /// Good technical data become typed values of the device, in key order.
 #[test]
 fn technical_data_cells_are_typed() {
-    let csv = "key,letter,counter,tech_data\n-1F1,F,1,setpoint=15 degC;characteristic=C\n-2F1,F,2,\n-3F1,F,3,\n";
+    let csv =
+        "key,letter,counter,tech_data\n-1F1,F,1,setpoint=15 degC;characteristic=C\n-2F1,F,2,\n-3F1,F,3,\n";
     let b = run(&[("devices.csv", csv)]);
     assert_clean(&b);
     let dev = device(&b, "-1F1").expect("the device");
@@ -686,8 +676,7 @@ fn the_plc_tables_import() {
     ]);
     assert_clean(&b);
     assert!(
-        (b.records.iter())
-            .any(|r| matches!(r, Record::DeviceLink(l) if l.kind == DeviceLinkKind::Drives))
+        (b.records.iter()).any(|r| matches!(r, Record::DeviceLink(l) if l.kind == DeviceLinkKind::Drives))
     );
     let station = device(&b, "-1U1")
         .and_then(|d| d.aspects.plc_station.as_ref())

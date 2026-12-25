@@ -68,7 +68,10 @@ fn a_foreign_colour_is_refused_strict_and_kept_lenient_with_its_fix() {
         // No command edits a part copy or a profile of the settings: no fix.
         (
             &[
-                ("parts.csv", "key,manufacturer,part_number,kind\nC1,ACME,C1,cable\n"),
+                (
+                    "parts.csv",
+                    "key,manufacturer,part_number,kind\nC1,ACME,C1,cable\n",
+                ),
                 ("cable_cores.csv", "key,part,n,core,colour\nC1:1,C1,0,1,RT\n"),
             ],
             "cable_cores|C1:1",
@@ -76,7 +79,8 @@ fn a_foreign_colour_is_refused_strict_and_kept_lenient_with_its_fix() {
             None,
             &|b| {
                 let part = (b.lib.iter()).find(|d| matches!(d, LibDocument::Part(_)));
-                serde_json::to_value(part).expect("a part is JSON")["sections"]["cable_cores"][0]["colour"].clone()
+                serde_json::to_value(part).expect("a part is JSON")["sections"]["cable_cores"][0]["colour"]
+                    .clone()
             },
         ),
         (

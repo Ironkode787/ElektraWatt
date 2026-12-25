@@ -66,8 +66,14 @@ fn system_library_is_the_library_id_of_every_starter_document() {
 #[test]
 fn a_function_of_a_part_refers_to_its_starter_definition() {
     let b = common::run(&[
-        ("parts.csv", "key,manufacturer,part_number,kind\nP1,ACME,N1,device\n"),
-        ("part_templates.csv", "key,part,n,fndef,main,cps\nP1:t0,P1,0,ew.fn.coil,true,\n"),
+        (
+            "parts.csv",
+            "key,manufacturer,part_number,kind\nP1,ACME,N1,device\n",
+        ),
+        (
+            "part_templates.csv",
+            "key,part,n,fndef,main,cps\nP1:t0,P1,0,ew.fn.coil,true,\n",
+        ),
     ]);
     common::assert_clean(&b);
     let part = (b.lib.iter())

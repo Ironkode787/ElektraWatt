@@ -16,12 +16,18 @@ fn a_text_above_a_limit_is_refused_before_it_is_parsed() {
     let d = Limits::default();
     let cases = [
         (
-            Limits { max_xml_depth: 2, ..d },
+            Limits {
+                max_xml_depth: 2,
+                ..d
+            },
             "<a><b>",
             ImportError::limit(LimitWhat::XmlDepth, 2),
         ),
         (
-            Limits { max_xml_nodes: 2, ..d },
+            Limits {
+                max_xml_nodes: 2,
+                ..d
+            },
             "<a/><a/>",
             ImportError::limit(LimitWhat::XmlNodeCount, 2),
         ),
@@ -50,7 +56,10 @@ fn a_text_above_a_limit_is_refused_before_it_is_parsed() {
             ImportError::limit(LimitWhat::XmlAttributeWork, 4),
         ),
         (
-            Limits { max_text_bytes: 3, ..d },
+            Limits {
+                max_text_bytes: 3,
+                ..d
+            },
             "four",
             ImportError::limit(LimitWhat::XmlTextNode, 3),
         ),
@@ -81,7 +90,10 @@ fn a_text_above_a_limit_is_refused_before_it_is_parsed() {
 /// shipped limits 262,144 nodes below the root and a file above 16 MiB are refused.
 #[test]
 fn the_importer_applies_the_element_preset() {
-    let flood = format!("<definition type=\"element\">{}</definition>", "<x/>".repeat(262_144));
+    let flood = format!(
+        "<definition type=\"element\">{}</definition>",
+        "<x/>".repeat(262_144)
+    );
     let oversized = vec![b' '; 16 * 1024 * 1024 + 1];
     for (bytes, what, limit) in [
         (flood.into_bytes(), LimitWhat::XmlNodeCount, 262_144),

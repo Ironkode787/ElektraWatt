@@ -157,7 +157,12 @@ fn a_defect_refuses_the_whole_import_with_its_pointer() {
         (
             "key,part_number\nA,A1\n",
             None,
-            ("parts.csv", None, 1, "tables-columns-missing: columns=manufacturer"),
+            (
+                "parts.csv",
+                None,
+                1,
+                "tables-columns-missing: columns=manufacturer",
+            ),
         ),
         (
             "key,manufacturer,part_number,colour\nA,Acme,A1,red\n",
@@ -193,7 +198,12 @@ fn a_defect_refuses_the_whole_import_with_its_pointer() {
         (
             PARTS,
             Some("key,part,idx,designation\nX:0,X,0,1\n"),
-            ("part_cps.csv", Some("X:0"), 2, "tables-unknown: what=part, value=X"),
+            (
+                "part_cps.csv",
+                Some("X:0"),
+                2,
+                "tables-unknown: what=part, value=X",
+            ),
         ),
     ];
     for (parts, cps, (file, row, line, said)) in cases {
