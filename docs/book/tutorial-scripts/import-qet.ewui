@@ -22,14 +22,19 @@
 {"action":"part.pick","params":{"part":"EW-GEN-SW-1"}}
 {"action":"canvas.press","params":{"x_mm":27.104,"y_mm":72.752}}
 {"action":"canvas.release","params":{"x_mm":27.104,"y_mm":72.752}}
+{"action":"symbol.set_function","params":{"function":"ew.fn.psu-ac-dc"}}
 {"action":"part.choose"}
 {"action":"part.search","params":{"text":"power supply"}}
 {"action":"part.pick","params":{"part":"EW-GEN-PSU-1"}}
 {"action":"canvas.press","params":{"x_mm":38.516,"y_mm":81.311}}
 {"action":"canvas.release","params":{"x_mm":38.516,"y_mm":81.311}}
+{"action":"symbol.set_function","params":{"function":"ew.fn.pe"}}
 {"action":"part.choose"}
 {"action":"part.search","params":{"text":"earth"}}
-{"action":"part.pick","params":{"part":"EW-GEN-TRM-2"}}
+{"action":"part.pick","params":{"part":"EW-GEN-EST-6"}}
+{"action":"canvas.press","params":{"x_mm":36.3,"y_mm":72.752}}
+{"action":"canvas.release","params":{"x_mm":36.3,"y_mm":72.752}}
+{"action":"props.set","params":{"row":"connection/derived.csa","value":"1.5"}}
 {"action":"workshop.add_generic"}
 {"action":"messages.check"}
 {"action":"file.save"}

@@ -234,7 +234,7 @@ form-element-pin = Pin
 form-element-no-pin = no pin of it
 form-element-point-unnamed = point { $p0 }
 form-element-all = { $p0 ->
-        [one] the 1 element drawn with this symbol
+        [one] the one element drawn with this symbol
        *[other] all { $p0 } elements drawn with this symbol
     }
 form-template-folder = Folder

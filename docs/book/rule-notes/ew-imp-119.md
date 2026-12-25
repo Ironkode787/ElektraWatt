@@ -1,6 +1,6 @@
 ## What it checks
 
-An element without function semantics, imported as a generic black box.
+An element QElectroTech says too little of to know what it is, imported as a box with its pins.
 
 It is an import finding: the importer recorded it in the project's import run, and it appears in that import's
 migration report, which the `migration` and `full` schemes show; `pre-delivery` leaves it out. Where a live rule
@@ -21,7 +21,9 @@ Import a QElectroTech project with an element of the "simple" type.
 
 ## How to fix
 
-Exchange the symbol for one with a function definition. There is no quick fix.
+Click the element on its page and choose **What it is…** in its Properties: say which function it is and which pin each
+of its points is. Every element drawn with the same symbol follows, and parts of that kind can then be chosen for it.
+There is no quick fix; the finding stays as the import's record.
 
 ## Waiving
 

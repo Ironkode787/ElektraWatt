@@ -1647,8 +1647,8 @@ rule-ew-imp-118 =
     .hint = Zet de bedrading van de aftakking op Keten waar de bron het zo bedraadde.
 
 rule-ew-imp-119 =
-    .title = Element zonder functiebetekenis
-    .hint = Koppel het symbool aan een functiedefinitie, of behoud de algemene black box.
+    .title = Element dat als apparaatkast is binnengekomen
+    .hint = Klik er een aan op de pagina en kies Wat het is… bij de eigenschappen, of houd de apparaatkast.
 
 rule-ew-imp-120 =
     .title = Gedeelde element-UUID onderscheiden

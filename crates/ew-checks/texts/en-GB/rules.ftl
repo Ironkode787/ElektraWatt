@@ -1675,8 +1675,8 @@ rule-ew-imp-118 =
     .hint = Set the junction's wiring to Chain where the source wired it so.
 
 rule-ew-imp-119 =
-    .title = Element without function semantics
-    .hint = Map the symbol to a function definition, or keep the generic black box.
+    .title = Element that came in as a box
+    .hint = Click one on the page and choose What it is… in its Properties, or keep the box.
 
 rule-ew-imp-120 =
     .title = Shared element UUID disambiguated

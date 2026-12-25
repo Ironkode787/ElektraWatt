@@ -454,7 +454,7 @@ no live counterpart until the assembly exists; EW-CORE-046 (FR-CHK-022) takes ov
 | EW-IMP-116 | Slave without master; master above `max_slaves` | warning | — | link |
 | EW-IMP-117 | Project uses QET's default `%f` folio-index formula | info | — | switch to folio label |
 | EW-IMP-118 | Junction wiring assumed (Star) at a QET junction element | info | D-20 | set Chain |
-| EW-IMP-119 | Element without function semantics; generic black box | warning | — | map symbol |
+| EW-IMP-119 | Element that came in as a box: its file does not say what it is | warning | — | What it is… |
 | EW-IMP-120 | Shared element UUID disambiguated | info | — | — |
 | EW-IMP-121 | Several interruption-point names on one potential | info | D-24 | — |
 | EW-IMP-122 | Unlabelled element, tag synthesised: the device keeps its `prefix` letter (else "A") without counter and prints "?" | info | — | label (hiding the synthesised tag) |

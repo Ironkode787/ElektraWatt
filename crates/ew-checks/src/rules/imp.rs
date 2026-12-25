@@ -17,8 +17,8 @@ use ew_l10n::Text;
 use ew_schema::{ImportLineage, ImportRun, Kind, RunSeverity};
 
 use crate::finding::{Finding, QuickFix, Severity, Target};
-use crate::rules::term::full_tag;
 use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
+use crate::rules::term::full_tag;
 
 /// The metadata of `EW-IMP-<n>` with its code `160<n>`.
 const fn imp(
@@ -120,6 +120,11 @@ fn place(q: &Q, location: Option<&ew_schema::RunLocation>, targets: &[Target]) -
         Some(item) if is_id(item) => (targets.iter())
             .find(|t| t.kind == Kind::Device)
             .map(|t| full_tag(q, t.id.cast(), ew_derive::text::record_name(Kind::Device)).into()),
+        // An element's definition by its file, as its program shows it.
+        Some(item) if item == "definition" => (l.member.as_deref())
+            .and_then(|m| m.rsplit('/').next())
+            .or(Some(item))
+            .map(|m| m.to_owned().into()),
         item => item.clone().map(Into::into),
     };
     let parts: Vec<ew_l10n::TextArg> = [
@@ -360,12 +365,7 @@ impl Rule for ImportEntries {
                     RunSeverity::Warning => Severity::Warning,
                     _ => Severity::Info,
                 };
-                let f = Finding::new(
-                    self.0,
-                    targets,
-                    format!("{}#{i}", run.id),
-                    place,
-                );
+                let f = Finding::new(self.0, targets, format!("{}#{i}", run.id), place);
                 // A re-import's entry is worded by its rule's pattern from the record and the file it names; every
                 // other entry by the message kind it stores, an older run's by the sentence it stored.
                 let reimport = matches!(e.code.as_str(), "EW-IMP-010" | "EW-IMP-011");
