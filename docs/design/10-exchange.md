@@ -128,8 +128,8 @@ module's `PositionNumber` is its slot), the tag table (`TagTable`, under the pro
 the subnets, then the `InternalLink`s. Roles are `SupportedRoleClass` paths, attributes carry `AttributeDataType`,
 children come in the order of the CAEX 2.15 content model (attributes, interfaces, elements, the role, links), and the
 class libraries are referenced by path. A station's `TypeIdentifier` is `OrderNumber:` and the order number (else the
-part number) of its first part with a station PLC section; a module's order number is its part's, else its
-`type_ident`'s. A tag is written for every channel with a determined symbol and an address, and for every connected
+part number) of its first part with a station PLC section, as the variant it names is listed (`printed_part`); a
+module's order number is its part's, else its `type_ident`'s. A tag is written for every channel with a determined symbol and an address, and for every connected
 (used) channel without a symbol, named by its address in the TIA notation as an identifier (`I0_1`, decided
 2026-12-04: the export holds every connected channel); its comment is the channel's, else the function text. Bus: one `CommunicationInterface` per interface name of the station's bus ports,
 with a `Node` (`Type` `Profibus` or `Ethernet`, `NetworkAddress`, `SubnetMask`, `RouterAddress`, `PnDeviceName`) for
