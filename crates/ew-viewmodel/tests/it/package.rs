@@ -108,7 +108,7 @@ fn the_dialog_says_what_check_project_does_not_show() {
     );
     let (alone, marked) = line(&mut s);
     let not_there = ("EW-CORE-065", "not in Check project".to_owned());
-    assert_eq!(marked, [not_there.clone()]);
+    assert_eq!(marked, std::slice::from_ref(&not_there));
     assert!(
         alone.ends_with(". Check project does not show 1 of them."),
         "{alone}"
@@ -122,7 +122,10 @@ fn the_dialog_says_what_check_project_does_not_show() {
     );
     let (both, mut marked) = line(&mut s);
     marked.retain(|m| *m != not_there);
-    assert_eq!(marked, [("EW-CORE-028", "less serious in Check project".to_owned())]);
+    assert_eq!(
+        marked,
+        [("EW-CORE-028", "less serious in Check project".to_owned())]
+    );
     assert!(
         both.ends_with(
             " Check project does not show 1 of them. Check project shows 1 of them as less serious."
