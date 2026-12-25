@@ -329,6 +329,8 @@ mod tests {
             &with(&|a| a.frame = Some("t0001".to_owned())),
             "no frames",
         );
+        let log = t.run.path("friction.jsonl");
+        assert!(!log.exists(), "a refused first entry starts no log");
         t.run_do(&[s("help.about", json!({}))]);
         friction(&t.run, &whole).unwrap();
         assert_eq!(entries(&t.run).unwrap()[0].frame, None);
