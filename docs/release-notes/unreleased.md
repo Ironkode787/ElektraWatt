@@ -112,3 +112,6 @@ change here.
 - The holes of a part say where X and Y are measured from.
 - behaviour-change: Every search of parts (Parts, Choose part, Insert device, a station's parts) finds a part by one rule: each word typed at the start of a word, then inside one ("button" finds Pushbutton), a number also in the part's data ("motor 400").
 - behaviour-change: Open in Parts on a part in Insert device opens the part's sheet; it opened the drawing of its symbol. A starter symbol that is only viewed lists nothing to do and is not "Not saved yet".
+behaviour-change: Another cable in the part dialog says under Wires which cores take another size ("2.5 mm² becomes 6 mm² on cores BN and BU of -101W1"); it said "No wire changes".
+behaviour-change: Save and use for stands on a part's sheet only where the devices can take the part: an end plate made for a terminal, or a rail, offers Save alone.
+The drawing of a part on its sheet keeps room at its sides, so that the last of five or six pieces does not look cut off.
