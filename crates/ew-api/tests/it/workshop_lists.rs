@@ -231,6 +231,30 @@ fn the_cut_list_says_at_its_head_what_a_tubes_piece_holds() {
     );
 }
 
+/// A tube cut to the project's estimate prints after "≈", and both cut lists say once at their head what that means; with
+/// every length typed they do not.
+#[test]
+fn the_cut_list_says_at_its_head_that_a_tubes_length_is_an_estimate() {
+    const WORDS: &str = "is the project's estimate for its two locations: measure the tube before it is cut";
+    let mut s = common::sample();
+    let lines_typed: Vec<String> = {
+        let q = s.query();
+        let rows = q.get::<ew_derive::TubeRows>(());
+        let typed = rows.iter().filter(|t| matches!(t.length, ew_derive::TubeLength::Typed(_)));
+        let lines = typed.flat_map(|t| &t.constituents);
+        lines.map(|l| l.as_uuid().to_string()).collect()
+    };
+    let emptied = json!({"kind": "connection", "targets": lines_typed, "path": "tube_length", "value": null});
+    run(&mut s, "fields.set", emptied);
+    for (s, times) in [(&s, 1), (&common::sample(), 0)] {
+        for kind in ["cut_list", "tube_cut_list"] {
+            let cut = lines(s, kind);
+            assert_eq!(cut.iter().any(|l| l.contains(",≈ ")), times > 0, "{kind}: {cut:#?}");
+            assert_eq!(cut.iter().filter(|l| l.contains(WORDS)).count(), times, "{kind}: {cut:#?}");
+        }
+    }
+}
+
 /// A list that holds the cabinet's share alone says so at its head: the sample has tubes to the field, and here single
 /// wires, which are cut and laid on site.
 #[test]

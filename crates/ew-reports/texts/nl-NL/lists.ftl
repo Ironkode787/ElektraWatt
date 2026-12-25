@@ -296,6 +296,7 @@ list-ends-left-out = { $count ->
     }
 list-tube-allowance = Slang is geteld zoals zij wordt geknipt: de lengte van elke slang en { $p0 } mm extra aan elk eind.
 list-cut-allowance = Een stuk slang is haar lengte met een kniptoeslag van { $p0 } mm aan elk eind.
+list-cut-estimate = Een slanglengte na ≈ is de schatting van het project voor haar twee locaties: meet de slang voordat zij wordt geknipt.
 read-order = Werk in deze volgorde: boren (boortekeningen, gatentabel), monteren (montagelijsten), knippen (afkortlijst), bedraden (draadlijst), merken (labelbestanden).
 cell-structure = Structuur
 cell-device = Apparaat

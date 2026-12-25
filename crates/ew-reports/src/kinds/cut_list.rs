@@ -65,6 +65,7 @@ impl ReportKindDef for CutList {
         }
         head.extend(ends_on_site(&ew_derive::consumable_rows(q)));
         head.extend(allowance_note(q, &groups));
+        head.extend(estimate_note(&groups));
         let wires = groups.iter().filter(|(g, _)| *g == CutGroup::Wires);
         head.extend(stale_note(wires.flat_map(|(_, rows)| rows).any(|r| r.stale)));
         set.rows.extend(head_rows(set.columns.len(), &head));
@@ -129,6 +130,7 @@ impl ReportKindDef for TubeCutList {
             head.push(selecting(key!("list-cut-left-out")).with("what", "tubes"));
         }
         head.extend(allowance_note(q, &groups));
+        head.extend(estimate_note(&groups));
         set.rows.extend(head_rows(set.columns.len(), &head));
         for (group, rows) in groups {
             if group == CutGroup::Tubes {
@@ -174,6 +176,13 @@ fn allowance_note(q: &Q, groups: &[(CutGroup, Vec<CutRow>)]) -> Option<Text> {
         .any(|(g, rows)| *g == CutGroup::Tubes && rows.iter().any(|r| r.length.is_some()));
     (cut && allowance.0 > 0)
         .then(|| text!("list-cut-allowance", ew_derive::mm_exact(i128::from(allowance.0))))
+}
+
+/// What "≈" before a tube's length means, where the list has a tube whose length is the project's estimate.
+fn estimate_note(groups: &[(CutGroup, Vec<CutRow>)]) -> Option<Text> {
+    (groups.iter())
+        .any(|(g, rows)| *g == CutGroup::Tubes && rows.iter().any(|r| r.stale))
+        .then(|| text!("list-cut-estimate"))
 }
 
 /// A group's heading word.

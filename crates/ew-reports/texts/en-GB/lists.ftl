@@ -297,6 +297,7 @@ list-ends-left-out = { $count ->
     }
 list-tube-allowance = Tube is counted by what is cut: each tube's length and { $p0 } mm more at each end.
 list-cut-allowance = A tube's piece is its length and a cut allowance of { $p0 } mm at each end.
+list-cut-estimate = A tube's length after ≈ is the project's estimate for its two locations: measure the tube before it is cut.
 read-order = Work in this order: drill (drawings for drilling, hole table), mount (assembly lists), cut (cut list), wire (wire list), mark (label files).
 cell-structure = Structure
 cell-device = Device
