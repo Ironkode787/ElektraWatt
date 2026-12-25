@@ -849,6 +849,9 @@ pub(crate) fn end_holder(
     Some((holder, at_a, if at_a { o.end_a.clone() } else { o.end_b.clone() }))
 }
 
+/// The project's row of the rating of the protection before its supply.
+const SUPPLY_RATING_ROW: &str = "project/supply.origin.upstream_rating";
+
 /// The row that holds the source of the wire property `name` (`csa`, `colour`, `shielded`): the same
 /// property of the connection that holds the override, of the cable's core or of the potential definition; else the
 /// project's profile or wire default, where a profile is chosen when the value is the built-in default.
@@ -885,13 +888,19 @@ fn source_link(q: &Q, source: &PropSource, name: &str) -> SourceLink {
             },
         },
         PropSource::ColourRow { .. } => project("colour_profile"),
-        // A size from the rating of the protecting device: that device's Parts row, whose part gives the rating.
+        // A size from the rating of what protects the wire: the device's Parts row, whose part gives the rating, or
+        // the project's supply, which states its own.
         PropSource::SizeRow {
-            rule: ew_derive::SizeRule::Rating { device, .. },
+            rule: ew_derive::SizeRule::Rating(rating),
             ..
-        } => SourceLink::Record {
-            id: device.as_uuid(),
-            row: CABLE_SOURCE_ROW.to_owned(),
+        } => match rating.by {
+            ew_derive::Protector::Device(device) => SourceLink::Record {
+                id: device.as_uuid(),
+                row: CABLE_SOURCE_ROW.to_owned(),
+            },
+            ew_derive::Protector::Supply => SourceLink::Project {
+                row: SUPPLY_RATING_ROW.to_owned(),
+            },
         },
         PropSource::SizeRow { .. } => project("size_profile"),
         PropSource::BuiltIn { .. } => project(profile),
@@ -1018,20 +1027,17 @@ pub(super) fn prop_via(
             profile_name(q, "colour_profile", profile, src.as_deref())
         ),
         PropSource::SizeRow {
-            rule:
-                ew_derive::SizeRule::Rating {
-                    device,
-                    current,
-                    returns,
-                },
+            rule: ew_derive::SizeRule::Rating(rating),
             ..
         } => {
-            let (tag, amps) = (device_tag_text(q, *device), current.to_string());
+            use ew_derive::Reach;
+            let (by, amps) = (rating.by.words(q), rating.current.to_string());
             let basis = ew_derive::current_table_basis();
-            match returns {
-                Some(true) => ew_derive::text!("prop-via-rating-returns", potential, tag, amps, basis),
-                Some(false) => ew_derive::text!("prop-via-rating-return", potential, tag, amps, basis),
-                None => ew_derive::text!("prop-via-rating", potential, tag, amps, basis),
+            match rating.reach {
+                Reach::Behind => ew_derive::text!("prop-via-rating", potential, by, amps, basis),
+                Reach::Through => ew_derive::text!("prop-via-rating-through", potential, by, amps, basis),
+                Reach::Return => ew_derive::text!("prop-via-rating-return", potential, by, amps, basis),
+                Reach::Returns => ew_derive::text!("prop-via-rating-returns", potential, by, amps, basis),
             }
         }
         PropSource::SizeRow {

@@ -1112,8 +1112,8 @@ impl Command for CreateExternalRef {
 ///
 /// The location node is the first location node of that code, else a new top-level one; the reference is the first of
 /// that location and device (each given or not) without a connection or another project, else a new one. The
-/// project's supply takes it as its origin (`supply.origin.source`) when the project has a supply without one. With
-/// `remove`, the points lose their external reference instead (the node and the reference stay). Nothing is stored
+/// project's supply takes it as its origin (`supply.origin.source`) when the project has a supply without one, or the
+/// place of the infeed that stood first before it ([`ew_derive::ProjectSupply`]). With `remove`, the points lose their external reference instead (the node and the reference stay). Nothing is stored
 /// that the format did not hold: an external point is `ip.external` naming an `ExternalRef` (doc 03 §6, FR-XRF-012).
 /// Rejected: a target that is no interruption point; a starred point (an external point takes no star). Outcome: the
 /// reference (none with `remove`).
@@ -1285,6 +1285,14 @@ impl Command for MarkSupplyIn {
         if let Some((points, g)) = group {
             set_group(tx, &points, Some(g))?;
         }
+        // A supply that came in before this one stays the project's.
+        let first = (ew_derive::Q::new(tx.base_model()).get::<ew_derive::ProjectSupply>(())).home;
+        let now = ew_derive::Q::new(tx.planning_model()?);
+        let stands = |x: &Id<ExternalRef>| {
+            let of = |f: &Function| matches!(&f.kind, FunctionKind::Ip(ip) if ip.external == Some(*x));
+            now.functions().iter().any(|(_, f)| of(f))
+        };
+        let home = first.filter(stands).unwrap_or(external);
         let mut project = (*tx.project()).clone();
         if let Some(supply) = project.supply.as_mut()
             && supply.origin.as_ref().and_then(|o| o.source).is_none()
@@ -1297,7 +1305,7 @@ impl Command for MarkSupplyIn {
                     source: None,
                     extra: Extra::new(),
                 })
-                .source = Some(external);
+                .source = Some(home);
             tx.set_project(project)?;
         }
         Ok(Outcome::primary((Kind::ExternalRef, external.cast())))

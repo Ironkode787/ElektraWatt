@@ -26,7 +26,9 @@ fn run(s: &mut Session, cmd: &AnyCommand) -> Result<(), CmdError> {
 /// terminals L1 and L2, both designated 12; with `frozen`, the strip's tag frozen as X5. Returns the session, the page,
 /// the strip and the location node.
 fn small(frozen: bool) -> (Session, Uuid, Uuid, Uuid) {
-    let (project, records, lib) = common::sample_records();
+    let (mut project, records, lib) = common::sample_records();
+    // Its origin is an external reference, which is not kept.
+    project.supply = None;
     let page = records
         .iter()
         .find_map(|r| match r {

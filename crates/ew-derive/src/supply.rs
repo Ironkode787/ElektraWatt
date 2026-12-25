@@ -27,7 +27,7 @@ use crate::query::{Policy, Query};
 use crate::{DeviceTag, DrawnPageOrder, FunctionCps, PageRef, Q, RepAnchorCell};
 
 /// Whether `t` is an earth (PE, PEN, FE).
-fn is_earth(t: &PotentialType) -> bool {
+pub(crate) fn is_earth(t: &PotentialType) -> bool {
     matches!(t, PotentialType::Pe | PotentialType::Pen | PotentialType::Fe)
 }
 

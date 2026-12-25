@@ -993,7 +993,7 @@ pub const CORES_BELOW_PROTECTION: RuleMeta = RuleMeta {
 };
 
 /// What a core falls short of: its size, the size needed, the current and the device that protects its wire.
-type Shortfall = (Csa, Csa, Dec3, Id<Device>);
+type Shortfall = (Csa, Csa, Dec3, ew_derive::Protector);
 
 /// EW-POT-024: a cable with a core whose cross-section is below what the rating of the device that protects its wire
 /// needs by the current table, read as EW-POT-022 reads a wire's size set by hand (`required_rating`, `csa_short_of`): a
@@ -1032,13 +1032,13 @@ impl Rule for CoresBelowProtection {
                 let Some(wire) = wires.wires.iter().find(|x| x.id == w) else {
                     continue;
                 };
-                let Some((device, current)) = required_rating(q, p, wire) else {
+                let Some(ew_derive::Protection { current, by, .. }) = required_rating(q, p, wire) else {
                     continue;
                 };
                 let Some(needed) = csa_short_of(area, current) else {
                     continue;
                 };
-                short.push((name.clone(), (csa.clone(), needed, current, device)));
+                short.push((name.clone(), (csa.clone(), needed, current, by)));
             }
         }
         let mut worst: Option<&Shortfall> = None;
@@ -1054,7 +1054,7 @@ impl Rule for CoresBelowProtection {
             .map(|(name, _)| name.clone())
             .collect();
         cores.dedup();
-        let (size, needed, current, device) = worst;
+        let (size, needed, current, by) = worst;
         let tag = device_tag(q, cable);
         let finding = Finding::new(
             &CORES_BELOW_PROTECTION,
@@ -1068,7 +1068,7 @@ impl Rule for CoresBelowProtection {
         .arg("size", csa_with_unit(size).unwrap_or_default())
         .arg("needed", csa_with_unit(needed).unwrap_or_default())
         .arg("current", current.to_string())
-        .arg("device", device_tag(q, *device))
+        .arg("device", by.words(q))
         .with_fix(QuickFix {
             label: text!("fix-choose-part"),
             command: "part.choose".to_owned(),

@@ -34,6 +34,7 @@ use ew_schema::{
 
 use crate::potentials::{PotentialId, potential_id_at, potential_part};
 use crate::profile;
+use crate::protection::{Protection, Reach, protection, supply_protection};
 use crate::query::{Policy, Query};
 use crate::settings;
 use crate::supply::{current_of, currents_differ};
@@ -56,15 +57,7 @@ pub enum SizeRule {
     /// The rating of the device that protects the wire: the class's cross-section carries less than its
     /// rated current, so the current table's least cross-section that carries it; the size row's `profile` is the
     /// table's key.
-    Rating {
-        /// The protecting device.
-        device: Id<Device>,
-        /// Its rated current in A.
-        current: ew_units::Dec3,
-        /// Of a return, whose largest feeder the device protects ([`ReturnRating`]): whether it carries other circuits
-        /// too ([`Returned::several`]). `None` of a wire behind the device.
-        returns: Option<bool>,
-    },
+    Rating(Protection),
 }
 
 /// Where an effective value comes from (D-08).
@@ -343,25 +336,17 @@ pub struct EndRating;
 
 impl Query for EndRating {
     type Key = EndScope;
-    type Value = Option<(ew_units::Dec3, Id<Device>)>;
+    type Value = Option<Protection>;
     const FAMILY: &'static str = "end_rating";
     const POLICY: Policy = Policy::Memo;
 
-    fn run(q: &Q, scope: &EndScope) -> Arc<Option<(ew_units::Dec3, Id<Device>)>> {
+    fn run(q: &Q, scope: &EndScope) -> Arc<Self::Value> {
         let rated = potentials_of_functions(q, scope_functions(q, scope))
             .into_iter()
-            .filter_map(|p| protection(q, p).map(|(device, current)| (current, device)))
+            .filter_map(|p| protection(q, p))
             .max();
         Arc::new(rated)
     }
-}
-
-/// The device that protects the potential `id` (the flow's nearest upstream protective device, doc 08 §3.6) and its
-/// rated current in A, where it has one with a rating.
-fn protection(q: &Q, id: PotentialId) -> Option<(Id<Device>, ew_units::Dec3)> {
-    let function = (*q.get::<crate::PotentialFlow>(id)).as_ref()?.protected_by?;
-    let device = q.functions().get(function)?.device?;
-    Some((device, crate::part_text::rated_current(q, device)?))
 }
 
 /// Whether the potential `id` is the return of circuits (N, M, L−), with the current of its type: an earth carries none
@@ -376,7 +361,7 @@ fn return_current(q: &Q, id: PotentialId) -> Option<AcDc> {
 /// The device that protects what feeds the load `load`, whose current the return `back` carries away, with its rated
 /// current: the highest of the load's other potentials. One of the other current than the return's is of another circuit
 /// (the 24 V DC control pins of a 400 V drive).
-fn feeder_rating(q: &Q, load: Id<Function>, back: PotentialId) -> Option<(ew_units::Dec3, Id<Device>)> {
+fn feeder_rating(q: &Q, load: Id<Function>, back: PotentialId) -> Option<Protection> {
     let current = return_current(q, back)?;
     potentials_of_functions(q, [load])
         .into_iter()
@@ -386,20 +371,8 @@ fn feeder_rating(q: &Q, load: Id<Function>, back: PotentialId) -> Option<(ew_uni
             let own = fed.ac_dc.or_else(|| current_of(fed.ptype.as_ref()?));
             !currents_differ(own.as_ref(), Some(&current))
         })
-        .filter_map(|p| protection(q, p).map(|(device, rated)| (rated, device)))
+        .filter_map(|p| protection(q, p))
         .max()
-}
-
-/// The largest feeder whose circuit a return carries back ([`ReturnRating`]).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Returned {
-    /// The device that protects it.
-    pub device: Id<Device>,
-    /// Its rated current in A.
-    pub current: ew_units::Dec3,
-    /// Whether the return carries other circuits too: of other devices, or of a load whose feeder has no device that is
-    /// known (a lamp on a PLC output). Their sum is not known here.
-    pub several: bool,
 }
 
 /// `return_rating(potential)`: the largest feeder among the circuits that the return `potential` (N, M, L−) carries back
@@ -410,7 +383,7 @@ pub struct ReturnRating;
 
 impl Query for ReturnRating {
     type Key = PotentialId;
-    type Value = Option<Returned>;
+    type Value = Option<Protection>;
     const FAMILY: &'static str = "return_rating";
     const POLICY: Policy = Policy::Memo;
 
@@ -421,16 +394,24 @@ impl Query for ReturnRating {
             .map(|l| feeder_rating(q, l.function, *key))
             .collect();
         let largest = rated.iter().flatten().max().copied();
-        Arc::new(largest.map(|(current, device)| Returned {
-            device,
-            current,
-            several: (rated.iter()).any(|r| r.is_none_or(|(_, other)| other != device)),
+        // Other circuits too: of other devices, or of a load whose feeder has no device that is known.
+        let several = |by| (rated.iter()).any(|r: &Option<Protection>| r.is_none_or(|other| other.by != by));
+        Arc::new(largest.map(|l| Protection {
+            reach: if several(l.by) {
+                Reach::Returns
+            } else {
+                Reach::Return
+            },
+            ..l
         }))
     }
 }
 
 /// The potentials holding a CP of `functions`, sorted and without duplicates.
-fn potentials_of_functions(q: &Q, functions: impl IntoIterator<Item = Id<Function>>) -> Vec<PotentialId> {
+pub(crate) fn potentials_of_functions(
+    q: &Q,
+    functions: impl IntoIterator<Item = Id<Function>>,
+) -> Vec<PotentialId> {
     let mut potentials: Vec<PotentialId> = Vec::new();
     for f in functions {
         for cp in q.get::<FunctionCps>(f).iter() {
@@ -444,21 +425,15 @@ fn potentials_of_functions(q: &Q, functions: impl IntoIterator<Item = Id<Functio
     potentials
 }
 
-/// The rating a wire's size must carry: for a wire of its class, its potential's protecting device and
-/// rated current, else those of the largest feeder it returns ([`ReturnRating`]); for a PE wire, the highest rating at its
-/// two ends (the potentials of each end's function and [`EndRating`] of its device or strip), as the PE rule reads the
-/// class there. `None` without a rated device.
-fn rating(
-    q: &Q,
-    wire: &PhysicalWire,
-    key: PotentialId,
-    rule: SizeRule,
-) -> Option<(Id<Device>, ew_units::Dec3)> {
+/// The rating a wire's size must carry: for a wire of its class, its potential's ([`protection`]), else that of the
+/// largest feeder it returns ([`ReturnRating`]), else, for a return before the first protective device, the supply's; for a
+/// PE wire, the highest rating at its two ends (the potentials of each end's function and [`EndRating`] of its device or
+/// strip), as the PE rule reads the class there. `None` where nothing that is known protects it.
+fn rating(q: &Q, wire: &PhysicalWire, key: PotentialId, rule: SizeRule) -> Option<Protection> {
     match rule {
-        SizeRule::Class => protection(q, key).or_else(|| {
-            let returned = (*q.get_value_part::<ReturnRating>(key))?;
-            Some((returned.device, returned.current))
-        }),
+        SizeRule::Class => protection(q, key)
+            .or_else(|| *q.get_value_part::<ReturnRating>(key))
+            .or_else(|| supply_protection(q, key)),
         SizeRule::PeHighestAtEnds => wire
             .ends
             .iter()
@@ -466,7 +441,7 @@ fn rating(
             .flat_map(|e| {
                 let own = potentials_of_functions(q, [e.cp.function])
                     .into_iter()
-                    .filter_map(|p| protection(q, p).map(|(d, c)| (c, d)));
+                    .filter_map(|p| protection(q, p));
                 let scope = q
                     .functions()
                     .get(e.cp.function)
@@ -480,16 +455,14 @@ fn rating(
                 own.chain(scope.and_then(|s| *q.get_value_part::<EndRating>(s)))
                     .collect::<Vec<_>>()
             })
-            .max()
-            .map(|(c, d)| (d, c)),
-        SizeRule::Bond | SizeRule::Rating { .. } => None,
+            .max(),
+        SizeRule::Bond | SizeRule::Rating(_) => None,
     }
 }
 
-/// The protecting device of `wire` (a physical wire of the potential `key`) and its rated current, as the wire's size
-/// reads them ([`rating`]: the potential's for a wire of its class, the highest at its ends for a PE wire); `None` for
-/// a bond wire and without a rated device.
-pub fn wire_rating(q: &Q, key: PotentialId, wire: &PhysicalWire) -> Option<(Id<Device>, ew_units::Dec3)> {
+/// The rating that `wire` (a physical wire of the potential `key`) stands under, as its size reads it ([`rating`]);
+/// `None` for a bond wire and where nothing that is known protects it.
+pub fn wire_rating(q: &Q, key: PotentialId, wire: &PhysicalWire) -> Option<Protection> {
     if wire.bond.is_some() {
         return None;
     }
@@ -504,9 +477,8 @@ pub fn wire_rating(q: &Q, key: PotentialId, wire: &PhysicalWire) -> Option<(Id<D
 
 /// The rating a size that a person chose is held against, set by hand (EW-POT-022) or by a cable's core (EW-POT-024):
 /// [`wire_rating`], but none for a return of several circuits, of which nothing says whose current this wire carries.
-pub fn required_rating(q: &Q, key: PotentialId, wire: &PhysicalWire) -> Option<(Id<Device>, ew_units::Dec3)> {
-    let shared = || q.get_value_part::<ReturnRating>(key).is_some_and(|r| r.several);
-    wire_rating(q, key, wire).filter(|_| protection(q, key).is_some() || !shared())
+pub fn required_rating(q: &Q, key: PotentialId, wire: &PhysicalWire) -> Option<Protection> {
+    wire_rating(q, key, wire).filter(|r| r.reach != Reach::Returns)
 }
 
 /// The protective device at an end of the connection `conn` whose rating no size takes because no supply feeds its
@@ -810,20 +782,14 @@ impl Ctx<'_> {
         // A size row in AWG or kcmil by its area, as one in mm² (FT-2549).
         let size = below.as_ref().and_then(|p| p.value.area_mm2());
         let raised = size.and_then(|size| {
-            let (device, current) = rating(q, wire, key, rule)?;
-            let (table, csa) = csa_raised(size, current)?;
+            let by = rating(q, wire, key, rule)?;
+            let (table, csa) = csa_raised(size, by.current)?;
             Some(Prov::new(
                 csa,
                 PropSource::SizeRow {
                     profile: table.to_owned(),
                     class: class.clone(),
-                    rule: SizeRule::Rating {
-                        device,
-                        current,
-                        returns: (rule == SizeRule::Class && protection(q, key).is_none())
-                            .then(|| (*q.get_value_part::<ReturnRating>(key)).map(|r| r.several))
-                            .flatten(),
-                    },
+                    rule: SizeRule::Rating(by),
                 },
             ))
         });

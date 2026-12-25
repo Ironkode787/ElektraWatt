@@ -38,8 +38,10 @@ use crate::rules::{Named, listed, sentences, wire_ends};
 use ew_l10n::{Text, TextArg};
 
 mod earth;
+mod unprotected;
 
 pub use earth::*;
+pub use unprotected::*;
 
 /// A CP as a finding's sentence names it: a designation the function shares between pins carries
 /// its position in words, "-1A4 pin − (2nd)", never the label's `#2`; any other CP is named by its label. The parts
@@ -2304,7 +2306,7 @@ impl Rule for CsaBelowProtection {
             if w.core.is_some() {
                 continue;
             }
-            let Some((device, current)) = required_rating(q, p, &w) else {
+            let Some(ew_derive::Protection { current, by, .. }) = required_rating(q, p, &w) else {
                 continue;
             };
             let Some(needed) = csa_short_of(size, current) else {
@@ -2320,12 +2322,6 @@ impl Rule for CsaBelowProtection {
             let mm2 = |c: &Csa| csa_with_unit(c).unwrap_or_default();
             let size_text = mm2(&given);
             let needed_text = mm2(&needed);
-            let tag = q
-                .get::<DeviceTag>(device)
-                .as_ref()
-                .as_ref()
-                .map(|t| t.short())
-                .unwrap_or_else(|| "?".to_owned());
             let wire = wire_text(q, &w);
             let value = if carried {
                 serde_json::Value::Null
@@ -2343,7 +2339,7 @@ impl Rule for CsaBelowProtection {
                 .arg("size", size_text)
                 .arg("needed", needed_text)
                 .arg("current", current.to_string())
-                .arg("device", tag)
+                .arg("device", by.words(q))
                 .with_fix(QuickFix {
                     label: text!("fix-take-proposed-size"),
                     command: "fields.set".to_owned(),

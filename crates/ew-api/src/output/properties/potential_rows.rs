@@ -287,9 +287,9 @@ pub(super) fn potential_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<B
     let protected = potentials
         .iter()
         .map(|p| {
-            let by = flow(p).as_ref().as_ref().and_then(|e| e.protected_by);
+            let by = ew_derive::protector(q, *p).map(|by| by.words(q));
             (
-                by.map(|f| Value::String(tag_of(q, f))),
+                by.map(|by| Value::String(by.english())),
                 Provenance::Derived {
                     via: text!("via-connectivity"),
                 },

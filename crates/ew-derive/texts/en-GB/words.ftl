@@ -176,6 +176,7 @@ prop-source-colour-profile = colour profile { $p0 }
 prop-source-rating = protected by { $p0 }, rated { $p1 } A · { $p2 }
 prop-source-rating-return = returns the circuit of { $p0 }, rated { $p1 } A · { $p2 }
 prop-source-rating-returns = size of the largest feeder, behind { $p0 }, rated { $p1 } A; it returns several circuits, their sum is not checked · { $p2 }
+prop-source-rating-through = size of the largest feeder of the device before it, behind { $p0 }, rated { $p1 } A · { $p2 }
 prop-source-size-profile = size profile { $p0 }
 prop-source-built-in = built-in default of derivation profile { $p0 }
 prop-via-core = from cable { $p0 }, core { $p1 }
@@ -184,6 +185,7 @@ prop-via-colour-profile = potential { $p0 } · colour profile “{ $p1 }”
 prop-via-rating = potential { $p0 } · protected by { $p1 }, rated { $p2 } A · { $p3 }
 prop-via-rating-return = potential { $p0 } · returns the circuit of { $p1 }, rated { $p2 } A · { $p3 }
 prop-via-rating-returns = potential { $p0 } · size of the largest feeder, behind { $p1 }, rated { $p2 } A; it returns several circuits, their sum is not checked · { $p3 }
+prop-via-rating-through = potential { $p0 } · size of the largest feeder of the device before it, behind { $p1 }, rated { $p2 } A · { $p3 }
 prop-via-size-profile = potential { $p0 } · size profile “{ $p1 }” · class { $p2 }
 prop-via-built-in = built-in default: the project has no profile that sets it
 prop-via-override = override
@@ -750,3 +752,7 @@ bus-node-tbd = Node TBD
 value-tbd = TBD
 marker-end-ext = ext. { $p0 }
 marker-end-open = open { $p0 }
+
+# What protects a wire, within a sentence: where it is no device but the supply, by where that comes from.
+protector-supply = the supply { $p0 }
+protector-supply-unnamed = the supply

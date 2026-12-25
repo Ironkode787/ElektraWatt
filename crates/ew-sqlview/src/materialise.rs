@@ -443,22 +443,19 @@ fn source_words(q: &Q, s: &PropSource) -> String {
         PropSource::ColourRow { profile, .. } => {
             ew_derive::text!("prop-source-colour-profile", profile.as_str())
         }
-        // A size from the rating of the protecting device: the device and its rating, and the table (as Properties).
+        // A size from the rating of what protects the wire: that and its rating, and the table (as Properties).
         PropSource::SizeRow {
-            rule:
-                SizeRule::Rating {
-                    device,
-                    current,
-                    returns,
-                },
+            rule: SizeRule::Rating(rating),
             ..
         } => {
-            let (tag, amps) = (tag(*device), current.to_string());
+            use ew_derive::Reach;
+            let (by, amps) = (rating.by.words(q), rating.current.to_string());
             let basis = ew_derive::current_table_basis();
-            match returns {
-                Some(true) => ew_derive::text!("prop-source-rating-returns", tag, amps, basis),
-                Some(false) => ew_derive::text!("prop-source-rating-return", tag, amps, basis),
-                None => ew_derive::text!("prop-source-rating", tag, amps, basis),
+            match rating.reach {
+                Reach::Behind => ew_derive::text!("prop-source-rating", by, amps, basis),
+                Reach::Through => ew_derive::text!("prop-source-rating-through", by, amps, basis),
+                Reach::Return => ew_derive::text!("prop-source-rating-return", by, amps, basis),
+                Reach::Returns => ew_derive::text!("prop-source-rating-returns", by, amps, basis),
             }
         }
         PropSource::SizeRow { profile, .. } => ew_derive::text!("prop-source-size-profile", profile.as_str()),
@@ -983,8 +980,10 @@ pub(crate) fn potentials(s: &Source<'_>) -> Vec<Row> {
             for page in ew_derive::bus_line_pages(q, &wires.partition, p.id) {
                 pages.insert((order.position(PageRef::Drawn(page)).unwrap_or(usize::MAX), page));
             }
-            let protected = flow.as_ref().as_ref().and_then(|f| f.protected_by);
-            let protected_device = protected.and_then(|f| device_of(q, f));
+            let protected_device = ew_derive::protector(q, p.id).and_then(|by| match by {
+                ew_derive::Protector::Device(d) => Some(d),
+                ew_derive::Protector::Supply => None,
+            });
             let protected_cp = flow.as_ref().as_ref().and_then(|f| {
                 let up = f.upstream.as_ref()?;
                 if Some(up.function) == f.protected_by {

@@ -1415,6 +1415,25 @@ rule-ew-pot-024 = Kabel { $cable } heeft { $count ->
     .title = Kabeladers kleiner dan de beveiliging vraagt
     .hint = Kies een ander artikel voor de kabel, of schrijf een grotere doorsnede in Kabel… als hij er geen heeft; of zet er een apparaat van een lagere nominale stroom voor.
 
+rule-ew-pot-025 = { $count ->
+        [one] Draad { $wires } loopt
+       *[many] De draden { $wires }{ $more ->
+            [none] {""}
+           *[other] {" "}en nog { $more }
+        } lopen
+    } van de voeding{ $supply ->
+        [none] {""}
+       *[named] {" "}{ $origin }
+    } naar het eerste beveiligingsapparaat, en het project kent geen beveiliging { $count ->
+        [one] ervan: de doorsnede
+       *[many] ervan: hun doorsnede
+    } berust op geen nominale stroom. { $form ->
+        [project] Vul de nominale stroom van de beveiliging vóór het voedingspunt in bij Voorbeveiliging in de projecteigenschappen, of teken er een beveiligingsapparaat voor.
+       *[other] Teken het beveiligingsapparaat dat ervoor staat.
+    }
+    .title = Draden vóór de eerste beveiliging
+    .hint = Vul in de projecteigenschappen de nominale stroom in van de beveiliging vóór het voedingspunt (Voeding, Voorbeveiliging), of teken het beveiligingsapparaat dat vóór deze draden staat.
+
 rule-ew-rds-001 = { $device } is geen geldige IEC 81346-aanduiding: { $reason ->
         [empty] lege referentieaanduiding
         [prefix] het voorteken ontbreekt (zoals '-' of '+')
@@ -1704,6 +1723,7 @@ fix-place-gland-bottom = Op de onderkant plaatsen
 fix-choose-gland = Wartel kiezen…
 fix-open-cable = De kabel openen…
 fix-say-supply = Opgeven wat er binnenkomt…
+fix-open-project-supply = Projecteigenschappen openen
 fix-edit-stock = Voorraad bewerken…
 fix-add-generic-stock = Algemene voorraad toevoegen
 fix-make-cable = Maak er een kabel van…

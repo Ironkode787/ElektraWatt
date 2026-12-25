@@ -25,7 +25,7 @@ fn behind_breakers(s: &ew_api::Session) -> Vec<Id<Connection>> {
                         matches!(
                             c.source,
                             PropSource::SizeRow {
-                                rule: SizeRule::Rating { .. },
+                                rule: SizeRule::Rating(_),
                                 ..
                             }
                         )
@@ -148,7 +148,7 @@ fn a_cable_with_cores_below_its_breakers_rating_is_one_finding() {
             let wires = q.get::<ew_derive::PhysicalWiresOf>(p);
             let rated = (wires.wires.iter().find(|w| w.constituents.contains(&id)))
                 .and_then(|w| ew_derive::required_rating(&q, p, w))
-                .is_some_and(|(_, a)| a >= ew_units::Dec3(10_000));
+                .is_some_and(|r| r.current >= ew_units::Dec3(10_000));
             if rated && let Some(k) = q.conductors().get(core).filter(|k| !k.shield) {
                 out.push((k.cable.as_uuid(), core.as_uuid()));
             }

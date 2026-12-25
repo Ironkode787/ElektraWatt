@@ -231,6 +231,7 @@ notice-part-wires = With the new part, { $p1 } becomes { $p2 } on wires { $p0 }:
 notice-part-cores = With the new part, { $p1 } becomes { $p2 } on cores { $p0 } of { $p3 }
 notice-rating-wires = With the new value, { $p1 } becomes { $p2 } on wires { $p0 }: the device's rating decides them
 notice-part-wires-more = { $p0 } more
+notice-wires-before-thin = Too thin for the { $p2 } A of { $p1 }, and not protected by anything the project knows: wires { $p0 } before it
 notice-carriers-part-size = Rails and ducts that took the size of the new part: { $p0 }
 notice-library-update-pins-by-position = { $p0 }: { $p1 } (matched by their place among the pins)
 notice-library-update-pins-kept = What is connected to a renamed pin stays connected.

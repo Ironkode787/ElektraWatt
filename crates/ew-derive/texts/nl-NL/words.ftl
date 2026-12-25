@@ -172,6 +172,7 @@ prop-source-colour-profile = kleurprofiel { $p0 }
 prop-source-rating = beveiligd door { $p0 }, { $p1 } A · { $p2 }
 prop-source-rating-return = retour van de stroomkring van { $p0 }, { $p1 } A · { $p2 }
 prop-source-rating-returns = maat van de grootste voeding, achter { $p0 }, { $p1 } A; retour van meerdere stroomkringen, hun som is niet gecontroleerd · { $p2 }
+prop-source-rating-through = maat van de grootste voeding van het apparaat ervoor, achter { $p0 }, { $p1 } A · { $p2 }
 prop-source-size-profile = maatprofiel { $p0 }
 prop-source-built-in = ingebouwde standaard van afleidingsprofiel { $p0 }
 prop-via-core = van kabel { $p0 }, ader { $p1 }
@@ -180,6 +181,7 @@ prop-via-colour-profile = potentiaal { $p0 } · kleurprofiel “{ $p1 }”
 prop-via-rating = potentiaal { $p0 } · beveiligd door { $p1 }, { $p2 } A · { $p3 }
 prop-via-rating-return = potentiaal { $p0 } · retour van de stroomkring van { $p1 }, { $p2 } A · { $p3 }
 prop-via-rating-returns = potentiaal { $p0 } · maat van de grootste voeding, achter { $p1 }, { $p2 } A; retour van meerdere stroomkringen, hun som is niet gecontroleerd · { $p3 }
+prop-via-rating-through = potentiaal { $p0 } · maat van de grootste voeding van het apparaat ervoor, achter { $p1 }, { $p2 } A · { $p3 }
 prop-via-size-profile = potentiaal { $p0 } · maatprofiel “{ $p1 }” · klasse { $p2 }
 prop-via-built-in = ingebouwde standaard: het project heeft geen profiel dat deze waarde bepaalt
 prop-via-override = overschreven
@@ -745,3 +747,7 @@ bus-node-tbd = Knooppunt TBD
 value-tbd = n.t.b.
 marker-end-ext = ext. { $p0 }
 marker-end-open = open { $p0 }
+
+# Wat een draad beveiligt, in een zin: als het geen apparaat is maar de voeding, met waar ze vandaan komt.
+protector-supply = de voeding { $p0 }
+protector-supply-unnamed = de voeding

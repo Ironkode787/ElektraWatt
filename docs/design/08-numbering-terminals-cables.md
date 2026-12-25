@@ -520,6 +520,7 @@ p = prevent and r = release.
 | EW-POT-022 | Cross-section set by hand below the size the rating of the wire's protecting device needs by the current table (§4.2); fix "Take the proposed size" (0.3.5) | — | o r | warning |
 | EW-POT-023 | A wired protective device or source (power supply, transformer) that no supply reaches ([§14.5](08-supply-potentials.md#145-while-no-supply-reaches-the-wires)); one finding for the project | — | o r | warning |
 | EW-POT-024 | A cable whose cores are below the size the rating of their wires' protecting device needs by the same table (§4.2); one finding per cable; fix "Choose part…" (0.5.0) | — | o r | warning |
+| EW-POT-025 | The wires from a supply to the first protective device that nothing the project knows protects ([§4.2](08-connectivity-wires.md#42-profile-rules)); one finding per supply (0.5.0) | — | o r | warning |
 | EW-TERM-001 | Terminal without designation | FR-TRM-002, FR-CHK-016 | p o r | error |
 | EW-TERM-002 | Duplicate designation within a strip | FR-TRM-002, FR-CHK-016 | p o r | error |
 | EW-TERM-003 | Spare terminal wired on its field side | FR-TRM-009 | o | warning |
@@ -731,7 +732,7 @@ derivation profiles keep wire numbers and properties byte-identical across EW re
    enters a drawing set by interruption points (L1, L2, L3, N, PE from another drawing) is an external reference, no
    flag of its own. One transaction makes the location node where the project lacks one of that code, the reference
    (reused for the same location and device), sets every point's `ip.external`, and the supply's
-   `origin.source` where the project has a supply without one; `remove` clears the points' `ip.external`. The
+   `origin.source` where the project has a supply without one (an infeed that stood before it stays the origin); `remove` clears the points' `ip.external`. The
    points then pair with nothing (no EW-CORE-051); their wires are an external connection, which EW-CORE-034 asks
    to be a cable's cores.
 7. **A core whose wire continues** through an IP as a `Wire` connection on another page is still a core. The `Wire`

@@ -106,6 +106,7 @@ mod plc;
 mod port_ends;
 mod potentials;
 mod profile;
+mod protection;
 mod q;
 mod query;
 mod rep_row;
@@ -214,7 +215,7 @@ pub use bus_symbol::{
     part_bus_symbol, socket_mismatch, texts_clear,
 };
 pub use drive_column::{FieldFit, Growth, field_fit};
-pub use flow::{Flow, FlowBfs, Load, PotentialFlow, Upstream};
+pub use flow::{Feeder, Flow, FlowBfs, FlowEntry, Load, PotentialFlow, Upstream};
 pub use flow_distance::{CpFlowDistanceOf, CpFlowDistances};
 pub use fluid::{
     FluidNets, FluidTube, FluidTubes, Galleries, PartPositions, PositionCount, SetOnTube, ValvePort,
@@ -286,6 +287,10 @@ pub use potentials::{
 pub use profile::{
     CounterScope, NumberingScheme, NumberingSettingsOf, ProfileStatus, XrefFormat,
     by_version as profile_by_version, numbering_settings, scheme_for, shipped as shipped_profiles,
+};
+pub use protection::{
+    OpenInfeed, ProjectSupply, Protection, Protector, Raised, Reach, StatedSupply, protection, protector,
+    raised_ratings, unprotected_from,
 };
 pub use q::{Cycle, IdxView, Q, TableView};
 pub use query::{Changes, Policy, Query};
@@ -375,9 +380,9 @@ pub use wire_profile::{
     current_table_basis,
 };
 pub use wire_props::{
-    ConnWireProps, EffectiveProps, EndClass, EndRating, EndScope, PropSource, Prov, ReturnRating, Returned,
-    SizeRule, Unrated, WirePropsMap, WirePropsOf, pick, required_rating, unfed_protection, unrated,
-    wire_part_of, wire_props_below_overrides, wire_rating,
+    ConnWireProps, EffectiveProps, EndClass, EndRating, EndScope, PropSource, Prov, ReturnRating, SizeRule,
+    Unrated, WirePropsMap, WirePropsOf, pick, required_rating, unfed_protection, unrated, wire_part_of,
+    wire_props_below_overrides, wire_rating,
 };
 pub use wire_record::{
     EndRecord, WireLength, WireRecord, WireRecordFlags, WireRecordSet, leaves_cabinet, wire_length,

@@ -635,7 +635,8 @@ const NAMED_WIRES: usize = 6;
 /// the wires it protects and its pins' roles type their potentials (doc 08 §4.2), so a part change restyles wires it
 /// does not touch, and the lists' wire rows and ferrules with them: said where the part changes (`part.assign`, a
 /// device's parts set in Properties, `part.edit_copy`, `library.update`) with `by_part`, and where a device's own
-/// technical value changes (its Rated current typed in Properties) without. A wire is named by its wire number. With
+/// technical value changes (its Rated current typed in Properties) without. A protective device whose rating rose says
+/// too which wires before it are now too thin for it, where nothing protects them. A wire is named by its wire number. With
 /// `by_part`, the cores of a cable that take another size from its part ([`crate::commands::terminal::cores_from_part`])
 /// are said too, a notice per cable and change, each core by its designation.
 pub(crate) fn restyled_wires(tx: &mut TxBuilder<'_>, by_part: bool) -> Result<Vec<ew_l10n::Text>, CmdError> {
@@ -661,7 +662,9 @@ pub(crate) fn restyled_wires(tx: &mut TxBuilder<'_>, by_part: bool) -> Result<Ve
     };
     let base = ew_derive::Q::new(tx.base_model());
     let before = looks(&base);
-    let after = looks(&ew_derive::Q::new(tx.planning_model()?));
+    let now = ew_derive::Q::new(tx.planning_model()?);
+    let after = looks(&now);
+    let raised = ew_derive::raised_ratings(&base, &now);
     let numbers = base.get::<ew_derive::WireNumbers>(());
     let mut changes: BTreeMap<(String, String), Vec<String>> = BTreeMap::new();
     for (wire, was) in &before {
@@ -690,6 +693,17 @@ pub(crate) fn restyled_wires(tx: &mut TxBuilder<'_>, by_part: bool) -> Result<Ve
         }
         crate::words::and_list(named)
     };
+    let mut thin = Vec::new();
+    for r in raised {
+        let wires: Vec<String> = (r.wires.iter())
+            .filter_map(|w| Some(numbers.number(*w)?.label.clone()))
+            .collect();
+        if !wires.is_empty() {
+            let device = crate::words::device(tx, r.device);
+            let current = r.current.to_string();
+            thin.push(text!("notice-wires-before-thin", named(wires), device, current));
+        }
+    }
     let mut out: Vec<ew_l10n::Text> = changes
         .into_iter()
         .map(|((was, now), wires)| {
@@ -725,5 +739,6 @@ pub(crate) fn restyled_wires(tx: &mut TxBuilder<'_>, by_part: bool) -> Result<Ve
             )
         }));
     }
+    out.extend(thin);
     Ok(out)
 }

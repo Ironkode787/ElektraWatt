@@ -243,6 +243,7 @@ pub fn sweep(memo: &Q, cold: Option<&Q>) -> Sweep {
             .flat_map(|d| [EndScope::Device(*d), EndScope::Strip(*d)]),
         o,
     );
+    check::<ew_derive::ProjectSupply>(memo, cold, [()], o);
     check::<ew_derive::ReturnRating>(memo, cold, keys.potentials.iter().copied(), o);
     check::<PageLocalNets>(memo, cold, keys.pages.iter().copied(), o);
     // The drawn bond across page links (doc 08 §3.7): each page's nets that hold a point, and the points carrying a 0 V.

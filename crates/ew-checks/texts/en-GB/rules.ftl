@@ -1438,6 +1438,31 @@ rule-ew-pot-024 = Cable { $cable } has { $count ->
     .title = Cable cores below their protection
     .hint = Choose another part for the cable, or write a larger size in Cable… where it has none; or put a device of a lower rating before it.
 
+rule-ew-pot-025 = { $count ->
+        [one] Wire { $wires } runs
+       *[many] Wires { $wires }{ $more ->
+            [none] {""}
+           *[other] {" "}and { $more } more
+        } run
+    } from the supply{ $supply ->
+        [none] {""}
+       *[named] {" "}{ $origin }
+    } to the first protective device, and the project knows no protection of { $count ->
+        [one] it, so its
+       *[many] them, so their
+    } size answers to no rating. { $form ->
+        [project] Type the rated current of the protection before the supply point under Upstream rating in Project properties, or draw a protective device before { $count ->
+            [one] it
+           *[many] them
+        }.
+       *[other] Draw the protective device that stands before { $count ->
+            [one] it
+           *[many] them
+        }.
+    }
+    .title = Wires before the first protection
+    .hint = Type the rated current of the protection before the supply point in Project properties (Supply, Upstream rating), or draw the protective device that stands before these wires.
+
 ## EW-RDS (EW-IEC81346): reference designations
 
 rule-ew-rds-001 = { $device } does not parse as an IEC 81346 designation: { $reason ->
@@ -1733,6 +1758,7 @@ fix-place-gland-bottom = Place on the bottom
 fix-choose-gland = Choose gland…
 fix-open-cable = Open the cable…
 fix-say-supply = Say what comes in…
+fix-open-project-supply = Open Project properties
 fix-edit-stock = Edit stock…
 fix-add-generic-stock = Add the generic stock
 fix-make-cable = Make a cable of them…

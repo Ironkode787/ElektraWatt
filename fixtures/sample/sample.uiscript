@@ -32,6 +32,9 @@
 {"action":"props.set","params":{"row":"page/structure.location","value":"+CAB"}}
 {"action":"cursor.set","params":{"x_mm":22.838,"y_mm":46.324}}
 {"action":"supply.place","params":{"system":"supply_3p","conductors":[{"name":"L1","conductor":"","voltage":""},{"name":"L2","conductor":"","voltage":""},{"name":"L3","conductor":"","voltage":""},{"name":"N","conductor":"","voltage":""},{"name":"PE","conductor":"","voltage":""}],"location":"UP","device":"-Q0"}}
+{"action":"command.run","params":{"cmd":"project.settings.set","params":{"member":"supply.phases","value":3}}}
+{"action":"command.run","params":{"cmd":"project.settings.set","params":{"member":"supply.u_nom","value":"400"}}}
+{"action":"command.run","params":{"cmd":"project.settings.set","params":{"member":"supply.origin.upstream_rating","value":"16"}}}
 {"action":"canvas.activate","params":{}}
 {"action":"ui.dismiss","params":{}}
 {"action":"strip.new","params":{"letter":"X"}}
@@ -990,7 +993,7 @@
 {"action":"ui.dismiss","params":{}}
 {"action":"wires.renumber","params":{"scope":"project"}}
 {"action":"preview.apply","params":{}}
-{"action":"table.set","params":{"kind":"connections","column":"cross_section","value":"2.5","rows":["101.4","101.11"]}}
+{"action":"table.set","params":{"kind":"connections","column":"cross_section","value":"2.5","rows":["101.11"]}}
 {"action":"layout.route","params":{}}
 {"action":"preview.apply","params":{}}
 {"action":"project.wire_numbers","params":{"on":true}}

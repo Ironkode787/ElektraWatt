@@ -135,6 +135,7 @@ EW-POT-013, -006, -007 and -009 are detailed in §8.2 there. EW-POT-018 and EW-P
 | EW-POT-019 | Mixed cross-section units | Cross-section units mixed within one potential (mm², AWG, kcmil) | hygiene | o | warning | potential | 1.0 | FR-CON-032 | — | 08 §8.1 |
 | EW-POT-020 | Voltage drop | The voltage drop of a cable from its length, core cross-section and the load current of its potential exceeds the profile's threshold; the threshold table ships unverified | conflict | f r | warning | cable | 1.x | FR-CHK-059 (G15) | — | 15, 08 §8.1 |
 | EW-POT-024 | Cable cores below their protection | A cable with a core whose cross-section is below what the rating of its wire's protecting device needs by the current table (08 §4.2); one finding per cable, on the core that falls furthest short; its fix opens the choice of the cable's part | safety | o r | warning | cable | 1.0 | FR-CHK-021 | — | 08 §8.1 |
+| EW-POT-025 | Wires before the first protection | The wires from a supply to the first protective device, where the project states no protection of that supply (08 §4.2); one finding per supply, naming the wires; its fix opens Project properties where the upstream rating answers it | safety | o r | warning | project | 1.0 | FR-CHK-021 | — | 08 §8.1 |
 
 EW-POT-018 complements EW-PLC-014, which covers module outputs: EW-POT-018 covers PSU and protective-device loads
 such as -102G1 at 20 A and the MICO channels of -102F2 at 6 A. EW-POT-020 needs routed lengths and load currents,

@@ -230,6 +230,7 @@ notice-part-wires = Met het nieuwe artikel wordt { $p1 } { $p2 } op draden { $p0
 notice-part-cores = Met het nieuwe artikel wordt { $p1 } op aders { $p0 } van { $p3 } { $p2 }
 notice-rating-wires = Met de nieuwe waarde wordt { $p1 } { $p2 } op draden { $p0 }: de nominale stroom van het apparaat bepaalt dat
 notice-part-wires-more = nog { $p0 }
+notice-wires-before-thin = Te dun voor de { $p2 } A van { $p1 }, en niet beveiligd door iets wat het project kent: de draden { $p0 } ervoor
 notice-carriers-part-size = Rails en kabelgoten die de maat van het nieuwe artikel kregen: { $p0 }
 notice-library-update-pins-by-position = { $p0 }: { $p1 } (gekoppeld op hun plaats tussen de aansluitingen)
 notice-library-update-pins-kept = Wat op een hernoemde aansluiting is aangesloten, blijft aangesloten.

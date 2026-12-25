@@ -620,7 +620,7 @@ pub const POTENTIAL: View = View {
         i("switched", "1 when functionally switched (doc 08 §3.6)"),
         t(
             "protected_by_device_id",
-            "the device of the nearest upstream protective function; NULL without one",
+            "the device of the nearest upstream protective function; behind a device whose inside is not known, that of its largest feeder; NULL without one",
         ),
         t("protected_by_tag", "that device's tag"),
         t(
