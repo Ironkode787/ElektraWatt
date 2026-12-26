@@ -128,8 +128,9 @@ HUD; chips avoid it (§7.4).
 
    No "Please", no exclamation marks, no blame, no codes without words (a rule ID follows the words: "Contact T55
    switches N-55 without its line conductor (EW-POT-013)"). A reason (`reason-*`, the words a refused or disabled
-   command shows in the status line, a tooltip or a menu) is one sentence without a full stop; an error message
-   (`error-*`), a toast and a banner are sentences and end with one. A command's words are lower-case, to stand after a
+   command shows in the status line, a tooltip or a menu), a refusal and a finding are one sentence without a full stop,
+   or two sentences that each end with one; an error message (`error-*`), a toast and a banner are sentences and end
+   with one. A command's words are lower-case, to stand after a
    title; a refusal shown alone (in a banner, a toast, the status line, beside a dialog's buttons, under a form's
    fields or at the foot of a part's sheet) starts as a sentence, where the window draws it
    (`strings::sentence_start`). A line that opens with a name keeps it as it was written: a tag, a code, a number, a
