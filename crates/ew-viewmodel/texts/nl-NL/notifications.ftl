@@ -71,8 +71,8 @@ toast-sides-swapped = { $p0 ->
        *[other] De zijden van { $p0 } klemmen gewisseld: de draden wisselden van aansluiting, niets is verschoven
     }.
 toast-unbridged = { $p0 ->
-        [one] 1 klem uit zijn brug gehaald
-       *[other] { $p0 } klemmen uit hun bruggen gehaald
+        [one] 1 klem uit { $p1 } gehaald
+       *[other] { $p0 } klemmen uit { $p1 } gehaald
     }.
 toast-cores-swapped = Aders { $p0 } en { $p1 } van { $p2 } verwisseld.
 announce-tool = { $p0 }: { $p1 }

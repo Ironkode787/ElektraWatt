@@ -367,6 +367,12 @@ impl BridgeRow {
             .any(|(t, l, _)| *t == terminal && *l == level)
     }
 
+    /// Whether the bridge joins the terminal device `terminal` at one of the levels a selection names of it
+    /// ([`Session::selected_decks`], [`ew_derive::BridgeGroup::joins_any`]).
+    pub fn joins_any(&self, terminal: Uuid, levels: &BTreeSet<u8>) -> bool {
+        (self.terminals.iter()).any(|(t, l, _)| *t == terminal && (levels.is_empty() || levels.contains(l)))
+    }
+
     /// The terminals it joins, the strip named once: `-X1021:1, 2, 3`.
     pub fn words(&self) -> String {
         let (head, last, _) = &self.designations;
@@ -377,19 +383,12 @@ impl BridgeRow {
 
 impl Session {
     /// The connection point a bridge ends on at the terminal of function `function` (doc 08 §6.5), as the terminal's own
-    /// part names its clamps ([`ew_derive::FunctionCps`]), wherever its symbols are drawn: on the level that the first of
-    /// the symbols `symbols` drawing it stands for (doc 08 §6.3), else on its lowest level, the bridge shaft, else the
-    /// first clamp of side 1; `None` for a terminal with neither.
-    pub fn bridge_end(&self, function: Uuid, symbols: impl IntoIterator<Item = Uuid>) -> Option<u16> {
+    /// part names its clamps ([`ew_derive::FunctionCps`]), wherever its symbols are drawn: on the level `level`
+    /// (doc 08 §6.3), without one on its lowest level, the bridge shaft, else the first clamp of side 1; `None` for a
+    /// terminal with neither.
+    pub fn bridge_end(&self, function: Uuid, level: Option<u8>) -> Option<u16> {
         let q = self.query();
         let function: Id<ew_schema::Function> = Id::from_uuid(function);
-        let level = symbols.into_iter().find_map(|s| {
-            let rep = q
-                .reps()
-                .get(Id::from_uuid(s))
-                .filter(|r| r.functions.contains(&function))?;
-            Some(ew_derive::rep_level(&q, rep).unwrap_or(1))
-        });
         let cps = q.get::<ew_derive::FunctionCps>(function);
         let ends = cps.iter().filter_map(|c| {
             let shaft = match c.clamp {
@@ -401,6 +400,13 @@ impl Session {
                 .then_some((at, shaft.is_none(), shaft, c.idx))
         });
         ends.min().map(|(.., idx)| idx)
+    }
+
+    /// The levels that the selected records `ids` name of each terminal block, none for a block selected whole
+    /// ([`ew_derive::selected_decks`]).
+    pub fn selected_decks(&self, ids: impl IntoIterator<Item = Uuid>) -> BTreeMap<Uuid, BTreeSet<u8>> {
+        let decks = ew_derive::selected_decks(&self.query(), ids);
+        decks.into_iter().map(|(d, l)| (d.as_uuid(), l)).collect()
     }
 
     /// The level of a terminal (doc 08 §6.3) that connection point `idx` of its function `function` is on, as its part

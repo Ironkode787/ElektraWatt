@@ -1120,7 +1120,7 @@ fn se13_take_out_of_the_bridge() {
     assert_eq!(last(&s, 1), (vec!["edit.delete".to_owned()], br1.clone()));
     assert!(
         s.describe()
-            .contains("toast \"Took 4 terminals out of their bridges.\" undo"),
+            .contains("toast \"Took 4 terminals out of BR1.\" undo"),
         "the toast"
     );
     done(&mut s, "edit.undo", json!({}));

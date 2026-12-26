@@ -922,14 +922,9 @@ fn bridge_row(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid], depth: u8) -> Built {
     let groups = ew_derive::bridge_groups(q);
     let of = |t: &Uuid| -> Vec<&String> {
         let id: Id<Device> = Id::from_uuid(*t);
-        let decks: Vec<u8> = (cx.decks.iter().filter(|(d, _)| d == t))
-            .map(|(_, l)| *l)
-            .collect();
-        let joins = |g: &ew_derive::BridgeGroup| match decks.as_slice() {
-            [] => g.terminals.contains(&id),
-            decks => decks.iter().any(|l| g.joins(id, *l)),
-        };
-        (groups.iter().filter(|(_, _, g)| joins(g)))
+        let whole = BTreeSet::new();
+        let decks = cx.decks.get(&id).unwrap_or(&whole);
+        (groups.iter().filter(|(_, _, g)| g.joins_any(id, decks)))
             .map(|(label, _, _)| label)
             .collect()
     };
@@ -1279,13 +1274,7 @@ impl Session {
             }
         }
         let mut cx = SheetCx::new(&q, self);
-        cx.decks = (ids.iter())
-            .filter_map(|id| {
-                let rep = q.reps().get(Id::from_uuid(*id))?;
-                let device = q.functions().get(*rep.functions.first()?)?.device?;
-                Some((device.as_uuid(), ew_derive::rep_level(&q, rep)?))
-            })
-            .collect();
+        cx.decks = ew_derive::selected_decks(&q, ids.iter().copied());
         let source = cx.source.clone();
         let rev = self.world().rev.0;
         let languages = q

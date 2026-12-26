@@ -268,18 +268,23 @@ fn deck(symbols: &[(String, u8)], level: u8) -> [String; 2] {
     [at[0].clone(), at[2].clone()]
 }
 
+/// Makes the two bridge parts.
+fn own_bridge_parts(s: &mut ShellModel) {
+    for number in [LOWER, UPPER] {
+        done(s, "parts.new", json!({"start": "accessory"}));
+        for (field, value) in [("manufacturer", "Example"), ("part_number", number)] {
+            done(s, "parts.field", json!({"field": field, "value": value}));
+        }
+        done(s, "parts.save", json!({}));
+        done(s, "parts.back", json!({}));
+    }
+}
+
 /// The three blocks with a bridge on each deck over the second block, each with a part of his own, chosen from the toast
 /// of its bridge; and the Terminal strips table open.
 fn a_bridge_on_each_deck(tmp: &Tmp) -> (ShellModel, Vec<(String, u8)>) {
     let (mut s, symbols) = blocks(tmp);
-    for number in [LOWER, UPPER] {
-        done(&mut s, "parts.new", json!({"start": "accessory"}));
-        for (field, value) in [("manufacturer", "Example"), ("part_number", number)] {
-            done(&mut s, "parts.field", json!({"field": field, "value": value}));
-        }
-        done(&mut s, "parts.save", json!({}));
-        done(&mut s, "parts.back", json!({}));
-    }
+    own_bridge_parts(&mut s);
     for (level, part) in [(1, LOWER), (2, UPPER)] {
         done(&mut s, "select.set", json!({"ids": deck(&symbols, level)}));
         done(&mut s, "strip.bridge", json!({}));
@@ -362,8 +367,9 @@ fn the_part_chosen_for_the_upper_decks_bridge_leaves_the_lower_decks() {
     assert_eq!(bridged(&s), both(["BR1", LOWER], ["BR2", ""]), "one undo");
 }
 
-/// Take out of the bridge on one deck leaves the other deck's bridge and its part, whichever deck it is; a block selected
-/// whole leaves both. One undo puts both bridges and their parts back.
+/// Take out of the bridge on one deck leaves the other deck's bridge and its part, whichever deck it is; both decks
+/// selected, by a band over their symbols or as marked rows, and a block selected whole leave both. The message names the
+/// bridges they left. One undo puts both bridges and their parts back.
 #[test]
 fn taking_one_deck_out_of_its_bridge_leaves_the_other_decks_bridge() {
     let tmp = Tmp::new("bridge-deck-out");
@@ -371,19 +377,106 @@ fn taking_one_deck_out_of_its_bridge_leaves_the_other_decks_bridge() {
     let as_made = both(["BR1", LOWER], ["BR2", UPPER]);
     // The one that is left is the strip's first bridge now.
     let left = [both(["", ""], ["BR1", UPPER]), both(["BR1", LOWER], ["", ""])];
-    for (level, left) in [1, 2].into_iter().zip(left) {
-        done(&mut s, "select.set", json!({"ids": deck(&symbols, level)}));
+    let none = || both(["", ""], ["", ""]);
+    let [one, two] = left;
+    let band: Vec<&String> = symbols.iter().map(|(r, _)| r).collect();
+    let marked: Vec<String> = rows(&s).into_iter().map(|(key, ..)| key).collect();
+    let marked = json!({"kind": "strips", "keys": marked});
+    for (what, action, params, left, said) in [
+        (
+            "deck 1",
+            "select.set",
+            json!({"ids": deck(&symbols, 1)}),
+            one,
+            "2 terminals out of BR1",
+        ),
+        (
+            "deck 2",
+            "select.set",
+            json!({"ids": deck(&symbols, 2)}),
+            two,
+            "2 terminals out of BR2",
+        ),
+        (
+            "a band",
+            "select.set",
+            json!({"ids": band}),
+            none(),
+            "2 terminals out of BR1 and BR2",
+        ),
+        (
+            "the rows",
+            "navigator.select",
+            marked,
+            none(),
+            "2 terminals out of BR1 and BR2",
+        ),
+        (
+            "a block",
+            "select.set",
+            json!({"refs": ["tag:-1X1:1"]}),
+            none(),
+            "1 terminal out of BR1 and BR2",
+        ),
+    ] {
+        done(&mut s, action, params);
         done(&mut s, "strip.unbridge", json!({}));
-        assert_eq!(common::toast(&s), "Took 2 terminals out of their bridges.");
-        assert_eq!(bridged(&s), left, "deck {level} out");
+        assert_eq!(bridged(&s), left, "{what}");
+        assert_eq!(common::toast(&s), format!("Took {said}."), "{what}");
         done(&mut s, "edit.undo", json!({}));
-        assert_eq!(bridged(&s), as_made, "one undo");
+        assert_eq!(bridged(&s), as_made, "{what}, one undo");
     }
-    done(&mut s, "select.set", json!({"refs": ["tag:-1X1:1"]}));
-    done(&mut s, "strip.unbridge", json!({}));
-    assert_eq!(bridged(&s), both(["", ""], ["", ""]), "the whole block out");
+}
+
+/// Bridge terminals with both decks of the blocks selected bridges each deck, by a band over their symbols and by F2 on
+/// the marked rows, in one undo step; the message counts what was made, or names each bridge that passes a block, and
+/// offers their part, which goes to both. A deck that is bridged already is kept.
+#[test]
+fn both_decks_selected_are_bridged_deck_by_deck() {
+    let tmp = Tmp::new("bridge-both-decks");
+    let (mut s, symbols) = blocks(&tmp);
+    done(&mut s, "navigator.show", json!({"kind": "strips"}));
+    done(&mut s, "navigator.table", json!({"kind": "strips", "on": true}));
+    let cells = |s: &ShellModel| -> Vec<String> { rows(s).into_iter().map(|(_, b, _)| b).collect() };
+    let band: Vec<&String> = symbols.iter().map(|(r, _)| r).collect();
+    done(&mut s, "select.set", json!({"ids": band}));
+    done(&mut s, "strip.bridge", json!({}));
+    assert_eq!(cells(&s), ["BR1", "BR2", "BR1", "BR2", "BR1", "BR2"], "a band");
+    assert_eq!(common::toast(&s), "Added 4 bridges between 3 terminals.");
     done(&mut s, "edit.undo", json!({}));
-    assert_eq!(bridged(&s), as_made, "one undo");
+    assert_eq!(cells(&s), [""; 6], "one undo");
+    let keys: Vec<String> = rows(&s).into_iter().map(|(key, ..)| key).collect();
+    done(
+        &mut s,
+        "table.cell",
+        json!({"kind": "strips", "row": keys[0], "column": "bridge"}),
+    );
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": keys}),
+    );
+    done(&mut s, "table.edit", json!({"kind": "strips"}));
+    assert_eq!(cells(&s), ["BR1", "BR2", "BR1", "BR2", "BR1", "BR2"], "the rows");
+    done(&mut s, "edit.undo", json!({}));
+    // The lower deck bridged before: the upper one alone is added.
+    done(&mut s, "select.set", json!({"ids": deck(&symbols, 1)}));
+    done(&mut s, "strip.bridge", json!({}));
+    let ends: Vec<String> = [deck(&symbols, 1), deck(&symbols, 2)].concat();
+    done(&mut s, "select.set", json!({"ids": ends}));
+    done(&mut s, "strip.bridge", json!({}));
+    assert_eq!(common::toast(&s), "Bridged 2 and 6 of -1X1; the bridge passes 4.");
+    done(&mut s, "edit.undo", json!({}));
+    done(&mut s, "edit.undo", json!({}));
+    own_bridge_parts(&mut s);
+    done(&mut s, "select.set", json!({"ids": ends}));
+    done(&mut s, "strip.bridge", json!({}));
+    assert_eq!(
+        common::toast(&s),
+        "Bridged 1 and 5 of -1X1; the bridge passes 3. Bridged 2 and 6 of -1X1; the bridge passes 4."
+    );
+    choose_offered(&mut s, LOWER);
+    assert_eq!(bridged(&s), both(["BR1", LOWER], ["BR2", LOWER]), "the part");
 }
 
 /// A block deleted from its strip says of the bridge of each deck, by that deck's numbers, whether it is gone or what it

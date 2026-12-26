@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use ew_ids::Id;
+use ew_ids::{Id, Uuid};
 use ew_mltext::{NaturalKey, natural_key};
 use ew_schema::{BridgeKind, Connection, ConnectionKind, Device, Endpoint, PartRef};
 
@@ -49,6 +49,12 @@ impl BridgeGroup {
         self.terminals.contains(&t) && self.levels.get(&t) == Some(&level)
     }
 
+    /// Whether the bridge joins the terminal `t` at one of the levels a selection names of it ([`selected_decks`]).
+    pub fn joins_any(&self, t: Id<Device>, levels: &BTreeSet<u8>) -> bool {
+        self.terminals.contains(&t)
+            && (levels.is_empty() || self.levels.get(&t).is_some_and(|l| levels.contains(l)))
+    }
+
     /// The number of the terminal `t` at the level the bridge is at on it: a block's upper deck by its own number.
     pub fn designation(&self, q: &Q, t: Id<Device>) -> String {
         designation_at(q, t, self.levels.get(&t).copied())
@@ -73,6 +79,33 @@ impl BridgeGroup {
                 _ => None,
             })
     }
+}
+
+/// The levels (decks, doc 08 §6.3) that the selected records `ids` name of each device: a symbol names the level it
+/// draws. Empty for a block selected whole, by itself, by its function or by a symbol of no level: it is on every level.
+/// The one answer to which bridges of a block a selection means.
+pub fn selected_decks(q: &Q, ids: impl IntoIterator<Item = Uuid>) -> BTreeMap<Id<Device>, BTreeSet<u8>> {
+    let mut named: BTreeMap<Id<Device>, BTreeSet<Option<u8>>> = BTreeMap::new();
+    for id in ids {
+        let rep = q.reps().get(Id::from_uuid(id));
+        let function = match &rep {
+            Some(rep) => rep.functions.first().copied(),
+            None => Some(Id::from_uuid(id)),
+        };
+        let device = match function.and_then(|f| q.functions().get(f)) {
+            Some(function) => function.device,
+            None => Some(Id::from_uuid(id)).filter(|d| q.devices().get(*d).is_some()),
+        };
+        if let Some(device) = device {
+            let level = rep.and_then(|rep| crate::rep_level(q, rep));
+            named.entry(device).or_default().insert(level);
+        }
+    }
+    let levels = |named: BTreeSet<Option<u8>>| match named.contains(&None) {
+        true => BTreeSet::new(),
+        false => named.into_iter().flatten().collect(),
+    };
+    named.into_iter().map(|(d, n)| (d, levels(n))).collect()
 }
 
 /// [`BridgeGroup::designations`] of a bridge that is not made yet: over the terminals `at`, each at a level. `None` where

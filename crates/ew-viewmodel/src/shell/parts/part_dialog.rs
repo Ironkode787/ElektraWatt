@@ -902,21 +902,27 @@ impl Area<State> {
                 accessory: None,
             });
         }
-        // A bridge by one of its terminals and the level it is at (a new bridge's toast): the part of its group, as its
-        // Bridge part cell gives.
+        // Bridges of a strip, each by one of its terminals and the level it is at, with commas between (the toast of new
+        // bridges): the part of their groups, as their Bridge part cells give.
         if let Some(terminal) = or_return!(string_param(p, "bridge")) {
-            let group = crate::navigators::table::deck(terminal).and_then(|(t, level)| {
-                let bridges = self.project_session()?.bridges();
-                bridges.into_iter().find(|g| g.joins(t, level))
-            });
-            let Some(group) = group else {
+            let bridges = self.project_session().map(|s| s.bridges()).unwrap_or_default();
+            let groups: Option<Vec<&ew_api::output::BridgeRow>> = (terminal.split(','))
+                .map(|deck| {
+                    let (t, level) = crate::navigators::table::deck(deck)?;
+                    bridges.iter().find(|g| g.joins(t, level))
+                })
+                .collect();
+            let Some(groups) = groups else {
                 return failed(key!("error-bad-param"), &["bridge"]);
             };
-            let label = format!("{} {}", self.tag_of(group.strip), group.label);
+            let labels: Vec<&str> = groups.iter().map(|g| g.label.as_str()).collect();
+            let label = format!("{} {}", self.tag_of(groups[0].strip), labels.join(", "));
             return self.open_part_chooser(Target {
                 text: strings::format(key!("part-choose-target-bridge"), &[&label]),
                 target: PartTarget::BridgePart {
-                    terminals: group.terminals.iter().map(|(d, l, _)| (*d, *l)).collect(),
+                    terminals: (groups.iter().flat_map(|g| &g.terminals))
+                        .map(|(d, l, _)| (*d, *l))
+                        .collect(),
                 },
                 tag: None,
                 function: None,

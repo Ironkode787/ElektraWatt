@@ -325,7 +325,7 @@ pub use slot_place::{
 pub use slot_words::{bus_part_words, port_box_label, slot_words};
 pub use stitch::{EdgeKind, IpInfo, Level, PairMode, ShortSource, StitchGraph, StitchGraphQ};
 pub use strip_assembly::{AssemblyItem, AssemblyItemKind, OnRail, StripAssembly, assembly_rows};
-pub use strip_bridges::{BridgeGroup, StripBridges, bridge_groups, bridge_over};
+pub use strip_bridges::{BridgeGroup, StripBridges, bridge_groups, bridge_over, selected_decks};
 pub use structure::{
     DevicesByStructure, NodePath, PAGE_ASPECTS, PageDisplayStructure, PageStructure, ResolvedSlot,
     ResolvedStructure, SlotSource, StructureOf, StructurePath, list_display_structure, page_assignment,

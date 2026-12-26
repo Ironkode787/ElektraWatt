@@ -260,9 +260,11 @@ the others stay joined, and the bridge passes that terminal from then on. A brid
 selecting every terminal of a bridge removes it.
 
 **Which bridge of a block.** Each level of a block is bridged on its own (§6.3), so a terminal alone does not say which
-bridge is meant. A selected symbol, and a row of the Terminal strips table, is one level: its bridge is that level's in
-the menu, the messages, the Bridge row, Take out of the bridge and the choice of a part. A block selected whole is on
-every bridge it has ("BR1, BR2"), and Take out of the bridge takes it out of them all. A refused move of terminals and
+bridge is meant. The selection names the levels (`ew_derive::selected_decks`): a selected symbol, and a row of the
+Terminal strips table, is one level, both symbols of a block are both, and a block selected whole is on every bridge it
+has ("BR1, BR2"). The menu, the messages, the Bridge row, Take out of the bridge and the choice of a part follow it, and
+Take out of the bridge names the bridges the terminals left. Bridge terminals makes a bridge on each level named, over
+the blocks with that level, in one undo step; blocks selected whole are bridged on their lowest level. A refused move of terminals and
 the message of a deleted one name each bridge by its own level's numbers.
 
 **What the check keeps** (EW-TERM-004, invariant CI-06 of §3.1). A bridge stays on one strip and between terminals; a

@@ -84,8 +84,8 @@ toast-sides-swapped = { $p0 ->
        *[other] Swapped the sides of { $p0 } terminals: their wires changed clamp, nothing moved
     }.
 toast-unbridged = { $p0 ->
-        [one] Took 1 terminal out of its bridge
-       *[other] Took { $p0 } terminals out of their bridges
+        [one] Took 1 terminal out of { $p1 }
+       *[other] Took { $p0 } terminals out of { $p1 }
     }.
 toast-cores-swapped = Swapped cores { $p0 } and { $p1 } of { $p2 }.
 announce-tool = { $p0 }: { $p1 }

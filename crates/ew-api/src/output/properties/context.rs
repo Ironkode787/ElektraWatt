@@ -7,10 +7,12 @@
 //! Not here: the rows themselves (`sections.rs` and the `*_rows.rs` files beside this one); the field types and
 //! their texts (`output/fields.rs`).
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use ew_derive::{Q, StructurePath};
 use ew_ids::{Id, Uuid};
 use ew_rds::Aspect;
-use ew_schema::{Kind, StructureNode};
+use ew_schema::{Device, Kind, StructureNode};
 
 use super::header::record_title;
 use crate::output::fields::{DisplayCx, ParseCx};
@@ -23,8 +25,8 @@ pub(crate) struct SheetCx<'q> {
     library: Vec<crate::output::fields::PartCopyText>,
     /// The session whose libraries the rule of offered parts reads.
     session: &'q crate::Session,
-    /// The levels of a terminal block the selection names by a symbol, each with its terminal: the bridge a row means.
-    pub(super) decks: Vec<(Uuid, u8)>,
+    /// The levels of a terminal block the selection names ([`ew_derive::selected_decks`]): the bridges a row means.
+    pub(super) decks: BTreeMap<Id<Device>, BTreeSet<u8>>,
     /// The copies and the items a list of parts leaves out (`Session::not_offered`), worked out when a row first
     /// resolves a part: a sheet that resolves none opens no library.
     not_offered: std::cell::OnceCell<crate::parts::NotOffered>,
@@ -51,7 +53,7 @@ impl<'q> SheetCx<'q> {
             source: source_language(q),
             library: Vec::new(),
             session,
-            decks: Vec::new(),
+            decks: BTreeMap::new(),
             not_offered: std::cell::OnceCell::new(),
         }
     }
