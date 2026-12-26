@@ -369,8 +369,9 @@ fn a_valve_is_drawn_in_its_cell_with_its_own_parts_symbol() {
             .collect()
     };
     let terminal = place_on(&mut s, "EW-GEN-VTM-1", "202");
-    fill(&mut s, terminal, 1, "OWN-VLV");
-    fill(&mut s, terminal, 2, "EW-GEN-VLV-3");
+    // Starter first so the starter valve symbol is already embedded before OWN-VLV is filled.
+    fill(&mut s, terminal, 1, "EW-GEN-VLV-3");
+    fill(&mut s, terminal, 2, "OWN-VLV");
     let mut drawn = valves(&s);
     drawn.sort();
     assert_eq!(drawn, ["ew.iso.valve-5-2-sol-spring", his.as_str()]);
@@ -431,5 +432,88 @@ fn a_valve_its_cell_does_not_draw_is_placed_with_its_own_symbol() {
     );
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(drawn(&s).len(), 1, "one undo step");
+    s.shutdown();
+}
+
+/// Drive a cylinder… draws an own valve and an own cylinder with their own symbols on a page of their grid, and draws
+/// starter valves and cylinders with the starter's symbols even once those own symbols are held in the project.
+#[test]
+fn drive_a_cylinder_draws_an_own_valve_and_cylinder_with_their_own_symbols() {
+    use ew_viewmodel::shell::CardOrigin;
+    use ew_viewmodel::shell::fluid::dialogs::FluidCardOrigin;
+
+    let tmp = Tmp::new("own-drive-cylinder");
+    let mut s = project(&tmp);
+    let grid = json!({"num": 4_000_000, "den": 1});
+    let page = json!({"number": 202, "title": "Valves", "kind": "fluid", "grid": grid});
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "page.create", "params": page}),
+    );
+    let his_valve = own_valve(&mut s);
+    crate::common::own_open(&mut s, "EW-GEN-CYL-1", "OWN-CYL");
+    done(&mut s, "parts.draw", json!({"piece": 0, "from": "change"}));
+    let his_cyl = s.symbol_editor().expect("its drawing").draft.key.clone();
+    save(&mut s);
+    save(&mut s);
+    done(&mut s, "parts.back", json!({}));
+
+    done(&mut s, "page.goto", json!({"folio": "202"}));
+    done(&mut s, "place.pick", json!({"part": "EW-GEN-VTM-1", "template": 0}));
+    let at = grid_point(&s, (10, 30));
+    cursor(&mut s, at);
+    done(&mut s, "canvas.activate", json!({}));
+    done(&mut s, "page.goto", json!({"folio": "202"}));
+    let terminal = (tables(&s).reps.iter())
+        .find(|r| r.black_box.as_ref().is_some_and(|b| !b.cells.is_empty()))
+        .and_then(|r| r.device)
+        .unwrap_or_else(|| panic!("a box of positions: {}", toast(&s)));
+    let drive_position = |s: &mut ShellModel, pos: u32, valve_part: &str, cyl_part: &str| {
+        done(
+            s,
+            "fluid.drive",
+            json!({ "terminal": terminal.to_string(), "module": terminal.to_string(), "position": pos }),
+        );
+        let Some(CardOrigin::Fluid(FluidCardOrigin::Drive(card))) =
+            s.property_grid().card().map(|c| &c.origin)
+        else {
+            panic!("no Drive card on position {pos}");
+        };
+        let fill = card
+            .valves
+            .iter()
+            .find(|(_, w)| w.contains(valve_part))
+            .map(|(id, _)| id.to_string())
+            .unwrap_or_else(|| panic!("{valve_part} not in {:?}", card.valves));
+        let actuator = card
+            .offers
+            .iter()
+            .find(|o| o.words.contains(cyl_part))
+            .map(|o| o.part.to_string())
+            .unwrap_or_else(|| panic!("{cyl_part} not in {:?}", card.offers));
+        done(
+            s,
+            "fluid.drive_set",
+            json!({ "fill": fill, "actuator": actuator }),
+        );
+        done(s, "preview.apply", json!({}));
+    };
+    drive_position(&mut s, 1, "OWN-VLV", "OWN-CYL");
+    drive_position(&mut s, 2, "EW-GEN-VLV-3", "EW-GEN-CYL-1");
+
+    let mut valves: Vec<String> = (tables(&s).reps.iter())
+        .map(|r| r.symbol_key.clone())
+        .filter(|k| *k == his_valve || k.starts_with("ew.iso.valve-5-2"))
+        .collect();
+    valves.sort();
+    assert_eq!(valves, ["ew.iso.valve-5-2-sol-spring", his_valve.as_str()]);
+
+    let mut cylinders: Vec<String> = (tables(&s).reps.iter())
+        .map(|r| r.symbol_key.clone())
+        .filter(|k| *k == his_cyl || k.starts_with("ew.iso.cylinder-double-acting"))
+        .collect();
+    cylinders.sort();
+    assert_eq!(cylinders, ["ew.iso.cylinder-double-acting", his_cyl.as_str()]);
     s.shutdown();
 }

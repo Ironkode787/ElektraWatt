@@ -682,7 +682,7 @@ fn a_part_drawn_with_a_symbol_of_his_own_is_placed_on_a_page_of_another_grid() {
     let page = json!({"cmd": "page.create", "params": fine});
     done(&mut s, "command.run", page);
     done(&mut s, "page.goto", json!({"folio": "102"}));
-    done(&mut s, "tool.place", json!({}));
+    done(&mut s, "tool.place_part", json!({}));
     done(&mut s, "picker.filter", json!({"text": "MY-CON-7"}));
     done(&mut s, "picker.choose", json!({}));
     if s.picker().is_some() {
@@ -769,6 +769,12 @@ fn a_part_drawn_with_a_symbol_of_his_own_is_placed_on_a_page_of_another_grid() {
     assert!(
         on_page(&s).0.iter().all(|r| r.symbol_key == his),
         "the drawing stays"
+    );
+    assert!(
+        crate::common::toast(&s)
+            .contains("is still drawn as before: no symbol of the project draws its new part on page 102"),
+        "{}",
+        crate::common::toast(&s)
     );
     // A colleague without his library places his part on a page of that grid: with his symbol too.
     done(&mut s, "file.save", json!({}));
