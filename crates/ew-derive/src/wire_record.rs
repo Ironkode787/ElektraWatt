@@ -25,9 +25,16 @@ use crate::numbering::{WireNumbers, orient_wire};
 use crate::potentials::PotentialPartition;
 use crate::q::Q;
 use crate::query::{Policy, Query};
+use crate::tag::Naming;
 use crate::treatment::{EndTreatment, TreatedBy, treat};
 use crate::wire_props::{Prov, WirePropsOf, wire_part_of};
 use crate::wires::{EndKind, PhysicalWire, PhysicalWiresOf, WireEnd};
+
+/// A cable's core as every list, check and view names it (doc 08 §7.6): its cable, written by `name`, a space and the
+/// core (`-106W1 BU`).
+pub fn core_name(core: &Conductor, name: &Naming) -> String {
+    format!("{} {}", name(core.cable, None), core.core.as_str())
+}
 
 /// One physical wire as the workshop reads it.
 #[derive(Clone, PartialEq, Eq, Debug)]

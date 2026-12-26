@@ -615,6 +615,65 @@ fn a_cable_s_unused_cores_are_spare_in_the_cable_overview() {
     assert!(from("BN").is_some_and(|f| f != "spare"), "{cores:?}");
 }
 
+/// The sample with `change` made to its records.
+fn changed_sample(change: impl FnOnce(&mut Vec<Value>)) -> Session {
+    let (project, records, lib) = common::sample_records();
+    let mut values: Vec<Value> = records
+        .iter()
+        .map(|r| serde_json::to_value(r).expect("a record"))
+        .collect();
+    change(&mut values);
+    let records = (values.into_iter())
+        .map(|v| Record::from_value(v).expect("a record"))
+        .collect();
+    common::session_of(project, records, lib)
+}
+
+/// The record ID of the core `core` of the cable tagged `-<page>W<counter>` in `values`, and of the connection that
+/// draws it, if any.
+fn core_of(values: &[Value], cable: &str, core: &str) -> (Value, Option<usize>) {
+    let s = common::sample();
+    let cable = s.resolve_reference(cable).expect("the cable").to_string();
+    let conductor = (values.iter())
+        .find(|v| v["$k"] == "conductor" && v["cable"] == cable.as_str() && v["core"] == core)
+        .unwrap_or_else(|| panic!("no core {core}"))["id"]
+        .clone();
+    let drawn = (values.iter()).position(|v| v["$k"] == "connection" && v["kind"]["core"] == conductor);
+    (conductor, drawn)
+}
+
+/// The No. column of the wire list.
+fn wire_numbers(s: &Session) -> Vec<String> {
+    let out = export(&s.query(), "wire_list");
+    data(&out.csv).into_iter().map(|r| r[1].clone()).collect()
+}
+
+/// The messages of the findings of `rule`, as Messages prints them.
+fn messages(s: &Session, rule: &str) -> Vec<String> {
+    let q = s.query();
+    let found = ew_api::checks::run(&q, &ew_api::checks::FULL, ew_api::checks::CheckMode::Online);
+    (found.findings.iter())
+        .filter(|f| f.rule == rule)
+        .map(|f| f.message())
+        .collect()
+}
+
+/// A core is named the same in Messages as in the wire list: its cable, a space and the core.
+#[test]
+fn a_core_is_named_the_same_in_messages_and_lists() {
+    let s = changed_sample(|values| {
+        let (brown, _) = core_of(values, "-103W1", "BN");
+        let core = values.iter_mut().find(|v| v["id"] == brown).expect("the core");
+        core["colour"] = json!(["XX"]);
+    });
+    assert!(wire_numbers(&s).iter().any(|n| n == "-103W1 BN"));
+    let colour = messages(&s, "EW-CORE-031");
+    assert!(
+        colour.iter().any(|m| m.starts_with("core -103W1 BN has")),
+        "{colour:?}"
+    );
+}
+
 /// A bridge that passes terminals (doc 08 §6.5): the sample's BR1 over -X1021 1 to 4 drawn again as one bridge from
 /// 1 to 4. The terminal diagram says "BR1 passes" on 2 and 3, the wire list's bridge row and the assembly list name
 /// what it joins and passes, and the assembly list its poles, its places and where it makes no contact.

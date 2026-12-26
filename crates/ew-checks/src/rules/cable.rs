@@ -29,7 +29,7 @@ use ew_units::Dec3;
 use crate::engine::touched_ids;
 use crate::finding::{Finding, QuickFix, Severity, Target};
 use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind, Touched};
-use crate::rules::pot::final_type;
+use crate::rules::pot::{final_type, wire_text};
 use crate::rules::term::location_text;
 use crate::rules::{Named, and_listed, device_tag, listed, wire_ends};
 use ew_l10n::{List, TextArg};
@@ -43,11 +43,6 @@ pub(crate) fn cable_text(q: &Q, cable: Id<Device>) -> Named {
         .as_ref()
         .as_ref()
         .map_or_else(|| text!("word-cable").into(), |t| t.short().into())
-}
-
-/// A conductor as messages print it: `<cable>/<core>` (`-106W1/BU`), as EW-POT-005 prints a core wire.
-fn core_text(q: &Q, c: &Conductor) -> String {
-    format!("{}/{}", cable_text(q, c.cable), c.core.as_str())
 }
 
 /// The conductors of a cable in printed order (core text in natural order, then bytes, then the ID).
@@ -117,7 +112,7 @@ fn colour_finding(q: &Q, id: Id<Conductor>, c: &Conductor, declared: &BTreeSet<S
     if bad.is_empty() {
         return None;
     }
-    let core = core_text(q, c);
+    let core = ew_derive::core_name(c, &ew_derive::short_names(q));
     let shown = c.colour.as_ref().map(ew_derive::colour_text).unwrap_or_default();
     let codes = bad
         .iter()
@@ -291,7 +286,7 @@ impl Rule for CoreDiffersFromPart {
         let number = part.item.part_number.as_str().to_owned();
         let mut out = Vec::new();
         for (id, c) in conductors_of(q, cable) {
-            let core = core_text(q, &c);
+            let core = ew_derive::core_name(&c, &ew_derive::short_names(q));
             let def = part.item.sections.cable_cores.iter().find(|d| d.core == c.core);
             let words = match def {
                 None => vec![("form", "foreign".into())],
@@ -341,20 +336,6 @@ pub const EXTERNAL_WITHOUT_CABLE: RuleMeta = RuleMeta {
     supersedes: &[],
     release: Release::Mvp,
 };
-
-/// A wire as a message prints it: its wire number, else its connection ID's end texts.
-fn wire_label(q: &Q, w: &PhysicalWire) -> String {
-    q.get::<WireNumbers>(())
-        .number(w.id)
-        .map(|n| n.label.clone())
-        .unwrap_or_else(|| {
-            format!(
-                "{}–{}",
-                ew_derive::cp_label(q, w.ends[0].cp),
-                ew_derive::cp_label(q, w.ends[1].cp)
-            )
-        })
-}
 
 /// The device an inside wire end belongs to as the message prints it: a terminal's strip, else the device.
 fn inside_device(q: &Q, cp: CpRef) -> Option<Id<Device>> {
@@ -449,7 +430,7 @@ impl Rule for ExternalWithoutCable {
                 for e in w.ends.iter().filter(|e| e.kind == EndKind::Device) {
                     group.1.extend(inside_device(q, e.cp));
                 }
-                group.2.push(wire_label(q, w));
+                group.2.push(wire_text(q, w));
             }
         }
         let mut out = Vec::new();
@@ -617,7 +598,7 @@ fn field_pairs(q: &Q, page: Id<Page>) -> Vec<Finding> {
                             .filter_map(|e| q.functions().get(e.cp.function)?.device),
                     );
                     (
-                        wire_label(q, w),
+                        wire_text(q, w),
                         connection_at(w, end),
                         EndpointKey::Cp(cp.function, cp.idx),
                     )
@@ -739,7 +720,7 @@ fn twice_finding(q: &Q, id: Id<Conductor>, c: &Conductor) -> Option<Finding> {
     if wires.len() < 2 {
         return None;
     }
-    let core = core_text(q, c);
+    let core = ew_derive::core_name(c, &ew_derive::short_names(q));
     let numbers = q.get::<WireNumbers>(());
     let mut labels: Vec<Named> = wires
         .keys()
@@ -901,7 +882,7 @@ impl Rule for ShieldNotConnected {
             .into_iter()
             .filter(|(id, _)| !used.contains(id))
             .map(|(id, c)| {
-                let core = core_text(q, &c);
+                let core = ew_derive::core_name(&c, &ew_derive::short_names(q));
                 Finding::new(
                     &SHIELD_NOT_CONNECTED,
                     [Target::new(Kind::Conductor, id)],

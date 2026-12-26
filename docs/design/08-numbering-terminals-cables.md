@@ -171,6 +171,8 @@ The sample's script ends with Renumber wires on the project, so the sample's num
   part generates the conductors from the part's `cable_cores` (FR-CBL-004). Colours are checked against IEC 60757 and
   the part (FR-CBL-005). A shield is no core: a wire on a core needs a core of the part and one on the shield a shield
   (`ew_derive::cable_room`), and a part that lacks either is greyed in the part dialog and refused, each in its words.
+- **Name.** A core is named by its cable, a space and the core (`-106W1 BU`, `ew_derive::core_name`), in the lists, on
+  its marker, in Properties and in the messages of the checks.
 - **Pairs.** Twisted pairs group cores at 1.0 (FR-CBL-019).
 - **Catalogue.** A cable-type catalogue (H05VV-F, control, bus) supplies core definitions at 1.0 (FR-CBL-017).
 
@@ -212,7 +214,7 @@ cross-section, so the wires print the core's values (level 6 of §4.1), not thei
 the cable that part, in the same step, and the part's cores as the part stores them, as New cable… does: a cross-section in AWG or kcmil and a colour code outside
 the project's colour table are kept, never left out, and the form's list of parts offers such a part with its size in
 its unit (`3G AWG18`). A project whose colour profile does not take a foreign code refuses such a core in words under
-the form ("core -102W1/2 has the colour BR: …"), and the cable is not made without it. A cable's type has one wording
+the form ("core -102W1 2 has the colour BR: …"), and the cable is not made without it. A cable's type has one wording
 wherever it is written (the form's type, its list of parts, the cable's mark on the page, the part dialog's Data
 column and what it says a replacement changes, the part editor's preview): the cores' count, `G` or `X`, and the
 cross-section they share, in mm² as a bare number and in another unit after a space (`2X AWG20`, `4G 250 kcmil`).

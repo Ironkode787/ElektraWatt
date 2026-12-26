@@ -794,7 +794,7 @@ fn pot016_cases() {
                     assert_eq!(f[0].targets, vec![target(Kind::Connection, 0x2001)], "case {c}");
                     assert_eq!(
                         f[0].message(),
-                        "Wire -1W1/1 has its cross-section 1 mm² set manually, but this is already the default value. Remove the manual setting.",
+                        "Wire -1W1 1 has its cross-section 1 mm² set manually, but this is already the default value. Remove the manual setting.",
                         "case {c}"
                     );
                 },

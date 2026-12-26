@@ -290,11 +290,11 @@ pub(super) fn wire_row(q: &Q, wires: &Wires, rec: &WireRecord) -> Row {
     r
 }
 
-/// The No. of a wire: its number; a core, which has none, its cable, written by `name`, and core (`-103W1 BN`).
+/// The No. of a wire: its number; a core, which has none, its name ([`ew_derive::core_name`]).
 pub(super) fn wire_no(q: &Q, rec: &WireRecord, name: &ew_derive::Naming) -> Option<String> {
     match (&rec.number, rec.wire.core.and_then(|c| q.conductors().get(c))) {
         (Some(n), _) => Some(n.clone()),
-        (None, Some(core)) => Some(format!("{} {}", name(core.cable, None), core.core.as_str())),
+        (None, Some(core)) => Some(ew_derive::core_name(core, name)),
         (None, None) => None,
     }
 }

@@ -193,20 +193,14 @@ pub(crate) fn owns_wire(q: &Q, p: PotentialId, wire: &PhysicalWire) -> bool {
     owner(q, wire.potentials.iter().copied()) == Some(p)
 }
 
-/// A wire as a message prints it: its wire number (`101.3`), a core as `<cable>/<core>` (`-3W1/BU`), else its two
-/// ends (`-X1:1/a–-K1:A1`).
+/// A wire as a message prints it: its wire number (`101.3`), a core its name ([`ew_derive::core_name`], `-3W1 BU`),
+/// else its two ends (`-X1:1/a–-K1:A1`).
 pub(crate) fn wire_text(q: &Q, wire: &PhysicalWire) -> String {
     if let Some(n) = q.get::<WireNumbers>(()).number(wire.id) {
         return n.label.clone();
     }
     if let Some(c) = wire.core.and_then(|c| q.conductors().get(c)) {
-        let cable = q
-            .get::<DeviceTag>(c.cable)
-            .as_ref()
-            .as_ref()
-            .map(|t| t.short())
-            .unwrap_or_else(|| "?".to_owned());
-        return format!("{cable}/{}", c.core.as_str());
+        return ew_derive::core_name(c, &ew_derive::short_names(q));
     }
     format!(
         "{}–{}",
@@ -279,12 +273,17 @@ fn wire_note_findings(q: &Q, meta: &'static RuleMeta, p: PotentialId) -> Vec<Fin
         .collect()
 }
 
-/// A connection by its ends as messages print a wire without a number (`-X1:1–-K1:A1`), a junction end as
-/// `junction`; empty for a subject that names no connection.
+/// A connection as messages print a wire without a number: a core by its name ([`ew_derive::core_name`]), else its
+/// ends (`-X1:1–-K1:A1`), a junction end as `junction`; empty for a subject that names no connection.
 fn connection_text(q: &Q, subject: Id<Connection>) -> Named {
     let Some(c) = q.connections().get(subject) else {
         return String::new().into();
     };
+    if let ew_schema::ConnectionKind::Core(core) = c.kind
+        && let Some(core) = q.conductors().get(core)
+    {
+        return ew_derive::core_name(core, &ew_derive::short_names(q)).into();
+    }
     let end = |e: &ew_schema::Endpoint| match EndpointKey::of(e) {
         Some(EndpointKey::Cp(f, i)) => TextArg::from(cp_label(q, CpRef::new(f, i))),
         _ => ew_derive::text::record_name(ew_schema::Kind::Junction).into(),

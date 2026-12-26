@@ -253,7 +253,7 @@ fn check_lang_renders_the_messages_in_a_shipped_language() {
     assert_eq!(en.status.code(), Some(1));
     let en_text = stdout(&en);
     assert!(
-        en_text.contains("-103W1/SHIELD: PE wire -103W1/SHIELD has 1.5 mm², below the 2.5 mm² required"),
+        en_text.contains("-103W1 SHIELD: PE wire -103W1 SHIELD has 1.5 mm², below the 2.5 mm² required"),
         "{en_text}"
     );
     assert_eq!(stdout(&check(Some("en-GB"))), en_text);
@@ -261,7 +261,7 @@ fn check_lang_renders_the_messages_in_a_shipped_language() {
     assert_eq!(nl.status.code(), Some(1));
     let nl_text = stdout(&nl);
     assert!(
-        nl_text.contains("-103W1/SHIELD: PE-draad -103W1/SHIELD heeft 1.5 mm², minder dan de 2.5 mm²"),
+        nl_text.contains("-103W1 SHIELD: PE-draad -103W1 SHIELD heeft 1.5 mm², minder dan de 2.5 mm²"),
         "{nl_text}"
     );
     // The same lines in the same order, the totals line equal.

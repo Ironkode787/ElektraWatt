@@ -173,7 +173,7 @@ fn way_rows(
                 let text = q
                     .conductors()
                     .get(*core)
-                    .map(|k| format!("{} {}", ew_derive::short_tag(q, k.cable), k.core.as_str()))
+                    .map(|k| ew_derive::core_name(k, &ew_derive::short_names(q)))
                     .unwrap_or_default();
                 (
                     name("cable_core", text!("field-word-cable-core"), c - 1, cores),

@@ -282,7 +282,7 @@ pub(crate) fn ms1_ms4_view_messages_f8_shift_f8_and_enter_on_a_finding_are_byte_
     assert!(rows.len() >= 3, "{d}");
     // The error leads: the shield's EW-POT-006 on 103; -101W1's EW-CORE-033 is a warning while the drawing grows.
     assert!(
-        rows[0].contains("-103W1/SHIELD") && rows[0].ends_with(" badge \"error\""),
+        rows[0].contains("-103W1 SHIELD") && rows[0].ends_with(" badge \"error\""),
         "{d}"
     );
     assert!(
@@ -321,7 +321,7 @@ pub(crate) fn ms1_ms4_view_messages_f8_shift_f8_and_enter_on_a_finding_are_byte_
     let rows = finding_rows(d);
     // The count of the rows the filter keeps is not pinned: the cursor is on the shield wire.
     let at: Vec<&&str> = rows.iter().filter(|r| r.ends_with(" cursor")).collect();
-    assert!(at.len() == 1 && at[0].contains("-103W1/SHIELD"), "{d}");
+    assert!(at.len() == 1 && at[0].contains("-103W1 SHIELD"), "{d}");
     assert_eq!(
         line(d, "  detail rule "),
         "  detail rule \"EW-POT-006\" title \"PE undersized\" kind safety severity error"

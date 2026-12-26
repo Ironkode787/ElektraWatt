@@ -12,7 +12,6 @@ use ew_schema::{Connection, EndMarker, Marking};
 use crate::joins::{cp_pin, cp_tag_from};
 use crate::nets::CpRef;
 use crate::q::Q;
-use crate::tag::short_tag;
 use crate::wire_record::{EndRecord, WireRecord};
 use crate::wires::EndKind;
 
@@ -231,7 +230,7 @@ pub(crate) fn mark(q: &Q, records: &mut [WireRecord]) {
                 _ if core.is_some() && !workshop.mark_cores => (Err(NotMarked::Core), MarkedBy::Setting),
                 _ if jumper && !workshop.mark_jumpers => (Err(NotMarked::Jumper), MarkedBy::Setting),
                 _ => {
-                    let core = || core.map(|c| format!("{} {}", short_tag(q, c.cable), c.core.as_str()));
+                    let core = || core.map(|c| crate::core_name(c, &crate::short_names(q)));
                     let number = (r.number.clone().map(|n| (vec![n], false)))
                         .or_else(|| core().map(|c| (vec![c], true)));
                     let lines = match workshop.marking {
