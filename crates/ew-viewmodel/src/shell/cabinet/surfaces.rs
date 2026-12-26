@@ -166,12 +166,15 @@ impl Area<State> {
                 .page_structure_from(plate_page, page)
         });
         if let Some(cmd) = structure {
+            let before = self.revision();
             let out = self.host_create(&cmd);
             if out != Outcome::Done {
                 self.take_back(steps);
                 return self.layout_form_done(ACTION, out);
             }
-            steps += 1;
+            if self.revision() != before {
+                steps += 1;
+            }
         }
         let shown = self
             .focused_page_id()
@@ -264,12 +267,15 @@ impl Area<State> {
                     .page_structure_from(plate_page, page)
             })
         {
+            let before = self.revision();
             let out = self.host_create(&cmd);
             if out != Outcome::Done {
                 self.take_back(steps);
                 return out;
             }
-            steps += 1;
+            if self.revision() != before {
+                steps += 1;
+            }
         }
         let shown = self
             .focused_page_id()

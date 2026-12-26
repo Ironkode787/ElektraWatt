@@ -863,11 +863,16 @@ impl Whole {
         else {
             return Outcome::refused(key!("reason-no-page"));
         };
+        let before_rev = self.revision();
         let cmd = self.set_grid(page, grid);
         let out = self.host_create(&cmd);
         let out = self.form_done(PAGE_GRID_FIT.action, out);
         if out != Outcome::Done {
             return out;
+        }
+        // The page already had this grid: stop here so no wire is routed or folded into an unrelated step.
+        if self.revision() == before_rev {
+            return Outcome::Done;
         }
         let moved = self
             .project

@@ -631,6 +631,77 @@ fn the_page_tab_changes_the_grid_and_a_filter_clears_with_the_kind() {
     shell.shutdown();
 }
 
+/// Submitting Connection grid… with the page's own grid changes nothing: it does not re-route wires or fold into
+/// the earlier step.
+#[test]
+fn connection_grid_with_the_pages_own_grid_does_not_fold_into_an_earlier_step() {
+    let tmp = Tmp::new("page-grid-same-no-fold");
+    let mut shell = tmp.sample_in(Mode::Gui, true, "102");
+    // Give one wire on folio 102 a hand-routed detour so Route would change it if called.
+    let (wire_id, mut poly) = {
+        let c = shell
+            .canvas()
+            .unwrap()
+            .page()
+            .tables
+            .connections
+            .iter()
+            .find(|c| c.polyline.len() >= 2)
+            .expect("a wire on 102");
+        (c.id, c.polyline.clone())
+    };
+    let a = poly[0];
+    let b = *poly.last().unwrap();
+    let step = 7_937_500;
+    poly = if a.1 == b.1 {
+        vec![a, (a.0, a.1 + step), (b.0, a.1 + step), b]
+    } else {
+        vec![a, (a.0 + step, a.1), (a.0 + step, b.1), b]
+    };
+    let points: Vec<Value> = poly.iter().map(|(x, y)| json!([x, y])).collect();
+    done(
+        &mut shell,
+        "command.run",
+        json!({"cmd": "connection.route", "params": {"connection": wire_id.to_string(), "route": points}}),
+    );
+    let kept_poly = shell
+        .canvas()
+        .unwrap()
+        .page()
+        .tables
+        .connections
+        .iter()
+        .find(|c| c.id == wire_id)
+        .unwrap()
+        .polyline
+        .clone();
+
+    // Perform an unrelated edit (new page 150), then return to 102 and submit Connection grid… unchanged.
+    done(&mut shell, "page.new", json!({"folio": "150"}));
+    done(&mut shell, "page.goto", json!({"folio": "102"}));
+    let rev_before = shell.revision();
+    done(&mut shell, "page.grid", json!({}));
+    assert_eq!(shell.submit_form(), Outcome::Done);
+    assert_eq!(
+        shell.revision(),
+        rev_before,
+        "unchanged grid commits nothing and does not fold routes into page.new"
+    );
+    let after_poly = shell
+        .canvas()
+        .unwrap()
+        .page()
+        .tables
+        .connections
+        .iter()
+        .find(|c| c.id == wire_id)
+        .unwrap()
+        .polyline
+        .clone();
+    assert_eq!(after_poly, kept_poly, "hand-routed wire stays untouched");
+    shell.shutdown();
+}
+
 /// The block hangs on the pointer at once, and a click where a part of it would lie outside the drawing area puts it
 /// down moved in to stand inside it.
 #[test]

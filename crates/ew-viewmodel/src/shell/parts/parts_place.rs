@@ -2323,17 +2323,19 @@ impl Area<State> {
                 Ok(cmd) => cmd,
                 Err(e) => return crate::shell::refusals::api_refusal(e),
             };
-            let (mark, before) = (self.step_mark(), self.history_cursor());
+            let (mark, before, rev) = (self.step_mark(), self.history_cursor(), self.revision());
             let out = self.run_commit(&cmd);
             if out != Outcome::Done {
                 return out;
             }
-            if first {
-                self.name_step(before, Some(key!("action-part-replace")));
-            } else {
-                self.fold_since(&mark);
+            if self.revision() != rev {
+                if first {
+                    self.name_step(before, Some(key!("action-part-replace")));
+                } else {
+                    self.fold_since(&mark);
+                }
+                first = false;
             }
-            first = false;
         }
         if several {
             let mut said = vec![strings::format(key!("toast-part-used-for"), &[number, words])];

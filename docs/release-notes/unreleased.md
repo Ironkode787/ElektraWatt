@@ -195,3 +195,5 @@ change here.
 - behaviour-change: A tab or other control character pasted into a PLC card's pin pattern in Parts is refused in words at the field. It stopped the program.
 - behaviour-change: In Edit frame, Undo to here or switching to another page drops the chosen cells so Join and Clear no longer act on stale cell positions. Join could join the wrong cells or stop the program.
 - behaviour-change: A message for an act that changed nothing no longer offers Undo. Clicking Undo on such a message undid the earlier step without saying what went.
+- behaviour-change: Connection grid… submitted with the page's own grid changes nothing instead of routing wires and folding them into the previous undo step.
+- behaviour-change: The fixing pitch for rails and ducts in Project properties must be at least 1 mm. Smaller values were accepted and could generate millions of holes.

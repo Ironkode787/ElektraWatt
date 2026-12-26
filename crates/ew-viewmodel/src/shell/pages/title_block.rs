@@ -603,8 +603,9 @@ impl Area<State> {
                 edits,
                 copies: Vec::new(),
             };
+            let before = self.revision();
             match self.run_commit(&cmd) {
-                Outcome::Done => committed = true,
+                Outcome::Done => committed = self.revision() != before,
                 Outcome::Failed { message } => return self.form_failed(TITLE_BLOCK, message),
                 other => return other,
             }
@@ -629,12 +630,15 @@ impl Area<State> {
         }
         for cmd in steps {
             let mark = self.step_mark();
+            let before = self.revision();
             match self.run_commit(cmd.as_ref()) {
                 Outcome::Done => {
-                    if committed {
-                        self.fold_since(&mark);
+                    if self.revision() != before {
+                        if committed {
+                            self.fold_since(&mark);
+                        }
+                        committed = true;
                     }
-                    committed = true;
                 }
                 Outcome::Failed { message } => {
                     if committed {

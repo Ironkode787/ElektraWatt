@@ -479,9 +479,10 @@ pub(crate) fn hole_member(
                 ("screw", false) => fixing.screw = member_value(member, value)?,
                 ("pitch", true) => fixing.pitch = default.pitch,
                 ("pitch", false) => {
+                    const MIN_FIXING_PITCH_NM: i128 = 1_000_000;
                     let n: Nm = member_value(member, value)?;
                     let pitch = i128::from(n.0);
-                    if pitch <= 0 {
+                    if pitch < MIN_FIXING_PITCH_NM {
                         return refused(text!("refusal-workshop-pitch", mm(pitch)));
                     }
                     // The longest straight piece of a carrier of this kind: a longer pitch leaves only the end holes.

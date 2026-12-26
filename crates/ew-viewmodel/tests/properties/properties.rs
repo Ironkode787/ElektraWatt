@@ -1751,6 +1751,32 @@ fn a_changed_fixing_lists_the_reset_holes_on_its_card_before_apply() {
     shell.shutdown();
 }
 
+/// A rail or duct fixing pitch below 1 mm is refused in words where the value enters, while 1 mm is accepted.
+#[test]
+fn a_fixing_pitch_below_one_millimetre_is_refused() {
+    let tmp = Tmp::new("props-fixing-pitch-min");
+    let mut shell = writable(&tmp, "101");
+    done(&mut shell, "props.project", json!({}));
+    for row in [
+        "project/settings.workshop.rail_fixing.pitch",
+        "project/settings.workshop.duct_fixing.pitch",
+    ] {
+        for bad in ["0.5", "0.001"] {
+            let Outcome::Failed { message } = shell.dispatch("props.set", &json!({"row": row, "value": bad}))
+            else {
+                panic!("{row}: {bad} mm must be refused");
+            };
+            assert!(
+                message.contains("at least 1 mm"),
+                "{row}: expected at least 1 mm refusal, got: {message}"
+            );
+        }
+        done(&mut shell, "props.set", json!({"row": row, "value": "1"}));
+        assert_eq!(text(&shell, row), "1 mm");
+    }
+    shell.shutdown();
+}
+
 /// The company's notice edited in Properties is one edit: it commits at once and Ctrl+Z takes it back, as the panel
 /// builder's name beside it (it opened a card that needed a second Apply).
 #[test]
