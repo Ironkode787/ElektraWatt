@@ -849,7 +849,7 @@ fn a_shop_wire_and_a_site_wire_share_no_twin_ferrule() {
     assert_eq!(
         cells(&s, "102.7", &["from_end", "from_part"]),
         [
-            "ferrule 2.5, blue collar · 102.8 joins it on site",
+            "ferrule 2.5, blue collar · 102.8 is added on site",
             "EW-GEN-FER-2.5"
         ]
     );

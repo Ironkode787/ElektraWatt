@@ -457,8 +457,8 @@ fn every_list_with_a_stale_length_says_so_at_its_head_until_route() {
     use ew_api::output::{RowExport, row_export};
     use ew_reports::render::{RenderOptions, render};
     use ew_schema::ReportKind;
-    const EN: &str = "can be too short or too long: run Route on the cabinet's panel page before anything is cut or ordered.";
-    const NL: &str = "kan te kort of te lang zijn: routeer op de paneelpagina van de kast voordat er iets wordt geknipt of besteld.";
+    const EN: &str = "can be too short or too long. Run Route on the panel page of the cabinet before cutting or ordering anything.";
+    const NL: &str = "kan te kort of te lang zijn. Gebruik Routeren op de paneelpagina van de kast voordat er iets wordt geknipt of besteld.";
     // Per list how often its head says it in English and in Dutch, and how often its CSV does.
     let said = |s: &Session| {
         let q = s.query();
@@ -533,7 +533,7 @@ fn the_order_list_keeps_the_order_of_the_consumables_head() {
         let csv = row_export(&q, &RowExport::Kind(kind.to_owned()), None)
             .unwrap_or_else(|e| panic!("{kind}: {e}"))
             .csv;
-        let (site, stale) = (csv.find("are laid on site"), csv.find("run Route on"));
+        let (site, stale) = (csv.find("are laid on site"), csv.find("Run Route on"));
         assert!(site.is_some() && site < stale, "{kind}: {site:?}, {stale:?}");
     }
 }

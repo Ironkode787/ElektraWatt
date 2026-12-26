@@ -405,7 +405,6 @@ fn the_papers_say_where_the_field_is_whatever_the_project_has() {
     let mut s = common::sample();
     let button = terminal(&s, "-102S2");
     crate::field_devices::move_to(&mut s, &[button], "+FLD");
-    let words = "On -X1021 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field, with wires of the \
-                 cabinet on it too.";
+    let words = "On -X1021 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field, which also has cabinet wiring.";
     assert!(notes(&s).iter().any(|t| t == words), "{:#?}", notes(&s));
 }

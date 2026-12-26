@@ -12,13 +12,13 @@ The project was checked before it went to the workshop. 2 points were open. An e
 The wire list shows the length of every wire. A cable core has the length of its cable.
 
 How to read these papers
-  Length mm is the length to cut: routed, the way along the ducts with 50 mm at each end and 300 mm across a door's hinge; entered by hand, as entered.
-  A wire's marker names its far end. Cable cores and wires with both ends on one device carry none.
+  Length mm is the length to cut: routed along the ducts, plus 50 mm at each end and 300 mm across a door hinge; entered manually, used as entered.
+  The marker of a wire shows the far end. Cable cores and wires with both ends on one device have no marker.
   Colours: BK black, BN brown, BU blue, DBU dark blue, GNYE green-yellow, GY grey, WH white.
   On -X1011, -X1031 and -X1041 Side 1 (clamp a) is the cabinet's wiring and Side 2 (clamp b) the field.
   On -X1021 both sides are the cabinet's wiring.
-  A terminal's clamp a is its Side 1 and clamp b its Side 2, as the terminal diagram draws them; the wire list writes the clamp after the terminal, as -X1:3/a.
-  A tube with an end outside the cabinet, at an external point (ext.) or in another location, is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out.
+  In the terminal diagram, clamp a of a terminal is Side 1 and clamp b is Side 2. The wire list shows the clamp after the terminal, as in -X1:3/a.
+  A tube with an end outside the cabinet, at an external point (ext.) or in another location, is cut, laid and connected on site, also at the cabinet end. It is not in the cut list.
   Work in this order: drill (drawings for drilling, hole table), mount (assembly lists), cut (cut list), wire (wire list), mark (label files).
 
 What is in it

@@ -85,7 +85,7 @@ pub fn kind_names(kind: &str) -> Vec<(&'static str, String)> {
 }
 
 /// The sentence of what gives a list of kind `kind` (its word, `wire_list`; `sql` for an SQL block) its rows, by its key
-/// `list-fills-<kind>` ("A wire gives this list its rows."), true whether the list has rows or not; `None` for a kind
+/// `list-fills-<kind>` ("This list is filled from the wires."), true whether the list has rows or not; `None` for a kind
 /// without one.
 fn fills_text(kind: &str) -> Option<Text> {
     let key = format!("list-fills-{}", kind.replace('_', "-"));
@@ -214,7 +214,7 @@ mod tests {
     /// cylinders alone give it no rows.
     #[test]
     fn the_empty_air_consumption_names_the_air_supply() {
-        for (tag, supply) in [("en-GB", "air supply"), ("nl-NL", "persluchtaansluiting")] {
+        for (tag, supply) in [("en-GB", "air supplies"), ("nl-NL", "persluchtaansluiting")] {
             let says = super::fills_in("air_consumption", tag);
             assert!(says.contains(supply), "{tag}: {says}");
         }

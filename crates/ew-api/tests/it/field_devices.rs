@@ -1063,7 +1063,7 @@ fn counted(s: &Session) -> ([usize; 3], Option<String>) {
         .sum();
     let ends: f64 = (consumables.iter())
         .map(|l| {
-            let twins = before(l, " clamps that take two wires").or(before(l, " clamp that takes two wires"));
+            let twins = before(l, " clamps with two wires").or(before(l, " clamp with two wires"));
             before(l, " wire end").unwrap_or_default() + 2.0 * twins.unwrap_or_default()
         })
         .sum();
@@ -1212,12 +1212,11 @@ fn the_ferrules_of_cables_ends_outside_the_cabinet_are_left_out_and_said() {
         let left = taken - counted;
         assert!(left > 1, "{left} ends");
         let en = format!(
-            "{left} ferrules and lugs at ends of wires and cable cores outside the cabinet are crimped on site: the \
-             consumables and the order list do not count them."
+            "{left} ferrules and lugs at ends of wires and cable cores outside the cabinet are crimped on site. They are not counted in the consumables and the order list."
         );
         let nl = format!(
             "{left} adereindhulzen en kabelschoenen aan einden van draden en kabeladers buiten de kast worden ter \
-             plaatse geperst: de verbruiksmaterialen en de bestellijst tellen ze niet mee."
+                 plaatse geperst. Ze zijn niet meegeteld in de verbruiksmaterialen en de bestellijst."
         );
         use ew_schema::ReportKind::{Consumables, CutList, OrderList};
         for kind in [Consumables, OrderList, CutList] {
@@ -1256,7 +1255,7 @@ fn an_end_outside_the_cabinet_leaves_its_ferrule_out_and_keeps_its_marker() {
         let head = lines(&s, kind)[1].clone();
         for says in [
             "at ends of wires and cable cores outside the cabinet are crimped on site",
-            "Wire markers are counted for every end, as the label files print them",
+            "Wire markers are counted for every end, as in the label files",
         ] {
             assert!(head.contains(says), "{kind}: {head}");
         }

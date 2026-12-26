@@ -536,8 +536,8 @@ fn the_wire_lists_first_page_says_how_to_read_it_from_the_settings() {
     assert_eq!(first[0], "How to read these papers", "{first:#?}");
     for words in [
         "50 mm at each end",
-        "80 mm at each end and 250 mm across a door's hinge",
-        "A wire's marker carries the wire's number.",
+        "80 mm at each end and 250 mm across a door hinge",
+        "The marker of a wire shows the wire number.",
         turned,
     ] {
         assert_eq!(
@@ -585,10 +585,10 @@ fn how_to_read_the_papers_says_what_holds_for_the_sample() {
     let s = common::sample();
     let notes = reading(&s, true);
     for words in [
-        "routed, the way along the ducts with 50 mm at each end and 300 mm across a door's hinge",
-        "entered by hand, as entered",
-        "written here with /",
-        "is cut, laid and landed on site, at its cabinet end too",
+        "routed along the ducts, plus 50 mm at each end and 300 mm across a door hinge",
+        "entered manually, used as entered",
+        "separated here by /",
+        "is cut, laid and connected on site, also at the cabinet end. It is not in",
         "Work in this order",
         "Colours: ",
         "BU blue",
@@ -778,11 +778,10 @@ fn a_strip_whose_field_side_differs_per_terminal_says_so() {
         }
     }
     let notes = reading(&common::session_of(project, records, lib), true);
-    let words = "On -X1011 the field side differs per terminal: the CP column gives each wire's clamp.";
+    let words = "On -X1011 the field side differs per terminal. The CP column shows the clamp of each wire.";
     assert!(says(&notes, words), "{notes:#?}");
     // Once, beside the sides, what the wire list's clamps a and b are.
-    let clamps = "A terminal's clamp a is its Side 1 and clamp b its Side 2, as the terminal diagram draws them; the \
-                  wire list writes the clamp after the terminal, as -X1:3/a.";
+    let clamps = "In the terminal diagram, clamp a of a terminal is Side 1 and clamp b is Side 2. The wire list shows the clamp after the terminal, as in -X1:3/a.";
     assert!(says(&notes, clamps), "{notes:#?}");
 }
 
@@ -836,10 +835,10 @@ fn how_to_read_the_papers_of_a_project_without_a_layout() {
             && !matches!(r, ew_schema::Record::ReportBlock(b) if b.layout_page.is_some())
     });
     let notes = reading(&common::session_of(project, records, lib), true);
-    for gone in ["routed,", "door's hinge", "≈"] {
+    for gone in ["routed,", "door hinge", "≈"] {
         assert!(!says(&notes, gone), "{gone}: {notes:#?}");
     }
-    assert!(says(&notes, "A length of — is none"), "{notes:#?}");
+    assert!(says(&notes, "If the length is —"), "{notes:#?}");
 }
 
 /// Where no way crosses a door's hinge (the wires into the door typed), the routed length holds no door loop; where no
@@ -852,7 +851,7 @@ fn how_to_read_the_papers_follows_the_door_the_site_and_the_marking() {
     let mut sample = common::session_of(project.clone(), records.clone(), lib.clone());
     let notes = reading(&sample, true);
     assert!(
-        says(&notes, "names the end it sits on, then its far end"),
+        says(&notes, "wire shows the end it is on, then the far end"),
         "{notes:#?}"
     );
     let wires = sample.query().get::<ew_derive::WireRecordSet>(());
@@ -882,7 +881,7 @@ fn how_to_read_the_papers_follows_the_door_the_site_and_the_marking() {
         }
     }
     let no_door = reading(&common::session_of(project, typed, lib), true);
-    assert!(!says(&no_door, "door's hinge"), "{no_door:#?}");
+    assert!(!says(&no_door, "door hinge"), "{no_door:#?}");
     assert!(says(&no_door, "50 mm at each end"), "{no_door:#?}");
     let targets: Vec<serde_json::Value> = site
         .into_iter()
@@ -941,7 +940,7 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
     assert!(
         says(
             &en,
-            "A tube with an end outside the cabinet, at an external point (ext.) or in another location, is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out."
+            "A tube with an end outside the cabinet, at an external point (ext.) or in another location, is cut, laid and connected on site, also at the cabinet end. It is not in the cut list."
         ),
         "{en:#?}"
     );
@@ -949,7 +948,7 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
     assert!(
         says(
             &nl,
-            "Een slang met een eind buiten de kast, op een extern punt (ext.) of in een andere locatie, wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg."
+            "Een slang met een eind buiten de kast, op een extern punt (ext.) of in een andere locatie, wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast. Dit staat niet in de afkortlijst."
         ),
         "{nl:#?}"
     );
@@ -961,14 +960,14 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
     assert!(
         says(
             &en,
-            "A wire or a tube with an end outside the cabinet, at an external point (ext.) or in another location, is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out."
+            "A wire or a tube with an end outside the cabinet, at an external point (ext.) or in another location, is cut, laid and connected on site, also at the cabinet end. It is not in the cut list."
         ),
         "{en:#?}"
     );
     assert!(
         says(
             &nl,
-            "Een draad of een slang met een eind buiten de kast, op een extern punt (ext.) of in een andere locatie, wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg."
+            "Een draad of een slang met een eind buiten de kast, op een extern punt (ext.) of in een andere locatie, wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast. Dit staat niet in de afkortlijst."
         ),
         "{nl:#?}"
     );
@@ -981,14 +980,14 @@ fn how_to_read_the_papers_site_line_tracks_wires_and_tubes() {
     assert!(
         says(
             &en,
-            "A wire with an end outside the cabinet, at an external point (ext.) or in another location, is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out."
+            "A wire with an end outside the cabinet, at an external point (ext.) or in another location, is cut, laid and connected on site, also at the cabinet end. It is not in the cut list."
         ),
         "{en:#?}"
     );
     assert!(
         says(
             &nl,
-            "Een draad met een eind buiten de kast, op een extern punt (ext.) of in een andere locatie, wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg."
+            "Een draad met een eind buiten de kast, op een extern punt (ext.) of in een andere locatie, wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast. Dit staat niet in de afkortlijst."
         ),
         "{nl:#?}"
     );

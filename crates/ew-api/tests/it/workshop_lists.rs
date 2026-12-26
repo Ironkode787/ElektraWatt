@@ -240,7 +240,7 @@ fn the_cut_list_says_at_its_head_what_a_tubes_piece_holds() {
 /// with every length typed they do not.
 #[test]
 fn the_cut_list_says_at_its_head_that_a_tubes_length_is_an_estimate() {
-    const WORDS: &str = "is the project's estimate for its two locations: measure the tube before it is cut";
+    const WORDS: &str = "is an estimate from the project for the two locations. Measure the tube before it is cut";
     let mut s = common::sample();
     let lines_typed: Vec<String> = {
         let q = s.query();
@@ -792,7 +792,7 @@ fn the_assembly_heading_says_against_turned_on_no_rail_and_at_least() {
     let x1011 = strip_rows(&s, "-X1011");
     assert!(
         x1011[0].starts_with("heading,+CAB-X1011 · on rail ")
-            && x1011[0].contains(" · its end bracket against +CAB-X1031 · 5 terminals · ")
+            && x1011[0].contains(" · end bracket against +CAB-X1031 · 5 terminals · ")
             && x1011[0].contains(" mm with its end brackets,"),
         "{x1011:#?}"
     );
@@ -812,7 +812,7 @@ fn the_assembly_heading_says_against_turned_on_no_rail_and_at_least() {
     );
     let x1021 = strip_rows(&s, "-X1021");
     assert!(
-        x1021[0].contains(" · turned, its first terminal at the right · 8 terminals · "),
+        x1021[0].contains(" · turned, first terminal at the right · 8 terminals · "),
         "{x1021:#?}"
     );
     let terminals: Vec<&str> = x1021
@@ -840,7 +840,7 @@ fn the_assembly_heading_says_against_turned_on_no_rail_and_at_least() {
     let x1031 = strip_rows(&s, "-X1031");
     assert_eq!(
         x1031[0],
-        "heading,+CAB-X1031 · on no rail · 5 terminals · at least 43 mm with its end brackets,,,,,,,,,,",
+        "heading,+CAB-X1031 · not on a rail · 5 terminals · at least 43 mm with its end brackets,,,,,,,,,,",
         "{x1031:#?}"
     );
     assert!(x1031[1].starts_with("data,1,End bracket,"), "{x1031:#?}");
@@ -1012,7 +1012,7 @@ fn the_assembly_lists_count_from_a_datum_corner_on_the_right() {
             .clone()
     };
     assert!(
-        row("heading,\"Rail 1 ").contains("positions from its right end"),
+        row("heading,\"Rail 1 ").contains("positions from the right end"),
         "{all:#?}"
     );
     let strip = all
@@ -1065,14 +1065,14 @@ fn the_plate_the_duct_and_what_mounts_on_another_device_have_their_place() {
     };
     let heading = find(&all, "heading,\"-UC1 · Mounting plate, page 902 · ");
     assert!(
-        heading.contains("measured from the enclosure's bottom-left corner, seen from the front"),
+        heading.contains("measured from the bottom-left corner of the enclosure, seen from the front"),
         "{heading}"
     );
     let plate = find(&all, "data,,Mounting plate,+CAB-UC1-U1,");
     assert!(plate.contains(",\"X 40–560, Y 40–760\","), "{plate}");
     let duct = find(
         &all,
-        "heading,\"Duct 1 · Mounting plate, page 902 · cut to 470 mm · its centre line at Y ",
+        "heading,\"Duct 1 · Mounting plate, page 902 · cut to 470 mm · centre line at Y ",
     );
     assert!(
         duct.ends_with(" · 40 mm wide on the plate, 60 mm high\",,,,,,,,,,"),
@@ -1100,7 +1100,7 @@ fn the_plate_the_duct_and_what_mounts_on_another_device_have_their_place() {
     let x2 = ew_ids::Id::from_uuid(s.resolve_reference("tag:-201X2").expect("-201X2"));
     let q = s.query();
     let old = q.devices().get(x2).expect("-201X2").parts[0].part.copy;
-    let mut copy: LibCopy<Part> = LibCopy::clone(q.table::<LibCopy<Part>>().get(old).expect("its part"));
+    let mut copy: LibCopy<Part> = LibCopy::clone(q.table::<LibCopy<Part>>().get(old).expect("the part"));
     drop(q);
     let item = ew_ids::Uuid::from_u128(0x5e42_0000_0000_4000_8000_0000_0000_0502);
     copy.item_id = ew_ids::Id::from_uuid(item);
@@ -1185,7 +1185,7 @@ fn a_gap_after_a_device_without_a_width_is_not_known() {
     let x1 = ew_ids::Id::from_uuid(s.resolve_reference("tag:-201X1").expect("-201X1"));
     let q = s.query();
     let old = q.devices().get(x1).expect("-201X1").parts[0].part.copy;
-    let mut copy: LibCopy<Part> = LibCopy::clone(q.table::<LibCopy<Part>>().get(old).expect("its part"));
+    let mut copy: LibCopy<Part> = LibCopy::clone(q.table::<LibCopy<Part>>().get(old).expect("the part"));
     drop(q);
     let item = ew_ids::Uuid::from_u128(0x5e42_0000_0000_4000_8000_0000_0000_0501);
     copy.item_id = ew_ids::Id::from_uuid(item);

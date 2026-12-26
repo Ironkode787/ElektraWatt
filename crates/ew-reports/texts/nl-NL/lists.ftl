@@ -239,66 +239,66 @@ title-sizes-control = DRAADDOORSNEDEN: STUURSTROOMCIRCUITS
 title-sizes-mains = DRAADDOORSNEDEN: HOOFDSTROOMCIRCUITS
 cell-sizes-note = Staat in het schema geen doorsnede of markering, dan geldt de standaarddoorsnede of -markering.
 # A plugged sensor without a connecting cable in its part (doc 11 §8.4 rule 17).
-cell-plugged-no-cable = ingestoken, zijn artikel noemt geen kabel
+cell-plugged-no-cable = ingestoken, het artikel heeft geen kabel
 cell-cable-no-csa = geen doorsnede
 cell-cable-type-no-csa = { $p0 } · geen doorsnede
 cell-cable-overview = Kabeloverzicht
 cell-bridges = Bruggen
 read-head = Zo leest u deze papieren
-read-length = Lengte mm is de lengte om af te knippen: { $p0 }.
-read-length-routed = gerouteerd, de weg langs de kabelgoten met { $p0 } mm aan elk eind
-read-length-routed-door = gerouteerd, de weg langs de kabelgoten met { $p0 } mm aan elk eind en { $p1 } mm over een deurscharnier
-read-length-typed = met de hand ingevuld, zoals ingevuld
-read-length-stale = Een draadlengte na ≈, los of in een som, hoort bij een loop die niet meer klopt en kan te kort of te lang zijn: routeer op de paneelpagina van de kast voordat er iets wordt geknipt of besteld.
-read-length-missing = Bij — is er geen lengte: de monteur meet de draad.
-read-marker-destination = De merker van een draad noemt zijn andere eind; zijn twee regels staan hier met /.
-read-marker-destination-plain = De merker van een draad noemt zijn andere eind.
-read-marker-number = De merker van een draad draagt het draadnummer.
-read-marker-both = De merker van een draad noemt zijn eigen eind en dan het andere; zijn regels staan hier met /.
-read-marker-both-plain = De merker van een draad noemt zijn eigen eind en dan het andere, op twee regels.
-read-marker-potential = De merker van een draad draagt de naam van zijn potentiaal; een PLC-signaal dat niemand een naam gaf, draagt de naam uit zijn voeding en zijn pen, niet zijn adres.
-read-unmarked-cores-jumpers = Kabeladers en draden met beide einden op één apparaat krijgen er geen.
-read-unmarked-cores = Kabeladers krijgen er geen: hun kleur of nummer noemt ze.
-read-unmarked-jumpers = Een draad met beide einden op één apparaat krijgt er geen.
+read-length = Lengte mm is de kniplengte: { $p0 }.
+read-length-routed = gerouteerd langs de kabelgoten, plus { $p0 } mm aan elk eind
+read-length-routed-door = gerouteerd langs de kabelgoten, plus { $p0 } mm aan elk eind en { $p1 } mm over een deurscharnier
+read-length-typed = handmatig ingevuld, ongewijzigd overgenomen
+read-length-stale = Een draadlengte na ≈, los of in een som, hoort bij een loop die niet meer klopt en kan te kort of te lang zijn. Gebruik Routeren op de paneelpagina van de kast voordat er iets wordt geknipt of besteld.
+read-length-missing = Staat er — als lengte, dan meet de monteur de draad.
+read-marker-destination = De merker van een draad toont het andere eind. De twee regels van de merker zijn hier gescheiden door /.
+read-marker-destination-plain = De merker van een draad toont het andere eind.
+read-marker-number = De merker van een draad toont het draadnummer.
+read-marker-both = De merker van een draad toont eerst het eigen eind en dan het andere. De regels van de merker zijn hier gescheiden door /.
+read-marker-both-plain = De merker van een draad toont eerst het eigen eind en dan het andere, op twee regels.
+read-marker-potential = De merker van een draad toont de naam van de potentiaal. Bij een PLC-signaal zonder naam is dat de naam uit de voeding en de pen, niet het adres.
+read-unmarked-cores-jumpers = Kabeladers en draden met beide einden op één apparaat hebben geen merker.
+read-unmarked-cores = Kabeladers hebben geen merker. Ze zijn herkenbaar aan kleur of nummer.
+read-unmarked-jumpers = Een draad met beide einden op één apparaat heeft geen merker.
 read-sides = { $form ->
         [mixed] { $strips ->
             [every] De veldzijde verschilt per klem
            *[named] Op { $tags } verschilt de veldzijde per klem
-        }: de kolom Aansluitpunt geeft de aansluiting van elke draad.
+        }. De kolom Aansluitpunt toont de aansluiting van elke draad.
        *[other] { $strips ->
             [every] Op een klem
            *[named] Op { $tags }
         } { $form ->
             [sides] is { $first } de bedrading van de kast en { $second } het veld.
-            [shared] is { $first } de bedrading van de kast en { $second } het veld, waarop ook draden van de kast liggen.
+            [shared] is { $first } de bedrading van de kast en { $second } het veld, waarop ook kastbedrading zit.
             [cabinet] zijn beide zijden de bedrading van de kast.
-            [field] gaan beide zijden naar het veld: de kolom Aansluitpunt geeft de aansluiting van elke draad.
+            [field] gaan beide zijden naar het veld. De kolom Aansluitpunt toont de aansluiting van elke draad.
             [open-cabinet] is { $first } de bedrading van de kast en heeft { $second } geen draad.
            *[open-field] gaat { $first } naar het veld en heeft { $second } geen draad.
         }
     }
-read-clamps = Aansluiting a van een klem is haar Zijde 1 en aansluiting b haar Zijde 2, zoals het klemmenschema ze tekent; de draadlijst schrijft de aansluiting achter de klem, zoals -X1:3/a.
+read-clamps = In het klemmenschema is aansluiting a van een klem Zijde 1 en aansluiting b Zijde 2. De draadlijst toont de aansluiting achter de klem, zoals in -X1:3/a.
 read-colours = Kleuren: { $p0 }.
 read-colour = { $p0 } { $p1 }
 read-site = { $what ->
         [both] Een draad of een slang
         [wires] Een draad
        *[tubes] Een slang
-    } met een eind buiten de kast, op een extern punt (ext.) of in een andere locatie, wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast: de afkortlijst laat hem weg.
+    } met een eind buiten de kast, op een extern punt (ext.) of in een andere locatie, wordt ter plaatse geknipt, gelegd en aangesloten, ook in de kast. Dit staat niet in de afkortlijst.
 list-cut-left-out = { $what ->
-        [both] Draden en slangen met een eind buiten de kast worden ter plaatse geknipt en staan niet in deze lijst: de draadlijst en de slangenlijst noemen ze. Een bestellengte telt zulke slangen mee.
-        [wires] Draden met een eind buiten de kast worden ter plaatse geknipt en staan niet in deze lijst: de draadlijst noemt ze.
-       *[tubes] Slangen met een eind buiten de kast worden ter plaatse geknipt en staan niet in deze lijst: de slangenlijst noemt ze. Een bestellengte telt ze mee.
+        [both] Draden en slangen met een eind buiten de kast worden ter plaatse geknipt en staan niet in deze lijst. Zie de draadlijst en de slangenlijst. In bestellengtes zijn deze slangen meegeteld.
+        [wires] Draden met een eind buiten de kast worden ter plaatse geknipt en staan niet in deze lijst. Zie de draadlijst.
+       *[tubes] Slangen met een eind buiten de kast worden ter plaatse geknipt en staan niet in deze lijst. Zie de slangenlijst. In bestellengtes zijn deze slangen meegeteld.
     }
-list-consumables-lengths-left-out = Draden naar een andere locatie, of naar een extern punt (ext.), worden ter plaatse gelegd: hun lengtes tellen hier niet mee, wat hun einden vragen wel. De draadlijst noemt ze.
-list-consumables-left-out = Draden met een eind buiten de kast worden ter plaatse gelegd: hun lengtes tellen hier niet mee. De draadlijst noemt deze draden. Draadmerkers tellen mee voor elk eind, zoals de labelbestanden ze afdrukken.
+list-consumables-lengths-left-out = Draden naar een andere locatie, of naar een extern punt (ext.), worden ter plaatse gelegd. De lengtes zijn hier niet meegeteld, het materiaal voor de einden wel. Zie de draadlijst voor deze draden.
+list-consumables-left-out = Draden met een eind buiten de kast worden ter plaatse gelegd. De lengtes zijn hier niet meegeteld. Zie de draadlijst voor deze draden. Draadmerkers zijn voor elk eind meegeteld, zoals in de labelbestanden.
 list-ends-left-out = { $count ->
-        [one] 1 adereindhuls of kabelschoen aan een eind van een draad of kabelader buiten de kast wordt ter plaatse geperst: de verbruiksmaterialen en de bestellijst tellen hem niet mee.
-       *[other] { $count } adereindhulzen en kabelschoenen aan einden van draden en kabeladers buiten de kast worden ter plaatse geperst: de verbruiksmaterialen en de bestellijst tellen ze niet mee.
+        [one] 1 adereindhuls of kabelschoen aan een eind van een draad of kabelader buiten de kast wordt ter plaatse geperst. Die is niet meegeteld in de verbruiksmaterialen en de bestellijst.
+       *[other] { $count } adereindhulzen en kabelschoenen aan einden van draden en kabeladers buiten de kast worden ter plaatse geperst. Ze zijn niet meegeteld in de verbruiksmaterialen en de bestellijst.
     }
-list-tube-allowance = Slang is geteld zoals zij wordt geknipt: de lengte van elke slang en { $p0 } mm extra aan elk eind.
-list-cut-allowance = Een stuk slang is haar lengte met een kniptoeslag van { $p0 } mm aan elk eind.
-list-cut-estimate = Een slanglengte na ≈ is de schatting van het project voor haar twee locaties: meet de slang voordat zij wordt geknipt.
+list-tube-allowance = Slang is geteld op kniplengte: de lengte van elke slang plus { $p0 } mm aan elk eind.
+list-cut-allowance = De kniplengte van een slang is de slanglengte plus een kniptoeslag van { $p0 } mm aan elk eind.
+list-cut-estimate = Een slanglengte na ≈ is een schatting uit het project voor de twee locaties. Meet de slang voordat die wordt geknipt.
 read-order = Werk in deze volgorde: boren (boortekeningen, gatentabel), monteren (montagelijsten), knippen (afkortlijst), bedraden (draadlijst), merken (labelbestanden).
 cell-structure = Structuur
 cell-device = Apparaat
@@ -307,50 +307,50 @@ list-heading-continued = { $p0 } (vervolg)
 
 ## Why a list has no rows
 
-not-derived-unsupported = Niet berekend: deze versie maakt deze lijst niet
-not-derived-cycle = Niet berekend: de lijst hangt af van haar eigen pagina's
+not-derived-unsupported = Niet berekend: deze lijst is niet beschikbaar in deze versie
+not-derived-cycle = Niet berekend: de lijst hangt af van de eigen pagina's
 list-empty = Geen rijen om weer te geven
 list-no-rows-yet = Nog geen rijen. { $p0 }
 # What gives a list of each kind its rows: the kind's hint in Report block…, and after `list-no-rows-yet` the note of
 # the page of a list while it has no rows.
-list-fills-toc = De pagina's van het project geven deze lijst haar rijen.
-list-fills-structure-overview = Een structuuraanduiding of een apparaatkenmerk geeft deze lijst haar rijen.
-list-fills-parts-summary = Een apparaat met een artikel geeft deze lijst haar rijen.
-list-fills-parts-list = Een apparaat met een artikel geeft deze lijst haar rijen.
-list-fills-device-list = Een apparaat geeft deze lijst haar rijen.
-list-fills-terminal-diagram = Een klemmenstrook met klemmen geeft deze lijst haar rijen.
-list-fills-terminal-overview = Een klemmenstrook geeft deze lijst haar rijen.
-list-fills-cable-overview-diagrams = Een kabel geeft deze lijst haar rijen.
-list-fills-wire-list = Een draad geeft deze lijst haar rijen.
-list-fills-plc-overview = Een PLC-kaart met kanalen geeft deze lijst haar rijen.
-list-fills-io-list = Een PLC-kanaal geeft deze lijst haar rijen.
-list-fills-plc-card-list = Een PLC-kaart geeft deze lijst haar rijen.
-list-fills-network-address-list = Een buspoort met een adres geeft deze lijst haar rijen.
-list-fills-bus-overview = Een busstation op een net geeft deze lijst haar rijen.
-list-fills-bus-cable-list = Een buskabel geeft deze lijst haar rijen.
-list-fills-iolink-port-list = Een poort van een IO-Link-master geeft deze lijst haar rijen.
-list-fills-safety-io-list = Een veiligheidskanaal geeft deze lijst haar rijen.
-list-fills-potential-overview = Een potentiaal geeft deze lijst haar rijen.
-list-fills-revision-overview = Een revisie geeft deze lijst haar rijen.
-list-fills-open-items = Een openstaand punt van de controle, zoals een waarde die nog moet worden bepaald, geeft deze lijst haar rijen.
-list-fills-numbering-report = Een vastgezet kenmerk of een vastgezet draadnummer geeft deze lijst haar rijen.
-list-fills-enclosure-legend = Een apparaat op een montagevlak geeft deze lijst haar rijen.
-list-fills-check-report = Een bevinding van de controle geeft deze lijst haar rijen.
-list-fills-tube-list = Een slang geeft deze lijst haar rijen.
-list-fills-tube-cut-list = Een slang geeft deze lijst haar rijen.
-list-fills-tube-labels = Een slang geeft deze lijst haar rijen.
-list-fills-valve-terminal-config = Een ventieleiland geeft deze lijst haar rijen; plaats er een via Apparaat ▸ Ventieleilanden.
-list-fills-medium-overview = Een medium op een slang geeft deze lijst haar rijen.
-list-fills-actuator-list = Een cilinder, een grijper of een aandrijving geeft deze lijst haar rijen.
-list-fills-air-consumption = Een persluchtaansluiting op een fluïdumpagina en de cilinders die zij voedt geven deze lijst haar rijen.
-list-fills-labels = Een label van de werkplaats geeft deze lijst haar rijen.
-list-fills-assembly-list = Een klemmenstrook geeft deze lijst haar rijen.
-list-fills-cut-list = Een rail, een kabelgoot, een kabel, een draad of een slang geeft deze lijst haar rijen.
-list-fills-consumables = Een draad of een label van de werkplaats geeft deze lijst haar rijen.
-list-fills-hole-table = Een gat van een vlak geeft deze lijst haar rijen.
-list-fills-order-list = Een artikel van het werk, een draad of een label van de werkplaats geeft deze lijst haar rijen.
-list-fills-profile-tables = Een aderkleur- of aderdoorsnederegel in Projecteigenschappen geeft deze lijst haar rijen.
-list-fills-sql = De SQL-query van het blok geeft deze lijst haar rijen.
+list-fills-toc = Deze lijst wordt gevuld op basis van de pagina's van het project.
+list-fills-structure-overview = Deze lijst wordt gevuld op basis van de structuuraanduidingen en apparaatkenmerken.
+list-fills-parts-summary = Deze lijst wordt gevuld op basis van de apparaten met een artikel.
+list-fills-parts-list = Deze lijst wordt gevuld op basis van de apparaten met een artikel.
+list-fills-device-list = Deze lijst wordt gevuld op basis van de apparaten.
+list-fills-terminal-diagram = Deze lijst wordt gevuld op basis van de klemmenstroken met klemmen.
+list-fills-terminal-overview = Deze lijst wordt gevuld op basis van de klemmenstroken.
+list-fills-cable-overview-diagrams = Deze lijst wordt gevuld op basis van de kabels.
+list-fills-wire-list = Deze lijst wordt gevuld op basis van de draden.
+list-fills-plc-overview = Deze lijst wordt gevuld op basis van de PLC-kaarten met kanalen.
+list-fills-io-list = Deze lijst wordt gevuld op basis van de PLC-kanalen.
+list-fills-plc-card-list = Deze lijst wordt gevuld op basis van de PLC-kaarten.
+list-fills-network-address-list = Deze lijst wordt gevuld op basis van de buspoorten met een adres.
+list-fills-bus-overview = Deze lijst wordt gevuld op basis van de busstations op een net.
+list-fills-bus-cable-list = Deze lijst wordt gevuld op basis van de buskabels.
+list-fills-iolink-port-list = Deze lijst wordt gevuld op basis van de poorten van de IO-Link-masters.
+list-fills-safety-io-list = Deze lijst wordt gevuld op basis van de veiligheidskanalen.
+list-fills-potential-overview = Deze lijst wordt gevuld op basis van de potentialen.
+list-fills-revision-overview = Deze lijst wordt gevuld op basis van de revisies.
+list-fills-open-items = Deze lijst wordt gevuld op basis van de openstaande punten van de controle, zoals waarden die nog moeten worden bepaald.
+list-fills-numbering-report = Deze lijst wordt gevuld op basis van de vastgezette kenmerken en vastgezette draadnummers.
+list-fills-enclosure-legend = Deze lijst wordt gevuld op basis van de apparaten op een montagevlak.
+list-fills-check-report = Deze lijst wordt gevuld op basis van de bevindingen van de controle.
+list-fills-tube-list = Deze lijst wordt gevuld op basis van de slangen.
+list-fills-tube-cut-list = Deze lijst wordt gevuld op basis van de slangen.
+list-fills-tube-labels = Deze lijst wordt gevuld op basis van de slangen.
+list-fills-valve-terminal-config = Deze lijst wordt gevuld op basis van de ventieleilanden. Plaats er een via Apparaat ▸ Ventieleilanden.
+list-fills-medium-overview = Deze lijst wordt gevuld op basis van de media op de slangen.
+list-fills-actuator-list = Deze lijst wordt gevuld op basis van de cilinders, grijpers en aandrijvingen.
+list-fills-air-consumption = Deze lijst wordt gevuld op basis van de persluchtaansluitingen op de fluïdumpagina's en de cilinders die ze voeden.
+list-fills-labels = Deze lijst wordt gevuld op basis van de werkplaatslabels.
+list-fills-assembly-list = Deze lijst wordt gevuld op basis van de klemmenstroken.
+list-fills-cut-list = Deze lijst wordt gevuld op basis van de rails, kabelgoten, kabels, draden en slangen.
+list-fills-consumables = Deze lijst wordt gevuld op basis van de draden en werkplaatslabels.
+list-fills-hole-table = Deze lijst wordt gevuld op basis van de gaten in de vlakken.
+list-fills-order-list = Deze lijst wordt gevuld op basis van de artikelen van het werk, de draden en de werkplaatslabels.
+list-fills-profile-tables = Deze lijst wordt gevuld op basis van de aderkleur- en aderdoorsnederegels in Projecteigenschappen.
+list-fills-sql = Deze lijst wordt gevuld op basis van de SQL-query van het blok.
 
 ## A value in words, and a value still to be decided or missing
 
@@ -496,13 +496,13 @@ cell-label-for-elsewhere = { $p0 } · in { $p1 }, niet in de kast gemonteerd
 cell-label-for-machine = { $p0 } · op de machine, niet in de kast gemonteerd
 cell-label-for-level = { $p0 } · Etage { $p1 }
 cell-label-named = { $p0 } · { $p1 }
-cell-joined-on-site = { $p0 } · { $p1 } komt erbij ter plaatse
+cell-joined-on-site = { $p0 } · { $p1 } wordt ter plaatse toegevoegd
 cell-label-does-not-fit = past niet op het merkerartikel
 
 ## The workshop lists (doc 13 §3.6, §6, §9.3)
 
 cell-assembly-heading = { $strip } · { $rail ->
-        [0] op geen rail
+        [0] niet op een rail
        *[other] op rail { $rail }{ $surface ->
             [none] {""}
            *[other] {" · "}{ $surface } ·
@@ -546,12 +546,12 @@ cell-gap = Tussenruimte
 cell-gap-from-start = vanaf het begin van de rail
 cell-gap-not-known = na { $p0 }: niet bekend
 cell-gap-to-end = tot het eind van de rail
-cell-surface-heading = { $p0 }, pagina { $p1 }, { $p2 } · apparaten zonder rail, hun midden gemeten vanaf de hoek { $p3 }
+cell-surface-heading = { $p0 }, pagina { $p1 }, { $p2 } · apparaten zonder rail, midden gemeten vanaf de hoek { $p3 }
 cell-cable-gland = Kabelwartel
 cell-at-xy = X { $p0 }, Y { $p1 }
 cell-centre-at = midden op { $p0 }
 cell-at-xy-span = X { $p0 }–{ $p1 }, Y { $p2 }–{ $p3 }
-cell-plate-heading = { $p0 } · Montageplaat, pagina { $p1 } · haar plaats in de kast, gemeten vanaf de hoek { $p2 } van de kast, gezien van voren
+cell-plate-heading = { $p0 } · Montageplaat, pagina { $p1 } · plaats in de kast, gemeten vanaf de hoek { $p2 } van de kast, gezien van voren
 cell-enclosure = Kast
 cell-mounting-plate = Montageplaat
 cell-plate-in = in { $p0 }
@@ -565,7 +565,7 @@ cell-in-holes = { $count ->
         [one] in gat { $holes }
        *[other] in gaten { $holes }
     }
-cell-unplaced-heading = Niet geplaatst in de layout van { $p0 }: geen papier geeft deze een plaats
+cell-unplaced-heading = Niet geplaatst in de layout van { $p0 }
 cell-not-placed = plaats ontbreekt
 cell-place-and-change = { $p0 }; { $p1 }
 cell-bridges-of = Bruggen van { $p0 }
@@ -645,7 +645,7 @@ cell-counted-ducts = { $count ->
 cell-counted-cable = lengte van { $cables }
 # $mm is the cut allowance in millimetres, "0" for none.
 cell-counted-tubes = { $count ->
-        [one] 1 slang, haar lengte{ $mm ->
+        [one] 1 slang, de lengte{ $mm ->
             [0] { "" }
            *[other] {" "}en { $mm } mm extra aan elk eind
         }
@@ -687,8 +687,8 @@ cell-counted-ends = { $count ->
        *[other] { $count } draadeinden
     }
 cell-counted-twin-ends = { $count ->
-        [one] 1 klem die twee draden neemt
-       *[other] { $count } klemmen die twee draden nemen
+        [one] 1 klem met twee draden
+       *[other] { $count } klemmen met twee draden
     }
 cell-set-labels = { $p0 } { $p1 }
 cell-twin-size = 2 × { $p0 }
@@ -754,12 +754,12 @@ air-leakage = Lektoeslag { $p0 } %
 air-counted-in = Geteld bij { $p0 }
 air-cylinder-double = { $p0 } mm, dubbelwerkend
 air-cylinder-single = { $p0 } mm, enkelwerkend
-air-note-no-medium = geen medium bereikt zijn poorten
-air-note-no-pressure = zijn medium is geen perslucht boven 0 bar
+air-note-no-medium = de poorten hebben geen medium
+air-note-no-pressure = het medium is geen perslucht boven 0 bar
 air-note-no-part = niet geteld: geen artikel
 air-note-not-sized = niet geteld: geen { $p0 } in { $p1 }
 air-note-no-cycles = niet geteld: geen cycli per minuut
-air-note-1 = Gemiddelde vraag bij de cycli per minuut die voor elke actuator zijn getypt, in liters vrije lucht bij 1,013 bar (Nl), bij de werkdruk die elke poort bereikt.
-air-note-2 = Per cyclus: het slagvolume van de cilinder in beide richtingen × (p + 1,013)/1,013, het binnenvolume van zijn werkslangen × p/1,013, elk eenmaal. Kracht: p × oppervlak, theoretisch; de veer van een enkelwerkende cilinder is niet afgetrokken.
-air-note-3 = Niet geteld: slagtijden en de pieken van bewegingen die samenvallen; drukverlies in slangen, koppelingen en ventielen; smoorventielen; dode volumes; ejectoren, blaasmondstukken en andere verbruikers die geen actuator zijn. Een nominaal debiet is het getal van de fabrikant in l/min vrije lucht.
+air-note-1 = Gemiddelde vraag in liters vrije lucht bij 1,013 bar (Nl). Deze is berekend uit de cycli per minuut die voor elke actuator zijn ingevuld en de werkdruk aan elke poort.
+air-note-2 = Per cyclus: het slagvolume van de cilinder in beide richtingen × (p + 1,013)/1,013, plus het binnenvolume van de werkslangen × p/1,013, elk eenmaal geteld. Theoretische kracht: p × oppervlak. De veer van een enkelwerkende cilinder is niet afgetrokken.
+air-note-3 = Niet geteld: slagtijden, pieken van samenvallende bewegingen, drukverlies in slangen, koppelingen en ventielen, smoorventielen, dode volumes, en verbruikers die geen actuator zijn, zoals ejectoren en blaasmondstukken. Een nominaal debiet is de waarde van de fabrikant in l/min vrije lucht.
 air-note-4 = ≈: een slanglengte is geschat, of ontbreekt en is niet geteld.

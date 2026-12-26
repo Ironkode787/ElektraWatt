@@ -239,67 +239,67 @@ title-sizes-control = WIRE SIZES: CONTROL CIRCUITS
 title-sizes-mains = WIRE SIZES: MAINS CIRCUITS
 cell-sizes-note = If size or sign is not indicated in diagram, standard size or sign is to be used.
 # A plugged sensor without a connecting cable in its part (doc 11 §8.4 rule 17).
-cell-plugged-no-cable = plugged in, its part names no cable
+cell-plugged-no-cable = plugged in, the part has no cable
 cell-cable-no-csa = no cross-section
 cell-cable-type-no-csa = { $p0 } · no cross-section
 cell-cable-overview = Cable overview
 cell-bridges = Bridges
 read-head = How to read these papers
 read-length = Length mm is the length to cut: { $p0 }.
-read-length-routed = routed, the way along the ducts with { $p0 } mm at each end
-read-length-routed-door = routed, the way along the ducts with { $p0 } mm at each end and { $p1 } mm across a door's hinge
-read-length-typed = entered by hand, as entered
-read-length-stale = A wire's length after ≈, alone or in a sum, was laid along a way that no longer holds and can be too short or too long: run Route on the cabinet's panel page before anything is cut or ordered.
-read-length-missing = A length of — is none: the fitter measures the wire.
-read-marker-destination = A wire's marker names its far end; its two lines are written here with /.
-read-marker-destination-plain = A wire's marker names its far end.
-read-marker-number = A wire's marker carries the wire's number.
-read-marker-both = A wire's marker names the end it sits on, then its far end; its lines are written here with /.
-read-marker-both-plain = A wire's marker names the end it sits on, then its far end, on two lines.
-read-marker-potential = A wire's marker carries the name of its potential; a PLC signal that nobody named carries the name built from its supply and its pin, not its address.
-read-unmarked-cores-jumpers = Cable cores and wires with both ends on one device carry none.
-read-unmarked-cores = Cable cores carry none: their colours or numbers name them.
-read-unmarked-jumpers = A wire with both ends on one device carries none.
+read-length-routed = routed along the ducts, plus { $p0 } mm at each end
+read-length-routed-door = routed along the ducts, plus { $p0 } mm at each end and { $p1 } mm across a door hinge
+read-length-typed = entered manually, used as entered
+read-length-stale = A wire length after ≈, alone or in a sum, belongs to a way that is no longer valid and can be too short or too long. Run Route on the panel page of the cabinet before cutting or ordering anything.
+read-length-missing = If the length is —, the fitter measures the wire.
+read-marker-destination = The marker of a wire shows the far end. The two lines of the marker are separated here by /.
+read-marker-destination-plain = The marker of a wire shows the far end.
+read-marker-number = The marker of a wire shows the wire number.
+read-marker-both = The marker of a wire shows the end it is on, then the far end. The lines of the marker are separated here by /.
+read-marker-both-plain = The marker of a wire shows the end it is on, then the far end, on two lines.
+read-marker-potential = The marker of a wire shows the name of the potential. For a PLC signal without a name, it shows the name made from the supply and the pin, not the address.
+read-unmarked-cores-jumpers = Cable cores and wires with both ends on one device have no marker.
+read-unmarked-cores = Cable cores have no marker. They are identified by colour or number.
+read-unmarked-jumpers = A wire with both ends on one device has no marker.
 read-sides = { $form ->
         [mixed] { $strips ->
             [every] The field side differs per terminal
            *[named] On { $tags } the field side differs per terminal
-        }: the CP column gives each wire's clamp.
+        }. The CP column shows the clamp of each wire.
        *[other] { $strips ->
             [every] On a terminal
            *[named] On { $tags }
         } { $form ->
             [sides] { $first } is the cabinet's wiring and { $second } the field.
-            [shared] { $first } is the cabinet's wiring and { $second } the field, with wires of the cabinet on it too.
+            [shared] { $first } is the cabinet's wiring and { $second } the field, which also has cabinet wiring.
             [cabinet] both sides are the cabinet's wiring.
-            [field] both sides go to the field: the CP column gives each wire's clamp.
+            [field] both sides go to the field. The CP column shows the clamp of each wire.
             [open-cabinet] { $first } is the cabinet's wiring and { $second } has no wire.
            *[open-field] { $first } goes to the field and { $second } has no wire.
         }
     }
-read-clamps = A terminal's clamp a is its Side 1 and clamp b its Side 2, as the terminal diagram draws them; the wire list writes the clamp after the terminal, as -X1:3/a.
+read-clamps = In the terminal diagram, clamp a of a terminal is Side 1 and clamp b is Side 2. The wire list shows the clamp after the terminal, as in -X1:3/a.
 read-colours = Colours: { $p0 }.
 read-colour = { $p0 } { $p1 }
 read-site = { $what ->
         [both] A wire or a tube
         [wires] A wire
        *[tubes] A tube
-    } with an end outside the cabinet, at an external point (ext.) or in another location, is cut, laid and landed on site, at its cabinet end too: the cut list leaves it out.
+    } with an end outside the cabinet, at an external point (ext.) or in another location, is cut, laid and connected on site, also at the cabinet end. It is not in the cut list.
 # The head of the cut list: what it leaves out, and what a tube's piece holds beside its length.
 list-cut-left-out = { $what ->
-        [both] Wires and tubes with an end outside the cabinet are cut on site and are not in this list: the wire list and the tube list name them. An order length counts such tubes.
-        [wires] Wires with an end outside the cabinet are cut on site and are not in this list: the wire list names them.
-       *[tubes] Tubes with an end outside the cabinet are cut on site and are not in this list: the tube list names them. An order length counts them.
+        [both] Wires and tubes with an end outside the cabinet are cut on site and are not in this list. See the wire list and the tube list. The order lengths include these tubes.
+        [wires] Wires with an end outside the cabinet are cut on site and are not in this list. See the wire list.
+       *[tubes] Tubes with an end outside the cabinet are cut on site and are not in this list. See the tube list. The order lengths include these tubes.
     }
-list-consumables-lengths-left-out = Wires to another location, or to an external point (ext.), are laid on site: their lengths are not counted here, what their ends take is. The wire list names them.
-list-consumables-left-out = Wires with an end outside the cabinet are laid on site: their lengths are not counted here. The wire list names these wires. Wire markers are counted for every end, as the label files print them.
+list-consumables-lengths-left-out = Wires to another location, or to an external point (ext.), are laid on site. Their lengths are not counted here, but the material for their ends is. See the wire list for these wires.
+list-consumables-left-out = Wires with an end outside the cabinet are laid on site. Their lengths are not counted here. See the wire list for these wires. Wire markers are counted for every end, as in the label files.
 list-ends-left-out = { $count ->
-        [one] 1 ferrule or lug at an end of a wire or cable core outside the cabinet is crimped on site: the consumables and the order list do not count it.
-       *[other] { $count } ferrules and lugs at ends of wires and cable cores outside the cabinet are crimped on site: the consumables and the order list do not count them.
+        [one] 1 ferrule or lug at an end of a wire or cable core outside the cabinet is crimped on site. It is not counted in the consumables and the order list.
+       *[other] { $count } ferrules and lugs at ends of wires and cable cores outside the cabinet are crimped on site. They are not counted in the consumables and the order list.
     }
-list-tube-allowance = Tube is counted by what is cut: each tube's length and { $p0 } mm more at each end.
-list-cut-allowance = A tube's piece is its length and a cut allowance of { $p0 } mm at each end.
-list-cut-estimate = A tube's length after ≈ is the project's estimate for its two locations: measure the tube before it is cut.
+list-tube-allowance = Tube is counted by cut length: the length of each tube plus { $p0 } mm at each end.
+list-cut-allowance = The cut length of a tube is the tube length plus a cut allowance of { $p0 } mm at each end.
+list-cut-estimate = A tube length after ≈ is an estimate from the project for the two locations. Measure the tube before it is cut.
 read-order = Work in this order: drill (drawings for drilling, hole table), mount (assembly lists), cut (cut list), wire (wire list), mark (label files).
 cell-structure = Structure
 cell-device = Device
@@ -308,51 +308,51 @@ list-heading-continued = { $p0 } (continued)
 
 ## Why a list has no rows
 
-not-derived-unsupported = Not computed: this build does not make this list
+not-derived-unsupported = Not computed: this list is not available in this version
 not-derived-cycle = Not computed: the list depends on its own pages
 list-empty = No rows to list
 # The note of the page of a list without rows: $p0 the sentence of what gives it rows (`list-fills-<kind>`).
 list-no-rows-yet = No rows yet. { $p0 }
 # What gives a list of each kind its rows: the kind's hint in Report block…, and after `list-no-rows-yet` the note of
 # the page of a list while it has no rows.
-list-fills-toc = The pages of the project give this list its rows.
-list-fills-structure-overview = A structure identifier or a device tag gives this list its rows.
-list-fills-parts-summary = A device with a part gives this list its rows.
-list-fills-parts-list = A device with a part gives this list its rows.
-list-fills-device-list = A device gives this list its rows.
-list-fills-terminal-diagram = A terminal strip with terminals gives this list its rows.
-list-fills-terminal-overview = A terminal strip gives this list its rows.
-list-fills-cable-overview-diagrams = A cable gives this list its rows.
-list-fills-wire-list = A wire gives this list its rows.
-list-fills-plc-overview = A PLC card with channels gives this list its rows.
-list-fills-io-list = A PLC channel gives this list its rows.
-list-fills-plc-card-list = A PLC card gives this list its rows.
-list-fills-network-address-list = A bus port with an address gives this list its rows.
-list-fills-bus-overview = A bus station on a net gives this list its rows.
-list-fills-bus-cable-list = A bus cable gives this list its rows.
-list-fills-iolink-port-list = A port of an IO-Link master gives this list its rows.
-list-fills-safety-io-list = A safety channel gives this list its rows.
-list-fills-potential-overview = A potential gives this list its rows.
-list-fills-revision-overview = A revision gives this list its rows.
-list-fills-open-items = An open item of the check, such as a value still to be decided, gives this list its rows.
-list-fills-numbering-report = A frozen tag or a frozen wire number gives this list its rows.
-list-fills-enclosure-legend = A device mounted on a mounting surface gives this list its rows.
-list-fills-check-report = A finding of the check gives this list its rows.
-list-fills-tube-list = A tube gives this list its rows.
-list-fills-tube-cut-list = A tube gives this list its rows.
-list-fills-tube-labels = A tube gives this list its rows.
-list-fills-valve-terminal-config = A valve terminal gives this list its rows; place one from Device ▸ Valve terminals.
-list-fills-medium-overview = A medium on a tube gives this list its rows.
-list-fills-actuator-list = A cylinder, a gripper or a drive gives this list its rows.
-list-fills-air-consumption = An air supply drawn on a fluid page and the cylinders it feeds give this list its rows.
-list-fills-labels = A label of the workshop gives this list its rows.
-list-fills-assembly-list = A terminal strip gives this list its rows.
-list-fills-cut-list = A rail, a duct, a cable, a wire or a tube gives this list its rows.
-list-fills-consumables = A wire or a label of the workshop gives this list its rows.
-list-fills-hole-table = A hole of a surface gives this list its rows.
-list-fills-order-list = A part of the job, a wire or a label of the workshop gives this list its rows.
-list-fills-profile-tables = A wire colour or size rule in Project properties gives this list its rows.
-list-fills-sql = The SQL query of the block gives this list its rows.
+list-fills-toc = This list is filled from the pages of the project.
+list-fills-structure-overview = This list is filled from the structure identifiers and device tags.
+list-fills-parts-summary = This list is filled from the devices with a part.
+list-fills-parts-list = This list is filled from the devices with a part.
+list-fills-device-list = This list is filled from the devices.
+list-fills-terminal-diagram = This list is filled from the terminal strips with terminals.
+list-fills-terminal-overview = This list is filled from the terminal strips.
+list-fills-cable-overview-diagrams = This list is filled from the cables.
+list-fills-wire-list = This list is filled from the wires.
+list-fills-plc-overview = This list is filled from the PLC cards with channels.
+list-fills-io-list = This list is filled from the PLC channels.
+list-fills-plc-card-list = This list is filled from the PLC cards.
+list-fills-network-address-list = This list is filled from the bus ports with an address.
+list-fills-bus-overview = This list is filled from the bus stations on a net.
+list-fills-bus-cable-list = This list is filled from the bus cables.
+list-fills-iolink-port-list = This list is filled from the ports of the IO-Link masters.
+list-fills-safety-io-list = This list is filled from the safety channels.
+list-fills-potential-overview = This list is filled from the potentials.
+list-fills-revision-overview = This list is filled from the revisions.
+list-fills-open-items = This list is filled from the open items of the check, such as values still to be decided.
+list-fills-numbering-report = This list is filled from the frozen tags and frozen wire numbers.
+list-fills-enclosure-legend = This list is filled from the devices on a mounting surface.
+list-fills-check-report = This list is filled from the findings of the check.
+list-fills-tube-list = This list is filled from the tubes.
+list-fills-tube-cut-list = This list is filled from the tubes.
+list-fills-tube-labels = This list is filled from the tubes.
+list-fills-valve-terminal-config = This list is filled from the valve terminals. Place one from Device ▸ Valve terminals.
+list-fills-medium-overview = This list is filled from the media on the tubes.
+list-fills-actuator-list = This list is filled from the cylinders, grippers and drives.
+list-fills-air-consumption = This list is filled from the air supplies on the fluid pages and the cylinders they feed.
+list-fills-labels = This list is filled from the workshop labels.
+list-fills-assembly-list = This list is filled from the terminal strips.
+list-fills-cut-list = This list is filled from the rails, ducts, cables, wires and tubes.
+list-fills-consumables = This list is filled from the wires and workshop labels.
+list-fills-hole-table = This list is filled from the holes in the surfaces.
+list-fills-order-list = This list is filled from the parts of the job, the wires and the workshop labels.
+list-fills-profile-tables = This list is filled from the wire colour and size rules in Project properties.
+list-fills-sql = This list is filled from the SQL query of the block.
 
 ## A value in words, and a value still to be decided or missing
 
@@ -498,7 +498,7 @@ cell-label-for-elsewhere = { $p0 } · in { $p1 }, not fitted in the cabinet
 cell-label-for-machine = { $p0 } · on the machine, not fitted in the cabinet
 cell-label-for-level = { $p0 } · Level { $p1 }
 cell-label-named = { $p0 } · { $p1 }
-cell-joined-on-site = { $p0 } · { $p1 } joins it on site
+cell-joined-on-site = { $p0 } · { $p1 } is added on site
 cell-label-does-not-fit = does not fit its marker part
 
 ## The workshop lists (doc 13 §3.6, §6, §9.3)
@@ -508,7 +508,7 @@ cell-label-does-not-fit = does not fit its marker part
 # length ("none": not known), $abuts the strip it abuts ("none": none), $turned "yes" when it is turned, $form how its
 # length reads.
 cell-assembly-heading = { $strip } · { $rail ->
-        [0] on no rail
+        [0] not on a rail
        *[other] on rail { $rail }{ $surface ->
             [none] {""}
            *[other] {" · "}{ $surface } ·
@@ -517,12 +517,12 @@ cell-assembly-heading = { $strip } · { $rail ->
            *[other] {" · "}rail cut to { $cut } mm
         }{ $abuts ->
             [none] {""}
-           *[other] {" · "}its end bracket against { $abuts }
+           *[other] {" · "}end bracket against { $abuts }
         }{ $closed ->
             [none] {""}
            *[other] {" · "}closed by the end bracket of { $closed }
         }{ $turned ->
-            [yes] {" · "}turned, its first terminal at the right
+            [yes] {" · "}turned, first terminal at the right
            *[no] {""}
         }
     } · { $terminals ->
@@ -544,7 +544,7 @@ cell-width-missing = width missing
 cell-rail-heading = { $rail } · { $surface }, page { $folio }{ $cut ->
         [none] {""}
        *[other] {" · "}cut to { $cut } mm
-    } · its centre line at { $axis } { $across } mm, from { $along } { $lo } to { $hi } mm, measured from the { $corner } corner · positions from its { $start }
+    } · centre line at { $axis } { $across } mm, from { $along } { $lo } to { $hi } mm, measured from the { $corner } corner · positions from the { $start }
 cell-rail = Rail
 cell-strip = Strip
 cell-strip-block = see { $p0 } below
@@ -552,26 +552,26 @@ cell-gap = Gap
 cell-gap-from-start = from the rail's start
 cell-gap-not-known = after { $p0 }: not known
 cell-gap-to-end = to the rail's end
-cell-surface-heading = { $p0 }, page { $p1 }, { $p2 } · devices without a rail, their centres measured from the { $p3 } corner
+cell-surface-heading = { $p0 }, page { $p1 }, { $p2 } · devices without a rail, centres measured from the { $p3 } corner
 cell-cable-gland = Cable gland
 cell-at-xy = X { $p0 }, Y { $p1 }
 cell-centre-at = centre at { $p0 }
 cell-at-xy-span = X { $p0 }–{ $p1 }, Y { $p2 }–{ $p3 }
-cell-plate-heading = { $p0 } · Mounting plate, page { $p1 } · its place in the enclosure, measured from the enclosure's { $p2 } corner, seen from the front
+cell-plate-heading = { $p0 } · Mounting plate, page { $p1 } · position in the enclosure, measured from the { $p2 } corner of the enclosure, seen from the front
 cell-enclosure = Enclosure
 cell-mounting-plate = Mounting plate
 cell-plate-in = in { $p0 }
 cell-duct-heading = { $duct } · { $surface }, page { $folio }{ $cut ->
         [none] {""}
        *[other] {" · "}cut to { $cut } mm
-    } · its centre line at { $axis } { $across } mm, from { $along } { $lo } to { $hi } mm, measured from the { $corner } corner · { $width } mm wide on the plate, { $height } mm high
+    } · centre line at { $axis } { $across } mm, from { $along } { $lo } to { $hi } mm, measured from the { $corner } corner · { $width } mm wide on the plate, { $height } mm high
 cell-duct = Duct
 cell-on-parent-heading = Mounted on another device, on a tube's end or in a port in { $p0 }
 cell-in-holes = { $count ->
         [one] in hole { $holes }
        *[other] in holes { $holes }
     }
-cell-unplaced-heading = Not placed in the layout of { $p0 }: no paper gives these a place yet
+cell-unplaced-heading = Not placed in the layout of { $p0 }
 cell-not-placed = place missing
 cell-place-and-change = { $p0 }; { $p1 }
 cell-bridges-of = Bridges of { $p0 }
@@ -696,8 +696,8 @@ cell-counted-ends = { $count ->
        *[other] { $count } wire ends
     }
 cell-counted-twin-ends = { $count ->
-        [one] 1 clamp that takes two wires
-       *[other] { $count } clamps that take two wires
+        [one] 1 clamp with two wires
+       *[other] { $count } clamps with two wires
     }
 cell-set-labels = { $p0 } { $p1 }
 # A twin ferrule's size, as the consumables print it ("2 × 0.75 mm²").
@@ -764,12 +764,12 @@ air-leakage = Leakage { $p0 } %
 air-counted-in = Counted in { $p0 }
 air-cylinder-double = { $p0 } mm, double-acting
 air-cylinder-single = { $p0 } mm, single-acting
-air-note-no-medium = no medium reaches its ports
-air-note-no-pressure = its medium is no compressed air above 0 bar
+air-note-no-medium = the ports have no medium
+air-note-no-pressure = the medium is not compressed air above 0 bar
 air-note-no-part = not counted: no part
 air-note-not-sized = not counted: no { $p0 } in { $p1 }
 air-note-no-cycles = not counted: no cycles per minute
-air-note-1 = Average demand at the cycles per minute typed for each actuator, in litres of free air at 1.013 bar (Nl), at the working pressure that reaches each port.
-air-note-2 = Per cycle: the cylinder's swept volume each way × (p + 1.013)/1.013, the inner volume of its working tubes × p/1.013, each once. Force: p × area, theoretical; a single-acting cylinder's spring is not deducted.
-air-note-3 = Not counted: stroke times and the peaks of movements that overlap; pressure drops in tubes, fittings and valves; flow controls; dead volumes; ejectors, nozzles and other consumers that are no actuator. A nominal flow is the maker's figure in l/min of free air.
+air-note-1 = Average demand in litres of free air at 1.013 bar (Nl). It is calculated from the cycles per minute entered for each actuator and the working pressure at each port.
+air-note-2 = Per cycle: the swept volume of the cylinder in both directions × (p + 1.013)/1.013, plus the inner volume of the working tubes × p/1.013, each counted once. Theoretical force: p × area. The spring of a single-acting cylinder is not deducted.
+air-note-3 = Not counted: stroke times, peaks of overlapping movements, pressure drops in tubes, fittings and valves, flow controls, dead volumes, and consumers that are not actuators, such as ejectors and nozzles. A nominal flow is the manufacturer's value in l/min of free air.
 air-note-4 = ≈: a tube length is an estimate, or missing and not counted.

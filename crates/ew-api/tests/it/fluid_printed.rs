@@ -246,7 +246,7 @@ fn a_module_drawn_nowhere_and_its_plugged_sensor_are_named() {
     let held = s.device_tag(sensor.as_uuid()).expect("a tag");
     let row = cables.lines().find(|l| l.contains(&held)).expect("its row");
     assert!(
-        row.contains("\"plugged in, its part names no cable\"") && row.contains(&socket),
+        row.contains("\"plugged in, the part has no cable\"") && row.contains(&socket),
         "{row}"
     );
 }
