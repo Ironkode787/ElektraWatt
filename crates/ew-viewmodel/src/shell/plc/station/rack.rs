@@ -15,7 +15,6 @@
 //!
 //! Not here: what the view shows is in `shell/plc/station.rs`; drawing the station on a page in `station/draw.rs`.
 
-use ew_api::DynCommand;
 use ew_api::commands::{
     AddModule, AddStation, AttachChildren, ChildSpec, DeleteSelection, KindName, MoveReps, MoveRepsToNewPage,
     MoveShares, OccupancyParam, RemoveFromRack, SetFields, SetManyFields, ShareTo, TargetRef,
@@ -23,6 +22,7 @@ use ew_api::commands::{
 };
 use ew_api::output::{Id, Uuid};
 use ew_api::symbols::MlText;
+use ew_api::{AssignMode, DynCommand, PartPick, PartTarget};
 use ew_units::Pt2;
 use serde_json::{Map, Value, json};
 
@@ -32,6 +32,7 @@ use crate::key;
 use crate::shell::Frame;
 use crate::shell::move_page::PageMove;
 use crate::shell::plc::State;
+use crate::shell::refusals::api_refusal;
 use crate::shell::whole::Area;
 use crate::shell::whole::run_handler;
 use crate::shell::{Outcome, failed, flag, string_param};
@@ -1058,7 +1059,8 @@ impl Area<State> {
     /// `plc.rack_slot {op, slot?, rack?, part?, folio?}`: the card in a slot of the rack on show, the one named, else
     /// the cursor's. `up` and `down` move it one slot left or right (it changes places with the card there, or takes
     /// the free slot); `empty` takes it out (a card drawn nowhere is deleted, a drawn one leaves the rack with
-    /// `plc.remove_from_rack` and keeps its drawing); `replace` gives it the part named (`fields.set parts`); `draw`
+    /// `plc.remove_from_rack` and keeps its drawing); `replace` gives it the part named as its own (`part.assign`, its
+    /// added parts kept); `draw`
     /// draws its box on the schematic page `folio` (`new`: a new page; absent: the page the view was opened from),
     /// bound to its channels (`plc.draw_station`), and shows that page. With the cursor on a valve position, `empty`
     /// empties it, `blank` puts a blanking plate on it and `replace` a valve of the part (`valve.set_occupancy`). For a
@@ -1212,20 +1214,22 @@ impl Area<State> {
                 let Some(part) = part else {
                     return Outcome::refused(key!("reason-rack-no-part"));
                 };
-                let copies = self
-                    .project_session()
-                    .map(|s| s.module_part_copies(part.copy))
-                    .unwrap_or_default();
-                self.rack_commit(
-                    Some(cursor),
-                    &SetFields {
-                        kind: KindName::Device,
-                        targets: vec![Id::from_uuid(module)],
-                        path: "parts".to_owned(),
-                        value: json!([{"part": {"copy": part.copy.to_string()}, "qty": "1"}]),
-                        copies,
-                    },
-                )
+                let Some(session) = self.project_session() else {
+                    return Outcome::refused(key!("reason-no-project"));
+                };
+                // As Parts gives a device another part of its own: the card keeps its added parts.
+                let target = PartTarget::Devices {
+                    devices: vec![module],
+                    mode: AssignMode::Own,
+                };
+                let pick = match (session.held_part_number(part.copy), part.library) {
+                    (None, Some((library, item))) => PartPick::Library { library, item },
+                    _ => PartPick::Held(part.copy),
+                };
+                match session.part_pick_command(&target, &pick) {
+                    Ok(cmd) => self.rack_commit(Some(cursor), &cmd),
+                    Err(e) => api_refusal(e),
+                }
             }
             "blank" => Outcome::refused(key!("reason-rack-position")),
             _ => self.draw_from_rack(station, Some(module), p),
