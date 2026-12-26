@@ -1332,11 +1332,11 @@ fn wire_at_pin(s: &mut ShellModel, pin: &str) -> String {
         .to_string()
 }
 
-/// Doc 08 §7.2.1 rule 1 (major 8): a shared return's cabinet size (2.5 mm² behind C16) does not size a cable of
+/// Doc 08 §7.2.1 rule 1: a shared return's cabinet size (2.5 mm² behind C16) does not size a cable of
 /// thinner circuits; `ew_derive::own_csa` decides each wire's own size, falling back to drawn size only when no wire
 /// has one of its own, and the note under Type says so in English and Dutch when the form goes under a drawn size.
 #[test]
-fn major_8_shared_return_cable_size_table() {
+fn a_shared_returns_cabinet_size_sizes_no_cable_of_thinner_circuits() {
     use crate::infeeds::clamps;
     use crate::own_sources::{SOURCES, field, make, place, save};
     use crate::supply_form::{strip, terminals, wire};
@@ -1577,9 +1577,5 @@ fn major_8_shared_return_cable_size_table() {
         s.shutdown();
     }
 
-    assert!(
-        failures.is_empty(),
-        "major 8 table failures:\n{}",
-        failures.join("\n")
-    );
+    assert!(failures.is_empty(), "wrong rows:\n{}", failures.join("\n"));
 }

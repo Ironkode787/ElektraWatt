@@ -706,7 +706,7 @@ impl Area<State> {
                 };
                 let row_wires: Vec<Uuid> = form.rows.iter().map(|r| r.0).collect();
                 retype(Some(&project.session), &row_wires, &mut dialog);
-                // Why the wires' size is what it is (doc 08 §7.2.1 rule 1), plus Open Point 1's sentence when a shared
+                // Why the wires' size is what it is (doc 08 §7.2.1 rule 1), plus a sentence when a shared
                 // return is drawn thicker in the cabinet, or rule 5's line when no part fits.
                 let show_size_note = form.cable.is_none() && (!form.lead || form.type_text.is_empty());
                 let why = form
