@@ -6,6 +6,7 @@
 
 use crate::common;
 use crate::infeeds::project;
+use crate::supply_form::{select, strip, terminals};
 
 use common::{Tmp, cursor, done, grid_point, row_key, select_ids, tables};
 use ew_api::geometry::Dir;
@@ -173,4 +174,15 @@ fn the_device_typed_for_an_infeed_leaves_its_location_among_two_of_one_code() {
         json!({"row": "function/derived.supply_place", "value": "+Hall"}),
     );
     assert_eq!(printed(&s, &rep), "+Hall / -X1");
+    // The form on a new terminal and the marks for the pointer refuse it before a mark stands: nothing to redo.
+    strip(&mut s, &["L2"], (40, 20), (4, 0), 0);
+    let terminal = terminals(&s);
+    select(&mut s, &terminal);
+    let out = s.dispatch("ip.supply_in", &json!({"location": "UP", "device": "-X0"}));
+    assert!(format!("{out:?}").contains("+MA+UP, +MB+UP"), "{out:?}");
+    let redo = s.dispatch("edit.redo", &json!({}));
+    assert!(matches!(redo, Outcome::Refused { .. }), "{redo:?}");
+    select_ids(&mut s, &[]);
+    let out = s.dispatch("supply.place", &json!({"system": "supply_dc", "location": "UP"}));
+    assert!(format!("{out:?}").contains("+MA+UP, +MB+UP"), "{out:?}");
 }

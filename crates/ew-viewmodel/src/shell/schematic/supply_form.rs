@@ -390,7 +390,8 @@ impl Area<State> {
         Ok(())
     }
 
-    /// The form's conductors as the potentials' values; the first that does not read is refused by its row.
+    /// The form's conductors as the potentials' values; the first that does not read is refused by its row, and so is a
+    /// location that names none or several, before anything is placed or floats.
     fn read_supply_form(&self, form: &FormDialog) -> Result<Vec<Reading>, ew_api::Text> {
         let session = self
             .project_session()
@@ -398,6 +399,10 @@ impl Area<State> {
         let rows = conductors(form);
         if rows.is_empty() {
             return Err(key!("supply-no-names").into());
+        }
+        let location = field(form, "location").trim();
+        if !location.is_empty() {
+            session.supply_location(location)?;
         }
         let mut out = Vec::new();
         for (i, c) in rows.iter().enumerate() {

@@ -732,13 +732,28 @@ impl Session {
         source_words(&q, q.get::<ew_derive::ProjectSupply>(()).home?)
     }
 
-    /// The `ip.supply_in` that says `points` come from `location` and from `device` there, each not known where its
-    /// text is empty: the location the text names ([`Self::typed_node`]), else, where the text holds no path, a new one
-    /// of that code at the top.
+    /// The location that the text `typed` names as where a supply comes from ([`Self::typed_node`]); `None` for a code
+    /// that no location has, a new one at the top.
     ///
     /// # Errors
     ///
     /// The refusal in words of a text that names more than one location, or a path that no location has.
+    pub fn supply_location(&self, typed: &str) -> Result<Option<Uuid>, Text> {
+        let sign = ew_rds::Aspect::Location.default_sign();
+        let path = typed.trim().trim_start_matches(sign).contains(sign);
+        match self.typed_node(ew_rds::Aspect::Location, typed) {
+            Ok(node) => Ok(Some(node)),
+            Err(why) if path || why.key() != "typed-node-missing" => Err(why),
+            Err(_) => Ok(None),
+        }
+    }
+
+    /// The `ip.supply_in` that says `points` come from `location` and from `device` there, each not known where its
+    /// text is empty ([`Self::supply_location`]).
+    ///
+    /// # Errors
+    ///
+    /// The refusal in words of the location.
     pub fn supply_in_command(
         &self,
         points: &[Uuid],
@@ -751,12 +766,9 @@ impl Session {
             "device": known(device),
         });
         if let Some(typed) = known(location) {
-            let sign = ew_rds::Aspect::Location.default_sign();
-            let path = typed.trim().trim_start_matches(sign).contains(sign);
-            match self.typed_node(ew_rds::Aspect::Location, &typed) {
-                Ok(node) => params["location_node"] = json!(node.to_string()),
-                Err(why) if path || why.key() != "typed-node-missing" => return Err(why),
-                Err(_) => params["location"] = json!(typed),
+            match self.supply_location(&typed)? {
+                Some(node) => params["location_node"] = json!(node.to_string()),
+                None => params["location"] = json!(typed),
             }
         }
         // The device, and the code of a new location, are the text typed: the engine reads and refuses them.
