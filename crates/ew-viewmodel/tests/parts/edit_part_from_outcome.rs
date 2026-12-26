@@ -313,7 +313,7 @@ fn a_saved_cable_part_says_which_cable_took_its_cores() {
     crate::common::own_of(&mut s, "EW-GEN-CBL-27", "OWN-BUS");
     done(&mut s, "cable.new", json!({"part": "OWN-BUS"}));
     done(&mut s, "parts.open", json!({"part": "OWN-BUS"}));
-    for (size, words) in [("0.5", "get 0.5 mm²"), ("", "lose 0.5 mm²")] {
+    for (size, words) in [("0.5", "get 0.5 mm²"), ("", "no longer have 0.5 mm²")] {
         done(
             &mut s,
             "parts.field",

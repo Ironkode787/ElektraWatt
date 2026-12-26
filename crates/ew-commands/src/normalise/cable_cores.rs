@@ -14,8 +14,8 @@
 //!   Else, where the part's own cores changed, a core whose name left while a new name joined at the same place
 //!   keeps its wires under the new name, and the cable takes the part's cores ([`cores_from_part`]).
 //! - **Said.** One line per cable, against its cores before the step, whether the command wrote them or this does:
-//!   the cores that take another size or colour, those that get one or lose one, those under another name, the new
-//!   ones and those that go.
+//!   the cores under another name first, then by their names now those that take another size or colour, those that
+//!   get one or lose one, the new ones and those that go.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -188,6 +188,21 @@ fn said(tx: &TxBuilder<'_>, cable: Id<Device>, base: &BTreeMap<Id<Conductor>, Co
         .map(|(_, c)| c.core.to_string())
         .collect();
     let mut clauses: Vec<TextArg> = Vec::new();
+    if !renamed.is_empty() {
+        // By the new names, so that the old ones stand in the same order.
+        renamed.sort_by(|a, b| ew_mltext::natural_cmp(&a.0, &b.0));
+        let one = renamed.len() == 1;
+        let (now, old): (Vec<String>, Vec<String>) = renamed.into_iter().unzip();
+        let (old, now) = (
+            crate::words::and_list(plain(old)),
+            crate::words::and_list(plain(now)),
+        );
+        clauses.push(if one {
+            text!("notice-part-cores-renamed-one", old, now).into()
+        } else {
+            text!("notice-part-cores-renamed", old, now).into()
+        });
+    }
     for ((was, is), cores) in resized {
         let one = cores.len() == 1;
         let cores = named_list(cores);
@@ -213,21 +228,6 @@ fn said(tx: &TxBuilder<'_>, cable: Id<Device>, base: &BTreeMap<Id<Conductor>, Co
             text!("notice-part-cores-changed-loses-one", cores, what).into()
         } else {
             text!("notice-part-cores-changed-loses", cores, what).into()
-        });
-    }
-    if !renamed.is_empty() {
-        // By the new names, so that the old ones stand in the same order.
-        renamed.sort_by(|a, b| ew_mltext::natural_cmp(&a.0, &b.0));
-        let one = renamed.len() == 1;
-        let (now, old): (Vec<String>, Vec<String>) = renamed.into_iter().unzip();
-        let (old, now) = (
-            crate::words::and_list(plain(old)),
-            crate::words::and_list(plain(now)),
-        );
-        clauses.push(if one {
-            text!("notice-part-cores-renamed-one", old, now).into()
-        } else {
-            text!("notice-part-cores-renamed", old, now).into()
         });
     }
     if !new.is_empty() {
