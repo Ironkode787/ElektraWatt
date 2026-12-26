@@ -577,7 +577,7 @@ pub fn tech_value(q: &Q, device: Id<Device>, key: &str) -> Option<TechVal> {
 }
 
 /// The rated current of `device` in A: its technical data's `rated_current` (the device's own, else its main part's),
-/// when it is a quantity in A.
+/// when it is a quantity in A or mA.
 pub(crate) fn rated_current(q: &Q, device: Id<Device>) -> Option<ew_units::Dec3> {
     amperes(q, device, "rated_current")
 }
@@ -591,6 +591,14 @@ pub(crate) fn output_current(q: &Q, device: Id<Device>) -> Option<ew_units::Dec3
 fn amperes(q: &Q, device: Id<Device>, key: &str) -> Option<ew_units::Dec3> {
     match tech_value(q, device, key)? {
         TechVal::Quantity(rated) if rated.unit == Unit::A => Some(rated.value),
+        TechVal::Quantity(rated) if rated.unit == Unit::Ma => {
+            let scaled = if rated.value.0 > 0 {
+                (rated.value.0 - 1) / 1_000 + 1
+            } else {
+                rated.value.0 / 1_000
+            };
+            Some(ew_units::Dec3(scaled))
+        }
         _ => None,
     }
 }
