@@ -4,7 +4,7 @@
 //! Replace in the station view gives a card another part of its own as Parts does (`part.assign`): its added parts
 //! stay, and so does a bus line at its port.
 
-use crate::common::{Tmp, click_at, done, grid_point, new_project, tables};
+use crate::common::{Tmp, click_at, done, grid_point, new_project, tables, toast};
 use ew_viewmodel::ew_api::output::{RowValue, Uuid};
 use ew_viewmodel::ew_api::{NewProjectKind, ProjectTemplate, Session, SessionOptions};
 use ew_viewmodel::shell::ShellModel;
@@ -22,6 +22,11 @@ fn own_part(s: &mut ShellModel, start: Value, number: &str, rows: &[(&str, &str)
     for (field, value) in rows {
         done(s, "parts.field", json!({"field": field, "value": value}));
     }
+    saved(s)
+}
+
+/// The part on show saved, its copy, and back on the page.
+fn saved(s: &mut ShellModel) -> String {
     done(s, "parts.save", json!({}));
     let copy = s
         .parts_place()
@@ -47,8 +52,25 @@ fn own_card(s: &mut ShellModel, number: &str) -> String {
     own_part(s, json!({"like": true}), number, &rows)
 }
 
-/// The part uses of `card` as the property grid shows them: each its part's copy and added number.
-fn uses(s: &mut ShellModel, card: Uuid) -> Vec<(String, Option<u64>)> {
+/// A card like [`own_card`] with the variant of the rows `variant`; its copy.
+fn own_variant_card(s: &mut ShellModel, number: &str, variant: &[(&str, &str, &str)]) -> String {
+    done(s, "parts.open", json!({"part": "EW-GEN-DI-1"}));
+    done(s, "parts.new", json!({"like": true}));
+    for (field, value) in [("manufacturer", "Example"), ("part_number", number)] {
+        done(s, "parts.field", json!({"field": field, "value": value}));
+    }
+    if let Some((table, ..)) = variant.first() {
+        done(s, "parts.row", json!({"table": table}));
+    }
+    for (table, column, value) in variant {
+        let field = format!("{table}[0].{column}");
+        done(s, "parts.field", json!({"field": field, "value": value}));
+    }
+    saved(s)
+}
+
+/// The part uses of `card` as the property grid holds them.
+fn part_rows(s: &mut ShellModel, card: Uuid) -> Vec<Value> {
     done(s, "select.set", json!({"ids": [card.to_string()]}));
     let sheet = s.property_grid().sheet().expect("a sheet");
     let row = (sheet.sections.iter())
@@ -58,7 +80,19 @@ fn uses(s: &mut ShellModel, card: Uuid) -> Vec<(String, Option<u64>)> {
     let RowValue::One { json, .. } = &row.value else {
         panic!("{:?}", row.value);
     };
-    (json.as_array().expect("the uses").iter())
+    json.as_array().expect("the uses").clone()
+}
+
+/// The variant of the own part of `card`.
+fn variant_of(s: &mut ShellModel, card: Uuid) -> Option<String> {
+    part_rows(s, card)[0]["part"]["variant"]
+        .as_str()
+        .map(str::to_owned)
+}
+
+/// The part uses of `card`: each its part's copy and added number.
+fn uses(s: &mut ShellModel, card: Uuid) -> Vec<(String, Option<u64>)> {
+    (part_rows(s, card).iter())
         .map(|u| {
             (
                 u["part"]["copy"].as_str().expect("a copy").to_owned(),
@@ -154,4 +188,42 @@ fn a_card_replaced_in_the_rack_keeps_its_added_part_and_its_bus_line() {
     assert_eq!(uses(&mut s, card), [(other, None), (accessory, Some(1))]);
     done(&mut s, "page.goto", json!({"folio": "102"}));
     assert_eq!(line(&s), before, "the bus line stays at its ports");
+}
+
+#[test]
+fn a_card_replaced_in_the_rack_keeps_its_variant_or_says_it_went() {
+    let tmp = Tmp::new("card-replace-variant");
+    let mut s = new_project(&tmp);
+    let blue = [("variants", "key", "BU"), ("variants", "name", "Blue")];
+    let first = own_variant_card(&mut s, "DI-A", &blue);
+    own_variant_card(&mut s, "DI-B", &blue);
+    own_variant_card(&mut s, "DI-C", &[]);
+    done(&mut s, "plc.new_station", json!({}));
+    done(&mut s, "plc.rack_set", json!({"head": "EW-GEN-CPU-2"}));
+    done(&mut s, "plc.rack_create", json!({}));
+    done(&mut s, "plc.rack_add", json!({"part": "DI-A"}));
+    let station = s.station_tab().and_then(|t| t.station).expect("the station");
+    let card = (s.station_shown().expect("the rack").rack.rows.iter())
+        .find_map(|r| r.module.filter(|m| *m != station))
+        .expect("the card");
+    let params = json!({"devices": [card], "part": first, "mode": "replace", "variant": "BU"});
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "part.assign", "params": params}),
+    );
+    done(&mut s, "plc.rack_editor", json!({"station": station.to_string()}));
+    let replace = |s: &mut ShellModel, part: &str| {
+        done(
+            s,
+            "plc.rack_slot",
+            json!({"op": "replace", "slot": 1, "part": part}),
+        );
+    };
+    replace(&mut s, "DI-B");
+    assert_eq!(variant_of(&mut s, card).as_deref(), Some("BU"));
+    done(&mut s, "plc.rack_editor", json!({"station": station.to_string()}));
+    replace(&mut s, "DI-C");
+    let said = toast(&s);
+    assert!(said.contains("has no variant BU"), "{said}");
 }

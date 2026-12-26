@@ -1226,10 +1226,17 @@ impl Area<State> {
                     (None, Some((library, item))) => PartPick::Library { library, item },
                     _ => PartPick::Held(part.copy),
                 };
-                match session.part_pick_command(&target, &pick) {
-                    Ok(cmd) => self.rack_commit(Some(cursor), &cmd),
-                    Err(e) => api_refusal(e),
+                let cmd = match session.part_pick_command(&target, &pick) {
+                    Ok(cmd) => cmd,
+                    Err(e) => return api_refusal(e),
+                };
+                let out = self.rack_commit(Some(cursor), &cmd);
+                // What did not go along to the new part (a variant it has not), as choosing a part says it.
+                let said = self.notice_sentences();
+                if out == Outcome::Done && !said.is_empty() {
+                    self.notify(said.join(" "), true);
                 }
+                out
             }
             "blank" => Outcome::refused(key!("reason-rack-position")),
             _ => self.draw_from_rack(station, Some(module), p),
