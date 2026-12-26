@@ -369,11 +369,11 @@ fn other_integrity_findings_refuse_the_update() {
     for (locale, message) in [
         (
             "en",
-            "Update from library failed: the project has other integrity findings, which keep it read-only; nothing was written.",
+            "Update from library failed: the project is read-only because of other integrity findings. Nothing was written.",
         ),
         (
             "nl",
-            "Bijwerken vanuit de bibliotheek mislukt: het project heeft andere integriteitsbevindingen, die het alleen-lezen houden; er is niets geschreven.",
+            "Bijwerken vanuit de bibliotheek mislukt: het project is alleen-lezen vanwege andere integriteitsbevindingen. Er is niets geschreven.",
         ),
     ] {
         let mut s = open(&tmp, locale, None, &dir);
@@ -432,14 +432,12 @@ fn a_project_opened_read_only_on_request_offers_no_update() {
         (
             "en",
             "The open project has no damaged library copy that can be updated from a library",
-            "the project can only be opened read-only, for a reason other than its damaged library copies; nothing \
-             was written",
+            "the project can only be opened read-only, for a reason other than the damaged library copies. Nothing was written.",
         ),
         (
             "nl",
             "Het open project heeft geen beschadigde bibliotheekkopie die vanuit een bibliotheek kan worden bijgewerkt",
-            "het project kan alleen als alleen-lezen worden geopend, om een andere reden dan zijn beschadigde \
-             bibliotheekkopieën; er is niets geschreven",
+            "het project kan alleen als alleen-lezen worden geopend, om een andere reden dan de beschadigde bibliotheekkopieën. Er is niets geschreven.",
         ),
     ] {
         let mut s = ShellModel::new(
@@ -527,11 +525,11 @@ fn a_library_version_that_breaks_the_project_refuses_the_update() {
     for (locale, message) in [
         (
             "en",
-            "Update from library failed: the libraries' versions of the damaged copies do not fit the project, which would then not open; nothing was written.",
+            "Update from library failed: the library versions of the damaged copies do not fit the project. Nothing was written.",
         ),
         (
             "nl",
-            "Bijwerken vanuit de bibliotheek mislukt: de versies van de beschadigde kopieën in de bibliotheken passen niet bij het project, dat dan niet zou openen; er is niets geschreven.",
+            "Bijwerken vanuit de bibliotheek mislukt: de bibliotheekversies van de beschadigde kopieën passen niet bij het project. Er is niets geschreven.",
         ),
     ] {
         let mut s = open(&tmp, locale, None, &dir);
@@ -581,11 +579,11 @@ fn nothing_is_written_when_the_library_copy_cannot_be_read() {
     for (locale, message) in [
         (
             "en",
-            "Update from library failed: no library on this computer holds a readable version of the library copy of a part; nothing was written.",
+            "Update from library failed: no library on this computer has a readable version of the library copy of a part. Nothing was written.",
         ),
         (
             "nl",
-            "Bijwerken vanuit de bibliotheek mislukt: geen bibliotheek op deze computer heeft een leesbare versie van de bibliotheekkopie van een artikel; er is niets geschreven.",
+            "Bijwerken vanuit de bibliotheek mislukt: geen bibliotheek op deze computer heeft een leesbare versie van de bibliotheekkopie van een artikel. Er is niets geschreven.",
         ),
     ] {
         // The library's file is read again: it is whole when the project opens.
@@ -633,11 +631,11 @@ fn update_is_refused_while_another_session_holds_the_project() {
     for (locale, message) in [
         (
             "en",
-            "Update from library failed: another session holds the project; nothing was written.",
+            "Update from library failed: another session has the project open. Nothing was written.",
         ),
         (
             "nl",
-            "Bijwerken vanuit de bibliotheek mislukt: een andere sessie heeft het project open; er is niets geschreven.",
+            "Bijwerken vanuit de bibliotheek mislukt: een andere sessie heeft het project open. Er is niets geschreven.",
         ),
     ] {
         let mut s = open(&tmp, locale, None, &dir);

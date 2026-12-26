@@ -348,17 +348,15 @@ fn a_wrong_row_refuses_the_map_in_words() {
     assert_eq!(
         (e.said_by_default(), e.said("nl-NL")),
         (
-            "symbol-map.csv, line 2, column “function”: “ew.fn.motor-3ph” is no coil, contact, terminal or \
-             interruption point, the functions a symbol map binds"
+            "symbol-map.csv, line 2, column “function”: “ew.fn.motor-3ph” is not a coil, contact, terminal or interruption point. A symbol map can only be used for these functions."
                 .to_owned(),
-            "symbol-map.csv, regel 2, kolom “function”: “ew.fn.motor-3ph” is geen spoel, contact, klem of \
-             onderbrekingspunt, de functies die een symbooltabel koppelt"
+            "symbol-map.csv, regel 2, kolom “function”: “ew.fn.motor-3ph” is geen spoel, contact, klem of onderbrekingspunt. Een symbooltabel kan alleen voor deze functies worden gebruikt."
                 .to_owned()
         )
     );
     let e = refused("element,kind\n").said_by_default();
     assert!(
-        e.starts_with("symbol-map.csv, line 1: the column “kind” is no column"),
+        e.starts_with("symbol-map.csv, line 1: the column “kind” is not valid in a symbol map"),
         "{e}"
     );
     let e = refused("function\new.fn.coil\n").said("nl-NL");

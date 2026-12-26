@@ -676,17 +676,17 @@ fn an_unresolved_reference_reads_in_the_windows_language() {
         failed(&mut shell, "select.set", select),
     );
     done(&mut shell, "view.language", json!({ "value": "en" }));
-    assert!(en.0.contains("“tag:-Q99”: no device prints this tag"), "{en:?}");
+    assert!(en.0.contains("“tag:-Q99”: no device has this tag"), "{en:?}");
     assert!(
-        en.1.starts_with("“-Q99”: no device prints this tag; a reference is a tag"),
+        en.1.starts_with("“-Q99”: no device has this tag. A reference is a tag"),
         "{en:?}"
     );
     assert!(
-        nl.0.contains("“tag:-Q99”: geen apparaat drukt dit kenmerk af"),
+        nl.0.contains("“tag:-Q99”: geen apparaat heeft dit kenmerk"),
         "{nl:?}"
     );
     assert!(
-        nl.1.starts_with("“-Q99”: geen apparaat drukt dit kenmerk af; een verwijzing is"),
+        nl.1.starts_with("“-Q99”: geen apparaat heeft dit kenmerk. Een verwijzing is"),
         "{nl:?}"
     );
     shell.shutdown();
@@ -1446,8 +1446,8 @@ fn a_misfit_sentence_writes_its_sizes_in_the_windows_language() {
     assert_eq!(
         strings::shipped_renders(&text),
         [
-            "Its clamp 1 takes 0.5 to 1.5 mm²; wire 7 is 2.5 mm²",
-            "Zijn klem 1 neemt 0,5 tot 1,5 mm²; draad 7 is 2,5 mm²",
+            "Clamp 1 is for 0.5 to 1.5 mm², but wire 7 is 2.5 mm²",
+            "Klem 1 is geschikt voor 0,5 tot 1,5 mm², maar draad 7 is 2,5 mm²",
         ]
     );
 }
@@ -1695,7 +1695,7 @@ fn why_a_narrowed_row_is_read_only_reads_in_dutch() {
     let (section, row) = find_row(sheet, "page_item/page").expect("the row");
     let why = refusal_text(sheet, section, row).expect("read-only");
     assert!(
-        why.contains("blijft op zijn pagina") && !why.contains("stays"),
+        why.contains("kan niet naar een andere pagina") && !why.contains("stays"),
         "{why}"
     );
     done(&mut shell, "view.language", json!({ "value": "en" }));

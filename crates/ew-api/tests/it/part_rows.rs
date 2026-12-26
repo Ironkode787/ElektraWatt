@@ -982,13 +982,13 @@ fn a_size_of_zero_or_less_is_told_it_is_a_length_larger_than_zero() {
     assert_eq!(
         said(s.set_draft_field(&mut d, "sections.fluid.cylinder.piston", "0")),
         [
-            "For piston diameter, give a length larger than 0 mm, such as 32.",
-            "Geef bij zuigerdiameter een lengte groter dan 0 mm, zoals 32.",
+            "For piston diameter, enter a length larger than 0 mm, such as 32.",
+            "Vul bij zuigerdiameter een lengte groter dan 0 mm in, zoals 32.",
         ]
     );
     assert_eq!(
         said(s.set_draft_field(&mut d, "sections.fluid.cylinder.stroke", "-50"))[0],
-        "For stroke, give a length larger than 0 mm, such as 32."
+        "For stroke, enter a length larger than 0 mm, such as 32."
     );
     assert_eq!(
         field_key(s.set_draft_field(&mut d, "sections.fluid.cylinder.piston", "wide")),
@@ -1000,7 +1000,7 @@ fn a_size_of_zero_or_less_is_told_it_is_a_length_larger_than_zero() {
     s.set_draft_field(&mut cable, "kind", "cable").expect("a cable");
     assert_eq!(
         said(s.set_draft_field(&mut cable, "cable.diameter", "0"))[0],
-        "For outer diameter, give a length larger than 0 mm, such as 32."
+        "For outer diameter, enter a length larger than 0 mm, such as 32."
     );
 }
 
@@ -1093,15 +1093,15 @@ fn a_hole_row_names_only_the_cells_it_lacks() {
     assert_eq!(
         said(&mut s, &d),
         [
-            "Hole 1 needs its kind and its size.",
-            "Gat 1 heeft zijn soort en zijn maat nodig."
+            "Hole 1 needs a kind and a size.",
+            "Gat 1 heeft een soort en een maat nodig."
         ]
     );
     s.set_draft_field(&mut d, "mech.holes[0].hole.kind", "fixing")
         .expect("a kind");
     assert_eq!(
         said(&mut s, &d),
-        ["Hole 1 needs its size.", "Gat 1 heeft zijn maat nodig."]
+        ["Hole 1 needs a size.", "Gat 1 heeft een maat nodig."]
     );
     s.set_draft_field(&mut d, "mech.holes[0].hole.size", "M3")
         .expect("a screw");
@@ -1111,8 +1111,8 @@ fn a_hole_row_names_only_the_cells_it_lacks() {
     assert_eq!(
         said(&mut s, &d),
         [
-            "Hole 2 needs its X, its Y and its kind.",
-            "Gat 2 heeft zijn X, zijn Y en zijn soort nodig."
+            "Hole 2 needs an X, a Y and a kind.",
+            "Gat 2 heeft een X, een Y en een soort nodig."
         ]
     );
 }
@@ -1131,7 +1131,7 @@ fn an_unknown_pin_potential_is_refused_in_words() {
     assert_eq!(
         ["en-GB", "nl-NL"].map(|l| ew_api::catalogue().text_or_english(&m.text, l)),
         [
-            "bogus is no potential a pin can carry",
+            "bogus is not a potential a pin can carry",
             "bogus is geen potentiaal die een pen kan voeren",
         ]
     );

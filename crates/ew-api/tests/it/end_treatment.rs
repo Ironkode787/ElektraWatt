@@ -212,7 +212,7 @@ fn an_end_set_by_hand_prints_as_set_and_a_misfit_is_reported() {
                 json: json!("ring_lug"),
                 text: "ring_lug".into()
             },
-            ("overridden", "set by hand".into()),
+            ("overridden", "set manually".into()),
             "derived.to_end"
         )
     );
@@ -770,7 +770,8 @@ fn properties_of_a_shared_stretch_are_read_only() {
             common::chip(&row.provenance),
             (
                 "derived",
-                "several wires share this stretch: set a wire's own values in the Connections table".into()
+                "several wires share this stretch. Set the values of one wire in the Connections table."
+                    .into()
             ),
             "{key}"
         );

@@ -200,12 +200,12 @@ fn regex_technical_value_and_library_copy() {
         psu.replaceable
             .clone()
             .map_err(|t| ew_viewmodel::strings::render(&t)),
-        Err("a copy of a library part: update it from the library".into())
+        Err("this is a copy of a library part. Update it from the library.".into())
     );
     let d = shell.describe();
     assert!(
         d.contains(
-            "\"Part number\" \"EW-GEN-PSU-1 (Generic)\" read-only \"a copy of a library part: update it from the library\""
+            "\"Part number\" \"EW-GEN-PSU-1 (Generic)\" read-only \"this is a copy of a library part. Update it from the library.\""
         ),
         "{d}"
     );
@@ -213,7 +213,7 @@ fn regex_technical_value_and_library_copy() {
     done(&mut shell, "view.language", json!({"value": "nl"}));
     assert!(
         shell.describe().contains(
-            "read-only \"een kopie van een bibliotheekartikel: werk deze bij vanuit de bibliotheek\""
+            "read-only \"dit is een kopie van een bibliotheekartikel. Werk deze bij vanuit de bibliotheek.\""
         ),
         "{}",
         shell.describe()
@@ -388,7 +388,7 @@ fn exact_counts_the_jump_the_escape_chain_and_errors() {
     // In words, never the parser's own text.
     assert_eq!(
         st["find"]["error"],
-        "The regular expression cannot be used: check its brackets, repeats and escapes, or make it simpler"
+        "The regular expression cannot be used. Check the brackets, repeats and escapes, or make it simpler."
     );
     assert!(shell.describe().contains("find error \""), "{}", shell.describe());
     // The same error in the Dutch window, whole.
@@ -398,8 +398,7 @@ fn exact_counts_the_jump_the_escape_chain_and_errors() {
     assert!(strings::set_locale("en"));
     assert_eq!(
         dutch,
-        "De reguliere expressie is niet bruikbaar: controleer haar haakjes, herhalingen en escapetekens, of maak haar \
-         eenvoudiger"
+        "De reguliere expressie is niet bruikbaar. Controleer de haakjes, herhalingen en escapetekens, of maak de expressie eenvoudiger."
     );
     done(&mut shell, "find.option", json!({"option": "regex", "on": false}));
     done(&mut shell, "find.folios", json!({"folios": ["999"]}));

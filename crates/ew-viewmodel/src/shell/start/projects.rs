@@ -1745,8 +1745,7 @@ mod save_error_tests {
         );
         assert_eq!(
             message,
-            "Saving failed: this project has been saved the greatest number of times its format allows; save it to a \
-             new folder (Save as\u{2026}), which starts the count again."
+            "Saving failed: this project has reached the maximum number of saves. Use Save as… to save it to a new folder."
         );
     }
 }

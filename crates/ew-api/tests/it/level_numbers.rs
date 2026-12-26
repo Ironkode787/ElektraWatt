@@ -290,9 +290,7 @@ fn a_terminal_whose_levels_move_its_pins_says_so_not_that_nothing_moves() {
         "{layout:?}"
     );
     assert!(
-        layout
-            .iter()
-            .any(|l| l.contains("pins of -X1021:8 stand elsewhere")),
+        layout.iter().any(|l| l.contains("pins of -X1021:8 are in")),
         "{layout:?}"
     );
 }

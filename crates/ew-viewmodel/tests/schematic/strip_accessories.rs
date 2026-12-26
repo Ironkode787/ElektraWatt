@@ -349,7 +349,7 @@ fn add_accessory_says_what_it_pushes_and_its_undo_names_it() {
     assert!(
         said.starts_with("Added end plate EW-GEN-EP-1 after terminal 3 of -X1021.")
             && said.contains("-102Q1")
-            && said.contains("along their rail, to make room."),
+            && said.contains("along the rail to make room."),
         "{said}"
     );
     done(&mut s, "edit.undo", json!({}));
@@ -480,13 +480,12 @@ fn add_accessorys_form_offers_the_kind_first_and_says_when_there_is_none() {
         "the bridge is still offered"
     );
     // Parts holds the bridge, which says no kind: the line never denies it.
-    let none = "No part in Parts says it is a partition plate. Choose one under Kind not said, or set its Accessory \
-                kind in Parts.";
+    let none = "No part in Parts is marked as a partition plate. Choose one under Kind not said, or set the Accessory kind of a part in Parts.";
     assert_eq!(s.form_note(&f, "part").as_deref(), Some(none));
     let n = steps(&s);
     let out = s.submit_form();
     assert!(
-        format!("{out:?}").contains("No part in Parts says it is a partition plate. Name a part"),
+        format!("{out:?}").contains("No part in Parts is marked as a partition plate. Specify a part"),
         "{out:?}"
     );
     assert_eq!(steps(&s), n, "nothing added");

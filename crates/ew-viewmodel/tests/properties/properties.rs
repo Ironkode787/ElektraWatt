@@ -1379,7 +1379,7 @@ fn select_set_takes_a_bare_tag() {
     assert!(bare >= 1);
     match shell.dispatch("select.set", &json!({"refs": ["-999Z9"]})) {
         Outcome::Failed { message } => {
-            assert!(message.contains("no device prints this tag"), "{message}");
+            assert!(message.contains("no device has this tag"), "{message}");
         }
         other => panic!("{other:?}"),
     }
@@ -1592,8 +1592,7 @@ fn a_representations_position_reads_in_millimetres_with_its_cell() {
 }
 
 /// The refusal of a page item's narrowed row, whole.
-const NARROWED: &str =
-    "This row cannot be edited: stays on its page; delete it and place it on the other page.";
+const NARROWED: &str = "This row cannot be edited: it cannot be moved to another page, so delete it and place it on the other page.";
 
 /// The project's Control voltage is a row to type in, not one answering "No command edits this row yet". It takes a
 /// voltage now (and Rated consumption a current), another unit and a
@@ -1636,7 +1635,7 @@ fn the_projects_control_voltage_takes_a_voltage() {
     );
     // As a panel builder writes it: the DC is no part of the value, and the refusal says so.
     assert!(
-        message(&mut shell, "24 V DC").contains("type the number and its unit alone, such as 24 V"),
+        message(&mut shell, "24 V DC").contains("type only the number and the unit, such as 24 V"),
         "{}",
         message(&mut shell, "24 V DC")
     );

@@ -587,7 +587,7 @@ fn the_part_editor_refuses_with_a_message() {
             "tech:rated_current",
             "4 Amp",
             "Rated current",
-            "“4 Amp” is no value in A",
+            "“4 Amp” is not a value in A",
         ),
     ];
     for (field, value, label, message) in cases {
@@ -926,7 +926,7 @@ fn another_part_lists_what_can_stand_there_with_its_data() {
     assert!(
         wires
             .iter()
-            .any(|l| l.contains("no longer hold where items move"))
+            .any(|l| l.contains("no longer valid where items move"))
             && lists.iter().any(|l| l.contains("approximate until Route")),
         "{:?}",
         w.sections

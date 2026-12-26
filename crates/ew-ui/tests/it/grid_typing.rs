@@ -128,7 +128,7 @@ fn the_plc_grids_function_text_is_typed_and_its_keys_stay_in_the_grid() {
     assert!(leaked.is_empty(), "keys that reached other shortcuts: {leaked:?}");
     let banner = h.state().shell().banner().unwrap_or_default().to_owned();
     assert!(
-        banner.starts_with("Nothing is wired to this channel yet"),
+        banner.starts_with("No device is wired to this channel yet"),
         "{banner}"
     );
     h.state_mut().shell_mut().shutdown();

@@ -558,6 +558,6 @@ fn a_refused_drilling_pdf_reads_in_each_language() {
     let page = ew_api::output::pdf_refusal(&E::PageSize { index: 2 });
     assert_eq!(
         cat.text_or_english(&page, "nl-NL"),
-        "pagina 3 van het bestand heeft geen maat die een PDF kan bevatten"
+        "de maat van pagina 3 van het bestand is niet geldig voor een PDF"
     );
 }

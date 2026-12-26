@@ -98,13 +98,11 @@ fn a_closed_port_gets_the_plug_that_fits_or_says_why_not() {
     for (od, said) in [
         (
             Some(ew_units::Nm(7_000_000)),
-            "Plugged ports 2 and 4 of -201K1-Q3. No plug part fits a push-in port of 7 mm: make one in Parts, then \
-             Propose fittings… gives it to them.",
+            "Plugged ports 2 and 4 of -201K1-Q3. No plug part fits a push-in port of 7 mm. Make one in Parts, then use Propose fittings… to assign it.",
         ),
         (
             None,
-            "Plugged ports 2 and 4 of -201K1-Q3. Its part names no thread or push-in size for these ports: give them \
-             one in Parts.",
+            "Plugged ports 2 and 4 of -201K1-Q3. The part has no thread or push-in size for these ports. Enter one in Parts.",
         ),
     ] {
         let (project, records, mut lib) = sample_records();
@@ -182,7 +180,7 @@ fn a_closed_port_s_row_names_its_plug_and_takes_another() {
     assert_eq!(why("EW-GEN-STP-2"), None);
     assert_eq!(
         why("OWN-PLUG-M5").as_deref(),
-        Some("It is a plug for port thread M5; this is a push-in port of 6 mm.")
+        Some("It is a plug for port thread M5, but this is a push-in port of 6 mm.")
     );
     let choose = s
         .part_pick_command(&target, &PartPick::Held(own.as_uuid()))
@@ -603,7 +601,9 @@ fn a_fitting_screwed_into_a_port_is_called_no_tube() {
     };
     assert_eq!(
         number(&s).as_deref(),
-        Some("none: the device stands in the port. A tube part or a length makes it a tube.")
+        Some(
+            "none, because the device is mounted directly in the port. Add a tube part or a length to make it a tube."
+        )
     );
     let notes = |s: &Session| -> Vec<String> {
         s.table_notes(NavKind::Tubes)

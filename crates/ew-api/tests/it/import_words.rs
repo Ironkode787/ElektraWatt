@@ -707,7 +707,7 @@ fn a_source_key_a_refused_drawing_and_a_parts_error_read_in_dutch() {
     );
     assert_eq!(
         DxfError::Cache.said("nl-NL"),
-        "Het bestand van de ondergrond kon niet in de ondergrondcache worden bewaard; sluit het in plaats daarvan in."
+        "Het bestand van de ondergrond kon niet in de ondergrondcache worden opgeslagen. Sluit het in plaats daarvan in."
     );
     let too_large = DxfError::Apply(ApplyError::TooLarge {
         file: "plan.dxf".to_owned(),
@@ -715,15 +715,15 @@ fn a_source_key_a_refused_drawing_and_a_parts_error_read_in_dutch() {
     });
     assert_eq!(
         too_large.said("nl-NL"),
-        "plan.dxf maakt meer records dan een import kan vastleggen (9); er is niets geïmporteerd."
+        "plan.dxf is te groot voor één import (maximaal 9 records). Er is niets geïmporteerd."
     );
     assert_eq!(
         DxfError::Apply(ApplyError::NoLineage).said("nl-NL"),
-        "De import noemt geen importherkomst; er is niets geïmporteerd."
+        "De importherkomst ontbreekt. Er is niets geïmporteerd."
     );
     assert_eq!(
         CatalogError::NeedsBump(vec![ew_api::Text::bare("A1 (1.0.0)")]).said("nl-NL"),
-        "1 artikel is gewijzigd onder zijn gepubliceerde versie (geef de import `--bump` om het als de volgende patchversie te schrijven): A1 (1.0.0)"
+        "1 artikel is gewijzigd sinds de versie is gepubliceerd. Voer de import uit met `--bump` om het als de volgende patchversie op te slaan. Gewijzigd: A1 (1.0.0)"
     );
 }
 

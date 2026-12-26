@@ -141,7 +141,7 @@ pub const REGISTRY: &[QueryDef] = &[
     QueryDef {
         name: "displayed_tag",
         key: "<device>,folio:<label> (a device and a page)",
-        description: "A device's tag as a page prints it: the structure the page shares is left out.",
+        description: "A device's tag as a page prints it. The structure the page shares is left out.",
         example: "tag:-101F1,folio:101",
         output_version: OUTPUT_VERSION,
         takes: "a device and a folio (`tag:-101F1,folio:101`)",

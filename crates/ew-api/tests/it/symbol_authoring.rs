@@ -484,12 +484,11 @@ const PARTS: &str =
     r#"<partsmanagement><part><functiontemplate connectionDesignation="1"/></part></partsmanagement>"#;
 const DEPTH: &str = "input exceeds the XML depth limit of 64";
 const COMPANION: &str = "Keep the SLK file beside its complete .sdb folder, then open it again. A required drawing table is missing.";
-const FOLDER_NAME: &str =
-    "The SLK file names no database folder of its own: a plain folder name ending in .sdb, beside it.";
+const FOLDER_NAME: &str = "The SLK file does not refer to its own database folder. This must be a folder beside the SLK file with a name ending in .sdb.";
 
 /// The refusal of a database folder or table that is a link.
 fn link_words(name: &str) -> String {
-    format!("“{name}” is a link: the database of an SLK file is read only as itself, never through a link.")
+    format!("“{name}” is a link. The database of an SLK file cannot be read through a link.")
 }
 
 /// A stored ZIP of `count` copies of `data`, named `parts<n>.xml`.

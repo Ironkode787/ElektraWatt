@@ -283,10 +283,9 @@ fn the_tag_table_and_the_gvl_hold_the_used_channels() {
         .plc_export(PlcFormat::TiaXlsx, &PlcOptions::default())
         .expect("the tag table");
     assert!(
-        table
-            .warnings
-            .iter()
-            .any(|w| w.english().contains("No import has set the module starts yet")),
+        table.warnings.iter().any(|w| w
+            .english()
+            .contains("The start addresses of the modules have not been imported from the PLC software yet")),
         "{:?}",
         table.warnings
     );
@@ -980,10 +979,7 @@ fn a_file_that_is_no_exchange_file_is_refused() {
     let e = s
         .instrument_list(None, "list.csv", b"name,kind\nA,B\n")
         .expect_err("no instrument list");
-    assert!(
-        e.said_by_default().contains("it is not an instrument list"),
-        "{e}"
-    );
+    assert!(e.said_by_default().contains("is missing"), "{e}");
     let e = s
         .instrument_list(None, "list.csv", b"tag,signal type\nCV-V-40,relay\n")
         .expect_err("no signal type");
@@ -1022,8 +1018,8 @@ fn the_reasons_a_plc_exchange_is_refused_read_in_dutch() {
         .expect_err("no tag table");
     both(
         &e,
-        "the file cannot be read: the sheet has no column “Name” or no column “Logical Address”: it is not a tag table",
-        "het bestand kan niet worden gelezen: het blad heeft geen kolom “Name” of geen kolom “Logical Address”: het is geen PLC-kenmerkentabel",
+        "the file cannot be read: the sheet is not a tag table. The column “Name” or the column “Logical Address” is missing.",
+        "het bestand kan niet worden gelezen: het blad is geen PLC-kenmerkentabel. De kolom “Name” of de kolom “Logical Address” ontbreekt.",
     );
     // An instrument list without its columns, and one with a signal type that is none.
     let e = s
@@ -1037,8 +1033,8 @@ A,B
         .expect_err("no instrument list");
     both(
         &e,
-        "the file cannot be read: the table has no column “tag” or no column “signal type”: it is not an instrument list",
-        "het bestand kan niet worden gelezen: de tabel heeft geen kolom “tag” of geen kolom “signal type”: het is geen instrumentenlijst",
+        "the file cannot be read: the table is not an instrument list. The column “tag” or the column “signal type” is missing.",
+        "het bestand kan niet worden gelezen: de tabel is geen instrumentenlijst. De kolom “tag” of de kolom “signal type” ontbreekt.",
     );
     let e = s
         .instrument_list(
@@ -1051,8 +1047,8 @@ CV-V-40,relay
         .expect_err("no signal type");
     both(
         &e,
-        "the file cannot be read: row 2: the signal type of CV-V-40 is “relay”; it is DI, DO, AI or AO",
-        "het bestand kan niet worden gelezen: rij 2: het signaaltype van CV-V-40 is “relay”; het is DI, DO, AI of AO",
+        "the file cannot be read: row 2: the signal type of CV-V-40 is “relay”. It must be DI, DO, AI or AO.",
+        "het bestand kan niet worden gelezen: rij 2: het signaaltype van CV-V-40 is “relay”. Dit moet DI, DO, AI of AO zijn.",
     );
     // A project that has no PLC configuration project, and a name it does not have.
     let blank = common::new_project(7);
@@ -1061,8 +1057,8 @@ CV-V-40,relay
         .expect_err("no configuration");
     both(
         &e,
-        "The project has no PLC configuration project: there is nothing to exchange.",
-        "Het project heeft geen PLC-configuratieproject: er is niets uit te wisselen.",
+        "The project has no PLC configuration project, so there is nothing to exchange.",
+        "Het project heeft geen PLC-configuratieproject, dus er is niets uit te wisselen.",
     );
     let named = PlcOptions {
         config: Some("Line 9".to_owned()),
@@ -1073,8 +1069,8 @@ CV-V-40,relay
         .expect_err("no such configuration");
     both(
         &e,
-        "The project has no PLC configuration project “Line 9”; it has none.",
-        "Het project heeft geen PLC-configuratieproject “Line 9”; het heeft er geen.",
+        "PLC configuration project “Line 9” was not found. The project has no PLC configuration projects.",
+        "PLC-configuratieproject “Line 9” is niet gevonden. Het project heeft geen PLC-configuratieprojecten.",
     );
 }
 

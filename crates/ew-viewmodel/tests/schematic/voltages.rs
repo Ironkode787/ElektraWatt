@@ -391,7 +391,7 @@ fn listed(tmp: &Tmp, s: &mut ShellModel, pin: &str) -> (String, String) {
         row.note.as_ref().is_some_and(|n| n.english().contains(words))
     };
     let mut said = Vec::new();
-    if says("connection/derived.csa", "No supply reaches this wire") {
+    if says("connection/derived.csa", "This wire has no supply") {
         said.push("S3");
     }
     if says("connection/derived.colour", "The potential has no type") {

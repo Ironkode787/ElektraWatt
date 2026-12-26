@@ -399,7 +399,7 @@ fn paste_maps_parses_and_refuses_as_specified() {
         "table.paste",
         json!({"text": "\"a\tb\"\r\n\"line\nbreak\"\r\n"}),
     );
-    let reason = "a text has no line breaks or control characters";
+    let reason = "a text cannot contain line breaks or control characters";
     assert_eq!(
         lines_with(&shell, "  cell "),
         [

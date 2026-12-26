@@ -98,7 +98,7 @@ fn a_closed_port_s_row_chooses_its_plug_and_opens_it() {
     assert_eq!(c.misfit(fits), None);
     assert_eq!(
         c.misfit(other).as_deref(),
-        Some("It is a plug for port thread G1/8; this is a push-in port of 6 mm.")
+        Some("It is a plug for port thread G1/8, but this is a push-in port of 6 mm.")
     );
     done(&mut s, "part.pick", json!({"part": "EW-GEN-STP-1"}));
     assert!(s.dialog().is_none());

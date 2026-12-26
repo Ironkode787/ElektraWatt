@@ -411,7 +411,7 @@ fn a_refused_row_reads_in_dutch_with_its_column_named_once() {
         .unwrap_or_else(|| panic!("the refused rows in {described}"));
     assert!(
         first.starts_with(
-            "\"Rij 2 kan niet worden geïmporteerd: in kolom In: “10 Qx” heeft geen eenheid; eenheden: "
+            "\"Rij 2 kan niet worden geïmporteerd: in kolom In: “10 Qx” heeft geen eenheid. Eenheden: "
         ),
         "{first}"
     );
@@ -420,7 +420,7 @@ fn a_refused_row_reads_in_dutch_with_its_column_named_once() {
         [
             "\"Rij 3 kan niet worden geïmporteerd: in kolom In: “99999999999999999999 A” ligt buiten het bereik\"",
             "\"Rij 4 kan niet worden geïmporteerd: in kolom Article: de identificatie bevat een stuurteken\"",
-            "\"Rij 5 kan niet worden geïmporteerd: in kolom In: “24 VDC”: typ alleen het getal en de eenheid, zoals 24 V; DC of AC is het type van een potentiaal, in te stellen bij haar definitie\"",
+            "\"Rij 5 kan niet worden geïmporteerd: in kolom In: “24 VDC”: typ alleen het getal en de eenheid, zoals 24 V. DC of AC wordt ingesteld in de definitie van de potentiaal.\"",
         ]
     );
 }

@@ -469,7 +469,7 @@ fn a_placements_locked_and_rotation_rows_commit_their_commands() {
     );
     assert_eq!(
         refusal(edit(&s, "placement", f1, "realised_part", "XYZ")),
-        "-102F1 uses no part XYZ: this row chooses which of its parts stands here. Replace part… in this placement's menu gives it another part."
+        "-102F1 does not use part XYZ. Choose one of the parts of the device in this row, or use Replace part… in the menu of this placement."
     );
     assert_eq!(
         refusal(edit(&s, "placement", f1, "position", "far")),
@@ -553,12 +553,12 @@ fn the_panel_pages_surface_view_rows_set_the_view() {
     );
     assert_eq!(
         refusal(edit(&s, "page", page, "surface", "nowhere")),
-        "The project has no surface nowhere; choose one of the list."
+        "The project has no surface nowhere. Choose one from the list."
     );
     // An ID that names no surface: refused in words, without the ID.
     assert_eq!(
         refusal(edit(&s, "page", page, "surface", &Uuid::from_u128(7).to_string())),
-        "That surface no longer exists; choose one of the list."
+        "That surface no longer exists. Choose one from the list."
     );
     // An existing surface's ID in another form names it: upper case, braces, simple, padded.
     let plate = plate(&s);
@@ -580,7 +580,7 @@ fn the_panel_pages_surface_view_rows_set_the_view() {
             "surface",
             &format!("{{{}}}", Uuid::from_u128(7))
         )),
-        "That surface no longer exists; choose one of the list."
+        "That surface no longer exists. Choose one from the list."
     );
     assert_eq!(
         refusal(edit(&s, "page", page, "label_mode", "Short")),
@@ -761,7 +761,7 @@ fn two_uc1_plates_read_by_their_full_designations_and_the_choice_sets_the_one_ch
     );
     assert_eq!(
         refusal(edit(&s, "page", page, "surface", &second.to_string())),
-        "That surface no longer exists; choose one of the list."
+        "That surface no longer exists. Choose one from the list."
     );
 }
 
@@ -1426,7 +1426,7 @@ fn a_hole_by_hand_and_a_gland_have_their_sheet() {
         ]
     );
     assert_eq!(stud_rows[0].0, "surface_feature/derived.centre_x");
-    assert_eq!(text_of(&s, stud, "surface_feature/derived.made"), "By hand");
+    assert_eq!(text_of(&s, stud, "surface_feature/derived.made"), "Manually");
     assert_eq!(
         text_of(&s, gland, "surface_feature/derived.made"),
         "For the gland of -101W1"

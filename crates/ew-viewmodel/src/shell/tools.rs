@@ -1162,9 +1162,7 @@ impl Whole {
         let notices = (follows.paste && !self.tools.commit_notices.is_empty()).then(|| {
             strings::format(
                 key!("toast-paste-notices"),
-                &[strings::without_stop(&ew_l10n::listed(
-                    &self.tools.commit_notices,
-                ))],
+                &[&ew_l10n::listed(&self.tools.commit_notices)],
             )
         });
         // A paste of a cut made in another project is a copy: its things stay where they were cut.

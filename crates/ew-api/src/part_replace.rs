@@ -123,8 +123,8 @@ pub struct ReplacePlan {
     /// ([`AddedRow`]), in device order.
     pub added: Vec<AddedRow>,
     /// Every kind of thing the change does, each with its count, as the list the dialog keeps in view beside the button
-    /// that applies it: the change itself ("-190K1 gets RLY-24"), then a clause a line ("1 added part is taken off", "3
-    /// things move on the layout", "2 wires change size or colour"), made from the lines of the members above
+    /// that applies it: the change itself ("-190K1 gets RLY-24"), then a clause a line ("1 added part is removed", "3
+    /// items move on the layout", "2 wires change size or colour"), made from the lines of the members above
     /// ([`lead_counts`]), so that no section says something the lead is silent about.
     pub lead: Vec<LeadClause>,
 }

@@ -181,7 +181,7 @@ fn the_fields_stand_while_a_pin_refuses_what_it_gives() {
     d.input(&Input::Hover { at: (4, 4) });
     d.settle();
     assert_eq!(heights(&d, &shown), before, "nothing moved");
-    let said = "0V carries M, a return, so it gives 0 V.";
+    let said = "0V carries M, which is a return at 0 V.";
     assert!(d.texts().iter().any(|t| t.contains(said)), "{:?}", d.texts());
     d.shell_mut().shutdown();
 }

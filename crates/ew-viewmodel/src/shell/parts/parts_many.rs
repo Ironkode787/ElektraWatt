@@ -337,10 +337,7 @@ impl Area<State> {
         let names: Vec<&str> = std::iter::once(title.as_str())
             .chain(save.with.iter().map(String::as_str))
             .collect();
-        let message = strings::format(
-            key!("parts-saved-project-refused"),
-            &[&names.join(", "), strings::without_stop(&why)],
-        );
+        let message = strings::format(key!("parts-saved-project-refused"), &[&names.join(", "), &why]);
         self.parts_refresh();
         Ok(Outcome::Failed { message })
     }

@@ -434,7 +434,7 @@ fn the_bar_names_d_only_while_the_tool_has_the_keys() {
     settle(&mut h);
     let free = hud_value(&h);
     assert!(
-        free.contains("\u{b7} D:") && !free.contains("Enter ends"),
+        free.contains("\u{b7} D:") && !free.contains("Enter confirms"),
         "{free:?}"
     );
     let before = ip_direction(&h);

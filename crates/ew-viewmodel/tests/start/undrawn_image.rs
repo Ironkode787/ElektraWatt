@@ -104,13 +104,11 @@ fn an_image_over_the_pixel_limit_is_kept_at_open_and_refused_at_insertion() {
     for (locale, words) in [
         (
             "en",
-            "The image on folio 101 is 65\u{a0}536 × 32\u{a0}768 pixels, more than a drawing can show, so it is kept but not \
-             drawn; scale it down and add it again.",
+            "The image on folio 101 is 65 536 × 32 768 pixels. This is too large to draw. Scale it down and add it again.",
         ),
         (
             "nl",
-            "De afbeelding op folio 101 is 65\u{a0}536 × 32\u{a0}768 pixels, meer dan een tekening kan tonen, en wordt daarom \
-             bewaard maar niet getekend; verklein haar en voeg haar opnieuw toe.",
+            "De afbeelding op folio 101 is 65 536 × 32 768 pixels. Dat is te groot om te tekenen. Verklein de afbeelding en voeg die opnieuw toe.",
         ),
     ] {
         let config = ShellConfig::in_dir(&tmp.0.join(format!("config-{locale}")), "0.0.0-test");
@@ -201,8 +199,7 @@ fn a_held_image_over_the_limit_is_refused_by_its_hash_and_named_after_a_template
     assert_eq!(
         s.banner(),
         Some(
-            "The image on folio 101 is 65\u{a0}536 × 32\u{a0}768 pixels, more than a drawing can show, so it is kept but not \
-             drawn; scale it down and add it again."
+            "The image on folio 101 is 65 536 × 32 768 pixels. This is too large to draw. Scale it down and add it again."
         )
     );
     s.shutdown();

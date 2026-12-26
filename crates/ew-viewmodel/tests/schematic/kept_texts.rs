@@ -162,9 +162,7 @@ fn a_sensor_wired_on_a_full_page_moves_no_text() {
         if moved(&after, &now).iter().any(|id| id.0 == contact) {
             assert_eq!(
                 said(&shell).as_deref(),
-                Some(
-                    "Moved the texts of +FLD-104B1 to another place: something now stands where they stood."
-                )
+                Some("Moved the texts of +FLD-104B1 because something else is now in their place.")
             );
         }
         after = now;
@@ -225,9 +223,7 @@ fn a_text_that_steps_aside_is_said_and_can_be_put_back() {
     done(&mut shell, "command.run", nudge(moving, [0, -2]));
     assert_eq!(
         said(&shell).as_deref(),
-        Some(
-            "Moved the texts of interruption point 0V to another place: something now stands where they stood."
-        )
+        Some("Moved the texts of interruption point 0V because something else is now in their place.")
     );
     assert!(kept(&shell) > 0);
     done(&mut shell, "select.set", json!({"ids": [beside.to_string()]}));

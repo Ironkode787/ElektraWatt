@@ -78,7 +78,7 @@ fn the_reasons_a_part_does_not_fit_102f1() {
     };
     let text = s.misfit_text(device, &m).english();
     assert!(
-        text.starts_with("Its clamp ") && text.contains(" takes 0.1 to 0.2 mm²; wire "),
+        text.starts_with("Clamp ") && text.contains(" is for 0.1 to 0.2 mm², but wire "),
         "{text}"
     );
     // No pin of the pattern is wired at the device's pins.
@@ -91,7 +91,7 @@ fn the_reasons_a_part_does_not_fit_102f1() {
     };
     let text = s.misfit_text(device, &m).english();
     assert!(
-        text.starts_with("It has no pin ") && text.contains("; -102F1:"),
+        text.starts_with("It has no pin ") && text.contains(", but -102F1:"),
         "{text}"
     );
 }
@@ -122,7 +122,7 @@ fn an_offer_for_several_devices_is_judged_on_each() {
     assert_eq!((m.device, m.count, m.of), (two, 1, 2));
     let text = s.offer_misfit_text(m).english();
     assert!(
-        text.starts_with("Does not fit 1 of 2; -101F1: It has no pin "),
+        text.starts_with("Does not fit 1 of 2, such as -101F1: It has no pin "),
         "{text}"
     );
     // Offered to -102F1 alone it fits, its clamp sizes given.

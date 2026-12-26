@@ -551,10 +551,7 @@ impl Whole {
                 // A copy of pages says what its command said of the copies, as its card did.
                 if pages_copied && !self.tools.commit_notices.is_empty() {
                     let said = ew_l10n::listed(&self.tools.commit_notices);
-                    text = format!(
-                        "{text} {}",
-                        strings::format(key!("toast-copy-notices"), &[strings::without_stop(&said)])
-                    );
+                    text = format!("{text} {}", strings::format(key!("toast-copy-notices"), &[&said]));
                 }
                 let closed = (self.project_session()).map(|s| s.closed_words(&closes));
                 for words in closed.unwrap_or_default() {
@@ -1207,11 +1204,11 @@ mod tests {
         let stale = |n: u8| PurgeError::Stale((0..n).map(|i| ew_api::Sha256([i; 32])).collect());
         assert_eq!(
             purge_reason(&stale(1)),
-            "1 of the listed images can no longer be purged; preview again; nothing was removed"
+            "1 of the listed images can no longer be purged. Nothing was removed. Preview again."
         );
         assert_eq!(
             purge_reason(&stale(2)),
-            "2 of the listed images can no longer be purged; preview again; nothing was removed"
+            "2 of the listed images can no longer be purged. Nothing was removed. Preview again."
         );
         assert!(strings::set_locale("nl"));
         let dutch = (purge_reason(&stale(1)), purge_reason(&stale(2)));
@@ -1219,11 +1216,9 @@ mod tests {
         assert_eq!(
             dutch,
             (
-                "1 van de vermelde afbeeldingen kan niet meer worden opgeruimd; bekijk het voorbeeld opnieuw; er is \
-                 niets verwijderd"
+                "1 van de vermelde afbeeldingen kan niet meer worden opgeruimd. Er is niets verwijderd. Bekijk het voorbeeld opnieuw."
                     .to_owned(),
-                "2 van de vermelde afbeeldingen kunnen niet meer worden opgeruimd; bekijk het voorbeeld opnieuw; er \
-                 is niets verwijderd"
+                "2 van de vermelde afbeeldingen kunnen niet meer worden opgeruimd. Er is niets verwijderd. Bekijk het voorbeeld opnieuw."
                     .to_owned()
             )
         );

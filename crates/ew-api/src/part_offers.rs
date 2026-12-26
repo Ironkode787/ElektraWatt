@@ -874,7 +874,7 @@ impl Session {
     }
 
     /// The line under an offer that lacks a technical value the part in use (`in_use`, the copy replaced) gives, which
-    /// the program computes with (doc 07 §5.11: "No rated current given, so Wire sizing cannot use it."): the first
+    /// the program computes with (doc 07 §5.11: "No rated current specified, so Wire sizing cannot use it."): the first
     /// such value, by the declared field's readers; `None` where it lacks none.
     pub fn offer_note(&self, pick: &PartPick, in_use: Uuid) -> Option<crate::Text> {
         let now = self.query().parts().get(Id::from_uuid(in_use))?.item.clone();

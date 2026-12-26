@@ -423,7 +423,7 @@ fn add_accessory_takes_the_first_of_the_kind_or_refuses() {
     // A new project holds the starter's stock, accessory parts that say no kind: the refusal never denies them.
     assert_eq!(
         text.english(),
-        "No part in Parts says it is an end plate. Name a part, or set a part's Accessory kind in Parts."
+        "No part in Parts is marked as an end plate. Specify a part, or set the Accessory kind of a part in Parts."
     );
     let s = common::sample();
     let x = strip(&s, "-X1021");
@@ -451,11 +451,11 @@ fn add_accessory_takes_the_first_of_the_kind_or_refuses() {
     };
     assert_eq!(
         text.english(),
-        "-X1021's end brackets come from its rail, one at each end. Choose their part on an End bracket row."
+        "The end brackets of -X1021 follow from the rail, one at each end. Choose the part on an End bracket row."
     );
     assert_eq!(
         ew_api::catalogue().text_or_english(&text, "nl-NL"),
-        "De eindsteunen van -X1021 volgen uit de rail, één aan elk eind. Kies hun artikel op een rij Eindsteun."
+        "De eindsteunen van -X1021 volgen uit de rail, één aan elk eind. Kies het artikel op een rij Eindsteun."
     );
 }
 

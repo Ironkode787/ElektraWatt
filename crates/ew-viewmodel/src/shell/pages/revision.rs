@@ -1845,8 +1845,7 @@ mod tests {
             (
                 TroubleKind::RecordsNotRead,
                 std::io::ErrorKind::NotADirectory,
-                "The release records in the folder releases could not be read: the path holds a file where a folder \
-                 should be.",
+                "The release records in the folder releases could not be read: there is a file in the path where a folder is expected.",
             ),
             (
                 TroubleKind::RecordsNotRead,

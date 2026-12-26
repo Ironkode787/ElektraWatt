@@ -195,7 +195,7 @@ fn route_that_lays_nothing_removes_the_ways_of_wires_the_cabinet_no_longer_lays(
     assert!(
         text.starts_with("Every wire of +CAB has its way.\n")
             && text.contains(&format!(
-                " ways of wires +CAB no longer lays are removed: {number}, "
+                " ways are removed because the wires are no longer laid in +CAB: {number}, "
             ))
             && text.ends_with(".\n"),
         "{text}{}",
@@ -291,7 +291,7 @@ fn route_on_the_panel_page_stores_the_cabinets_ways() {
         "{text}"
     );
     assert!(
-        !text.contains("has its way") && text.contains("  No way for "),
+        !text.contains("are routed") && text.contains("  No way for "),
         "{text}"
     );
 }

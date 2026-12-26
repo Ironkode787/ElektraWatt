@@ -1553,7 +1553,7 @@ fn at_v0(text: &str) -> String {
 fn an_older_fragment_pastes_through_the_test_chain() {
     use ew_api::window::parse_fragment_with;
     let older_text =
-        "copied from an older ElektraWatt format; open and save that project with this version first";
+        "copied from an older ElektraWatt format. Open and save that project with this version first.";
     let text = valid_text();
     let current = parse_fragment(&text).unwrap();
     let older = at_v0(&header_with(&text, |h| h["format"] = json!("0.0")));

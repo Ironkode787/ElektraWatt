@@ -428,7 +428,7 @@ fn a_tubes_number_is_typed_and_given_back_in_its_row() {
     done(&mut s, "props.set", set("A1"));
     let (text, chip, note) = row(&mut s);
     assert_eq!((text.as_str(), chip.as_str()), ("A1", "frozen"));
-    assert!(note.contains("Empty the field"), "{note}");
+    assert!(note.contains("Clear the field"), "{note}");
     done(&mut s, "navigator.show", json!({"kind": "tubes"}));
     assert_eq!(cells(&s, "tag"), ["A1"], "the lists say what the row says");
     done(&mut s, "props.set", set(""));

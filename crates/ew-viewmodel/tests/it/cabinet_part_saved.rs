@@ -43,7 +43,7 @@ fn a_cabinet_part_saved_with_other_sizes_asks_save_without_and_change() {
         Some(Dialog::Parts(PartsDialog::SavePart(card))) => save_part_lines(card).join(" "),
         other => panic!("Save's question: {other:?}"),
     };
-    assert!(lines.contains("-UC1 stays as it is"), "{lines}");
+    assert!(lines.contains("-UC1 keeps the sizes it was set with"), "{lines}");
     done(&mut s, "view.language", json!({"value": "nl"}));
     let (title, yes, lead) = said(&s);
     assert_eq!((title.as_str(), yes.as_str()), ("OWN-ENC opslaan?", "Opslaan"));

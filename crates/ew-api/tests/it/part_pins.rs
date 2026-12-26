@@ -213,7 +213,7 @@ fn connection_points_are_grouped_as_the_part_is_drawn() {
     }
     let made = s.new_part_command(&c).expect("the card saves");
     run(&mut s, &made.command);
-    let card = s.part_draft(copy_of(&s, "DI-4")).expect("its sheet");
+    let card = s.part_draft(copy_of(&s, "DI-4")).expect("the sheet");
     let kinds: Vec<(ConnOf, usize)> = groups(&card).into_iter().map(|(of, _, n)| (of, n)).collect();
     assert_eq!(kinds, [(ConnOf::Channels, 4), (ConnOf::Supply, 2)]);
 }
@@ -295,7 +295,7 @@ fn a_station_with_pins_of_its_own_keeps_them_and_their_clamps_on_save() {
     );
     let made = s.new_part_command(&d).expect("the head saves");
     run(&mut s, &made.command);
-    let opened = s.part_draft(copy_of(&s, "RIO-16")).expect("its sheet");
+    let opened = s.part_draft(copy_of(&s, "RIO-16")).expect("the sheet");
     assert_eq!(pin_rows(&opened), before, "the part reads as the sheet showed it");
 }
 
@@ -412,14 +412,14 @@ fn a_count_typed_digit_by_digit_on_a_card_in_use_keeps_its_wires() {
     let (copy, card) = own_card_wired(&mut s);
     let before = wired_pins(&s, card);
     assert_eq!(before.len(), 2, "the card is wired: {before:?}");
-    let mut d = s.part_draft(copy).expect("its sheet");
+    let mut d = s.part_draft(copy).expect("the sheet");
     for typed in ["", "1", "16"] {
         let _ = s.set_draft_field(&mut d, "plc.count", typed);
     }
     let plan = s.part_edit_plan(&d).expect("the card saves");
     assert!(plan.refused.is_none(), "{:?}", plan.refused);
     run(&mut s, &plan.command);
-    let opened = s.part_draft(copy).expect("its sheet");
+    let opened = s.part_draft(copy).expect("the sheet");
     assert!(opened.pins.iter().any(|p| p.name == "16"), "{:?}", opened.pins);
     assert_eq!(wired_pins(&s, card), before);
 }
@@ -448,7 +448,7 @@ fn own_card_with_clamps(s: &mut Session) -> PartSheet {
     }
     let made = s.new_part_command(&c).expect("the card saves");
     run(s, &made.command);
-    s.part_draft(copy_of(s, "DI-8-CLAMPS")).expect("its sheet")
+    s.part_draft(copy_of(s, "DI-8-CLAMPS")).expect("the sheet")
 }
 
 /// A channel count typed digit by digit on a card of one's own ("3" on the way to "32"): the pins it takes away and
@@ -490,7 +490,7 @@ fn the_pins_a_typed_count_takes_and_gives_back_keep_their_rows() {
     );
     let plan = s.part_edit_plan(&d).expect("the card saves");
     run(&mut s, &plan.command);
-    let opened = s.part_draft(copy_of(&s, "DI-8-CLAMPS")).expect("its sheet");
+    let opened = s.part_draft(copy_of(&s, "DI-8-CLAMPS")).expect("the sheet");
     assert_eq!(pin_rows(&opened), rows, "the part reads as the sheet showed it");
 }
 
@@ -630,7 +630,7 @@ fn a_refused_value_on_the_sheet_says_why() {
     let most = ew_api::part_pieces::MOST_LEVELS;
     assert_eq!(
         words(s.set_draft_field(&mut t, "levels", "99")),
-        format!("“99” is no number of levels from 1 to {most}")
+        format!("“99” is not a valid number of levels. Type a number from 1 to {most}.")
     );
     let mut d = contactor(&s, "K-WHY", true);
     assert_eq!(
@@ -680,7 +680,7 @@ fn r20_a_pin_gives_what_its_conductor_can() {
     );
     let before = d.clone();
     for (pin, role, text, words) in [
-        (3, None, "5 V DC", "0V carries M, a return, so it gives 0 V."),
+        (3, None, "5 V DC", "0V carries M, which is a return at 0 V."),
         (
             1,
             None,
@@ -702,10 +702,10 @@ fn r20_a_pin_gives_what_its_conductor_can() {
     }
     // The conductor alone is judged against what the pin gives.
     let why = refusal(d.set_pin(1, None, Some("m"), None));
-    assert!(why.starts_with("24V carries M, a return"), "{why}");
+    assert!(why.starts_with("24V carries M, which is a return"), "{why}");
     let made = s.new_part_command(&d).expect("the supply saves");
     run(&mut s, &made.command);
-    let opened = s.part_draft(copy_of(&s, "PSU-2")).expect("its sheet");
+    let opened = s.part_draft(copy_of(&s, "PSU-2")).expect("the sheet");
     assert_eq!(gives(&opened), gives(&d));
     let own = opened.pins.iter().find(|p| p.name == "12V").expect("the pin");
     assert_eq!(own.role, "l_plus");
@@ -814,7 +814,7 @@ fn r17_a_part_drawn_with_symbols_says_what_its_pins_give() {
     };
     assert_eq!(read(&s), five(Some("5")));
     // Changed on the part that stands, whose names its pieces hold.
-    let mut d = s.part_draft(copy_of(&s, "SRC-1")).expect("its sheet");
+    let mut d = s.part_draft(copy_of(&s, "SRC-1")).expect("the sheet");
     let out = idx(&d, "2/T1");
     d.set_pin(out, None, None, Some("12 V DC")).expect("it gives");
     let save = s.own_parts_save(&[&d]).expect("planned");
@@ -978,7 +978,7 @@ fn swapping_a_contacts_pins_in_parts_moves_the_wires_routes_round_the_symbol() {
         );
 
         // Swap the contact's pins 13, 14 → 14, 13 in Parts and Save.
-        let mut sheet = s.part_draft(copy).expect("its sheet");
+        let mut sheet = s.part_draft(copy).expect("the sheet");
         set(&s, &mut sheet, "pieces[1].pins[0]", "14");
         set(&s, &mut sheet, "pieces[1].pins[1]", "13");
         if in_my_parts {

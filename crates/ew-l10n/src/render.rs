@@ -129,7 +129,13 @@ impl Language {
         let mut fluent_args = FluentArgs::with_capacity(args.len());
         for (name, value) in args {
             match value {
-                Value::Text(s) => fluent_args.set(*name, *s),
+                // A sentence given as an argument: its full stop is marked, so that the pattern's own does not double it.
+                Value::Text(s) => match s.strip_suffix('.') {
+                    Some(open) if !open.ends_with('.') => {
+                        fluent_args.set(*name, format!("{open}{CLOSING_STOP}"));
+                    }
+                    _ => fluent_args.set(*name, *s),
+                },
                 Value::Number(s) => fluent_args.set(*name, FluentValue::try_number(s)),
             }
         }
@@ -137,7 +143,7 @@ impl Language {
         let text = self
             .bundle
             .format_pattern(pattern, Some(&fluent_args), &mut errors);
-        (on_error == OnError::Keep || errors.is_empty()).then(|| text.into_owned())
+        (on_error == OnError::Keep || errors.is_empty()).then(|| one_stop(&text))
     }
 
     /// `text` formatted: the value of its key with its arguments, the positional ones as `$p0`, `$p1`, … and the named
@@ -226,6 +232,26 @@ impl Language {
             }
         }
     }
+}
+
+/// Stands in a formatted pattern for the full stop that closes an argument.
+const CLOSING_STOP: char = '\u{E000}';
+
+/// `text` with each [`CLOSING_STOP`] written as the full stop it stands for, or left out where the pattern's own full
+/// stop follows it and ends a sentence there (not the dot of a file name).
+fn one_stop(text: &str) -> String {
+    let mut parts = text.split(CLOSING_STOP);
+    let mut said = parts.next().unwrap_or_default().to_owned();
+    for rest in parts {
+        let doubled = rest
+            .strip_prefix('.')
+            .is_some_and(|after| !after.starts_with(char::is_alphanumeric));
+        if !doubled {
+            said.push('.');
+        }
+        said.push_str(rest);
+    }
+    said
 }
 
 /// An argument of a text, formatted for its pattern.
@@ -529,6 +555,23 @@ mod tests {
         assert_eq!(count_words(1_500_000), nb("1 500 000"));
         assert_eq!(ratio_words(200), nb("200 : 1"));
         assert_eq!(ratio_words(20_000), nb("20 000 : 1"));
+    }
+
+    /// A sentence given as an argument keeps its stop, and the pattern's stop after it is not written twice; the dot
+    /// of a file name and an ellipsis stay.
+    #[test]
+    fn an_arguments_full_stop_is_not_doubled() {
+        let source = "glued = Cannot read it: { $p0 }.\nopen = { $p0 } Try { $p0 }.ew again";
+        let language = Language::new("en-GB", [source], &[], false);
+        let said = |key, p0| language.format(key, None, &[("p0", Value::Text(p0))], OnError::Miss);
+        for (p0, glued) in [
+            ("It is locked.", "Cannot read it: It is locked."),
+            ("it is locked", "Cannot read it: it is locked."),
+            ("Wait...", "Cannot read it: Wait...."),
+        ] {
+            assert_eq!(said("glued", p0).as_deref(), Some(glued));
+        }
+        assert_eq!(said("open", "V1.").as_deref(), Some("V1. Try V1..ew again"));
     }
 
     /// A reader's tag takes its own language, else the first of its primary language, else en-GB.

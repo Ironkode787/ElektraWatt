@@ -205,7 +205,7 @@ fn derived_tags_and_part_numbers_are_found_but_not_replaced() {
     assert_eq!(h.before, "EW-GEN-MCB-1 (Generic)");
     assert_eq!(
         h.replaceable.clone().map_err(|t| t.english()),
-        Err("a copy of a library part: update it from the library".into())
+        Err("this is a copy of a library part. Update it from the library.".into())
     );
     assert_eq!(h.after, None);
     assert!(h.row_path.starts_with("parts[") && h.row_path.ends_with("].part"));
@@ -219,7 +219,7 @@ fn derived_tags_and_part_numbers_are_found_but_not_replaced() {
     assert_eq!(h.row_path, "derived.tag");
     assert_eq!(
         h.replaceable.clone().map_err(|t| t.english()),
-        Err("the tag is computed: change the numbering or freeze the tag".into())
+        Err("the tag is computed. Change the numbering or freeze the tag.".into())
     );
     // A frozen tag (UC1) is replaceable in its text.
     let frozen = s.find(&FindQuery {
@@ -342,7 +342,7 @@ fn a_technical_value_is_replaced_in_its_list() {
     let q = s.find(&within(query("16")));
     assert_eq!(
         q.hits[0].replaceable.clone().map_err(|t| t.english()),
-        Err("a quantity: edit it in Properties".into())
+        Err("this is a quantity. Edit it in Properties.".into())
     );
     let key = s.find(&within(FindQuery {
         replace: Some("x".into()),
@@ -432,7 +432,9 @@ fn a_match_in_the_structure_prefix_names_prefix_and_cp() {
     assert_eq!(r.hits[0].before, "-K9");
     assert_eq!(
         r.hits[0].replaceable.clone().map_err(|t| t.english()),
-        Err("the match reaches into the structure prefix or the :cp suffix: change the structure".into())
+        Err(
+            "the match includes some of the structure prefix or the :cp suffix. Change the structure.".into()
+        )
     );
 }
 

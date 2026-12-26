@@ -839,7 +839,7 @@ mod tests {
         assert!(mixed.cells[0].define_clash);
         assert_eq!(
             mixed.cells[0].reason().as_deref(),
-            Some("a potential without a definition is defined on its own row alone")
+            Some("a potential without a definition can only be defined on its own row")
         );
 
         let mut cleared = gesture(vec![define(1, "ptype", Value::Null)]);

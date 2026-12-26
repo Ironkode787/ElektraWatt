@@ -189,7 +189,7 @@ fn select_set_with_a_reference_to_nothing_fails_and_keeps_the_selection() {
     for r in [format!("{strip}:9"), "-X1011:2".to_owned()] {
         match outcome(&mut s, "select.set", json!({ "refs": [r.clone()] })) {
             Outcome::Failed { message } => {
-                assert!(message.contains("no device prints this tag"), "{r}: {message}");
+                assert!(message.contains("no device has this tag"), "{r}: {message}");
             }
             other => panic!("{r}: expected a failure, got {other:?}"),
         }

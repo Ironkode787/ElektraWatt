@@ -1212,11 +1212,7 @@ impl Area<State> {
             } else {
                 strings::format(
                     key!("toast-auto-fill-left"),
-                    &[
-                        &devices,
-                        &sentence,
-                        strings::without_stop(&ew_l10n::listed(&notices)),
-                    ],
+                    &[&devices, &sentence, &ew_l10n::listed(&notices)],
                 )
             };
             self.notify(text, true);

@@ -403,11 +403,11 @@ fn change_its_cabinet_frames_each_door_by_the_door_it_is() {
     assert_eq!(said(&row), "600 \u{d7} 800 \u{d7} 250 mm");
     assert_eq!(
         row.note.as_ref().map(ew_api::Text::english).as_deref(),
-        Some("Its part gives other sizes now: Change its cabinet… gives it those.")
+        Some("The part now has different sizes. Use Change its cabinet… to apply them.")
     );
     assert_eq!(
         row.note.as_ref().map(dutch).as_deref(),
-        Some("Zijn artikel geeft nu andere maten: Kast wijzigen… geeft hem die.")
+        Some("Het artikel heeft nu andere maten. Gebruik Kast wijzigen… om die over te nemen.")
     );
     let link = row.link.expect("Change its cabinet…");
     assert_eq!(link.actions.last().map(|a| a.0), Some("part.choose"));
@@ -452,8 +452,8 @@ fn change_its_cabinet_frames_each_door_by_the_door_it_is() {
     assert_eq!(
         kept,
         [(
-            "Right door keeps its size and place: the new cabinet has 1 door.".to_owned(),
-            "Rechterdeur houdt zijn maat en plaats: de nieuwe kast heeft 1 deur.".to_owned()
+            "Right door keeps its size and position. The new cabinet has 1 door.".to_owned(),
+            "Rechterdeur behoudt maat en plaats. De nieuwe kast heeft 1 deur.".to_owned()
         )]
     );
     assert_eq!(doors(&s), [(0, 600), (400, 400)], "the right door as it was");

@@ -891,7 +891,7 @@ fn the_terminology_table_is_followed() {
     assert!(uses("de apparaten", "apparaat"));
     assert!(!uses("een klemmenblok", "klemmenstrook"));
     assert!(uses("het toestel", "toestel"));
-    assert!(!uses("de goedkeuring", "goot") && uses("de goot", "goot") && !uses("de kabelgoot", "goot"));
+    assert!(!uses("een revisie kan", "goot") && uses("de goot", "goot") && !uses("de kabelgoot", "goot"));
     // The en-GB side takes whole words and a plural, the Dutch side a compound by the table.
     assert!(en_uses("two terminals", "terminal") && en_uses("a wire's part", "part"));
     assert!(!en_uses("termination", "terminal") && !en_uses("parties", "part"));
@@ -907,7 +907,9 @@ fn the_terminology_table_is_followed() {
     assert!(
         nl_has("twee klemmen", "klem") && nl_has("de klemmenstrook", "klem") && nl_has("de draden", "draad")
     );
-    assert!(nl_has("de aders", "ader") && nl_has("twee kasten", "kast") && !nl_has("de kassa", "kast"));
+    assert!(
+        nl_has("manier om aders", "ader") && nl_has("twee kasten", "kast") && !nl_has("de kassa", "kast")
+    );
     assert!(nl_rejected("de standaarddraadkleur", "draadkleur", "aderkleur"));
     assert!(!nl_rejected("de kabelgoot", "goot", "kabelgoot") && nl_rejected("de goot", "goot", "kabelgoot"));
     let read =

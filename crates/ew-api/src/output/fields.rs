@@ -806,7 +806,7 @@ mod tests {
     fn a_refusal_quotes_the_text_as_typed_and_names_its_bounds_in_words() {
         let why = |ty: FieldType, text: &str| parse(ty, text).unwrap_err().why(text).english();
         let mauve = why(FieldType::Colour, "Mauve");
-        assert!(mauve.starts_with("“Mauve” is not a colour"), "{mauve}");
+        assert!(mauve.starts_with("“Mauve” is not a known colour"), "{mauve}");
         assert_eq!(
             why(FieldType::Quantity, "1,5,5 V"),
             "“1,5,5 V” is not a decimal number"
@@ -829,7 +829,7 @@ mod tests {
         assert_eq!(why(int(None, Some(10)), "11"), "11 is above 10");
         assert_eq!(
             why(int(Some(0), Some(10)), "11"),
-            "11 is out of range: a value must lie between 0 and 10"
+            "11 is out of range. The value must be between 0 and 10."
         );
         let state = FieldType::Enum {
             options: vec!["used".to_owned(), "spare".to_owned()],
@@ -906,8 +906,7 @@ mod tests {
         assert_eq!(
             parse(FieldType::Nm, "0.0000001").map_err(|e| e.why("0.0000001").english()),
             Err(
-                "“0.0000001” is not a length: type millimetres (at most 6 decimals), or the length with its unit, such \
-                 as 2 m or 35 cm"
+                "“0.0000001” is not a length. Type millimetres (at most 6 decimals), or a length with a unit, such as 2 m or 35 cm."
                     .to_owned()
             )
         );

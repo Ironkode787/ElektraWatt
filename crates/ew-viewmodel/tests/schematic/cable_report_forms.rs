@@ -187,7 +187,7 @@ fn a_new_cable_takes_its_parts_cores_and_the_selected_wires_become_its_cores() {
     };
     assert_eq!(
         message,
-        format!("{tag} has 3 free cores for 4 wires: select fewer wires, or choose another cable.")
+        format!("{tag} has 3 free cores for 4 wires. Select fewer wires, or choose another cable.")
     );
     assert_eq!(
         form(&s)

@@ -369,7 +369,7 @@ fn the_other_cells_ask_for_a_name_and_one_row_per_gesture() {
     assert_eq!(
         invalid_lines(
             &shell,
-            "a potential without a definition is defined on its own row alone"
+            "a potential without a definition can only be defined on its own row"
         ),
         2,
         "{}",

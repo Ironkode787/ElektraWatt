@@ -476,7 +476,7 @@ fn a_qelectrotech_file_is_re_imported_into_the_open_project() {
     match run(&mut shell, "file.reimport_qet", json!({ "file": path(&other) })) {
         Outcome::Failed { message } => assert_eq!(
             message,
-            "other.qet is not an earlier import of this project; import it into a new project instead."
+            "other.qet is not an earlier import of this project. Import it into a new project instead."
         ),
         other => panic!("{other:?}"),
     }
@@ -751,11 +751,11 @@ fn a_reimport_proposal_of_a_closed_project_is_not_accepted_in_another() {
     for (language, refusal) in [
         (
             "en",
-            "example.qet is not an earlier import of this project; import it into a new project instead.",
+            "example.qet is not an earlier import of this project. Import it into a new project instead.",
         ),
         (
             "nl",
-            "example.qet is geen eerdere import van dit project; importeer het in een nieuw project.",
+            "example.qet is geen eerdere import van dit project. Importeer het in een nieuw project.",
         ),
     ] {
         let tmp = Tmp::new(STEM);

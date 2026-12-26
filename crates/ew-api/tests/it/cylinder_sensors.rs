@@ -1186,7 +1186,7 @@ fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
         s.plug_into_station(&[b1.as_uuid()], first.station)
             .map(|_| ())
             .map_err(|e| e.english()),
-        Err("none of these sensors waits for an input: each is plugged in or wired".to_owned())
+        Err("none of these sensors needs an input. They are all plugged in or wired.".to_owned())
     );
 }
 
@@ -1851,7 +1851,7 @@ fn a_valve_terminals_waiting_sensors_plug_in_one_step() {
         }
     }
     let none = s.plug_terminal(terminal).expect_err("none waits").english();
-    assert!(none.contains("none of these sensors waits"), "{none}");
+    assert!(none.contains("none of these sensors needs"), "{none}");
 
     // Without the input module the terminal's own inputs take none of them.
     let mut s = sample();
@@ -1863,8 +1863,7 @@ fn a_valve_terminals_waiting_sensors_plug_in_one_step() {
         .english();
     assert_eq!(
         why,
-        "-201K1 has too few free inputs (free: 0, sensors waiting: 2, left without one: 2). Add an input module to \
-         -201K1, or plug them one at a time."
+        "-201K1 has too few free inputs (free: 0, sensors to plug in: 2, left without an input: 2). Add an input module to -201K1, or plug the sensors in one at a time."
     );
 }
 

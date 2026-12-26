@@ -915,8 +915,8 @@ fn the_update_plan_says_which_pins_are_joined() {
     assert_eq!(
         later,
         [
-            "The two pins + are no longer joined inside the device: what is wired to them is two points",
-            "The two pins - are no longer joined inside the device: what is wired to them is two points",
+            "The two pins + are no longer joined inside the device and count as two points",
+            "The two pins - are no longer joined inside the device and count as two points",
         ]
     );
     for doc in &mut lib {
@@ -928,8 +928,8 @@ fn the_update_plan_says_which_pins_are_joined() {
     assert_eq!(
         lines,
         [
-            "The two pins + are joined inside the device: what is wired to them is one point",
-            "The two pins - are joined inside the device: what is wired to them is one point",
+            "The two pins + are joined inside the device and count as one point",
+            "The two pins - are joined inside the device and count as one point",
         ]
     );
     assert!(title.starts_with("Power supply"), "{title}");

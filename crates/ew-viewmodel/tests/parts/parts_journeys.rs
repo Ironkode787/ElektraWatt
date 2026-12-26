@@ -695,7 +695,7 @@ fn a_sheets_refusal_follows_a_language_switch() {
             .expect("the refusal in words")
     };
     let english = foot(&s);
-    assert!(english.contains("is in My parts"), "{english}");
+    assert!(english.contains("is already in My parts"), "{english}");
     done(&mut s, "view.language", json!({"value": "nl"}));
     let dutch = foot(&s);
     assert!(dutch.contains("staat al in Mijn artikelen"), "{dutch}");
@@ -835,7 +835,7 @@ fn an_update_that_widens_a_part_says_what_moves_on_the_layout() {
         .position(|n| n == "On the layout")
         .unwrap_or_else(|| panic!("{notices:#?}"));
     assert!(
-        notices[at + 1..].iter().any(|n| n.contains(", to make room.")),
+        notices[at + 1..].iter().any(|n| n.contains(" to make room.")),
         "{notices:#?}"
     );
 }

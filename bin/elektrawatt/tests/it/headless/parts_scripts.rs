@@ -180,7 +180,7 @@ pub(crate) fn ps1_the_part_dialog_script_is_deterministic_case(twice: bool) {
     assert!(
         has_line(
             d,
-            "result 1 \"A9F78116\" \"Schneider Electric\" \"Miniature circuit breaker 1P\" library \"Sample project parts\" compatible same-fndef greyed \"It has no pin 1; -102F1:1 is wired\""
+            "result 1 \"A9F78116\" \"Schneider Electric\" \"Miniature circuit breaker 1P\" library \"Sample project parts\" compatible same-fndef greyed \"It has no pin 1, but -102F1:1 is wired\""
         ),
         "{d}"
     );

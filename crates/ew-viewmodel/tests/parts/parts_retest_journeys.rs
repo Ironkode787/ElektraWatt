@@ -707,7 +707,7 @@ fn a_row_refused_at_a_field_without_a_column_names_the_field_by_its_word() {
     assert_eq!(
         ew_viewmodel::shell::parts::row_sentence(&set.rows[0]).as_deref(),
         Some(
-            "Row 2 cannot be imported: Cross-section: Give cross-section too: the part cannot be saved with the other values and without it."
+            "Row 2 cannot be imported: Cross-section: Enter cross-section too. The part cannot be saved with only the other values."
         )
     );
     s.shutdown();

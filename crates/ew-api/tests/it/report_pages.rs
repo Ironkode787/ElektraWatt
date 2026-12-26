@@ -459,7 +459,7 @@ fn an_empty_report_block_is_a_place_that_the_window_shows_and_no_output_prints()
     assert_eq!(toc_rows(&s), toc_before, "the contents list the same rows");
     assert_eq!(
         labels(&s, false, PageSelection::Folios(vec!["960".into()])),
-        Err("page selection: 960 is not printed: its report has no rows yet".to_owned()),
+        Err("page selection: 960 is not printed because the report has no rows yet".to_owned()),
     );
     assert_eq!(
         labels(&s, true, PageSelection::Folios(vec!["960".into()])),
@@ -621,7 +621,7 @@ fn a_divider_of_a_section_that_holds_nothing_is_a_place_until_a_page_prints() {
     assert_eq!(
         export(&s, false),
         Err(format!(
-            "page selection: {folio} is not printed: section 50 holds no page that prints yet"
+            "page selection: {folio} is not printed because section 50 has no printed pages yet"
         ))
     );
     assert_eq!(

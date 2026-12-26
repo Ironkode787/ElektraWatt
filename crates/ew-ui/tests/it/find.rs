@@ -454,7 +454,7 @@ fn a_palette_run_that_fails_is_cleared_by_the_actions_next_success() {
         h.state().shell().banner(),
         // In words, never the parser's own text.
         Some(
-            "The regular expression cannot be used: check its brackets, repeats and escapes, or make it simpler"
+            "The regular expression cannot be used. Check the brackets, repeats and escapes, or make it simpler."
         ),
         "the failure is a banner"
     );

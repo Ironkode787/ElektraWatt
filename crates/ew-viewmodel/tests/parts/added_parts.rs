@@ -387,10 +387,10 @@ fn replace_part_asks_about_the_block_and_takes_it_off_in_one_step() {
     };
     assert!(row.off && row.can, "{row:?}");
     assert!(
-        row.line.starts_with("MY-AUX is taken off with its ")
-            && row
-                .line
-                .ends_with("which is not drawn. MY-K names it under Goes with it, MY-K2 does not."),
+        row.line.starts_with("MY-AUX is removed with its ")
+            && row.line.ends_with(
+                "which is not drawn. It is listed under Goes with it for MY-K, but not for MY-K2."
+            ),
         "{}",
         row.line
     );
@@ -453,19 +453,22 @@ fn the_replace_card_is_planned_anew_and_applies_what_it_says() {
         })
     };
     let lead = open(&mut s).unwrap_or_default();
-    assert!(lead.contains("1 added part is taken off"), "{lead}");
+    assert!(lead.contains("1 added part is removed"), "{lead}");
     // A script reads the same list in the dialog's description: the change, then a line each.
     let said = s.describe();
     assert!(
         said.contains(" gets MY-K2\"\n  lead-line \"")
-            && said.contains("  lead-line \"1 added part is taken off\"\n"),
+            && said.contains("  lead-line \"1 added part is removed\"\n"),
         "{said}"
     );
     done(&mut s, "ui.dismiss", json!({}));
     add_block(&mut s, &coil);
     done(&mut s, "settings.set", json!({"key": "language", "value": "nl"}));
     let lead = open(&mut s).unwrap_or_default();
-    assert!(lead.contains("2 toegevoegde artikelen gaan eraf"), "{lead}");
+    assert!(
+        lead.contains("2 toegevoegde artikelen worden verwijderd"),
+        "{lead}"
+    );
     let n = offer(&s, "MY-K2");
     done(&mut s, "part.pick", json!({"index": n + 1}));
     done(&mut s, "settings.set", json!({"key": "language", "value": "en"}));
@@ -525,8 +528,8 @@ fn save_of_a_part_that_no_longer_names_a_block_says_the_blocks_stay() {
     let said = s.describe();
     assert!(
         said.contains(
-            "Added parts already on devices stay as they are: 1 device carries MY-AUX, which MY-K no longer names. \
-             Replace part… on a device takes one off."
+            "Added parts already on devices are not changed. 1 device has MY-AUX, which is no longer listed for MY-K. \
+             Use Replace part… on a device to remove it."
         ),
         "{said}"
     );
@@ -676,7 +679,7 @@ fn replace_part_on_a_row_changes_that_use_alone_on_every_kind_of_device() {
         };
         let why = c.misfit(idx).unwrap_or_default();
         assert!(
-            !c.offers[idx].stands && why.contains("has it as its own part already"),
+            !c.offers[idx].stands && why.contains("has it as its own part"),
             "{reference}: {why}"
         );
         let (stands, said) = s

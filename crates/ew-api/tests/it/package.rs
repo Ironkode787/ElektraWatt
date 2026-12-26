@@ -308,7 +308,7 @@ fn a_typed_row_the_chosen_columns_and_a_row_left_out_go_with_a_list() {
                     .expect("columns");
         }
     }
-    records.push(Record::ReportBlock(second.expect("the wire list")));
+    records.push(Record::ReportBlock(second.expect("The wire list")));
     let (_, entries) = package(&common::session_of(project, records, lib), &ask());
     let dump = workbook_dump(&one_of_kind(&entries, "wire_list").data).expect("a workbook");
     assert!(has(&dump), "wire {} stands in the other list: {dump}", wire.0);
@@ -331,7 +331,7 @@ fn the_lists_are_the_lists_exports_and_contents_counts_the_wires_without_a_lengt
         None,
         &ListFormat::Xlsx(s.workbook_meta(Some(DATE)).date),
     )
-    .expect("the wire list")
+    .expect("The wire list")
     .output
     else {
         panic!("a workbook")
@@ -370,7 +370,7 @@ fn the_lists_are_the_lists_exports_and_contents_counts_the_wires_without_a_lengt
         .expect("field wires without a length");
     assert!(
         contents.contains(&format!(
-            "{} wires have no length: one end of each is made on site ({})",
+            "{} wires have no length because one end of each is made on site ({})",
             site.count,
             site.numbers.join(", ")
         )),
@@ -466,16 +466,17 @@ fn contents_speaks_to_the_fitter_not_to_the_designer() {
         )),
         "{contents}"
     );
-    for designer in ["Route gives", "type it", "type them", "right-click"] {
+    for designer in ["Route gives", "type it", "Enter the lengths", "right-click"] {
         assert!(!contents.contains(designer), "{designer}: {contents}");
     }
     assert!(
-        contents.contains("have no length yet: the fitter measures them"),
+        contents.contains("have no length yet and must be measured by the fitter"),
         "{contents}"
     );
     assert!(
-        contents
-            .contains("Their columns keep the names the label program reads: Text 1 (line 1 of the label)"),
+        contents.contains(
+            "The columns have the names that the label program expects: Text 1 (line 1 of the label)"
+        ),
         "{contents}"
     );
     drop(plan);
@@ -488,13 +489,13 @@ fn contents_speaks_to_the_fitter_not_to_the_designer() {
     );
     let (_, entries) = package(&dutch, &ask());
     let inhoud = String::from_utf8(entry(&entries, |n| n == "Inhoud.txt").data.clone()).expect("UTF-8");
-    assert!(inhoud.contains("de monteur meet ze"), "{inhoud}");
+    assert!(inhoud.contains("de monteur worden gemeten"), "{inhoud}");
     assert!(
-        inhoud.contains("De kolommen houden de namen die het labelprogramma leest:")
+        inhoud.contains("De kolommen hebben de namen die het labelprogramma verwacht: ")
             && inhoud.contains("For (waar het hoort)"),
         "{inhoud}"
     );
-    for designer in ["Routeren geeft", "typ ze", "klik er met rechts"] {
+    for designer in ["Routeren geeft", "typ ze", "Klik er met rechts"] {
         assert!(!inhoud.contains(designer), "{designer}: {inhoud}");
     }
 }
@@ -552,16 +553,16 @@ fn contents_says_a_wire_outside_the_built_cabinets_is_not_the_fitters_to_measure
         .expect("the line of 102.3");
     assert!(
         line.ends_with(&format!(
-            "not both lie in a cabinet this package builds ({}).",
+            "not both in a cabinet in this package ({}).",
             elsewhere.numbers.join(", ")
         )),
         "{contents}"
     );
-    assert!(!line.contains("the fitter measures"), "{line}");
+    assert!(!line.contains("the fitter"), "{line}");
     let (_, entries) = package(&in_field(Some("nl-NL")), &ask());
     let inhoud = String::from_utf8(entry(&entries, |n| n == "Inhoud.txt").data.clone()).expect("UTF-8");
     assert!(
-        inhoud.contains("liggen niet allebei in een kast die dit pakket bouwt"),
+        inhoud.contains("niet allebei in een kast van dit pakket zitten"),
         "{inhoud}"
     );
 }
@@ -600,7 +601,7 @@ fn a_wire_to_a_device_without_a_location_stays_in_the_cabinet_and_the_lists_say_
             .collect::<Vec<_>>()
     };
     let q = s.query();
-    let list = ew_reports::project_rows(&q, &ew_schema::ReportKind::WireList, None).expect("the wire list");
+    let list = ew_reports::project_rows(&q, &ew_schema::ReportKind::WireList, None).expect("The wire list");
     let wires: Vec<String> = (0..list.rows.len())
         .map(|i| ew_reports::csv::window_texts(&q, &list, i).join(","))
         .filter(|l| l.contains("-102Q1,"))
@@ -617,7 +618,7 @@ fn a_wire_to_a_device_without_a_location_stays_in_the_cabinet_and_the_lists_say_
     let (_, entries) = package(&s, &ask());
     let contents = String::from_utf8(entry(&entries, |n| n == "Contents.txt").data.clone()).expect("UTF-8");
     assert!(
-        contents.contains("has no location; the fitter measures"),
+        contents.contains("has no location. They must be measured by the fitter."),
         "{contents}"
     );
 }
@@ -797,7 +798,7 @@ fn a_dutch_project_names_its_files_in_dutch() {
         .expect("a workbook");
     assert!(wires.starts_with("[Draadlijst]\n"), "{wires}");
     for words in [
-        "Dit pakket bouwt +CAB. Niet erin gemonteerd",
+        "Dit pakket is bedoeld om +CAB te bouwen. Niet erin gemonteerd",
         "de apparaten van +FLD (-103M1, -104B1, -201B1, -201B2, -201B3, -201B4, -201M1, -201M2)",
         "labels op EW-GEN-MRK-1, Draadmerker, 2 regels van 12 tekens. Eén aan elk eind van een draad",
     ] {
@@ -893,7 +894,7 @@ fn a_project_without_a_layout_counts_its_wires_without_a_length() {
     let contents = String::from_utf8(entry(&entries, |n| n == "Contents.txt").data.clone()).expect("UTF-8");
     assert!(
         contents.contains(&format!(
-            "{} wires have no length yet: the fitter measures them",
+            "{} wires have no length yet and must be measured by the fitter",
             none.count
         )),
         "{contents}"
@@ -1022,7 +1023,7 @@ fn a_project_without_a_date_says_so_in_contents() {
     let (bytes, entries) = package(&s, &undated);
     let contents = String::from_utf8(entry(&entries, |n| n == "Contents.txt").data.clone()).expect("UTF-8");
     assert!(
-        contents.contains("Package for the workshop, revision V1.0; the project carries no date\r\n"),
+        contents.contains("Package for the workshop, revision V1.0, no project date\r\n"),
         "{contents}"
     );
     assert!(!contents.contains("1980"), "{contents}");
@@ -1087,7 +1088,7 @@ fn the_revision_stands_once_for_the_status_bar_and_the_package() {
     let (_, entries) = package(&undated, &ask());
     let contents = String::from_utf8(entry(&entries, |n| n == "Contents.txt").data.clone()).expect("UTF-8");
     assert!(
-        contents.contains("revision V1.0, released; the revision records no release day"),
+        contents.contains("revision V1.0, released, release date unknown"),
         "{contents}"
     );
 
@@ -1232,10 +1233,10 @@ fn contents_names_two_cabinets_as_a_list() {
     let contents = String::from_utf8(entry(&entries, |n| n == "Contents.txt").data.clone()).expect("UTF-8");
     let line = contents
         .lines()
-        .find(|l| l.starts_with("This package builds "))
+        .find(|l| l.starts_with("This package is for building "))
         .unwrap_or_else(|| panic!("{contents}"));
     assert!(
-        line.starts_with("This package builds +CAB and +UP. Not fitted in them, though on the parts list and in the label files: the devices of +FLD ("),
+        line.starts_with("This package is for building +CAB and +UP. Not fitted in them, but included in the parts list and the label files: the devices of +FLD ("),
         "{line}"
     );
     assert!(!line.contains("to go with"), "{line}");

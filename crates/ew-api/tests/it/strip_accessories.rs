@@ -469,12 +469,11 @@ fn add_accessory_with_no_part_of_the_kind_asks_for_one() {
     };
     assert_eq!(
         text.english(),
-        "No part in Parts says it is a partition plate. Name a part, or set a part's Accessory kind in Parts."
+        "No part in Parts is marked as a partition plate. Specify a part, or set the Accessory kind of a part in Parts."
     );
     assert_eq!(
         ew_api::catalogue().text_or_english(&text, "nl-NL"),
-        "Geen artikel in Artikelen zegt dat het een scheidingsplaat is. Noem een artikel, of stel de Soort toebehoren \
-         van een artikel in bij Artikelen."
+        "Geen artikel in Artikelen is als scheidingsplaat aangemerkt. Geef een artikel op, of stel de Soort toebehoren van een artikel in bij Artikelen."
     );
     assert_eq!(
         ew_api::output::accessory_none_text("partition", true, false),

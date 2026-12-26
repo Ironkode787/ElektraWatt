@@ -197,7 +197,7 @@ fn a_cylinder_reads_its_piston_and_stroke_from_its_type() {
     assert_eq!(sizes(&c), ("45".to_owned(), "100".to_owned()));
     assert_eq!(
         says(&c, PISTON).as_deref(),
-        Some("Its type CY-63-100-X reads 63 mm.")
+        Some("The type CY-63-100-X is read as 63 mm.")
     );
     let mut none = s.start_sheet(start("cylinder")).expect("a cylinder");
     s.set_draft_field(&mut none, "type_designation", "AB40-250")
@@ -275,7 +275,7 @@ fn a_copied_or_reopened_cylinder_follows_its_new_type_and_says_reads_the_same() 
     assert_eq!(sizes(&reopened), ("45".to_owned(), "120".to_owned()));
     assert_eq!(
         says(&reopened, PISTON).as_deref(),
-        Some("Its type CY-80-120-X reads 80 mm.")
+        Some("The type CY-80-120-X is read as 80 mm.")
     );
     assert_eq!(
         says(&reopened, STROKE).as_deref(),
@@ -453,7 +453,7 @@ fn a_flow_control_of_ones_own_says_port_by_port_what_it_is() {
     let lines: Vec<String> = d.ports_that_go_in().iter().map(ew_api::Text::english).collect();
     assert_eq!(
         lines,
-        ["Port 2 screws into another part's port itself: no tube and no fitting is listed for it."]
+        ["Port 2 screws directly into the port of another part. No tube or fitting is listed for it."]
     );
     let part = s.sheet_part(&d);
     let ports = &part.sections.fluid.as_ref().expect("its ports").ports;

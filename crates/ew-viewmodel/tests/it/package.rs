@@ -187,7 +187,7 @@ fn the_dialog_lists_a_stale_way_first_and_its_fix_opens_route() {
     assert!(
         d.lengths
             .iter()
-            .any(|l| l.ends_with("wires have no length: one end of each is made on site.")),
+            .any(|l| l.ends_with("wires have no length because one end of each is made on site.")),
         "{:?}",
         d.lengths
     );

@@ -502,7 +502,7 @@ fn the_notice_stands_until_a_supply_reaches_the_breaker() {
     let sheet = s.property_grid().sheet().expect("the potential");
     let (_, fed) = find_row(sheet, "potential_def/derived.fed_from").expect("Fed from");
     assert!(
-        matches!(&fed.value, RowValue::One { text, .. } if text == "nothing yet: no wire reaches this pin"),
+        matches!(&fed.value, RowValue::One { text, .. } if text == "nothing yet, no wire is connected to this pin"),
         "{:?}",
         fed.value
     );

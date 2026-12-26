@@ -153,7 +153,7 @@ fn the_part_dialog_asks_about_each_added_part() {
         .map(|c| ew_api::catalogue().text_or_english(&c.words, "en-GB"))
         .collect();
     assert!(
-        lead[0].ends_with(" gets OWN-CON-B") && lead[1] == "1 added part is taken off",
+        lead[0].ends_with(" gets OWN-CON-B") && lead[1] == "1 added part is removed",
         "{lead:?}"
     );
     let a1 = audit_replace_with(
@@ -338,7 +338,7 @@ fn a_device_that_carries_a_block_twice_is_one_device() {
         "{line}"
     );
     assert!(
-        line.ends_with(", 2 in all: 1 of 2 taken off.") && !line.contains("devices"),
+        line.ends_with(", 2 in all: 1 of 2 removed.") && !line.contains("devices"),
         "{line}"
     );
     assert_eq!(
@@ -484,8 +484,7 @@ fn an_update_that_no_longer_names_a_block_says_the_blocks_stay() {
     assert_eq!(
         said,
         [
-            "Added parts already on devices stay as they are: 3 devices carry OWN-AUX-11, which OWN-CON-A no longer \
-          names. Replace part… on a device takes one off."
+            "Added parts already on devices are not changed. 3 devices have OWN-AUX-11, which is no longer listed for OWN-CON-A. Use Replace part… on a device to remove it."
         ]
     );
     let preview = s.preview(&plan.command).expect("the update previews");

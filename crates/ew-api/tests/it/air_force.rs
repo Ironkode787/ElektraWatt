@@ -177,8 +177,7 @@ fn the_samples_cylinders_read_force_and_air_once_a_medium_reaches_them_and_their
     assert_eq!(
         sheet_text(&sheet, "device/derived.air.why").as_deref(),
         Some(
-            "No medium reaches -201M1's ports: give its air supply the medium (the supply's Properties, Medium); \
-             without one, draw an air supply on a fluid page"
+            "The ports of -201M1 have no medium. Set the medium in the Properties of the air supply, under Medium. If there is no air supply, draw one on a fluid page."
         )
     );
     let table = s.navigator_table(NavKind::Actuators);

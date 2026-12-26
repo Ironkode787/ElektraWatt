@@ -141,7 +141,7 @@ fn failures_exit_2_with_their_message() {
         ),
         (
             args([&"query", &p, &"device_tag", &"tag:-999Z9"]),
-            "error: “tag:-999Z9”: no device prints this tag\n",
+            "error: “tag:-999Z9”: no device has this tag\n",
         ),
         (
             args([&"query", &p, &"device_tag", &"folio:101"]),

@@ -338,7 +338,7 @@ fn a_wire_selected_in_the_table_is_headed_by_its_number_and_ends() {
 
 /// A Route that lays wires and removes stored ways names the removed ways on its card before Apply (doc 12-3d §8.5):
 /// -103F1 left without a location makes 101.8 unfinished, and its way goes with Route every wire again; the card says
-/// "… ways of wires +CAB no longer lays are removed: … 101.8 …", the toast after Apply says what it routed and how
+/// "… ways are removed because the wires are no longer laid in +CAB: … 101.8 …", the toast after Apply says what it routed and how
 /// many ways it removed, and Undo brings the way back (the next Route names it again).
 #[test]
 fn route_names_the_ways_it_removes_also_when_it_lays_other_wires() {
@@ -357,7 +357,7 @@ fn route_names_the_ways_it_removes_also_when_it_lays_other_wires() {
             .iter()
             .flatten()
             .map(|g| g.heading.clone())
-            .find(|h| h.contains(" no longer lays are removed: "))
+            .find(|h| h.contains(" no longer laid in "))
     };
     done(&mut shell, "layout.route", json!({}));
     done(&mut shell, "layout.route_card", json!({"all": true}));
@@ -408,9 +408,8 @@ fn routes_preview_names_the_wire_on_every_row() {
         );
     }
     assert!(
-        rows.iter()
-            .any(|r| r[2].starts_with("101.8: ")
-                && r[2].ends_with(": its way is removed, the wire is unfinished")),
+        rows.iter().any(|r| r[2].starts_with("101.8: ")
+            && r[2].ends_with(": the way is removed and the wire is unfinished")),
         "{rows:?}"
     );
     shell.shutdown();

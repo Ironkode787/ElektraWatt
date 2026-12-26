@@ -1321,7 +1321,7 @@ fn the_function_definition_table_names_starter_items_and_reads_the_users_rows() 
     assert_eq!(
         (e.said_by_default(), e.said("nl-NL")),
         (
-            "fndef-map.toml, line 1, character 1: “ew.fn.nothing” is no function definition of the starter library"
+            "fndef-map.toml, line 1, character 1: “ew.fn.nothing” is not a function definition in the starter library"
                 .to_owned(),
             "fndef-map.toml, regel 1, teken 1: “ew.fn.nothing” is geen functiedefinitie van de starterbibliotheek"
                 .to_owned()

@@ -80,7 +80,7 @@ fn cases() -> Vec<Case> {
             start: "cable",
             fields: cores,
             rows: None,
-            words: "is no colour code",
+            words: "is not a colour code",
             cell: "Colour of core 20".to_owned(),
         },
         Case {
@@ -96,7 +96,7 @@ fn cases() -> Vec<Case> {
             start: "device",
             fields: holes,
             rows: Some(("mech.holes", 28)),
-            words: "needs its kind and its size",
+            words: "needs a kind and a size",
             cell: "Kind 28".to_owned(),
         },
         Case {
@@ -104,7 +104,7 @@ fn cases() -> Vec<Case> {
             start: "device",
             fields: pieces,
             rows: Some(("pieces", 28)),
-            words: "names more than one pin",
+            words: "contains more than one pin",
             cell: "Pin 1 of piece 28".to_owned(),
         },
     ]

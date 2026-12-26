@@ -364,8 +364,8 @@ fn bind_channel_takes_tags() {
             valve_tag.as_str(),
             "no channel of -201K1 is designated `X`",
         ),
-        ("-999U9#0", valve_tag.as_str(), "no device prints this tag"),
-        ("-201K1#1", "-999Y9", "no device prints this tag"),
+        ("-999U9#0", valve_tag.as_str(), "no device has this tag"),
+        ("-201K1#1", "-999Y9", "no device has this tag"),
     ] {
         let log = format!(
             "{{\"$schema\":\"ew.cmdlog/1\"}}\n{{\"cmd\":\"plc.bind_channel\",\"params\":{{\"channel\":\"{channel_text}\",\

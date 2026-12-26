@@ -382,7 +382,7 @@ fn a_running_projects_sections_are_made_renamed_and_ranged() {
         panic!("{refused:?}")
     };
     assert!(
-        message.starts_with("The project has no section 3 yet: make it with New section…"),
+        message.starts_with("The project has no section 3 yet. Make it with New section…"),
         "{message}"
     );
     assert!(!message.contains("section:"), "{message}");

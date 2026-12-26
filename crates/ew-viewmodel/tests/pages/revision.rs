@@ -686,8 +686,7 @@ fn the_release_warnings_show_once_in_messages() {
             "warning".to_owned(),
             "Release".to_owned(),
             // The cause in words from the error's kind, never the OS text or its code.
-            "The release records in the folder releases could not be read: the path holds a file where a folder \
-             should be."
+            "The release records in the folder releases could not be read: there is a file in the path where a folder is expected."
                 .to_owned(),
             String::new(),
             String::new(),
@@ -946,10 +945,7 @@ fn the_rework_list_compares_with_the_release() {
     done(&mut s, "rework.show", json!({}));
     assert_eq!(
         dialog_text(&mut s),
-        "dialog \"Rework list\"\n  field \"Compare with\": \"\"\n  note \"This project has no released revision yet: \
-         the rework list compares with a release. Release it on the Check tab, or choose an archive file.\"\n  button \
-         \"Export…\" disabled: This project has no released revision yet: the rework list compares with a release. \
-         Release it on the Check tab, or choose an archive file.\n  button \"Close\""
+        "dialog \"Rework list\"\n  field \"Compare with\": \"\"\n  note \"This project has no released revision yet for the rework list to compare with. Release it on the Check tab, or choose an archive file.\"\n  button \"Export…\" disabled: This project has no released revision yet for the rework list to compare with. Release it on the Check tab, or choose an archive file.\n  button \"Close\""
     );
     done(&mut s, "ui.dismiss", json!({}));
     done(&mut s, "revision.approve", json!({ "typed": "V1.0" }));
@@ -1033,8 +1029,8 @@ fn the_rework_list_compares_with_the_release() {
     let text = dialog_text(&mut s);
     assert!(
         text.contains(
-            "  note \"V1.0 is released, but its archive, V1.0.ewarchive, is not in the folder beside the project: \
-             choose it with Archive file…\""
+            "  note \"V1.0 is released, but the archive V1.0.ewarchive is not in the folder beside the project. \
+             Choose it with Archive file…\""
         ),
         "{text}"
     );
@@ -1044,8 +1040,8 @@ fn the_rework_list_compares_with_the_release() {
     let text = dialog_text(&mut s);
     assert!(
         text.contains(
-            "  note \"V1.0 is vrijgegeven, maar het archief ervan, V1.0.ewarchive, staat niet in de map naast het \
-             project: kies het met Archiefbestand…\""
+            "  note \"V1.0 is vrijgegeven, maar het archief V1.0.ewarchive staat niet in de map naast het project. \
+             Kies het met Archiefbestand…\""
         ),
         "{text}"
     );

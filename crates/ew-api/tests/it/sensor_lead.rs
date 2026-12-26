@@ -468,7 +468,7 @@ fn no_gland_is_asked_for_a_lead_unless_one_is_chosen() {
     assert_eq!(
         why.english(),
         format!(
-            "{name} is pre-assembled, so no gland is asked for it. Choose one in its Gland row where it takes its own."
+            "{name} is pre-assembled and normally needs no gland. If it does need one, choose it in the Gland row."
         )
     );
     let place = ew_api::AnyCommand {

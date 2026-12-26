@@ -692,11 +692,11 @@ fn a_strip_gestures_refusal_reads_in_dutch() {
         "{nl:?}"
     );
     assert!(
-        en.1.contains("-X1021's end brackets come from its rail, one at each end. Choose their part on an End bracket row."),
+        en.1.contains("The end brackets of -X1021 follow from the rail, one at each end. Choose the part on an End bracket row."),
         "{en:?}"
     );
     assert!(
-        nl.1.contains("De eindsteunen van -X1021 volgen uit de rail, één aan elk eind. Kies hun artikel op een rij Eindsteun."),
+        nl.1.contains("De eindsteunen van -X1021 volgen uit de rail, één aan elk eind. Kies het artikel op een rij Eindsteun."),
         "{nl:?}"
     );
 }

@@ -443,7 +443,7 @@ pub enum SelectionError {
     },
     /// A range that runs backwards in the page order.
     Backwards(String),
-    /// The folio of a report page that is not printed: its report has no rows yet.
+    /// The folio of a report page that is not printed because the report has no rows yet.
     NoRows(String),
     /// The folio of a divider that is not printed: its section holds no page that prints yet.
     DividerPlace {
@@ -494,10 +494,12 @@ impl fmt::Display for SelectionError {
             SelectionError::Backwards(item) => {
                 write!(f, "the range `{item}` runs backwards in the page order")
             }
-            SelectionError::NoRows(item) => write!(f, "{item} is not printed: its report has no rows yet"),
+            SelectionError::NoRows(item) => {
+                write!(f, "{item} is not printed because the report has no rows yet")
+            }
             SelectionError::DividerPlace { folio, section } => write!(
                 f,
-                "{folio} is not printed: section {section} holds no page that prints yet"
+                "{folio} is not printed because section {section} has no printed pages yet"
             ),
             SelectionError::NotAFolio(item) => {
                 write!(f, "`{item}` is no folio label and no range of two folio labels")

@@ -65,7 +65,7 @@ fn the_scale_is_typed_as_it_shows() {
     match value("1:0") {
         Err(e @ InputError::Invalid(_)) => assert_eq!(
             e.why("1:0").english(),
-            "“1:0” is not a scale; type 1:n with n a whole number from 1 to 4294967295"
+            "“1:0” is not a scale. Type 1:n, where n is a whole number from 1 to 4294967295."
         ),
         other => panic!("{other:?}"),
     }

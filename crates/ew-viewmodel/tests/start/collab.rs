@@ -206,7 +206,7 @@ fn the_collision_dialog_holds_saves_until_a_side_is_chosen() {
         s.dispatch("file.save", &json!({})),
         Outcome::Failed {
             message:
-                "Saving failed: the change on disk collides with your edits; choose yours or theirs first."
+                "Saving failed: the change on disk conflicts with your edits. Choose your version or the version on disk first."
                     .to_owned()
         }
     );
@@ -404,7 +404,7 @@ fn export_and_open_ewz_and_the_upgrade_dialog() {
     };
     assert_eq!(
         message,
-        "sample.ewz could not be extracted: the folder “sample.ew” stands beside it, and an .ewz is extracted into a new folder only. No files were written."
+        "sample.ewz could not be extracted: the folder “sample.ew” already exists beside it. An .ewz can only be extracted into a new folder. No files were written."
     );
     // An entry that leads out of the archive: the extract names the entry and why, in either language.
     let bad = tmp.0.join("parent-entry.ewz");
@@ -853,7 +853,7 @@ fn a_mixed_choice_counts_what_came_from_disk() {
     assert!(matches!(s.dialog(), Some(Dialog::About)));
     done(&mut s, "ui.dismiss", json!({}));
     // N1: the refused save's banner keeps Choose…; its Dismiss brings the held banner back.
-    let refused = "Saving failed: the change on disk collides with your edits; choose yours or theirs first.";
+    let refused = "Saving failed: the change on disk conflicts with your edits. Choose your version or the version on disk first.";
     assert_eq!(
         s.dispatch("file.save", &json!({})),
         Outcome::Failed {

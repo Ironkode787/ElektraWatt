@@ -163,7 +163,7 @@ fn a_variant_row_is_refused_by_its_place_and_saved_in_any_order() {
     let words = crate::common::failed(&mut s, "parts.save", json!({}));
     assert_eq!(
         words,
-        "Row 3 gives the variant blue, as an earlier row does: give each row its own."
+        "Row 3 has the variant blue, the same as an earlier row. Enter a different one."
     );
     set(&mut s, "variants[2].key", "azure");
     done(&mut s, "parts.save", json!({}));

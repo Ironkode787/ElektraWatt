@@ -346,7 +346,7 @@ fn a_location_typed_in_properties_is_made_in_project_structure_first() {
         panic!("+FIELD is not in the project")
     };
     assert!(
-        message.contains("Make it in Project structure first"),
+        message.contains("Create it in Project structure first"),
         "{message}"
     );
     w.new_location("FIELD");

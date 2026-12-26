@@ -156,11 +156,11 @@ fn function_tag_forms_resolve_slots_and_refuse_with_reasons() {
     // An unknown tag says so.
     let m = failed(&mut s, "place.pick", json!({"symbol": NO, "function": "-101K99"}));
     assert!(
-        m.contains("-101K99") && m.contains("no device prints this tag"),
+        m.contains("-101K99") && m.contains("no device has this tag"),
         "{m}"
     );
     let m = failed(&mut s, "place.pick", json!({"symbol": NO, "device": "-101K99"}));
-    assert!(m.contains("no device prints this tag"), "{m}");
+    assert!(m.contains("no device has this tag"), "{m}");
     // One slot: `function=<tag>` arms another representation of it (`existing_function`).
     let a = join_at(&mut s, &tag, (66, 30));
     delete_rep(&mut s, &a);

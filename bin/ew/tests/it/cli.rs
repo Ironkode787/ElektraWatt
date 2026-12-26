@@ -2020,8 +2020,8 @@ fn update_copies_refuses_a_copy_no_library_holds() {
             Some(1),
             String::new(),
             format!(
-                "error: {}: no library on this computer holds a readable version of the library copy of a part; \
-                 nothing was written\n",
+                "error: {}: no library on this computer has a readable version of the library copy of a part. \
+                 Nothing was written.\n",
                 project.display()
             )
         )
@@ -2107,8 +2107,8 @@ fn an_image_kept_but_not_drawn_is_a_notice_of_check_integrity_and_of_an_open() {
     std::fs::remove_file(project.join(format!("assets/{from}.png"))).unwrap();
     std::fs::write(project.join(format!("assets/{to}.png")), &big).unwrap();
     std::fs::write(project.join("manifest.json"), manifest.replace(&from, &to)).unwrap();
-    let notice = "The image on folio 101 is 65\u{a0}536 × 32\u{a0}768 pixels, more than a drawing can show, so it is kept but not \
-                  drawn; scale it down and add it again.";
+    let notice = "The image on folio 101 is 65\u{a0}536 × 32\u{a0}768 pixels. This is too large to draw. Scale it down and \
+                  add it again.";
     let o = ew(&["check".as_ref(), project.as_os_str(), "--integrity".as_ref()]);
     assert_eq!(
         (o.status.code(), stderr(&o)),

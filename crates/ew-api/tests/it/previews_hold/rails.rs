@@ -27,7 +27,7 @@ fn an_added_part_made_wider_says_what_moves_on_its_rail() {
     }
     {
         let (mut s, number) = sample_with_an_added_part_on_a_rail();
-        let mut sheet = s.part_draft(held(&s, number)).expect("its sheet");
+        let mut sheet = s.part_draft(held(&s, number)).expect("the sheet");
         s.set_draft_field(&mut sheet, "mech.width", "54")
             .expect("a width");
         let plan = s.part_edit_plan(&sheet).expect("a plan");
@@ -48,7 +48,7 @@ fn an_added_part_made_wider_says_what_moves_on_its_rail() {
 #[test]
 fn an_added_part_past_its_rails_end_is_named_as_itself() {
     let (s, number) = sample_with_an_added_part_on_a_rail();
-    let mut sheet = s.part_draft(held(&s, number)).expect("its sheet");
+    let mut sheet = s.part_draft(held(&s, number)).expect("the sheet");
     s.set_draft_field(&mut sheet, "mech.width", "600")
         .expect("a width");
     let plan = s.part_edit_plan(&sheet).expect("a plan");
@@ -60,7 +60,7 @@ fn an_added_part_past_its_rails_end_is_named_as_itself() {
         "{rail:#?}"
     );
     assert!(
-        (rail.iter()).any(|l| l.starts_with(&format!("{block} stands past the end of"))),
+        (rail.iter()).any(|l| l.starts_with(&format!("{block} extends past the end of"))),
         "{rail:#?}"
     );
     assert!(!rail.iter().any(|l| l.starts_with("-102F1 is ")), "{rail:#?}");
@@ -161,7 +161,7 @@ fn a_device_that_keeps_its_clip_point_is_not_said_to_move() {
             )
         };
         let was = stands(&s);
-        let mut sheet = s.part_draft(held(&s, "OWN-MCB")).expect("its sheet");
+        let mut sheet = s.part_draft(held(&s, "OWN-MCB")).expect("the sheet");
         s.set_draft_field(&mut sheet, "mech.width", "54")
             .expect("a width");
         let plan = s.part_edit_plan(&sheet).expect("a plan");
@@ -262,7 +262,7 @@ fn a_part_that_grows_into_a_fault_says_so_and_asks() {
             "a strip at its rail's end grows past it",
             a_strip_at_its_rails_end,
             20,
-            "-X1031 stands past the end of ",
+            "-X1031 extends past the end of ",
         ),
     ];
     let mut audits = Vec::new();
@@ -276,7 +276,7 @@ fn a_part_that_grows_into_a_fault_says_so_and_asks() {
             };
             let (asked, mut a) = match way {
                 "Save of a part" => {
-                    let mut sheet = s.part_draft(held(&s, number)).expect("its sheet");
+                    let mut sheet = s.part_draft(held(&s, number)).expect("the sheet");
                     s.set_draft_field(&mut sheet, "mech.width", &width.to_string())
                         .expect("a width");
                     let plan = s.part_edit_plan(&sheet).expect("a plan");

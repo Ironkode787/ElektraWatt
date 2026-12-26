@@ -151,7 +151,10 @@ fn a_card_wider_than_its_page_continues_on_pages_of_its_own() {
             ..StationTab::default()
         };
         let todo = format!("{:?}", s.station_shown_of(&tab).expect("its view").todo);
-        assert!(!todo.contains("on no page yet"), "{way}: nothing waits: {todo}");
+        assert!(
+            !todo.contains("not on a page yet"),
+            "{way}: nothing waits: {todo}"
+        );
         done(&mut s, "edit.undo", json!({}));
         assert_eq!(schematic(&s), before, "{way}: one Undo takes the pages back");
         let view = s.rack_view(station).expect("the station's rack");

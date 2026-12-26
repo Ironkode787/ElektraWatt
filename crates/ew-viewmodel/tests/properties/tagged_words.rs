@@ -253,9 +253,9 @@ fn a_nets_master_is_typed_as_its_pin_and_refused_in_words() {
     for (language, none, nothing, form) in [
         (
             "en",
-            "no device prints",
+            "no device has",
             "has no connection point",
-            "is no connection point",
+            "is not a connection point",
         ),
         (
             "nl",

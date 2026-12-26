@@ -95,7 +95,7 @@ fn a_wrong_row_refuses_the_import_in_words() {
     ) {
         Outcome::Failed { message } => {
             assert!(
-                message.contains("symbol-map.csv, line 2, column “function”: “ew.fn.lamp” is no coil"),
+                message.contains("symbol-map.csv, line 2, column “function”: “ew.fn.lamp” is not a coil"),
                 "{message}"
             );
         }

@@ -119,7 +119,7 @@ fn a_new_part_with_a_bus_interface_is_made_in_the_window_and_kept_in_my_parts() 
     let said = d
         .texts()
         .into_iter()
-        .any(|t| t.starts_with("Ports: \u{201c}0\u{201d} is no number of ports"));
+        .any(|t| t.starts_with("Ports: \u{201c}0\u{201d} is not a number of ports"));
     assert!(said, "a wrong port count is refused in words at its field");
     d.input(&key("Backspace"));
     d.input(&typed("5"));

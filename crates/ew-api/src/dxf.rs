@@ -378,7 +378,7 @@ pub fn import_part_outline(
         .libraries()
         .into_iter()
         .find(|l| l.path.as_deref() == Some(library))
-        .ok_or("The folder is no library.")?;
+        .ok_or("The folder is not a library.")?;
     let doc = registry
         .documents(lib.id, ew_schema::Kind::Part)
         .into_iter()

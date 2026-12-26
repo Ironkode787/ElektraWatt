@@ -76,7 +76,7 @@ fn a_wire_no_protective_device_sizes_says_why_at_its_size() {
     );
     let none = page_vias(&mut shell)
         .into_iter()
-        .find(|v| v.english().ends_with("no protective device upstream sizes it"))
+        .find(|v| v.english().ends_with("no protective device upstream to size it"))
         .expect("a mains wire before the first protective device");
     assert_eq!(
         ew_viewmodel::properties::chip_word(&Provenance::Derived { via: none }),
@@ -195,7 +195,7 @@ fn a_built_in_colour_of_a_typed_potential_says_no_row_is_for_its_type() {
     let colours = page_colours(&mut shell);
     let no_row = colours
         .iter()
-        .find(|(_, t)| t.contains("the colour profile has no row for its potential's type"))
+        .find(|(_, t)| t.contains("the colour profile has no row for this potential type"))
         .unwrap_or_else(|| panic!("a colour said for want of a row: {colours:?}"));
     assert_eq!(no_row.0, "default");
     shell.shutdown();
@@ -245,7 +245,7 @@ fn a_wire_behind_an_unfed_breaker_says_why_its_rating_is_not_used() {
     done(&mut shell, "select.set", json!({"refs": [W29]}));
     let via = csa_via(&shell);
     let told = Some((
-        "No supply reaches -102F1, so its rating does not size this wire.".to_owned(),
+        "-102F1 has no supply, so its rating is not used to size this wire.".to_owned(),
         "supply.unfed",
     ));
     assert_eq!(said(&shell, "connection/derived.csa"), told);

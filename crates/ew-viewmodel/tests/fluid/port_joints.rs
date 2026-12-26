@@ -92,13 +92,11 @@ fn the_details_say_that_a_stem_does_not_go_into_a_thread() {
     }
     done(&mut s, "parts.save", json!({}));
     let en = details(&s);
-    let words = "OWN-FCV-8 has a stem for a push-in port and port A of EW-GEN-CYL-1 has an internal thread: it does not go \
-                 in.";
+    let words = "OWN-FCV-8 has a stem for a push-in port and port A of EW-GEN-CYL-1 has an internal thread. They do not fit together.";
     assert!(en.iter().any(|l| l == words), "{en:?}");
     done(&mut s, "view.language", json!({ "value": "nl" }));
     let nl = details(&s);
-    let words = "OWN-FCV-8 heeft een steeknippel en poort A van EW-GEN-CYL-1 heeft een binnendraad: dat past niet in \
-                 elkaar.";
+    let words = "OWN-FCV-8 heeft een steeknippel en poort A van EW-GEN-CYL-1 heeft een binnendraad. Ze passen niet in elkaar.";
     assert!(nl.iter().any(|l| l == words), "{nl:?}");
 }
 

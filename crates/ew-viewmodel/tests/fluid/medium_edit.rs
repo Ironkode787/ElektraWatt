@@ -114,7 +114,7 @@ fn the_medium_table_changes_a_mediums_name_pressure_and_kind() {
         "props.set",
         json!({"row": "medium/p_nom", "value": "high"}),
     );
-    assert!(refused.contains("“high” is no pressure"), "{refused}");
+    assert!(refused.contains("“high” is not a pressure"), "{refused}");
     assert!(!cells(&mut s, NavKind::Air, "consumer").contains(&"Machine air".to_owned()));
 }
 
@@ -184,7 +184,7 @@ fn said(s: &ShellModel) -> (Option<String>, Option<String>) {
 fn a_pressure_typed_at_one_of_two_supplies_says_so_and_offers_a_medium_of_its_own() {
     let tmp = Tmp::new("medium-shared");
     let mut s = two_supplies(&tmp);
-    let note = "Also for -201X1: the pressure changes there too.";
+    let note = "Also applies to -201X1. The pressure changes there too.";
     let shared = (Some(note.to_owned()), Some("New medium".to_owned()));
     assert_eq!(said(&s), shared);
     done(&mut s, "props.set", json!({"row": "medium/p_nom", "value": "4"}));

@@ -404,7 +404,7 @@ fn an_output_that_does_not_say_what_it_gives_offers_gives() {
     assert!(!offers(&mut s, "0V"));
     assert!(offers(&mut s, "+24V"));
     assert_eq!(shown(&s, "potential_def/derived.fed_from"), "nothing");
-    assert_eq!(shown(&s, GIVES), format!("not given at {tag}:+24V"));
+    assert_eq!(shown(&s, GIVES), format!("not entered at {tag}:+24V"));
     done(&mut s, "props.follow", json!({"row": GIVES}));
     let open = s.parts_place().and_then(|p| p.sheet.as_ref()).expect("the part");
     assert_eq!(
@@ -552,10 +552,7 @@ fn r16_a_project_that_stands_keeps_its_names() {
     let sheet = s.property_grid().sheet().expect("a sheet");
     let (_, row) = find_row(sheet, "potential_def/voltage").expect("Voltage");
     let chip = chip_text(&row.provenance);
-    assert!(
-        chip.ends_with(&format!("what output +12V of {old} gives")),
-        "{chip}"
-    );
+    assert!(chip.ends_with(&format!("output +12V of {old}")), "{chip}");
     let fed = read(&mut s, &low(0), "potential_def/derived.fed_from");
     assert_eq!(fed, "+Supply / -X0, +Supply / -G9");
     let pin = format!("{next}:+24V");

@@ -225,10 +225,12 @@ impl FragmentError {
 impl fmt::Display for FragmentError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            FragmentError::NotAFragment => f.write_str("the clipboard holds no ElektraWatt fragment"),
+            FragmentError::NotAFragment => {
+                f.write_str("the clipboard does not contain an ElektraWatt fragment")
+            }
             FragmentError::Newer { version } => write!(
                 f,
-                "copied from a newer ElektraWatt, which writes a newer format ({version})"
+                "copied from a newer version of ElektraWatt with a newer format ({version})"
             ),
             FragmentError::TooLarge(what) => write!(f, "the fragment is too large: {}", what.english()),
             FragmentError::Invalid { line, message } => {

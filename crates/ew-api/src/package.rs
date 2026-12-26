@@ -186,7 +186,7 @@ impl NoLength {
     }
 
     /// The reason as the fitter reads it in Contents, without its wires: what he does about it, never what the designer
-    /// does at the window ("4 wires of +CAB have no length yet: the fitter measures them"; "3 wires have no length: one
+    /// does at the window ("4 wires of +CAB have no length yet and must be measured by the fitter"; "3 wires have no length: one
     /// end of each is made on site"); a wire of no cabinet the package builds (both ends in another location, or an end
     /// not connected) is not his to measure, and the line says where it lies.
     fn for_fitter(&self) -> Text {

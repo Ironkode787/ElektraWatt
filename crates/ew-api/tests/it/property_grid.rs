@@ -858,10 +858,10 @@ fn the_command_meta_and_the_reference_resolver() {
     );
     assert!(s.command_meta("no.such").is_none());
     let err = s.resolve_reference("tag:-999Z9").unwrap_err().english();
-    assert!(err.contains("no device prints this tag"), "{err}");
+    assert!(err.contains("no device has this tag"), "{err}");
     assert!(s.resolve_reference("folio:101").is_ok());
     let err = s.resolve_reference("bogus").unwrap_err().english();
-    assert!(err.contains("a reference is a tag"), "{err}");
+    assert!(err.contains("A reference is a tag"), "{err}");
 }
 
 /// A bare tag resolves like `tag:<tag>` when one device prints it, a terminal as `TAG:pin` included; an
@@ -878,7 +878,7 @@ fn a_bare_tag_is_a_reference() {
         s.resolve_reference("tag:-X1031:U").unwrap()
     );
     let err = s.resolve_reference("-999Z9").unwrap_err().english();
-    assert!(err.contains("no device prints this tag"), "{err}");
+    assert!(err.contains("no device has this tag"), "{err}");
     // Two devices frozen to the same text print the same tag: refused, and the sentence names the candidates.
     let mut s = s;
     let ids = [device(&s, "-102F1"), device(&s, "-103F1")];
@@ -892,7 +892,7 @@ fn a_bare_tag_is_a_reference() {
     }
     let err = s.resolve_reference("-K9").unwrap_err().english();
     assert!(
-        err.starts_with("“-K9” is ambiguous: 2 devices print this tag ("),
+        err.starts_with("“-K9” is ambiguous. 2 devices have this tag ("),
         "{err}"
     );
     for id in ids {
@@ -906,9 +906,9 @@ fn a_bare_tag_is_a_reference() {
 /// kind keep their `fields.set` route.
 #[test]
 fn page_item_and_structure_box_members_read_their_reasons() {
-    const KIND: &str = "a page item's kind is not changed in place; delete the item and place another";
-    const GROUP: &str = "a marker's wires are changed by deleting the marker and placing another";
-    const PAGE: &str = "stays on its page; delete it and place it on the other page";
+    const KIND: &str = "the kind of a page item cannot be changed, so delete the item and place another";
+    const GROUP: &str = "to change the wires of a marker, delete the marker and place another";
+    const PAGE: &str = "it cannot be moved to another page, so delete it and place it on the other page";
     let route = |kind: &str, path: &str| {
         field_catalogue(kind)
             .unwrap()
@@ -1071,9 +1071,9 @@ fn page_items_and_structure_boxes_have_property_sheets() {
         );
         assert!(r.actions.contains(&RowAction::Edit));
     };
-    const KIND: &str = "a page item's kind is not changed in place; delete the item and place another";
-    const GROUP: &str = "a marker's wires are changed by deleting the marker and placing another";
-    const PAGE: &str = "stays on its page; delete it and place it on the other page";
+    const KIND: &str = "the kind of a page item cannot be changed, so delete the item and place another";
+    const GROUP: &str = "to change the wires of a marker, delete the marker and place another";
+    const PAGE: &str = "it cannot be moved to another page, so delete it and place it on the other page";
     for id in [text, line, marker] {
         let sheet = s.property_sheet(&[id]);
         narrowed(&sheet, "page_item/kind", KIND);

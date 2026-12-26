@@ -181,7 +181,7 @@ impl CabinetRoute {
     }
 
     /// The ways the plan removes, in words, as Route's card and `ew route` say them before and when it stores them
-    /// ("2 ways of wires +CAB no longer lays are removed: 101.8, 103.2"); `None` where it removes none.
+    /// ("2 ways are removed because the wires are no longer laid in +CAB: 101.8, 103.2"); `None` where it removes none.
     pub fn gone_words(&self) -> Option<Text> {
         (self.gone > 0).then(|| {
             crate::package::counted(key!("route-ways-removed"), self.gone)

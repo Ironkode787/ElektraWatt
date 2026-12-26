@@ -120,7 +120,7 @@ fn a_wire_without_a_connection_of_its_own_says_why_its_end_is_read_only() {
     shared.kinds[0] = "shared".to_owned();
     assert_eq!(
         cell_reason(t, &shared, c).as_deref(),
-        Some("shares every connection with another wire: none of its own holds its end")
+        Some("every connection of this wire is shared with another wire")
     );
 }
 

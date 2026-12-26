@@ -253,7 +253,7 @@ impl Whole {
                 self.notify_with(
                     strings::format(
                         key!("toast-page-new-section"),
-                        &[&folio, strings::without_stop(&ew_l10n::listed(&notices))],
+                        &[&folio, &ew_l10n::listed(&notices)],
                     ),
                     "section",
                     true,

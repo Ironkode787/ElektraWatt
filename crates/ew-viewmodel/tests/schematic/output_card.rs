@@ -58,7 +58,7 @@ fn an_output_card_says_what_its_outputs_give() {
     let signal = wire_row(&mut s, given, COLOUR).0;
     assert!(signal.starts_with("DBU"), "{signal}");
 
-    assert_eq!(asked(&mut s, silent), Some(format!("not given at {silent}")));
+    assert_eq!(asked(&mut s, silent), Some(format!("not entered at {silent}")));
     assert_ne!(wire_row(&mut s, silent, COLOUR).0, signal);
     let said = found(&tmp, &mut s, "EW-CORE-086");
     let voltage: Vec<&String> = said.iter().filter(|m| m.contains("no voltage")).collect();

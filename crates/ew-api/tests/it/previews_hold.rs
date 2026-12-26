@@ -1223,7 +1223,7 @@ fn the_items_that_make_room_move_along_their_own_rail() {
     assert!(
         said.iter().any(|l| l.contains("-101Q1")
             && l.contains("-201K1")
-            && l.ends_with("along their rail, to make room.")),
+            && l.ends_with("along the rail to make room.")),
         "{said:?}"
     );
 }
@@ -2594,7 +2594,7 @@ fn audit_enclosure(s: &mut Session, case: &str, cabinet: Uuid) -> Audit {
     if let (Some(keeps), Some((_, (w, h)))) = (&plan.plate_kept, plate_before) {
         let said = ew_api::catalogue().text_or_english(keeps, "en-GB");
         let expected = format!(
-            "{} names no mounting plate: the mounting plate keeps its size ({w} \u{d7} {h} mm) and its place.",
+            "No mounting plate is specified for {}. The mounting plate keeps its size ({w} \u{d7} {h} mm) and position.",
             plan.number
         );
         a.says(
@@ -2637,7 +2637,7 @@ fn audit_enclosure(s: &mut Session, case: &str, cabinet: Uuid) -> Audit {
                 mm(plate.max().y) - mm(cabinet.max().y),
                 mm(cabinet.min().y) - mm(plate.min().y),
             )
-            .map(|sides| format!("Mounting plate then stands {sides} of the new cabinet."))
+            .map(|sides| format!("Mounting plate then extends {sides} of the new cabinet."))
         })
         .collect();
     if let Some((width, height)) = own.as_ref().and_then(|o| Some((mm(o.width?), mm(o.height?)))) {
@@ -2649,15 +2649,15 @@ fn audit_enclosure(s: &mut Session, case: &str, cabinet: Uuid) -> Audit {
                     let (x, y) = (mm(m.frame.t[0]), mm(m.frame.t[1]));
                     past(-x, x + mm(w) - width, y + mm(h) - height, -y)
                 })
-                .map(|sides| format!("door then stands {sides} of the new cabinet.")),
+                .map(|sides| format!("door then extends {sides} of the new cabinet.")),
         );
     }
     shown.sort();
     // A door is named as the card names it ("Right door"): compared from its verb on.
     let mut said: Vec<String> = (plan.stands_out.iter())
         .map(|t| ew_api::catalogue().text_or_english(t, "en-GB"))
-        .map(|t| match t.split_once(" door then stands ") {
-            Some((_, rest)) => format!("door then stands {rest}"),
+        .map(|t| match t.split_once(" door then extends ") {
+            Some((_, rest)) => format!("door then extends {rest}"),
             None => t,
         })
         .collect();

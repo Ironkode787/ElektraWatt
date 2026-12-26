@@ -1205,7 +1205,7 @@ fn the_package_of_a_change_holds_the_rework_list() {
         .take(3)
         .collect();
     assert!(
-        first[2].starts_with("For a cabinet built as V1.0: the work since V1.0 is the rework list, Lists/SAMPLE-E Rework list since V1.0.xlsx, "),
+        first[2].starts_with("If the cabinet was built as V1.0, the work since V1.0 is in the rework list, Lists/SAMPLE-E Rework list since V1.0.xlsx, "),
         "{first:?}"
     );
     // The Labels folder's line counts the whole label files' labels and the change's apart, each named.
@@ -1215,7 +1215,8 @@ fn the_package_of_a_change_holds_the_rework_list() {
         .expect("the Labels folder's line");
     assert!(
         folder.contains(" labels for the whole cabinet, and in the files named “changed since V1.0” ")
-            && folder.contains(" of the change only. Their columns keep the names the label program reads: "),
+            && folder
+                .contains(" of the change only. The columns have the names that the label program expects: "),
         "{folder}"
     );
     let left_out = ew_api::PackageAsk {
@@ -1260,12 +1261,12 @@ fn a_package_whose_archive_stops_reading_points_at_the_rework_list() {
     for (lang, says, button) in [
         (
             "en-GB",
-            "Output ▸ Workshop ▸ Rework list… says why",
+            "Output ▸ Workshop ▸ Rework list… for the reason.",
             "Archive file…",
         ),
         (
             "nl-NL",
-            "Uitvoer ▸ Werkplaats ▸ Wijzigingslijst… zegt waarom",
+            "Uitvoer ▸ Werkplaats ▸ Wijzigingslijst… voor de reden.",
             "Archiefbestand…",
         ),
     ] {

@@ -430,7 +430,7 @@ fn the_bottom_says_why_no_gland_waits_for_cables_of_his_own_without_a_diameter()
     assert_eq!(
         note.each,
         ["-101W1", "-103W1"].map(|t| format!(
-            "{t} has no gland: its cable part gives no outer diameter. Give the part one in Parts (Edit part\u{2026})."
+            "{t} has no gland because its cable part has no outer diameter. Enter one in Parts (Edit part…)."
         ))
     );
     assert_eq!(note.cure.as_ref(), Some(edit));
@@ -479,8 +479,8 @@ fn a_cable_without_its_gland_says_why_also_while_others_wait() {
     done(&mut s, "parts.back", json!({}));
     done(&mut s, "select.set", json!({"refs": ["tag:-101W1"]}));
     common::give_part(&mut s, "MY-CBL-NO-OD");
-    let lacks = "-101W1 has no gland: its cable part gives no outer diameter. Give the part one in Parts (Edit \
-                 part\u{2026}).";
+    let lacks =
+        "-101W1 has no gland because its cable part has no outer diameter. Enter one in Parts (Edit part…).";
     assert_eq!(row_note(&s, "device/derived.gland"), Some(lacks.to_owned()));
     // The bottom's glands taken off: -103W1's waits, -101W1's cannot.
     done(&mut s, "page.goto", json!({"folio": "905"}));
@@ -505,7 +505,7 @@ fn a_cable_without_its_gland_says_why_also_while_others_wait() {
     // A cable that leaves no cabinet says why under its empty Gland row.
     done(&mut s, "select.set", json!({"refs": ["tag:-105W1"]}));
     let why = row_note(&s, "device/derived.gland").expect("-105W1's Gland row says why");
-    assert_eq!(why, "-105W1 has no end in a cabinet: it needs no gland.");
+    assert_eq!(why, "-105W1 has no end in a cabinet and needs no gland.");
     s.shutdown();
 }
 

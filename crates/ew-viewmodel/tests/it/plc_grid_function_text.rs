@@ -135,7 +135,7 @@ fn paste_sets_a_wired_devices_function_text_and_refuses_a_spare_channel() {
     match &card.cells[0].value {
         CellValue::Invalid(why) => {
             let why = ew_viewmodel::strings::render(why);
-            assert!(why.starts_with("Nothing is wired to this channel yet"), "{why}");
+            assert!(why.starts_with("No device is wired to this channel yet"), "{why}");
         }
         other => panic!("refused in words: {other:?}"),
     }

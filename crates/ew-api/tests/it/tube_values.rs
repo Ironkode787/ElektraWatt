@@ -437,7 +437,7 @@ fn half_a_tube_deleted_leaves_what_was_set_to_the_other_half() {
     }
 }
 
-/// Whether the step said that the typed length of a tube (`A1, 7 m`) is taken off.
+/// Whether the step said that the typed length of a tube (`A1, 7 m`) is removed.
 fn taken_off(said: &[String], tube: &str) -> bool {
     let words = format!("the entered length of tube {tube}, is no longer valid");
     said.iter().any(|n| n.contains(&words))

@@ -1533,7 +1533,7 @@ fn replace_part_on_a_row_names_its_use_and_the_others_stand_with_their_placement
     };
     assert_eq!(
         own_twice(None, p).as_deref(),
-        Some("-102F1 has it as its own part already; a device has a part as its own only once")
+        Some("-102F1 already has it as its own part. A device can have a part as its own only once.")
     );
     assert_eq!(own_twice(Some(1), p), None);
     assert_eq!(own_twice(None, other), None);

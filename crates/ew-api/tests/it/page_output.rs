@@ -725,8 +725,7 @@ fn every_kind_of_failure_of_an_export_reads_in_each_language() {
     let rows = xlsx_refusal(&X::TooManyRows("rework".into(), 2_000_000));
     assert_eq!(
         cat.text_or_english(&rows, "nl-NL"),
-        "het blad “rework” zou 2\u{a0}000\u{a0}000 rijen hebben, en een blad bevat er hoogstens 1\u{a0}048\u{a0}576: \
-         exporteer minder rijen, of als CSV"
+        "het blad “rework” zou 2 000 000 rijen hebben, maar het maximum is 1 048 576. Exporteer minder rijen, of exporteer als CSV."
     );
     let same = output_refusal(&O::Selection(S::SameFile {
         first: "A1".into(),
@@ -921,7 +920,7 @@ fn every_kind_of_failure_of_a_list_a_rework_and_an_ewz_reads_in_each_language() 
     });
     assert_eq!(
         cat.text_or_english(&cycle, "nl-NL"),
-        "de lijst “Draadlijst” hangt af van haar eigen pagina's, dus haar rijen worden niet gemaakt"
+        "de lijst “Draadlijst” hangt af van de eigen pagina's, dus de rijen kunnen niet worden gemaakt"
     );
     // The archive the person chose, by its name.
     let other = rework_refusal(&W::OtherArchive {

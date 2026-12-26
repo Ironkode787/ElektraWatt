@@ -752,7 +752,10 @@ fn an_undrawn_level_row_acts_on_its_level() {
         prop_bridge(&s),
         (
             String::new(),
-            Some("Not bridged. Bridge terminals in this row's menu joins the terminals selected.".to_owned())
+            Some(
+                "Not bridged. Use Bridge terminals in the menu of this row to join the selected terminals."
+                    .to_owned()
+            )
         )
     );
 

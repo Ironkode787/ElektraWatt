@@ -146,7 +146,10 @@ LWPOLYLINE
     done(&mut s, "parts.new", json!({"start": "door"}));
     match s.dispatch("parts.outline", &json!({"path": empty.to_string_lossy()})) {
         ew_viewmodel::shell::Outcome::Failed { message } => {
-            assert_eq!(message, "empty.dxf bevat geen lijn om een contour van te maken.");
+            assert_eq!(
+                message,
+                "empty.dxf bevat geen lijnen om een contour van te maken."
+            );
         }
         other => panic!("{other:?}"),
     }

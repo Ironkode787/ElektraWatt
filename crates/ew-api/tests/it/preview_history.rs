@@ -303,7 +303,7 @@ fn a_preview_names_the_input_the_sensor_and_the_clamp() {
             &mut s,
             json!({"kind": "channel", "targets": [channel], "path": "target", "value": sensor})
         ),
-        [format!("{address} takes -101F1")]
+        [format!("{address} gets -101F1")]
     );
     let clamp = s.cp_text(sensor.as_uuid(), 0);
     assert!(clamp.starts_with("-101F1:"), "{clamp}");

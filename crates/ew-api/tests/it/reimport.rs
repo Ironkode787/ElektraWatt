@@ -382,6 +382,6 @@ fn a_file_of_another_project_is_refused() {
     assert!(matches!(err, ReimportError::NotAnImport { .. }));
     assert_eq!(
         err.to_string(),
-        "other.qet is not an earlier import of this project; import it into a new project instead."
+        "other.qet is not an earlier import of this project. Import it into a new project instead."
     );
 }

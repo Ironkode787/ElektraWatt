@@ -198,7 +198,7 @@ fn import_qet_into_re_imports_into_the_earlier_import() {
             .lines()
             .last()
             .unwrap_or_default(),
-        "error: other.qet is not an earlier import of this project; import it into a new project instead."
+        "error: other.qet is not an earlier import of this project. Import it into a new project instead."
     );
 }
 

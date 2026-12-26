@@ -214,8 +214,8 @@ fn a_refused_row_says_why_in_either_language_and_names_no_column() {
     // The units the format knows follow, as symbols.
     let (column, en, nl) = &words[0];
     assert_eq!(column, "In");
-    assert!(en.starts_with("“10 Qx” has no unit; units: "), "{en}");
-    assert!(nl.starts_with("“10 Qx” heeft geen eenheid; eenheden: "), "{nl}");
+    assert!(en.starts_with("“10 Qx” has no unit. Units: "), "{en}");
+    assert!(nl.starts_with("“10 Qx” heeft geen eenheid. Eenheden: "), "{nl}");
     assert_eq!(
         words[1..],
         [
@@ -231,11 +231,9 @@ fn a_refused_row_says_why_in_either_language_and_names_no_column() {
             ),
             (
                 "In".to_owned(),
-                "“24 VDC”: type the number and its unit alone, such as 24 V; DC or AC is a potential's type, set at its \
-                 definition"
+                "“24 VDC”: type only the number and the unit, such as 24 V. DC or AC is set in the definition of the potential."
                     .to_owned(),
-                "“24 VDC”: typ alleen het getal en de eenheid, zoals 24 V; DC of AC is het type van een potentiaal, in te \
-                 stellen bij haar definitie"
+                "“24 VDC”: typ alleen het getal en de eenheid, zoals 24 V. DC of AC wordt ingesteld in de definitie van de potentiaal."
                     .to_owned(),
             ),
         ]
@@ -433,10 +431,7 @@ Example;CB-4;cable;EW-GEN-CBL-17;7;4
     };
     let (column, why) = refused(&read);
     assert_eq!(column.as_deref(), Some("Cores"));
-    assert!(
-        why.contains("the column that goes to Cable ▸ Cross-section"),
-        "{why}"
-    );
+    assert!(why.contains("the column for Cable ▸ Cross-section"), "{why}");
     assert_eq!(refused(&set(true)).0.as_deref(), Some("Core mm"));
 }
 
@@ -721,7 +716,7 @@ Example;Q-4;device;16 V
         ]
     );
     assert!(
-        words[2].0.starts_with("“16 V” is no value in A"),
+        words[2].0.starts_with("“16 V” is not a value in A"),
         "{:?}",
         words[2]
     );

@@ -290,7 +290,7 @@ fn refusals_name_the_key_and_what_the_query_takes() {
     );
     assert_eq!(
         err("device_tag", "tag:-999Z9"),
-        "“tag:-999Z9”: no device prints this tag"
+        "“tag:-999Z9”: no device has this tag"
     );
     assert_eq!(err("device_tag", "id:not-a-uuid"), "“id:not-a-uuid”: not a UUID");
     assert_eq!(
@@ -339,8 +339,7 @@ fn refusals_name_the_key_and_what_the_query_takes() {
     );
     assert_eq!(
         err("cell_of", "-X99"),
-        "“-X99”: no device prints this tag; a reference is a tag (`-101Q1`, a terminal as `-X1031:5`), \
-         `tag:<tag>`, `section:<number>`, `folio:<label>` or `id:<uuid>`"
+        "“-X99”: no device has this tag. A reference is a tag (`-101Q1`, a terminal as `-X1031:5`), `tag:<tag>`, `section:<number>`, `folio:<label>` or `id:<uuid>`."
     );
 }
 

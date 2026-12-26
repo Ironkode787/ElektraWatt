@@ -426,7 +426,7 @@ fn changed_since_a_release_says_why_it_cannot_be_chosen() {
         .and_then(ew_viewmodel::strings::Kept::words)
         .unwrap_or_default();
     assert!(
-        note.starts_with("Changed since a release: V1.0 is released, but its archive, "),
+        note.starts_with("Changed since a release: V1.0 is released, but the archive "),
         "{note}"
     );
     s.shutdown();

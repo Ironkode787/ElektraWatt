@@ -1498,7 +1498,7 @@ fn several_things_of_a_face_are_measured_together() {
         .as_ref()
         .map(ew_viewmodel::strings::render)
         .unwrap_or_default();
-    assert!(words.contains("-101F1 stands on Rail 1"), "{words}");
+    assert!(words.contains("-101F1 is mounted on Rail 1"), "{words}");
     let link = rows[0].link.clone().expect("Select the one that stands free");
     assert_eq!(
         ew_viewmodel::strings::render(&link.label),

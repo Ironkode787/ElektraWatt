@@ -162,7 +162,7 @@ fn a_part_not_known_to_mount_on_a_rail_is_listed_with_the_reason() {
     done(&mut s, "page.goto", json!({"folio": "902"}));
     done(&mut s, "layout.auto_fill_rail", json!({"rail": rail}));
     let rows = common::form(&s).table.expect("the devices").rows;
-    let unknown = "-102F1: its part MY-MCB does not say what it mounts on: set Mounts on in Parts";
+    let unknown = "-102F1: the mounting of part MY-MCB is not specified. Set Mounts on in Parts.";
     for said in [unknown, "-103F1: screw-mounted, not on a rail"] {
         let i = (rows.iter().position(|r| r.key == said)).unwrap_or_else(|| panic!("{said}: {rows:?}"));
         s.set_form_table_cell(i, Some(0), ew_viewmodel::shell::TICKED);

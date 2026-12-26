@@ -33,7 +33,7 @@ pub struct PreviewEntity {
     /// The changed top-level members, sorted (empty for an added or removed record).
     pub fields: Vec<String>,
     /// The whole line in words where the record is said by what it does rather than by its kind: a wire's way
-    /// ("101.4: a way through duct 1, 595 mm", "103.2: its way is removed, the wire is unfinished"), a sensor given
+    /// ("101.4: a way through duct 1, 595 mm", "103.2: the way is removed and the wire is unfinished"), a sensor given
     /// to an input ("I0.3 takes -201B1"), a clamp marked as not used; `None` for the line of change, kind and label.
     pub words: Option<crate::Text>,
 }
