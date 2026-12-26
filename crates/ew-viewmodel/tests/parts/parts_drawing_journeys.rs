@@ -1744,6 +1744,20 @@ fn own_terminals(s: &mut ShellModel, terminal: &str, earth: &str) -> [String; 2]
     })
 }
 
+/// Page 102 on the 2.65 mm grid, another than page 101's and the drawings'.
+fn other_grid_page(s: &mut ShellModel) {
+    let fine =
+        json!({"number": 102, "title": "Fine", "kind": "multi_line", "grid": {"num": 7_937_500, "den": 3}});
+    done(s, "command.run", json!({"cmd": "page.create", "params": fine}));
+}
+
+/// Every record of the project, as it is stored.
+fn records(s: &ShellModel) -> Vec<String> {
+    let world = s.world_for_tests().expect("a project");
+    let lines = ew_commands::rows::model_lines(&world.model).expect("every record has a JSON form");
+    lines.into_iter().map(|(_, line)| line).collect()
+}
+
 /// Lays the row Terminal… holds at grid point `k`.
 fn lay(s: &mut ShellModel, k: (i64, i64)) {
     let at = crate::common::sheet(s, grid_point(s, k));
@@ -1814,6 +1828,24 @@ fn starter_terminals_keep_the_starter_s_symbols_beside_his_own() {
         );
         lay(&mut s, (30, 20));
         assert!(placed(&s).contains(&his), "{language}: {:?}", placed(&s));
+        // On a page of another grid than his symbols' too, and no copy of his comes with them.
+        other_grid_page(&mut s);
+        done(&mut s, "page.goto", json!({"folio": "102"}));
+        done(&mut s, "view.zoom_actual", json!({}));
+        for (x, row) in [
+            (10, json!({"strip": "new", "from": "1", "part": "EW-GEN-TRM-1"})),
+            (20, json!({"from": "2", "part": "EW-GEN-TRM-2"})),
+            (30, json!({"from": "3, PE", "part": "none"})),
+        ] {
+            done(&mut s, "tool.place_terminal", row);
+            lay(&mut s, (x, 10));
+        }
+        let mut laid = placed(&s);
+        laid.sort();
+        let [feed, pe] = STARTER.map(|k| format!("{k}@qet10"));
+        assert_eq!(laid, [&*pe, &*pe, &*feed, &*feed], "{language}");
+        let copy = |line: &String| line.contains(".grid.");
+        assert!(!records(&s).iter().any(copy), "{language}: a copy of his symbol");
     }
 }
 
@@ -1824,11 +1856,7 @@ fn a_terminal_part_is_laid_with_its_own_symbol() {
     let tmp = Tmp::new("journey-own-terminal");
     let mut s = project(&tmp);
     let [trm, pe] = own_terminals(&mut s, "Terminal, own", "Earth, own");
-    done(
-        &mut s,
-        "page.new",
-        json!({"folio": "102", "type": "multi_line", "title": "Other grid"}),
-    );
+    other_grid_page(&mut s);
     for folio in ["101", "102"] {
         done(&mut s, "page.goto", json!({"folio": folio}));
         done(&mut s, "view.zoom_actual", json!({}));
@@ -1843,10 +1871,27 @@ fn a_terminal_part_is_laid_with_its_own_symbol() {
             "tool.place_terminal",
             json!({"from": "L1, PE", "part": "OWN-TRM"}),
         );
+        // Escape leaves nothing of the row in the project, and one Undo takes it away with its symbols.
+        let (before, held) = (s.revision(), records(&s));
+        done(&mut s, "ui.dismiss", json!({}));
+        assert_eq!(s.revision(), before, "{folio}: the floating row left");
+        done(
+            &mut s,
+            "tool.place_terminal",
+            json!({"from": "L1, PE", "part": "OWN-TRM"}),
+        );
         lay(&mut s, (20, 10));
+        done(&mut s, "edit.undo", json!({}));
+        assert_eq!(records(&s), held, "{folio}: one step");
+        done(&mut s, "edit.redo", json!({}));
         let laid = placed(&s);
         let of = |own: &str| laid.iter().filter(|k| k.starts_with(own)).count();
         assert_eq!((laid.len(), of(&trm), of(&pe)), (3, 1, 2), "{folio}: {laid:?}");
+        assert_eq!(
+            laid.contains(&trm),
+            folio == "101",
+            "{folio}: a copy on another grid"
+        );
     }
 }
 
