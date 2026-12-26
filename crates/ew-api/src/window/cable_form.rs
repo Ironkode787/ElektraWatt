@@ -278,10 +278,11 @@ fn written_parts(text: &str) -> Option<(usize, bool, &str)> {
     Some((count, pe, &rest[sign.len_utf8()..]))
 }
 
-/// A length typed in metres as the form shows it (`25`), else empty.
-fn length_metres(length: &ew_schema::LengthSource) -> String {
+/// A length typed in metres as the Cable forms show it (`25`), else empty; with the project's decimal mark (`comma`),
+/// since OK reads it again.
+pub(super) fn length_metres(length: &ew_schema::LengthSource, comma: bool) -> String {
     match length {
-        ew_schema::LengthSource::Manual(nm) => ew_derive::mm_exact(i128::from(nm.0) / 1000),
+        ew_schema::LengthSource::Manual(nm) => ew_derive::text::mm_words(i128::from(nm.0) / 1000, comma),
         _ => String::new(),
     }
 }
@@ -447,7 +448,7 @@ impl Session {
                     Some(ew_schema::LengthSource::FromPart) => {
                         crate::output::properties::cable_length_text(&q, &ew_schema::LengthSource::FromPart)
                     }
-                    Some(length) => length_metres(length),
+                    Some(length) => length_metres(length, self.decimal_comma()),
                     None => String::new(),
                 };
                 return Some((type_text, length));
@@ -943,7 +944,7 @@ impl Session {
             .unwrap_or_default();
         let held = cable.and_then(|c| q.devices().get(Id::from_uuid(c))?.aspects.cable.clone());
         if let Some(held) = &held {
-            length = length_metres(&held.length);
+            length = length_metres(&held.length, self.decimal_comma());
         }
         CableForm {
             cable,

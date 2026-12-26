@@ -821,3 +821,31 @@ fn unplaced_secondary_rows_name_their_part_and_gland_diagnostics_report_reasons(
         assert_eq!(diag.waiting, s.waiting_glands(bottom_id));
     }
 }
+
+/// The Cable forms open with the length in the project's own decimal mark, so that OK on a form left as it opened reads
+/// it one way: 1.275 m stands as `1,275` in a project with a decimal comma.
+#[test]
+fn the_cable_forms_show_a_length_in_the_projects_mark() {
+    let mut s = common::sample();
+    let comma = json!({"member": "languages", "value": {"source": "en-GB", "decimal_separator": "comma"}});
+    common::run_cmd(&mut s, "project.settings.set", comma);
+    let named = |s: &Session, r: &str| s.resolve_reference(r).unwrap_or_else(|e| panic!("{r}: {e:?}"));
+    let (motor, bus) = (named(&s, "tag:-103W1"), named(&s, "tag:-105W1"));
+    let on_bus = |c: &ew_schema::Connection| {
+        matches!(&c.kind, ew_schema::ConnectionKind::Bus(l) if l.cable.map(|c| c.as_uuid()) == Some(bus))
+    };
+    let line = (s.query().connections().iter())
+        .find(|(_, c)| on_bus(c))
+        .map(|(id, _)| id.as_uuid())
+        .expect("the bus line in its cable");
+    for cable in [motor, bus] {
+        let typed = s.parse_field_input("device", "cable.length", "1275 mm").expect("a length");
+        let set = json!({"kind": "device", "targets": [cable.to_string()], "path": "cable.length", "value": typed.value});
+        common::run_cmd(&mut s, "fields.set", set);
+    }
+    let wires: Vec<Uuid> = s.cable_wires(motor).into_iter().map(|(w, _)| w).collect();
+    for shown in [s.cable_form(&wires).length, s.bus_cable_form(&[line]).length] {
+        assert_eq!(shown, "1,275");
+        assert_eq!(ew_api::output::two_readings(&shown, s.decimal_comma()), None);
+    }
+}

@@ -16,7 +16,7 @@
 
 use ew_derive::bus_word;
 use ew_ids::Id;
-use ew_schema::{BusSystem, Connection, ConnectionKind, Endpoint, LengthSource};
+use ew_schema::{BusSystem, Connection, ConnectionKind, Endpoint};
 use serde_json::{Value, json};
 
 use crate::commands::SetBusCable;
@@ -168,14 +168,10 @@ impl Session {
             .as_ref()
             .and_then(|d| d.own_part().map(|u| u.part.copy.as_uuid()))
             .or_else(|| cables.first().filter(|o| o.made_for).map(|o| o.part));
-        let length = match device
-            .as_ref()
+        let length = (device.as_ref())
             .and_then(|d| d.aspects.cable.as_ref())
-            .map(|c| &c.length)
-        {
-            Some(LengthSource::Manual(nm)) => ew_derive::mm_exact(i128::from(nm.0) / 1000),
-            _ => String::new(),
-        };
+            .map(|c| super::cable_form::length_metres(&c.length, self.decimal_comma()))
+            .unwrap_or_default();
         let ends = match conns.as_slice() {
             [c] => {
                 let ConnectionKind::Bus(line) = &c.kind else {
