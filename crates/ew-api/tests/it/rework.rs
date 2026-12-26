@@ -290,6 +290,33 @@ fn another_part_and_another_tube_number_are_on_the_list() {
     );
 }
 
+/// A tube whose length nobody typed, in a project without estimates, says that its length is missing, as on every list
+/// (doc 09 §3.6): no line of the rework list explains a dash.
+#[test]
+fn a_tube_without_a_length_says_so() {
+    let base = ew_testdir::Tmp::new("ew-rework-tube");
+    let file = base.join("before.ewz");
+    std::fs::write(&file, common::sample().export_ewz().expect("exported").bytes).expect("written");
+    let (mut project, mut records, lib) = common::sample_records();
+    project.settings.fluid.estimates = Default::default();
+    for r in &mut records {
+        match r {
+            Record::Page(p) if p.folio.number == 201 => p.folio.number = 210,
+            Record::Connection(c) => {
+                if let ew_schema::ConnectionKind::Fluid(line) = &mut c.kind {
+                    line.length = ew_schema::LengthSource::Missing;
+                }
+            }
+            _ => {}
+        }
+    }
+    let now = common::session_of(project, records, lib);
+    let list = now.rework_csv(&now.rework(&ReworkBase::File(file)).expect("the archive opens"));
+    let tube =
+        (list.lines().find(|l| l.starts_with("data,Re-mark,210.1,"))).unwrap_or_else(|| panic!("{list}"));
+    assert!(tube.contains(",length missing,"), "{tube}");
+}
+
 /// A device and a cable that go in say what the workshop needs: the device its place and its part, the cable its type
 /// and, in the column of the wires' lengths, its own. A cable without a length leaves that empty.
 #[test]

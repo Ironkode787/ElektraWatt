@@ -16,7 +16,7 @@ use ew_units::Dec3;
 use super::conn::Wires;
 use super::wire_list::{WireList, wire_row};
 use crate::kind::ReportKindDef;
-use crate::rowset::{Cell, CellType, ColumnDef, QtyUnit, Row, RowId, RowKey, RowKind, RowSet};
+use crate::rowset::{Cell, CellType, ColumnDef, MissingReason, QtyUnit, Row, RowId, RowKey, RowKind, RowSet};
 
 /// The name of the heading row that says what the list does not compare (`ew_derive::text::rework_not_listed`).
 pub const NOT_LISTED: &str = "not-listed";
@@ -245,7 +245,7 @@ fn tube_cell(q: &Q, t: &TubeRow, key: &str, name: &Naming) -> Cell {
             .as_ref()
             .map_or(Cell::Empty, |c| Cell::Colour(c.value.clone())),
         "length" => t.length.value().map_or_else(
-            || Cell::ident("—"),
+            || Cell::Missing(MissingReason::Length),
             |n| Cell::stale_if(Cell::Qty(Dec3(n.0 / 1_000), QtyUnit::None), !t.length.exact()),
         ),
         "from_part" => part(&t.from),
