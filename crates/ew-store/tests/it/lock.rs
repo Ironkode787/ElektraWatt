@@ -232,10 +232,11 @@ fn heartbeat_refreshes_and_detects_loss() {
 fn save_after_lock_loss_writes_nothing() {
     let s = Scratch::new();
     let mut a = Store::open(&s.project, s.opts(1001, "<host>", &[])).unwrap();
+    let (edited, keys) = crate::common::edit_device(&a.model, 0, "unsaved after lock loss");
     let c = s.opts(1003, "<other host>", &[]).identity.record(s.clock.now());
     std::fs::write(s.lock_path(), c.to_text()).unwrap();
     let before = s.snapshot();
-    match a.store.save(&a.model, Changes::All) {
+    match a.store.save(&edited, Changes::Keys(&keys)) {
         Err(SaveError::LockLost(rec)) => assert_eq!(rec.as_deref(), Some(&c)),
         other => panic!("expected SaveError::LockLost, got {other:?}"),
     }
@@ -545,6 +546,54 @@ fn two_takeovers_one_winner() {
     ));
     assert_eq!(s.lock_record(), a_record, "C did not take the lock");
     assert_eq!(std::fs::read(&target).unwrap(), b"winner");
+}
+
+#[test]
+fn two_concurrent_opens_on_a_dead_lock_have_one_winner() {
+    use std::sync::Barrier;
+
+    for round in 0..2 {
+        let s = Scratch::new();
+        crashed_holder(&s, "<host>", 1001, Duration::ZERO);
+        let barrier = Arc::new(Barrier::new(2));
+        let handles: Vec<_> = [1002_u32, 1003]
+            .into_iter()
+            .map(|pid| {
+                let project = s.project.clone();
+                let mut opts = s.opts(pid, "<host>", &[1001]);
+                opts.clock = Arc::new(ew_store::SystemClock);
+                let session = opts.identity.session.clone();
+                let barrier = Arc::clone(&barrier);
+                std::thread::spawn(move || {
+                    barrier.wait();
+                    let opened = Store::open(&project, opts).unwrap();
+                    (session, opened)
+                })
+            })
+            .collect();
+        let results: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+        let winners: Vec<&str> = results
+            .iter()
+            .filter(|(_, o)| o.report.access == Access::Edit)
+            .map(|(session, _)| session.as_str())
+            .collect();
+        assert_eq!(winners.len(), 1, "round {round}: exactly one winner");
+        let winner = winners[0];
+        assert_eq!(s.lock_record().session, winner, "round {round}: lock names winner");
+        let losers: Vec<_> = results
+            .iter()
+            .filter(|(_, o)| o.report.access != Access::Edit)
+            .collect();
+        assert_eq!(losers.len(), 1, "round {round}: exactly one loser");
+        let info = locked_by(&losers[0].1);
+        assert_eq!(info.standing, Standing::Here, "round {round}");
+        assert_eq!(
+            info.record.as_ref().map(|r| r.session.as_str()),
+            Some(winner),
+            "round {round}: loser names winner"
+        );
+        drop(results);
+    }
 }
 
 #[test]
