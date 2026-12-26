@@ -554,7 +554,9 @@ physical_wires_of(potential):                              // memo per potential
   wire.id      = wire.carrier.id       // the target-side connection; stable UUID, FR-MFG-001
   wire.constituents = the connections on the path, in order from the first end
   wire.core    = the conductor if any constituent is Core(c); every Core constituent must name the same c (EW-POT-014)
-  ring (a cycle in the drawing graph): broken at its highest connection ID; EW-POT-012
+  ring (a cycle in the drawing graph): broken at its highest connection ID; EW-POT-012. A core that is a shield
+         (08-numbering-terminals-cables §7.4), drawn from a pin to a pin, is in no ring: it is a wire of its own beside
+         the protective conductor on the same two pins
 ```
 
 - **Examples.** W11 (-101F1:2 → L-1 → -102G1:L) is one wire carried by the folio-102 connection, the leg at the

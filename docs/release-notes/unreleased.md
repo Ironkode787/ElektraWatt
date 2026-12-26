@@ -99,3 +99,4 @@ change here.
 - behaviour-change: The rework list says "length missing" for a new cable without a length, and "from part" where the part gives its length. The cell was blank.
 - behaviour-change: The cable list prints the two ends of a core that closes a ring. It called such a core spare.
 - text-change: A Dutch project's lists write n.t.b. for a part whose number is not known yet: the cable list, device list, terminal strip overview, structure overview, valve terminal, actuator list, air consumption, network address list, bus cable list, assembly list, enclosure legend and parts list. They wrote TBD.
+- behaviour-change: A cable's shield drawn between the same two pins as another of its cores is a wire of its own. The wire list and the terminal diagram left one of the two out, and the check warned of a ring.

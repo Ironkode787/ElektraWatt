@@ -13,7 +13,8 @@
 //! drawing graph holds the `Wire` and `Core` connections inside the scope and the interruption-point pair
 //! links. Rings are broken first: connections are applied in ascending ID order over a union-find that holds
 //! the pair links, so a connection that closes a cycle is the highest ID of that cycle; it forms no wire
-//! (EW-POT-012). The graph is then a forest and every walk terminates.
+//! (EW-POT-012). A shield's core drawn pin to pin stays out of that search: it is a wire of its own beside whatever
+//! else joins its two pins (doc 08 §3.8), and no walk passes a pin. So every walk terminates.
 //!
 //! Hubs are the junctions and the IPs of a star group with more than two members. An arm is walked through
 //! transparent IPs (one drawn connection, one pair link) to a physical end or another hub. Hub trees are
@@ -238,8 +239,16 @@ impl Query for PhysicalWiresOf {
                 dsu.union(x, y);
             }
         }
+        let pin = |k: EndpointKey| CpRef::of(k).is_some_and(|cp| !ip.ips.contains_key(&cp.function));
+        let shield = |id: Id<Connection>| {
+            matches!(connections.get(id).map(|c| &c.kind), Some(ConnectionKind::Core(core))
+                if q.conductors().get(*core).is_some_and(|c| c.shield))
+        };
         let mut broken: Vec<Id<Connection>> = Vec::new();
         for (id, (a, b)) in &edges {
+            if pin(*a) && pin(*b) && shield(*id) {
+                continue;
+            }
             let (x, y) = (dsu.node(*a), dsu.node(*b));
             if !dsu.union(x, y) {
                 broken.push(*id);

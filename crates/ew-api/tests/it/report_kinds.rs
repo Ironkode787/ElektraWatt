@@ -694,6 +694,33 @@ fn a_core_that_closes_a_ring_has_its_ends_and_is_named() {
     );
 }
 
+/// A shield drawn beside the protective conductor, between the same two points, is a second conductor and no ring: the
+/// wire list, the terminal diagram and the cable overview have both, and nothing warns of a ring.
+#[test]
+fn a_shield_beside_the_protective_conductor_is_a_wire_of_its_own() {
+    let s = changed_sample(|values| {
+        let (_, earth) = core_of(values, "-103W1", "GNYE");
+        let (_, shield) = core_of(values, "-103W1", "SHIELD");
+        let (earth, shield) = (earth.expect("drawn"), shield.expect("drawn"));
+        for end in ["a", "b"] {
+            values[shield][end] = values[earth][end].clone();
+        }
+    });
+    let numbers = wire_numbers(&s);
+    for core in ["-103W1 GNYE", "-103W1 SHIELD"] {
+        assert!(numbers.iter().any(|n| n == core), "{core}: {numbers:?}");
+    }
+    assert_eq!(core_ends(&s, "-103W1", "SHIELD"), core_ends(&s, "-103W1", "GNYE"));
+    let strip = s.resolve_reference("-X1031").expect("-X1031");
+    let q = s.query();
+    let rows = project_rows(&q, &ReportKind::TerminalDiagram, Some(strip)).expect("the strip's diagram");
+    let texts: Vec<String> = (0..rows.rows.len()).flat_map(|i| row_texts(&q, &rows, i)).collect();
+    for via in ["via -103W1 GNYE", "via -103W1 SHIELD"] {
+        assert!(texts.iter().any(|t| t.contains(via)), "{via}: {texts:?}");
+    }
+    assert_eq!(messages(&s, "EW-POT-012"), Vec::<String>::new());
+}
+
 /// A core is named the same in Messages as in the wire list: its cable, a space and the core.
 #[test]
 fn a_core_is_named_the_same_in_messages_and_lists() {
