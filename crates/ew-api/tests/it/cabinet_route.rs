@@ -765,7 +765,7 @@ fn ew_lay_007_reports_a_duct_inside_a_parts_free_room() {
     assert_eq!(f.len(), 1, "{f:#?}");
     assert!(
         f[0].message()
-            .ends_with("-101G1 needs 100 mm free below it. duct 1 is 75 mm from it, 25 mm too close."),
+            .ends_with("-101G1 needs 100 mm free below it, but duct 1 is 75 mm from it, 25 mm too close"),
         "{}",
         f[0].message()
     );

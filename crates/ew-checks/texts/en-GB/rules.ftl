@@ -856,7 +856,7 @@ rule-ew-lay-007 = { $device } needs { DECIMAL($need) } mm free { $side ->
         [below] below it
         [left] to its left
        *[right] to its right
-    }. { $other } is { DECIMAL($at) } mm from it, { DECIMAL($short) } mm too close.
+    }, but { $other } is { DECIMAL($at) } mm from it, { DECIMAL($short) } mm too close
     .title = Clearance violated
     .hint = Move the device, or move the objects that are too close to it. The clearance is set in the part.
 

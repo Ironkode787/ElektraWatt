@@ -786,7 +786,7 @@ refusal-fields-line-kind = a line kind must be working, pilot, exhaust, drain or
 refusal-fields-tube-value = a tube part or a fitting must be a part in the project, and a length must be larger than zero. If empty, the calculated value is used.
 refusal-fields-copies-in-entry = specify the library documents in the command's `copies`, not in an entry
 refusal-fields-address-unknown = the address is not valid. Use an address text, auto, excluded or tbd.
-refusal-fields-not-settable-kind = “{ $p0 }” cannot be set. { $p1 } has no settable fields.
+refusal-fields-not-settable-kind = “{ $p0 }” cannot be set because { $p1 } has no settable fields
 refusal-fields-not-settable = “{ $p0 }” is not a settable field of { $p1 }. Settable fields: { $p2 }.
 refusal-fields-function-named = function { $p0 }
 refusal-fields-no-port = { $p0 } has no bus port. Set `bus_port` first.
@@ -1126,7 +1126,7 @@ refusal-plc-profile-unknown = “{ $p0 }” is not an address profile in this ve
 refusal-plc-module-part-use = the module's `plc_module.part_use` is { $p0 }, but there are only { $p1 } new part use(s). Change `plc_module.part_use` first.
 refusal-plc-start-input = an input
 refusal-plc-start-output = an output
-refusal-plc-start-area = “{ $p0 }” is not { $p1 } start address. { $p1 } start address must be in area { $p2 }, such as { $p3 }.
+refusal-plc-start-area = “{ $p0 }” is not { $p1 } start address. Enter an address in area { $p2 }, such as { $p3 }.
 # re-addressing and the tag-based profile.
 refusal-plc-scope-empty = select the modules to re-address, or their configuration project
 refusal-plc-tag-based = profile { $p0 } derives the addresses from the station and the slot. An address cannot be typed. Use auto, excluded or tbd.

@@ -730,7 +730,7 @@ rule-ew-lay-001 = { $form ->
        *[device] { $device } is niet geplaatst in de layout van { $location }. Plaats het op een rail of op de montageplaat
     }.
     .title = Niet geplaatst apparaat
-    .hint = Open de melding om naar het apparaat te gaan. Sleep het op de layoutpagina van Ongeplaatste apparaten naar een rail of de montageplaat.
+    .hint = Open de melding om naar het apparaat te gaan. Sleep het op de layoutpagina vanuit Ongeplaatste apparaten naar een rail of de montageplaat.
 
 rule-ew-lay-003 = { $form ->
         [place] { $device } heeft een tweede plaatsing zonder artikel, maar het is al geplaatst. Verwijder een van de plaatsingen
@@ -847,7 +847,7 @@ rule-ew-lay-007 = { $device } heeft { DECIMAL($need) } mm vrije ruimte nodig { $
         [below] eronder
         [left] links ervan
        *[right] rechts ervan
-    }. { $other } staat er { DECIMAL($at) } mm vanaf, { DECIMAL($short) } mm te dichtbij.
+    }, maar { $other } staat er { DECIMAL($at) } mm vanaf, { DECIMAL($short) } mm te dichtbij
     .title = Vrije ruimte geschonden
     .hint = Verplaats het apparaat, of verplaats de objecten die er te dichtbij staan. De vrije ruimte is ingesteld in het artikel.
 
