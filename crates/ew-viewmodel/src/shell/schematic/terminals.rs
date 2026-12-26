@@ -1074,7 +1074,7 @@ impl Area<State> {
     /// revision, so a dispatch that changes nothing reads nothing), because a new strip prints its tag only once its
     /// first terminal numbers it.
     pub(super) fn refresh_strip_tag(&mut self) {
-        // After an Undo or a Redo the designation is the catalogue's again (the strip's next number).
+        // After an Undo the designation is the name it freed, else (a Redo too) the strip's next number.
         let reread = std::mem::take(&mut self.tools.reread_designation);
         let strip = self
             .with_tool(|t, _| {
@@ -1097,12 +1097,13 @@ impl Area<State> {
                 // A counter that a commit stepped onto a number the strip holds (3 typed beside 1, 2 and 4 counts on
                 // to 4) takes the strip's next one instead. A designation the user gave is left alone.
                 let counted = p.take_counted();
+                let freed = if reread { p.take_freed(&st.designations) } else { None };
                 let taken = || {
                     matches!(p.target(), PlaceTarget::Terminal { designation, .. }
                         if designation.bytes().all(|b| b.is_ascii_digit()) && st.designations.contains(designation))
                 };
                 if reread || (counted && taken()) {
-                    p.set_designation(st.next_designation.clone());
+                    p.set_designation(freed.unwrap_or_else(|| st.next_designation.clone()));
                 }
             }
         });

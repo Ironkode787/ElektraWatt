@@ -91,6 +91,30 @@ fn a_typed_first_number_counts_on_below_the_strips_highest() {
     assert_eq!(designations(&s), ["1", "2", "20", "3", "4", "5", "21"]);
 }
 
+/// Terminals clicked one by one from a typed 6 beside 1, 2 and 20: an Undo gives the tool the number it freed again.
+#[test]
+fn an_undo_gives_back_the_typed_number_it_freed() {
+    let tmp = Tmp::new("terminal-names-undo");
+    let mut s = tmp.empty_shell(Mode::Headless);
+    common::make_project(&mut s, &tmp.0.join("new.ew"), &[]);
+    done(
+        &mut s,
+        "tool.place_terminal",
+        json!({"strip": "new", "from": "1, 2, 20"}),
+    );
+    let p = point(&s, (20, 10));
+    common::click(&mut s, p, json!({"alt": true}));
+    done(&mut s, "tool.place_terminal", json!({"from": "6"}));
+    for column in [20, 30] {
+        let p = point(&s, (column, 30));
+        common::click(&mut s, p, json!({"alt": true}));
+    }
+    done(&mut s, "edit.undo", json!({}));
+    let p = point(&s, (40, 30));
+    common::click(&mut s, p, json!({"alt": true}));
+    assert_eq!(designations(&s), ["1", "2", "20", "6", "7"]);
+}
+
 /// A terminal hung on the pointer after PE has no name: the click asked for one and gave no place to type it.
 #[test]
 fn a_click_with_a_terminal_without_a_name_opens_the_form_that_takes_it() {

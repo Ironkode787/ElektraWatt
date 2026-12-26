@@ -142,6 +142,8 @@ pub struct PlaceTool {
     names: Vec<String>,
     /// Whether a commit counted the designation on and the host has not read the strip since ([`Self::take_counted`]).
     counted: bool,
+    /// The names this tool gave the terminals it laid, in their order ([`Self::take_freed`]).
+    laid: Vec<String>,
     /// Whether the page's type autoconnects (doc 06 §2.2).
     autoconnect: bool,
     /// How many times Tab was pressed since the ghost last moved.
@@ -254,6 +256,7 @@ impl PlaceTool {
             word: "",
             ask: false,
             counted: false,
+            laid: Vec::new(),
             autoconnect: false,
             cycle: 0,
             proposals: Proposals::default(),
@@ -1286,6 +1289,13 @@ impl PlaceTool {
         std::mem::take(&mut self.counted)
     }
 
+    /// The first name this tool laid that the strip, whose names are `held`, has no longer: the one an Undo freed, which
+    /// a person may have typed (3 on a strip 1, 2, 20).
+    pub fn take_freed(&mut self, held: &BTreeSet<String>) -> Option<String> {
+        let i = self.laid.iter().position(|n| !held.contains(n))?;
+        self.laid.drain(i..).next()
+    }
+
     /// The designation of a `new_terminal` target, as the catalogue proposes it after an Undo or a Redo: the tool stops asking for one.
     pub fn set_designation(&mut self, next: String) {
         if let PlaceTarget::Terminal { designation, .. } = &mut self.target {
@@ -1392,6 +1402,7 @@ impl Tool for PlaceTool {
         }
         if let PlaceTarget::Terminal { designation, .. } = &mut self.target {
             self.row_due = true;
+            self.laid.push(designation.clone());
             if let Some(name) = self.names.pop() {
                 *designation = name;
                 self.take_kind();
