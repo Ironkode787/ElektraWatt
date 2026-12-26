@@ -102,7 +102,10 @@ fn a_start_of_the_wrong_area_is_refused() {
     let mut s = crate::common::sample();
     let u5 = device(&s, "-104A1-A2");
     for (spec, want) in [
-        ("I10", "is not an output start address. Enter an address in area Q"),
+        (
+            "I10",
+            "is not an output start address. Enter an address in area Q",
+        ),
         (
             "Q10.3",
             "is not a valid start. Enter the byte, such as 10, or the address, such as Q10.0",
