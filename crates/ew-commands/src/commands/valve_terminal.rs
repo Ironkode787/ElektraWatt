@@ -6,6 +6,7 @@
 //! step, of which `valve.set_occupancy` is the one-row form.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use ew_ids::Id;
 use ew_l10n::{Text, TextArg};
@@ -16,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::command::{Command, Outcome};
+use crate::commands::assembly::views_of;
 use crate::commands::assign::embed_closure;
 use crate::commands::fluid::{OccupancyParam, child_at, count_in, is_plate};
 use crate::error::CmdError;
@@ -357,21 +359,18 @@ pub(crate) fn refuse_held_above(
     terminal: Id<Device>,
     count: u16,
 ) -> Result<(), CmdError> {
-    let mut children: Vec<std::sync::Arc<Device>> = tx
-        .children_of(terminal)
-        .into_iter()
-        .filter_map(|c| tx.get::<Device>(c))
-        .filter(|d| d.position.is_some_and(|p| p > u32::from(count)))
-        .filter(|d| crate::commands::fluid::holds_position(tx, d))
+    let slots = views_of(tx, terminal)?.get::<ew_derive::ValveSlots>(terminal);
+    let mut above: Vec<(u32, Id<Device>)> = (slots.numbered())
+        .filter(|(p, _)| *p > u32::from(count))
         .collect();
-    children.sort_by_key(|d| (d.position, d.id));
-    let held: Vec<TextArg> = children
-        .iter()
-        .map(|d| {
-            if is_plate(d) {
-                text!("words-valve-plate-at", d.position.unwrap_or(0).to_string()).into()
+    above.sort();
+    let held: Vec<TextArg> = above
+        .into_iter()
+        .map(|(p, child)| {
+            if tx.get::<Device>(child).is_some_and(|d| is_plate(&d)) {
+                text!("words-valve-plate-at", p.to_string()).into()
             } else {
-                words::device(tx, d.id)
+                words::device(tx, child)
             }
         })
         .collect();
@@ -539,11 +538,12 @@ fn state_words(state: &DeviceState) -> Text {
     }
 }
 
-/// What position `p` of `module` holds, in words: "empty", "blanking plate", or the valve by its tag, its part number
-/// and its outputs by solenoid (`outputs`: the position's, `ew_derive::position_outputs`), its state where it is not
-/// used ("-202K1-Q3 · EW-GEN-VLV-3 · 14 Q2.4"). The valve's own words are its part's, which the part number names.
-fn position_words(tx: &TxBuilder<'_>, module: Id<Device>, p: u32, outputs: &[(String, String)]) -> Text {
-    let Some(held) = child_at(tx, module, p) else {
+/// What a position holds (`held`, its `child_at`), in words: "empty", "blanking plate", or the valve by its tag, its
+/// part number and its outputs by solenoid (`outputs`: the position's, `ew_derive::position_outputs`), its state where
+/// it is not used ("-202K1-Q3 · EW-GEN-VLV-3 · 14 Q2.4"). The valve's own words are its part's, which the part number
+/// names.
+fn position_words(tx: &TxBuilder<'_>, held: Option<Arc<Device>>, outputs: &[(String, String)]) -> Text {
+    let Some(held) = held else {
         return text!("words-valve-empty");
     };
     if is_plate(&held) {
@@ -635,8 +635,9 @@ impl Command for SetPositions {
         for row in &self.rows {
             let module = row.module.unwrap_or(t);
             let outputs = ew_derive::position_outputs(&q, module, row.position);
-            let before = position_words(tx, module, row.position, &outputs);
-            let empty_or_blank = child_at(tx, module, row.position).is_none_or(|h| is_plate(&h));
+            let held = child_at(tx, module, row.position)?;
+            let empty_or_blank = held.as_ref().is_none_or(|h| is_plate(h));
+            let before = position_words(tx, held, &outputs);
             if matches!(row.holds, OccupancyParam::Valve { part: None, .. }) && empty_or_blank {
                 let name = words::device(tx, module);
                 tx.notice(text!(
@@ -654,7 +655,11 @@ impl Command for SetPositions {
         // Worded once the normalisers are done: a new valve by the tag numbering gives it.
         for (module, p, before, outputs) in changes {
             tx.notice_named(move |tx| {
-                let after = position_words(tx, module, p, &outputs);
+                // A notice is worded on a transaction over the finished model, so that is its base.
+                let held = ew_derive::Q::new(tx.base_model())
+                    .get::<ew_derive::ValveSlots>(module)
+                    .holder(p);
+                let after = position_words(tx, held.and_then(|d| tx.get::<Device>(d)), &outputs);
                 (after != before).then(|| {
                     let change = text!("notice-change", before.clone(), after);
                     if module == t {

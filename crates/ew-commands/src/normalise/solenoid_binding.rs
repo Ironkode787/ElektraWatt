@@ -7,12 +7,10 @@
 //! A module whose part carries a solenoid-position map (`PlcSection.positions`, doc 10 §2.6) binds the coil
 //! of each solenoid that a valve child declares to the channel the map assigns:
 //!
-//! - **Pairs.** For the valve child at position q (1-based; the map's index is p = q − 1; of two children at
-//!   one position the lower ID) and each map entry s: the channel number `ew_derive::solenoid_channel(s, p)`,
-//!   below the part's channel count, and the valve's coil CP by the rule of `ew_derive::solenoid_coil`
-//!   (the valve declares s when s is in `fluid.solenoids` of its valve part; the coil CP is the first
-//!   `ew_derive::coil_cp` among its functions in ID order). The single evaluation of the map is the one of
-//!   `ew_derive::SolenoidPositions`, so the derivation's step 4 and this normaliser agree.
+//! - **Pairs.** Each entry of `ew_derive::SolenoidPositions` over the transaction's state, so the derivation's
+//!   step 4 and this normaliser agree: per valve position and map entry, the valve that holds the position, the
+//!   channel number the map assigns (below the part's channel count) and the valve's coil CP
+//!   (`ew_derive::solenoid_coil`).
 //! - **Trigger.** A pair is considered when its valve is new in the transaction, moved (parent or position
 //!   changed), changed its parts, or gained a function; or when the pair's channel is new in the
 //!   transaction (N1 created the module's channels after the valves existed).
@@ -33,8 +31,8 @@
 //!   because the pairs are keyed by the new parent. The descendants of a moved device (a sub-assembly) are checked
 //!   alike, through the parent index: "channel N of M is unbound: V left the module with D" (V the descendant,
 //!   D the moved device).
-//! - **Children**: a module's valve children come from the parent index (`TxBuilder::children_of`), not a
-//!   scan of the device table, so a prepared transaction re-runs when a child is added meanwhile.
+//! - **Children**: a module's children are recorded as read (`commands::assembly::views_of`), not the device
+//!   table, so a prepared transaction re-runs when a child is added meanwhile.
 //! - **Notices** name records in words (`crate::words`), never by ID.
 //!
 //! Idempotent: a second run finds each coil bound and changes nothing.
@@ -42,9 +40,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use ew_ids::Id;
-use ew_schema::{Channel, Device, Endpoint, FnDef, Function, Kind, LibCopy, Part};
+use ew_schema::{Channel, Device, Endpoint, Function, Kind};
 
-use crate::commands::fluid::child_at;
+use crate::commands::assembly::views_of;
 use crate::commands::is_on_module;
 use crate::error::CmdError;
 use crate::normalise::Normaliser;
@@ -150,31 +148,6 @@ fn unbind_device(tx: &mut TxBuilder<'_>, device: Id<Device>, moved: Id<Device>) 
     Ok(changed)
 }
 
-/// The coil CP of `solenoid` on `valve` (`ew_derive::solenoid_coil`'s rule): `None` unless the valve
-/// part (the first part use whose copy has a fluid section with solenoids) declares it; else the first of its
-/// functions (in ID order) with an `ew_derive::coil_cp` for it.
-fn coil_of(
-    tx: &TxBuilder<'_>,
-    valve: Id<Device>,
-    solenoid: &ew_mltext::Ident,
-) -> Option<(Id<Function>, u16)> {
-    let dev = tx.get::<Device>(valve)?;
-    let declared = dev.parts.iter().find_map(|u| {
-        tx.get::<LibCopy<Part>>(u.part.copy)
-            .and_then(|c| ew_derive::valve_solenoids(&c.item).map(<[ew_mltext::Ident]>::to_vec))
-    })?;
-    if !declared.contains(solenoid) {
-        return None;
-    }
-    let mut fns = tx.functions_of_device(valve);
-    fns.sort();
-    fns.into_iter().find_map(|f| {
-        let func = tx.get::<Function>(f)?;
-        let def = tx.get::<LibCopy<FnDef>>(func.def)?;
-        ew_derive::coil_cp(&def.item, &func.cp_overrides, solenoid).map(|idx| (f, idx))
-    })
-}
-
 impl Normaliser for SolenoidBinding {
     fn id(&self) -> &'static str {
         "solenoid_binding"
@@ -234,87 +207,84 @@ impl Normaliser for SolenoidBinding {
                 continue;
             };
             let count = section.channel_count();
-            let Some(map) = section.positions else {
+            if section.positions.is_none() {
                 continue;
-            };
+            }
             let triggered = valves.remove(&module).unwrap_or_default();
             let new_numbers = fresh.remove(&module).unwrap_or_default();
             let channels = channels_by_number(tx, module);
-            for position in 1..=u32::from(map.count) {
-                let Some(valve) = child_at(tx, module, position).map(|d| d.id) else {
+            let slots = views_of(tx, module)?.get::<ew_derive::SolenoidPositions>(module);
+            for slot in slots.iter() {
+                // without a valve, or one that does not declare this solenoid, there is nothing to bind
+                let (Some(valve), Some(coil)) = (slot.valve, slot.coil) else {
                     continue;
                 };
+                let coil = (coil.function, coil.idx);
+                let position = slot.position;
                 let valve_triggered = triggered.contains(&valve);
-                for entry in &map.map {
-                    let Some(coil) = coil_of(tx, valve, &entry.solenoid) else {
-                        continue; // the valve does not declare this solenoid
-                    };
-                    let Some(number) =
-                        ew_derive::solenoid_channel(entry, position - 1).filter(|n| *n < count)
-                    else {
-                        if valve_triggered {
-                            let solenoid = entry.solenoid.to_string();
-                            tx.notice_named(move |tx| {
-                                Some(text!(
-                                    "notice-solenoid-no-channel",
-                                    solenoid.clone(),
-                                    words::device(tx, valve),
-                                    words::device(tx, module),
-                                    count.to_string(),
-                                    position.to_string()
-                                ))
-                            });
-                        }
-                        continue;
-                    };
-                    if !valve_triggered && !new_numbers.contains(&number) {
-                        continue;
-                    }
-                    let Some(channel) = channels.get(&number) else {
-                        continue; // not instantiated: N1 creates it, and this pair runs again then
-                    };
-                    // whether some channel binds the coil: an index lookup with read-your-writes
-                    if !tx.channels_at_cp(coil.0, coil.1).is_empty() {
-                        // An explicit or earlier binding of the coil wins, also
-                        // after a move; a move rebinds only coils without a binding, and an explicit rebind
-                        // is `plc.bind_channel` (the design pass rewords FR-PLC-051 and doc 10 §3.3). A
-                        // triggered valve whose coil stays on another channel than the map's says so.
-                        let on_map = tx
-                            .get::<Channel>(channel.id)
-                            .is_some_and(|c| c.binding == Some(Endpoint::Cp(coil.0, coil.1)));
-                        if valve_triggered && !on_map {
-                            let solenoid = entry.solenoid.to_string();
-                            tx.notice_named(move |tx| {
-                                Some(text!(
-                                    "notice-solenoid-stays",
-                                    solenoid.clone(),
-                                    words::device(tx, valve),
-                                    words::device(tx, module),
-                                    number.to_string(),
-                                    position.to_string()
-                                ))
-                            });
-                        }
-                        continue;
-                    }
-                    let current = tx.get::<Channel>(channel.id).and_then(|c| c.binding.clone());
-                    if current.is_some() {
-                        let solenoid = entry.solenoid.to_string();
+                let Some(number) = slot.channel else {
+                    if valve_triggered {
+                        let solenoid = slot.solenoid.to_string();
                         tx.notice_named(move |tx| {
                             Some(text!(
-                                "notice-solenoid-channel-taken",
+                                "notice-solenoid-no-channel",
                                 solenoid.clone(),
                                 words::device(tx, valve),
-                                number.to_string(),
                                 words::device(tx, module),
-                                binding_words(tx, current.as_ref())
+                                count.to_string(),
+                                position.to_string()
                             ))
                         });
-                        continue;
                     }
-                    tx.update::<Channel>(channel.id, |c| c.binding = Some(Endpoint::Cp(coil.0, coil.1)))?;
-                    changed = true;
+                    continue;
+                };
+                if !valve_triggered && !new_numbers.contains(&number) {
+                    continue;
                 }
+                let Some(channel) = channels.get(&number) else {
+                    continue; // not instantiated: N1 creates it, and this pair runs again then
+                };
+                // whether some channel binds the coil: an index lookup with read-your-writes
+                if !tx.channels_at_cp(coil.0, coil.1).is_empty() {
+                    // An explicit or earlier binding of the coil wins, also
+                    // after a move; a move rebinds only coils without a binding, and an explicit rebind
+                    // is `plc.bind_channel` (the design pass rewords FR-PLC-051 and doc 10 §3.3). A
+                    // triggered valve whose coil stays on another channel than the map's says so.
+                    let on_map = tx
+                        .get::<Channel>(channel.id)
+                        .is_some_and(|c| c.binding == Some(Endpoint::Cp(coil.0, coil.1)));
+                    if valve_triggered && !on_map {
+                        let solenoid = slot.solenoid.to_string();
+                        tx.notice_named(move |tx| {
+                            Some(text!(
+                                "notice-solenoid-stays",
+                                solenoid.clone(),
+                                words::device(tx, valve),
+                                words::device(tx, module),
+                                number.to_string(),
+                                position.to_string()
+                            ))
+                        });
+                    }
+                    continue;
+                }
+                let current = tx.get::<Channel>(channel.id).and_then(|c| c.binding.clone());
+                if current.is_some() {
+                    let solenoid = slot.solenoid.to_string();
+                    tx.notice_named(move |tx| {
+                        Some(text!(
+                            "notice-solenoid-channel-taken",
+                            solenoid.clone(),
+                            words::device(tx, valve),
+                            number.to_string(),
+                            words::device(tx, module),
+                            binding_words(tx, current.as_ref())
+                        ))
+                    });
+                    continue;
+                }
+                tx.update::<Channel>(channel.id, |c| c.binding = Some(Endpoint::Cp(coil.0, coil.1)))?;
+                changed = true;
             }
         }
         Ok(changed)

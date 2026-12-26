@@ -952,8 +952,7 @@ impl Session {
             ("device", "position") => {
                 let device = q.devices().get(Id::from_uuid(edit.target));
                 let position = text.parse::<u32>().ok().filter(|p| *p > 0);
-                let off = text.is_empty()
-                    && device.is_some_and(|d| !super::properties::holds_valve_position(&q, d));
+                let off = text.is_empty() && device.is_some_and(|d| !ew_derive::holds_valve_position(&q, d));
                 if position.is_none() && !off {
                     return Err(LayoutEditError::Refused(text!("props-position-number")));
                 }

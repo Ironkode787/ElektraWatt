@@ -225,7 +225,7 @@ impl DriveValve {
         let module = self.module.unwrap_or(terminal);
         tx.require::<Device>(module)?;
         crate::commands::fluid::refuse_position(tx, module, p)?;
-        match crate::commands::fluid::child_at(tx, module, p) {
+        match crate::commands::fluid::child_at(tx, module, p)? {
             Some(plate) if crate::commands::fluid::is_plate(&plate) => tx.reject(text!(
                 "refusal-drive-blank",
                 p.to_string(),

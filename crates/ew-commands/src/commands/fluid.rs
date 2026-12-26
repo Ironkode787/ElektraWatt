@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::command::{Command, Outcome};
+use crate::commands::assembly::views_of;
 use crate::commands::assign::embed_closure;
 use crate::commands::connection::cp_fluid_class;
 use crate::error::CmdError;
@@ -131,41 +132,41 @@ pub(crate) fn count_in(tx: &TxBuilder<'_>, module: &Device) -> Option<ew_derive:
     })
 }
 
-/// Whether a child of a module holds the valve position of its number, as `ew_derive::ValveSlots` counts it: a valve or
-/// a blanking plate. No other device does (a supply plate with a number, a module in the row of modules), so no command
-/// that sets a position replaces one.
-pub(crate) fn holds_position(tx: &TxBuilder<'_>, d: &Device) -> bool {
-    !ew_derive::in_module_row(d) && (is_plate(d) || crate::commands::assembly::is_valve_device(tx, d.id))
-}
-
 /// The refusal of position `p` of `module` where `holder` has that number and holds no valve position (a supply plate, a
-/// device without a valve function: [`holds_position`]); `None` where it holds it, and on a device without valve
-/// positions. The views show the position empty, so the words say which row of the device to clear.
+/// device without a valve function: `ew_derive::ValveSlots` lists it nowhere); `None` where it holds it, and on a device
+/// without valve positions. The views show the position empty, so the words say which row of the device to clear.
 pub(crate) fn numbered_only(
-    tx: &TxBuilder<'_>,
+    tx: &mut TxBuilder<'_>,
     module: Id<Device>,
     holder: Id<Device>,
     p: u32,
-) -> Option<Text> {
-    let d = tx.get::<Device>(holder)?;
+) -> Result<Option<Text>, CmdError> {
     let positions = tx.get::<Device>(module).and_then(|m| count_in(tx, &m)).is_some();
-    (positions && !ew_derive::in_module_row(&d) && !holds_position(tx, &d)).then(|| {
+    // Gone, or a module in the row of modules: its number is no position's.
+    let in_row = tx.get::<Device>(holder).map(|d| ew_derive::in_module_row(&d));
+    if !positions || in_row != Some(false) {
+        return Ok(None);
+    }
+    let slots = views_of(tx, module)?.get::<ew_derive::ValveSlots>(module);
+    Ok((!slots.numbered().any(|(_, c)| c == holder)).then(|| {
         text!(
             "refusal-valve-position-numbered",
             p.to_string(),
             crate::words::device(tx, module),
             crate::words::device(tx, holder)
         )
-    })
+    }))
 }
 
-/// The child of `module` that holds valve position `position` ([`holds_position`]): of two, the lower ID.
-pub(crate) fn child_at(tx: &TxBuilder<'_>, module: Id<Device>, position: u32) -> Option<Arc<Device>> {
-    tx.children_of(module)
-        .into_iter()
-        .filter_map(|c| tx.get::<Device>(c))
-        .filter(|d| d.position == Some(position) && holds_position(tx, d))
-        .min_by_key(|d| d.id)
+/// The child of `module` that holds valve position `position` (`ew_derive::ValveSlots`): a valve or a blanking plate, of
+/// two the lower ID. No other device does, so no command that sets a position replaces one.
+pub(crate) fn child_at(
+    tx: &mut TxBuilder<'_>,
+    module: Id<Device>,
+    position: u32,
+) -> Result<Option<Arc<Device>>, CmdError> {
+    let slots = views_of(tx, module)?.get::<ew_derive::ValveSlots>(module);
+    Ok(slots.holder(position).and_then(|c| tx.get::<Device>(c)))
 }
 
 /// Removes a child of a module with its delete plan, with its notices.
@@ -221,7 +222,7 @@ pub(crate) fn remove_child(
     Ok(())
 }
 
-/// Whether a child that holds a position ([`holds_position`]) is a blanking plate, not a valve.
+/// Whether a child that holds a position ([`child_at`]) is a blanking plate, not a valve.
 pub(crate) fn is_plate(d: &Device) -> bool {
     d.kind == Some(DeviceKind::BlankingPlate)
 }
@@ -249,11 +250,12 @@ fn new_child(
     parts: Vec<PartUse>,
     state: DeviceState,
 ) -> Result<Id<Device>, CmdError> {
-    let numbered = (tx.children_of(module).into_iter())
-        .filter(|c| tx.get::<Device>(*c).is_some_and(|d| d.position == Some(position)))
-        .find_map(|c| numbered_only(tx, module, c, position));
-    if let Some(why) = numbered {
-        return tx.reject(why);
+    for c in tx.children_of(module) {
+        if tx.get::<Device>(c).is_some_and(|d| d.position == Some(position))
+            && let Some(why) = numbered_only(tx, module, c, position)?
+        {
+            return tx.reject(why);
+        }
     }
     let id: Id<Device> = tx.mint();
     tx.insert(Device {
@@ -368,7 +370,7 @@ pub(crate) fn set_position(
     in_place: bool,
 ) -> Result<Option<Id<Device>>, CmdError> {
     let module_name = crate::words::device(tx, module);
-    let held = child_at(tx, module, p);
+    let held = child_at(tx, module, p)?;
     let child = match occupancy {
         OccupancyParam::Valve { part: None, .. } if in_place && held.as_ref().is_none_or(|h| is_plate(h)) => {
             held.map(|h| h.id)

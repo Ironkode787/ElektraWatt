@@ -220,10 +220,10 @@ pub use flow::{Feeder, Flow, FlowBfs, FlowEntry, Load, PotentialFlow, Upstream, 
 pub use flow_distance::{CpFlowDistanceOf, CpFlowDistances};
 pub use fluid::{
     FluidNets, FluidTube, FluidTubes, Galleries, PartPositions, PositionCount, SetOnTube, ValvePort,
-    ValveSlot, ValveSlots, counted_state, divides_over, fluid_reach, gallery_tap, in_module_row, is_fitted,
-    is_fitting, is_fluid, is_valve_terminal, open_working_ports, parent_chain, position_count,
-    position_range_refusal, reached_device, scale_to_count, set_on_tube, tracked_process_tag, tracked_target,
-    tube_of, typed_sum, valve_count, valve_functions, valve_positions,
+    ValveSlot, ValveSlots, counted_state, divides_over, fluid_reach, gallery_tap, holds_valve_position,
+    in_module_row, is_fitted, is_fitting, is_fluid, is_valve_terminal, open_working_ports, parent_chain,
+    position_count, position_range_refusal, reached_device, scale_to_count, set_on_tube, tracked_process_tag,
+    tracked_target, tube_of, typed_sum, valve_count, valve_functions, valve_positions,
 };
 pub use fluid_fittings::{
     FittingFrom, ListedEnd, NotProposed, OpenEnd, OpenTee, TubeTee, fits, fits_tee, fitting_data,
@@ -270,7 +270,7 @@ pub use plc::{
     ChannelsByTarget, EffectiveState, ModuleOrder, ModuleStart, ModuleStartOf, ModuleStarts, PlcAddressText,
     PlcAddressTexts, PlcRow, PlcRows, Slot, SolenoidPositions, SolenoidSlot, Start, address_example,
     address_profile, address_profile_named, auto_address, builtin_profiles, canonical, channel_area,
-    channel_data_type, channel_kind_word, channel_pin, coil_cp, coil_host, default_profile, driven_device,
+    channel_data_type, channel_kind_word, channel_pin, coil_host, default_profile, driven_device,
     driven_text, iec_ident, iolink_device, is_iec_ident, module_io, module_part, module_slot,
     module_start_text, not_a_module, outputs_text, parse_plc_address, parse_plc_start, pin_pattern_error,
     pinned_profile, port_windows, position_outputs, process_tag_parts, process_tag_scheme, profile_of,
@@ -374,8 +374,8 @@ pub use valve_cells::{
     box_part_frame, cell_extents, cell_part, cell_place, device_fits_terminal, drawn_at, drawn_parts,
     first_slotted_box, fits_terminal, flow_parts, graphics_x_extent, is_fluid_terminal, is_multipin_terminal,
     is_split, is_supply_def, part_cells, part_fits_terminal, part_positions, plug_pin, plug_pins,
-    seated_symbol, seated_tag_at, solenoid_pin, terminal_cells, terminal_parts, terminal_supply,
-    wired_solenoid_channel,
+    seated_symbol, seated_tag_at, solenoid_pin, tapping_function, terminal_cells, terminal_parts,
+    terminal_supply, wired_solenoid_channel,
 };
 pub use wire_profile::{
     Attrs, ColourProfile, ProfileKey, ProfileRowFor, SizeProfile, WireProfilesQ, csa_short_of,

@@ -39,12 +39,6 @@ pub(crate) fn cable_gland(q: &Q, d: Id<Device>) -> Option<ew_derive::layout::Cab
     })
 }
 
-/// Whether a device is one that holds a position of a valve terminal (`ew_derive::ValveSlots`): a valve or a blanking
-/// plate.
-pub(crate) fn holds_valve_position(q: &Q, d: &Device) -> bool {
-    d.kind == Some(ew_schema::DeviceKind::BlankingPlate) || !ew_derive::valve_functions(q, d.id).is_empty()
-}
-
 /// What the Gland row of a cable offers: the project's gland parts by their number, or none (the proposal again).
 fn gland_choice(q: &Q) -> FieldType {
     let mut options: Vec<String> = (q.parts().iter())
@@ -633,7 +627,8 @@ impl Session {
                 // A PLC module stands in the row of modules, its slot its PLC group's (doc 10 §3.7).
                 let dev = q.devices().get(*d).filter(|dev| !ew_derive::in_module_row(dev))?;
                 let module = dev.parent.filter(|p| ew_derive::valve_positions(q, *p).is_some());
-                let seated = module.is_some() && (dev.position.is_some() || holds_valve_position(q, dev));
+                let seated =
+                    module.is_some() && (dev.position.is_some() || ew_derive::holds_valve_position(q, dev));
                 (seated || ew_derive::device_fits_terminal(q, *d))
                     .then_some((module, module.and(dev.position)))
             })

@@ -928,20 +928,27 @@ pub fn first_slotted_box<'a>(
         .min_by_key(|r| r.id)
 }
 
-/// The supply of a valve terminal drawn in its box's supply end: the lowest-ID function of the terminal, else of a
-/// child that is no valve (one without a number first), that taps a gallery ([`crate::gallery_tap`]: the terminal's own
-/// supply ports, a supply plate's). `None` when the terminal has neither.
+/// The lowest-ID function of `device` that taps a gallery of the valve terminal it belongs to ([`crate::gallery_tap`]):
+/// a terminal's own supply ports, a supply plate's. A device that is no terminal and has one is a supply plate.
+pub fn tapping_function(q: &Q, device: Id<Device>) -> Option<Id<ew_schema::Function>> {
+    let taps = crate::fluid::GALLERIES.iter();
+    taps.filter_map(|g| crate::gallery_tap(q, device, g))
+        .map(|(f, _)| f)
+        .min()
+}
+
+/// The supply of a valve terminal drawn in its box's supply end: the [`tapping_function`] of the terminal, else of a
+/// child without a number, else of a numbered child that is no valve (a numbered valve holds a position). `None` when
+/// the terminal has neither.
 pub fn terminal_supply(q: &Q, terminal: Id<Device>) -> Option<Id<ew_schema::Function>> {
     let devices = q.devices();
+    let numbered = |c: &Id<Device>| devices.get(*c).is_some_and(|d| d.position.is_some());
     let mut plates = crate::fluid::ordered_children(q, terminal);
-    plates.retain(|c| crate::fluid::valve_functions(q, *c).is_empty());
-    plates.sort_by_key(|c| devices.get(*c).is_some_and(|d| d.position.is_some()));
-    std::iter::once(terminal).chain(plates).find_map(|d| {
-        let taps = crate::fluid::GALLERIES.iter();
-        taps.filter_map(|g| crate::gallery_tap(q, d, g))
-            .map(|(f, _)| f)
-            .min()
-    })
+    plates.retain(|c| !numbered(c) || crate::fluid::valve_functions(q, *c).is_empty());
+    plates.sort_by_key(numbered);
+    std::iter::once(terminal)
+        .chain(plates)
+        .find_map(|d| tapping_function(q, d))
 }
 
 /// Whether a device is a multipin valve terminal (doc 10 §2.3): no PLC station, and a part whose fluid section

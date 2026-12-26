@@ -21,7 +21,7 @@ use ew_units::Pt2;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::assembly::{cells_in, is_valve_device, reps_on, seat_reps, slotted_boxes, supply_of, unfit_box};
+use super::assembly::{cells_in, is_valve_device, reps_on, seat_reps, slotted_boxes, unfit_box, views_of};
 use crate::command::{Command, Outcome};
 use crate::commands::{DeletePages, KeepAsIps, MoveReps};
 use crate::error::CmdError;
@@ -123,7 +123,7 @@ impl Command for DrawParts {
         let t = self.terminal;
         tx.require::<Device>(t)?;
         let name = words::device(tx, t);
-        let boxes = slotted_boxes(tx, t);
+        let boxes = slotted_boxes(tx, t)?;
         let Some(first_box) = boxes
             .iter()
             .find(|(r, _, _)| is_fluid_page(tx, r.page))
@@ -131,7 +131,7 @@ impl Command for DrawParts {
         else {
             return tx.reject(text!("refusal-parts-not-drawn", name));
         };
-        let cells = cells_in(tx, t);
+        let cells = cells_in(tx, t)?;
         let n = cells.len();
         let firsts: Vec<u32> = self.parts.iter().map(|p| p.first).collect();
         let rising = firsts.first() == Some(&1)
@@ -169,7 +169,7 @@ impl Command for DrawParts {
                 }
             }
             if held.start == 0 && !frame.cuts().0 {
-                let supply = supply_of(tx, t)
+                let supply = ew_derive::terminal_supply(&views_of(tx, t)?, t)
                     .map(|f| tx.reps_of_function(f))
                     .unwrap_or_default();
                 for r in supply.into_iter().filter_map(|r| tx.get::<Representation>(r)) {
@@ -289,7 +289,7 @@ impl Command for DrawParts {
             }
             let (whole, along) = rejoin(tx, &r, to)?;
             tube_notices.extend(whole);
-            let at = point_in(tx, t, rep, cell, to).unwrap_or(r.pos);
+            let at = point_in(tx, t, rep, cell, to)?.unwrap_or(r.pos);
             let delta = crate::geometry::sub(at, r.pos).unwrap_or(Pt2::ORIGIN);
             let moved = MoveReps {
                 reps: std::iter::once(rep).chain(along).collect(),
@@ -405,23 +405,28 @@ pub fn no_room(held: &Range<usize>, name: impl Into<TextArg>, folio: String, fit
 /// Where valve or supply symbol `rep` of terminal `t` stands in its cell `cell` (the supply end for `None`) in the
 /// part on page `to`, as the boxes stand now.
 fn point_in(
-    tx: &TxBuilder<'_>,
+    tx: &mut TxBuilder<'_>,
     t: Id<Device>,
     rep: Id<Representation>,
     cell: Option<usize>,
     to: Id<Page>,
-) -> Option<Pt2> {
-    let r = tx.get::<Representation>(rep)?;
-    let (_, frame, held) = slotted_boxes(tx, t)
+) -> Result<Option<Pt2>, CmdError> {
+    let Some(r) = tx.get::<Representation>(rep) else {
+        return Ok(None);
+    };
+    let Some((_, frame, held)) = slotted_boxes(tx, t)?
         .into_iter()
-        .find(|(b, _, held)| b.page == to && cell.is_none_or(|i| held.contains(&i)))?;
+        .find(|(b, _, held)| b.page == to && cell.is_none_or(|i| held.contains(&i)))
+    else {
+        return Ok(None);
+    };
     let Some(i) = cell else {
-        return Some(frame.supply_at());
+        return Ok(Some(frame.supply_at()));
     };
     let extent = tx
         .get::<ew_schema::LibCopy<ew_schema::SymbolDef>>(r.symbol)
         .and_then(|s| ew_derive::graphics_x_extent(&s.item));
-    Some(frame.valve_at(i - held.start, extent))
+    Ok(Some(frame.valve_at(i - held.start, extent)))
 }
 
 /// A fluid line's far end in words: a connection point as the lists print it, else the end in words.

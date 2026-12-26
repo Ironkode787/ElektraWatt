@@ -596,6 +596,22 @@ pub enum ValveSlot {
     Empty,
 }
 
+impl ValveSlot {
+    /// The valve or blanking plate in the position.
+    pub fn device(&self) -> Option<Id<Device>> {
+        match self {
+            ValveSlot::Valve { device, .. } | ValveSlot::Blank { device } => Some(*device),
+            ValveSlot::Empty => None,
+        }
+    }
+}
+
+/// Whether a position of a valve terminal can hold `device`: a valve or a blanking plate. No other device does, a supply
+/// plate with a number included.
+pub fn holds_valve_position(q: &Q, device: &Device) -> bool {
+    device.kind == Some(DeviceKind::BlankingPlate) || !valve_functions(q, device.id).is_empty()
+}
+
 /// The value of [`ValveSlots`].
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct ValveSlotsV {
@@ -607,6 +623,22 @@ pub struct ValveSlotsV {
     pub second: Vec<(u32, Id<Device>)>,
     /// The children at a position outside 1 … n: (position, child), in that order.
     pub outside: Vec<(u32, Id<Device>)>,
+}
+
+impl ValveSlotsV {
+    /// The valve or blanking plate that holds position `p`.
+    pub fn holder(&self, p: u32) -> Option<Id<Device>> {
+        self.slots.get(usize::try_from(p).ok()?.checked_sub(1)?)?.device()
+    }
+
+    /// Every valve and blanking plate with a position number: (position, device) of those that hold their positions,
+    /// of the second ones and of those outside 1 … n.
+    pub fn numbered(&self) -> impl Iterator<Item = (u32, Id<Device>)> + '_ {
+        ((1u32..)
+            .zip(&self.slots)
+            .filter_map(|(p, slot)| Some((p, slot.device()?))))
+        .chain(self.second.iter().chain(&self.outside).copied())
+    }
 }
 
 /// The position count of a module ([`PositionCount::own`] of [`valve_count`]); `None` for a device without (no
@@ -860,16 +892,6 @@ impl Query for ValveSlots {
             return Arc::new(ValveSlotsV::default());
         };
         let devices = q.devices();
-        let functions = q.functions();
-        let fndefs = q.fndefs();
-        let is_valve = |d: Id<Device>| {
-            q.idx().functions_of_device(d).any(|f| {
-                functions
-                    .get(f)
-                    .and_then(|f| fndefs.get(f.def))
-                    .is_some_and(|def| def.item.contact_kind == ContactKind::Valve)
-            })
-        };
         let mut children: Vec<Id<Device>> = q.idx().device_children(*key).collect();
         children.sort();
         let mut out = ValveSlotsV {
@@ -884,15 +906,17 @@ impl Query for ValveSlots {
             let Some(p) = d.position.filter(|_| !in_module_row(d)) else {
                 continue;
             };
+            // The kind before the range: only a valve or a plate holds a position or is outside it.
+            if !holds_valve_position(q, d) {
+                continue;
+            }
             let slot = if d.kind == Some(DeviceKind::BlankingPlate) {
                 ValveSlot::Blank { device: c }
-            } else if is_valve(c) {
+            } else {
                 ValveSlot::Valve {
                     device: c,
                     state: d.state.clone(),
                 }
-            } else {
-                continue;
             };
             let Some(i) = usize::try_from(p)
                 .ok()

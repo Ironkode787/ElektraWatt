@@ -498,9 +498,8 @@ pub fn valve_solenoids(part: &Part) -> Option<&[Ident]> {
 
 /// The coil CP of solenoid `solenoid` in one function: on a FnDef of contact kind `coil`, its first
 /// non-physical CP (by index) whose effective designation (the function's override, else the FnDef CP's) is the
-/// solenoid's name; `None` on any other FnDef. A physical coil gives none. Shared by [`solenoid_coil`] and
-/// normaliser N2, so the derivation and the binding agree.
-pub fn coil_cp(
+/// solenoid's name; `None` on any other FnDef. A physical coil gives none.
+fn coil_cp(
     def: &FnDef,
     overrides: &ew_schema::KeyedList<ew_schema::CpOverride>,
     solenoid: &Ident,
@@ -524,8 +523,8 @@ pub fn coil_cp(
 
 /// `solenoid_coil(device, s)` (replacing the interim rule): a valve **declares**
 /// solenoid s exactly when s is in `fluid.solenoids` of its valve part ([`valve_solenoids`]); its coil CP is the
-/// first [`coil_cp`] among the device's functions in function-ID order. `None` when the device does not declare s
-/// or has no internal coil for it. Read by [`SolenoidPositions`] and, through the same rule, normaliser N2.
+/// first `coil_cp` among the device's functions in function-ID order. `None` when the device does not declare s
+/// or has no internal coil for it. [`SolenoidPositions`] reads it.
 pub fn solenoid_coil(q: &Q, device: Id<Device>, solenoid: &Ident) -> Option<crate::CpRef> {
     let dev = q.devices().get(device)?;
     let parts = q.parts();
@@ -1769,8 +1768,8 @@ pub struct SolenoidSlot {
 /// `solenoid_positions(module)`: the solenoid-position map of the module's part (doc 10 §2.6
 /// `[plc.positions]`) applied to the module's valve children, one [`SolenoidSlot`] per position (1 …
 /// `count`) and map entry, in (position, map order). Empty for a module whose part has no position map.
-/// Derivation step 4 of doc 10 §3.2 ([`ChannelStates`]) and, later, EW-PLC-012 read it; normaliser
-/// N2 (`ew-commands`) applies the same map through [`solenoid_channel`] and the rule of [`solenoid_coil`].
+/// Derivation step 4 of doc 10 §3.2 ([`ChannelStates`]), EW-PLC-012 and normaliser N2 (`ew-commands`, over the
+/// transaction's state) read it.
 #[derive(Debug)]
 pub struct SolenoidPositions;
 
@@ -1791,12 +1790,7 @@ impl Query for SolenoidPositions {
         let held = q.get::<crate::ValveSlots>(*key);
         let mut out = Vec::new();
         for position in 1..=u32::from(map.count) {
-            let valve = match held.slots.get(position as usize - 1) {
-                Some(crate::ValveSlot::Valve { device, .. } | crate::ValveSlot::Blank { device }) => {
-                    Some(*device)
-                }
-                _ => None,
-            };
+            let valve = held.holder(position);
             for entry in &map.map {
                 let channel = solenoid_channel(entry, position - 1).filter(|c| *c < channel_count);
                 let coil = valve.and_then(|v| solenoid_coil(q, v, &entry.solenoid));

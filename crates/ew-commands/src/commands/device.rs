@@ -2397,13 +2397,13 @@ pub(crate) fn check_box(
 /// Expands `reps` with any seated child valve and supply representations of any moved valve-terminal
 /// slotted manifold box, so moving a manifold box carries its seated valves and supply along with it.
 fn expand_manifold_reps(
-    tx: &TxBuilder<'_>,
+    tx: &mut TxBuilder<'_>,
     reps: &[Id<Representation>],
 ) -> Result<BTreeSet<Id<Representation>>, CmdError> {
     let mut ids: BTreeSet<Id<Representation>> = reps.iter().copied().collect();
     for id in reps {
         let rep = tx.require::<Representation>(*id)?;
-        ids.extend(super::assembly::seated_reps_of_box(tx, &rep));
+        ids.extend(super::assembly::seated_reps_of_box(tx, &rep)?);
     }
     Ok(ids)
 }

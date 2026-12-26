@@ -716,3 +716,355 @@ proptest! {
         assert_anchor_cells_agree(&m, "random");
     }
 }
+
+// ---------------------------------------------------------------------------------------------------------
+// A valve terminal's supply and positions: the views (`ew_derive::terminal_supply`, `ValveSlots`) and what the commands
+// do with them.
+
+/// The terminal, the function its slotted box draws, and that box.
+const VT: u128 = 0x7a00;
+const VT_BOX_FN: u128 = 0x7a01;
+const VT_BOX: u128 = 0x7a02;
+/// The FnDefs beside the 5/2 valve body: no ports with a role; a supply's (ports 1, 3, 5, category `ValveTerminal`); a
+/// port with the role of the supply on another definition.
+const PLAIN: u128 = 0x7a03;
+const SUPPLY: u128 = 0x7a04;
+const PORT: u128 = 0x7a05;
+/// Terminal parts of four positions, one of them tapping its supply gallery, and supply plate parts whose tap matches a
+/// port and matches nothing.
+const VT_PART: u128 = 0x7a06;
+const VT_TAPPING: u128 = 0x7a07;
+const PLATE_PART: u128 = 0x7a08;
+const PLATE_PART_NOTHING: u128 = 0x7a09;
+/// A device under the terminal that is a blanking plate, and one that stands in the row of modules.
+const BLANKING: u128 = 0x7a13;
+const MODULE_ROW: u128 = 0x7a10;
+
+/// A child of the terminal: (device, position, part, functions as (function, FnDef); 0 is the valve body).
+type Piece = (u128, Option<u32>, Option<u128>, &'static [(u128, u128)]);
+
+/// One way a terminal's children stand, what the views say of its supply and position 1, and what Blanking plate on
+/// position 1 removes (`None`: it is refused).
+struct Terminal {
+    what: &'static str,
+    part: u128,
+    own: &'static [(u128, u128)],
+    pieces: &'static [Piece],
+    supply: Option<u128>,
+    holder: Option<u128>,
+    blank: Option<&'static [u128]>,
+}
+
+const SUPPLY_FN: u128 = 0x7b20;
+const PLATE: Piece = (0x7a20, None, None, &[(SUPPLY_FN, SUPPLY)]);
+const VALVE_1: Piece = (0x7a11, Some(1), None, &[(0x7b11, 0)]);
+
+const TERMINALS: [Terminal; 11] = [
+    Terminal {
+        what: "an own valve",
+        part: VT_PART,
+        own: &[],
+        pieces: &[VALVE_1, PLATE],
+        supply: Some(SUPPLY_FN),
+        holder: Some(0x7a11),
+        blank: Some(&[0x7a11]),
+    },
+    Terminal {
+        what: "a blanking plate",
+        part: VT_PART,
+        own: &[],
+        pieces: &[(BLANKING, Some(1), None, &[]), PLATE],
+        supply: Some(SUPPLY_FN),
+        holder: Some(BLANKING),
+        blank: Some(&[]),
+    },
+    Terminal {
+        what: "two valves on one position",
+        part: VT_PART,
+        own: &[],
+        pieces: &[VALVE_1, (0x7a12, Some(1), None, &[(0x7b12, 0)]), PLATE],
+        supply: Some(SUPPLY_FN),
+        holder: Some(0x7a11),
+        blank: Some(&[0x7a11]),
+    },
+    Terminal {
+        what: "a supply plate numbered as the position",
+        part: VT_PART,
+        own: &[],
+        pieces: &[(0x7a20, Some(1), None, &[(SUPPLY_FN, SUPPLY)])],
+        supply: Some(SUPPLY_FN),
+        holder: None,
+        blank: None,
+    },
+    Terminal {
+        what: "a supply plate numbered above the count",
+        part: VT_PART,
+        own: &[],
+        pieces: &[(0x7a20, Some(9), None, &[(SUPPLY_FN, SUPPLY)])],
+        supply: Some(SUPPLY_FN),
+        holder: None,
+        blank: Some(&[]),
+    },
+    Terminal {
+        what: "a module and a valve both numbered 1",
+        part: VT_PART,
+        own: &[],
+        pieces: &[(MODULE_ROW, Some(1), None, &[]), VALVE_1, PLATE],
+        supply: Some(SUPPLY_FN),
+        holder: Some(0x7a11),
+        blank: Some(&[0x7a11]),
+    },
+    Terminal {
+        what: "a device without functions on the position",
+        part: VT_PART,
+        own: &[],
+        pieces: &[(0x7a30, Some(1), None, &[]), PLATE],
+        supply: Some(SUPPLY_FN),
+        holder: None,
+        blank: None,
+    },
+    Terminal {
+        what: "the terminal's own supply beside a plate",
+        part: VT_PART,
+        own: &[(0x7b30, SUPPLY)],
+        pieces: &[PLATE],
+        supply: Some(0x7b30),
+        holder: None,
+        blank: Some(&[]),
+    },
+    Terminal {
+        what: "a plate of two pieces, the supply one second",
+        part: VT_PART,
+        own: &[],
+        pieces: &[(0x7a20, None, None, &[(0x7b1f, PLAIN), (SUPPLY_FN, SUPPLY)])],
+        supply: Some(SUPPLY_FN),
+        holder: None,
+        blank: Some(&[]),
+    },
+    Terminal {
+        what: "a terminal whose part taps a port of its own",
+        part: VT_TAPPING,
+        own: &[(0x7b30, PORT)],
+        pieces: &[],
+        supply: Some(0x7b30),
+        holder: None,
+        blank: Some(&[]),
+    },
+    Terminal {
+        what: "a plate whose tap matches nothing",
+        part: VT_PART,
+        own: &[],
+        pieces: &[(0x7a20, None, Some(PLATE_PART_NOTHING), &[(SUPPLY_FN, PLAIN)])],
+        supply: None,
+        holder: None,
+        blank: Some(&[]),
+    },
+];
+
+/// The terminal of `case` drawn as its positions on page 102, every other function of it and of its children drawn
+/// there too.
+fn terminal_model(case: &Terminal) -> ew_model::Model {
+    use ew_model::fixture::{PAGE_102, fndef, function, mini_project_parts, part, valve_52_fndef};
+
+    let (project, mut records, _) = mini_project_parts();
+    let mut lib = crate::common::library();
+    let valve_body = valve_52_fndef();
+    let body = valve_body.id;
+    lib.push(ew_schema::LibDocument::Fndef(valve_body));
+    for (def, supply) in [(PLAIN, false), (SUPPLY, true), (PORT, false)] {
+        let mut copy = fndef(id(def), &["1", "3", "5"]);
+        copy.item.contact_kind = ew_schema::ContactKind::Pole;
+        if supply {
+            let word = |w: &str| w.parse().expect("an identifier");
+            copy.item.category = (word("ValveTerminal"), word("SupplyPlate"), word("Generic"));
+        }
+        let cps = copy.item.cps.iter().cloned().map(|mut cp| {
+            cp.discipline = ew_schema::Discipline::Pneumatic;
+            let role = match (def, cp.idx) {
+                (SUPPLY | PORT, 0) => "supply1",
+                (SUPPLY, 1) => "exhaust3",
+                (SUPPLY, 2) => "exhaust5",
+                _ => return cp,
+            };
+            cp.port_role = serde_json::from_value(json!(role)).expect("a port role");
+            cp
+        });
+        let cps: Vec<_> = cps.collect();
+        copy.item.cps = ew_schema::KeyedList::from_vec(cps).expect("distinct CP indexes");
+        lib.push(ew_schema::LibDocument::Fndef(copy));
+    }
+    for (p, fluid) in [
+        (VT_PART, json!({"positions": 4})),
+        (
+            VT_TAPPING,
+            json!({"positions": 4, "galleries": [{"gallery": "supply1", "tap": "1"}]}),
+        ),
+        (
+            PLATE_PART,
+            json!({"galleries": [{"gallery": "supply1", "tap": "1"}]}),
+        ),
+        (
+            PLATE_PART_NOTHING,
+            json!({"galleries": [{"gallery": "supply1", "tap": "X9"}]}),
+        ),
+    ] {
+        let mut copy = part(id(p), &format!("P-{p:x}"));
+        copy.item.sections.fluid = Some(serde_json::from_value(fluid).expect("a fluid section"));
+        lib.push(ew_schema::LibDocument::Part(copy));
+    }
+    let cfg = id::<ew_schema::PlcConfigProject>(0x7a0a);
+    records.push(ew_schema::Record::PlcConfigProject(
+        serde_json::from_value(json!({
+            "$k": "plc_config_project", "id": cfg.to_string(), "name": "PLC1", "profile": "siemens-tia-intl@2027.1"
+        }))
+        .expect("a PLC project"),
+    ));
+    let uses = |p: u128| {
+        serde_json::from_value(json!({"part": {"copy": id::<ew_schema::Part>(p).to_string()}, "qty": "1"}))
+            .expect("a part use")
+    };
+    let mut terminal = ew_model::fixture::device(id(VT), "U", 61);
+    terminal.aspects.plc_station = Some(
+        serde_json::from_value(json!({"config_project": cfg.to_string(), "role": "valve_terminal"}))
+            .expect("a station"),
+    );
+    terminal.parts.push(uses(case.part));
+    records.push(ew_schema::Record::Device(terminal));
+
+    let mut drawn = 0;
+    let mut draw = |records: &mut Vec<ew_schema::Record>, (f, def): (u128, u128), device: u128, role| {
+        let def = if def == 0 { body } else { id(def) };
+        let made = function(id(f), id(device), def, role);
+        records.push(ew_schema::Record::Function(made));
+        drawn += 1;
+        let rep = json!({
+            "id": id::<ew_schema::Representation>(f + 0x1000).to_string(),
+            "functions": [id::<ew_schema::Function>(f).to_string()],
+            "page": PAGE_102.to_string(), "symbol": crate::common::SYM_TWO.to_string(),
+            "pos": crate::common::pt(30 * crate::common::G, drawn * 4 * crate::common::G),
+            "rep_type": "multi_line"
+        });
+        let rep = serde_json::from_value(rep).expect("a representation");
+        records.push(ew_schema::Record::Representation(rep));
+    };
+    // The box's function is the terminal's main one.
+    for &made in case.own {
+        draw(&mut records, made, VT, ew_schema::FnRole::Aux);
+    }
+    for &(d, position, part, functions) in case.pieces {
+        let mut child = ew_model::fixture::device(id(d), "Q", u32::try_from(d & 0xff).expect("small"));
+        child.parent = Some(id(VT));
+        child.position = position;
+        child.parts.extend(part.map(uses));
+        if d == BLANKING {
+            child.kind = Some(ew_schema::DeviceKind::BlankingPlate);
+        }
+        if d == MODULE_ROW {
+            child.aspects.plc_module = Some(Default::default());
+        }
+        records.push(ew_schema::Record::Device(child));
+        for (i, &made) in functions.iter().enumerate() {
+            let role = if i == 0 {
+                ew_schema::FnRole::Main
+            } else {
+                ew_schema::FnRole::Aux
+            };
+            draw(&mut records, made, d, role);
+        }
+    }
+    records.push(ew_schema::Record::Function(function(
+        id(VT_BOX_FN),
+        id(VT),
+        id(PLAIN),
+        ew_schema::FnRole::Main,
+    )));
+    let g = crate::common::G;
+    let slotted = json!({
+        "id": id::<ew_schema::Representation>(VT_BOX).to_string(),
+        "functions": [id::<ew_schema::Function>(VT_BOX_FN).to_string()],
+        "page": PAGE_102.to_string(), "symbol": crate::common::SYM_TWO.to_string(),
+        "pos": crate::common::pt(3 * g, 3 * g), "rep_type": "multi_line",
+        "box": {
+            "outline": [crate::common::pt(0, 0), crate::common::pt(24 * g, 0),
+                crate::common::pt(24 * g, 8 * g), crate::common::pt(0, 8 * g)],
+            "slots": {"pitch": 6 * g}
+        }
+    });
+    records.push(ew_schema::Record::Representation(
+        serde_json::from_value(slotted).expect("the slotted box"),
+    ));
+    ew_model::Model::from_records(project, records, lib).expect("the terminal")
+}
+
+/// A command that answers for itself which function feeds a terminal, or who holds a position, parts from the views:
+/// moving the box takes another symbol along, or Blanking plate removes another device.
+#[test]
+fn the_commands_answer_a_terminals_supply_and_positions_as_the_views_do() {
+    use ew_commands::commands::{MoveReps, OccupancyParam, SetValveOccupancy};
+
+    for case in &TERMINALS {
+        let what = case.what;
+        let model = terminal_model(case);
+        let q = Q::new(&model);
+        assert_eq!(
+            ew_derive::terminal_supply(&q, id(VT)),
+            case.supply.map(id),
+            "{what}: supply"
+        );
+        let holder = q.get::<ew_derive::ValveSlots>(id(VT)).holder(1);
+        assert_eq!(holder, case.holder.map(id), "{what}: holder");
+
+        // Moving the box takes along the supply's symbol and the holder's, and no other.
+        let places = |e: &ew_commands::Engine| -> std::collections::BTreeMap<_, _> {
+            let q = Q::new(e.model());
+            (q.reps().ids())
+                .filter_map(|r| Some((r, q.reps().get(r)?.pos)))
+                .collect()
+        };
+        let mut e = crate::common::engine(model.clone());
+        let before = places(&e);
+        e.execute(&MoveReps {
+            reps: vec![id(VT_BOX)],
+            delta: crate::common::pt(4 * crate::common::G, 2 * crate::common::G),
+            steps: None,
+            page: None,
+            items: Vec::new(),
+            routes: Vec::new(),
+            connect: Vec::new(),
+            into: None,
+            keep: Default::default(),
+        })
+        .unwrap_or_else(|x| panic!("{what}: {x}"));
+        let after = places(&e);
+        let moved: std::collections::BTreeSet<_> = before
+            .iter()
+            .filter(|(rep, pos)| after.get(*rep) != Some(*pos))
+            .map(|(rep, _)| *rep)
+            .collect();
+        let of_holder = (case.pieces.iter())
+            .filter(|p| Some(p.0) == case.holder)
+            .flat_map(|p| p.3.iter().map(|(f, _)| *f));
+        let along = of_holder
+            .chain(case.supply)
+            .map(|f| id::<ew_schema::Representation>(f + 0x1000));
+        let expected: std::collections::BTreeSet<_> = along.chain([id(VT_BOX)]).collect();
+        assert_eq!(moved, expected, "{what}: moved with the box");
+
+        // Blanking plate on position 1 removes the valve that holds it, and no device that holds none.
+        let devices = |e: &ew_commands::Engine| -> std::collections::BTreeSet<_> {
+            Q::new(e.model()).devices().ids().collect()
+        };
+        let mut e = crate::common::engine(model);
+        let before = devices(&e);
+        let blanked = e.execute(&SetValveOccupancy {
+            module: id(VT),
+            position: 1,
+            occupancy: OccupancyParam::Blank { part: None },
+            copies: Vec::new(),
+        });
+        assert_eq!(blanked.is_ok(), case.blank.is_some(), "{what}: {blanked:?}");
+        let gone: Vec<_> = before.difference(&devices(&e)).copied().collect();
+        let expected: Vec<_> = case.blank.unwrap_or_default().iter().map(|d| id(*d)).collect();
+        assert_eq!(gone, expected, "{what}: removed");
+    }
+}

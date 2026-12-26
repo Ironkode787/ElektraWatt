@@ -41,6 +41,9 @@ flowchart TB
     of an older project) holds no position: no command deletes it or gives it the position's part, and a command that
     needs the number is refused by its tag.
 
+  Who holds a position is one answer, `valve_slots`, for the views, the checks and the commands; a command asks it
+  over what it has made so far.
+
   The BOM and the slot table distinguish all of them (FR-FLU-004). Channel states follow the bound coil's device
   state ([10](10-plc-and-bus.md) §3.2, FR-PLC-019).
 - **Width on the rail.** A valve terminal takes the width its part gives: a part that names its positions gives the
@@ -102,10 +105,13 @@ working ports 2 and 4 on the cell's top edge, where a tube leaves upwards; the s
 draws the galleries 1, 3 and 5 as lines through every position (`ew_derive::GALLERY_PORTS`), each valve port that ends
 on it joined to its own gallery with a dot, the cell numbers under them. `seat_reps` makes the valves' functions first
 (as N-FL-1 makes them), then draws, on the terminal's first box drawn as its positions, every valve drawn on no page in
-its cell and the terminal's supply in the supply end: a terminal without a supply plate gets a supply function of its
-own (an auxiliary function on the supply FnDef, `ew_derive::is_supply_def`, drawn with the symbol's `ports`
-arrangement, so the tag is printed once), whose ports 1, 3 and 5 feed the galleries (`galleries`, `terminal_supply`)
-and take a tube; EW-FL-010 then points at a port that exists. `valve.add` seats as the other position commands do;
+its cell and the terminal's supply in the supply end. The supply is one answer too, `terminal_supply`, for the views and
+the commands: the function with a port that taps a gallery (`gallery_tap`) on the terminal itself, else on a supply
+plate under it, one without a number first; a numbered valve is none, and a plate whose taps match no port is none. A
+terminal without a supply gets a supply function of its own (an auxiliary function on the supply FnDef,
+`ew_derive::is_supply_def`, drawn with the symbol's `ports` arrangement, so the tag is printed once), whose ports 1, 3
+and 5 feed the galleries (`galleries`) and take a tube; EW-FL-010 then points at a port that exists. `valve.add` seats
+as the other position commands do;
 emptying a position deletes the valve with its symbols. The symbol in a cell is the one that draws the valve's part
 ([07](07-concepts.md) §2.5), so a valve of a person's own has his symbol and never lends it to another part. It is drawn
 only when the project embeds it for the page's grid (`cell_symbol`): the window sends it with every command that fills a
