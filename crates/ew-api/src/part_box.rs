@@ -78,7 +78,7 @@ pub fn gives_field(idx: u16) -> String {
 /// What a pin gives as Gives shows it; empty for a pin that is no output.
 fn gives_text(output: Option<&PinOutput>) -> String {
     output.map_or_else(String::new, |o| {
-        crate::output::volts_text(o.voltage, o.ac_dc.as_ref())
+        ew_derive::volts_text(o.voltage, o.ac_dc.as_ref())
     })
 }
 

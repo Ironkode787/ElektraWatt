@@ -25,7 +25,7 @@ use crate::commands::MarkSupplyIn;
 use crate::geometry::Dir;
 use crate::output::potential_edit::{
     given_at, id_of_potential, lone_point, node_of, passed_to, point_name, potential_at, potential_of_id,
-    potential_title, said_at, volts_text,
+    potential_title, said_at,
 };
 use crate::output::properties::device_tag_text;
 use crate::output::{PageTables, TableCp, TableRep};
@@ -80,7 +80,7 @@ fn type_word(ptype: Option<&PotentialType>) -> String {
 /// A voltage with its current as a person types it, or the current alone; empty for neither.
 fn volts_of(voltage: Option<Dec3>, ac_dc: Option<&AcDc>) -> String {
     match (voltage, ac_dc) {
-        (Some(v), current) => volts_text(v, current),
+        (Some(v), current) => ew_derive::volts_text(v, current),
         (None, Some(AcDc::Ac)) => "AC".to_owned(),
         (None, Some(AcDc::Dc)) => "DC".to_owned(),
         (None, _) => String::new(),

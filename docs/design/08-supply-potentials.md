@@ -510,9 +510,10 @@ fix is Add the generic stock. A colour or a cross-section set by hand stays.
 short-circuit current and a check of the supply's own rating are no part of this section. A supply shared by several projects stays an
 interruption point with an origin. An imported project gets the notice and the finding, and no supply is guessed for it.
 Which clamps of a part are one point (two equal outputs named `24V` and `24V'`) stays with the names of the definition.
-The cells Type and Voltage of the Potentials table and of the potential overview show a definition's values alone. A
-potential that comes in twice under one name without being joined has no finding of the check: S25 says it as it is
-placed. Two voltages with two devices in a row between them are not held against each other (§14.13).
+The cells Type and Voltage of the Potentials table and of the potential overview show what flows to the potential, as
+its Properties do: behind a breaker or a contact those of the supply. Such a cell is a value from elsewhere (§14.4
+rule 3). A potential that comes in twice under one name without being joined has no finding of the check: S25 says it
+as it is placed. Two voltages with two devices in a row between them are not held against each other (§14.13).
 
 ### 14.12 At the edges
 

@@ -95,3 +95,4 @@ change here.
 - behaviour-change: Pasting a cut onto another page shows only the tag changes on the ghost and on the preview card, without repeating each new interruption point's reference.
 - behaviour-change: In Dutch, the Properties header now shows "Onderbrekingspunt" (and the localized kind word for other deviceless functions, an uncabled bus line, and a multi-stretch unnumbered wire) instead of English.
 - behaviour-change: Messages, the open items list and the package's Contents.txt name a cable's core as the wire list does, such as `-106W1 BU`. They wrote `-106W1/BU`. The warning of a ring that a core closes names that core. It named the two ends.
+- behaviour-change: The potential overview and the Potentials table give the Type and Voltage of a potential behind a breaker, a contact or a sensor, as its Properties do. These cells were blank. A project's potential overview gains these values; no row comes or goes.

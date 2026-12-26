@@ -172,7 +172,6 @@ mend.
 - FT-2713 `ew-derive` (second review pass, rework list): A new strip with neither a location nor a place gets a Mount device row that does not say where it goes.
 - FT-2714 `ew-viewmodel` (second review pass, the window): After Undo of a placed row of terminals, Properties still shows the row: "0 elements", and that the object no longer exists.
 - FT-2715 `ew-ui` (second review pass, supply): A refused cell in the Potentials table pushes the rows down under the pointer.
-- FT-2716 `ew-api, ew-reports` (second review pass, supply): The Potentials table and the potential overview leave Type and Voltage empty where Properties shows what the flow brings.
 - FT-2718 `ew-viewmodel` (second review pass, supply): A terminal just placed stays selected alone, so Supply… opens on that one terminal and not on the row.
 - FT-2736 `ew-ui` (second review pass, cabinet): At 2560 × 1440 in English the Connections table lays itself out anew in every frame, from the sizing of its columns, and a debug build shows egui's red warning about `request_discard` over the ribbon. What it costs in a release build is not measured.
 - FT-2745 `ew-commands` (second review pass, cabinet): Place cable glands can put a gland on a hole made by hand; only EW-LAY-012 says so afterwards.

@@ -674,6 +674,53 @@ fn a_core_is_named_the_same_in_messages_and_lists() {
     );
 }
 
+/// Behind a main switch, a breaker or a contact the potential overview says of a potential what its Properties say: the
+/// type and the voltage that flow to it.
+#[test]
+fn the_potential_overview_says_what_properties_say_behind_a_breaker() {
+    let s = common::sample();
+    let q = s.query();
+    let rows = project_rows(&q, &ReportKind::PotentialOverview, None).expect("the kind");
+    let column = |key: &str| rows.column(key).expect("the column");
+    let (name, kind, voltage) = (column("potential"), column("kind"), column("voltage"));
+    let mut checked = Vec::new();
+    for (i, row) in rows.rows.iter().enumerate() {
+        let cells = row_texts(&q, &rows, i);
+        if !["24V/102F1:2", "1L1", "1L1/101F1:2", "I1.1"].contains(&cells[name].as_str()) {
+            continue;
+        }
+        let Some(ew_reports::RowKey::Entity(record)) = row.id.0.first() else {
+            panic!("{:?}", row.id);
+        };
+        let sheet = s.property_sheet(&[*record]);
+        let property = |key: &str| {
+            let row = (sheet.sections.iter().flat_map(|s| &s.rows)).find(|r| r.key == key);
+            match row.map(|r| &r.value) {
+                Some(ew_api::output::RowValue::One { text, .. }) => text.clone(),
+                _ => String::new(),
+            }
+        };
+        // Properties holds the type as it is stored; the list prints its code.
+        let typed: ew_schema::PotentialType =
+            serde_json::from_value(json!(property("potential_def/ptype"))).expect("a type");
+        assert_eq!(
+            (cells[kind].as_str(), cells[voltage].clone()),
+            (
+                ew_derive::potential_type_code(&typed).expect("a code"),
+                property("potential_def/voltage")
+            ),
+            "{}",
+            cells[name]
+        );
+        checked.push((cells[name].clone(), cells[voltage].clone()));
+    }
+    assert!(
+        checked.iter().any(|(n, v)| n == "24V/102F1:2" && v == "24 V DC"),
+        "{checked:?}"
+    );
+    assert_eq!(checked.len(), 4, "{checked:?}");
+}
+
 /// A bridge that passes terminals (doc 08 §6.5): the sample's BR1 over -X1021 1 to 4 drawn again as one bridge from
 /// 1 to 4. The terminal diagram says "BR1 passes" on 2 and 3, the wire list's bridge row and the assembly list name
 /// what it joins and passes, and the assembly list its poles, its places and where it makes no contact.

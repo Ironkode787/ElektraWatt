@@ -231,7 +231,6 @@ pub use panel::{
     LEGEND_COLUMNS, LegendOffer, PanelAxis, PanelBlock, PanelCarrier, PanelFeature, PanelPlacement,
     PanelTables, UnplacedDevice, surface_of_page, thing_uuid,
 };
-pub(crate) use potential_edit::volts_text;
 pub use potential_edit::{DefineAt, WireLook};
 pub use potential_offer::PotentialOffer;
 pub use preview::PreviewEntity;

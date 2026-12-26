@@ -17,7 +17,9 @@ use crate::rowset::{Cell, CellType, ColumnDef, Row, RowId, RowKey, RowSet};
 /// The potential overview.
 ///
 /// One row per potential of the partition in natural order of its name, then one row per bond, numbered B1, B2 …:
-/// the declared bonds by ID, then the drawn ones (an earth wire) by their wire's ID. Member
+/// the declared bonds by ID, then the drawn ones (an earth wire) by their wire's ID. `kind` and `voltage` are what
+/// flows to the potential ([`ew_derive::PotentialFlow`]): behind a breaker or a contact those of the supply, as its
+/// Properties say them; `class` is what a definition says of it. Member
 /// counts, not member lists, so that rows never wrap: `aliases` counts the interruption-point
 /// names on the potential besides its own name, `members` its device connection points (a terminal once,
 /// whatever its clamps and sides) and its external points. `colour` and
@@ -143,6 +145,9 @@ fn potential_row(q: &Q, wires: &Wires, p: &Potential, pages: Vec<PageRef>) -> Ro
         .collect();
     sizes.sort_by_key(|c| c.and_then(ew_schema::Csa::area_mm2));
     sizes.dedup();
+    // The type and voltage that flow to the potential, as its Properties say them; a class does not flow.
+    let flow = q.get::<ew_derive::PotentialFlow>(p.id);
+    let flow = flow.as_ref().as_ref();
     let attrs = q.get::<ew_derive::PotentialAttrsOf>(p.id);
     let names = q.get::<ew_derive::PotentialNameOf>(p.id);
     // A bus line without a profile value takes colour and size from its cable: "(cable)".
@@ -158,14 +163,10 @@ fn potential_row(q: &Q, wires: &Wires, p: &Potential, pages: Vec<PageRef>) -> Ro
         [] => from_cable().unwrap_or(Cell::Empty),
         sizes => csas_cell(q, sizes),
     };
-    let kind = attrs.ptype.as_ref().map_or(Cell::Empty, |t| type_name(&t.value));
-    let voltage = attrs.voltage.as_ref().map_or(Cell::Empty, |v| {
-        let ac_dc = match attrs.env.as_ref().and_then(|e| e.value.ac_dc.as_ref()) {
-            Some(ew_schema::AcDc::Ac) => " V AC",
-            Some(ew_schema::AcDc::Dc) => " V DC",
-            _ => " V",
-        };
-        Cell::Ident(format!("{}{ac_dc}", v.value))
+    let kind = (flow.and_then(|e| e.ptype.as_ref())).map_or(Cell::Empty, |t| type_name(&t.value));
+    let voltage = (flow.and_then(|e| Some((e.voltage.as_ref()?, e.env.as_ref())))).map_or(Cell::Empty, |(v, env)| {
+        let ac_dc = env.and_then(|e| e.value.ac_dc.as_ref());
+        Cell::Ident(ew_derive::volts_text(v.value, ac_dc))
     });
     let class = attrs.circuit_class.as_ref().map_or(Cell::Empty, |c| {
         words_cell(&ew_derive::text::circuit_class(&c.value))

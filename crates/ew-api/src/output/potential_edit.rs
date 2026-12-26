@@ -323,16 +323,6 @@ pub(crate) fn passed_to(q: &Q, points: &[CpRef]) -> Vec<PotentialId> {
     out
 }
 
-/// A voltage as a person types it and every place shows it: `230 V AC`, `24 V DC`, `24 V`.
-pub(crate) fn volts_text(voltage: Dec3, ac_dc: Option<&AcDc>) -> String {
-    let current = match ac_dc {
-        Some(AcDc::Ac) => " AC",
-        Some(AcDc::Dc) => " DC",
-        _ => "",
-    };
-    format!("{voltage} V{current}")
-}
-
 /// The change of the definitions `defs` to `values`: one `fields.set`, or one `fields.set_many`.
 fn change(q: &Q, defs: &[Id<PotentialDef>], values: &[(String, Value)]) -> AnyCommand {
     let targets: Vec<String> = defs.iter().map(ToString::to_string).collect();

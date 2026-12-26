@@ -10,7 +10,7 @@
 use ew_l10n::{Text, TextArg};
 use ew_mltext::MlText;
 use ew_schema::{
-    AddrValue, ColourCode, ColourSpec, Corner, Csa, FluidPortRole, Hinge, Kind, LengthSource, LineKind,
+    AcDc, AddrValue, ColourCode, ColourSpec, Corner, Csa, FluidPortRole, Hinge, Kind, LengthSource, LineKind,
     MountKind, PotentialType, SensorPosition, SurfaceKind, TagSpec,
 };
 use ew_units::{Dec3, Nm};
@@ -405,6 +405,16 @@ pub fn mm_truncated(n: Nm) -> String {
     } else {
         format!("{sign}{whole}.{dec}")
     }
+}
+
+/// A voltage as a person types it and every place shows it: `230 V AC`, `24 V DC`, `24 V`.
+pub fn volts_text(voltage: Dec3, ac_dc: Option<&AcDc>) -> String {
+    let current = match ac_dc {
+        Some(AcDc::Ac) => " AC",
+        Some(AcDc::Dc) => " DC",
+        _ => "",
+    };
+    format!("{voltage} V{current}")
 }
 
 /// The code of an electrical potential type (`L1`, `PE`, `L+`, `M`); `None` for a signal, an undefined type and a type
