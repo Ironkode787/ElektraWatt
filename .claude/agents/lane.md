@@ -50,7 +50,8 @@ rules hold here.
   `--all-features` in every cargo call, so they share one build. Do not pipe cargo output; write a long output to
   `target/lane.log` and search that.
 - Before you hand over to the review, and after each mend, once: `cargo xtask gen` (commit what it changed) and
-  `cargo xtask check -p` on the crates you changed and the crates that show the change.
+  `cargo xtask check -p` on the crates you changed and the crates that show the change; a changed text or list
+  shows in `elektrawatt`, which holds the tutorials' tests.
 - After a failure, fix it, run the failed tests, then that check once more. A check that passed is not run again.
 - The whole workspace is not yours to run: the main session runs it once before the merge.
 - No performance tests.
