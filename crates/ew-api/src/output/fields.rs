@@ -1550,4 +1550,31 @@ mod tests {
         }
         assert!(walked > 0);
     }
+
+    /// A multi-language field follows the project's language as the page prints it: English when no project language
+    /// is set or when the project names a base tag ("en"), and the project's own language when set, with `[+n]` for
+    /// the remaining languages.
+    #[test]
+    fn mltext_field_shows_the_language_the_page_prints() {
+        struct LangCx(Option<&'static str>);
+        impl DisplayCx for LangCx {
+            fn source_language(&self) -> Option<String> {
+                self.0.map(str::to_owned)
+            }
+        }
+        let value = json!({"de-DE": "Pumpe", "en-GB": "P1", "nl-NL": "Pomp"});
+        assert_eq!(format_with(&LangCx(None), &FieldType::MlText, &value), "P1 [+2]");
+        assert_eq!(
+            format_with(&LangCx(Some("en")), &FieldType::MlText, &value),
+            "P1 [+2]"
+        );
+        assert_eq!(
+            format_with(&LangCx(Some("nl-NL")), &FieldType::MlText, &value),
+            "Pomp [+2]"
+        );
+        assert_eq!(
+            format_with(&LangCx(Some("de-DE")), &FieldType::MlText, &value),
+            "Pumpe [+2]"
+        );
+    }
 }
