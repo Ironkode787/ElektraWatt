@@ -768,15 +768,20 @@ fn detail(ui: &mut Ui, t: &Tokens, picker: &Picker, events: &mut Vec<Event>) {
         PickerRow::PartFn(p, _) => row_texts(picker, PickerRow::Part(p)).name,
         _ => texts.name.clone(),
     };
-    let (w, h) = (ui.available_width(), ui.available_width() * 0.75);
-    let (rect, response) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
-    let label = strings::format(key!("macro-preview-name"), &[&name]);
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, &label));
-    picture(ui, t, rect, picker.preview.as_deref());
+    // A strip chooser lists terminal strips, not parts or symbols, so it has no symbol picture box.
+    if picker.mode != PickerMode::Strip {
+        let (w, h) = (ui.available_width(), ui.available_width() * 0.75);
+        let (rect, response) = ui.allocate_exact_size(Vec2::new(w, h), Sense::hover());
+        let label = strings::format(key!("macro-preview-name"), &[&name]);
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, &label));
+        picture(ui, t, rect, picker.preview.as_deref());
+    }
     ui.spacing_mut().item_spacing.y = t.space_2;
     // The primary button stands right under the picture, in one place for every row (a rack run clicked the
     // remembered spot of Place and hit a button that one row showed above it).
-    ui.add_space(t.space_2);
+    if picker.mode != PickerMode::Strip {
+        ui.add_space(t.space_2);
+    }
     let reason = picker.disabled_words(row);
     // A symbol on another connection grid: Place puts it here on the page's grid, and says so below.
     let grid_note = picker.grid_note(row);
