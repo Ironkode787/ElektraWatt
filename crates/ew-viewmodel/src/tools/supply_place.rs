@@ -319,7 +319,7 @@ impl SupplyTool {
         positions
             .iter()
             .map(|&pos| match self.drop_on(pos, tables) {
-                DropOn::Pin(pin) => Some(pin),
+                DropOn::Pin(pin) => Some(*pin),
                 DropOn::Free | DropOn::Refused(_) => None,
             })
             .collect()

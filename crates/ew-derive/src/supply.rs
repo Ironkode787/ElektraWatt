@@ -662,7 +662,11 @@ mod tests {
             ("24V1", pin(24), dc(24)),
             ("+24V2", pin_dc(24), dc(24)),
             ("+12V", pin_dc(12), dc(12)),
-            ("3,3V", Some((Dec3(3300), None)), Some((LPlus, Some((Dec3(3300), AcDc::Dc))))),
+            (
+                "3,3V",
+                Some((Dec3(3300), None)),
+                Some((LPlus, Some((Dec3(3300), AcDc::Dc)))),
+            ),
             ("230VAC", pin_ac(230), ac(230)),
             // A pin states a voltage here, and no type of a conductor fits.
             ("24V'", pin(24), None),

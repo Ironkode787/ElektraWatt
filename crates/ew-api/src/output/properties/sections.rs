@@ -1343,9 +1343,10 @@ impl Session {
                     {
                         // The locations as they print, in the one order of the structure, the Project structure
                         // panel's.
-                        let places: Vec<String> = (self.structure_nodes(ew_rds::Aspect::Location).into_iter())
-                            .map(|row| row.designation)
-                            .collect();
+                        let places: Vec<String> =
+                            (self.structure_nodes(ew_rds::Aspect::Location).into_iter())
+                                .map(|row| row.designation)
+                                .collect();
                         for (name, label, text, ty) in [
                             (
                                 "supply_place",

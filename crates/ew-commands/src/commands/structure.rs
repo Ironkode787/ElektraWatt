@@ -1199,7 +1199,8 @@ impl Command for MarkSupplyIn {
             }
             return Ok(Outcome::default());
         }
-        if let (Some(join), None, None, None) = (self.group, &self.location, self.location_node, &self.device) {
+        if let (Some(join), None, None, None) = (self.group, &self.location, self.location_node, &self.device)
+        {
             return group_points(tx, &self.points, join);
         }
         let location = Open::Known(Aspect::Location);

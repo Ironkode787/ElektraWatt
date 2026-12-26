@@ -25,7 +25,10 @@ fn free_point(s: &mut ShellModel, name: &str, at: (i64, i64), direction: &str) -
     done(s, "canvas.activate", json!({}));
     done(s, "tool.select", json!({}));
     let t = tables(s);
-    let rep = t.reps.iter().find(|r| r.ip.as_ref().is_some_and(|ip| ip.name == name));
+    let rep = t
+        .reps
+        .iter()
+        .find(|r| r.ip.as_ref().is_some_and(|ip| ip.name == name));
     let rep = rep.expect("the point").clone();
     let cp = t.cps.iter().find(|c| c.rep == rep.id).expect("its pin").clone();
     (rep, cp)
@@ -73,7 +76,11 @@ fn a_plus_pin_is_not_joined_to_a_point_of_a_second_0v() {
         if let Some(potential) = potential {
             let at = json!({"cp": {"function": point.function.to_string(), "idx": point.idx}});
             let params = json!({"at": at, "name": potential});
-            done(&mut s, "command.run", json!({"cmd": "potential.define", "params": params}));
+            done(
+                &mut s,
+                "command.run",
+                json!({"cmd": "potential.define", "params": params}),
+            );
         }
         let pins = supply(&mut s, (30, 20), 1, Dir::Left);
         assert_eq!(pins[0].at.1, point.at.1, "the first `+` faces the point");
@@ -136,7 +143,11 @@ fn the_device_typed_for_an_infeed_leaves_its_location_among_two_of_one_code() {
     let key = row_key(&s, NavKind::Structure, NavRole::StructureNode, "+MA+DOWN");
     done(&mut s, "navigator.row", json!({"kind": "structure", "key": key}));
     done(&mut s, "navigator.rename", json!({"kind": "structure"}));
-    done(&mut s, "navigator.rename", json!({"kind": "structure", "text": "UP"}));
+    done(
+        &mut s,
+        "navigator.rename",
+        json!({"kind": "structure", "text": "UP"}),
+    );
     select_ids(&mut s, &[rep.id.to_string()]);
     done(
         &mut s,
@@ -150,7 +161,10 @@ fn the_device_typed_for_an_infeed_leaves_its_location_among_two_of_one_code() {
             "props.set",
             &json!({"row": "function/derived.supply_place", "value": typed}),
         );
-        assert!(out != Outcome::Done && format!("{out:?}").contains(named), "{typed}: {out:?}");
+        assert!(
+            out != Outcome::Done && format!("{out:?}").contains(named),
+            "{typed}: {out:?}"
+        );
         assert_eq!(printed(&s, &rep), "+MB+UP / -X1", "{typed}");
     }
     done(

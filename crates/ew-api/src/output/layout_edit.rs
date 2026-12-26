@@ -43,8 +43,7 @@ use super::strip_edit::{StripEdit, StripEditError};
 use crate::commands::{
     AttachChildren, CarrierParamsParam, CentreThings, ChildSpec, DefineMedium, EditCarrier, EditEnclosure,
     EditFeature, EditLayoutSpace, EditSurface, HintCp, HoleChoiceEdit, KindName, LabelModeParam, LabelsParam,
-    LockPlacement, MovePlacement, PlaceMode, SetFields, SetManyFields, SetProfile,
-    SetSurfaceView,
+    LockPlacement, MovePlacement, PlaceMode, SetFields, SetManyFields, SetProfile, SetSurfaceView,
 };
 use crate::{AnyCommand, CmdError, DynCommand, Session};
 

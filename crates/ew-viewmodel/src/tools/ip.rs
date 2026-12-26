@@ -237,7 +237,7 @@ pub(super) fn drop_on_cp(
     Some(match (box_side(tables, pin, forms), target()) {
         (Some(Dir::Left), false) => DropOn::Refused(words(key!("notice-ip-into-box-source"))),
         (Some(Dir::Right), true) => DropOn::Refused(words(key!("notice-ip-into-box-target"))),
-        _ => DropOn::Pin((*pin).clone()),
+        _ => DropOn::Pin(Box::new((*pin).clone())),
     })
 }
 
@@ -493,7 +493,7 @@ pub(super) enum DropOn {
     Free,
     /// The pin of the page at the ghost's CP (the first in the page tables' order), or the one it stands level with
     /// ([`IpTool::level_with`]): `connection.draw_to_ip`.
-    Pin(TableCp),
+    Pin(Box<TableCp>),
     /// Refused, with the words the host shows.
     Refused(String),
 }
@@ -874,7 +874,7 @@ impl IpTool {
             footprints_meet(&here, &there).then(|| (ip.name.clone(), r.pos, there))
         });
         let Some((other, at, there)) = crowded else {
-            return self.level_with(cx, c, &name).map_or(DropOn::Free, DropOn::Pin);
+            return (self.level_with(cx, c, &name)).map_or(DropOn::Free, |pin| DropOn::Pin(Box::new(pin)));
         };
         // The grid steps straight above or below the other point at which the two clear each other.
         let step = cx.snapper.page_of_index(1) - cx.snapper.page_of_index(0);

@@ -21,7 +21,6 @@ use ew_units::Dec3;
 use serde_json::{Value, json};
 
 use super::is_wire;
-use crate::{AnyCommand, Session, Text};
 use crate::commands::MarkSupplyIn;
 use crate::geometry::Dir;
 use crate::output::potential_edit::{
@@ -30,6 +29,7 @@ use crate::output::potential_edit::{
 };
 use crate::output::properties::device_tag_text;
 use crate::output::{PageTables, TableCp, TableRep};
+use crate::{AnyCommand, Session, Text};
 
 /// A conductor that comes in: what a row of the form What comes in here, or a mark on the pointer, says (doc 08 §14.1).
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -739,7 +739,12 @@ impl Session {
     /// # Errors
     ///
     /// The refusal in words of a text that names more than one location, or a path that no location has.
-    pub fn supply_in_command(&self, points: &[Uuid], location: &str, device: &str) -> Result<AnyCommand, Text> {
+    pub fn supply_in_command(
+        &self,
+        points: &[Uuid],
+        location: &str,
+        device: &str,
+    ) -> Result<AnyCommand, Text> {
         let known = |text: &str| (!text.is_empty()).then(|| text.to_owned());
         let mut params = json!({
             "points": points.iter().map(Uuid::to_string).collect::<Vec<_>>(),
