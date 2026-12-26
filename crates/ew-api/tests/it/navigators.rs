@@ -228,6 +228,21 @@ fn the_102q1_row_has_its_representations_and_the_index_finds_them() {
     assert_eq!(t.index[&dev.records[0]], [di]);
 }
 
+/// A cable has no symbol: the core's wires draw -103W1, and the bus line draws the bus cable -105W1.
+#[test]
+fn a_cable_is_drawn_where_its_wires_or_its_bus_line_run() {
+    let t = common::sample().navigator_table(NavKind::Devices);
+    for (cable, folio) in [("-103W1", "103"), ("-105W1", "105")] {
+        let (_, dev) = node(&t, NavRole::Device, cable);
+        assert!(
+            !dev.badges.iter().any(|b| b == ew_api::output::NOT_DRAWN),
+            "{cable}: {:?}",
+            dev.badges
+        );
+        assert!(dev.drawables.iter().all(|d| d.folio == folio), "{cable}");
+    }
+}
+
 #[test]
 fn keys_are_stable_across_a_revision() {
     let mut s = common::sample();

@@ -914,7 +914,7 @@ fn device_drawables(
     sorted(v)
 }
 
-/// Where a device without symbols of its own is drawn: a cable's cores (its wires), a strip's terminals; nothing for
+/// Where a device without symbols of its own is drawn: a cable's wires and bus lines, a strip's terminals; nothing for
 /// any other device.
 fn drawn_as_members(
     q: &Q,
@@ -922,12 +922,12 @@ fn drawn_as_members(
     dev: &Device,
 ) -> Vec<Drawable> {
     if dev.aspects.cable.is_some() {
-        let cores: std::collections::BTreeSet<_> = q.idx().conductors_of_cable(dev.id).collect();
-        let wires = q.connections().iter().filter_map(|(id, c)| match c.kind {
-            ew_schema::ConnectionKind::Core(k) if cores.contains(&k) => Some(id),
-            _ => None,
-        });
-        return sorted(wires.filter_map(|c| connection_drawable(q, folios, c)).collect());
+        let wires = ew_derive::cable_connections(q, dev.id).into_iter();
+        return sorted(
+            wires
+                .filter_map(|(c, _)| connection_drawable(q, folios, c))
+                .collect(),
+        );
     }
     if dev.aspects.strip.is_some() {
         let terminals = q
