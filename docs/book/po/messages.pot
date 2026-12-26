@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: ElektraWatt User Guide\n"
-"POT-Creation-Date: 2026-12-25T14:04:16+01:00\n"
+"POT-Creation-Date: 2026-12-26T09:49:59Z\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -577,7 +577,7 @@ msgid ""
 "as changed, and the status bar says Saved."
 msgstr ""
 
-#: src/tutorials/first-page.md:47 src/tutorials/terminal-strip-and-cable.md:58
+#: src/tutorials/first-page.md:47 src/tutorials/terminal-strip-and-cable.md:59
 #: src/tutorials/reports-and-pdf.md:43 src/tutorials/import-qet.md:68
 #: src/tutorials/symbol-editor.md:43 src/tutorials/plc-station.md:78
 #: src/tutorials/bus-network.md:79 src/tutorials/pneumatic-circuit.md:125
@@ -670,29 +670,29 @@ msgid ""
 "Click the field wire of -1X1:1, then Shift+click the field wire of -1X1:2. "
 "Choose **Draw ▸ Connect ▸ Cable…** (**Cable** on the Draw tab). The form "
 "proposes the tag -1W1 and lists the two wires with the core each gets. Its "
-"**Cable type** lists the cable parts that fit the wires, the closest first; "
-"here type `3G1.5` as the **Size or part number** instead, a three-core cable "
-"of 1.5 mm² whose last core is green-yellow, without a part: the first wire "
-"gets the core BN, the second BU. Leave **Length (m)** empty for now: Check "
-"project lists a cable without a length. Choose **Apply**. The toast says "
-"\"Cable -1W1 made from 2 wires\": the cable is made with its three cores and "
-"the two field wires are its cores, in one step that one Undo takes back. The "
-"cable takes its page number from its first core, and the wires take the "
-"cores' 1.5 mm² and colours. The page shows the cable's mark at once: a line "
-"across the two wires with a slanted stroke on each, the core's name (BN, BU) "
-"beside its wire, and at the line's start the tag -1W1 with the type `3G1.5` "
-"under it. Drag the mark to move it along the wires; select it and drag its "
-"tag to move the tag alone."
+"**Cable type** lists the cable parts under headings, those that fit the "
+"wires first, the closest at the top; here type `3G1.5` as the **Size or part "
+"number** instead, a three-core cable of 1.5 mm² whose last core is "
+"green-yellow, without a part: the first wire gets the core BN, the second "
+"BU. Leave **Length (m)** empty for now: Check project lists a cable without "
+"a length. Choose **Apply**. The toast says \"Cable -1W1 made from 2 wires\": "
+"the cable is made with its three cores and the two field wires are its "
+"cores, in one step that one Undo takes back. The cable takes its page number "
+"from its first core, and the wires take the cores' 1.5 mm² and colours. The "
+"page shows the cable's mark at once: a line across the two wires with a "
+"slanted stroke on each, the core's name (BN, BU) beside its wire, and at the "
+"line's start the tag -1W1 with the type `3G1.5` under it. Drag the mark to "
+"move it along the wires; select it and drag its tag to move the tag alone."
 msgstr ""
 
-#: src/tutorials/terminal-strip-and-cable.md:43
+#: src/tutorials/terminal-strip-and-cable.md:44
 msgid ""
 "Choose **View ▸ Panels ▸ Navigators ▸ Cables** and click the cable -1W1. In "
 "the Properties pane, set **Length** to `5 m`. The Cables navigator lists the "
 "cable -1W1 with its three cores: BN, BU and GNYE."
 msgstr ""
 
-#: src/tutorials/terminal-strip-and-cable.md:46
+#: src/tutorials/terminal-strip-and-cable.md:47
 msgid ""
 "Click the terminal -1X1:1 and choose **Edit ▸ Strip editor**. The Terminal "
 "strips navigator shows the strip -1X1 as a table: terminal 1 on 24VAC, with "
@@ -700,7 +700,7 @@ msgid ""
 "terminal 2 on 0VAC, with -1E2:X2 and -1E3:X2 via -1W1 BU."
 msgstr ""
 
-#: src/tutorials/terminal-strip-and-cable.md:49
+#: src/tutorials/terminal-strip-and-cable.md:50
 msgid ""
 "Choose **Check ▸ Check project** (`F7`). The toast says \"Check: 0 errors, "
 "11 warnings, 2 infos\". The warnings are the devices and the cable that have "
@@ -711,7 +711,7 @@ msgid ""
 "cable parts that fit first, and the others greyed with the reason."
 msgstr ""
 
-#: src/tutorials/terminal-strip-and-cable.md:55
+#: src/tutorials/terminal-strip-and-cable.md:56
 #: src/tutorials/reports-and-pdf.md:40 src/tutorials/import-qet.md:65
 #: src/tutorials/symbol-editor.md:40 src/tutorials/plc-station.md:75
 #: src/tutorials/bus-network.md:76 src/tutorials/pneumatic-circuit.md:116
@@ -720,14 +720,14 @@ msgid ""
 "as changed."
 msgstr ""
 
-#: src/tutorials/terminal-strip-and-cable.md:60
+#: src/tutorials/terminal-strip-and-cable.md:61
 msgid ""
 "A terminal strip is a device of its own, and each terminal you place from "
 "the strip's list is one of its terminals, with a cabinet side and a field "
 "side."
 msgstr ""
 
-#: src/tutorials/terminal-strip-and-cable.md:62
+#: src/tutorials/terminal-strip-and-cable.md:63
 msgid ""
 "**Draw ▸ Connect ▸ Cable…** makes the selected wires a cable's cores in one "
 "form: the cable's type as you write it (`3G1.5`, `4X0.75`, or a cable part's "
@@ -737,19 +737,19 @@ msgid ""
 "first core."
 msgstr ""
 
-#: src/tutorials/terminal-strip-and-cable.md:66
+#: src/tutorials/terminal-strip-and-cable.md:67
 msgid ""
-"**New cable type…**, the last entry of the form's **Cable type** list, makes "
-"a cable part of your own in Parts: the maker, the type, the part number, the "
-"cores and their cross-section, with or without green-yellow, the cores' "
-"colours (HD 308), numbers or your own, a shield and the outer diameter. It "
-"reads the cable as it will show (`3G1.5 · BN BU GNYE`); **Save and add "
-"another size** keeps all but the part number and the size, and Save comes "
-"back to the Cable form with the new type chosen. A cable part opened in "
-"Parts shows the same group."
+"**New cable type…**, the first entry of the form's **Cable type** list, "
+"makes a cable part of your own in Parts: the maker, the type, the part "
+"number, the cores and their cross-section, with or without green-yellow, the "
+"cores' colours (HD 308), numbers or your own, a shield and the outer "
+"diameter. It reads the cable as it will show (`3G1.5 · BN BU GNYE`); **Save "
+"and add another size** keeps all but the part number and the size, and Save "
+"comes back to the Cable form with the new type chosen. A cable part opened "
+"in Parts shows the same group."
 msgstr ""
 
-#: src/tutorials/terminal-strip-and-cable.md:70
+#: src/tutorials/terminal-strip-and-cable.md:71
 msgid ""
 "A cable's mark is drawn as panel builders draw it: one line across the "
 "cable's wires, a stroke on each core with its number or colour beside it, "
@@ -758,13 +758,13 @@ msgid ""
 "pages gets a mark on each."
 msgstr ""
 
-#: src/tutorials/terminal-strip-and-cable.md:73
+#: src/tutorials/terminal-strip-and-cable.md:74
 msgid ""
 "The strip editor and the Cables navigator show what passes through each "
 "terminal and each core, from the drawing."
 msgstr ""
 
-#: src/tutorials/terminal-strip-and-cable.md:74
+#: src/tutorials/terminal-strip-and-cable.md:75
 msgid ""
 "The reports that list them, the terminal diagram and the cable list, are the "
 "subject of [Reports and PDF](reports-and-pdf.md)."
@@ -1863,7 +1863,7 @@ msgid ""
 "Choose **Tube table** on the Fluid tab (**Fluid ▸ Lists ▸ Tube table**). The "
 "tube list opens under the page, one row per tube with its two ends, its "
 "medium (Compressed air, 6 bar), its tube part EW-GEN-TUB-6 and its size, "
-"6×4. The length stays empty until you type it."
+"6×4. The length reads \"length missing\" until you type it."
 msgstr ""
 
 #: src/tutorials/pneumatic-circuit.md:119
@@ -4274,10 +4274,11 @@ msgid ""
 "marker or gland not in it, with **Add to the stock** and where that puts it. "
 "**Add the generic stock** (also Project ▸ Add the generic stock) adds the "
 "starter's wires, ferrules, lugs, markers and glands the stock lacks, after "
-"its own parts."
+"its own parts; its tooltip names the sizes of the wires. For a thicker wire, "
+"make a part of your own and add it under Wires."
 msgstr ""
 
-#: src/how-to/choose-parts.md:78
+#: src/how-to/choose-parts.md:79
 msgid ""
 "**Use this stock for new projects** keeps the stock, in its order, for every "
 "project you make next; until you use it a new project starts with the "
@@ -5359,8 +5360,8 @@ msgid ""
 "starter parts have none: their cell stays empty and they are ordered by "
 "their part number, which the toast of **Order list** counts. Click an Order "
 "number cell to open its part at that field; a starter part is not changed "
-"there: choose **Make my own**, type the number and save, and the list prints "
-"it."
+"there: choose **Make my own from it**, type the number and save, and the "
+"list prints it."
 msgstr ""
 
 #: src/how-to/workshop-lists.md:121
@@ -5390,13 +5391,13 @@ msgid ""
 "To hand one list over as a file, open its page and choose **Output ▸ "
 "Workshop ▸ Export list…** (also in the menu of the list's page). It writes "
 "the columns the page prints, one row per wire, as an Excel file in the "
-"project's language, or, for a file name that ends in `.csv`, a CSV in "
-"English for a program. A size or a length is a number under a heading that "
-"carries its unit, such as \"Length mm\". The package holds every workshop "
-"list as such an Excel file ([Export the labels, the drilling drawings and "
-"the package](workshop-package.md)), and on the command line `ew export "
-"wires` and `ew export report` write one list ([Use the command line on the "
-"sample project](headless-workflow.md))."
+"project's language, or, for a file name that ends in `.csv`, a CSV with "
+"English headings for a program. A size or a length is a number under a "
+"heading that carries its unit, such as \"Length mm\". The package holds "
+"every workshop list as such an Excel file ([Export the labels, the drilling "
+"drawings and the package](workshop-package.md)), and on the command line `ew "
+"export wires` and `ew export report` write one list ([Use the command line "
+"on the sample project](headless-workflow.md))."
 msgstr ""
 
 #: src/how-to/workshop-lists.md:141
@@ -5748,7 +5749,7 @@ msgid ""
 msgstr ""
 
 #: src/how-to/plc-workspace.md:31 src/reference/window/tools.md:60
-#: src/reference/symbol-editor.md:257
+#: src/reference/symbol-editor.md:256
 msgid "Symbol"
 msgstr ""
 
@@ -6665,13 +6666,13 @@ msgstr ""
 msgid ""
 "A part of your own, in My parts or only in this project, opens ready to "
 "change. A starter part or a part of another library is not yours to change: "
-"its fields show what it is, and **Make my own** starts a part of your own "
-"with its data, which you save under a part number of your own. Where the "
-"project uses the other part (a device, a cable, the end brackets of a strip, "
-"a rail, the workshop stock), **Save and use for** gives yours to all of them "
-"and takes you back to the page; **Save** only saves it. The main button is "
-"the first where you came to Parts for that part (**Edit part…**), and "
-"**Save** where you looked it up in the list."
+"its fields show what it is, and **Make my own from it** starts a part of "
+"your own with its data, which you save under a part number of your own. "
+"Where the project uses the other part (a device, a cable, the end brackets "
+"of a strip, a rail, the workshop stock), **Save and use for** gives yours to "
+"all of them and takes you back to the page; **Save** only saves it. The main "
+"button is the first where you came to Parts for that part (**Edit part…**), "
+"and **Save** where you looked it up in the list."
 msgstr ""
 
 #: src/how-to/own-parts.md:113
@@ -6916,9 +6917,9 @@ msgstr ""
 msgid ""
 "**A cylinder's piston and stroke are read from its type.** A type written "
 "series-piston-stroke, such as CY-32-100-PPV-A, fills Piston diameter 32 and "
-"Stroke 100, each marked \"Read from its type\". A value you type instead "
-"stays. **Mode of operation** shows greyed what the cylinder piece draws "
-"until you choose one."
+"Stroke 100, each marked \"Its type … reads the same.\". A value you type "
+"instead stays. **Mode of operation** shows greyed what the cylinder piece "
+"draws until you choose one."
 msgstr ""
 
 #: src/how-to/own-parts.md:225
@@ -8118,14 +8119,14 @@ msgid ""
 "Places a device from a part of the library, so that the device has its part "
 "from the start. A device is a part of the catalogue with its functions. The "
 "browser lists one row per part; a part with several functions opens to them "
-"with its arrow (or Right). **Open in Parts** opens the symbol of the chosen "
-"row, as in the symbol browser; a part drawn as a box offers **Arrange…** "
-"instead, which opens its box in Parts (a part you cannot change opens as it "
-"is, with **Make my own from it**). Open it with Draw ▸ Place ▸ Device from "
-"part…. See [Choose parts](../../how-to/choose-parts.md)."
+"with its arrow (or Right). **Open in Parts** opens the part of the chosen "
+"row; a part drawn as a box offers **Arrange…** instead, which opens its box "
+"in Parts (a part you cannot change opens as it is, with **Make my own from "
+"it**). Open it with Draw ▸ Place ▸ Device from part…. See [Choose "
+"parts](../../how-to/choose-parts.md)."
 msgstr ""
 
-#: src/reference/window/tools.md:79 src/reference/symbol-editor.md:273
+#: src/reference/window/tools.md:79 src/reference/symbol-editor.md:272
 msgid "Terminal"
 msgstr ""
 
@@ -8138,13 +8139,13 @@ msgid ""
 "steps, each shown with its length (\"2 grid steps · 8.0 mm\"; the project's "
 "next row takes the spacing chosen last). The Part list holds No part and the "
 "terminal parts of the project and the installed libraries. It proposes the "
-"part of the strip's last terminal of that kind, and for a new strip the "
-"starter part of the kind (EW-GEN-TRM-1 for a feed-through terminal, "
-"EW-GEN-TRM-2 for a protective-earth terminal); another strip or kind "
-"proposes again, and a part you choose sets the kind it is drawn as. Place "
-"then floats the first terminal; one click lays the whole row, each terminal "
-"the Spacing right of the one before and each with the part, and the tool "
-"ends; one Undo takes the row back. Draw ▸ Place ▸ Terminal…."
+"part of the strip's last terminal of that kind, in its variant (a blue one), "
+"and for a new strip the starter part of the kind (EW-GEN-TRM-1 for a "
+"feed-through terminal, EW-GEN-TRM-2 for a protective-earth terminal); "
+"another kind proposes again, and a part you choose sets the kind it is drawn "
+"as. Place then floats the first terminal; one click lays the whole row, each "
+"terminal the Spacing right of the one before and each with the part, and the "
+"tool ends; one Undo takes the row back. Draw ▸ Place ▸ Terminal…."
 msgstr ""
 
 #: src/reference/window/tools.md:91 src/explanation/eplan-and-ew.md:114
@@ -9761,8 +9762,8 @@ msgstr ""
 msgid ""
 "In the Workshop group, and in the menu of a list's page. Writes the list on "
 "show as a file: an Excel file in the project's language, or, for a name that "
-"ends in `.csv`, a CSV in English for a program, the same file `ew export "
-"report --block` writes. Greyed while no list page is shown."
+"ends in `.csv`, a CSV with English headings for a program, the same file `ew "
+"export report --block` writes. Greyed while no list page is shown."
 msgstr ""
 
 #: src/reference/window/command-bar.md:425
@@ -10224,16 +10225,18 @@ msgid ""
 "report or export reads it, unless an export prints underlays. An underlay is "
 "kept outside the project unless you choose Place and embed; a customer's "
 "drawing may be confidential. A drawing that names no unit is read in "
-"millimetres. A DWG is read through the ODA File Converter, which ElektraWatt "
-"does not include: install it, and choose its program when the import asks "
-"for it."
-msgstr ""
-
-#: src/reference/window/dialogs.md:108
-msgid "Import EPLAN data"
+"millimetres. What the import left out (a layer that is off or frozen, a type "
+"it does not read) or assumed stands in the migration report, on which "
+"Messages then opens. A DWG is read through the ODA File Converter, which "
+"ElektraWatt does not include: install it, and choose its program when the "
+"import asks for it."
 msgstr ""
 
 #: src/reference/window/dialogs.md:110
+msgid "Import EPLAN data"
+msgstr ""
+
+#: src/reference/window/dialogs.md:112
 msgid ""
 "An EPLAN part package (`.edz`), a parts XML (`.xml`) or a report spreadsheet "
 "(`.xlsx`, `.csv`), chosen with File ▸ Import…. Before the first EDZ of a "
@@ -10242,7 +10245,7 @@ msgid ""
 "records the file and its SHA-256 on every part."
 msgstr ""
 
-#: src/reference/window/dialogs.md:114
+#: src/reference/window/dialogs.md:116
 msgid ""
 "A file of parts goes on to Parts after the notice: its parts stand in the "
 "list as a set, and Save writes them into My parts, as a new version where a "
@@ -10254,33 +10257,34 @@ msgid ""
 "your own parts](../../how-to/own-parts.md#bring-parts-in-from-a-file))."
 msgstr ""
 
-#: src/reference/window/dialogs.md:120
+#: src/reference/window/dialogs.md:122
 msgid ""
 "For a report, the dialog offers the mappings that fit the file's column "
 "headers: your saved one, and the shipped German and English ones for a "
 "device list, a terminal diagram and a connection list. The result is a new "
-"project without drawings. A file that no mapping fits is mapped column by "
-"column (Map the columns…: the kind of report and what each column is; Import "
-"saves the mapping, which the next file of the report is offered first), or "
-"read in Parts as a parts table."
-msgstr ""
-
-#: src/reference/window/dialogs.md:124
-msgid "Set up merge driver"
+"project without drawings, which opens with what the import found in the "
+"Messages pane. A file that no mapping fits is mapped column by column (Map "
+"the columns…: the kind of report and what each column is; Import saves the "
+"mapping, which the next file of the report is offered first), or read in "
+"Parts as a parts table."
 msgstr ""
 
 #: src/reference/window/dialogs.md:126
+msgid "Set up merge driver"
+msgstr ""
+
+#: src/reference/window/dialogs.md:128
 msgid ""
 "Sets up the repository's git configuration so that git merges the project's "
 "files record by record. It asks first and writes nothing on Cancel. Open it "
 "with Project ▸ Set up merge driver."
 msgstr ""
 
-#: src/reference/window/dialogs.md:129
+#: src/reference/window/dialogs.md:131
 msgid "PLC import"
 msgstr ""
 
-#: src/reference/window/dialogs.md:131
+#: src/reference/window/dialogs.md:133
 msgid ""
 "**PLC ▸ Import from PLC software…** asks for an AutomationML file or a TIA "
 "Portal \"PLC Tags\" workbook and shows what it would change in the project's "
@@ -10701,7 +10705,7 @@ msgid ""
 "potential](../../how-to/define-supply-potential.md)."
 msgstr ""
 
-#: src/reference/window/panels.md:226 src/reference/window/things.md:71
+#: src/reference/window/panels.md:226 src/reference/window/things.md:79
 msgid "Interruption points"
 msgstr ""
 
@@ -10917,12 +10921,13 @@ msgstr ""
 msgid ""
 "To make one: select the wires, then **Draw ▸ Connect ▸ Cable…**. Its form "
 "proposes the tag and lists the cores; its **Cable type** lists the cable "
-"parts that fit, and **New cable type…** makes a new one. The mark is placed "
-"at once ([A terminal strip and a "
+"parts that fit first, then those that can be chosen but do not fit, then the "
+"others greyed with the reason, and **New cable type…** at its top makes a "
+"new one. The mark is placed at once ([A terminal strip and a "
 "cable](../../tutorials/terminal-strip-and-cable.md))."
 msgstr ""
 
-#: src/reference/window/things.md:56
+#: src/reference/window/things.md:57
 msgid ""
 "To change one: drag the mark along the wires, or select it and drag its tag. "
 "The cable's length, type and cores are its rows in Properties, explained "
@@ -10930,25 +10935,25 @@ msgid ""
 "cable with its cores ([Cables](panels.md#cables))."
 msgstr ""
 
-#: src/reference/window/things.md:60
+#: src/reference/window/things.md:61
 msgid "Terminals and terminal strips"
 msgstr ""
 
-#: src/reference/window/things.md:62
+#: src/reference/window/things.md:63
 msgid ""
 "A terminal is a point where a wire is clamped, on a terminal strip such as "
 "-X1. Each terminal of a strip has its number (-X1:1, -X1:2) and its kind: "
 "feed-through, protective earth and others."
 msgstr ""
 
-#: src/reference/window/things.md:65
+#: src/reference/window/things.md:66
 msgid ""
 "To make one: **Draw ▸ Place ▸ Terminal…** lays a row of terminals of one "
 "strip ([Terminal](tools.md#terminal)). A right click on a terminal offers "
 "**Add terminal**, the strip's next number."
 msgstr ""
 
-#: src/reference/window/things.md:68
+#: src/reference/window/things.md:69
 msgid ""
 "To change one: select it and change its rows in Properties, or choose **Edit "
 "▸ Strip editor** for the whole strip as a table ([Strip "
@@ -10956,7 +10961,22 @@ msgid ""
 "[Device](../properties.md#device)."
 msgstr ""
 
-#: src/reference/window/things.md:73
+#: src/reference/window/things.md:72
+msgid ""
+"To bring terminals to another strip: **Move to strip…** in their right-click "
+"menu, the row Terminal strip in Properties, or the strip and number typed as "
+"their Tag (`-X2:4`). Numbers taken there count on from the highest one. A "
+"copied terminal goes on with its strip on a page that draws it, and takes a "
+"new strip on another page; **S** changes that before you click."
+msgstr ""
+
+#: src/reference/window/things.md:77
+msgid ""
+"To remove one from the project: **Delete** on its row in Terminal strips, "
+"also when no page draws it."
+msgstr ""
+
+#: src/reference/window/things.md:81
 msgid ""
 "An interruption point ends a potential on this page; it goes on at the point "
 "of the same name on another page. The arrow points the way the signal flows: "
@@ -10964,7 +10984,7 @@ msgid ""
 "page."
 msgstr ""
 
-#: src/reference/window/things.md:76
+#: src/reference/window/things.md:84
 msgid ""
 "To make one: **Draw ▸ Connect ▸ Interruption point**, type its name and "
 "click where it goes ([Interruption point](tools.md#interruption-point)). "
@@ -10979,18 +10999,18 @@ msgid ""
 "it by hand."
 msgstr ""
 
-#: src/reference/window/things.md:84
+#: src/reference/window/things.md:92
 msgid ""
 "To change one: select it and change its name or its direction in Properties. "
 "A right click offers **Go to partner** and **Continue on page…**. Its rows "
 "are explained under [Function](../properties.md#function)."
 msgstr ""
 
-#: src/reference/window/things.md:87
+#: src/reference/window/things.md:95
 msgid "Supply points"
 msgstr ""
 
-#: src/reference/window/things.md:89
+#: src/reference/window/things.md:97
 msgid ""
 "A supply point is an interruption point where the supply comes in from "
 "another drawing set: L1, L2, L3, N and PE from a main distribution, say. It "
@@ -10999,7 +11019,7 @@ msgid ""
 "that place once."
 msgstr ""
 
-#: src/reference/window/things.md:93
+#: src/reference/window/things.md:101
 msgid ""
 "To make them: select the terminals where the supply comes in, right-click "
 "and choose **Supply comes in here…**. The form **What comes in here** is "
@@ -11015,7 +11035,7 @@ msgid ""
 "placed, and a message names them."
 msgstr ""
 
-#: src/reference/window/things.md:102
+#: src/reference/window/things.md:110
 msgid ""
 "One conductor may come in at more than one place: the PE of a second supply "
 "joins the PE that you have, each mark with its own origin, and **Fed from** "
@@ -11026,7 +11046,7 @@ msgid ""
 "this place."
 msgstr ""
 
-#: src/reference/window/things.md:107
+#: src/reference/window/things.md:115
 msgid ""
 "Or choose **Supply** on the Draw tab, beside Interruption, with nothing "
 "selected: the same form, and the marks follow the pointer as one group until "
@@ -11037,7 +11057,7 @@ msgid ""
 "the form."
 msgstr ""
 
-#: src/reference/window/things.md:112
+#: src/reference/window/things.md:120
 msgid ""
 "The same marks bring in signals from another cabinet: choose **Own names**, "
 "name each mark for its signal, and leave a field empty where it is not "
@@ -11046,7 +11066,7 @@ msgid ""
 "nothing when the far end is not known yet."
 msgstr ""
 
-#: src/reference/window/things.md:116
+#: src/reference/window/things.md:124
 msgid ""
 "While a project has no supply, a line above the tools under the page names "
 "the breakers and fuses that none reaches; its button **Supply…** opens the "
@@ -11054,7 +11074,7 @@ msgid ""
 "the program closes."
 msgstr ""
 
-#: src/reference/window/things.md:120
+#: src/reference/window/things.md:128
 msgid ""
 "To change them: select them and choose **Supply comes in here…** again, "
 "which shows what they say; the place and the device are also rows in "
@@ -11064,11 +11084,11 @@ msgid ""
 "[Function](../properties.md#function)."
 msgstr ""
 
-#: src/reference/window/things.md:124
+#: src/reference/window/things.md:132
 msgid "PLC cards and stations"
 msgstr ""
 
-#: src/reference/window/things.md:126
+#: src/reference/window/things.md:134
 msgid ""
 "A PLC station is a CPU, a head station or another device with a rack; its "
 "cards (modules) sit in the rack's slots, each with its channels. On a page a "
@@ -11076,7 +11096,7 @@ msgid ""
 "its head."
 msgstr ""
 
-#: src/reference/window/things.md:130
+#: src/reference/window/things.md:138
 msgid ""
 "To make one: **New station…** on the PLC tab, then put cards into its rack "
 "in the station's view ([Make a "
@@ -11084,74 +11104,74 @@ msgid ""
 "the view draws a card on a page."
 msgstr ""
 
-#: src/reference/window/things.md:133
+#: src/reference/window/things.md:141
 msgid ""
 "To change one: open the station's view from the PLC navigator, or select the "
 "card and change its rows in Properties ([Read and change a "
 "rack](../../how-to/plc-workspace.md#read-and-change-a-rack))."
 msgstr ""
 
-#: src/reference/window/things.md:136
+#: src/reference/window/things.md:144
 msgid "Valves and cylinders"
 msgstr ""
 
-#: src/reference/window/things.md:138
+#: src/reference/window/things.md:146
 msgid ""
 "A valve, a cylinder and the other parts of a pneumatic or hydraulic circuit "
 "stand on a fluid page with their ports. A valve worked by a solenoid has the "
 "solenoid's coil on an electrical page too."
 msgstr ""
 
-#: src/reference/window/things.md:141
+#: src/reference/window/things.md:149
 msgid ""
 "To make one: open the Fluid tab on a fluid page and choose the valve or the "
 "cylinder ([Draw a circuit](../../how-to/fluid-workspace.md#draw-a-circuit))."
 msgstr ""
 
-#: src/reference/window/things.md:144
+#: src/reference/window/things.md:152
 msgid ""
 "To change one: select it; its medium and its solenoid are rows in Properties "
 "([The solenoid of a "
 "valve](../../how-to/fluid-workspace.md#the-solenoid-of-a-valve))."
 msgstr ""
 
-#: src/reference/window/things.md:147
+#: src/reference/window/things.md:155
 msgid "Tubes"
 msgstr ""
 
-#: src/reference/window/things.md:149
+#: src/reference/window/things.md:157
 msgid ""
 "A tube joins the ports of fluid parts, the way a wire joins connection "
 "points. A pilot or drain tube is dashed, a hose is drawn as an arc."
 msgstr ""
 
-#: src/reference/window/things.md:152
+#: src/reference/window/things.md:160
 msgid "To make one: **Tube** on the Fluid tab ([Tube](tools.md#tube))."
 msgstr ""
 
-#: src/reference/window/things.md:154
+#: src/reference/window/things.md:162
 msgid ""
 "To change one: right-click it for its line kind; its tube and length are its "
 "rows in Properties ([Tubes and the tube "
 "list](../../how-to/fluid-workspace.md#tubes-and-the-tube-list))."
 msgstr ""
 
-#: src/reference/window/things.md:157
+#: src/reference/window/things.md:165
 msgid "Texts"
 msgstr ""
 
-#: src/reference/window/things.md:159
+#: src/reference/window/things.md:167
 msgid ""
 "A free text is a text of its own on the page, such as a note; it can show a "
 "value of the project, such as its title. The texts of a device, its tag and "
 "its function text, belong to its symbol."
 msgstr ""
 
-#: src/reference/window/things.md:162
+#: src/reference/window/things.md:170
 msgid "To make one: **Draw ▸ Annotate ▸ Text** ([Text](tools.md#text))."
 msgstr ""
 
-#: src/reference/window/things.md:164
+#: src/reference/window/things.md:172
 msgid ""
 "To change one: select it and change its rows in Properties (a double click "
 "opens them). Drag a device's tag to move it beside its symbol. How big texts "
@@ -11159,31 +11179,31 @@ msgid ""
 "styles](../../how-to/start-a-project.md#text-styles))."
 msgstr ""
 
-#: src/reference/window/things.md:168
+#: src/reference/window/things.md:176
 msgid "Graphics and images"
 msgstr ""
 
-#: src/reference/window/things.md:170
+#: src/reference/window/things.md:178
 msgid ""
 "A graphic is a line, a rectangle, a circle or another shape without "
 "electrical meaning; an image is a picture file on the page."
 msgstr ""
 
-#: src/reference/window/things.md:173
+#: src/reference/window/things.md:181
 msgid ""
 "To make one: **Draw ▸ Annotate ▸ Graphic** or **Draw ▸ Annotate ▸ Image…** "
 "([Graphic](tools.md#graphic))."
 msgstr ""
 
-#: src/reference/window/things.md:175
+#: src/reference/window/things.md:183
 msgid "To change one: select it and drag it, or change its rows in Properties."
 msgstr ""
 
-#: src/reference/window/things.md:177
+#: src/reference/window/things.md:185
 msgid "Boxes"
 msgstr ""
 
-#: src/reference/window/things.md:179
+#: src/reference/window/things.md:187
 msgid ""
 "A structure box is the dashed frame round devices that belong to one "
 "function or one location of the project, such as one machine part. A black "
@@ -11191,61 +11211,61 @@ msgid ""
 "device the library has no symbol for."
 msgstr ""
 
-#: src/reference/window/things.md:183
+#: src/reference/window/things.md:191
 msgid ""
 "To make one: **Draw ▸ Annotate ▸ Structure box** ([Structure "
 "box](tools.md#structure-box)) or **Draw ▸ Place ▸ Black box…** ([Black "
 "box](tools.md#black-box))."
 msgstr ""
 
-#: src/reference/window/things.md:186
+#: src/reference/window/things.md:194
 msgid ""
 "To change one: select it; a selected black box shows grips on its corners "
 "and connection points."
 msgstr ""
 
-#: src/reference/window/things.md:188
+#: src/reference/window/things.md:196
 msgid "The frame and title block"
 msgstr ""
 
-#: src/reference/window/things.md:190
+#: src/reference/window/things.md:198
 msgid ""
 "The frame round the page, with its column numbers and row letters (the cells "
 "such as 101-B6 that cross-references name) and the title block at the "
 "bottom. The frame comes from the project's company standard."
 msgstr ""
 
-#: src/reference/window/things.md:193
+#: src/reference/window/things.md:201
 msgid ""
 "To change it: right-click the title block and choose **Title block fields…** "
 "for the texts it prints, such as the drawing's title and who drew it; a "
 "page's own texts are its **Page properties**."
 msgstr ""
 
-#: src/reference/window/things.md:196
+#: src/reference/window/things.md:204
 msgid "Lists on a page"
 msgstr ""
 
-#: src/reference/window/things.md:198
+#: src/reference/window/things.md:206
 msgid ""
 "A list is a page the program writes: the parts list, the wire list, the "
 "terminal diagram, the cable list, the list of PLC cards or of tubes. It is "
 "filled from the drawing every time, so you do not type into it."
 msgstr ""
 
-#: src/reference/window/things.md:201
+#: src/reference/window/things.md:209
 msgid ""
 "To make one: **Report** on the Output tab (**Output ▸ Reports ▸ Report "
 "block…**) ([Reports and PDF](../../tutorials/reports-and-pdf.md))."
 msgstr ""
 
-#: src/reference/window/things.md:203
+#: src/reference/window/things.md:211
 msgid ""
 "To change one: change the drawing; the Report blocks navigator lists the "
 "lists ([Report blocks](panels.md#report-blocks))."
 msgstr ""
 
-#: src/reference/window/things.md:205
+#: src/reference/window/things.md:213
 msgid ""
 "What a list prints, on one of its pages: **Output ▸ List columns…** ticks "
 "the columns to print and gives each its order, a heading of its own and its "
@@ -11516,8 +11536,8 @@ msgid ""
 "part…** opens your copy of the symbol that draws the piece now. The symbol "
 "it came from stays as it is; yours is kept with your parts and draws this "
 "piece only. **Done** gives the piece the symbol; the part's Save keeps it, "
-"and a page draws the piece with it where the page has it (a page of another "
-"grid takes the first symbol of the piece's function)."
+"and a page draws the piece with it; a page of another connection grid takes "
+"a copy of it drawn on the page's grid."
 msgstr ""
 
 #: src/reference/symbol-editor.md:131
@@ -11543,8 +11563,8 @@ msgid ""
 "and the box gets no smaller than its pins need. A click selects a pin, "
 "`Shift` and `Ctrl` select more; the arrow keys move the selected pins one "
 "grid step along their edge and `Delete` removes them; `Ctrl+C` and `Ctrl+V` "
-"copy them and paste pins of the same names, each last on its edge; **Add "
-"pin** adds one."
+"copy them and paste pins of the same names, each last on its edge; **Add a "
+"pin** adds one after the selected pin."
 msgstr ""
 
 #: src/reference/symbol-editor.md:144
@@ -11895,12 +11915,10 @@ msgstr ""
 msgid ""
 "Action coordinates are **millimetres**, unlike JSON document coordinates. "
 "Placement snaps the insertion point to the destination page grid; it never "
-"moves a pin within the symbol. A different symbol/page grid is refused "
-"before changing the project, and the refusal offers a new page with the "
-"symbol's grid: **Place on a new page with its grid** (`symbol.new_page`) "
-"places the saved symbol there and selects it while the drawing is saved and "
-"unchanged since, and **Test on a new page** places a test copy otherwise. A "
-"new drawing or an import over a drawing with changes not saved requires "
+"moves a pin within the symbol. On a page of another connection grid than the "
+"symbol's the copy placed is drawn on the page's grid, every pin on a point "
+"of it. **Test on a page** makes a page with the symbol's own grid. A new "
+"drawing or an import over a drawing with changes not saved requires "
 "`discard: true` in a script. While a box is arranged, `parts.save`, "
 "`symbol.undo`, `symbol.redo`, `symbol.delete`, `symbol.nudge` and "
 "`symbol.prop` act on the box. `app.quit` with `discard: true` discards a "
@@ -11909,78 +11927,78 @@ msgid ""
 "includes a complete six-pin example."
 msgstr ""
 
-#: src/reference/symbol-editor.md:231
+#: src/reference/symbol-editor.md:230
 msgid "Imported formats and limits"
 msgstr ""
 
-#: src/reference/symbol-editor.md:233
+#: src/reference/symbol-editor.md:232
 msgid "Input"
 msgstr ""
 
-#: src/reference/symbol-editor.md:233
+#: src/reference/symbol-editor.md:232
 msgid "Supported behaviour"
 msgstr ""
 
-#: src/reference/symbol-editor.md:235
+#: src/reference/symbol-editor.md:234
 msgid "QElectroTech `.elmt`"
 msgstr ""
 
-#: src/reference/symbol-editor.md:235
+#: src/reference/symbol-editor.md:234
 msgid ""
 "Existing bounded element reader; preserves the QET 10 px grid and "
 "provenance. Review conversion warnings."
 msgstr ""
 
-#: src/reference/symbol-editor.md:236
+#: src/reference/symbol-editor.md:235
 msgid "EPLAN `.edz`"
 msgstr ""
 
-#: src/reference/symbol-editor.md:236
+#: src/reference/symbol-editor.md:235
 msgid ""
 "Bounded 7-Zip or ZIP container; candidates from supported XML members. Never "
 "extracts files to disk."
 msgstr ""
 
-#: src/reference/symbol-editor.md:237
+#: src/reference/symbol-editor.md:236
 msgid "EPLAN `.ema`, `.ems`, `.esl` XML"
 msgstr ""
 
-#: src/reference/symbol-editor.md:237
+#: src/reference/symbol-editor.md:236
 msgid ""
 "PXF revision **1.23**: straight lines, rectangles, polylines, full circles "
 "and text. Each macro variant becomes a separate candidate."
 msgstr ""
 
-#: src/reference/symbol-editor.md:238
+#: src/reference/symbol-editor.md:237
 msgid "EPLAN parts XML"
 msgstr ""
 
-#: src/reference/symbol-editor.md:238
+#: src/reference/symbol-editor.md:237
 msgid ""
 "Connection designations become a generated rectangular outline. This is "
 "explicitly **not the original macro artwork**."
 msgstr ""
 
-#: src/reference/symbol-editor.md:239
+#: src/reference/symbol-editor.md:238
 msgid "EPLAN `.slk` with its companion `.sdb` folder"
 msgstr ""
 
-#: src/reference/symbol-editor.md:239
+#: src/reference/symbol-editor.md:238
 msgid ""
 "Direct read without EPLAN: observed SLK 1.2 / FE53 tables, UTF-16LE or UTF-8 "
 "descriptor, A-variant lines, axis-aligned rectangles, full circles and "
 "graphical connection points. Review required."
 msgstr ""
 
-#: src/reference/symbol-editor.md:240
+#: src/reference/symbol-editor.md:239
 msgid "Other binary macros"
 msgstr ""
 
-#: src/reference/symbol-editor.md:240
+#: src/reference/symbol-editor.md:239
 msgid "Refused with an explanation; use a supported XML macro/parts export."
 msgstr ""
 
-#: src/reference/symbol-editor.md:242
+#: src/reference/symbol-editor.md:241
 msgid ""
 "PXF arcs/ellipses, images, groups, external symbol references and "
 "unrecognised records are not faithfully reconstructed. The importer reports "
@@ -11992,7 +12010,7 @@ msgid ""
 "distributed with ElektraWatt."
 msgstr ""
 
-#: src/reference/symbol-editor.md:248
+#: src/reference/symbol-editor.md:247
 msgid ""
 "EPLAN drafts require a licence/source review and explicit acknowledgement. A "
 "download is not treated as a redistribution licence. No links or embedded "
@@ -12002,144 +12020,144 @@ msgid ""
 "names, CRCs, decompression ratio and XML depth are checked."
 msgstr ""
 
-#: src/reference/symbol-editor.md:253
+#: src/reference/symbol-editor.md:252
 msgid "How the symbol data fits together"
 msgstr ""
 
-#: src/reference/symbol-editor.md:255
+#: src/reference/symbol-editor.md:254
 msgid "Record"
 msgstr ""
 
-#: src/reference/symbol-editor.md:255
+#: src/reference/symbol-editor.md:254
 msgid "What it owns"
 msgstr ""
 
-#: src/reference/symbol-editor.md:257
+#: src/reference/symbol-editor.md:256
 msgid ""
 "Artwork, insertion/reference anchors, text slots, pin positions and "
 "directions, and each pin's function mapping."
 msgstr ""
 
-#: src/reference/symbol-editor.md:258
+#: src/reference/symbol-editor.md:257
 msgid "Function definition"
 msgstr ""
 
-#: src/reference/symbol-editor.md:258
+#: src/reference/symbol-editor.md:257
 msgid ""
 "Electrical type, pin designations, potential roles, optional/source flags "
 "and internal connections."
 msgstr ""
 
-#: src/reference/symbol-editor.md:259
+#: src/reference/symbol-editor.md:258
 msgid "Manufacturer part"
 msgstr ""
 
-#: src/reference/symbol-editor.md:259
+#: src/reference/symbol-editor.md:258
 msgid ""
 "Purchased-product information such as article number, manufacturer and "
 "technical ratings; the symbol each of its pieces is drawn with; assigned to "
 "a project device separately."
 msgstr ""
 
-#: src/reference/symbol-editor.md:260
+#: src/reference/symbol-editor.md:259
 msgid "Placed device/function"
 msgstr ""
 
-#: src/reference/symbol-editor.md:260
+#: src/reference/symbol-editor.md:259
 msgid ""
 "Device tag, function text, chosen part and embedded copies of the "
 "symbol/function definitions."
 msgstr ""
 
-#: src/reference/symbol-editor.md:262
+#: src/reference/symbol-editor.md:261
 msgid "The function types"
 msgstr ""
 
-#: src/reference/symbol-editor.md:264
+#: src/reference/symbol-editor.md:263
 msgid ""
 "Each function **What it is** offers has one of these function types. The "
 "type decides how its device is listed and checked."
 msgstr ""
 
-#: src/reference/symbol-editor.md:267
+#: src/reference/symbol-editor.md:266
 msgid "Function type"
 msgstr ""
 
-#: src/reference/symbol-editor.md:267
+#: src/reference/symbol-editor.md:266
 msgid "For"
 msgstr ""
 
-#: src/reference/symbol-editor.md:269
+#: src/reference/symbol-editor.md:268
 msgid "Generic black box"
 msgstr ""
 
-#: src/reference/symbol-editor.md:269
+#: src/reference/symbol-editor.md:268
 msgid ""
 "A device the program has no type for, such as a drive or a module, with "
 "connection points of its own."
 msgstr ""
 
-#: src/reference/symbol-editor.md:270
+#: src/reference/symbol-editor.md:269
 msgid "Normally open, normally closed and change-over contact"
 msgstr ""
 
-#: src/reference/symbol-editor.md:270
+#: src/reference/symbol-editor.md:269
 msgid ""
 "A contact of a relay, contactor or switch; it is listed with the coil or "
 "device that switches it."
 msgstr ""
 
-#: src/reference/symbol-editor.md:271
+#: src/reference/symbol-editor.md:270
 msgid "Coil"
 msgstr ""
 
-#: src/reference/symbol-editor.md:271
+#: src/reference/symbol-editor.md:270
 msgid "The coil of a relay or contactor; its contacts refer to it."
 msgstr ""
 
-#: src/reference/symbol-editor.md:272
+#: src/reference/symbol-editor.md:271
 msgid "Pole"
 msgstr ""
 
-#: src/reference/symbol-editor.md:272
+#: src/reference/symbol-editor.md:271
 msgid ""
 "A path through a device, or out of a source: a pole of a breaker, fuse or "
 "switch, a supply or an air supply."
 msgstr ""
 
-#: src/reference/symbol-editor.md:273
+#: src/reference/symbol-editor.md:272
 msgid "A terminal of a terminal strip, listed in the terminal diagram."
 msgstr ""
 
-#: src/reference/symbol-editor.md:274
+#: src/reference/symbol-editor.md:273
 msgid "PLC input/output"
 msgstr ""
 
-#: src/reference/symbol-editor.md:274
+#: src/reference/symbol-editor.md:273
 msgid ""
 "A channel of a PLC card, which gets an address and is listed in the PLC "
 "lists."
 msgstr ""
 
-#: src/reference/symbol-editor.md:275
+#: src/reference/symbol-editor.md:274
 msgid "Bus port"
 msgstr ""
 
-#: src/reference/symbol-editor.md:275
+#: src/reference/symbol-editor.md:274
 msgid "A port such as PROFINET or PROFIBUS; its device joins a bus net."
 msgstr ""
 
-#: src/reference/symbol-editor.md:276
+#: src/reference/symbol-editor.md:275
 msgid "Valve"
 msgstr ""
 
-#: src/reference/symbol-editor.md:276
+#: src/reference/symbol-editor.md:275
 msgid ""
 "A fluid power valve; its ports carry air or oil, and it can sit on a valve "
 "terminal."
 msgstr ""
 
-#: src/reference/symbol-editor.md:278
+#: src/reference/symbol-editor.md:277
 msgid ""
 "Typing `FE` as a designation changes the printed label; select the FE "
 "potential role to give it electrical meaning. Text slots obtain tags, "
@@ -12150,7 +12168,7 @@ msgid ""
 "reviewed."
 msgstr ""
 
-#: src/reference/symbol-editor.md:283
+#: src/reference/symbol-editor.md:282
 msgid ""
 "Keep `custom.slk` beside the complete `custom.sdb` folder (or the sibling "
 "folder named in the descriptor). Only the Symbol, Variant, Instance and Blob "
