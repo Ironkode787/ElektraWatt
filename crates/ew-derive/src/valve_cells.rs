@@ -937,18 +937,25 @@ pub fn tapping_function(q: &Q, device: Id<Device>) -> Option<Id<ew_schema::Funct
         .min()
 }
 
-/// The supply of a valve terminal drawn in its box's supply end: the [`tapping_function`] of the terminal, else of a
-/// child without a number, else of a numbered child that is no valve (a numbered valve holds a position). `None` when
-/// the terminal has neither.
+/// The [`tapping_function`] with which `device` feeds the valve terminal it belongs to; `None` for a numbered valve,
+/// which holds a position. A supply plate with a valve of its own (a shut-off valve) feeds it.
+pub(crate) fn feeding_function(q: &Q, device: Id<Device>) -> Option<Id<ew_schema::Function>> {
+    let numbered = q.devices().get(device)?.position.is_some();
+    if numbered && !crate::fluid::valve_functions(q, device).is_empty() {
+        return None;
+    }
+    tapping_function(q, device)
+}
+
+/// The supply of a valve terminal drawn in its box's supply end: the function that feeds it ([`feeding_function`]) of
+/// the terminal itself, else of a child without a number, else of a numbered child. `None` when it has none.
 pub fn terminal_supply(q: &Q, terminal: Id<Device>) -> Option<Id<ew_schema::Function>> {
     let devices = q.devices();
-    let numbered = |c: &Id<Device>| devices.get(*c).is_some_and(|d| d.position.is_some());
     let mut plates = crate::fluid::ordered_children(q, terminal);
-    plates.retain(|c| !numbered(c) || crate::fluid::valve_functions(q, *c).is_empty());
-    plates.sort_by_key(numbered);
+    plates.sort_by_key(|c| devices.get(*c).is_some_and(|d| d.position.is_some()));
     std::iter::once(terminal)
         .chain(plates)
-        .find_map(|d| tapping_function(q, d))
+        .find_map(|d| feeding_function(q, d))
 }
 
 /// Whether a device is a multipin valve terminal (doc 10 §2.3): no PLC station, and a part whose fluid section

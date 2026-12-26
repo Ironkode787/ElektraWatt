@@ -201,4 +201,4 @@ change here.
 - behaviour-change: The fixing pitch for rails and ducts in Project properties must be at least 1 mm. Smaller values were accepted and could generate millions of holes.
 - behaviour-change: A valve terminal's commands draw and move the supply that its box shows, also a supply plate that has a position number. On a plate of two pieces that is the piece with ports 1, 3 and 5. A terminal whose own part names these ports gets no second supply.
 - behaviour-change: A supply plate whose part names a port it does not have is no supply. The terminal draws its own supply end instead, and dropping such a plate on the terminal no longer adds it.
-- behaviour-change: A supply plate without a position number whose part is made as a valve's now counts as the terminal's supply in the checks and lists too. The box drew it, but the checks did not count it.
+- behaviour-change: A supply plate with a valve of its own, such as a shut-off valve with a coil, is the supply of its valve terminal. The box drew the supply end as missing, and the check said that no compressed air reaches the valves (EW-FL-010) with a tube at the plate.

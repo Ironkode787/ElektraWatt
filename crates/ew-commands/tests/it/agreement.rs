@@ -730,11 +730,10 @@ const VT_BOX: u128 = 0x7a02;
 const PLAIN: u128 = 0x7a03;
 const SUPPLY: u128 = 0x7a04;
 const PORT: u128 = 0x7a05;
-/// Terminal parts of four positions, one of them tapping its supply gallery, and supply plate parts whose tap matches a
-/// port and matches nothing.
+/// Terminal parts of four positions, one of them tapping its supply gallery, and a supply plate part whose tap matches
+/// nothing.
 const VT_PART: u128 = 0x7a06;
 const VT_TAPPING: u128 = 0x7a07;
-const PLATE_PART: u128 = 0x7a08;
 const PLATE_PART_NOTHING: u128 = 0x7a09;
 /// A device under the terminal that is a blanking plate, and one that stands in the row of modules.
 const BLANKING: u128 = 0x7a13;
@@ -759,7 +758,7 @@ const SUPPLY_FN: u128 = 0x7b20;
 const PLATE: Piece = (0x7a20, None, None, &[(SUPPLY_FN, SUPPLY)]);
 const VALVE_1: Piece = (0x7a11, Some(1), None, &[(0x7b11, 0)]);
 
-const TERMINALS: [Terminal; 11] = [
+const TERMINALS: [Terminal; 12] = [
     Terminal {
         what: "an own valve",
         part: VT_PART,
@@ -842,6 +841,15 @@ const TERMINALS: [Terminal; 11] = [
         blank: Some(&[]),
     },
     Terminal {
+        what: "a plate with a valve of its own",
+        part: VT_PART,
+        own: &[],
+        pieces: &[(0x7a20, None, None, &[(0x7b1f, 0), (SUPPLY_FN, SUPPLY)])],
+        supply: Some(SUPPLY_FN),
+        holder: None,
+        blank: Some(&[]),
+    },
+    Terminal {
         what: "a terminal whose part taps a port of its own",
         part: VT_TAPPING,
         own: &[(0x7b30, PORT)],
@@ -898,10 +906,6 @@ fn terminal_model(case: &Terminal) -> ew_model::Model {
         (
             VT_TAPPING,
             json!({"positions": 4, "galleries": [{"gallery": "supply1", "tap": "1"}]}),
-        ),
-        (
-            PLATE_PART,
-            json!({"galleries": [{"gallery": "supply1", "tap": "1"}]}),
         ),
         (
             PLATE_PART_NOTHING,
@@ -1011,6 +1015,11 @@ fn the_commands_answer_a_terminals_supply_and_positions_as_the_views_do() {
             case.supply.map(id),
             "{what}: supply"
         );
+        // The nets, and so the checks, take the same function for what feeds the valves.
+        let feeds = (q.get::<ew_derive::Galleries>(id(VT)).iter())
+            .flat_map(|s| &s.members)
+            .any(|at| matches!(at, ew_model::EndpointKey::Cp(f, _) if Some(*f) == case.supply.map(id)));
+        assert_eq!(feeds, case.supply.is_some(), "{what}: feeds the galleries");
         let holder = q.get::<ew_derive::ValveSlots>(id(VT)).holder(1);
         assert_eq!(holder, case.holder.map(id), "{what}: holder");
 

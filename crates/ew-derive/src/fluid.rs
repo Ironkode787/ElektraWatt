@@ -178,10 +178,10 @@ pub struct GallerySegment {
 ///
 /// The slots are the terminal itself, then its children in position order, each followed by its own children in
 /// position order (a module and its valves). Per gallery, a slot whose part's fluid section has an entry for the gallery with
-/// `separates` closes the segment before it; a slot with a valve function joins that function's ports of the
-/// gallery's role; a slot that taps the gallery (a supply plate, the terminal's own supply ports) joins the port it taps
-/// it with ([`gallery_tap`]); every other slot (a module without fluid data, the CPX block) is transparent. Empty segments are
-/// left out. Empty for a device that is no valve terminal ([`is_valve_terminal`]). Policy Memo.
+/// `separates` closes the segment before it; a slot that feeds the terminal (a supply plate, one with a valve of its own
+/// too, the terminal's own supply ports: `feeding_function`) joins the port it taps the gallery with
+/// ([`gallery_tap`]); a slot with a valve function joins that function's ports of the gallery's role; every other slot
+/// (a module without fluid data, the CPX block) is transparent. Empty segments are left out. Empty for a device that is no valve terminal ([`is_valve_terminal`]). Policy Memo.
 #[derive(Debug)]
 pub struct Galleries;
 
@@ -202,6 +202,9 @@ impl Query for Galleries {
             slots.push(c);
             slots.extend(ordered_children(q, c));
         }
+        let feeds: Vec<bool> = (slots.iter())
+            .map(|s| crate::valve_cells::feeding_function(q, *s).is_some())
+            .collect();
         let devices = q.devices();
         let parts = q.parts();
         let mut out = Vec::new();
@@ -216,7 +219,7 @@ impl Query for Galleries {
                 }
                 segment.clear();
             };
-            for s in &slots {
+            for (s, feeds) in slots.iter().zip(&feeds) {
                 let entry = devices.get(*s).and_then(|d| {
                     d.parts.iter().find_map(|u| {
                         let fluid = parts.get(u.part.copy)?.item.sections.fluid.as_ref()?;
@@ -226,17 +229,16 @@ impl Query for Galleries {
                 if entry.as_ref().is_some_and(|e| e.separates) {
                     close(&mut segment);
                 }
-                let valves = valve_functions(q, *s);
-                if !valves.is_empty() {
-                    for f in valves {
-                        for cp in q.get::<FunctionCps>(f).iter() {
-                            if cp.port_role.as_ref() == Some(&g) {
-                                segment.push(EndpointKey::Cp(f, cp.idx));
-                            }
+                if *feeds {
+                    segment.extend(gallery_tap(q, *s, &g).map(|(f, idx)| EndpointKey::Cp(f, idx)));
+                    continue;
+                }
+                for f in valve_functions(q, *s) {
+                    for cp in q.get::<FunctionCps>(f).iter() {
+                        if cp.port_role.as_ref() == Some(&g) {
+                            segment.push(EndpointKey::Cp(f, cp.idx));
                         }
                     }
-                } else if let Some((f, idx)) = gallery_tap(q, *s, &g) {
-                    segment.push(EndpointKey::Cp(f, idx));
                 }
             }
             close(&mut segment);

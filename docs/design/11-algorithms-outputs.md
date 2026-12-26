@@ -53,8 +53,8 @@ galleries(vt):                                  # vt = device with ValveTerminal
     segment = new
     for s in slots:
       if s.part.fluid.galleries[g].separates: close segment; segment = new
-      if s is a valve: segment.join(s.valve_fn.cp(role g))         # port 1, 3, 5, 82/84
-      elif s taps g: segment.join(s.port of role g)  # a supply plate's or the terminal's own ports 1, 3, 5
+      if s feeds vt: segment.join(s.port of role g)  # a supply plate's or the terminal's own ports 1, 3, 5
+      elif s is a valve: segment.join(s.valve_fn.cp(role g))  # port 1, 3, 5, 82/84
       # modules without fluid data are transparent
   return gallery edges, one star per segment rooted at its first member
 ```
@@ -67,8 +67,7 @@ marks them unverified).
 
 `galleries(vt)` takes as valve terminals the devices whose `plc_station.role` is
 `valve_terminal`; the slots are its children in position order, each followed by its own children; per gallery
-(supply 1, exhausts 3 and 5, pilot exhausts 82 and 84), a slot with a valve function joins its ports of that role, a
-slot that taps the gallery (its function is a supply's, or its part says so) joins its port of the gallery's role, whatever its maker names that port (`gallery_tap`; the tap's designation decides only where no port has the role), a separator closes the segment, and
+(supply 1, exhausts 3 and 5, pilot exhausts 82 and 84), a slot that taps the gallery (its function is a supply's, or its part says so; no numbered valve) joins its port of the gallery's role, whatever its name (`gallery_tap`; its designation decides only where no port has the role), another slot with a valve joins its ports of that role, a separator closes the segment, and
 everything else is transparent. A segment of one member is kept, so a terminal of one valve still has its gallery-1
 segment.
 
