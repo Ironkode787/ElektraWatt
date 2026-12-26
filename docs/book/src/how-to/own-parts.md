@@ -112,10 +112,10 @@ switch, 8 ports) and EW-GEN-PND-1 (a PROFINET device, 2 ports).
    (**Edit part…**), and **Save** where you looked it up in the list.
 3. Change what you need and **Save**. One press: a part of My parts is saved there as its next version and the
    project's copy changes with it, in one step that one **Undo** takes back; a part only in this project changes in
-   place. The message says what was saved and which devices use it ("CON-18-24 is saved in My parts. This project has
-   the change: -103Q1 uses it."), the heading reads **Saved**, and nothing waits. **Discard** drops what you typed.
-   **Ctrl+S** does the same while the part has changes (the app menu reads **Save part**); with nothing changed it saves
-   the project.
+   place. The message says what was saved and which devices use it ("CON-18-24 is saved in My parts. It is also updated
+   in this project, where -103Q1 uses it."), the heading reads **Saved**, and nothing waits. **Discard** drops what you
+   typed. **Ctrl+S** does the same while the part has changes (the app menu reads **Save part**); with nothing changed
+   it saves the project.
 4. Where the change alters what is drawn or connected (a pin that goes or takes another name on a device that uses
    the part, a box drawn anew, a socket a bus line ends at), **Save** asks first, in the middle of the window: "Save
    CON-18-24 and change -103Q1?", with what changes on the pages, in the part ("Interface X1: 8 ports → 6 ports") and
@@ -165,11 +165,10 @@ copy. **Back** returns to where you came from.
 What a table or a parts file brings stands in the list as **This import**: each row **new**, **changed**, **the same**
 as the part in My parts, or **refused** with its reason under **What was read** ("Row 9 is refused: it has no part
 number"), and a dot where the part lacks something. A row that lacks what a list or a check needs of it comes in all
-the same, and **What was read** says what it lacks as its sheet would ("Row 7, FER-1.5-BK, comes in without what a
-list or a check needs of it: A ferrule without the cross-sections it takes is chosen for no wire end."). A row shows on
-the right as it will be, with **Ready for**. Change
-the map and the list follows. Nothing is saved until **Save 12 to My parts**, which writes the new and the changed
-parts; a project takes a part when a device uses it. **Discard** drops the set.
+the same, and **What was read** says what it lacks as its sheet would ("Row 7, FER-1.5-BK, comes in without what a list
+or a check needs of it: A ferrule without cross-sections is not chosen for any wire end."). A row shows on the right as
+it will be, with **Ready for**. Change the map and the list follows. Nothing is saved until **Save 12 to My parts**,
+which writes the new and the changed parts; a project takes a part when a device uses it. **Discard** drops the set.
 
 ## Change many parts at once
 
@@ -220,8 +219,8 @@ cylinder, whichever card it began from.
   a bistable valve gets a second coil, with pins B1 and B2 waiting greyed, and **Solenoids** under Pneumatics reads
   14, 12.
 - **A cylinder's piston and stroke are read from its type.** A type written series-piston-stroke, such as
-  CY-32-100-PPV-A, fills Piston diameter 32 and Stroke 100, each marked "Its type … reads the same.". A value you type
-  instead stays. **Mode of operation** shows greyed what the cylinder piece draws until you choose one.
+  CY-32-100-PPV-A, fills Piston diameter 32 and Stroke 100, each marked "The type … is read as the same." A value you
+  type instead stays. **Mode of operation** shows greyed what the cylinder piece draws until you choose one.
 - **A valve terminal** has its **Kind** (Bus node or Multipin), its **Positions**, **Fewest positions** and **Most
   positions**, and **Solenoids per position**, which writes the outputs or the plug pins of every position.
 

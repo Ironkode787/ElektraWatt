@@ -158,26 +158,26 @@ A click takes the connection point within about ten screen points of it, at any 
 shows which. A click that misses and lands right beside one is said in the status line at once ("The click placed a
 bend beside a connection point, not on it: …"), as is a start beside one that took nothing and a wire just drawn that
 bends beside one without joining it; Ctrl+Z takes such a wire back. A first click on an empty point away from any
-connection point starts nothing and says so ("A wire starts at a connection point, a junction or a wire: click one of
-them to start it").
+connection point starts nothing and says so ("A wire starts at a connection point, a junction or a wire. Click one of
+them to start.").
 
 While you draw, the wire shows the route it will take. The route never runs through another connection point, along
 another wire, through a symbol, over the frame's bands, or through a junction, and never makes a fourth arm of a
 junction. It keeps clear of texts too, unless the only way round them is far longer (round a group of symbols or
-the sheet) or there is none: then the route crosses the text and the hint says "The route crosses a text: keeping
-clear of it is a far longer way." A device tag on the wire then moves to a free place beside its symbol. When no route exists at all the wire shows as a dashed right-angled
-line and the hint says "No clear route: the wire stays a dashed line without a route. Click free points to lead it,
-or route it later with Route." Ending it there stores an unrouted wire: it keeps its connection, but it is drawn
-dashed and the check reports it ("Wire … has no route: it is drawn as a dashed line.") until it has a route. Click
-on empty points to place bends and the wire follows them ("Bend placed: click a connection point to end the wire.");
-a click inside a symbol places no bend and says so ("A bend cannot sit inside a symbol; click one of its connection
-points, or a free point outside it"). Where no clean way leads on from your last bend, the wire is routed from its
-start as if drawn anew, without your bends, or stays unrouted: a wire never runs through a pin or along another wire.
-The hint says what a click at the pointer does: on another wire it joins that wire with a tee, drawn with a bevel
-(Alt+Click places a bend there instead), on the start point it does nothing. A junction
-that already joins three wires is not an end: the hint says "This junction already joins three wires: end on a wire
-to make a new junction." The point where two wires cross is not an end either (a junction there would join all
-four arms): end on the wire a step beside the crossing.
+the sheet) or there is none: then the route crosses the text and the hint says "The route crosses a text. A route around
+the text is much longer." A device tag on the wire then moves to a free place beside its symbol. When no route exists at
+all the wire shows as a dashed right-angled line and the hint says "No free route was found. The wire stays a dashed
+line. Click free points to route it, or use Route later." Ending it there stores an unrouted wire: it keeps its
+connection, but it is drawn dashed and the check reports it ("Wire … has no route and is drawn as a dashed line.") until
+it has a route. Click on empty points to place bends and the wire follows them ("Bend placed. Click a connection point
+to end the wire."); a click inside a symbol places no bend and says so ("A bend cannot be inside a symbol. Click one of
+its connection points, or a free point outside it."). Where no clean way leads on from your last bend, the wire is
+routed from its start as if drawn anew, without your bends, or stays unrouted: a wire never runs through a pin or along
+another wire. The hint says what a click at the pointer does: on another wire it joins that wire with a tee, drawn with
+a bevel (Alt+Click places a bend there instead), on the start point it does nothing. A junction that already joins three
+wires is not an end: the hint says "This junction already has three wires. End on a wire to make a new junction." The
+point where two wires cross is not an end either (a junction there would join all four arms): end on the wire a step
+beside the crossing.
 
 An unrouted wire, from an import or a placement, is drawn as a dashed line between its ends, straight or with
 one corner and never diagonal, on the page and in the PDF. The line takes no notice of what lies under it: it is
@@ -256,16 +256,16 @@ tag that stands in a wire's way steps aside.
 Route applies at once, in one undo step: the toast names the wires it changed, by their numbers or their ends, three
 of them and then how many more ("Routed 5 wires: 101.3, 101.5, 101.7 and 2 more."), and the page shows them as
 selected wires while the toast is up. A wire without a way keeps its route, or stays a dashed line, and the toast says
-what is in its way, such as "No way for -101F1:2 → -101E55:L: other wires are in its way." Where Route would replace a
-broken route you drew, the Preview tab shows the plan first and names those wires; Apply stores it, Cancel leaves the
-page as it is.
+what is in its way, such as "No route found for -101F1:2 → -101E55:L. Other wires are in the way." Where Route would
+replace a broken route you drew, the Preview tab shows the plan first and names those wires; Apply stores it, Cancel
+leaves the page as it is.
 
 With nothing selected, Route draws again by itself only the wires the program routed, the unrouted ones and the broken
 ones. Every other routed wire counts as drawn by you, and so does every wire of a project made before this version:
-the toast says how many keep their routes ("Nothing changed: 14 wires keep the routes they have."), and where routing
+the toast says how many keep their routes ("Nothing changed. 14 wires keep their current routes."), and where routing
 them anew would make the page better, its Route these too… shows that plan in the Preview tab first. To have some of
-them drawn again, select them and choose Route. When no wire would run better, it says "Nothing to route: no wire
-would run better."
+them drawn again, select them and choose Route. When no wire would run better, it says "Nothing to route. No better
+route was found for any wire."
 
 On a panel layout page that shows a cabinet's mounting plate, the same Route routes the cabinet instead: it lays each
 wire of the cabinet through the ducts and gives it its length. With nothing selected it plans the wires without a way
@@ -323,17 +323,17 @@ dotted line. Hold B to see the page as it is.
 Untick a row to plan again with that symbol where it stands, or that wire as it runs; the page and the rows follow,
 and what you see is what Apply stores. The tick of the heading "Wires you drew yourself" unticks all your wires at
 once, so that each keeps its route, and ticks them all again. A row you unticked stays out, and a plan made again
-brings in no other wire of yours. When you have unticked everything, the card closes and says "Nothing is left to
-apply: every change of this preview is unticked." Apply stores it in one step, and the toast says what
-moved and what was routed ("Arranged folio 102: 4 symbols moved, 9 wires routed."); one Undo takes all of it back. In
-the history the step is called Arrange and route, or Route wires when no symbol moved. When the card closes, a page
-that was shown whole is shown whole again. When nothing would make the page better, it says "Nothing to arrange: the
-page is already arranged as well as the rules allow." Where something stands in the way, its toast is titled "Nothing
-to arrange" and names it: a symbol left against a rule, a terminal strip that stays as it stands (its terminals wired
-to the card in another order, too little room between the channels, a symbol in the way, the edge of the drawing
-area, or more crossings in the strip's order than now: then look at the terminals wired out of that order), a wire
-without a route, the faults the page keeps. Where several things stand in the way, the toast names the first and how
-many more; hover over it, or open Notifications in the status bar, to read them all.
+brings in no other wire of yours. When you have unticked everything, the card closes and says "Nothing to apply. All
+changes in this preview are unticked." Apply stores it in one step, and the toast says what moved and what was routed
+("Arranged folio 102: 4 symbols moved, 9 wires routed."); one Undo takes all of it back. In the history the step is
+called Arrange and route, or Route wires when no symbol moved. When the card closes, a page that was shown whole is
+shown whole again. When nothing would make the page better, it says "Nothing to arrange. The page is already arranged as
+well as the rules allow." Where something stands in the way, its toast is titled "Nothing to arrange" and names it: a
+symbol left against a rule, a terminal strip that stays as it stands (its terminals wired to the card in another order,
+too little room between the channels, a symbol in the way, the edge of the drawing area, or more crossings in the
+strip's order than now: then look at the terminals wired out of that order), a wire without a route, the faults the page
+keeps. Where several things stand in the way, the toast names the first and how many more; hover over it, or open
+Notifications in the status bar, to read them all.
 
 ## Interruption point
 

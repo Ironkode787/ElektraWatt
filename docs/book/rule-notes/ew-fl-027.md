@@ -15,7 +15,7 @@ No standard: a project-hygiene rule.
 ## Example
 
 A valve terminal whose spare valve was set spare in a project that held no plug for its push-in ports: "-201K1-Q3: the
-plugs in ports 2 and 4 have no part and are on no parts list; Propose fittings… gives them one".
+plugs in ports 2 and 4 have no part and are not on a parts list. Use Propose fittings… to choose their parts."
 
 ## How to fix
 

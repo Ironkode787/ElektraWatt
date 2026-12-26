@@ -16,7 +16,7 @@ No standard: a project-hygiene rule.
 ## Example
 
 "OWN-FCV-7 (-201R1, -201R2) is counted as a part in the line, with a tube and a fitting at both ports. If it screws into
-the cylinder, choose External thread for that port in Parts; if not, Internal thread."
+the cylinder, choose External thread for that port in Parts. Otherwise, choose Internal thread."
 
 ## How to fix
 

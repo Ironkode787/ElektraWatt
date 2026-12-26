@@ -17,7 +17,7 @@ No standard: a project-hygiene rule.
 ## Example
 
 Five-way, three-position valves filled into all eight positions of a terminal's box on page 201 widen their cells past
-the page's right edge: "positions 7–8 of -201K1 leave the drawing area of 201: 6 fit there".
+the page's right edge: "positions 7–8 of -201K1 extend beyond the drawing area of 201. Only 6 fit there."
 
 ## How to fix
 

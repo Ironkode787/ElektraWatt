@@ -17,8 +17,8 @@ holes of the cabinet's surfaces ([Place devices in the door, and make holes and 
    V1.0**): the labels of what goes in new and of wires laid anew, and every label whose text changed, listed under
    why they are there before you print them. Their files end with "changed since V1.0", such as
    `SAMPLE-E V1.0 Wire markers EW-GEN-MRK-1 changed since V1.0.xlsx`. Where it cannot be chosen, its place says why:
-   before the first release "Changed since a release: none yet, the project has no released revision", and after one
-   whose archive is not beside the project, that the archive is not found, as the Rework list says it.
+   before the first release "Changed since a release: the project has no released revision yet", and after one whose
+   archive is not beside the project, that the archive is not found, as the Rework list says it.
 3. The line **Label file** says the form of the files and their columns, such as "Excel · Text 1, Text 2, Text 3,
    Copies, For". **Change…** sets, for the whole project, the columns a file has, their headings and their order,
    Excel or CSV, and a CSV's delimiter; **Generic columns** puts the generic ones back. Your label program imports the
@@ -58,14 +58,14 @@ holes of the cabinet's surfaces ([Place devices in the door, and make holes and 
     a marker part for cables or a ring lug for a size, with **Workshop stock…**, which opens the stock in Parts, or a
     field of one part, such as a ferrule's sleeve length, with **Edit part…**, which opens that part in Parts at the
     field; **Change…** changes the label file's form.
-11. On the right, always in view, **Before it goes to the workshop** shows the release check: "Ready: nothing stands
-    in the way.", or what stands, such as "3 things: 1 stops a release, 2 are warnings.". An error stops only a package
-    of a released revision; a warning or an info is shown and stops nothing. **Show** lists a finding's wires or
-    devices, its button mends it, and **Open Messages** shows them all. A fix with a preview of its own, such as
-    **Mark not used**, shows it in front of the dialog; apply it, and the dialog is back with the finding mended.
+11. On the right, always in view, **Before it goes to the workshop** shows the release check: "Ready. There are no open
+    items.", or what stands, such as "3 things: 1 stops a release, 2 are warnings." An error stops only a package of a
+    released revision; a warning or an info is shown and stops nothing. **Show** lists a finding's wires or devices, its
+    button mends it, and **Open Messages** shows them all. A fix with a preview of its own, such as **Mark not used**,
+    shows it in front of the dialog; apply it, and the dialog is back with the finding mended.
 12. A wire without a length stops nothing. The right pane and the package's contents name the wires without a length
-    and say why, such as "2 wires have no length: one end of each is made on site", or that Route gives a wire of the
-    cabinet one.
+    and say why, such as "2 wires have no length because one end of each is made on site", or that Route gives a wire of
+    the cabinet one.
 13. Below, the revision decides draft or release. While a revision is open, such as "V1.0 is open, not released.",
     the package is a draft: "The package is a draft: every page of the drawings says "Draft V1.0: not released", and
     so do its manifest and Contents." The package of a released revision carries no mark, and a second package of it

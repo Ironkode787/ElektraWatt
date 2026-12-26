@@ -69,13 +69,13 @@ the Output tab.
     that stays, the pin it leaves and the pin it goes to, and whether it keeps its ferrule and its marker; where the
     wire is too short for its new way, it is a Replace that says by how much. Mount device and Remove device say where
     the device goes or stood, in the words of the assembly lists. A row that follows from another change says why under
-    **Because**, such as "its twin ferrule's partner 101.16 at -101G1:+1 changed size", or "no wire part of the
-    workshop stock matches 4 mm² DBU, so the lists name no part for it". A device with the same tag and another part
-    is a row, Replace device, with a row Take off and connect again for each wire end that stays on it, and the
-    tubes have their rows as the wires do: Add tube, Pull tube, Replace tube, and Re-mark for a tube with another
-    number. Move device names a device that goes to another location or, for a sensor, to another cylinder or
-    another place on its own; Move plug, Plug in and Unplug name the input of a sensor's plug, and Change core the
-    core a wire leaves and the one it goes to.
+    **Because**, such as "101.16 at -101G1:+1, in the same twin ferrule, changed size", or "no wire part in the workshop
+    stock matches 4 mm² DBU. The lists show no part for it." A device with the same tag and another part is a row,
+    Replace device, with a row Take off and connect again for each wire end that stays on it, and the tubes have their
+    rows as the wires do: Add tube, Pull tube, Replace tube, and Re-mark for a tube with another number. Move device
+    names a device that goes to another location or, for a sensor, to another cylinder or another place on its own; Move
+    plug, Plug in and Unplug name the input of a sensor's plug, and Change core the core a wire leaves and the one it
+    goes to.
 
     The cabinet itself has its rows too. Make holes gives each new hole with its size and its place on the plate, the
     door or the side; Close hole names a hole in a door or a side that nothing stands in any more. Mount, Move, Replace
@@ -91,7 +91,7 @@ the Output tab.
     pressure or a bus address, before and after. A hole that only got another number is no work and has no row.
 
     Work the list from top to bottom. Where something still stands on the spot, **Because** says what to take off first,
-    such as "-104E2 is still there: take it off first".
+    such as "-104E2 is still there. Take it off first."
 
     The line under the rows, which the exports have too, says what the list does not compare: "Not on this list, so see
     the drawings: …". That includes a cable, a tube or a wire that Route has not laid, where a duct moved or went: the
@@ -100,8 +100,8 @@ the Output tab.
 11. **Export…** writes the rework list as an Excel file or a CSV; the Excel file prints landscape, one page wide.
     **Labels for these changes…** opens Labels… on the labels of the change: those of what goes in new or is replaced,
     every label whose text changed, and, where your shop sets a label beside each device, the one for its new place. An end
-    only re-made or moved keeps its marker. A project without a release says "This project has no released revision
-    yet: the rework list compares with a release. Release it on the Check tab, or choose an archive file."
+    only re-made or moved keeps its marker. A project without a release says "This project has no released revision yet
+    for the rework list to compare with. Release it on the Check tab, or choose an archive file."
 
 ## Order what a job takes
 

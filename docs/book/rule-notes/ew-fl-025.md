@@ -15,8 +15,8 @@ No standard: a project-hygiene rule.
 
 ## Example
 
-A regulator between the sample's air supply, 6 bar, and its valve terminal: "-201Q1 has no set pressure, so what is
-behind it is counted at 6 bar, the pressure in front of it".
+A regulator between the sample's air supply, 6 bar, and its valve terminal: "-201Q1 has no set pressure, so the inlet
+pressure of 6 bar is used behind it".
 
 ## How to fix
 

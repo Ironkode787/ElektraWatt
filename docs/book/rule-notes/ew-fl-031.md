@@ -21,7 +21,7 @@ No standard: a project-hygiene rule.
 ## Example
 
 A flow control with an external thread at port 2, drawn with port 2 at the valve: "-201R1 is screwed into port 4 of
--201K1-Q3, away from the cylinder: Turn it round to screw it into port A of -201M1."
+-201K1-Q3, away from the cylinder. Use Turn it round to screw it into port A of -201M1."
 
 ## How to fix
 

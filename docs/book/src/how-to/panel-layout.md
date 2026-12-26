@@ -68,14 +68,14 @@ the parts list and the enclosure legend read it from there.
    one face (devices, cable glands, holes, rails, ducts) selected with a band move together: the arrow keys and a drag
    move them all, or none with the reason in the bar, and Properties gives a Centre X or Centre Y typed once to every
    one of them, so a row is made by typing one Centre Y. `Tab` and `Shift+Tab` go from thing to thing, row by row.
-7. To place by keys alone: with nothing selected, the HUD counts what waits for the face ("3 wait for this door") beside
-   **Place next**. Press `I`: the first device that waits floats on the page, Unplaced devices shows its row, and the
-   card above the page holds its **Centre X** and **Centre Y** (on a rail its **Position**) with the corner they count
-   from. Type the Centre X (the first digit goes into the field), `Tab`, the Centre Y, and press `Enter`: it is placed
-   there, and the status line says where and how many still wait. In a field `Tab` goes to the next measure, as the HUD
-   says; on the page `Tab` takes the next waiting device instead, `Shift+Tab` the one before, and the arrow keys
-   move it by the grid step. From the list, `F6` reaches Unplaced
-   devices: `Down` to a row and `Enter` floats it the same way.
+7. To place by keys alone: with nothing selected, the HUD counts what waits for the face ("3 still to place on this
+   door") beside **Place next**. Press `I`: the first device that waits floats on the page, Unplaced devices shows its
+   row, and the card above the page holds its **Centre X** and **Centre Y** (on a rail its **Position**) with the corner
+   they count from. Type the Centre X (the first digit goes into the field), `Tab`, the Centre Y, and press `Enter`: it
+   is placed there, and the status line says where and how many still wait. In a field `Tab` goes to the next measure,
+   as the HUD says; on the page `Tab` takes the next waiting device instead, `Shift+Tab` the one before, and the arrow
+   keys move it by the grid step. From the list, `F6` reaches Unplaced devices: `Down` to a row and `Enter` floats it
+   the same way.
 8. To fill a rail at once, select the rail and choose **Draw ▸ Layout ▸ Auto-fill rail…**: it lists the cabinet's
    unplaced devices and the devices without a location, each with a tick. The devices you marked in the list start
    ticked, else the cabinet's whose part mounts on a rail. A device that does not go on a rail is greyed and says why; for a

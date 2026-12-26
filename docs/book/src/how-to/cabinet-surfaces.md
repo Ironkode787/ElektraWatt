@@ -11,7 +11,7 @@ The sample project has its mounting plate on page 902, its door on page 904 and 
 
 1. On the plate's page, the HUD says when devices wait for the door, such as "2 devices go in a cut-out", with the
    button **Door**. A pushbutton or a lamp dropped on the plate is refused with "-102S1 goes in a cut-out of a door or
-   a wall: place it on the door's page.", and the toast offers **Open the door**.
+   a wall. Place it on the door's page.", and the toast offers **Open the door**.
 2. Choose **Door** or **Open the door**. The door's page opens; a door on no page yet gets one, after the plate's
    page and with its legend page, in one step of Undo. For any surface, choose **Door or other surface…** in the menu of
    Enclosure's arrow on the Draw tab, or the surface in the page's right-click menu (**Surface: Door**). The dialog
@@ -28,12 +28,12 @@ The sample project has its mounting plate on page 902, its door on page 904 and 
 4. A device with one part in the door and one on the plate, such as a main switch with its door coupling handle, is
    listed once per part to place. Put the handle on the door in front of its switch.
 5. Whether the door closes over what stands behind it is judged from the parts' depths. Where a part has no depth,
-   the door's page says so in its HUD, such as "The closed door is not judged for 7 devices without a depth, -201X1
-   first", with **Edit part…**, which opens the first part at its depth. Where the cabinet was set without a depth
+   the door's page says so in its HUD, such as "The closed door is not checked for 7 devices without a depth, such as
+   -201X1", with **Edit part…**, which opens the first part at its depth. Where the cabinet was set without a depth
    between the plate and the door, it says so with **Change its cabinet…**, which gives the cabinet its part's depth
    (give the part that depth first, with **Edit part…**, where it has none). Choose **Check ▸ Check project**: a door
    the check judged whole and found clear is said so in its toast, with the least room it found, "The door of -UC1
-   closes clear: what stands behind it keeps at least 82.5 mm from the closed door."
+   closes freely. The clearance behind the closed door is at least 82.5 mm."
 
 ## Holes and cut-outs
 
@@ -52,17 +52,17 @@ The sample project has its mounting plate on page 902, its door on page 904 and 
    hole to -UC1 door" asks for the **Kind** (Hole, Fixing, Round cut-out for a push-button or a lamp, Gland or
    Rectangular cut-out for a fan or a window), the **Size**, **Centre X** and **Centre Y** in millimetres, the hole's
    centre from the corner the surface is measured from (the point you clicked), and what it is **For**, such as
-   "Earth stud". Choose **Add**. A size that does not read is refused in words: "Give the hole's size: a diameter for a
-   hole, M3 to M8 for a fixing, 16, 22 or 30 for a round cut-out, M12 to M63 for a gland, width × height for a
+   "Earth stud". Choose **Add**. A size that does not read is refused in words: "Enter the size of the hole: a diameter
+   for a hole, M3 to M8 for a fixing, 16, 22 or 30 for a round cut-out, M12 to M63 for a gland, width × height for a
    rectangular cut-out."
 10. A hole of your own is dragged with Select, or moved by typing its centre in Properties: **Place** holds Centre X
    and Centre Y, **Hole** its Kind, Size, For and **Made**, which says "By hand"; `Delete` removes it.
 11. Choose **Check ▸ Check project**. **Holes too close** (EW-LAY-012) names both holes and how far apart they are,
-    such as "… is 3 mm from … on …: keep at least 5 mm between holes", a hole inside a door's edge margin ("… lies
-    12 mm from the edge of …, inside its 30 mm margin and the 5 mm web; move it inward"), and a hole off the sheet.
-    Move one of the holes, or set the web your shop keeps (step 8). **Holes not known** (EW-LAY-017) names a part in
-    a cut-out that has no holes: **Edit part…** opens it in Parts, where you give it its holes under **In the
-    cabinet** ([Make your own parts](own-parts.md)).
+    such as "… is 3 mm from … on …: keep at least 5 mm between holes", a hole inside a door's edge margin ("… is 12 mm
+    from the edge of …, inside its 30 mm margin and the 5 mm web. Move it inward."), and a hole off the sheet. Move one
+    of the holes, or set the web your shop keeps (step 8). **Holes not known** (EW-LAY-017) names a part in a cut-out
+    that has no holes: **Edit part…** opens it in Parts, where you give it its holes under **In the cabinet** ([Make
+    your own parts](own-parts.md)).
 
 ## Cable glands
 

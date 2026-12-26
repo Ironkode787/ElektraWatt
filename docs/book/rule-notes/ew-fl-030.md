@@ -17,8 +17,8 @@ No standard: a project-hygiene rule.
 
 ## Example
 
-A cylinder with the thread G1/8 at its ports A and B, drawn with a tube to each: "-201M1: the tubes at ports A and B have
-no fittings for their threads, so no parts list has them; Propose fittings… gives them theirs".
+A cylinder with the thread G1/8 at its ports A and B, drawn with a tube to each: "-201M1: the tubes at ports A and B
+have no fittings for the threads, so the fittings are not on a parts list. Use Propose fittings… to choose them."
 
 ## How to fix
 

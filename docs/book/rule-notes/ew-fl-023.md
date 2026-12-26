@@ -15,8 +15,8 @@ No standard: a project-hygiene rule.
 
 ## Example
 
-In a copy of the sample project, select the air supply -201X1 and set its **Medium** to None: "-201X1 gives no medium,
-so nothing behind it has a pressure".
+In a copy of the sample project, select the air supply -201X1 and set its **Medium** to None: "-201X1 has no medium, so
+the pressure behind it is not known".
 
 ## How to fix
 

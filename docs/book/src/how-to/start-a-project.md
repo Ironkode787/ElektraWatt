@@ -109,9 +109,9 @@ start like it:
 
 Press **Edit** beside the company standard in **Company standards…**, or in the card **New projects start from** on the start page.
 The company standard opens like a project, with a band across the
-window: "You are editing the company standard …. Projects made from it later start like this." The title bar says
-**Company standard**. Change what you want and save; **Close the company standard** on the band closes it. A company standard does not appear
-among the recent projects.
+window: "You are editing the company standard …. Projects created from it later start with these settings." The title
+bar says **Company standard**. Change what you want and save; **Close the company standard** on the band closes it. A
+company standard does not appear among the recent projects.
 
 ## Stop using a company standard
 

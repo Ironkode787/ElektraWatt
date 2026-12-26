@@ -14,8 +14,8 @@ No standard: a project-hygiene rule.
 
 ## Example
 
-A project file edited by hand names the sensor -201B1 as its own actuator: "-201B1 is mounted on itself, so the mount
-counts for nothing: remove it".
+A project file edited by hand names the sensor -201B1 as its own actuator: "-201B1 is mounted on itself, so the mounting
+has no effect. Remove it."
 
 ## How to fix
 

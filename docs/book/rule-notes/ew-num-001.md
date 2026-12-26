@@ -15,9 +15,8 @@ No standard: a project-hygiene rule.
 
 ## Example
 
-A relay -101K1 whose tag is frozen as K1 reports "K1: a name of its own, kept as it is; the numbering scheme would give
-101K1". A tag
-the program gives (Enclosure…'s -UC1 and its plate -UC1-U1) is the scheme's own and is not frozen.
+A relay -101K1 whose tag is frozen as K1 reports "K1 is a frozen tag and is not renumbered. The numbering scheme would
+give 101K1." A tag the program gives (Enclosure…'s -UC1 and its plate -UC1-U1) is the scheme's own and is not frozen.
 
 ## How to fix
 

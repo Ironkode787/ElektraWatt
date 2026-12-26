@@ -16,7 +16,8 @@ No standard: a project-hygiene rule.
 ## Example
 
 A terminal with 6 mm push-in ports, and on it a valve whose part gives port 2 the thread G1/8: "-201K1-Q1: its own part
-says port thread G1/8 for port 2, the part of -201K1 says a push-in port of 6 mm; the lists take what that part says".
+has port thread G1/8 for port 2, but the part of -201K1 has a push-in port of 6 mm. The lists use the data of the valve
+terminal."
 
 ## How to fix
 

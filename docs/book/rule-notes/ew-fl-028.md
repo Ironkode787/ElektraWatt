@@ -16,7 +16,7 @@ No standard: a project-hygiene rule.
 ## Example
 
 A plain double-acting cylinder, such as EW-GEN-CYL-1, with a sensor added to it: "-201B1 is mounted on -201M1, which is
-drawn without a magnetic piston: a magnetic sensor does not switch there."
+drawn without a magnetic piston. A magnetic sensor does not switch there."
 
 ## How to fix
 

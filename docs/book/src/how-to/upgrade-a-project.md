@@ -12,13 +12,13 @@ format, the current one, and reads that format and every older one it has a migr
 - **An older format** opens migrated in memory: you see and edit the project as the current format holds it, and
   nothing on disk changes until you save.
 - **A newer or an unreleased format**, one that a later release or a development build wrote, opens read-only. The
-  banner says so: "This project is open read-only: a file format this version does not write." Open it with the
+  banner says so: "This project is open read-only: a file format that this version cannot write." Open it with the
   release that wrote it.
 
 ## Upgrade in the window
 
 1. Open the project with **File ▸ Open…** (`Ctrl+O`).
-   The banner says "This project is in an older format; saving converts it."
+   The banner says "This project is in an older format. It is converted when you save it."
 2. Choose **File ▸ Save** (`Ctrl+S`).
    The dialog "Convert this project to the current format?" names the older format and the new one. Older versions
    of ElektraWatt cannot open the project once it is converted.

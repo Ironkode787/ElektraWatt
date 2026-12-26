@@ -109,7 +109,7 @@ on the fluid page: it belongs to the valve and stands on an electrical page, whe
     The cylinder -2M3, two one-way flow controls and four tubes stand above -2K1-Q2, and the toast names them.
 24. Choose **Fluid settings** on the Fluid tab (**Fluid ▸ Fluid settings…**). Choose the **Default tube**
     **6/4 mm PU · EW-GEN-TUB-6** and confirm.
-    The toast says "The default tube is 6/4 mm PU now: every tube without one of its own takes it."
+    The toast says "The default tube is now 6/4 mm PU. It is used for every tube without its own tube part."
 25. Choose **Tube table** on the Fluid tab (**Fluid ▸ Lists ▸ Tube table**).
     The tube list opens under the page, one row per tube with its two ends, its medium (Compressed air, 6 bar), its tube
     part EW-GEN-TUB-6 and its size, 6×4. The length reads "length missing" until you type it.

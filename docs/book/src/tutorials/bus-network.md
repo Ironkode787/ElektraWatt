@@ -59,8 +59,8 @@ and the bus lines between the sockets. The power and the I/O wiring of the same 
 11. Choose **Edit ▸ New part…** and, under **What is it?**, **Device drawn as a box**. Type the **Maker** `Example`,
     the **Part number** `FC-PN-2` and the **Description** `Frequency converter with PROFINET, 2 ports`. Under
     **Network ports** choose **Add interface**: it proposes the interface `X1` on **PROFINET** with the role
-    **Device**; type **Ports** `2`. Choose **Save**. The toast says "Part FC-PN-2 is in the project and in My
-    parts.": your next project has it too. Choose **Back**.
+    **Device**; type **Ports** `2`. Choose **Save**. The toast says "Added part FC-PN-2 to the project and to My parts":
+    your next project has it too. Choose **Back**.
 12. Choose **Draw ▸ Place ▸ Device from part…**, type `FC-PN-2` and click to the right of the remote I/O station.
     Press `Esc`, then choose **Draw ▸ Select**.
     The converter -2K2 stands as its symbol with X1's sockets P1 and P2.
