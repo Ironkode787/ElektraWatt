@@ -1149,6 +1149,18 @@ const LOST_FEW: usize = 3;
 /// The most pins on one point the toast names before it counts the rest ([`Whole::say_aside`]): a breaker's four poles.
 const PINS_FEW: usize = 4;
 
+/// Show all, which opens the log, on a toast that counts some of what it says (`cut`) where the log names each.
+fn show_all(cut: bool) -> Option<crate::notifications::Offer> {
+    cut.then(|| {
+        crate::notifications::Offer::steps(
+            "show_all",
+            key!("note-action-show-all"),
+            crate::notifications::Validity::Always,
+            vec![("notifications.show", serde_json::json!({ "on": true }))],
+        )
+    })
+}
+
 impl Whole {
     /// Keeps the notices of the command just committed, whatever ran it: the work it lost ([`ew_api::lost_work`]) for
     /// its own toast at the end of the action ([`Self::say_lost`]; a later commit of the action, a fitted paste's
@@ -1173,8 +1185,9 @@ impl Whole {
     }
 
     /// The texts of a symbol the person did not touch that stepped aside for what the action drew, the pins it set on one
-    /// point (the first few, and how many more: Check project names each) and the new faults of the pages it moved
-    /// symbols from and to, as a toast of its own beneath the action's own toasts, whatever the action
+    /// point (the first few, and how many more: Check project names each), the new faults of the pages it moved
+    /// symbols from and to, and the cables that took the cores of their part (the toast says the first and counts the
+    /// others, the log holds each), as a toast of its own beneath the action's own toasts, whatever the action
     /// was (doc 06a §5.5 rule 9, §6.1 rule 7), with Undo of the step.
     pub(super) fn say_aside(&mut self) {
         let mut aside = std::mem::take(&mut self.tools.commit_aside);
@@ -1198,11 +1211,30 @@ impl Whole {
                 &[],
             ));
         }
+        let mut cables = 0;
+        let mut brief: Vec<String> = Vec::new();
+        for (i, words) in said.iter().enumerate() {
+            let cored = aside.get(i).is_some_and(ew_api::output::takes_cores);
+            cables += usize::from(cored);
+            if !cored || cables == 1 {
+                brief.push(words.clone());
+            }
+        }
+        if cables > 1 {
+            brief.push(strings::format_counted(
+                crate::count_key!("toast-more-cables-cored"),
+                cables - 1,
+                &[],
+            ));
+        }
+        let (whole, brief) = (said.join(" "), brief.join(" "));
+        let show_all = show_all(cables > 1);
         let undo = self.undo_offer();
         self.notes.push_beneath(
-            Note::new("texts-aside", said.join(" "))
+            Note::new("texts-aside", whole)
+                .briefly(brief)
                 .toned(NoteTone::Info)
-                .offering([undo]),
+                .offering([show_all, undo]),
         );
     }
 
@@ -1237,14 +1269,7 @@ impl Whole {
             )));
         }
         let brief = brief.join(" ");
-        let show_all = (brief != whole).then(|| {
-            crate::notifications::Offer::steps(
-                "show_all",
-                key!("note-action-show-all"),
-                crate::notifications::Validity::Always,
-                vec![("notifications.show", serde_json::json!({ "on": true }))],
-            )
-        });
+        let show_all = show_all(brief != whole);
         let undo = self.undo_offer();
         self.notes.push(
             Note::new("lost", whole)

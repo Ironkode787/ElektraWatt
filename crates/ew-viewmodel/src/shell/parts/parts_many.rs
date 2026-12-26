@@ -315,7 +315,6 @@ impl Area<State> {
             // stays on the devices that carry it: the toast says so.
             let said = std::iter::once(said)
                 .chain(self.wires_changed(&looks, &[]))
-                .chain(command.iter().flat_map(|_| self.save_notices()))
                 .chain(
                     (save.plan.iter())
                         .flat_map(|p| &p.added_kept)

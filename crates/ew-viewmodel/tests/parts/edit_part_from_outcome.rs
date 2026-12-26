@@ -306,9 +306,52 @@ fn a_saved_cable_part_says_which_cable_took_its_cores() {
     done(&mut s, "parts.open", json!({"part": "OWN-CBL-4"}));
     done(&mut s, "parts.field", json!({"field": "cable.csa", "value": "6"}));
     done(&mut s, "parts.save", json!({}));
-    let said = crate::common::toast(&s);
+    let said = toasts(&s);
     assert!(said.contains("takes the cores of its part"), "{said}");
+    // Cores that had no size get one, and lose it again: each is said.
+    done(&mut s, "parts.back", json!({}));
+    crate::common::own_of(&mut s, "EW-GEN-CBL-27", "OWN-BUS");
+    done(&mut s, "cable.new", json!({"part": "OWN-BUS"}));
+    done(&mut s, "parts.open", json!({"part": "OWN-BUS"}));
+    for (size, words) in [("0.5", "get 0.5 mm²"), ("", "lose 0.5 mm²")] {
+        done(
+            &mut s,
+            "parts.field",
+            json!({"field": "cable.csa", "value": size}),
+        );
+        done(&mut s, "parts.save", json!({}));
+        let said = toasts(&s);
+        assert!(said.contains(words), "{size:?}: {said}");
+    }
+    // Two cables of the part: the toast says the first and counts the other, the Notifications panel holds each.
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "cable.new", json!({"part": "OWN-BUS"}));
+    done(&mut s, "parts.open", json!({"part": "OWN-BUS"}));
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "cable.csa", "value": "0.75"}),
+    );
+    done(&mut s, "parts.save", json!({}));
+    let said = toasts(&s);
+    assert!(said.contains("-W2 takes the cores of its part"), "{said}");
+    assert!(!said.contains("-W3 takes the cores of its part"), "{said}");
+    assert!(
+        said.contains("1 more cable takes the cores of its part"),
+        "{said}"
+    );
+    let held: Vec<String> = (s.notifications().visible().iter())
+        .map(|n| n.line().into_owned())
+        .collect();
+    let held = held.join("\n");
+    assert_eq!(held.matches("get 0.75 mm²").count(), 2, "{held}");
     s.shutdown();
+}
+
+/// Every toast on show, a line each.
+fn toasts(s: &ew_viewmodel::shell::ShellModel) -> String {
+    let shown = s.notifications().visible();
+    shown.iter().map(|n| n.shown()).collect::<Vec<_>>().join("\n")
 }
 
 /// Save gives a part only to devices that can take it: a part made in passing for a part made in the part dialog (an

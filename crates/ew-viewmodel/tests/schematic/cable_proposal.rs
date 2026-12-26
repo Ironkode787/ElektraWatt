@@ -1618,3 +1618,44 @@ fn a_shared_returns_cabinet_size_sizes_no_cable_of_thinner_circuits() {
 
     assert!(failures.is_empty(), "wrong rows:\n{}", failures.join("\n"));
 }
+
+/// Every toast on show, a line each.
+fn toasts(s: &ShellModel) -> String {
+    let shown = s.notifications().visible();
+    shown.iter().map(|n| n.shown()).collect::<Vec<_>>().join("\n")
+}
+
+#[test]
+fn a_form_that_gives_a_cable_another_part_says_which_cores_changed() {
+    let tmp = Tmp::new("form-other-part");
+    let mut s = tmp.sample_in(Mode::Gui, true, "103");
+    let wires = motor_wires(&mut s, &tmp);
+    select_ids(&mut s, &wires);
+    done(&mut s, "cable.from_wires", json!({}));
+    assert_eq!(s.submit_form(), Outcome::Done);
+    select_ids(&mut s, &wires);
+    done(&mut s, "cable.from_wires", json!({"type": "EW-GEN-CBL-18"}));
+    let said = toasts(&s);
+    assert!(said.contains("takes the cores of its part"), "{said}");
+
+    // The bus line's Cable form: a PROFIBUS cable, then a bus cable of one's own with thicker cores.
+    let tmp = Tmp::new("bus-form-other-part");
+    let mut s = tmp.sample_in(Mode::Gui, true, "105");
+    crate::common::own_of(&mut s, "EW-GEN-CBL-2", "OWN-BUS");
+    done(&mut s, "parts.open", json!({"part": "OWN-BUS"}));
+    done(
+        &mut s,
+        "parts.field",
+        json!({"field": "cable.csa", "value": "0.75"}),
+    );
+    done(&mut s, "parts.save", json!({}));
+    done(&mut s, "parts.back", json!({}));
+    done(&mut s, "page.goto", json!({"folio": "105"}));
+    let select = json!({"refs": ["wire:-104A1:A -> -201K1:A"]});
+    for part in ["EW-GEN-CBL-2", "OWN-BUS"] {
+        done(&mut s, "select.set", select.clone());
+        done(&mut s, "bus.cable", json!({"part": part}));
+    }
+    let said = toasts(&s);
+    assert!(said.contains("takes the cores of its part"), "{said}");
+}

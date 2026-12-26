@@ -291,6 +291,11 @@ toast-placed-in-tube = { $p0 }, connected into the tube it was dropped on.
 # The end of the toast of a terminal placed where a terminal of its strip stands ({0} the strip, {1} the grid steps).
 toast-placed-moved = { $p1 } grid steps right: { $p0 } has a terminal on the click point.
 toast-placed-moved-down = { $p1 } grid steps down: { $p0 } has a terminal on the click point.
+# After the first cable that took the cores of its part, named in a sentence of its own.
+toast-more-cables-cored = { $p0 ->
+        [one] 1 more cable takes the cores of its part
+       *[other] { $p0 } more cables take the cores of their part
+    }.
 # After the first few pins that stand on a pin of another symbol, each named in a sentence of its own.
 toast-more-pins-on-one-point = { $p0 ->
         [one] 1 more pin stands so

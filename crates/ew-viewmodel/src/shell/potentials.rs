@@ -28,12 +28,12 @@ impl Frame {
 
     /// What the change of `potentials` did to the wires, `before` their looks before it: the most frequent change in
     /// words and the count of the others; `None` where no wire changed. Without a potential, a part's change, it names
-    /// none.
+    /// none. A cable's cores are not counted: their cable says them (`Whole::say_aside`).
     pub(in crate::shell) fn wires_changed(&self, before: &[WireLook], potentials: &[Uuid]) -> Option<String> {
         let was: BTreeMap<Uuid, &WireLook> = before.iter().map(|w| (w.wire, w)).collect();
         let now = self.wire_looks();
         let mut changes: BTreeMap<(String, String), usize> = BTreeMap::new();
-        for w in &now {
+        for w in now.iter().filter(|w| !w.core) {
             let Some(old) = was.get(&w.wire).filter(|old| **old != w) else {
                 continue;
             };

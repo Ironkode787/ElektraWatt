@@ -256,6 +256,11 @@ toast-placed-in-wire = { $p0 }, verbonden in de draad waarop het is neergezet.
 toast-placed-in-tube = { $p0 }, verbonden in de slang waarop het is neergezet.
 toast-placed-moved = { $p1 } rasterstappen naar rechts: { $p0 } heeft een klem op het klikpunt.
 toast-placed-moved-down = { $p1 } rasterstappen naar beneden: { $p0 } heeft een klem op het klikpunt.
+# After the first cable that took the cores of its part, named in a sentence of its own.
+toast-more-cables-cored = { $p0 ->
+        [one] Nog 1 kabel neemt de aders van zijn artikel over
+       *[other] Nog { $p0 } kabels nemen de aders van hun artikel over
+    }.
 # After the first few pins that stand on a pin of another symbol, each named in a sentence of its own.
 toast-more-pins-on-one-point = { $p0 ->
         [one] Nog 1 pin staat zo

@@ -115,9 +115,15 @@ fn met(page: &DraftPage) -> BTreeMap<(PartId, PartId), [PinId; 2]> {
 }
 
 /// Whether `notice` is one a front end says after any edit, whatever else it says of that edit: that texts of a symbol
-/// the edit did not touch stepped aside (§5.5 rule 9), or that it set two pins on one point ([`pins_on_one_point`]).
+/// the edit did not touch stepped aside (§5.5 rule 9), that it set two pins on one point ([`pins_on_one_point`]), or
+/// that a cable took the cores of its part ([`takes_cores`]).
 pub fn said_after_any_edit(notice: &Text) -> bool {
-    notice.key().starts_with("texts-stepped-aside") || pins_on_one_point(notice)
+    notice.key().starts_with("texts-stepped-aside") || pins_on_one_point(notice) || takes_cores(notice)
+}
+
+/// Whether `notice` says that a cable took the cores of its part (doc 08 §7.1), a notice for each cable.
+pub fn takes_cores(notice: &Text) -> bool {
+    notice.key() == "notice-part-cores"
 }
 
 /// Whether `notice` says that the edit set two pins on one point (docs/design/06a-measure-model.md §1.2, F7), a notice
