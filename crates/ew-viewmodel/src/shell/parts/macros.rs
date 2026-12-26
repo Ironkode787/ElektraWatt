@@ -38,6 +38,7 @@ use crate::shell::Frame;
 use crate::shell::forms::{FormDialog, FormField, FormRow, FormTable};
 use crate::shell::navigation::bump;
 use crate::shell::said::Banner;
+use crate::shell::schematic;
 use crate::shell::tools::Kept;
 use crate::shell::whole::Area;
 use crate::shell::{Dialog, Mode, Outcome, failed, string_param};
@@ -771,7 +772,15 @@ impl Area<State> {
         }
         if card.preview.base_rev == rev {
             let Card { preview, edit, .. } = card;
-            return self.commit(&edit.command, Kept::Card(preview, None));
+            // What it put on the page shown is the selection, as after a paste.
+            let before = self.canvas().map(|c| Arc::clone(&c.page().tables));
+            let out = self.commit(&edit.command, Kept::Card(preview, None));
+            if out == Outcome::Done {
+                self.sync_views();
+                self.lens_mut::<schematic::State>()
+                    .select_put_on_page(before.as_deref());
+            }
+            return out;
         }
         let CardOrigin::Parts(PartsCardOrigin::Macro(m)) = card.origin else {
             return Outcome::Done;

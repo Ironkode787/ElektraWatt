@@ -995,34 +995,29 @@ impl Area<State> {
         self.end_editing_tool();
     }
 
-    /// After a committed placement of the schematic Place tool: the representations the page tables
-    /// hold now and did not before the commit are the selection, one selection change; the tool stays armed.
+    /// After a committed placement of the schematic Place tool: what it put on the page is the selection; the tool
+    /// stays armed.
     fn after_place(&mut self) {
-        if !std::mem::take(&mut self.tools.placed) {
-            return;
+        if std::mem::take(&mut self.tools.placed) {
+            let before = self.tools.before_commit.clone();
+            self.select_put_on_page(before.as_deref());
         }
-        let before = self.tools.before_commit.clone();
+    }
+
+    /// The selection becomes what the step just committed put on the page shown ([`put_on_page`]), one selection
+    /// change; a step that put nothing there leaves it. `before` is the page as the step found it.
+    pub(in crate::shell) fn select_put_on_page(&mut self, before: Option<&ew_api::output::PageTables>) {
         let Some(now) = self.canvas().map(|c| Arc::clone(&c.page().tables)) else {
             return;
         };
-        let placed: Vec<EntityRef> = now
-            .reps
-            .iter()
-            .filter(|r| {
-                before
-                    .as_ref()
-                    .is_none_or(|b| !b.reps.iter().any(|o| o.id == r.id))
-            })
-            .map(|r| EntityRef(r.id))
-            .collect();
-        if !placed.is_empty() && self.tools.selection.apply(&SelectionChange::Replace(placed)) {
+        let new = put_on_page(before, &now);
+        if !new.is_empty() && self.tools.selection.apply(&SelectionChange::Replace(new)) {
             self.announce_selection();
         }
     }
 
-    /// After a committed paste: Select takes over with the pasted representations selected, one selection change.
-    /// The pasted representations are those the page tables hold now and did not before the commit; a paste fitted to the
-    /// page's grid has its wires routed and says so ([`Self::finish_fitted_paste`]).
+    /// After a committed paste: Select takes over with what was pasted selected ([`put_on_page`]), one selection
+    /// change; a paste fitted to the page's grid has its wires routed and says so ([`Self::finish_fitted_paste`]).
     fn after_paste(&mut self) {
         if !std::mem::take(&mut self.tools.pasted) {
             return;
@@ -1031,16 +1026,7 @@ impl Area<State> {
         let Some(now) = self.canvas().map(|c| Arc::clone(&c.page().tables)) else {
             return;
         };
-        let pasted: Vec<EntityRef> = now
-            .reps
-            .iter()
-            .filter(|r| {
-                before
-                    .as_ref()
-                    .is_none_or(|b| !b.reps.iter().any(|o| o.id == r.id))
-            })
-            .map(|r| EntityRef(r.id))
-            .collect();
+        let pasted = put_on_page(before.as_deref(), &now);
         // A pasted interruption point keeps its name, an explicit act like a typed one, so it
         // continues the points of that name; the toast says which, so nothing joins silently.
         let continued: Vec<String> = now
@@ -1070,7 +1056,7 @@ impl Area<State> {
 
     /// A paste fitted to the page's grid: the wires it brought are routed anew between the same ends, folded
     /// into the paste's undo step, and a message says that the paste was fitted, how many of its symbols and junctions
-    /// moved onto the grid and that the wires were redrawn. `pasted` are the pasted representations, `before` the page
+    /// moved onto the grid and that the wires were redrawn. `pasted` is what was pasted, `before` the page
     /// tables before the paste.
     fn finish_fitted_paste(
         &mut self,
@@ -1323,4 +1309,16 @@ impl Area<State> {
             None => strings::format(key!("announce-place-no-cell"), &[&symbol, &label]),
         });
     }
+}
+
+/// What the step just committed put on the page and a drag moves: the symbols, page items and structure boxes `now`
+/// holds that `before` did not. Wires and junctions stay out: they follow.
+fn put_on_page(before: Option<&ew_api::output::PageTables>, now: &ew_api::output::PageTables) -> Vec<EntityRef> {
+    fn movable(t: &ew_api::output::PageTables) -> impl Iterator<Item = Uuid> + '_ {
+        let reps = t.reps.iter().map(|r| r.id);
+        let boxes = t.structure_boxes.iter().map(|b| b.id);
+        reps.chain(t.items.iter().map(|i| i.id)).chain(boxes)
+    }
+    let old: std::collections::BTreeSet<Uuid> = before.into_iter().flat_map(movable).collect();
+    movable(now).filter(|id| !old.contains(id)).map(EntityRef).collect()
 }

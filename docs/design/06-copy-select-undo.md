@@ -174,8 +174,10 @@ wires stand: from left to right, and from bottom to top beside level wires."
 
 Edit ▸ Paste in place (`edit.paste_in_place`, beside Paste in the right-click menu too) puts the clipboard's block down with its anchor where the copy's anchor
 was: at the same page coordinates, so a block copied from one page lands on another page of the same frame exactly
-where it stood. It is one `edit.paste` with `at` the fragment's anchor, one undo step, and Select takes over with the
-pasted symbols selected, as after a paste. On a page of another connection grid the block is fitted to that grid as
+where it stood. It is one `edit.paste` with `at` the fragment's anchor, one undo step, and Select takes over with what was
+pasted selected, as after a paste (what a placement, a paste, Duplicate or Insert macro put on the page and a drag
+moves is the selection: symbols, texts, graphics and structure boxes; wires and junctions follow them). On a page of
+another connection grid the block is fitted to that grid as
 every paste is (§8 item 3). On a page of another size the block keeps its coordinates; where a part of it would then
 lie outside the page's drawing area it is refused in words, as Paste refuses it, and the block hangs on the pointer by
 its middle to be placed by hand. It has no shortcut: Ctrl+Shift+V is kept for paste as representation.

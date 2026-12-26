@@ -794,6 +794,45 @@ fn copy_and_paste_of_102f1_is_102f2_with_its_part_and_no_wire() {
     shell.shutdown();
 }
 
+/// A paste selects all it put down that a drag moves, so one move takes a pasted symbol and text along.
+#[test]
+fn a_pasted_symbol_and_text_are_both_selected_and_move_together() {
+    let tmp = Tmp::new("clip-mixed");
+    let mut shell = writable(&tmp, "102");
+    let rep = select_rep(&mut shell, "-102F1");
+    let from = rep_pos(&shell, &rep);
+    done(&mut shell, "tool.text", json!({}));
+    click_at(&mut shell, (from.0, from.1 + 15 * STEP));
+    done(&mut shell, "text.input", json!({"text": "Spare"}));
+    done(&mut shell, "tool.finish", json!({}));
+    done(&mut shell, "tool.select", json!({}));
+    let texts = |shell: &ShellModel| -> Vec<(String, [i64; 4])> {
+        let items = &shell.canvas().unwrap().page().tables.items;
+        let spare = items.iter().filter(|i| i.text.as_deref() == Some("Spare"));
+        spare.map(|i| (i.id.to_string(), i.bounds)).collect()
+    };
+    let original = texts(&shell)[0].0.clone();
+    done(&mut shell, "select.set", json!({"ids": [rep, original]}));
+    done(&mut shell, "edit.copy", json!({}));
+    done(&mut shell, "edit.paste_clip", json!({}));
+    let below = sheet(&shell, (from.0, from.1 + 30 * STEP));
+    done(&mut shell, "canvas.pointer", at(below, json!({})));
+    done(&mut shell, "canvas.press", at(below, json!({})));
+    let selected: Vec<String> = shell.selection().items.iter().map(|e| e.0.to_string()).collect();
+    let pasted = texts(&shell).into_iter().find(|(id, _)| *id != original).expect("the pasted text");
+    assert!(selected.contains(&pasted.0), "the pasted text is selected: {selected:?}");
+    assert_eq!(selected.len(), 2, "and the pasted symbol, neither original: {selected:?}");
+    let symbol = selected.iter().find(|id| **id != pasted.0).expect("the pasted symbol").clone();
+    assert_ne!(symbol, rep);
+    let stood = rep_pos(&shell, &symbol);
+    done(&mut shell, "tool.move", json!({}));
+    done(&mut shell, "cursor.down", json!({}));
+    done(&mut shell, "canvas.activate", json!({}));
+    assert_ne!(rep_pos(&shell, &symbol), stood, "the symbol moves");
+    assert!(texts(&shell).iter().all(|(id, bounds)| *id != pasted.0 || *bounds != pasted.1), "the text moves");
+    shell.shutdown();
+}
+
 /// CB7: the paste tool: the ghost follows the pointer (no `Session` call), a dwell previews `edit.paste` once with the
 /// predicted tag, Escape ends the tool with the revision unchanged; the transcript, the describe lines and the counts.
 #[test]
