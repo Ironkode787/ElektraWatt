@@ -7,7 +7,7 @@
 
 use crate::common;
 
-use ew_api::output::{TableCp, page_layer};
+use ew_api::output::{TableCp, page_layer, page_view};
 use ew_derive::PageOrder;
 use ew_dl::{ItemKind, Layer, PathEl};
 use ew_units::{Nm, Pt2};
@@ -173,4 +173,59 @@ fn a_bridge_that_passes_two_terminals_hops_over_them_on_page_102() {
             && p.path.els.first() == Some(&PathEl::MoveTo(p1))),
         "the bridge's line from 1, with its hops"
     );
+}
+
+/// A bridge on the shaft of a block's second level, which no symbol draws, is drawn on that level's clamp of side 1, not
+/// on the first level's (doc 08 §6.3): the sample's terminals with a second level of clamps 2 and 3 and the shaft 4.
+#[test]
+fn a_bridge_on_the_second_levels_shaft_is_drawn_on_that_levels_clamp() {
+    use serde_json::json;
+    let (project, records, mut lib) = common::sample_records();
+    let part = (lib.iter_mut())
+        .find(
+            |d| matches!(d, ew_schema::LibDocument::Part(p) if p.item.part_number.as_str() == "EW-GEN-TRM-1"),
+        )
+        .expect("the terminals' part");
+    let mut doc = serde_json::to_value(&*part).expect("JSON");
+    let cps = doc["cp_pattern"].as_array_mut().expect("its pins");
+    let mut more = cps.clone();
+    // A terminal's definition has two pins: those of the second level name their sides.
+    more[0]["side"] = json!("side1");
+    more[1]["side"] = json!("side2");
+    more.push(cps[0].clone());
+    for (idx, cp) in (2u16..).zip(&mut more) {
+        cp["idx"] = json!(idx);
+        cp["level"] = json!(2);
+    }
+    let shaft = more.last_mut().and_then(|c| c.as_object_mut()).expect("a pin");
+    shaft.insert("clamp".to_owned(), json!({"shaft": 2}));
+    shaft.remove("side");
+    cps.iter_mut().for_each(|c| c["level"] = json!(1));
+    cps.append(&mut more);
+    doc["function_template"][0]["cps"] = json!([0, 1, 2, 3, 4]);
+    *part = serde_json::from_value(doc).expect("the part of two levels");
+    let mut s = common::session_of(project, records, lib);
+    let t = s.page_tables("102").expect("folio 102");
+    let functions = ["1", "2"].map(|n| {
+        let label = format!("-X1021:{n}/a");
+        let cp = t.cps.iter().find(|c| c.label == label);
+        cp.unwrap_or_else(|| panic!("{label}")).function
+    });
+    let end = |n: usize| json!({"cp": {"function": functions[n].to_string(), "idx": 4}});
+    let kind = json!({"bridge": {"kind": "plug_in", "group": 9, "shaft": 2}});
+    common::run_cmd(
+        &mut s,
+        "connection.draw",
+        json!({"a": end(0), "b": end(1), "kind": kind}),
+    );
+    let q = s.query();
+    let order = q.get::<PageOrder>(());
+    let entry = (order.entries.iter()).find(|e| e.folio == "102").expect("102");
+    let bridges = page_view(&q, entry).bridges;
+    let on = |idx: u16| {
+        let clamps = functions.map(|f| (ew_ids::Id::from_uuid(f), idx));
+        bridges.iter().any(|b| b.clamps == clamps)
+    };
+    assert!(on(2), "on the second level's clamp: {bridges:?}");
+    assert!(!on(0), "not on the first level's: {bridges:?}");
 }

@@ -17,6 +17,7 @@ change here.
 
 - behaviour-change: A bridge on the second level of a terminal block has that level's numbers and potential in the wire list, the assembly list, the rework list, the Terminal strips table, Properties, the messages and `ew sql`; they named the first level's. The terminal diagram says "BR1 passes" on the level the bridge passes alone.
 - behaviour-change: With a bridge on each level of the same terminal blocks, the part chosen for the second level's bridge goes to that bridge. It replaced the part of the first level's. The message of a new bridge offers its part on every level.
+- behaviour-change: A page draws a bridge on the shaft of a block's second level on that level's symbol; it drew it on the first level's.
 - behaviour-change: Take out of the bridge takes a block out of the bridges of the selected levels alone, and says which bridges they are ("Took 3 terminals out of BR1 and BR2."). It removed the bridge and the part of the other level too.
 - behaviour-change: Bridge terminals with several levels of the blocks selected bridges each level, in one undo step; it bridged the first level alone.
 - behaviour-change: The menu's label, the messages of a new bridge, of a refused one and of a deleted terminal, a refused move and the Bridge row of Properties name the bridge of the selected level by its own numbers. A block selected whole, and its row in `ew sql`, name each of its bridges ("BR1, BR2").

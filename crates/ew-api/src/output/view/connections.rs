@@ -193,14 +193,16 @@ pub fn page_bridges(q: &Q, page: Id<Page>) -> Vec<BridgeView> {
                     _ => None,
                 })
                 .collect();
-            // A bridge on the bridge shaft, which no symbol draws, is drawn on the lead of the terminal's lowest side-1
-            // connection point, where `strip.bridge` bridges a terminal without a shaft.
+            // A bridge on the bridge shaft, which no symbol draws, is drawn on the lead of the lowest side-1 connection
+            // point of the shaft's level, where `strip.bridge` bridges a terminal without a shaft.
             let drawn = |(f, idx): (Id<Function>, u16)| {
                 let cps = q.get::<FunctionCps>(f);
                 match cps.iter().find(|c| c.idx == idx) {
-                    Some(c) if c.side.is_none() => cps
+                    Some(shaft) if shaft.side.is_none() => cps
                         .iter()
-                        .filter(|c| c.side == Some(Side::Side1))
+                        .filter(|c| {
+                            c.side == Some(Side::Side1) && c.level.unwrap_or(1) == shaft.level.unwrap_or(1)
+                        })
                         .map(|c| c.idx)
                         .min()
                         .map_or((f, idx), |side1| (f, side1)),
