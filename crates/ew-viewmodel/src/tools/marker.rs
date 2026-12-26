@@ -213,7 +213,8 @@ enum State {
 #[derive(Clone, Debug)]
 pub struct MarkerTool {
     state: State,
-    csa: Option<String>,
+    /// The cross-section as it was typed, which the ghost says, and as the command takes it.
+    csa: Option<(String, Value)>,
     colours: Vec<Vec<String>>,
     /// How many connections the crossing line meets now (the ghost's count while crossing).
     crossed: usize,
@@ -237,7 +238,7 @@ impl MarkerTool {
     }
 
     /// The fields (the host parses them): `None` leaves a field as it is, `Some(None)`/`Some(vec![])` clears it.
-    pub fn set_fields(&mut self, csa: Option<Option<String>>, colours: Option<Vec<Vec<String>>>) {
+    pub fn set_fields(&mut self, csa: Option<Option<(String, Value)>>, colours: Option<Vec<Vec<String>>>) {
         if let Some(csa) = csa {
             self.csa = csa;
         }
@@ -249,14 +250,15 @@ impl MarkerTool {
     /// The two fields as they are typed: the cross-section, and the colours of each wire.
     pub fn fields(&self) -> (String, String) {
         let colours: Vec<String> = self.colours.iter().map(|c| c.join("+")).collect();
-        (self.csa.clone().unwrap_or_default(), colours.join(", "))
+        let csa = self.csa.as_ref().map(|(typed, _)| typed.clone());
+        (csa.unwrap_or_default(), colours.join(", "))
     }
 
     /// The fields' text (`2.5 BK BU`); `None` when both fields are empty.
     fn field_text(&self) -> Option<String> {
         let mut parts: Vec<String> = Vec::new();
-        if let Some(csa) = &self.csa {
-            parts.push(csa.clone());
+        if let Some((typed, _)) = &self.csa {
+            parts.push(typed.clone());
         }
         for colours in &self.colours {
             parts.push(colours.join("+"));
@@ -347,8 +349,8 @@ impl MarkerTool {
         if angle == 90_000 {
             params.insert("angle".into(), json!(90_000));
         }
-        if let Some(csa) = &self.csa {
-            params.insert("csa".into(), Value::from(csa.clone()));
+        if let Some((_, csa)) = &self.csa {
+            params.insert("csa".into(), csa.clone());
         }
         // One colour for several wires is every wire's.
         match self.colours.as_slice() {

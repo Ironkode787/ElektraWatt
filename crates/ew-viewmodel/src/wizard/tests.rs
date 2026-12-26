@@ -159,6 +159,18 @@ fn validation_refuses_bad_values_with_a_reason() {
     let mut d = Draft::default();
     assert_eq!(d.set("csa_control", "0"), Err(key!("wizard-error-csa").into()));
     assert_eq!(d.set("csa_control", "0.5"), Ok(()));
+    // A cross-section is read as Properties reads one.
+    for (typed, kept) in [
+        ("0.75 mm2", "0.75"),
+        ("0,75mm\u{b2}", "0.75"),
+        (".75", "0.75"),
+        ("1500", "1500"),
+    ] {
+        assert_eq!(d.set("csa_mains", typed), Ok(()), "{typed}");
+        assert_eq!(d.get("csa_mains"), kept, "{typed}");
+    }
+    // `1,500` in a window with a point reads two ways: it is not taken as 1.5 mm².
+    assert!(d.set("csa_mains", "1,500").is_err());
     assert_eq!(d.set("csa_mains", "abc"), Err(key!("wizard-error-csa").into()));
     assert_eq!(
         d.set("device_format", "{page}{letter}"),
@@ -899,7 +911,7 @@ fn custom_colour_profile_seeds_edits_and_round_trips() {
         json!({ "en": "IEC 60445 / IEC 60757" })
     );
 
-    d.set_colour_row(0, "GN/YE").unwrap();
+    d.set_colour_row(0, "groen-geel").unwrap();
     assert_eq!(d.custom_colour_rows()[0].code, "GN/YE");
     assert_eq!(d.custom_colour_rows()[0].swatches.len(), 2);
     let edited = d.colour_value().expect("edited custom profile");

@@ -412,13 +412,16 @@ pub(crate) fn tech_data_with(
     // typed where the part says 7500 W is the part's value.
     let value = match text.trim() {
         "" => None,
-        typed => Some(s.tech_value(key, typed).map_err(|why| why.text(typed))?),
+        typed => Some(
+            s.tech_value(key, typed, Some(s.decimal_comma()))
+                .map_err(|why| why.text(typed))?,
+        ),
     };
     // The part's value read by the same rule, so that a part holding 500 mA where the field is in A compares as 0.5 A.
     let of_part = ew_derive::main_part(q, device).and_then(|p| {
         ew_derive::part_values(&p.item)
             .remove(key)
-            .map(|v| s.tech_value(key, &tech_text(&v)).unwrap_or(v))
+            .map(|v| s.tech_value(key, &tech_text(&v), None).unwrap_or(v))
     });
     match value.filter(|v| of_part.as_ref() != Some(v)) {
         None => {

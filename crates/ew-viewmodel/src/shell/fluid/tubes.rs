@@ -667,6 +667,10 @@ impl Area<State> {
             Ok(c) => c,
         };
         if let Some(text) = cut {
+            let comma = strings::LengthOf::project(self.project_session()).comma();
+            if let Some(why) = ew_api::output::two_readings(&text, comma) {
+                return self.form_failed(action, crate::shell::tools::rejected_words(&why));
+            }
             match ew_api::output::parse_mm(&text).filter(|nm| *nm >= 0) {
                 Some(0) => {
                     fluid.remove("cut_allowance");
@@ -859,7 +863,14 @@ impl Area<State> {
                     Err(why) => return Err(self.form_failed(FLUID_SETTINGS.action, why)),
                 }
             };
-            let Some(length) = ew_api::output::parse_mm(&cell(length_column)).filter(|nm| *nm > 0) else {
+            let typed = cell(length_column);
+            let comma = strings::LengthOf::project(self.project_session()).comma();
+            if let Some(why) = ew_api::output::two_readings(&typed, comma) {
+                return Err(
+                    self.form_failed(FLUID_SETTINGS.action, crate::shell::tools::rejected_words(&why))
+                );
+            }
+            let Some(length) = ew_api::output::parse_mm(&typed).filter(|nm| *nm > 0) else {
                 let why = strings::render(&FluidRefusal::EstimateLength.text());
                 return Err(self.form_failed(FLUID_SETTINGS.action, why));
             };

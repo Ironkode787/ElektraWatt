@@ -535,26 +535,15 @@ fn template_folios() -> &'static [String] {
     })
 }
 
-/// The canonical dot-decimal text of a cross-section typed with a point or a comma ("1,50" and "1.50" -> "1.5",
-/// "1.0" -> "1"): the `Dec3` form the project stores, never a locale comma. `None` when it is no cross-section
-/// ([`is_csa`] of the dotted text).
-pub fn canonical_csa(text: &str) -> Option<String> {
-    let dotted = text.trim().replace(',', ".");
-    if !is_csa(&dotted) {
-        return None;
+/// The mm² text the project stores of a cross-section typed for the size profile, read as Properties reads one
+/// (`0,75 mm²`, `.75`; "1,50" is "1.5"), `comma` the typist's decimal mark; `None` when it is no cross-section, and
+/// for a gauge, as the field asks for mm².
+pub(crate) fn mm2_csa(text: &str, comma: bool) -> Option<String> {
+    match ew_api::output::given_csa(text, Some(comma))? {
+        // csa-form: the size profile holds mm², the field asks for mm², and a gauge is refused there.
+        ew_api::symbols::schema::Csa::Mm2(d) => Some(d.to_string()),
+        _ => None,
     }
-    ew_units::Dec3::parse_lenient(&dotted).ok().map(|d| d.to_string())
-}
-
-/// Whether `text` is a decimal number above zero with at most three decimals ("0.75").
-pub(crate) fn is_csa(text: &str) -> bool {
-    let (int, frac) = text.split_once('.').unwrap_or((text, ""));
-    !int.is_empty()
-        && int.len() <= 3
-        && frac.len() <= 3
-        && int.chars().all(|c| c.is_ascii_digit())
-        && frac.chars().all(|c| c.is_ascii_digit())
-        && text.chars().any(|c| c.is_ascii_digit() && c != '0')
 }
 
 /// Whether `text` is a structure node code: 1 to 20 letters, digits, `-` and `_`; or empty.
@@ -598,11 +587,8 @@ pub fn validate(meta: &FieldMeta, value: &str) -> Result<(), Key<'static>> {
             }
         }
         (_, "csa_control" | "csa_mains") => {
-            if is_csa(value) {
-                Ok(())
-            } else {
-                Err(key!("wizard-error-csa"))
-            }
+            // As stored: the mm² text with a point.
+            mm2_csa(value, false).map(|_| ()).ok_or(key!("wizard-error-csa"))
         }
         (_, "device_format" | "strip_format") => format_refusal(value).map_or(Ok(()), Err),
         (_, "function_node") => {
@@ -790,9 +776,16 @@ impl Draft {
     pub fn set(&mut self, key: &str, value: &str) -> Result<(), Refusal> {
         let meta = field_meta(key).ok_or(key!("wizard-error-field"))?;
         // A cross-section is kept in its canonical dot-decimal form ("1.0" -> "1", "1,5" -> "1.5"), so the size
-        // profile, the example and the review all show what the project stores.
+        // profile, the example and the review all show what the project stores. The new project is nobody's yet: the
+        // window's decimal mark is the typist's.
         let canonical = match key {
-            "csa_control" | "csa_mains" => canonical_csa(value),
+            "csa_control" | "csa_mains" => {
+                let comma = strings::LengthOf::Library.comma();
+                if let Some(why) = ew_api::output::two_readings(value, comma) {
+                    return Err(Refusal::Said(why));
+                }
+                mm2_csa(value, comma)
+            }
             _ => None,
         };
         let value = canonical.as_deref().unwrap_or(value);
@@ -884,24 +877,16 @@ impl Draft {
         {
             return Err(key!("wizard-error-colour-row").into());
         }
-        let declared = company_colours_of(profile);
-        let codes = parse_colour_codes(input, &declared).ok_or(key!("wizard-error-colour-code"))?;
-        if codes.iter().any(|c| c == "DBU") && !declared.iter().any(|c| c.code == "DBU") {
-            if let Some(arr) = profile.get_mut("codes").and_then(Value::as_array_mut) {
-                arr.push(json!({
-                    "base": "BU",
-                    "code": "DBU",
-                    "export_as": "DBU",
-                    "shade": "dark",
-                }));
-            } else {
-                profile["codes"] = json!([{
-                    "base": "BU",
-                    "code": "DBU",
-                    "export_as": "DBU",
-                    "shade": "dark",
-                }]);
-            }
+        // `DBU` is known before a profile declares it: the row that takes it declares it.
+        let undeclared = !company_colours_of(profile).iter().any(|c| c.code == "DBU");
+        let mut known = profile.clone();
+        if undeclared {
+            declare_dbu(&mut known);
+        }
+        let codes =
+            ew_api::window::wire_colour(input, Some(&known)).ok_or(key!("wizard-error-colour-code"))?;
+        if undeclared && codes.iter().any(|c| c == "DBU") {
+            declare_dbu(profile);
         }
         // Once any colour row is edited, this is the company's own convention with no external standard.
         if let Some(obj) = profile.as_object_mut() {
@@ -2066,36 +2051,13 @@ fn company_colours_of(profile: &Value) -> Vec<crate::wire_colours::CompanyColour
         .collect()
 }
 
-fn is_known_colour_code(code: &str, declared: &[crate::wire_colours::CompanyColour]) -> bool {
-    crate::wire_colours::IEC_CODES.contains(&code) || code == "DBU" || declared.iter().any(|c| c.code == code)
-}
-
-fn parse_colour_codes(input: &str, declared: &[crate::wire_colours::CompanyColour]) -> Option<Vec<String>> {
-    let upper = input.trim().to_ascii_uppercase();
-    if upper.is_empty() {
-        return None;
+/// Declares `DBU` (dark blue) in the colour profile `profile`.
+fn declare_dbu(profile: &mut Value) {
+    let dbu = json!({"base": "BU", "code": "DBU", "export_as": "DBU", "shade": "dark"});
+    match profile.get_mut("codes").and_then(Value::as_array_mut) {
+        Some(codes) => codes.push(dbu),
+        None => profile["codes"] = json!([dbu]),
     }
-    let parts: Vec<&str> = upper
-        .split(['/', '+', ' ', '\t'])
-        .filter(|s| !s.is_empty())
-        .collect();
-    let codes: Vec<String> = if parts.len() == 1 && !is_known_colour_code(parts[0], declared) {
-        let whole = parts[0];
-        let mut split = None;
-        for (i, _) in whole.char_indices().skip(1) {
-            let (a, b) = whole.split_at(i);
-            if is_known_colour_code(a, declared) && is_known_colour_code(b, declared) {
-                split = Some(vec![a.to_owned(), b.to_owned()]);
-                break;
-            }
-        }
-        split?
-    } else if matches!(parts.len(), 1 | 2) && parts.iter().all(|c| is_known_colour_code(c, declared)) {
-        parts.into_iter().map(str::to_owned).collect()
-    } else {
-        return None;
-    };
-    Some(codes)
 }
 
 /// The window's language, the one the wizard's example is written in.

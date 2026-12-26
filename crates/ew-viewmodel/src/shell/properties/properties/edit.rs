@@ -175,7 +175,7 @@ impl Area<State> {
                 {
                     let reads_back = self.project.as_ref().is_some_and(|p| {
                         p.session
-                            .parse_field_input(&section.kind, &row.path, text)
+                            .read_field_text(&section.kind, &row.path, text)
                             .is_ok_and(|parsed| parsed.value == *json)
                     });
                     // A form with one member of a plain type opens as it is typed (`Named page-based`); any other that
@@ -930,10 +930,16 @@ impl Area<State> {
                 }
                 Err(e) => return e,
             };
-            let Some(control) = crate::wizard::canonical_csa(&control) else {
+            let comma = strings::LengthOf::project(self.project_session()).comma();
+            for typed in [&control, &mains] {
+                if let Some(why) = ew_api::output::two_readings(typed, comma) {
+                    return self.form_failed(ACTION, crate::shell::tools::rejected_words(&why));
+                }
+            }
+            let Some(control) = crate::wizard::mm2_csa(&control, comma) else {
                 return self.form_failed(ACTION, strings::text(key!("wizard-error-csa")).to_owned());
             };
-            let Some(mains) = crate::wizard::canonical_csa(&mains) else {
+            let Some(mains) = crate::wizard::mm2_csa(&mains, comma) else {
                 return self.form_failed(ACTION, strings::text(key!("wizard-error-csa")).to_owned());
             };
             let existing = self.project_setting_extra("size_profile");

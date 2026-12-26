@@ -486,7 +486,8 @@ fn a_cross_section_that_reads_two_ways_is_said_to_where_nothing_asks() {
             other => panic!("{size} in the part editor: {other:?}"),
         }
         let refused = (s.cable_apply(None, None, &format!("3X{size}"), &[], None, None)).expect_err(size);
-        assert_eq!(refused.key, "refusal-input-ambiguous", "{size}");
+        // The Cable form's type is typed in the window: its words name both readings.
+        assert_eq!(refused.key, "refusal-input-two-readings", "{size}");
         assert!(matches!(
             s.parse_field_input("connection", "overrides.csa", size),
             Err(ew_api::output::InputError::Ambiguous { .. })

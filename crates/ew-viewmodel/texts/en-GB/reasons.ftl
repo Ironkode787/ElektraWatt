@@ -444,7 +444,6 @@ error-plc-import-file = { $p0 } cannot be read: { $p1 }
 error-plc-import = The PLC import cannot be previewed: { $p0 }
 error-plc-import-too-large = { $p0 } is larger than { $p1 }, the most an exchange file may hold.
 reason-plc-import-closed = The PLC import's preview is not open
-error-medium-pressure = “{ $p0 }” is no pressure: type a number of bar, such as 6
 error-safety-number = “{ $p0 }” is no address or time: type a whole number from 0 to 65535
 reason-no-highlights = No potential or net is highlighted
 error-highlight-row = Only potentials and connections can be highlighted.

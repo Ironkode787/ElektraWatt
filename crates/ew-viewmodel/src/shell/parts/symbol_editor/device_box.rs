@@ -165,12 +165,17 @@ impl Area<State> {
                 .and_then(|n| u16::try_from(n).ok())
         };
         let text = |name: &str| p.get(name).and_then(Value::as_str);
+        // A part is no project's: what is typed for it goes by the window's decimal mark.
+        let comma = strings::LengthOf::Library.comma();
         let at = match p.get("at") {
             Some(Value::String(typed)) => {
-                let typed = typed.trim();
-                let mm = typed.strip_suffix("mm").unwrap_or(typed).trim().replace(',', ".");
-                match mm.parse::<f64>().ok().filter(|mm| mm.is_finite()) {
-                    Some(mm) => Some(mm),
+                if let Some(why) = ew_api::output::two_readings(typed, comma) {
+                    return Outcome::Failed {
+                        message: crate::shell::tools::rejected_words(&why),
+                    };
+                }
+                match ew_api::output::parse_mm(typed) {
+                    Some(nm) => Some(nm as f64 / 1e6),
                     None => return crate::shell::failed(key!("symbol-prop-invalid"), &[]),
                 }
             }
@@ -275,6 +280,7 @@ impl Area<State> {
                 } else {
                     PartSheet::type_pin
                 };
+                d.comma = Some(comma);
                 set(d, idx, text("name"), role, text("gives"))
                     .map_err(|e| crate::shell::parts::part_dialog::draft_why(&e))?;
             }
@@ -576,7 +582,7 @@ impl Area<State> {
             .and_then(|e| e.device_box.as_ref())
             .map(|b| b.sheet());
         let value = match sheet {
-            Some(sheet) => sheet.typed(key, value).ok_or_else(invalid)?,
+            Some(sheet) => sheet.typed(key, value)?,
             None => value,
         };
         let selection = self

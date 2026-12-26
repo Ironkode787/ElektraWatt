@@ -493,8 +493,7 @@ fn an_ambiguous_number_is_resolved_on_the_card() {
     let cells = lines_with(&shell, "  cell ");
     assert_eq!(cells.len(), 1, "{cells:?}");
     assert!(
-        cells[0].starts_with("  cell 2 ")
-            && cells[0].ends_with(" \"mm²\" ambiguous \"1.5 (decimal)\" \"1500 (thousands)\""),
+        cells[0].starts_with("  cell 2 ") && cells[0].ends_with(" \"mm²\" ambiguous \"1.5\" \"1500\""),
         "{cells:?}"
     );
     assert!(lines_with(&shell, "card ").iter().any(|l| l.ends_with(" table")));

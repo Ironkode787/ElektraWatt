@@ -415,7 +415,6 @@ error-plc-import-file = { $p0 } kan niet worden gelezen: { $p1 }
 error-plc-import = De PLC-import kan niet worden voorvertoond: { $p0 }
 error-plc-import-too-large = { $p0 } is groter dan { $p1 }, het meeste dat een uitwisselingsbestand mag bevatten.
 reason-plc-import-closed = De voorvertoning van de PLC-import is niet open
-error-medium-pressure = “{ $p0 }” is geen druk: typ een aantal bar, zoals 6
 error-safety-number = “{ $p0 }” is geen adres of tijd: typ een geheel getal van 0 tot 65535
 reason-no-highlights = Er is geen potentiaal of net gemarkeerd
 error-highlight-row = Alleen potentialen en verbindingen kunnen worden gemarkeerd.

@@ -35,4 +35,5 @@ pub use history::{ARRANGE_STEP, DRAWING_STEP, FIELD_STEP, HistoryRow, HistoryVie
 pub use part_card::{PartCard, PartSize};
 pub use plc_bind::OffCardBind;
 pub(crate) use plc_bind::channel_words;
-pub use typed::UnknownColour;
+pub use typed::{UnknownColour, wire_colour};
+pub(crate) use typed::{colour_names, entry_codes};

@@ -562,14 +562,16 @@ fn save_as_macro_writes_a_user_library_and_refuses_a_system_one() {
         shell.banner(),
         Some(strings::text(key!("reason-library-read-only")))
     );
-    // The dialog: prefilled with the first writable library; OK saves.
-    done(&mut shell, "macros.save", json!({}));
+    // The dialog: prefilled with the first writable library; OK saves. The insertion point is a typed length.
+    done(&mut shell, "macros.save", json!({"x_mm": "10 cm", "y_mm": 60.0}));
     let Some(Dialog::Form(f)) = shell.dialog() else {
         panic!("the Save as macro dialog")
     };
     assert_eq!(f.action, "macros.save");
     let library = f.fields.iter().find(|x| x.name == "library").unwrap();
     assert_eq!(library.value, "Mine");
+    let x = f.fields.iter().find(|x| x.name == "x_mm").unwrap();
+    assert_eq!(x.value, "100");
     done(
         &mut shell,
         "macros.save",

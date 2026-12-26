@@ -1409,12 +1409,18 @@ impl Area<State> {
                 put_axis(&mut grid, "rows", set);
             }
             ("both", "drawn") => grid.drawn = Some(value.as_bool().unwrap_or(text == "true")),
-            ("both", "block_height") => match ew_api::output::parse_mm(&text) {
-                Some(nm) if nm >= i128::from(ew_api::MIN_CELL.0) => {
-                    grid.title_block_height = i64::try_from(nm).ok().map(ew_units::Nm);
+            ("both", "block_height") => {
+                let comma = strings::LengthOf::project(self.project.as_ref().map(|p| &p.session)).comma();
+                if let Some(why) = ew_api::output::two_readings(&text, comma) {
+                    return Some(self.failed_under_row(key.clone(), why));
                 }
-                _ => return Some(refuse(self, key!("error-frame-block-height"))),
-            },
+                match ew_api::output::parse_mm(&text) {
+                    Some(nm) if nm >= i128::from(ew_api::MIN_CELL.0) => {
+                        grid.title_block_height = i64::try_from(nm).ok().map(ew_units::Nm);
+                    }
+                    _ => return Some(refuse(self, key!("error-frame-block-height"))),
+                }
+            }
             _ => return None,
         }
         // The forks of the copies the change makes the project's own: the title block's too with its height.

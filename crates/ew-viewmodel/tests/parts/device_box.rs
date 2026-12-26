@@ -394,7 +394,7 @@ fn an_edge_chosen_and_a_pin_added_leave_the_other_pins_where_they_stand() {
     done(&mut s, "part.box_size", json!({"width": 40, "height": 20}));
     for (pin, side, at) in [
         (0, "top", "4 mm"),
-        (1, "top", "20"),
+        (1, "top", "2 cm"),
         (2, "bottom", "12"),
         (3, "bottom", "28"),
     ] {

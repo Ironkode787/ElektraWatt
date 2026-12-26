@@ -231,6 +231,12 @@ fn the_marker_tool_takes_the_two_0v_wires_in_line_order() {
     assert_eq!(ghost["connections"], 2, "{ghost}");
     assert_eq!(ghost["text"], Value::Null);
     // The `n crossed` label of the crossing overlay names the two wires.
+    // A wrong size is refused at the field, not at the click on the wire.
+    let refused = s.dispatch("marker.fields", &json!({"csa": "thick"}));
+    assert!(matches!(refused, Outcome::Failed { .. }), "{refused:?}");
+    // A cross-section is typed as Properties takes it; the command gets the size it reads.
+    done(&mut s, "marker.fields", json!({"csa": "0,75 mm2"}));
+    assert_eq!(canvas(&s)["ghost"]["text"], "0,75 mm2");
     done(&mut s, "marker.fields", json!({"csa": "2.5"}));
     assert_eq!(canvas(&s)["ghost"]["text"], "2.5");
     let rev = s.revision();

@@ -654,10 +654,9 @@ impl Whole {
                     message: crate::properties::not_one_of_text(route_kind, path, &typed, &options),
                 };
             }
-            Err(InputError::Ambiguous { choices }) => {
-                let words: Vec<&str> = choices.iter().map(|(t, _)| t.as_str()).collect();
+            Err(why @ InputError::Ambiguous { .. }) => {
                 return Outcome::Failed {
-                    message: words.join(", "),
+                    message: super::tools::rejected_words(&why.why(&text)),
                 };
             }
         };

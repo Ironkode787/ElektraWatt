@@ -183,7 +183,7 @@ impl DuctDrawTool {
                 at: b,
                 kind: super::MarkerKind::Grid,
             }];
-            if let Some(len) = self.measure.valid_length() {
+            if let Some(len) = self.measure.valid_length(panel.decimal_comma) {
                 let end = end_along_dir(panel, c, self.measure.direction, len);
                 let b_end = sheet_of_surface(cx, panel, end);
                 items.extend(extension_guides(cx, panel, c, end));

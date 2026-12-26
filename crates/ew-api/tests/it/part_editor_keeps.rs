@@ -99,6 +99,32 @@ fn odd_cores() -> Value {
     ])
 }
 
+/// A new cable's description reads its protective conductor as its cores are stored, however its colour was typed.
+#[test]
+fn a_new_cables_description_reads_a_green_yellow_typed_in_words() {
+    let mut s = common::colleague_sample();
+    let mut d = s.new_part_draft().expect("a new part");
+    d.to_library = false;
+    for (field, text) in [
+        ("manufacturer", "Example"),
+        ("part_number", "OWN-GY"),
+        ("kind", "cable"),
+        ("cable.marking", "own"),
+        ("cable.colour.0", "BN"),
+        ("cable.colour.1", "BU"),
+        ("cable.colour.2", "green/yellow"),
+    ] {
+        s.set_draft_field(&mut d, field, text).expect(field);
+    }
+    let made = s.new_part_command(&d).expect("Save");
+    run(&mut s, &made.command).expect("saved");
+    let described = (s.query().parts().iter())
+        .find(|(_, c)| c.item.part_number.as_str() == "OWN-GY")
+        .map(|(_, c)| ew_derive::text_in(&c.item.description, None).to_owned())
+        .expect("the new part");
+    assert!(described.starts_with("3G1.5"), "{described}");
+}
+
 #[test]
 fn a_cable_parts_cores_show_and_keep_what_they_hold() {
     let mut s = common::colleague_sample();

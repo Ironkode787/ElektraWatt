@@ -6,7 +6,7 @@
 //! nothing selected. `symbol.prop` sets a row, for every selected thing that has it.
 
 use super::selection::{bounds, translate, value_mut, value_of};
-use super::{Item, ROLES, SymbolEditor, name_words, role_words, text_style_words};
+use super::{Item, ROLES, SymbolEditor, Why, name_words, role_words, text_style_words, why};
 use crate::{key, strings};
 use ew_api::symbols;
 use serde_json::{Value, json};
@@ -74,22 +74,30 @@ pub struct Sheet {
 
 impl Sheet {
     /// `value` for the row `key`: a number a person typed (`12,5`, `1.2 cm`, `90`) as the number the row holds, any
-    /// other value as it is. `None` is a text that is no number the row can hold.
-    pub(in crate::shell) fn typed(&self, key: &str, value: Value) -> Option<Value> {
+    /// other value as it is. Refused in words: a text that is no number the row can hold, or a length that reads two ways
+    /// in the window's decimal mark.
+    pub(in crate::shell) fn typed(&self, key: &str, value: Value) -> Result<Value, Why> {
         let row = self.rows.iter().find(|r| r.key == key).map(|r| &r.value);
-        let number = match (row, value.as_str()) {
-            (Some(RowValue::Mm(_)), Some(text)) => ew_api::output::parse_mm(text)? as f64 / 1e6,
-            (Some(RowValue::Degrees(_)), Some(text)) => {
-                text.trim().trim_end_matches('°').replace(',', ".").parse().ok()?
+        let invalid = || why(key!("symbol-prop-invalid"), &[]);
+        let number: f64 = match (row, value.as_str()) {
+            (Some(RowValue::Mm(_)), Some(text)) => {
+                if let Some(why) = ew_api::output::two_readings(text, strings::LengthOf::Library.comma()) {
+                    return Err(why);
+                }
+                ew_api::output::parse_mm(text).ok_or_else(invalid)? as f64 / 1e6
             }
-            _ => return Some(value),
+            (Some(RowValue::Degrees(_)), Some(text)) => {
+                let text = text.trim().trim_end_matches('°').replace(',', ".");
+                text.parse().map_err(|_| invalid())?
+            }
+            _ => return Ok(value),
         };
         let most = match row {
             Some(RowValue::Degrees(_)) => 360.0,
             _ => 1_000_000.0,
         };
         // Not a comparison that a not-a-number passes.
-        (number.abs() <= most).then(|| json!(number))
+        (number.abs() <= most).then(|| json!(number)).ok_or_else(invalid)
     }
 }
 

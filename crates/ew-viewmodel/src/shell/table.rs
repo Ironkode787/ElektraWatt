@@ -361,7 +361,7 @@ impl Frame {
                             key!("error-no-part"),
                             vec![typed.as_str().into()],
                         )),
-                        Err(InputError::Ambiguous { choices }) => CellValue::Ambiguous(choices),
+                        Err(InputError::Ambiguous { choices, .. }) => CellValue::Ambiguous(choices),
                         // The field's words, not the stored ones.
                         Err(InputError::NotOneOf { typed, options }) => CellValue::Invalid(
                             crate::properties::not_one_of_words(&kind, &path, &typed, &options),

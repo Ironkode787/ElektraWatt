@@ -184,9 +184,10 @@ impl CableRows {
             .filter(|n| (1..=MAX_CORES).contains(n))
     }
 
-    /// The cross-section, when it is one above nothing, read as Properties reads one (`1,5`, `AWG20`, `250 kcmil`).
+    /// The cross-section, when it is one above nothing, read as Properties reads one (`1,5`, `AWG20`, `250 kcmil`). A
+    /// typed one is asked about where it is checked ([`Session::check_cable`]), so its own mark is the decimal mark.
     fn size(&self) -> Option<ew_schema::Csa> {
-        crate::output::given_csa(&self.csa)
+        crate::output::given_csa(&self.csa, Some(self.csa.contains(',')))
     }
 
     /// Whether a cross-section is needed: always but for a bus cable's own cores, which may leave it out.
@@ -209,7 +210,9 @@ impl CableRows {
                 .iter()
                 .map(|r| TypeCore {
                     core: r.core.trim().to_owned(),
-                    colour: own_colour(&r.colour),
+                    // Without the project's profile: a name only it knows counts as no colour in this line.
+                    colour: crate::window::wire_colour(&r.colour, None)
+                        .and_then(|codes| serde_json::from_value(json!(codes)).ok()),
                     csa: size.clone(),
                     shield: false,
                     pair: None,
@@ -288,23 +291,26 @@ impl CableRows {
     }
 }
 
-/// An own colour as its codes: the typed text in capitals, two codes joined by `+`, `/` or nothing (`GNYE`); `None`
-/// for none and for text that is no colour code.
-fn own_colour(text: &str) -> Option<ColourSpec> {
-    let t: String = text
-        .trim()
-        .to_uppercase()
-        .chars()
-        .filter(|c| !matches!(c, '+' | '/' | ' ' | '-'))
-        .collect();
-    let codes = if t.is_empty() {
-        Vec::new()
-    } else if t.len() == 4 && t.is_ascii() {
-        vec![t[..2].to_owned(), t[2..].to_owned()]
-    } else {
-        vec![t]
-    };
-    serde_json::from_value(json!(codes)).ok()
+/// The message of the outer diameter `typed`, where `opened` is what the part holds: a length in millimetres above
+/// zero, or none; a new one that reads two ways to who typed it (`comma`, their mark) is refused too.
+fn check_diameter(typed: &str, opened: &str, comma: Option<bool>) -> Option<DraftMessage> {
+    let field = "cable.diameter";
+    let t = typed.trim();
+    if t.is_empty() {
+        return None;
+    }
+    if let Some(why) = (comma.filter(|_| typed != opened)).and_then(|c| crate::output::two_readings(t, c)) {
+        return Some(said(field, why));
+    }
+    match crate::output::parse_mm(t) {
+        None => Some(message(field, key!("error-part-length"), &[t])),
+        Some(n) if n <= 0 => {
+            let declared = ew_derive::part_fields::field("sections.cable.outer_diameter")
+                .expect("the cable's outer diameter is declared");
+            Some(crate::part_rows::not_above_zero(field, declared))
+        }
+        Some(_) => None,
+    }
 }
 
 /// `cable.<member>`, `cable.core.<row>` or `cable.colour.<row>` as (member, row).
@@ -401,15 +407,18 @@ pub(crate) fn rows_of(cores: &[CableCore], bus: Option<&BusSection>) -> CableRow
 }
 
 impl Session {
-    /// Sets member `m` (row `row` of the own marking's table) of the cable section `rows` to `text`, the table kept in
-    /// step with the count and the marking. Every member's message again, in the form's order.
+    /// Sets member `m` (row `row` of the own marking's table) of the cable section `rows` of the part `from` to `text`,
+    /// the table kept in step with the count and the marking. Every member's message again, in the form's order;
+    /// `comma` as in [`Session::check_cable`].
     pub(crate) fn set_cable_field(
         &self,
         rows: &mut CableRows,
         (m, row): (&str, Option<usize>),
         text: &str,
-        held: &[CableCore],
+        from: &ew_schema::Part,
+        comma: Option<bool>,
     ) -> Vec<DraftMessage> {
+        let held = from.sections.cable_cores.as_slice();
         let before = rows.marking.clone();
         let t = text.trim();
         match (m, row) {
@@ -417,7 +426,7 @@ impl Session {
             ("bus", _) => {
                 rows.bus = t.to_owned();
                 rows.fill_bus_cores(None);
-                return self.check_cable(rows, held);
+                return self.check_cable(rows, from, comma);
             }
             ("cores", _) => {
                 rows.cores = text.to_owned();
@@ -443,15 +452,23 @@ impl Session {
             _ => {}
         }
         rows.fit_table(&before, held);
-        self.check_cable(rows, held)
+        self.check_cable(rows, from, comma)
     }
 
-    /// The messages of the cable section `rows` of a part whose cores were `held`: the count a whole number from 1 to
-    /// 99, the cross-section one above nothing in any unit, a protective conductor only beside another core, a marking
-    /// of [`CABLE_MARKINGS`]; the own marking's cores each named, once, with a colour the project knows
+    /// The messages of the cable section `rows` of the part `from`: the count a whole number from 1 to 99, the
+    /// cross-section one above nothing in any unit, a protective conductor only beside another core, a marking of
+    /// [`CABLE_MARKINGS`]; the own marking's cores each named, once, with a colour the project knows
     /// ([`Session::typed_colours`], the rule of the Cable form's cores) or none, or the colour the row held, left as
-    /// it was shown.
-    pub(crate) fn check_cable(&self, rows: &CableRows, held: &[CableCore]) -> Vec<DraftMessage> {
+    /// it was shown; the outer diameter a length above zero. A cross-section or a diameter typed over what the part
+    /// holds is refused where it reads two ways to who typed it (`comma`, their mark).
+    pub(crate) fn check_cable(
+        &self,
+        rows: &CableRows,
+        from: &ew_schema::Part,
+        comma: Option<bool>,
+    ) -> Vec<DraftMessage> {
+        let held = from.sections.cable_cores.as_slice();
+        let opened = rows_of_part(from);
         let mut out = Vec::new();
         match rows.count() {
             None => out.push(message(
@@ -470,11 +487,13 @@ impl Session {
         {
             out.push(message("cable.bus", key!("error-part-bus-system"), &[word]));
         }
-        if rows.size().is_none() && (rows.needs_size() || !rows.csa.trim().is_empty()) {
-            // `1,500` is one; it reads two ways, which is said (doc 16 §6.3).
-            let key = if crate::output::csa_reads_two_ways(&rows.csa) {
-                key!("refusal-input-ambiguous")
-            } else if rows.csa.trim().is_empty() {
+        let two_ways = (rows.csa != opened.csa)
+            .then(|| crate::output::csa_reads_two_ways(&rows.csa, comma))
+            .flatten();
+        if let Some(why) = two_ways {
+            out.push(said("cable.csa", why));
+        } else if rows.size().is_none() && (rows.needs_size() || !rows.csa.trim().is_empty()) {
+            let key = if rows.csa.trim().is_empty() {
                 key!("error-cable-section-no-csa")
             } else {
                 key!("error-cable-section-csa")
@@ -512,6 +531,7 @@ impl Session {
                 }
             }
         }
+        out.extend(check_diameter(&rows.diameter, &opened.diameter, comma));
         out
     }
 
@@ -525,11 +545,13 @@ impl Session {
     pub(crate) fn cable_cores(
         &self,
         rows: &CableRows,
-        held: &[CableCore],
+        from: &ew_schema::Part,
+        comma: Option<bool>,
     ) -> Result<Vec<CableCore>, DraftMessage> {
-        if let Some(m) = self.check_cable(rows, held).into_iter().next() {
+        if let Some(m) = self.check_cable(rows, from, comma).into_iter().next() {
             return Err(m);
         }
+        let held = from.sections.cable_cores.as_slice();
         let own = rows.marking == "own";
         let mut cores: Vec<Value> = rows
             .cores_of(&rows.marking)

@@ -48,6 +48,18 @@ fn device(s: &Session, tag: &str) -> Id<Device> {
     )
 }
 
+/// In a project with a decimal comma `1.500` can mean 1500 to the person who typed it: a cylinder's Load is not
+/// taken as 1.5 N, and the refusal asks for the number to be typed so that it reads one way.
+#[test]
+fn a_load_with_the_other_mark_before_three_digits_is_not_guessed() {
+    let mut s = common::sample();
+    let comma = json!({"member": "languages", "value": {"source": "en-GB", "decimal_separator": "comma"}});
+    run(&mut s, "project.settings.set", comma);
+    let read = s.parse_field_input("device", "duty.load", "1.500");
+    let why = read.expect_err("1.500 reads two ways").why("1.500").english();
+    assert!(why.contains("1500") && why.contains("1,5"), "{why}");
+}
+
 /// The sample before its machine took its air: its medium deleted, its cylinders' cycles and loads cleared.
 fn sample() -> Session {
     let mut s = common::sample();

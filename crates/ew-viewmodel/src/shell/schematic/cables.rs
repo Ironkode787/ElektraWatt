@@ -537,9 +537,14 @@ impl Area<State> {
         let length = match given(p, "length") {
             None => None,
             Some(text) => {
+                let comma = project.session.decimal_comma();
+                if let Some(why) = ew_api::output::two_readings(&text, comma) {
+                    let message = crate::shell::tools::rejected_words(&why);
+                    return self.form_failed(CABLE_FROM_WIRES, message);
+                }
                 let parsed = project
                     .session
-                    .parse_field_input("device", "cable.length", &text.replace(',', "."))
+                    .parse_field_input("device", "cable.length", &text)
                     .ok()
                     .map(|parsed| parsed.value)
                     .filter(|v| v.get("manual").is_some() || v == "from_part");
@@ -1045,9 +1050,14 @@ impl Area<State> {
         let length = match given(p, "length") {
             None => None,
             Some(text) => {
+                let comma = project.session.decimal_comma();
+                if let Some(why) = ew_api::output::two_readings(&text, comma) {
+                    let message = crate::shell::tools::rejected_words(&why);
+                    return self.form_failed(BUS_CABLE, message);
+                }
                 let nm = project
                     .session
-                    .parse_field_input("device", "cable.length", &text.replace(',', "."))
+                    .parse_field_input("device", "cable.length", &text)
                     .ok()
                     .and_then(|parsed| parsed.value.get("manual").and_then(Value::as_i64));
                 let Some(nm) = nm else {

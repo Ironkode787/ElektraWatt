@@ -102,13 +102,17 @@ impl Whole {
                 return out;
             }
         }
-        let pressure = p_nom.trim().replace(',', ".");
-        if pressure.parse::<f64>().is_err() {
-            return self.form_failed(
-                MEDIUM_NEW.action,
-                strings::format(key!("error-medium-pressure"), &[p_nom.trim()]),
-            );
-        }
+        // Read as the Medium table reads a pressure.
+        let Some(session) = self.project_session() else {
+            return Outcome::refused(key!("reason-no-project"));
+        };
+        let pressure = match session.parse_field_input("medium", "p_nom", p_nom.trim()) {
+            Ok(parsed) => parsed.value,
+            Err(why) => {
+                let why = crate::shell::tools::rejected_words(&why.why(p_nom.trim()));
+                return self.form_failed(MEDIUM_NEW.action, why);
+            }
+        };
         let mut set = json!({"name": super::medium_name(&preset, name.trim()), "p_nom": pressure});
         if !discipline.is_empty() {
             set["discipline"] = Value::String(discipline);

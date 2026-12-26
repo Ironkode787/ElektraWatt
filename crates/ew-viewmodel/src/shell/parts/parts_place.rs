@@ -1251,6 +1251,8 @@ impl Area<State> {
         if !open.editable() {
             return Outcome::refused(key!("reason-part-not-yours"));
         }
+        // A part is no project's: what is typed into its sheet goes by the window's decimal mark.
+        open.sheet.comma = Some(crate::strings::LengthOf::Library.comma());
         // A piece's What it is chosen: its list is whole again.
         if field.starts_with("pieces[") && field.ends_with("].what") {
             open.piece_filter = None;

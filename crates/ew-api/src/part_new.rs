@@ -159,6 +159,7 @@ impl Session {
             to_library: true,
             own: false,
             users: 0,
+            comma: None,
             plc: crate::part_plc::PlcRows::new_part(),
             formed: Vec::new(),
             set_aside: Vec::new(),
@@ -293,7 +294,7 @@ impl Session {
             };
             if draft.new || without_diameter(&draft.cable) != without_diameter(&held_cable) {
                 p.sections.cable_cores = self
-                    .cable_cores(&draft.cable, &original.sections.cable_cores)
+                    .cable_cores(&draft.cable, original, draft.comma)
                     .map_err(PartDraftError::Field)?;
             }
             // The outer diameter's one home is the cable section (doc 12 §3.9); an older part's technical value goes.

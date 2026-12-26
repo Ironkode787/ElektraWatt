@@ -19,7 +19,8 @@
 //! with an intact `_ew_base` each cell is three-way (only the file changed it: applied; only EW: kept, EW-IMP-302; both,
 //! differently: EW-IMP-304, EW's value unless `take_file`), else two-way against the current value. A read-only cell
 //! edited is EW-IMP-301, an unknown ID EW-IMP-303, a number a spreadsheet wrote for a text (`1.10` read `1.1`)
-//! EW-IMP-305. Each applied cell is parsed as the grid parses it ([`Session::parse_field_input`]). The import is pure
+//! EW-IMP-305. Each applied cell is parsed as the grid parses it, but that a file's numbers are nobody's
+//! typing ([`Session::read_field_text`]). The import is pure
 //! over the bytes and the session: it reads no file, clock or network, and creates or deletes no record.
 
 use std::collections::BTreeMap;
@@ -1111,7 +1112,7 @@ impl Merge<'_> {
         }
         let ((kind, path), targets) = route;
         let (input, extra) = potential_input(&kind, &path, &file);
-        let value = match self.session.parse_field_input(&kind, &path, &input) {
+        let value = match self.session.read_field_text(&kind, &path, &input) {
             Ok(parsed) => CellValue::Valid(parsed.value),
             Err(e) => {
                 line.outcome = CellOutcome::Refused;

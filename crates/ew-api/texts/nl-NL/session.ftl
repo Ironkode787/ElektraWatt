@@ -143,6 +143,7 @@ error-not-one-of = “{ $p0 }” is geen van de keuzes: { $p1 }.
 refusal-input-not-a-value = “{ $p0 }” is geen van de waarden voor dit veld: { $p1 }
 refusal-input-not-a-column-value = “{ $p0 }” is geen van de waarden: { $p1 }
 refusal-input-ambiguous = “{ $p0 }” is op meer dan één manier te lezen: schrijf het zo dat het maar op één manier te lezen is
+refusal-input-two-readings = “{ $p0 }” kan { $p1 } of { $p2 } betekenen. Typ wat u bedoelt.
 refusal-input-quantity = “{ $p0 }” is geen hoeveelheid groter dan 0
 refusal-input-not-a-field = “{ $p0 }” is geen veld van { $p1 }
 refusal-input-plc-address = geef een adres (bijvoorbeeld Q0.1), auto, excluded of tbd

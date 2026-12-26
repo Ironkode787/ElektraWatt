@@ -40,6 +40,7 @@ use super::panel::PageSurfaceView;
 use super::properties::{DerivedRow, PropRow, Provenance, RowAction, RowLabel, RowValue};
 use super::scale_fit::{drawn_outline, layout_room, page_fitting_scale};
 use super::strip_edit::{StripEdit, StripEditError};
+use super::two_readings;
 use crate::commands::{
     AttachChildren, CarrierParamsParam, CentreThings, ChildSpec, DefineMedium, EditCarrier, EditEnclosure,
     EditFeature, EditLayoutSpace, EditSurface, HintCp, HoleChoiceEdit, KindName, LabelModeParam, LabelsParam,
@@ -219,12 +220,22 @@ pub fn parse_mm(text: &str) -> Option<i128> {
 }
 
 /// Why a typed text is no length [`read_mm`] gives.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 enum MmRefused {
     /// The text does not read as a length.
     NotALength,
     /// It reads as a length longer than a project holds (beyond ±[`ew_units::MAX_SAFE_INTEGER`] nm).
     TooLong,
+    /// Its number reads two ways to who typed it, in the words that ask which is meant.
+    TwoWays(crate::Text),
+}
+
+/// [`read_mm`] of a length typed in the project `q` reads, refused where its number reads two ways.
+fn typed_mm(q: &Q, text: &str) -> Result<i128, MmRefused> {
+    match two_readings(text, comma(q)) {
+        Some(why) => Err(MmRefused::TwoWays(why)),
+        None => read_mm(text),
+    }
 }
 
 /// [`parse_mm`] with the reason of a refusal: a length longer than a project holds is said as such.
@@ -287,7 +298,7 @@ fn read_mm_list(q: &Q, text: &str, n: usize) -> Result<Vec<i128>, MmRefused> {
     if parts.len() != n {
         return Err(MmRefused::NotALength);
     }
-    parts.iter().map(|p| read_mm(p)).collect()
+    parts.iter().map(|p| typed_mm(q, p)).collect()
 }
 
 /// The separator of a list of lengths as the project reads it back ([`read_mm_list`]).
@@ -574,8 +585,9 @@ impl Session {
         // value out of range, quoting the text.
         let too_long = || text!("refusal-input-out-of-range", text);
         // The typed length, or the row's refusal: `not` for text that is no length.
-        let length_or = |not: crate::Text| match read_mm(text) {
+        let length_or = |not: crate::Text| match typed_mm(&q, text) {
             Ok(v) => Ok(v),
+            Err(MmRefused::TwoWays(why)) => Err(LayoutEditError::Refused(why)),
             Err(MmRefused::TooLong) => Err(LayoutEditError::Refused(too_long())),
             Err(MmRefused::NotALength) => Err(LayoutEditError::Refused(not)),
         };
@@ -1015,6 +1027,7 @@ impl Session {
                 } else if !text.is_empty() {
                     let v = match read_mm_list(&q, text.trim_end_matches("mm").trim(), 2) {
                         Ok(v) => v,
+                        Err(MmRefused::TwoWays(why)) => return invalid(why),
                         Err(MmRefused::TooLong) => return invalid(too_long()),
                         Err(MmRefused::NotALength) => return invalid(pair_text()),
                     };
@@ -1253,13 +1266,14 @@ impl Session {
                 }
             }
             ("mounting_surface", "width" | "height" | "edge_margin") => {
-                let value = match read_mm(text) {
+                let value = match typed_mm(&q, text) {
                     Err(MmRefused::NotALength) if name == "edge_margin" && text.is_empty() => None,
                     Ok(l) if l > 0 || (name == "edge_margin" && l == 0) => match Nm::within_file(l) {
                         Some(nm) => Some(nm),
                         None => return invalid(too_long()),
                     },
                     Err(MmRefused::TooLong) => return invalid(too_long()),
+                    Err(MmRefused::TwoWays(why)) => return invalid(why),
                     _ => return invalid(text!("refusal-layout-length-above-zero")),
                 };
                 let mut surface = surface_edit(Id::from_uuid(edit.target));
@@ -1304,18 +1318,27 @@ impl Session {
                             v.push(0);
                             v
                         })
-                        .map_err(|two| if three == MmRefused::TooLong { three } else { two })
+                        // A count that does not fit says nothing: the other reading's refusal stands.
+                        .map_err(|two| {
+                            if three == MmRefused::NotALength {
+                                two
+                            } else {
+                                three
+                            }
+                        })
                 });
-                if v == Err(MmRefused::TooLong) {
-                    return invalid(too_long());
-                }
-                let Ok(v) = v else {
+                let v = match v {
+                    Ok(v) => v,
+                    Err(MmRefused::TooLong) => return invalid(too_long()),
+                    Err(MmRefused::TwoWays(why)) => return invalid(why),
                     // The row shows three lengths (x, y, z), so its refusal asks for three.
-                    return invalid(if comma(&q) {
-                        text!("refusal-layout-lengths-three-comma")
-                    } else {
-                        text!("refusal-layout-lengths-three")
-                    });
+                    Err(MmRefused::NotALength) => {
+                        return invalid(if comma(&q) {
+                            text!("refusal-layout-lengths-three-comma")
+                        } else {
+                            text!("refusal-layout-lengths-three")
+                        });
+                    }
                 };
                 let (Some(x), Some(y), Some(z)) = (
                     Nm::within_file(v[0]),
@@ -1433,6 +1456,7 @@ impl Session {
                         let v = match read_mm_list(&q, text, 2) {
                             Ok(v) => v,
                             Err(MmRefused::TooLong) => return invalid(too_long()),
+                            Err(MmRefused::TwoWays(why)) => return invalid(why),
                             Err(MmRefused::NotALength) => return invalid(pair_text()),
                         };
                         let (Some(x), Some(y)) = (Nm::within_file(v[0]), Nm::within_file(v[1])) else {

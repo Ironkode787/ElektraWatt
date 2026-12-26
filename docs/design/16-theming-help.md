@@ -215,8 +215,9 @@ rows_for: Rep → its functions → device row; Connection → connection row; C
    100,000 cells.
 2. If the first row matches at least half of the visible column labels (case-folded, in any shipped UI locale),
    treat it as a header and map columns by name; otherwise map by position from the focused cell.
-3. Parse each cell by column type. `Dec3`: a single comma and no dot is a decimal comma; "1,500" and "1.500" are
-   ambiguous and marked; a trailing unit equal to the column unit is stripped. Enums: by code or localised name,
+3. Parse each cell by column type. `Dec3`: read as the same text typed in the field
+   ([16-panels](16-panels.md) §6.3), so a number that reads two ways is marked; a trailing unit equal to the column
+   unit is stripped. Enums: by code or localised name,
    case-insensitive ("dbu" → DBU). Identifiers: NFC and confusable check. `MlText`: into the current edit language.
 4. Build the edit intents. If any cell is invalid or ambiguous, or rule §7.5 applies, open the preview grid;
    otherwise compile one `fields.set`.

@@ -73,28 +73,6 @@ fn height_text(cap: Nm, of: strings::LengthOf) -> String {
     ew_api::output::mm_sheet(i128::from(cap.0), of.comma())
 }
 
-/// A typed height (`2.5`, `2,5`, `2.5 mm`) as a cap height in nm; `None` when it is no positive number of mm.
-fn parse_height(text: &str) -> Option<Nm> {
-    let t = text.trim();
-    let t = t.strip_suffix("mm").unwrap_or(t).trim().replace(',', ".");
-    let (whole, frac) = t.split_once('.').unwrap_or((&t, ""));
-    if whole.is_empty() && frac.is_empty()
-        || !whole.chars().all(|c| c.is_ascii_digit())
-        || !frac.chars().all(|c| c.is_ascii_digit())
-        || whole.len() > 4
-    {
-        return None;
-    }
-    let whole: i64 = if whole.is_empty() { 0 } else { whole.parse().ok()? };
-    let mut micro = String::from(frac);
-    micro.truncate(6);
-    while micro.len() < 6 {
-        micro.push('0');
-    }
-    let nm = whole * 1_000_000 + micro.parse::<i64>().ok()?;
-    (nm > 0).then_some(Nm(nm))
-}
-
 /// One style of the page.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct TextStyleRow {
@@ -407,7 +385,7 @@ impl Area<State> {
         self.commit_noted(&cmd, None)
     }
 
-    /// `text_styles.set {style, height?, face?, bold?}`: one style's height (a cap height in mm, `2.5` or `2,5`), its
+    /// `text_styles.set {style, height?, face?, bold?}`: one style's height (a cap height, a typed length), its
     /// typeface (`standard`, `narrow`, `mono`, `technical_drawing`) and whether it is bold, in one step. A height that is no
     /// number, or one outside what prints (0.36 mm to 35.7 mm), is refused in words.
     pub(crate) fn act_text_styles_set(&mut self, p: &Map<String, Value>) -> Outcome {
@@ -416,7 +394,11 @@ impl Area<State> {
         };
         let mut style = or_return!(self.text_style_of(&key));
         if let Some(text) = or_return!(string_param(p, "height")) {
-            let Some(cap) = parse_height(text) else {
+            if let Some(why) = ew_api::output::two_readings(text, self.height_mark().comma()) {
+                return self.text_styles_refused(crate::shell::tools::rejected_words(&why));
+            }
+            let typed = ew_api::output::parse_mm(text).filter(|nm| *nm > 0);
+            let Some(cap) = typed.and_then(|nm| i64::try_from(nm).ok()).map(Nm) else {
                 return self.text_styles_refused(strings::format(key!("error-text-style-height"), &[text]));
             };
             let em = em_for_cap(cap);
@@ -514,21 +496,4 @@ impl Area<State> {
 /// The faces of the page's typeface list, in order, with their names.
 pub fn faces() -> Vec<(Typeface, String)> {
     TYPEFACES.iter().map(|f| (f.clone(), face_words(f))).collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn heights_read_as_a_person_types_them() {
-        assert_eq!(parse_height("2.5"), Some(Nm(2_500_000)));
-        assert_eq!(parse_height(" 2,5 mm "), Some(Nm(2_500_000)));
-        assert_eq!(parse_height("3"), Some(Nm(3_000_000)));
-        assert_eq!(parse_height(".9"), Some(Nm(900_000)));
-        assert_eq!(parse_height("1.2345678"), Some(Nm(1_234_567)));
-        for bad in ["", "mm", "-1", "0", "abc", "1.2.3", "99999", "1e3"] {
-            assert_eq!(parse_height(bad), None, "{bad}");
-        }
-    }
 }

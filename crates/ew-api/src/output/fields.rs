@@ -670,6 +670,15 @@ pub(crate) trait DisplayCx {
 pub(crate) trait ParseCx {
     /// The company codes of the project's colour profile (`ew_derive::settings::company_codes`).
     fn company_codes(&self) -> Vec<(String, String)>;
+    /// The project's colour profile, whose colour names a colour is typed by. None by default.
+    fn colour_profile(&self) -> Option<Value> {
+        None
+    }
+    /// The decimal mark of who types the text (`true` a comma), by which a number that reads two ways is refused
+    /// ([`two_readings`]); `None`, the default, for a text no person typed.
+    fn typed_comma(&self) -> Option<bool> {
+        None
+    }
     /// The part copies.
     fn part_copies(&self) -> Vec<PartCopyText>;
     /// The libraries' parts the project does not hold, which a Parts row may choose; their `id`
@@ -723,23 +732,22 @@ pub(crate) fn generic_path(row_path: &str) -> String {
 
 impl crate::Session {
     /// A text by the property grid's quantity rule (`4 A`, `0.75 mm²`; [`FieldType::Quantity`]), as the quantity's
-    /// JSON form: the sheet's technical values.
-    pub(crate) fn parse_quantity_text(&self, text: &str) -> Result<Value, InputError> {
-        let q = self.query();
-        let cx = super::properties::SheetCx::new(&q, self);
-        parse_input(&cx, &FieldType::Quantity, "", text).map(|p| p.value)
+    /// JSON form: the sheet's technical values. `comma` as in [`two_readings`].
+    pub(crate) fn parse_quantity_text(&self, text: &str, comma: Option<bool>) -> Result<Value, InputError> {
+        self.parse_typed_text(&FieldType::Quantity, "", text, comma)
     }
 
     /// Parses `text` as a value of type `ty` by the grid's rules, `member` the field's last path member (the part
-    /// editor's declared rows).
+    /// editor's declared rows). `comma` as in [`two_readings`].
     pub(crate) fn parse_typed_text(
         &self,
         ty: &FieldType,
         member: &str,
         text: &str,
+        comma: Option<bool>,
     ) -> Result<Value, InputError> {
         let q = self.query();
-        let cx = super::properties::SheetCx::new(&q, self);
+        let cx = super::properties::SheetCx::new(&q, self).typed(comma);
         parse_input(&cx, ty, member, text).map(|p| p.value)
     }
 }
@@ -784,11 +792,11 @@ mod tests {
     fn decimals_parse_leniently_and_ambiguously() {
         assert_eq!(parse(FieldType::Dec3, "0,75").unwrap(), "0.75");
         assert_eq!(parse(FieldType::Dec3, " 2.5 ").unwrap(), "2.5");
-        let Err(InputError::Ambiguous { choices }) = parse(FieldType::Dec3, "1,500") else {
+        let Err(InputError::Ambiguous { choices, .. }) = parse(FieldType::Dec3, "1,500") else {
             panic!("1,500 is ambiguous");
         };
-        assert_eq!(choices[0], ("1.5 (decimal)".to_owned(), Value::from("1.5")));
-        assert_eq!(choices[1], ("1500 (thousands)".to_owned(), Value::from("1500")));
+        assert_eq!(choices[0], ("1.5".to_owned(), Value::from("1.5")));
+        assert_eq!(choices[1], ("1500".to_owned(), Value::from("1500")));
         assert!(matches!(parse(FieldType::Dec3, "x"), Err(InputError::Invalid(_))));
     }
 
@@ -1148,7 +1156,7 @@ mod tests {
             };
             let back = match parse_input(&Cx, &ty, "location", &text) {
                 Ok(p) => p.value,
-                Err(InputError::Ambiguous { choices }) => choices[0].1.clone(),
+                Err(InputError::Ambiguous { choices, .. }) => choices[0].1.clone(),
                 Err(e) => panic!("{} {value} shown as {shown:?}: {e:?}", ty.word()),
             };
             assert_eq!(back, value, "{} shown as {shown:?}", ty.word());

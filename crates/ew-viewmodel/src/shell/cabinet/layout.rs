@@ -588,7 +588,7 @@ impl Area<State> {
             return Outcome::refused(key!("reason-layout-no-ghost"));
         };
         self.tool_takes_typed();
-        let Some(mm) = ew_api::output::parse_mm(&text) else {
+        let Ok(mm) = crate::tools::rail_draw::typed_length(&text, panel.decimal_comma) else {
             self.tools.layout_measure = Some((field, text));
             return Outcome::Done;
         };
@@ -629,11 +629,19 @@ impl Area<State> {
         Outcome::Done
     }
 
-    /// Why the measure typed cannot be, in the window's language, read when it is shown: a text that does not read as
-    /// millimetres, else the floating ghost's own refusal where it stands now; `None` when it can be.
+    /// Why the measure typed does not read, in the window's language: it is no length in millimetres, or it reads two
+    /// ways in the project.
+    fn measure_unread(&self, text: &str) -> Option<String> {
+        let comma = strings::LengthOf::project(self.project_session()).comma();
+        let why = crate::tools::rail_draw::typed_length(text, comma).err()?;
+        Some(crate::shell::text_words(&why))
+    }
+
+    /// Why the measure typed cannot be, read when it is shown: a text that does not read, else the floating ghost's own
+    /// refusal where it stands now; `None` when it can be.
     fn layout_measure_refusal(&self, text: &str) -> Option<String> {
-        if ew_api::output::parse_mm(text).is_none() {
-            return Some(strings::text(key!("layout-measure-unread")).to_owned());
+        if let Some(why) = self.measure_unread(text) {
+            return Some(why);
         }
         self.tools
             .tool
@@ -646,9 +654,8 @@ impl Area<State> {
     /// wherever the grid cursor is; a measure typed that does not read places nothing and says so under its field.
     pub(in crate::shell) fn layout_enter(&mut self) -> Outcome {
         if let Some((_, text)) = &self.tools.layout_measure
-            && ew_api::output::parse_mm(text).is_none()
+            && let Some(why) = self.measure_unread(text)
         {
-            let why = strings::text(key!("layout-measure-unread")).to_owned();
             return self.refuse_with(why, key!("reason-layout-refused"));
         }
         self.send_tool(&CanvasEvent::Activate)

@@ -914,6 +914,14 @@ impl ParseCx for WithPending<'_> {
         self.inner.company_codes()
     }
 
+    fn colour_profile(&self) -> Option<Value> {
+        self.inner.colour_profile()
+    }
+
+    fn typed_comma(&self) -> Option<bool> {
+        self.inner.typed_comma()
+    }
+
     fn part_copies(&self) -> Vec<PartCopyText> {
         let mut out = self.inner.part_copies();
         out.extend(self.pending.iter().cloned());

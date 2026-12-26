@@ -306,8 +306,8 @@ fn pattern_fill_from_the_keyboard() {
 
 /// TB4 in the window, from the keyboard and AccessKit actions: in the Cables table (-103W1, sorted by Cable) with the
 /// cursor on the first core's mm² cell, the platform's paste event with `0,75` and `1,500` opens the table card with
-/// the second cell ambiguous; Ctrl+Enter is refused while it blocks; an AccessKit click on the reading "1.5
-/// (decimal)" resolves it and Ctrl+Enter applies one command.
+/// the second cell ambiguous; Ctrl+Enter is refused while it blocks; an AccessKit click on the reading "1.5"
+/// resolves it and Ctrl+Enter applies one command.
 #[test]
 fn paste_resolve_and_apply_without_a_pointer() {
     let tmp = Tmp::new();
@@ -337,7 +337,7 @@ fn paste_resolve_and_apply_without_a_pointer() {
     key(&mut h, Modifiers::COMMAND, Key::Enter);
     assert_eq!(steps(h.state().shell()), n, "refused while a cell blocks");
     assert!(h.state().shell().table_gesture().is_some());
-    h.get_by_label("1.5 (decimal)").click_accesskit();
+    h.get_by_label("1.5").click_accesskit();
     settle(&mut h);
     assert_eq!(h.state().shell().table_gesture().map(|g| g.blocking()), Some(0));
     key(&mut h, Modifiers::COMMAND, Key::Enter);

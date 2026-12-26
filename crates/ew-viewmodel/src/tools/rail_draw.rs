@@ -99,8 +99,8 @@ pub(crate) struct DrawMeasure {
     pub end_x: Option<String>,
     pub end_y: Option<String>,
     pub typing: Option<&'static str>,
-    /// Why a typed measure cannot be taken, by key, worded when the card is built.
-    pub error: Option<Key<'static>>,
+    /// Why a typed measure cannot be taken, worded when the card is built.
+    pub error: Option<ew_api::Text>,
 }
 
 impl DrawMeasure {
@@ -194,7 +194,7 @@ pub(crate) fn build_draw_card(input: DrawCardInput<'_>) -> DrawCard {
         end_x,
         end_y,
         typing: measure.typing,
-        error: measure.error.map(|k| strings::text(k).to_owned()),
+        error: measure.error.as_ref().map(crate::shell::text_words),
         can_finish,
     }
 }
@@ -388,16 +388,29 @@ pub(crate) fn end_from_cursor_or_dir(
     end_along_dir(panel, start, dir, len)
 }
 
+/// A text by key that names nothing.
+fn said(key: Key<'static>) -> ew_api::Text {
+    strings::keyed(key, Vec::new())
+}
+
+/// A length typed in millimetres for a panel, `comma` the project's decimal mark; else why it is none.
+pub(crate) fn typed_length(text: &str, comma: bool) -> Result<i128, ew_api::Text> {
+    match ew_api::output::two_readings(text, comma) {
+        Some(why) => Err(why),
+        None => ew_api::output::parse_mm(text).ok_or_else(|| said(key!("layout-measure-unread"))),
+    }
+}
+
 /// Resolves the armed start point from typed `start_x` / `start_y` (defaulting to `cursor`, else `(0, 0)` datum).
 pub(crate) fn resolve_armed_start(
     panel: &PanelTables,
     measure: &DrawMeasure,
     cursor: Option<(i128, i128)>,
-) -> Result<(i128, i128), Key<'static>> {
+) -> Result<(i128, i128), ew_api::Text> {
     let (bx, by) = cursor.map(|c| panel.measured(c)).unwrap_or((0, 0));
-    let parse_or = |typed: &Option<String>, fallback: i128| -> Result<i128, Key<'static>> {
+    let parse_or = |typed: &Option<String>, fallback: i128| -> Result<i128, ew_api::Text> {
         match typed {
-            Some(t) => ew_api::output::parse_mm(t).ok_or(key!("layout-measure-unread")),
+            Some(t) => typed_length(t, panel.decimal_comma),
             None => Ok(fallback),
         }
     };
@@ -407,21 +420,18 @@ pub(crate) fn resolve_armed_start(
 }
 
 /// Parses a positive typed length in millimetres from `text`.
-pub(crate) fn parse_positive_mm(text: &str) -> Result<i128, Key<'static>> {
-    let Some(nm) = ew_api::output::parse_mm(text) else {
-        return Err(key!("layout-measure-unread"));
-    };
+pub(crate) fn parse_positive_mm(text: &str, comma: bool) -> Result<i128, ew_api::Text> {
+    let nm = typed_length(text, comma)?;
     if nm <= 0 {
-        return Err(key!("draw-measure-positive"));
+        return Err(said(key!("draw-measure-positive")));
     }
     Ok(nm)
 }
 
 impl DrawMeasure {
     /// The positive typed length in nm, if `length` holds one.
-    pub fn valid_length(&self) -> Option<i128> {
-        let t = self.length.as_deref()?;
-        ew_api::output::parse_mm(t).filter(|n| *n > 0)
+    pub fn valid_length(&self, comma: bool) -> Option<i128> {
+        parse_positive_mm(self.length.as_deref()?, comma).ok()
     }
 
     /// Updates `direction` from `"horizontal"` or `"vertical"`; returns `false` for another value.
@@ -478,7 +488,7 @@ pub(crate) fn apply_armed_measure(
                     *cursor = Some(start);
                     *snap = None;
                     if let Some(len_str) = measure.length.clone() {
-                        match parse_positive_mm(&len_str) {
+                        match parse_positive_mm(&len_str, panel.decimal_comma) {
                             Ok(len) => {
                                 measure.error = None;
                                 if commit {
@@ -513,7 +523,7 @@ pub(crate) fn apply_armed_measure(
                 return ArmedMeasureResult::Preview;
             }
             measure.length = Some(text.to_owned());
-            match parse_positive_mm(text) {
+            match parse_positive_mm(text, panel.decimal_comma) {
                 Ok(len) => match resolve_armed_start(panel, measure, *cursor) {
                     Ok(start) => {
                         *cursor = Some(start);
@@ -541,7 +551,7 @@ pub(crate) fn apply_armed_measure(
                 *cursor = Some(start);
                 *snap = None;
                 if let Some(len_str) = measure.length.clone() {
-                    match parse_positive_mm(&len_str) {
+                    match parse_positive_mm(&len_str, panel.decimal_comma) {
                         Ok(len) => {
                             measure.error = None;
                             let end = end_along_dir(panel, start, measure.direction, len);
@@ -620,7 +630,7 @@ pub(crate) fn apply_drawing_measure(
         "direction" => {
             let _ = measure.set_direction(text);
             if let Some(len_str) = measure.length.as_deref()
-                && let Ok(len) = parse_positive_mm(len_str)
+                && let Ok(len) = parse_positive_mm(len_str, panel.decimal_comma)
             {
                 *cursor = Some(end_along_dir(panel, anchor, measure.direction, len));
                 *snap = None;
@@ -635,14 +645,14 @@ pub(crate) fn apply_drawing_measure(
                 measure.end_y = None;
                 measure.error = None;
                 if commit {
-                    measure.error = Some(key!("draw-measure-positive"));
+                    measure.error = Some(said(key!("draw-measure-positive")));
                 }
                 return None;
             }
             measure.length = Some(text.to_owned());
             measure.end_x = None;
             measure.end_y = None;
-            match parse_positive_mm(text) {
+            match parse_positive_mm(text, panel.decimal_comma) {
                 Ok(len) => {
                     let end = end_from_cursor_or_dir(panel, anchor, *cursor, measure.direction, len);
                     *cursor = Some(end);
@@ -667,16 +677,19 @@ pub(crate) fn apply_drawing_measure(
                 measure.end_x = None;
             }
             measure.length = None;
-            let Some(val) = ew_api::output::parse_mm(text) else {
-                measure.error = Some(key!("layout-measure-unread"));
-                return None;
+            let val = match typed_length(text, panel.decimal_comma) {
+                Ok(val) => val,
+                Err(why) => {
+                    measure.error = Some(why);
+                    return None;
+                }
             };
             let (ax, ay) = panel.measured(anchor);
             let end = panel.from_measured(if is_x { (val, ay) } else { (ax, val) });
             *cursor = Some(end);
             *snap = None;
             if commit && end == anchor {
-                measure.error = Some(key!("draw-measure-positive"));
+                measure.error = Some(said(key!("draw-measure-positive")));
                 return None;
             }
             measure.error = None;
@@ -684,7 +697,7 @@ pub(crate) fn apply_drawing_measure(
         }
         "place" => {
             if let Some(len_str) = measure.length.clone() {
-                match parse_positive_mm(&len_str) {
+                match parse_positive_mm(&len_str, panel.decimal_comma) {
                     Ok(len) => {
                         let end = end_from_cursor_or_dir(panel, anchor, *cursor, measure.direction, len);
                         *cursor = Some(end);
@@ -703,7 +716,7 @@ pub(crate) fn apply_drawing_measure(
                 measure.error = None;
                 Some(c)
             } else {
-                measure.error = Some(key!("draw-measure-positive"));
+                measure.error = Some(said(key!("draw-measure-positive")));
                 None
             }
         }
@@ -845,7 +858,7 @@ impl RailDrawTool {
             Some((s, c))
         } else {
             self.measure
-                .valid_length()
+                .valid_length(panel.decimal_comma)
                 .map(|len| (c, end_along_dir(panel, c, self.measure.direction, len)))
         };
         if let Some((s, end)) = line_pair {

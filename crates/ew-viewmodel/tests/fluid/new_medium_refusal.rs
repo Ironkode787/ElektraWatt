@@ -48,6 +48,18 @@ fn a_medium_code_that_does_not_read_is_refused_as_the_command_refuses_it() {
     assert!(strings::set_locale("en"));
 }
 
+/// The form reads a pressure as the Medium table does: with its unit after the number, a lone decimal point or comma.
+#[test]
+fn a_new_medium_takes_a_pressure_typed_with_its_unit() {
+    let tmp = Tmp::new("medium-pressure-unit");
+    let mut s = tmp.new_project_in(Mode::Gui, &[]);
+    for (name, typed) in [("Air", "6 bar"), ("Water", "3bar"), ("Oil", ",5"), ("Gas", "6,0")] {
+        done(&mut s, "fluid.medium_new", json!({"name": name, "p_nom": typed}));
+    }
+    let refused = refused(&mut s, json!({"name": "Steam", "p_nom": "0.6 MPa"}));
+    assert!(refused.contains("bar"), "{refused}");
+}
+
 /// A Name that does not read is refused at the Name, under the fields; one typed in a decomposed form is taken composed
 /// (FT-2543).
 #[test]

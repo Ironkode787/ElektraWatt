@@ -126,6 +126,9 @@ pub struct PartSheet {
     pub bus: Vec<BusRow>,
     /// Whether Save also adds a new part to the person's own parts library ("My parts").
     pub to_library: bool,
+    /// The decimal mark of who types into the sheet (`true` a comma), which the window sets: a number that reads two
+    /// ways to them is refused ([`crate::output::two_readings`]); `None` for a sheet nobody types into.
+    pub comma: Option<bool>,
     /// The PLC section of a new part (doc 10 §2.6) as its form's texts; no role: none.
     pub plc: crate::part_plc::PlcRows,
     /// The cable section: a cable part's cores as its form's texts, edited where the PLC section is.
@@ -1015,6 +1018,8 @@ pub(crate) enum TechRefusal {
     OutOfRange,
     /// Why the text reads as neither a number with its unit nor a word.
     Unread(crate::Text),
+    /// Its number reads two ways to who typed it, in the words that ask which is meant.
+    TwoWays(crate::Text),
 }
 
 impl TechRefusal {
@@ -1024,7 +1029,7 @@ impl TechRefusal {
         match self {
             TechRefusal::NotIn(unit) => message(&field, key!("error-part-tech-unit"), &[t, unit]),
             TechRefusal::OutOfRange => said(&field, text!("refusal-input-out-of-range", t.to_owned())),
-            TechRefusal::Unread(why) => said(&field, why),
+            TechRefusal::Unread(why) | TechRefusal::TwoWays(why) => said(&field, why),
         }
     }
 
@@ -1034,6 +1039,7 @@ impl TechRefusal {
             TechRefusal::NotIn(unit) => text!("error-part-tech-unit", t.to_owned(), unit),
             TechRefusal::OutOfRange => text!("refusal-input-out-of-range", t.to_owned()),
             TechRefusal::Unread(why) => text!("refusal-tech-value", t.to_owned(), why),
+            TechRefusal::TwoWays(why) => why,
         }
     }
 }
@@ -1263,6 +1269,7 @@ impl Session {
                 .map(|b| b.ports.iter().map(BusRow::of).collect())
                 .unwrap_or_default(),
             to_library: false,
+            comma: None,
             plc: p
                 .sections
                 .plc
@@ -1384,28 +1391,11 @@ impl Session {
             if !draft.new && !draft.own {
                 return Err(PartDraftError::Refused(key!("reason-part-section-held")));
             }
-            let held = draft.original.sections.cable_cores.clone();
-            let found = self.set_cable_field(&mut draft.cable, f, text, &held);
+            let found = self.set_cable_field(&mut draft.cable, f, text, &draft.original, draft.comma);
             draft
                 .messages
                 .retain(|x| crate::part_cable::cable_field(&x.field).is_none());
             draft.messages.extend(found);
-            // The outer diameter is a length in millimetres above zero.
-            if f.0 == "diameter" && !text.trim().is_empty() {
-                match crate::output::parse_mm(text) {
-                    None => draft
-                        .messages
-                        .push(message(field, key!("error-part-length"), &[text.trim()])),
-                    Some(n) if n <= 0 => {
-                        let declared = ew_derive::part_fields::field("sections.cable.outer_diameter")
-                            .expect("the cable's outer diameter is declared");
-                        draft
-                            .messages
-                            .push(crate::part_rows::not_above_zero(field, declared));
-                    }
-                    Some(_) => {}
-                }
-            }
             return match draft.message(field) {
                 Some(m) => Err(PartDraftError::Field(m.clone())),
                 None => Ok(()),
@@ -1595,7 +1585,7 @@ impl Session {
                 draft.tech.sort_by(|a, b| a.0.cmp(&b.0));
             }
         }
-        self.tech_value(key, t)
+        self.tech_value(key, t, draft.comma)
             .map(|_| ())
             .map_err(|why| why.message(key, t))
     }
@@ -1603,20 +1593,23 @@ impl Session {
     /// Technical value `key` typed as `t`, the one rule of a part's field in Parts and a device's row in Properties
     /// (doc 07 §2.5): a value with a declared unit ([`crate::part_rows::unit_of`]) in that unit
     /// ([`Session::tech_in_unit`]), another a quantity with its unit or an identifier.
-    pub(crate) fn tech_value(&self, key: &str, t: &str) -> Result<TechVal, TechRefusal> {
+    pub(crate) fn tech_value(&self, key: &str, t: &str, comma: Option<bool>) -> Result<TechVal, TechRefusal> {
         let t = t.trim();
+        if let Some(why) = comma.and_then(|c| crate::output::two_readings(t, c)) {
+            return Err(TechRefusal::TwoWays(why));
+        }
         match crate::part_rows::unit_of(&format!("tech:{key}")) {
-            Some(unit) => self.tech_in_unit(unit, t),
-            None => self.read_tech_value(t).map_err(TechRefusal::Unread),
+            Some(unit) => self.tech_in_unit(unit, t, comma),
+            None => self.read_tech_value(t, comma).map_err(TechRefusal::Unread),
         }
     }
 
     /// A technical value without a declared unit as a person types it: a text that starts with a digit a number with
     /// its unit by the property grid's quantity rule (`16 A`, `0.75 mm²`), any other a word (`C`); `Err` with why it
     /// does not read.
-    fn read_tech_value(&self, t: &str) -> Result<TechVal, crate::Text> {
+    fn read_tech_value(&self, t: &str, comma: Option<bool>) -> Result<TechVal, crate::Text> {
         if t.starts_with(|c: char| c.is_ascii_digit()) {
-            let parsed = self.parse_quantity_text(t).map_err(|e| e.why(t))?;
+            let parsed = self.parse_quantity_text(t, comma).map_err(|e| e.why(t))?;
             serde_json::from_value(parsed).map_err(|e| crate::serde_error_text(&e))
         } else {
             Ident::from_input(t)
@@ -1628,7 +1621,7 @@ impl Session {
     /// A technical value given in `unit` (`W`): its number, with the unit after it or without, and k, M or m before the
     /// unit (7.5 kW is 7500 W, 500 mA is 0.5 A); another unit, or a number the unit cannot hold to the thousandth, is
     /// no value in the unit ([`TechRefusal::NotIn`]), a number too large for any value out of range.
-    fn tech_in_unit(&self, unit: &'static str, t: &str) -> Result<TechVal, TechRefusal> {
+    fn tech_in_unit(&self, unit: &'static str, t: &str, comma: Option<bool>) -> Result<TechVal, TechRefusal> {
         let not_in = || TechRefusal::NotIn(unit);
         let number = t.strip_suffix(unit).unwrap_or(t).trim_end();
         let (number, scale) = match number.char_indices().last() {
@@ -1645,7 +1638,7 @@ impl Session {
             return Err(TechRefusal::OutOfRange);
         }
         let parsed = self
-            .parse_quantity_text(&format!("{number} {unit}"))
+            .parse_quantity_text(&format!("{number} {unit}"), comma)
             .map_err(|_| not_in())?;
         let mut q: ew_schema::Quantity = serde_json::from_value(parsed).map_err(|_| not_in())?;
         if q.unit.symbol() != unit {
@@ -1747,7 +1740,7 @@ impl Session {
                 continue;
             }
             let value = self
-                .tech_value(k, v)
+                .tech_value(k, v, draft.comma)
                 .map_err(|why| PartDraftError::Field(why.message(k, v.trim())))?;
             match old {
                 Some(old) if old.value == value => tech.push(old.clone()),

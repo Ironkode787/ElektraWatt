@@ -446,7 +446,14 @@ impl Session {
             return Ok(vec![(path.to_owned(), parsed?.value)]);
         }
         let voltage = parsed
-            .map_err(|_| InputError::Invalid(text!("refusal-potential-voltage", text.trim())))?
+            .map_err(|why| {
+                InputError::Invalid(match why {
+                    InputError::Ambiguous {
+                        words: Some(words), ..
+                    } => words,
+                    _ => text!("refusal-potential-voltage", text.trim()),
+                })
+            })?
             .value;
         let current = current.map_or(Value::Null, |(_, v)| v);
         Ok(vec![

@@ -51,7 +51,7 @@ impl Area<State> {
         let value = p.get("value").cloned().unwrap_or(Value::Null);
         let refused = || why(key!("symbol-prop-invalid"), &[]);
         let value = match self.symbol_sheet() {
-            Some(sheet) => sheet.typed(key, value).ok_or_else(refused)?,
+            Some(sheet) => sheet.typed(key, value)?,
             None => value,
         };
         let editor = self

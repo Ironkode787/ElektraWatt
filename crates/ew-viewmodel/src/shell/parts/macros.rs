@@ -1043,20 +1043,23 @@ impl Area<State> {
             Ok(k) => k.to_lowercase(),
             Err(e) => return self.save_done(e),
         };
-        // The insertion point's coordinates: a number (a script) or a text (the dialog's field), mm.
+        // The insertion point's coordinates: a number (a script) or a length typed in the dialog's field, mm.
+        let of = strings::LengthOf::project(self.project_session());
         let coordinate = |name: &str| -> Result<Option<f64>, Outcome> {
             match p.get(name) {
                 None | Some(Value::Null) => Ok(None),
                 Some(Value::Number(n)) => Ok(n.as_f64().filter(|v| v.is_finite())),
                 Some(Value::String(t)) if t.trim().is_empty() => Ok(None),
-                Some(Value::String(t)) => t
-                    .trim()
-                    .replace(',', ".")
-                    .parse::<f64>()
-                    .ok()
-                    .filter(|v| v.is_finite())
-                    .map(Some)
-                    .ok_or_else(|| failed(key!("error-bad-param"), &[name])),
+                Some(Value::String(t)) => {
+                    if let Some(why) = ew_api::output::two_readings(t, of.comma()) {
+                        return Err(Outcome::Failed {
+                            message: crate::shell::tools::rejected_words(&why),
+                        });
+                    }
+                    ew_api::output::parse_mm(t)
+                        .map(|nm| Some(nm as f64 / 1e6))
+                        .ok_or_else(|| failed(key!("error-bad-param"), &[name]))
+                }
                 Some(_) => Err(failed(key!("error-bad-param"), &[name])),
             }
         };
@@ -1064,7 +1067,11 @@ impl Area<State> {
             (Ok(x), Ok(y)) => (x, y),
             (Err(e), _) | (_, Err(e)) => return self.save_done(e),
         };
-        let mm_text = |v: Option<f64>| v.map(|v| format!("{v}")).unwrap_or_default();
+        // The dialog's fields read back what they show: the project's decimal mark.
+        let mm_text = |v: Option<f64>| {
+            v.map(|v| strings::mm_number(&format!("{v}"), of))
+                .unwrap_or_default()
+        };
         let (x_text, y_text) = (mm_text(x_mm), mm_text(y_mm));
         let value_sets = match value_sets_param(p) {
             Ok(v) => v.unwrap_or_default(),

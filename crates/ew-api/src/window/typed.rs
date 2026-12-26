@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Wire colours as a person types them (the Wire marker's Colours field, the cores of the Cable form): a code in
-//! any case (`BK`, `bk`), two codes of one wire joined by `+` or `/` or written together (`GN+YE`, `GNYE`), a company
-//! code the project's colour profile declares, or a colour's name from that profile (`Black`) or in the program's own
-//! words (`black`, `zwart`). Several wires take a list, separated by commas (`BK, BU`) or, without a comma, by spaces
-//! (`BK BU`).
+//! Wire colours as a person types them (the Wire marker's Colours field, the cores of the Cable form, the Colour row,
+//! the wizard's colour table): a code in any case (`BK`, `bk`), two codes of one wire joined by `+`, `/`, `-` or a
+//! space, or written together (`GN+YE`, `GNYE`, `DBUWH`), a company code the project's colour profile declares, or a
+//! colour's name from that profile (`Black`) or in the program's own words (`black`, `zwart`, `groen-geel`). Several
+//! wires take a list, separated by commas (`BK, BU`) or, without a comma, by spaces (`BK BU`).
 
 use std::collections::BTreeSet;
 
@@ -40,10 +40,7 @@ impl Session {
             .extra
             .get("colour_profile")
             .cloned();
-        let company: Vec<String> = profile
-            .as_ref()
-            .map(|p| ew_derive::company_codes(p).into_iter().map(|(c, _)| c).collect())
-            .unwrap_or_default();
+        let company = company_of(profile.as_ref());
         let names = profile.as_ref().map(colour_names).unwrap_or_default();
         let entries: Vec<&str> = if text.contains(',') {
             text.split(',').map(str::trim).filter(|e| !e.is_empty()).collect()
@@ -66,9 +63,23 @@ impl Session {
     }
 }
 
+/// The codes of the colour of one wire as a person types it (module documentation), with the names and company codes of
+/// `profile`, a colour profile as the project holds it; `None` where `text` is no colour.
+pub fn wire_colour(text: &str, profile: Option<&Value>) -> Option<Vec<String>> {
+    let names = profile.map(colour_names).unwrap_or_default();
+    entry_codes(text, &company_of(profile), &names)
+}
+
+/// The company codes a colour profile declares.
+fn company_of(profile: Option<&Value>) -> Vec<String> {
+    profile
+        .map(|p| ew_derive::company_codes(p).into_iter().map(|(c, _)| c).collect())
+        .unwrap_or_default()
+}
+
 /// The colour names of a colour profile: each row's `colour_name` in every language it gives, lower case, with
 /// the row's codes.
-fn colour_names(profile: &Value) -> Vec<(String, Vec<String>)> {
+pub(crate) fn colour_names(profile: &Value) -> Vec<(String, Vec<String>)> {
     let mut out = Vec::new();
     let mut seen = BTreeSet::new();
     for row in profile
@@ -110,29 +121,40 @@ fn code(typed: &str, company: &[String]) -> Option<String> {
         .or_else(|| ew_derive::text::iec_colour_named(typed).map(|c| c.as_str().to_owned()))
 }
 
-/// The codes of one entry: a colour's name, codes joined by `+` or `/`, one code, or two IEC codes written together.
-fn entry_codes(entry: &str, company: &[String], names: &[(String, Vec<String>)]) -> Option<Vec<String>> {
-    let lower = entry.trim().to_lowercase();
+/// The codes of one entry: a colour's name, one code, two codes or words joined by `+`, `/`, `-` or a space, or two
+/// codes written together.
+pub(crate) fn entry_codes(
+    entry: &str,
+    company: &[String],
+    names: &[(String, Vec<String>)],
+) -> Option<Vec<String>> {
+    let entry = entry.trim();
+    let lower = entry.to_lowercase();
     if let Some((_, codes)) = names.iter().find(|(n, _)| *n == lower) {
         return Some(codes.clone());
     }
-    let parts: Vec<&str> = entry.split(['+', '/']).map(str::trim).collect();
-    if parts.len() > 2 || parts.iter().any(|p| p.is_empty()) {
-        return None;
+    if let Some(one) = code(entry, company) {
+        return Some(vec![one]);
     }
-    let codes: Option<Vec<String>> = parts.iter().map(|p| code(p, company)).collect();
-    if let Some(codes) = codes {
-        return Some(codes);
+    let mut parts: Vec<&str> = entry.split(['+', '/', '-']).map(str::trim).collect();
+    if parts.len() == 1 {
+        parts = entry.split_whitespace().collect();
     }
-    // Two IEC codes written together (`GNYE`).
-    let upper = entry.to_uppercase();
-    if parts.len() == 1 && upper.len() == 4 && upper.is_ascii() {
-        let (a, b) = upper.split_at(2);
-        if a.parse::<IecColour>().is_ok() && b.parse::<IecColour>().is_ok() {
-            return Some(vec![a.to_owned(), b.to_owned()]);
+    match parts.len() {
+        2 => parts.iter().map(|p| code(p, company)).collect(),
+        // Two codes written together (`GNYE`, `DBUWH`); a colour's word is no half of one.
+        1 => {
+            let is_code = |c: &str| {
+                c.to_uppercase().parse::<IecColour>().is_ok()
+                    || company.iter().any(|k| k.eq_ignore_ascii_case(c))
+            };
+            (entry.char_indices().skip(1))
+                .map(|(k, _)| entry.split_at(k))
+                .find(|(a, b)| is_code(a) && is_code(b))
+                .and_then(|(a, b)| Some(vec![code(a, company)?, code(b, company)?]))
         }
+        _ => None,
     }
-    None
 }
 
 #[cfg(test)]
@@ -151,10 +173,22 @@ mod tests {
         assert_eq!(codes("GN/YE"), Some(vec!["GN".to_owned(), "YE".to_owned()]));
         assert_eq!(codes("gnye"), Some(vec!["GN".to_owned(), "YE".to_owned()]));
         assert_eq!(codes("Blauw"), Some(vec!["BU".to_owned()]));
+        assert_eq!(codes("blue"), Some(vec!["BU".to_owned()]));
         assert_eq!(
             codes("green/yellow"),
             Some(vec!["GN".to_owned(), "YE".to_owned()])
         );
+        // Joined by a hyphen or a space; a company code written together with an IEC one.
+        for typed in ["groen-geel", "groen/geel", "GN-YE", "gn ye"] {
+            assert_eq!(
+                codes(typed),
+                Some(vec!["GN".to_owned(), "YE".to_owned()]),
+                "{typed}"
+            );
+        }
+        assert_eq!(codes("dbuwh"), Some(vec!["DBU".to_owned(), "WH".to_owned()]));
+        assert_eq!(codes(""), None);
+        assert_eq!(codes("GN YE BU"), None);
         assert_eq!(codes("XX"), None);
         assert_eq!(codes("BK+BU+GN"), None);
         assert_eq!(codes("BK++BU"), None);

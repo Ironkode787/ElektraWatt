@@ -209,7 +209,8 @@ impl Area<State> {
         Some((caption.to_owned(), location.to_owned()))
     }
 
-    /// `marker.fields {csa?, colours?}`: the Wire marker tool's fields; `""` clears one. `colours` is what a person
+    /// `marker.fields {csa?, colours?}`: the Wire marker tool's fields; `""` clears one. `csa` is what a person types
+    /// for a wire's cross-section, refused in words where it is none. `colours` is what a person
     /// types (`Session::typed_colours`: `BK`, `bk`, `BK, BU`, `GN+YE`, a colour's name from the colour profile): one
     /// entry per wire, or one entry for every wire crossed. An entry the project does not know is refused in words
     /// with the codes it knows.
@@ -222,9 +223,20 @@ impl Area<State> {
         }
         let csa = match p.get("csa") {
             None => None,
+            Some(Value::String(s)) if s.trim().is_empty() => Some(None),
             Some(Value::String(s)) => {
-                let text = s.trim();
-                Some((!text.is_empty()).then(|| text.to_owned()))
+                let project = or_return!(crate::shell::gated(&self.project));
+                match project
+                    .session
+                    .parse_field_input("connection", "overrides.csa", s)
+                {
+                    Ok(parsed) => Some(Some((s.trim().to_owned(), parsed.value))),
+                    Err(why) => {
+                        return Outcome::Failed {
+                            message: crate::shell::tools::rejected_words(&why.why(s)),
+                        };
+                    }
+                }
             }
             Some(_) => return failed(key!("error-bad-param"), &["csa"]),
         };

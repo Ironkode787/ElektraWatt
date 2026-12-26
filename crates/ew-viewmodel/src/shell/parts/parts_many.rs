@@ -164,6 +164,7 @@ impl Area<State> {
         }
         let mut sheets: Vec<PartSheet> = many.sheets.iter().map(|(s, _)| s.clone()).collect();
         for s in &mut sheets {
+            s.comma = Some(strings::LengthOf::Library.comma());
             match session.set_draft_field(s, field, value) {
                 Ok(()) => {}
                 Err(PartDraftError::Field(m)) => {

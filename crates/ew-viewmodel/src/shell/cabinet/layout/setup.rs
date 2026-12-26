@@ -197,6 +197,12 @@ impl Area<State> {
                 Value::Number(n) => n.to_string(),
                 _ => return failed(key!("error-bad-param"), &[name]),
             };
+            let comma = strings::LengthOf::project(self.project_session()).comma();
+            if let Some(why) = ew_api::output::two_readings(&text, comma) {
+                return Outcome::Failed {
+                    message: crate::shell::tools::rejected_words(&why),
+                };
+            }
             match ew_api::output::parse_mm(&text).filter(|n| *n > 0 && *n <= 10_000_000_000) {
                 Some(nm) if first => size.0 = nm,
                 Some(nm) => size.1 = nm,

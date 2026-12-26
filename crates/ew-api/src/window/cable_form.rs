@@ -254,10 +254,11 @@ pub struct CableRefused {
 
 /// The written type `text` (module documentation): its core count, whether it has a green-yellow core and its
 /// cross-section, read as Properties reads one (`1,5`, `1.5 mm²`, `AWG20`, `250 kcmil`); `None` when it is not a type.
+/// `comma` is the mark of who typed it, `None` where nobody did.
 /// It reads back every type [`ew_derive::cable_type_text`] writes with a cross-section (`3G1.5`, `2X AWG20`).
-fn written_type(text: &str) -> Option<(usize, bool, Csa)> {
+fn written_type(text: &str, comma: Option<bool>) -> Option<(usize, bool, Csa)> {
     let (count, pe, size) = written_parts(text)?;
-    let csa = crate::output::given_csa(size)?;
+    let csa = crate::output::given_csa(size, comma)?;
     ((1..=99).contains(&count) && (count > 1 || !pe)).then_some((count, pe, csa))
 }
 
@@ -587,7 +588,7 @@ impl Session {
                 .collect();
             return Some((cores, None));
         }
-        if let Some((count, pe, csa)) = written_type(text) {
+        if let Some((count, pe, csa)) = written_type(text, Some(self.decimal_comma())) {
             let lead = (self.lead_of(wires)).and_then(|l| l.written_cores(count, pe, &csa));
             return Some((lead.unwrap_or_else(|| written_cores(count, pe, csa)), None));
         }
@@ -1030,14 +1031,19 @@ impl Session {
             // A number several makers have names no one part.
             self.cable_part_named(type_text)?;
             // A type whose cross-section reads two ways (`2X1,500`) is said to (doc 16 §6.3).
-            let two_ways =
-                written_parts(type_text).is_some_and(|(_, _, size)| crate::output::csa_reads_two_ways(size));
-            let key = if two_ways {
-                key!("refusal-input-ambiguous")
-            } else {
-                key!("error-cable-type")
-            };
-            return Err(refused(key, vec![type_text.trim().to_owned()]));
+            let two_ways = written_parts(type_text)
+                .and_then(|(_, _, size)| crate::output::csa_reads_two_ways(size, Some(self.decimal_comma())));
+            if let Some(why) = two_ways {
+                let args = why.args().iter().filter_map(|a| match a {
+                    ew_l10n::TextArg::Plain(s) => Some(s.clone()),
+                    _ => None,
+                });
+                return Err(refused(why.key(), args.collect()));
+            }
+            return Err(refused(
+                key!("error-cable-type"),
+                vec![type_text.trim().to_owned()],
+            ));
         };
         let existing: Vec<Conductor> = cable.map(|c| self.conductors_of(c)).unwrap_or_default();
         let known = |core: &str| {
@@ -1340,7 +1346,7 @@ mod tests {
     use super::*;
 
     fn cores(text: &str) -> Vec<String> {
-        let (n, pe, csa) = written_type(text).unwrap();
+        let (n, pe, csa) = written_type(text, None).unwrap();
         written_cores(n, pe, csa).into_iter().map(|c| c.core).collect()
     }
 
@@ -1351,10 +1357,13 @@ mod tests {
         assert_eq!(cores("2g1.5"), ["BN", "GNYE"]);
         assert_eq!(cores("4x0.75"), ["BU", "BN", "BK", "GY"]);
         assert_eq!(cores("7G1.5"), ["1", "2", "3", "4", "5", "6", "GNYE"]);
-        assert_eq!(written_type("3G1.5").map(|t| t.2), Some(Csa::Mm2(Dec3(1_500))));
-        assert_eq!(written_type("2x awg 20").map(|t| t.2), Some(Csa::Awg(20)));
+        assert_eq!(
+            written_type("3G1.5", None).map(|t| t.2),
+            Some(Csa::Mm2(Dec3(1_500)))
+        );
+        assert_eq!(written_type("2x awg 20", None).map(|t| t.2), Some(Csa::Awg(20)));
         for not in ["", "G1.5", "3G", "3Y1.5", "0x1.5", "1G1.5", "3x0", "2X AWG50"] {
-            assert_eq!(written_type(not), None, "{not}");
+            assert_eq!(written_type(not, None), None, "{not}");
         }
     }
 

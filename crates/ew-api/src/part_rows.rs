@@ -1126,16 +1126,16 @@ impl Session {
     }
 
     /// The value of a declared row's or cell's text: `Value::Null` for an empty text; the check's message for a text
-    /// that does not parse, for a length not above zero where the row asks it, for a part number no part has or several
-    /// makers have and for an accessory that a wire consumes. `docs` gets the documents a library part named by number
-    /// needs.
+    /// that does not parse, for a number that reads two ways to who typed it (`comma`, their mark), for a length not
+    /// above zero where the row asks it, for a part number no part has or several makers have and for an accessory
+    /// that a wire consumes. `docs` gets the documents a library part named by number needs.
     fn row_value(
         &self,
         q: &Q,
         field: &str,
         ty: &FieldType,
         positive: bool,
-        text: &str,
+        (text, comma): (&str, Option<bool>),
         docs: &mut Vec<Value>,
     ) -> Result<Value, DraftMessage> {
         // A number typed with the unit the sheet writes after it is that number; a refusal quotes the text as typed.
@@ -1149,7 +1149,7 @@ impl Session {
         if unit_of(field) == Some("mm²")
             && !matches!(ty.inner(), FieldType::Csa)
             // csa-form: only a size typed as a gauge is turned into its area; one in mm² stays as typed.
-            && let Some(c @ (ew_schema::Csa::Awg(_) | ew_schema::Csa::Kcmil(_))) = crate::output::given_csa(t)
+            && let Some(c @ (ew_schema::Csa::Awg(_) | ew_schema::Csa::Kcmil(_))) = crate::output::given_csa(t, comma)
             && let Some(area) = c.area_mm2()
         {
             return Ok(Value::String(area.to_string()));
@@ -1165,6 +1165,9 @@ impl Session {
         // A length is millimetres as the layout's fields take them (`6,2`, `22.5`), at least zero, above zero where the
         // row asks it, which a length of 0 or less is told in words of its own; anything else is no length.
         if matches!(ty.inner(), FieldType::Nm) {
+            if let Some(why) = comma.and_then(|c| crate::output::two_readings(t, c)) {
+                return Err(said(field, why));
+            }
             let declared = ew_derive::part_fields::field(field);
             let no_length = || match declared.filter(|_| in_metres(field)) {
                 Some(f) => not_above_zero(field, f),
@@ -1215,7 +1218,7 @@ impl Session {
         let member = field.rsplit('.').next().unwrap_or(field);
         // The grid's own words, in the window's language.
         let value = self
-            .parse_typed_text(ty, member, t)
+            .parse_typed_text(ty, member, t, comma)
             .map_err(|e| said(field, quoting_typed(e.why(typed), t, typed)))?;
         Ok(value)
     }
@@ -1250,7 +1253,7 @@ impl Session {
         };
         // A hole's kind is a choice of its words; its size is read with its kind, its message under the size.
         let result = self
-            .row_value(&q, field, &ty, positive, text, &mut Vec::new())
+            .row_value(&q, field, &ty, positive, (text, draft.comma), &mut Vec::new())
             .and_then(|v| match &pair {
                 Some((at, kind, size)) => hole_of(at, kind, size).map(|_| v),
                 None => Ok(v),
@@ -1317,7 +1320,14 @@ impl Session {
             .filter(|d| row_changed(d) && draft.section_editable(d.group) && shown(d.path))
         {
             let value = self
-                .row_value(&q, d.path, &d.ty, above_zero(d.path), &d.text, &mut docs)
+                .row_value(
+                    &q,
+                    d.path,
+                    &d.ty,
+                    above_zero(d.path),
+                    (&d.text, draft.comma),
+                    &mut docs,
+                )
                 .map_err(PartDraftError::Field)?;
             set_at(&mut json, d.path, value);
         }
@@ -1400,7 +1410,7 @@ impl Session {
                     let field = format!("{}[{i}].{m}", d.path);
                     let positive = above_zero(&format!("{}[].{m}", d.path));
                     let mut value = self
-                        .row_value(&q, &field, ty, positive, text, &mut docs)
+                        .row_value(&q, &field, ty, positive, (text, draft.comma), &mut docs)
                         .map_err(PartDraftError::Field)?;
                     // A variant's own words are written as the part's are; emptied, the variant follows the part's.
                     if (d.path, *m) == ("variants", "description")

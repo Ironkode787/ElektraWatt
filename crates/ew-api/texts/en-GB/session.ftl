@@ -150,6 +150,8 @@ error-not-one-of = “{ $p0 }” is not one of the choices: { $p1 }.
 refusal-input-not-a-value = “{ $p0 }” is not one of this field's values: { $p1 }
 refusal-input-not-a-column-value = “{ $p0 }” is not one of the values: { $p1 }
 refusal-input-ambiguous = “{ $p0 }” reads in more than one way: write it so that it reads one way
+# A typed number that reads two ways: $p1 and $p2 are its two readings, in the decimal mark of who typed it.
+refusal-input-two-readings = “{ $p0 }” can mean { $p1 } or { $p2 }. Type the one you mean.
 refusal-input-quantity = “{ $p0 }” is not a quantity above 0
 refusal-input-not-a-field = “{ $p0 }” is not a field of { $p1 }
 refusal-input-plc-address = give an address (for example Q0.1), auto, excluded or tbd

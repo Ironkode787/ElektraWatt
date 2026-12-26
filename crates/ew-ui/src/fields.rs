@@ -384,7 +384,9 @@ pub(crate) fn number_field(
         });
         return;
     };
-    let shown = number_text(value);
+    // What the field shows is what it reads back: a number in the window's decimal mark.
+    let comma = ew_viewmodel::strings::LengthOf::Library.comma();
+    let shown = number_text(value, comma);
     ui.push_id(id, |ui| {
         let drag = ui.next_auto_id();
         // The number the keyboard reached, or a click opened, is a text field.
@@ -399,7 +401,8 @@ pub(crate) fn number_field(
             let stepped = (steps != 0.0).then(|| {
                 let now = shell.typed_in(&field).map_or(shown.as_str(), |t| &t.text);
                 let now = now.trim().replace(',', ".").parse().unwrap_or(value);
-                number_text((now + steps * look.speed).clamp(*look.range.start(), *look.range.end()))
+                let now = (now + steps * look.speed).clamp(*look.range.start(), *look.range.end());
+                number_text(now, comma)
             });
             TypedField::new(field, name, &shown)
                 .started(stepped)
@@ -415,7 +418,8 @@ pub(crate) fn number_field(
             DragValue::new(&mut v)
                 .speed(look.speed)
                 .range(look.range)
-                .update_while_editing(false),
+                .update_while_editing(false)
+                .custom_formatter(|v, _| number_text(v, comma)),
         );
         response.widget_info(|| {
             let mut info = egui::WidgetInfo::drag_value(ui.is_enabled(), v);
@@ -430,16 +434,17 @@ pub(crate) fn number_field(
         if (response.drag_stopped() || response.changed()) && v != value {
             events.push(Event::Typing(Typing(Did::Left {
                 field,
-                text: number_text(v),
+                text: number_text(v, comma),
                 by: LeftBy::Click,
             })));
         }
     });
 }
 
-/// `v` as its field shows it: to a nanometre of a millimetre, no noughts after it.
-fn number_text(v: f64) -> String {
-    ((v * 1e6).round() / 1e6).to_string()
+/// `v` as its field shows it: to a nanometre of a millimetre, no noughts after it, `comma` the decimal mark.
+fn number_text(v: f64, comma: bool) -> String {
+    let text = ((v * 1e6).round() / 1e6).to_string();
+    if comma { text.replace('.', ",") } else { text }
 }
 
 /// A field whose every keystroke the shell takes (a sheet, a form, a dialog, a tool's measure): the caller sends `text`

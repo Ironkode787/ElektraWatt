@@ -668,7 +668,7 @@ fn r20_a_pin_gives_what_its_conductor_can() {
     let pins = [
         ("L", "l", ""),
         ("24V", "l_plus", "24 V DC"),
-        ("12V", "l_plus", "12VDC"),
+        ("12V", "l_plus", "12,0VDC"),
         ("0V", "m", "0 V"),
     ];
     let mut d = own_supply(&s, "PSU-2", &pins);

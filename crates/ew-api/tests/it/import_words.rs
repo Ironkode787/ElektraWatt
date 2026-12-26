@@ -738,6 +738,7 @@ fn every_variant_below_the_importers_has_words_in_both_languages() {
                 ("1.5".into(), serde_json::json!("1.5")),
                 ("1500".into(), serde_json::json!("1500")),
             ],
+            words: None,
         },
         InputError::NotOneOf {
             typed: "hole".into(),

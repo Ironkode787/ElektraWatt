@@ -31,7 +31,7 @@ fn scale_input(text: &str) -> Option<Result<Value, InputError>> {
 /// A rectangle typed in the words [`rect_text`] shows: its place as a point reads ([`point_place`]), then `·` and its
 /// width `×` (or `x`) its height, each in millimetres or with its unit; `None` for any other text (a JSON value, parsed
 /// as before).
-fn rect_input(text: &str) -> Option<Result<Value, InputError>> {
+fn rect_input(text: &str, comma: Option<bool>) -> Option<Result<Value, InputError>> {
     let t = text.trim();
     let (place, size) = t.split_once('·')?;
     let place = place.trim();
@@ -39,7 +39,10 @@ fn rect_input(text: &str) -> Option<Result<Value, InputError>> {
     let (x, y) = point_place(place)?;
     let (w, h) = size.split_once(['×', 'x'])?;
     let bad = || invalid(text!("refusal-input-rect", t));
-    let nm = |s: &str| parse_nm(s).ok().and_then(|v| v.as_i64());
+    if let Some(why) = comma.and_then(|c| [x, y, w, h].iter().find_map(|s| two_readings(s, c))) {
+        return Some(Err(invalid(why)));
+    }
+    let nm = |s: &str| parse_nm(s, None).ok().and_then(|v| v.as_i64());
     Some(match (nm(x), nm(y), nm(w), nm(h)) {
         (Some(x), Some(y), Some(w), Some(h)) if w > 0 && h > 0 => {
             match (x.checked_add(w), y.checked_add(h)) {
@@ -59,13 +62,19 @@ fn point_place(place: &str) -> Option<(&str, &str)> {
 
 /// A point typed in the words [`point_text`] shows: its two coordinates ([`point_place`]), each in millimetres or with
 /// its unit, `mm` after both allowed (`20, 15 mm`, `20; 15,5 mm`).
-fn point_input(text: &str) -> Result<Value, InputError> {
+fn point_input(text: &str, comma: Option<bool>) -> Result<Value, InputError> {
     let t = text.trim();
     let place = t.strip_suffix("mm").unwrap_or(t);
-    let nm = |s: &str| parse_nm(s).ok().and_then(|v| v.as_i64());
-    point_place(place)
-        .and_then(|(x, y)| Some(serde_json::json!([nm(x)?, nm(y)?])))
-        .ok_or_else(|| invalid(text!("refusal-input-point", t)))
+    let nm = |s: &str| parse_nm(s, None).ok().and_then(|v| v.as_i64());
+    let bad = || invalid(text!("refusal-input-point", t));
+    let (x, y) = point_place(place).ok_or_else(bad)?;
+    if let Some(why) = comma.and_then(|c| two_readings(x, c).or_else(|| two_readings(y, c))) {
+        return Err(invalid(why));
+    }
+    Ok(serde_json::json!([
+        nm(x).ok_or_else(bad)?,
+        nm(y).ok_or_else(bad)?
+    ]))
 }
 
 /// A JSON value typed in the words `json_words` shows, where it is no JSON: a range of whole numbers (`100–199`,
@@ -101,6 +110,8 @@ pub enum InputError {
     Ambiguous {
         /// The choices.
         choices: Vec<(String, Value)>,
+        /// What a field that cannot ask says instead; `None` for the words every such text takes.
+        words: Option<crate::Text>,
     },
     /// Not one of an enumerated field's words: the text as typed, trimmed, and the stored words, which the
     /// shell names in its words ([`InputError::why`] names the stored words).
@@ -137,7 +148,9 @@ impl InputError {
         match self {
             InputError::Invalid(why) => why.clone(),
             InputError::UnknownPart(number) => text!("error-no-part", number.as_str()),
-            InputError::Ambiguous { .. } => text!("refusal-input-ambiguous", typed.trim()),
+            InputError::Ambiguous { words, .. } => words
+                .clone()
+                .unwrap_or_else(|| text!("refusal-input-ambiguous", typed.trim())),
             InputError::NotOneOf { typed, options } if column => {
                 text!(
                     "refusal-input-not-a-column-value",
@@ -200,36 +213,16 @@ fn invalid(text: crate::Text) -> InputError {
     InputError::Invalid(text)
 }
 
-/// A decimal input: `1,500` and `1.500` are ambiguous (doc 16 §6.3); `0,205` is not, since a thousands group never
-/// follows a lone `0`. `typed` is the text a refusal quotes: the whole text the number stands in (`1,5,5 V`, `AWG x`).
-fn parse_dec3(text: &str, typed: &str, wrap: &dyn Fn(String) -> Value) -> Result<Value, InputError> {
+/// A decimal input of a number without its unit; one that reads two ways ([`one_reading`]) offers both. `typed` is the
+/// text a refusal quotes: the whole text the number stands in (`1,5,5 V`, `AWG x`).
+fn parse_dec3(
+    text: &str,
+    typed: &str,
+    wrap: &dyn Fn(String) -> Value,
+    comma: Option<bool>,
+) -> Result<Value, InputError> {
     let t = text.trim();
-    let b = t.as_bytes();
-    // `^[1-9][0-9]{0,2}[.,][0-9]{3}$`
-    let ambiguous = (5..=7).contains(&b.len())
-        && b[0] != b'0'
-        && matches!(b[b.len() - 4], b'.' | b',')
-        && b[..b.len() - 4].iter().all(u8::is_ascii_digit)
-        && b[b.len() - 3..].iter().all(u8::is_ascii_digit);
-    if ambiguous {
-        let int: String = t[..t.len() - 4].to_owned();
-        let frac: String = t[t.len() - 3..].to_owned();
-        let refused = |_| invalid(text!("refusal-input-decimal", typed));
-        let decimal = Dec3::parse_lenient(&format!("{int}.{frac}")).map_err(refused)?;
-        let thousands = Dec3::parse_lenient(&format!("{int}{frac}")).map_err(refused)?;
-        return Err(InputError::Ambiguous {
-            choices: vec![
-                (
-                    format!("{} (decimal)", dec3_text(decimal)),
-                    wrap(dec3_text(decimal)),
-                ),
-                (
-                    format!("{} (thousands)", dec3_text(thousands)),
-                    wrap(dec3_text(thousands)),
-                ),
-            ],
-        });
-    }
+    one_reading(t, typed, wrap, comma)?;
     Dec3::parse_lenient(t)
         .map(|d| wrap(dec3_text(d)))
         .map_err(|e| match e {
@@ -238,57 +231,134 @@ fn parse_dec3(text: &str, typed: &str, wrap: &dyn Fn(String) -> Value) -> Result
         })
 }
 
+/// Refuses a number that reads two ways (doc 16 §6.3): exactly three digits after one mark, behind a group that a
+/// thousands mark can follow (`1,500`, `1.500`; never `0,205`), where that mark is not the decimal mark of who typed
+/// it. `comma` is their mark, which always reads as the decimal mark; `None` for a text no person typed, where either
+/// mark can group thousands.
+fn one_reading(
+    number: &str,
+    typed: &str,
+    wrap: &dyn Fn(String) -> Value,
+    comma: Option<bool>,
+) -> Result<(), InputError> {
+    let digits = number.trim_start_matches(['+', '-']);
+    let b = digits.as_bytes();
+    // `^[1-9][0-9]{0,2}[.,][0-9]{3}$`
+    let two = (5..=7).contains(&b.len())
+        && b[0] != b'0'
+        && matches!(b[b.len() - 4], b'.' | b',')
+        && comma != Some(b[b.len() - 4] == b',')
+        && b[..b.len() - 4].iter().all(u8::is_ascii_digit)
+        && b[b.len() - 3..].iter().all(u8::is_ascii_digit);
+    if !two {
+        return Ok(());
+    }
+    let sign = if number.starts_with('-') { "-" } else { "" };
+    let (int, frac) = (&digits[..digits.len() - 4], &digits[digits.len() - 3..]);
+    let refused = |_| invalid(text!("refusal-input-decimal", typed));
+    let decimal = Dec3::parse_lenient(&format!("{sign}{int}.{frac}")).map_err(refused)?;
+    let thousands = Dec3::parse_lenient(&format!("{sign}{int}{frac}")).map_err(refused)?;
+    // Written with their mark, as they would type it.
+    let shown = |d: Dec3| match comma {
+        Some(true) => dec3_text(d).replace('.', ","),
+        _ => dec3_text(d),
+    };
+    Err(InputError::Ambiguous {
+        words: comma.map(|_| {
+            text!(
+                "refusal-input-two-readings",
+                typed.trim(),
+                shown(thousands),
+                shown(decimal)
+            )
+        }),
+        choices: vec![
+            (shown(decimal), wrap(dec3_text(decimal))),
+            (shown(thousands), wrap(dec3_text(thousands))),
+        ],
+    })
+}
+
+/// [`InputError::Ambiguous`] for a typed number, with its unit after it or without, that reads two ways to who typed
+/// it (`comma`, their mark); nothing for a text no person typed (`None`).
+pub(crate) fn asked(text: &str, comma: Option<bool>) -> Result<(), InputError> {
+    if comma.is_none() {
+        return Ok(());
+    }
+    let t = text.trim();
+    let end = t
+        .find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | ',' | '+' | '-')))
+        .unwrap_or(t.len());
+    one_reading(&t[..end], t, &Value::String, comma)
+}
+
+/// The words that refuse `text` where its number reads two ways to who typed it (doc 16 §6.3), `comma` their mark:
+/// for a field that cannot ask which of the two is meant.
+pub fn two_readings(text: &str, comma: bool) -> Option<crate::Text> {
+    asked(text, Some(comma)).err().map(|e| e.why(text))
+}
+
 /// A cross-section as Properties shows it, or with a space before the gauge, in any case
 /// ([`ew_import_tables::CsaWritten`], the rule a table's cell is read by): `0.75`, `0.75 mm²`, `AWG18`, `AWG 18`,
 /// `18 AWG`, `AWG2/0`, `250 kcmil`.
-pub(crate) fn parse_csa(text: &str) -> Result<Value, InputError> {
+pub(crate) fn parse_csa(text: &str, comma: Option<bool>) -> Result<Value, InputError> {
     use ew_import_tables::CsaWritten;
     // A refusal quotes the text as typed.
     let t = text.trim();
     match CsaWritten::read(t) {
         CsaWritten::Awg(Some(n)) => Ok(serde_json::json!({ "awg": n })),
         CsaWritten::Awg(None) => Err(invalid(text!("refusal-input-awg", t))),
-        CsaWritten::Kcmil(n) => parse_dec3(n, t, &|d| serde_json::json!({ "kcmil": d })),
-        CsaWritten::Mm2(n) => parse_dec3(n, t, &Value::String),
+        CsaWritten::Kcmil(n) => parse_dec3(n, t, &|d| serde_json::json!({ "kcmil": d }), comma),
+        CsaWritten::Mm2(n) => parse_dec3(n, t, &Value::String, comma),
     }
 }
 
-/// A cross-section a person gives a cable's cores (the Cable form's type, a cable part's cores in the part editor or a
-/// parts table), read as [`parse_csa`] reads one and above nothing; `None` for a text that is none.
-pub(crate) fn given_csa(text: &str) -> Option<ew_schema::Csa> {
+/// A cross-section a person gives (the Cable form's type, a cable part's cores, the wizard's size profile), read as
+/// [`parse_csa`] reads one and above nothing; `None` for a text that is none. `comma` as in [`two_readings`].
+pub fn given_csa(text: &str, comma: Option<bool>) -> Option<ew_schema::Csa> {
     use ew_schema::Csa;
-    let csa: Csa = serde_json::from_value(parse_csa(text).ok()?).ok()?;
+    let csa: Csa = serde_json::from_value(parse_csa(text, comma).ok()?).ok()?;
     // Above nothing by its area: a gauge without a standard area is none either.
     csa.area_mm2().is_some_and(|a| a > Dec3(0)).then_some(csa)
 }
 
-/// Whether `text` is a cross-section that reads two ways (`1,500`, `1,000 kcmil`: doc 16 §6.3), which Properties asks
-/// about and a field that cannot ask (a cable part's cross-section, a parts table's cell, the Cable form's type)
-/// refuses in the words of `refusal-input-ambiguous`.
-pub(crate) fn csa_reads_two_ways(text: &str) -> bool {
-    matches!(parse_csa(text), Err(InputError::Ambiguous { .. }))
+/// The words for a cross-section that reads two ways (`1,500`, `1,000 kcmil`: doc 16 §6.3), which Properties asks
+/// about and a field that cannot ask refuses; `None` for one that reads one way.
+pub(crate) fn csa_reads_two_ways(text: &str, comma: Option<bool>) -> Option<crate::Text> {
+    match parse_csa(text, comma) {
+        Err(e @ InputError::Ambiguous { .. }) => Some(e.why(text)),
+        _ => None,
+    }
 }
 
 /// A length typed as [`parse_mm`](crate::output::parse_mm) reads it, as whole nanometres.
-fn parse_nm(text: &str) -> Result<Value, InputError> {
+fn parse_nm(text: &str, comma: Option<bool>) -> Result<Value, InputError> {
+    if let Some(why) = comma.and_then(|c| two_readings(text, c)) {
+        return Err(invalid(why));
+    }
     crate::output::parse_mm(text)
         .and_then(|nm| i64::try_from(nm).ok())
         .map(Value::from)
         .ok_or_else(|| invalid(text!("refusal-input-mm", text.trim())))
 }
 
-/// One or two colour codes separated by space, `/` or nothing (`GNYE`), or the colours' names
-/// ([`ew_derive::text::iec_colour_named`]: `Blue`, `groen-geel`).
-fn parse_colour(text: &str, company: &[(String, String)]) -> Result<Value, InputError> {
+/// The colour of one wire as a person types it ([`crate::window::wire_colour`]), by the project's company codes and its
+/// profile's colour names; a text that is none is refused in words that name what is unknown.
+fn parse_colour(
+    text: &str,
+    company: &[(String, String)],
+    profile: Option<&Value>,
+) -> Result<Value, InputError> {
     let t = text.trim();
-    // A code in any case; a refusal quotes it as typed.
-    let known = |c: &str| {
-        let c = c.to_uppercase();
-        c.parse::<IecColour>().is_ok() || company.iter().any(|(k, _)| *k == c)
-    };
+    let codes: Vec<String> = company.iter().map(|(c, _)| c.clone()).collect();
+    let names = profile.map(crate::window::colour_names).unwrap_or_default();
+    let read = |t: &str| crate::window::entry_codes(t, &codes, &names);
+    if let Some(colour) = read(t) {
+        return Ok(Value::Array(colour.into_iter().map(Value::String).collect()));
+    }
     let accepted = || {
         let mut all: Vec<String> = IecColour::ALL.iter().map(|c| c.as_str().to_owned()).collect();
-        all.extend(company.iter().map(|(c, _)| c.clone()));
+        all.extend(codes.iter().cloned());
         all.join(", ")
     };
     let unknown = |code: &str| {
@@ -307,49 +377,23 @@ fn parse_colour(text: &str, company: &[(String, String)]) -> Result<Value, Input
             None => invalid(text!("refusal-input-colour", code, accepted())),
         }
     };
-    let mut tokens: Vec<String> = t
-        .split(|c: char| c.is_whitespace() || c == '/')
+    let parts: Vec<&str> = t
+        .split(|c: char| c.is_whitespace() || matches!(c, '/' | '+'))
         .filter(|s| !s.is_empty())
-        .flat_map(|s| {
-            // Two names may be joined by a hyphen, as the lists write them.
-            let named: Option<Vec<String>> = (s.split('-'))
-                .map(|w| ew_derive::text::iec_colour_named(w).map(|c| c.as_str().to_owned()))
-                .collect();
-            named.unwrap_or_else(|| vec![s.to_owned()])
-        })
         .collect();
-    if tokens.is_empty() {
-        return Err(invalid(text!("refusal-input-colour-none")));
-    }
-    if tokens.len() == 1 && !known(&tokens[0]) {
-        // Without a separator: split into two known codes (`GNYE`, `DBUWH`).
-        let one = tokens[0].clone();
-        let split = (1..one.len())
-            .filter(|&k| one.is_char_boundary(k))
-            .find(|&k| known(&one[..k]) && known(&one[k..]));
-        match split {
-            Some(k) => tokens = vec![one[..k].to_owned(), one[k..].to_owned()],
-            None => {
-                let first = if one.len() >= 2 && one.is_char_boundary(2) && known(&one[..2]) {
-                    one[2..].to_owned()
-                } else {
-                    one.clone()
-                };
-                return Err(unknown(if first.is_empty() { &one } else { &first }));
-            }
+    match parts[..] {
+        [] => Err(invalid(text!("refusal-input-colour-none"))),
+        // One run of letters that starts with a code: what follows the code is what is unknown (`BKX`).
+        [one] => {
+            let rest = one
+                .split_at_checked(2)
+                .filter(|(code, rest)| read(code).is_some() && !rest.is_empty())
+                .map_or(one, |(_, rest)| rest);
+            Err(unknown(rest))
         }
+        [a, b] => Err(unknown(if read(a).is_none() { a } else { b })),
+        _ => Err(invalid(text!("refusal-input-colour-count"))),
     }
-    if tokens.len() > 2 {
-        return Err(invalid(text!("refusal-input-colour-count")));
-    }
-    for code in &tokens {
-        if !known(code) {
-            return Err(unknown(code));
-        }
-    }
-    Ok(Value::Array(
-        tokens.iter().map(|c| Value::String(c.to_uppercase())).collect(),
-    ))
 }
 
 /// A parsed value without notes.
@@ -375,7 +419,7 @@ pub(crate) fn parse_input(
     }
     // A rectangle is typed as it shows ("20, 15 mm · 60 × 40 mm").
     if ty.is_json_valued()
-        && let Some(rect) = rect_input(text)
+        && let Some(rect) = rect_input(text, cx.typed_comma())
     {
         return rect.and_then(plain);
     }
@@ -428,25 +472,29 @@ pub(crate) fn parse_input(
             _ => Err(invalid(text!("refusal-input-yes-no", text.trim()))),
         },
         FieldType::Int { min, max } => parse_int(text, *min, *max),
-        FieldType::Dec3 => parse_dec3(text, text.trim(), &Value::String).map(|value| ParsedInput {
+        FieldType::Dec3 => {
+            parse_dec3(text, text.trim(), &Value::String, cx.typed_comma()).map(|value| ParsedInput {
+                value,
+                notes: Vec::new(),
+            })
+        }
+        FieldType::Quantity => parse_quantity(text, cx.typed_comma()),
+        FieldType::Csa => parse_csa(text, cx.typed_comma()).map(|value| ParsedInput {
             value,
             notes: Vec::new(),
         }),
-        FieldType::Quantity => parse_quantity(text),
-        FieldType::Csa => parse_csa(text).map(|value| ParsedInput {
+        FieldType::Nm => parse_nm(text, cx.typed_comma()).map(|value| ParsedInput {
             value,
             notes: Vec::new(),
         }),
-        FieldType::Nm => parse_nm(text).map(|value| ParsedInput {
-            value,
-            notes: Vec::new(),
-        }),
-        FieldType::Point => point_input(text).and_then(plain),
+        FieldType::Point => point_input(text, cx.typed_comma()).and_then(plain),
         FieldType::Date => parse_date(cx, text),
-        FieldType::Colour => parse_colour(text, &cx.company_codes()).map(|value| ParsedInput {
-            value,
-            notes: Vec::new(),
-        }),
+        FieldType::Colour => {
+            parse_colour(text, &cx.company_codes(), cx.colour_profile().as_ref()).map(|value| ParsedInput {
+                value,
+                notes: Vec::new(),
+            })
+        }
         FieldType::Enum { options } => parse_enum(options, text),
         // A part link whose member names a kind (tube, wire, fitting) accepts only parts of that kind.
         FieldType::Link { kind } if kind == "part" => {
@@ -559,7 +607,7 @@ fn parse_int(text: &str, min: Option<i64>, max: Option<i64>) -> Result<ParsedInp
 }
 
 /// A number with its unit.
-fn parse_quantity(text: &str) -> Result<ParsedInput, InputError> {
+fn parse_quantity(text: &str, comma: Option<bool>) -> Result<ParsedInput, InputError> {
     let t = text.trim();
     // The unit is the longest suffix that names one (its persisted spelling or its symbol); the number before it.
     let names: Vec<(String, String)> = ew_schema::Unit::ALL
@@ -589,7 +637,13 @@ fn parse_quantity(text: &str) -> Result<ParsedInput, InputError> {
         return Err(invalid(text!("refusal-input-no-unit", t, units.join(", "))));
     };
     let number = t[..t.len() - spelling.len()].trim();
-    parse_dec3(number, t, &|d| serde_json::json!({ "value": d, "unit": unit })).map(|value| ParsedInput {
+    parse_dec3(
+        number,
+        t,
+        &|d| serde_json::json!({ "value": d, "unit": unit }),
+        comma,
+    )
+    .map(|value| ParsedInput {
         value,
         notes: Vec::new(),
     })
@@ -723,6 +777,7 @@ pub(crate) fn resolve_part(
         Err(PartMiss::Unknown(t)) => Err(InputError::UnknownPart(t)),
         Err(PartMiss::Invalid(m)) => Err(invalid(m)),
         Err(PartMiss::Ambiguous(hits)) => Err(InputError::Ambiguous {
+            words: None,
             choices: hits
                 .into_iter()
                 .map(|c| (c.long(), serde_json::json!({ "copy": c.id })))
@@ -843,7 +898,7 @@ fn parse_part_uses(cx: &dyn ParseCx, text: &str) -> Result<ParsedInput, InputErr
                 (c.long(), Value::Array(list))
             })
             .collect();
-        return Err(InputError::Ambiguous { choices });
+        return Err(InputError::Ambiguous { choices, words: None });
     }
     Ok(ParsedInput {
         value: Value::Array(uses),

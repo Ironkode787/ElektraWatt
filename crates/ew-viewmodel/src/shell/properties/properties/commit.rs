@@ -194,14 +194,14 @@ impl Area<State> {
         let parsed = project.session.parse_field_input(kind, path, &typed);
         let parsed = match (parsed, choice) {
             (Ok(p), _) => p,
-            (Err(InputError::Ambiguous { choices }), Some(i)) => match choices.get(i) {
+            (Err(InputError::Ambiguous { choices, .. }), Some(i)) => match choices.get(i) {
                 Some((_, v)) => ParsedInput {
                     value: v.clone(),
                     notes: Vec::new(),
                 },
                 None => return failed(key!("error-bad-param"), &["choice"]),
             },
-            (Err(InputError::Ambiguous { choices }), None) => {
+            (Err(InputError::Ambiguous { choices, .. }), None) => {
                 self.property_grid.choices = Some(Choices {
                     row: key.to_owned(),
                     items: choices,

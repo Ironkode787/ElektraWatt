@@ -749,6 +749,18 @@ fn editors_parse_and_format_on_the_sample() {
     };
     let m = m.english();
     assert!(m.contains("BN brown"), "{m}");
+    // A colour of one wire reads as the Wire marker reads it.
+    let colour = |t: &str| {
+        s.parse_field_input("connection", "overrides.colour", t)
+            .map(|p| p.value)
+    };
+    for (typed, read) in [
+        ("GN+YE", json!(["GN", "YE"])),
+        ("DBUWH", json!(["DBU", "WH"])),
+        ("groen-geel", json!(["GN", "YE"])),
+    ] {
+        assert_eq!(colour(typed).ok(), Some(read), "{typed}");
+    }
     // A lone `0` is never followed by a thousands group; `1,500` may be one.
     let csa = |t: &str| {
         s.parse_field_input("connection", "overrides.csa", t)
@@ -770,7 +782,7 @@ fn editors_parse_and_format_on_the_sample() {
         "no group separator is taken"
     );
     for typed in ["1,500", "1,000 kcmil"] {
-        let Err(InputError::Ambiguous { choices }) = csa(typed) else {
+        let Err(InputError::Ambiguous { choices, .. }) = csa(typed) else {
             panic!("{typed} is ambiguous");
         };
         assert_eq!(choices.len(), 2);

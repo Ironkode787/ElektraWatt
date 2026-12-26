@@ -50,13 +50,16 @@ pub struct PinRow {
 ///
 /// # Errors
 ///
-/// That it is no voltage, in words.
-fn read_gives(text: &str) -> Result<Option<PinOutput>, crate::Text> {
+/// That it is no voltage, in words; that its number reads two ways to who typed it (`comma`, their mark).
+fn read_gives(text: &str, comma: Option<bool>) -> Result<Option<PinOutput>, crate::Text> {
     if text.trim().is_empty() {
         return Ok(None);
     }
+    if let Some(why) = comma.and_then(|c| crate::output::two_readings(text, c)) {
+        return Err(why);
+    }
     let (number, current) = crate::output::table_edit::potential_input("potential_def", "voltage", text);
-    let voltage: Dec3 = (number.replace(',', ".").parse().ok())
+    let voltage = (Dec3::parse_lenient(&number).ok())
         .filter(|v| *v >= Dec3::ZERO)
         .ok_or_else(|| text!("refusal-potential-voltage", text.trim()))?;
     let ac_dc = current.and_then(|(_, word)| serde_json::from_value(word).ok());
@@ -774,7 +777,8 @@ impl PartSheet {
     pub(crate) fn check_gives(&self, pin: &PinRow) -> Result<(), DraftMessage> {
         use PotentialType::{L, L1, L2, L3, LMinus, LPlus, M, N};
         let refuse = |text| Err(crate::part_editor::said("pins", text));
-        let gives = read_gives(&pin.gives).map_err(|why| crate::part_editor::said("pins", why))?;
+        let gives =
+            read_gives(&pin.gives, self.comma).map_err(|why| crate::part_editor::said("pins", why))?;
         let (Some(gives), Some(carries)) = (gives, self.carries(pin)) else {
             return Ok(());
         };
@@ -830,7 +834,7 @@ impl PartSheet {
             if let Some(role) = role {
                 role.clone_into(&mut said.role);
             }
-            let read = read_gives(gives.unwrap_or(&said.gives))
+            let read = read_gives(gives.unwrap_or(&said.gives), self.comma)
                 .map_err(|why| PartDraftError::Field(crate::part_editor::said("pins", why)))?;
             said.gives = gives_text(read.as_ref());
             self.check_gives(&said).map_err(PartDraftError::Field)?;
@@ -1087,7 +1091,8 @@ impl Session {
             if gives_text(held.as_ref()) == row.gives {
                 return Ok(held);
             }
-            read_gives(&row.gives).map_err(bad)
+            // Judged above by `check_gives`.
+            read_gives(&row.gives, None).map_err(bad)
         };
         for row in rows.iter().filter(|r| !r.gives.is_empty()) {
             draft.check_gives(row).map_err(PartDraftError::Field)?;

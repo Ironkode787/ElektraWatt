@@ -509,7 +509,16 @@ impl Area<State> {
                 fields.insert(name.to_owned(), part);
                 retarget |= name == "fill";
             } else if TEXT_FIELDS.contains(&name) {
-                // A duty typed as a number is its text.
+                // A duty typed as a number is its text; one typed that reads two ways is refused, as in Properties.
+                if name != "function"
+                    && let Some(typed) = value.as_str()
+                    && let Some(session) = self.project_session()
+                    && let Some(why) = ew_api::output::two_readings(typed, session.decimal_comma())
+                {
+                    return Outcome::Failed {
+                        message: crate::shell::tools::rejected_words(&why),
+                    };
+                }
                 let text = match value {
                     Value::Number(n) => n.to_string(),
                     _ => or_return!(string_param(p, name))

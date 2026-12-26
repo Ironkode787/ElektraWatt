@@ -30,6 +30,8 @@ pub(crate) struct SheetCx<'q> {
     /// The copies and the items a list of parts leaves out (`Session::not_offered`), worked out when a row first
     /// resolves a part: a sheet that resolves none opens no library.
     not_offered: std::cell::OnceCell<crate::parts::NotOffered>,
+    /// The decimal mark of who types into the context ([`ParseCx::typed_comma`]); `None` for a sheet only shown.
+    typed: Option<bool>,
 }
 
 /// The project's source language, as a sheet's texts read it.
@@ -55,14 +57,21 @@ impl<'q> SheetCx<'q> {
             session,
             decks: BTreeMap::new(),
             not_offered: std::cell::OnceCell::new(),
+            typed: None,
         }
+    }
+
+    /// The context of a text typed by one whose decimal mark is `comma` (`true` a comma).
+    pub(crate) fn typed(mut self, comma: Option<bool>) -> SheetCx<'q> {
+        self.typed = comma;
+        self
     }
 
     /// Whether the editor of the row `path` of `kind` reads `text` back as `json`: the row is edited in the words it
     /// shows (a scale's `1:5`, a cable length's `5 m`).
     pub(super) fn reads_back(&self, kind: &str, path: &str, text: &str, json: &serde_json::Value) -> bool {
         self.session
-            .parse_field_input(kind, path, text)
+            .read_field_text(kind, path, text)
             .is_ok_and(|parsed| parsed.value == *json)
     }
 
@@ -220,13 +229,18 @@ impl ParseCx for SheetCx<'_> {
     }
 
     fn company_codes(&self) -> Vec<(String, String)> {
-        self.q
-            .project()
-            .settings
-            .extra
-            .get("colour_profile")
+        self.colour_profile()
+            .as_ref()
             .map(ew_derive::company_codes)
             .unwrap_or_default()
+    }
+
+    fn colour_profile(&self) -> Option<serde_json::Value> {
+        self.q.project().settings.extra.get("colour_profile").cloned()
+    }
+
+    fn typed_comma(&self) -> Option<bool> {
+        self.typed
     }
 
     fn part_copies(&self) -> Vec<crate::output::fields::PartCopyText> {

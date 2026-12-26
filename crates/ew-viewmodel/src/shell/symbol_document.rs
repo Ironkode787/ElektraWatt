@@ -488,6 +488,12 @@ pub(in crate::shell) fn text<'a>(p: &'a Map<String, Value>, key: &str) -> &'a st
 /// read (`parse_mm`), within a kilometre of the origin.
 pub(in crate::shell) fn nm(p: &Map<String, Value>, name: &str) -> Result<i64, Why> {
     const LIMIT_NM: f64 = 1_000_000.0 * 1_000_000.0;
+    // A symbol is no project's: what is typed for it goes by the window's decimal mark.
+    if let Some(typed) = p.get(name).and_then(Value::as_str)
+        && let Some(why) = ew_api::output::two_readings(typed, strings::LengthOf::Library.comma())
+    {
+        return Err(why);
+    }
     let value = p
         .get(name)
         .and_then(|v| {

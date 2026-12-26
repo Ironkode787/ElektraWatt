@@ -235,7 +235,7 @@ fn standard_editors_preserve_unknown_members_and_extra_rules() {
     done(
         &mut shell,
         "project.size_profile",
-        json!({ "profile": "sample", "csa_control": "1.0", "csa_mains": "4.0" }),
+        json!({ "profile": "sample", "csa_control": ".75", "csa_mains": "4,0 mm2" }),
     );
     // The value is the edit's whole effect: set at once, no card.
     assert!(shell.property_grid().card().is_none());
@@ -247,7 +247,7 @@ fn standard_editors_preserve_unknown_members_and_extra_rules() {
         rows.iter()
             .any(|r| r["class"] == "analogue" && r["csa"] == "0.34")
     );
-    assert!(rows.iter().any(|r| r["class"] == "control" && r["csa"] == "1"));
+    assert!(rows.iter().any(|r| r["class"] == "control" && r["csa"] == "0.75"));
     assert!(rows.iter().any(|r| r["class"] == "mains" && r["csa"] == "4"));
 
     // Size profile default option clears to null.

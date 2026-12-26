@@ -16,9 +16,11 @@ use crate::output::fields::{
     FieldChoice, FieldType, InputError, ParsedInput, catalogue_kind, choices, field_catalogue, spec_of,
 };
 use crate::output::table_edit::{Seg, segments};
+use crate::output::{asked, two_readings};
 
 impl Session {
-    /// The parse rules of doc 16 §6.3 for the row `row_path` of `kind` (list indices allowed).
+    /// The parse rules of doc 16 §6.3 for the row `row_path` of `kind` (list indices allowed), of a text a person
+    /// typed in the project: a number that reads two ways to them is refused ([`crate::output::two_readings`]).
     ///
     /// # Errors
     ///
@@ -28,6 +30,27 @@ impl Session {
         kind: &str,
         row_path: &str,
         text: &str,
+    ) -> Result<ParsedInput, InputError> {
+        self.parse_field(kind, row_path, text, Some(self.decimal_comma()))
+    }
+
+    /// [`Session::parse_field_input`] of a text no person typed (a cell of a file, a text the program shows), which
+    /// no decimal mark is asked about.
+    ///
+    /// # Errors
+    ///
+    /// As [`Session::parse_field_input`].
+    pub fn read_field_text(&self, kind: &str, row_path: &str, text: &str) -> Result<ParsedInput, InputError> {
+        self.parse_field(kind, row_path, text, None)
+    }
+
+    /// The parse rules of the two readers above, `comma` the mark of who typed.
+    fn parse_field(
+        &self,
+        kind: &str,
+        row_path: &str,
+        text: &str,
+        comma: Option<bool>,
     ) -> Result<ParsedInput, InputError> {
         let generic = crate::output::fields::generic_path(row_path);
         if let Some(FieldType::Variant(forms)) = row_type(kind, row_path).as_ref().map(FieldType::inner) {
@@ -39,14 +62,20 @@ impl Session {
             }
             // A field with a typed reader of its own reads what follows a form's word (`rack 3`, `manual I4.0`).
             if crate::output::typed_reader(kind, &generic) {
-                return self.parse_field_text(kind, row_path, strip_form_word(forms, text));
+                return self.parse_field_text(kind, row_path, strip_form_word(forms, text), comma);
             }
         }
-        self.parse_field_text(kind, row_path, text)
+        self.parse_field_text(kind, row_path, text, comma)
     }
 
     /// [`Session::parse_field_input`] without its forms: the typed readers, then the field's type.
-    fn parse_field_text(&self, kind: &str, row_path: &str, text: &str) -> Result<ParsedInput, InputError> {
+    fn parse_field_text(
+        &self,
+        kind: &str,
+        row_path: &str,
+        text: &str,
+        comma: Option<bool>,
+    ) -> Result<ParsedInput, InputError> {
         if (kind, row_path) == ("device", "tag.frozen")
             && let Some(parsed) = frozen_tag_input(text)
         {
@@ -58,7 +87,7 @@ impl Session {
             return parsed;
         }
         if (kind, row_path) == ("device", "cable.length")
-            && let Some(parsed) = cable_length_input(text)
+            && let Some(parsed) = cable_length_input(text, comma)
         {
             return parsed;
         }
@@ -74,6 +103,7 @@ impl Session {
         if kind == "device"
             && let Some(member) = row_path.strip_prefix("duty.")
         {
+            asked(text, comma)?;
             return ew_commands::commands::duty_value(member, &serde_json::Value::String(text.to_owned()))
                 .map(|v| ParsedInput {
                     value: v.map_or(Value::Null, |v| Value::String(v.to_string())),
@@ -83,6 +113,7 @@ impl Session {
         }
         // A medium's pressure typed as the Medium table prints it, its unit after the number ("6 bar").
         if (kind, row_path) == ("medium", "p_nom") {
+            asked(text, comma)?;
             let typed = text.trim();
             let number = typed.strip_suffix("bar").unwrap_or(typed);
             return match ew_units::Dec3::parse_lenient(number) {
@@ -129,7 +160,7 @@ impl Session {
             true => SheetCx::new(&q, self).with_library_parts(),
             false => SheetCx::new(&q, self),
         };
-        crate::output::fields::parse_input(&cx, &ty, &member, text)
+        crate::output::fields::parse_input(&cx.typed(comma), &ty, &member, text)
     }
 
     /// The options of the choice editor of the row `row_path` of `kind` matching the case-folded `filter`:
@@ -262,7 +293,7 @@ pub(crate) fn plc_slot_input(t: &str) -> Result<ParsedInput, InputError> {
 /// A cable's length source typed as the lists and the field print it: a length with its unit or the number alone in
 /// metres (`12.5 m`, `12,5`, `1250 mm`; read as [`parse_mm`](crate::output::parse_mm) reads a length) is a manual length, `missing` or the lists' words for a missing length in a shipped
 /// language none, `from part` or the lists' words for it the part's. `None` for anything else, which the field's own type reads.
-fn cable_length_input(text: &str) -> Option<Result<ParsedInput, InputError>> {
+fn cable_length_input(text: &str, comma: Option<bool>) -> Option<Result<ParsedInput, InputError>> {
     use ew_schema::LengthSource;
     use ew_units::Nm;
     let t = text.trim();
@@ -292,6 +323,9 @@ fn cable_length_input(text: &str) -> Option<Result<ParsedInput, InputError>> {
         .map_or(lower.as_str(), str::trim_end);
     if number.is_empty() || !number.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',') {
         return None;
+    }
+    if let Some(why) = comma.and_then(|c| two_readings(t, c)) {
+        return Some(Err(InputError::Invalid(why)));
     }
     // The number alone is metres; the one reader of a typed length reads the rest.
     let typed = if number.len() == lower.len() {

@@ -170,6 +170,17 @@ fn a_height_that_is_no_height_is_refused_in_words() {
         );
     }
     assert_eq!(row(&shell, "Wire marker"), before);
+    // A height is a length, read as every typed length is: with its unit.
+    done(
+        &mut shell,
+        "text_styles.set",
+        json!({"style": "marker", "height": "0.25 cm"}),
+    );
+    assert!(
+        row(&shell, "Wire marker").contains("2.5 mm"),
+        "{}",
+        row(&shell, "Wire marker")
+    );
 }
 
 /// Every new project starts readable: no style under the minimum, and the terminal's number smaller than the device
