@@ -7,9 +7,10 @@
 //! page's connections of kind `Wire`, `Core`, `Bus` and `Internal`. A connection named as some
 //! `Bond.via` is left out (the bond cut, doc 08 §3.7), its two ends staying nodes, and so is an earth wire: a
 //! connection with one end on an earth
-//! point (a pin whose role is PE or FE, a definition of that type there, or a definition or an interruption point named
-//! `PE` or `FE`) and the other in a net of the page that holds a 0 V point (the same for M, L-, and a name whose head is
-//! `0V`, `0VDC`, `M` or `L-`) or an interruption point that carries one in from another page ([`ZeroVoltIps`]), joined
+//! point (a pin whose role is PE or FE, a definition of that type there, or a definition or an interruption point whose
+//! name says PE or FE: [`crate::conductor_of_name`]) and the other in a net of the page that holds a 0 V point (the same
+//! for M, L-, and a name that says one of them) or an interruption point that carries one in from another page
+//! ([`ZeroVoltIps`]), joined
 //! without the connections to earth points. The person who drew that wire earthed the 0 V: it is the bond, and 0 V
 //! stays 0 V (the drawn bond, doc 08 §3.7). `Bridge` connections
 //! join at the potential level
@@ -28,7 +29,7 @@ use ew_model::EndpointKey;
 use ew_schema::{Connection, ConnectionKind, Function, FunctionKind, Junction, Page, PotentialType};
 
 use crate::query::{Policy, Query};
-use crate::{Cp, FunctionCps, Q};
+use crate::{Cp, FunctionCps, Q, conductor_of_name};
 
 /// A connection point by function and index (doc 08 §2.1). Its ID is `v5(function, idx)`.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -98,10 +99,10 @@ pub fn joins_net(kind: &ConnectionKind) -> bool {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Mark {
     /// A 0 V point: a pin whose role is M or L-, a potential definition of that type there, or (without a type) a
-    /// definition or an interruption point named by a 0 V word ([`word_mark`]).
+    /// definition or an interruption point whose name says one ([`name_mark`]).
     ZeroVolt,
     /// An earth point: a pin whose role is PE or FE (an earth symbol, a PE terminal, a PE or FE screw), or a
-    /// definition of that type there, or (without a type) a definition or an interruption point named `PE` or `FE`.
+    /// definition of that type there, or (without a type) a definition or an interruption point whose name says one.
     Earth(EarthKind),
 }
 
@@ -124,26 +125,9 @@ fn type_mark(t: &PotentialType) -> Option<Mark> {
     }
 }
 
-/// The mark of a name that is a type's own word (`PE`, `FE`), as doc 08 §3.5 reads such a name; a 0 V also by the head
-/// of its name, the part before a dash with something after it, spaces aside, as the supply marks' panel reads a name:
-/// `0V`, `0VDC`, `M` or `L-` (`0V`, `0VDC-6`, `0 V DC`, `M-2`; doc 08 §3.7).
-fn word_mark(name: &str) -> Option<Mark> {
-    let word: String = name
-        .to_uppercase()
-        .replace('\u{2212}', "-")
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .collect();
-    let head = match word.find('-') {
-        Some(i) if i > 0 && i + 1 < word.len() => &word[..i],
-        _ => word.as_str(),
-    };
-    match (word.as_str(), head) {
-        ("PE", _) => Some(Mark::Earth(EarthKind::Protective)),
-        ("FE", _) => Some(Mark::Earth(EarthKind::Functional)),
-        (_, "0V" | "0VDC" | "M" | "L-") => Some(Mark::ZeroVolt),
-        _ => None,
-    }
+/// The mark of a name that says a conductor's ([`conductor_of_name`], doc 08 §3.7): `PE`, `PE-1`, `0V`, `0VDC-6`.
+fn name_mark(name: &str) -> Option<Mark> {
+    type_mark(&conductor_of_name(name)?.0)
 }
 
 /// The endpoint keys of a connection; `None` for an endpoint of a newer format.
@@ -418,11 +402,11 @@ fn base(q: &Q, page: Id<Page>) -> Base {
                 let d = q.potential_defs().get(d)?;
                 match &d.ptype {
                     Some(t) => type_mark(t),
-                    None => word_mark(d.name.as_str()),
+                    None => name_mark(d.name.as_str()),
                 }
             });
             by_def.or_else(|| match &functions.get(CpRef::of(e)?.function)?.kind {
-                FunctionKind::Ip(ip) => word_mark(ip.name.as_str()),
+                FunctionKind::Ip(ip) => name_mark(ip.name.as_str()),
                 _ => None,
             })
         })

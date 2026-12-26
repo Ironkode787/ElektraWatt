@@ -79,30 +79,53 @@ fn the_bond_is_found_over_a_chain_of_page_links() {
     assert_bonded(&m, cp(0x1005), Ep::Cp(0x1006, 1), "over two page links");
 }
 
-/// A supply whose pins say nothing (an imported symbol): its minus is wired to a mark named `0VDC-6` and, on the same
-/// page, to the earth symbol. The mark's name says 0 V, so the wire is the bond and the 0 V is not typed PE as a whole;
-/// so on another page, where the mark `0VDC-6` arrives and is earthed again.
+/// A supply whose pins say nothing (an imported symbol): its minus is wired to a mark named `0VDC-6` or `0V1` and, on
+/// the same page, to the earth symbol. The mark's name says 0 V, so the wire is the bond and the 0 V is not typed PE as
+/// a whole; so on another page, where the mark arrives and is earthed again.
 #[test]
 fn a_0v_known_only_by_its_name_stays_0v_when_it_is_earthed() {
-    let mut fx = Fx::base();
-    fx.func(0x1001, P1);
-    fx.ip(0x1002, P1, "0VDC-6", "source");
-    fx.func_pe(0x1003, P1);
-    fx.conn(0x2001, P1, cp(0x1001), cp(0x1002), &none());
-    fx.conn(0x2002, P1, cp(0x1001), Ep::Cp(0x1003, 1), &none());
-    let m = fx.build();
-    assert_bonded(&m, cp(0x1001), Ep::Cp(0x1003, 1), "on the supply's page");
+    for name in ["0VDC-6", "0V1"] {
+        let mut fx = Fx::base();
+        fx.func(0x1001, P1);
+        fx.ip(0x1002, P1, name, "source");
+        fx.func_pe(0x1003, P1);
+        fx.conn(0x2001, P1, cp(0x1001), cp(0x1002), &none());
+        fx.conn(0x2002, P1, cp(0x1001), Ep::Cp(0x1003, 1), &none());
+        let m = fx.build();
+        assert_bonded(&m, cp(0x1001), Ep::Cp(0x1003, 1), name);
 
-    fx.ip(0x1004, P2, "0VDC-6", "target");
-    fx.func(0x1005, P2);
-    fx.conn(0x2003, P2, cp(0x1004), cp(0x1005), &none());
-    let mut fx2 = fx.clone();
-    fx2.func_pe(0x1006, P2);
-    fx2.conn(0x2004, P2, cp(0x1005), Ep::Cp(0x1006, 1), &none());
-    // The second earth wire makes the 0 V's bond twice; that is EW-POT-002's, not a merge.
-    let m = fx2.build();
-    let (z, z_type) = potential(&m, cp(0x1005));
-    let (e, _) = potential(&m, Ep::Cp(0x1006, 1));
-    assert_ne!(z, e, "on the page the mark comes to");
-    assert_ne!(z_type, Some(PotentialType::Pe));
+        fx.ip(0x1004, P2, name, "target");
+        fx.func(0x1005, P2);
+        fx.conn(0x2003, P2, cp(0x1004), cp(0x1005), &none());
+        let mut fx2 = fx.clone();
+        fx2.func_pe(0x1006, P2);
+        fx2.conn(0x2004, P2, cp(0x1005), Ep::Cp(0x1006, 1), &none());
+        // The second earth wire makes the 0 V's bond twice; that is EW-POT-002's, not a merge.
+        let m = fx2.build();
+        let (z, z_type) = potential(&m, cp(0x1005));
+        let (e, _) = potential(&m, Ep::Cp(0x1006, 1));
+        assert_ne!(z, e, "{name}: on the page the mark comes to");
+        assert_ne!(z_type, Some(PotentialType::Pe), "{name}");
+    }
+}
+
+/// An earth point known only by its name is one too: `PE-1`, as the program names a second PE. `PE-0VDC`, the name of
+/// the bond's own wire, is none, and the wire to it joins.
+#[test]
+fn an_earth_point_is_known_by_its_name_but_the_bond_s_own_is_not_one() {
+    for (name, bond) in [("PE-1", true), ("PE-0VDC", false)] {
+        let mut fx = Fx::base();
+        fx.func(0x1001, P1);
+        fx.ip(0x1002, P1, "0VDC-6", "source");
+        fx.ip(0x1003, P1, name, "source");
+        fx.func(0x1004, P1);
+        fx.conn(0x2001, P1, cp(0x1001), cp(0x1002), &none());
+        fx.conn(0x2002, P1, cp(0x1001), cp(0x1003), &none());
+        fx.conn(0x2003, P1, cp(0x1003), cp(0x1004), &none());
+        let m = fx.build();
+        let (zero, _) = potential(&m, cp(0x1001));
+        let (earth, _) = potential(&m, cp(0x1004));
+        assert!(zero.is_some() && earth.is_some(), "{name}: both sides are wired");
+        assert_eq!(zero != earth, bond, "{name}");
+    }
 }

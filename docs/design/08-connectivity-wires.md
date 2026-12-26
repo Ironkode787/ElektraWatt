@@ -437,12 +437,11 @@ potential_flow(potential):                              // memo per potential; t
   `Pelv0vPe`, its ID the connection's, `a` the 0 V side), so the 0 V keeps its own name, type and colour, the wire
   list shows the wire as "0V ⇄ PE" and EW-POT-002 counts it (a PELV 0 V with one earth wire is satisfied, with two it
   is reported). A point says what it is by a pin's role, else a potential definition's type there, else (no
-  type) a definition or an interruption point named by the type's word (`0V`, `M`, `L-`; `PE`, `FE`), so a 0 V
-  typed from the list, a potential named 0V and a 0 V carried in by an interruption point named 0V are earthed alike.
-  A 0 V point is also a definition or an interruption point whose name's head (the part
-  before a dash with something after it, spaces aside) is `0V`, `0VDC`, `M` or `L-` (`0VDC-6`, `0 V DC`; the supply
-  form proposes the kind M for such a name): an imported supply whose pins say nothing, its 0 V named by its
-  mark, stays 0 V when it is earthed. And the rule follows the potential over the page links: the derived
+  type) a definition or an interruption point whose name says it (`conductor_of_name`,
+  [§14.6](08-supply-potentials.md#146-voltage-type-and-the-coil-check) rule 7: `0V`, `0VDC-6`, `0 V DC`, `0V1`, `M`,
+  `L-`; `PE`, `PE-1`, `FE-2`; never `PE-0VDC`), so a 0 V typed from the list, a potential named 0V and a 0 V carried
+  in by an interruption point named 0V are earthed alike: an imported supply whose pins say nothing, its 0 V named by
+  its mark, stays 0 V when it is earthed. And the rule follows the potential over the page links: the derived
   `zero_volt_ips` holds every interruption point whose net, joined without the connections to earth points, holds a
   0 V point, or reaches one through the pairs of interruption points, net by net and page by page; such a point is a
   0 V point of its own page, so the wire from it to an earth point is the bond wherever the 0 V was named.
