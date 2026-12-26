@@ -431,17 +431,32 @@ impl Frame {
         session.bridges().into_iter().find(|g| g.joins(device, level))
     }
 
-    /// What a bridge over the selected terminals would join and pass, when it passes one (the menu's label, "Bridge
-    /// terminals 1 and 3 (passes 2)"): the designations it joins but the last, the last, those it passes; `None` for
-    /// neighbours and for bridges on several levels, which the message names once they are made.
-    pub(crate) fn bridge_selection_passes(&self) -> Option<(String, String, String)> {
-        let chains = self.bridge_chains().ok()?;
-        let [chain] = chains.as_slice() else {
+    /// The menu's label of Bridge terminals where a bridge over the selected terminals would pass one: "Bridge terminals 1
+    /// and 3 (passes 2)", and with bridges to make on several levels what they pass on all of them; `None` for neighbours.
+    pub(crate) fn bridge_selection_label(&self) -> Option<String> {
+        let mut chains = self.bridge_chains().ok()?;
+        if chains.len() > 1 {
+            // A level that is bridged already is kept as it is.
+            let bridges = self.project_bridges();
+            chains.retain(|chain| self.chain_connections(chain, &bridges, &[]).is_ok());
+        }
+        let session = self.project_session()?;
+        let over: Vec<(String, String, String)> = (chains.iter())
+            .filter_map(|chain| {
+                let at: Vec<(Uuid, u8)> = chain.iter().map(|end| (end.device, end.level)).collect();
+                session.bridge_over(&at)
+            })
+            .collect();
+        let passed: Vec<&str> = (over.iter().map(|(.., passed)| passed.as_str()))
+            .filter(|p| !p.is_empty())
+            .collect();
+        if passed.is_empty() {
             return None;
-        };
-        let at: Vec<(Uuid, u8)> = chain.iter().map(|end| (end.device, end.level)).collect();
-        let over = self.project_session()?.bridge_over(&at)?;
-        (!over.2.is_empty()).then_some(over)
+        }
+        Some(match over.as_slice() {
+            [(head, last, passed)] => strings::format(key!("canvas-bridge-over"), &[head, last, passed]),
+            _ => strings::format(key!("canvas-bridge-levels"), &[&passed.join(", ")]),
+        })
     }
 
     /// Choose bridge part…: the part dialog for those of the bridge groups `rows` that have no part, offered while the

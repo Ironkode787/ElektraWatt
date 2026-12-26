@@ -244,7 +244,7 @@ Nothing is stored for it: the bridge of 1 and 3 is one connection between those 
 order, whichever of them stand next to each other: with 1, 2, 3 and 4 selected it joins all four, with 1 and 3 it
 joins those two and passes 2. It stands where a person looks for it:
 
-- in the menu of selected terminals, where its entry says what it will do ("Bridge terminals 1 and 3 (passes 2)");
+- in the menu of selected terminals, where its entry says what it will do ("Bridge terminals 1 and 3 (passes 2)", with several levels selected "Bridge terminals on each level (passes 3, 4)");
 - in the menu of the Terminal button on the Draw tab, with Take out of the bridge, Spacing… and Edit strip;
 - as the Bridge row of the Properties of a terminal or of several: the bridge's name (BR3) with what it joins and
   passes under it ("Joins 1 and 3, passes 2."), or "Not bridged."; the row's menu has Bridge terminals and Take out of

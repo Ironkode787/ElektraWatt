@@ -313,6 +313,7 @@ canvas-cp-used = Mark { $p0 } used
 canvas-cp-rename = Rename pin { $p0 }…
 # The canvas context menu's entries that fit the thing under the pointer.
 canvas-bridge-over = Bridge terminals { $p0 } and { $p1 } (passes { $p2 })
+canvas-bridge-levels = Bridge terminals on each level (passes { $p0 })
 canvas-make-cable = Make cable from the selection…
 canvas-go-partner = Go to partner { $p0 }
 canvas-go-partner-none = Go to partner

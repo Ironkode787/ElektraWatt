@@ -153,11 +153,9 @@ impl Whole {
         if kinds.len() > 1 && kinds.iter().all(|(e, k)| *k == EntityKind::Rep && terminal(e)) {
             out.extend(self.menu_item("part.choose"));
             // A bridge that would pass a terminal says so in its label (doc 08 §6.5).
-            let passes = self.bridge_selection_passes();
+            let label = self.bridge_selection_label();
             out.extend(self.menu_item("strip.bridge").map(|mut i| {
-                if let Some((head, last, passed)) = &passes {
-                    i.label = strings::format(key!("canvas-bridge-over"), &[head, last, passed]);
-                }
+                i.label = label.unwrap_or(i.label);
                 i
             }));
             out.extend(self.menu_item("strip.unbridge"));

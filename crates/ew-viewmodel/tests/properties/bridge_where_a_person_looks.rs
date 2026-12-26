@@ -438,6 +438,10 @@ fn both_decks_selected_are_bridged_deck_by_deck() {
     done(&mut s, "navigator.show", json!({"kind": "strips"}));
     done(&mut s, "navigator.table", json!({"kind": "strips", "on": true}));
     let cells = |s: &ShellModel| -> Vec<String> { rows(s).into_iter().map(|(_, b, _)| b).collect() };
+    let label = |s: &ShellModel| {
+        let menu = canvas_menu(s, MenuSpot::Object, None);
+        (menu.iter().find(|i| i.id == "strip.bridge")).map(|i| i.label.clone())
+    };
     let band: Vec<&String> = symbols.iter().map(|(r, _)| r).collect();
     done(&mut s, "select.set", json!({"ids": band}));
     done(&mut s, "strip.bridge", json!({}));
@@ -445,6 +449,7 @@ fn both_decks_selected_are_bridged_deck_by_deck() {
     assert_eq!(common::toast(&s), "Added 4 bridges between 3 terminals.");
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(cells(&s), [""; 6], "one undo");
+    assert_eq!(label(&s).as_deref(), Some("Bridge terminals"), "neighbours");
     let keys: Vec<String> = rows(&s).into_iter().map(|(key, ..)| key).collect();
     done(
         &mut s,
@@ -464,12 +469,17 @@ fn both_decks_selected_are_bridged_deck_by_deck() {
     done(&mut s, "strip.bridge", json!({}));
     let ends: Vec<String> = [deck(&symbols, 1), deck(&symbols, 2)].concat();
     done(&mut s, "select.set", json!({"ids": ends}));
+    assert_eq!(label(&s).as_deref(), Some("Bridge terminals 2 and 6 (passes 4)"));
     done(&mut s, "strip.bridge", json!({}));
     assert_eq!(common::toast(&s), "Bridged 2 and 6 of -1X1; the bridge passes 4.");
     done(&mut s, "edit.undo", json!({}));
     done(&mut s, "edit.undo", json!({}));
     own_bridge_parts(&mut s);
     done(&mut s, "select.set", json!({"ids": ends}));
+    assert_eq!(
+        label(&s).as_deref(),
+        Some("Bridge terminals on each level (passes 3, 4)")
+    );
     done(&mut s, "strip.bridge", json!({}));
     assert_eq!(
         common::toast(&s),

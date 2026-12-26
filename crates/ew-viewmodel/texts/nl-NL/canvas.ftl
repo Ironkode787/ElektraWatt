@@ -283,6 +283,7 @@ canvas-cp-unused = { $p0 } markeren als niet gebruikt
 canvas-cp-used = { $p0 } markeren als gebruikt
 canvas-cp-rename = Aansluitpunt { $p0 } hernoemen…
 canvas-bridge-over = Klemmen { $p0 } en { $p1 } bruggen (over { $p2 })
+canvas-bridge-levels = Klemmen op elke etage bruggen (over { $p0 })
 canvas-make-cable = Kabel maken van de selectie…
 canvas-go-partner = Naar partner { $p0 }
 canvas-go-partner-none = Naar partner
