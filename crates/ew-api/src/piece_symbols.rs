@@ -97,10 +97,8 @@ impl Session {
         let Some(symbol) = symbol else {
             return Vec::new();
         };
-        let target = ew_ids::v5::lib_copy_id::<ew_schema::SymbolDef>(
-            symbol.library.as_uuid(),
-            symbol.item.as_uuid(),
-        );
+        let target =
+            ew_ids::v5::lib_copy_id::<ew_schema::SymbolDef>(symbol.library.as_uuid(), symbol.item.as_uuid());
         let q = self.query();
         let symbols = self.symbols_at_hand(&q);
         let Some(sym) = symbols.iter().find(|s| s.id == target) else {

@@ -460,7 +460,11 @@ fn drive_a_cylinder_draws_an_own_valve_and_cylinder_with_their_own_symbols() {
     done(&mut s, "parts.back", json!({}));
 
     done(&mut s, "page.goto", json!({"folio": "202"}));
-    done(&mut s, "place.pick", json!({"part": "EW-GEN-VTM-1", "template": 0}));
+    done(
+        &mut s,
+        "place.pick",
+        json!({"part": "EW-GEN-VTM-1", "template": 0}),
+    );
     let at = grid_point(&s, (10, 30));
     cursor(&mut s, at);
     done(&mut s, "canvas.activate", json!({}));

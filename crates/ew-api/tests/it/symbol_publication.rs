@@ -516,7 +516,10 @@ fn parts_drawn_with_follows_placed_symbol() {
         .publish(&mut registry, lib, &mut ew_ids::SystemSource)
         .unwrap();
     let zz_sym = symbol(&registry, lib, "zz.widget");
-    assert_eq!(zz_sym.item.fndef, custom_fn, "both symbols draw the same custom FnDef");
+    assert_eq!(
+        zz_sym.item.fndef, custom_fn,
+        "both symbols draw the same custom FnDef"
+    );
     make_part(&mut registry, 0x101, "WDG-1", &custom_fn, None);
 
     // Starter coil function: a part whose named symbol is missing falls back to the starter coil; one whose own symbol
@@ -526,7 +529,13 @@ fn parts_drawn_with_follows_placed_symbol() {
         .documents(starter_id, Kind::Symbol)
         .into_iter()
         .find_map(|d| match d {
-            LibDocument::Symbol(s) if s.item.meta.key.as_ref().is_some_and(|k| k.as_str() == "ew.iec.coil") => {
+            LibDocument::Symbol(s)
+                if s.item
+                    .meta
+                    .key
+                    .as_ref()
+                    .is_some_and(|k| k.as_str() == "ew.iec.coil") =>
+            {
                 Some(s)
             }
             _ => None,
@@ -576,7 +585,13 @@ fn parts_drawn_with_follows_placed_symbol() {
     assert_eq!(numbers(&session, None, &custom_fn), Vec::<String>::new());
 
     let starter_parts = numbers(&session, Some(&starter_coil_ref), &coil_fn);
-    assert!(starter_parts.iter().any(|n| n == "COIL-MISSING"), "{starter_parts:?}");
-    assert!(!starter_parts.iter().any(|n| n == "COIL-OWN"), "{starter_parts:?}");
+    assert!(
+        starter_parts.iter().any(|n| n == "COIL-MISSING"),
+        "{starter_parts:?}"
+    );
+    assert!(
+        !starter_parts.iter().any(|n| n == "COIL-OWN"),
+        "{starter_parts:?}"
+    );
     assert_eq!(numbers(&session, Some(&own_coil_ref), &coil_fn), ["COIL-OWN"]);
 }
