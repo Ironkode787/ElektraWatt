@@ -282,6 +282,7 @@ mend.
 - FT-2993 `ew`: Add `--take-over` for `ew` project writers when a machine without a window needs to take over an unsure lock (today `ew` sends the person to ElektraWatt's "Edit here").
 - FT-2994 `ew-api, ew-viewmodel`: Act on `Store::heartbeat` in `Session::heartbeat_if_due` so a holder whose lock was taken over switches to read-only immediately (doc 05 §7.2) instead of hearing at its next Save, and offer "Switch to editing" when a blocking window closes (doc 05 §7.3).
 - FT-2995 `ew-store, ew-viewmodel`: Surface unsaved work in a leftover journal when a crash coincides with a damaged project file (currently the open stays read-only for the integrity finding without mentioning the journal, which stays 30 days) or when another user account on the same computer left unsaved work in its own journal.
+- FT-3060 `ew-ui, ew-viewmodel` (review of opening after a kill): Two hand-damaged lock edge cases: (1) `EditHere` (`crates/ew-ui/src/about.rs`) omits its "Last in use…" line when `modified` is absent and falls back to the no-record wording when only one of `host` or `user` is populated, dropping the non-empty field; (2) when a corrupt `.~ew.lock.stale-<session>` with differing bytes blocks `displace` on a `Standing::Dead` lock, `locked_banner` (`crates/ew-viewmodel/src/shell/start/projects.rs`) shows `banner-locked-unsure` ("Open it again to edit it here.") even though `settle_open` only opens `EditHere` for `Standing::Unsure`.
 
 ## M6
 
