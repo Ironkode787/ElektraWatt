@@ -21,7 +21,7 @@ line-kind-working = werkleiding
 line-kind-pilot = stuurleiding
 line-kind-exhaust = afvoerleiding
 line-kind-drain = lekleiding
-line-kind-flexible = slang
+line-kind-flexible = flexibele leiding
 line-kind-other = leiding
 
 ## A tube by its ends, and a junction as a tube's end

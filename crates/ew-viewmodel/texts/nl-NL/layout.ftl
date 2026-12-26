@@ -212,7 +212,7 @@ enclosure-has-one = { $p1 } heeft de kast { $p0 } al, artikel { $p2 }. De knop t
 enclosure-drawn-page = De nieuwe paneellayoutpagina is pagina { $p0 } in sectie { $p1 }.
 enclosure-drawn-page-front = De nieuwe paneellayoutpagina is pagina { $p0 }.
 enclosure-shown-here = { $p1 } heeft de kast { $p0 } al, en die staat op deze pagina. Kies een andere locatie voor een nieuwe kast, of wijzig deze kast.
-enclosure-layout-title = Paneellayout
+enclosure-layout-title = Kastlayout
 auto-fill-devices = { $p0 ->
         [one] 1 apparaat
        *[other] { $p0 } apparaten

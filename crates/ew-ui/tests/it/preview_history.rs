@@ -426,7 +426,7 @@ fn a_changed_records_line_reads_in_dutch() {
     assert!(has_text(&h, "2 apparaten"));
     // The action after the Preview's colon in a sentence, and the revision in words.
     assert!(has_text(&h, "Voorbeeld: eigenschap instellen"));
-    assert!(has_text(&h, "Voorbeeld: eigenschap instellen · vanaf revisie 1"));
+    assert!(has_text(&h, "Voorbeeld: eigenschap instellen · stand van revisie 1"));
     h.state_mut().shell_mut().shutdown();
 }
 

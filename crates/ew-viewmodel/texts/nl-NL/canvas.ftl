@@ -387,7 +387,7 @@ canvas-plug-draw = De stekker van { $p0 } op een elektrische pagina tekenen…
 canvas-position = Positie { $p0 }: { $p1 }
 canvas-position-empty = leeg
 canvas-position-blank = blindplaat
-canvas-medium-none-go = Geen medium: ga naar de persluchtaansluiting { $p0 } en kies er daar een
+canvas-medium-none-go = Geen medium: ga naar de persluchtvoeding { $p0 } en kies er daar een
 canvas-plug-go = Naar de stekker van { $p0 } op { $p1 }
 canvas-place-port = Poort { $p0 } plaatsen
 canvas-plc-unlock-module-starts = Modulestarts ontgrendelen
@@ -425,7 +425,7 @@ canvas-choose-part-strip = { $p0 ->
        *[other] Artikel kiezen voor { $p0 } klemmen zonder artikel…
     }
 preview-none = Er is geen voorbeeld open
-preview-header = Voorbeeld: { IN_SENTENCE($p0) } · vanaf revisie { $p1 }
+preview-header = Voorbeeld: { IN_SENTENCE($p0) } · stand van revisie { $p1 }
 preview-title = Voorbeeld: { IN_SENTENCE($p0) }
 preview-stale = verouderd
 preview-records = { $p0 ->
@@ -830,7 +830,7 @@ shows-notice = Mededeling
 shows-previous = Vorige
 shows-next = Volgende
 shows-function = = Functie
-shows-location = + Plaats
+shows-location = + Locatie
 shows-changed-in = Gewijzigd in revisie
 shows-page-count = Aantal pagina's
 shows-state = Status

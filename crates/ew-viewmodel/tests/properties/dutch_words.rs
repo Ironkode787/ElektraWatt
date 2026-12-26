@@ -1064,7 +1064,7 @@ fn the_messages_and_preview_headers_in_dutch() {
             "Ontwerp · F 1 · W 2 · I 3 · 4 vrijgesteld · 5 nog niet geteld".to_owned(),
             "1 element".to_owned(),
             "2 elementen".to_owned(),
-            "Voorbeeld: eigenschap instellen · vanaf revisie 7".to_owned(),
+            "Voorbeeld: eigenschap instellen · stand van revisie 7".to_owned(),
             "Voorbeeld: eigenschap instellen".to_owned(),
         )
     );
