@@ -884,3 +884,32 @@ fn a_strips_properties_take_or_leave_its_accessories() {
     let device = q.devices().get(Id::<Device>::from_uuid(x)).unwrap();
     assert!(device.accessory_choices.iter().all(|c| c.part.is_some()));
 }
+
+/// A strip is refused while a page draws a terminal of it, naming the page; once a delete of their symbols left its
+/// terminals behind, it goes with them, their wires and their bridges (doc 06 §3.6).
+#[test]
+fn a_strip_goes_with_the_terminals_a_delete_left_behind_and_not_with_drawn_ones() {
+    let mut s = common::sample();
+    let x = strip(&s, "-X1021");
+    let mine = |s: &Session| -> Vec<Id<Device>> {
+        let q = s.query();
+        let of_x = |d: &Device| d.aspects.terminal.as_ref().is_some_and(|t| t.strip.as_uuid() == x);
+        q.devices().iter().filter(|(_, d)| of_x(d)).map(|(id, _)| id).collect()
+    };
+    let (terminals, wires) = (mine(&s), s.query().connections().iter().count());
+    let delete = AnyCommand {
+        name: "edit.delete".into(),
+        params: json!({"targets": [{"kind": "device", "id": x.to_string()}]}),
+    };
+    let why = s.execute(&delete).expect_err("its terminals are drawn").to_string();
+    assert!(why.contains("is drawn on page 102"), "{why}");
+    let symbols: Vec<Value> = (s.page_tables("102").unwrap().reps.iter())
+        .filter(|r| r.device.is_some_and(|d| terminals.contains(&Id::from_uuid(d))))
+        .map(|r| json!({"kind": "representation", "id": r.id.to_string()}))
+        .collect();
+    common::run_cmd(&mut s, "edit.delete", json!({ "targets": symbols }));
+    assert_eq!(mine(&s), terminals, "still in the strip");
+    run(&mut s, &delete);
+    assert!(mine(&s).is_empty(), "the terminals go with it");
+    assert!(s.query().connections().iter().count() < wires, "and their wires");
+}
