@@ -50,29 +50,58 @@ pub(super) fn symbol_row(
         painter.rect_filled(rect, theme::SQUARE, t.state_hover.color32());
     }
     let left = rect.left() + t.space_3;
+    let right = rect.right() - t.space_3;
+    let lives_font = theme::font(&t.type_small);
+    let lives_w = components::text_width(ui, &s.lives, lives_font.clone());
     painter.text(
-        pos2(left, rect.top() + t.space_2),
-        egui::Align2::LEFT_TOP,
+        pos2(right, rect.top() + t.space_2),
+        egui::Align2::RIGHT_TOP,
+        &s.lives,
+        lives_font,
+        t.text_secondary.color32(),
+    );
+    let elide_row = |text: &str, font: egui::FontId, colour: egui::Color32, max_w: f32| {
+        let mut job =
+            egui::text::LayoutJob::single_section(text.to_owned(), egui::TextFormat::simple(font, colour));
+        job.wrap = egui::text::TextWrapping::truncate_at_width(max_w.max(0.0));
+        painter.layout_job(job)
+    };
+    let name_galley = elide_row(
         &s.name,
         theme::font(&t.type_body_strong),
         t.text_primary.color32(),
+        right - lives_w - t.space_2 - left,
     );
-    painter.text(
-        pos2(left, rect.center().y + t.space_1),
-        egui::Align2::LEFT_TOP,
+    let name_elided = name_galley.elided;
+    painter.galley(
+        pos2(left, rect.top() + t.space_2),
+        name_galley,
+        t.text_primary.color32(),
+    );
+    let what_galley = elide_row(
         &s.what,
         theme::font(&t.type_small),
         t.text_secondary.color32(),
+        right - left,
     );
-    painter.text(
-        pos2(rect.right() - t.space_3, rect.top() + t.space_2),
-        egui::Align2::RIGHT_TOP,
-        &s.lives,
-        theme::font(&t.type_small),
+    let what_elided = what_galley.elided;
+    painter.galley(
+        pos2(left, rect.center().y + t.space_1),
+        what_galley,
         t.text_secondary.color32(),
     );
     let name = format!("{}, {}", s.name, s.what);
     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
+    let tip = match (name_elided, what_elided) {
+        (true, true) => Some(format!("{}\n{}", s.name, s.what)),
+        (true, false) => Some(s.name.clone()),
+        (false, true) => Some(s.what.clone()),
+        (false, false) => None,
+    };
+    let r = match tip {
+        Some(text) => r.on_hover_text(text),
+        None => r,
+    };
     r.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
@@ -410,4 +439,85 @@ pub(super) fn piece_symbol_cell(
     .response
     .widget_info(|| egui::WidgetInfo::labeled(egui::Role::ComboBox, true, &name));
     events.extend(picked);
+}
+
+#[cfg(test)]
+mod tests {
+    use egui_kittest::Harness;
+    use ew_viewmodel::shell::parts_place_state::SymbolFound;
+
+    use super::*;
+
+    /// Runs `symbol_row` in a column `width` wide and returns the painted text shapes as (text, rect, elided).
+    fn symbol_row_texts(s: &SymbolFound, width: f32) -> Vec<(String, egui::Rect, bool)> {
+        let t = theme::tokens(theme::Theme::Light, theme::Density::Comfortable);
+        let mut ready = false;
+        let row = s.clone();
+        let mut h = Harness::builder()
+            .with_size(vec2(width + 40.0, 120.0))
+            .build_ui(move |ui| {
+                if !ready {
+                    crate::fonts::install(ui.ctx());
+                    theme::install(ui.ctx(), &t);
+                    ready = true;
+                    return;
+                }
+                ui.allocate_ui(vec2(width, 100.0), |ui| {
+                    let _ = symbol_row(ui, &row);
+                });
+            });
+        h.run();
+        h.output()
+            .shapes
+            .iter()
+            .filter_map(|c| match &c.shape {
+                egui::epaint::Shape::Text(ts) => {
+                    let rect = egui::Rect::from_min_size(ts.pos, ts.galley.size());
+                    Some((ts.galley.text().to_owned(), rect, ts.galley.elided))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn long_symbol_name_does_not_overlap_lives_mark() {
+        let t = theme::tokens(theme::Theme::Light, theme::Density::Comfortable);
+        // The list column's inner width at 1920x1080: LIST_WIDTH[0] (360) minus space_3 on each side.
+        let width = 360.0 - 2.0 * t.space_3;
+        let s = SymbolFound {
+            address: "library:starter:long".to_owned(),
+            name: "Dubbelpolige lastscheider met hulpcontacten en aardlekbeveiliging".to_owned(),
+            what: "Lastscheider met hulpcontacten voor motorschakeling in de kast".to_owned(),
+            lives: "Startartikel".to_owned(),
+            mine: false,
+            recent: false,
+        };
+        let texts = symbol_row_texts(&s, width);
+        let (_, lives_rect, _) = texts
+            .iter()
+            .find(|(text, _, _)| text == "Startartikel")
+            .expect("lives mark painted");
+        let (name_text, name_rect, name_elided) = texts
+            .iter()
+            .find(|(text, _, _)| text.starts_with("Dubbelpolige"))
+            .expect("symbol name painted");
+        assert!(
+            name_rect.right() <= lives_rect.left() - t.space_2 + 0.5,
+            "name {name_text:?} ({name_rect:?}) overlaps lives mark ({lives_rect:?})"
+        );
+        assert!(*name_elided, "expected long symbol name to elide: {name_text:?}");
+        let (what_text, what_rect, what_elided) = texts
+            .iter()
+            .find(|(text, _, _)| text.starts_with("Lastscheider"))
+            .expect("symbol description painted");
+        assert!(
+            what_rect.right() <= lives_rect.right() + 0.5,
+            "what {what_text:?} ({what_rect:?}) overflows row right ({lives_rect:?})"
+        );
+        assert!(
+            *what_elided,
+            "expected long symbol description to elide: {what_text:?}"
+        );
+    }
 }
