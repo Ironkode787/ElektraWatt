@@ -442,6 +442,11 @@ preview-move-lead = { $p0 ->
        *[other] Verplaatst { $p0 } symbolen naar pagina { $p1 }
     }
 preview-move-card-lead = Verplaatst { $p0 } naar de pagina's { $p1 }
+preview-card-only-here = Apparaten die nergens anders getekend zijn
+preview-card-only-here-delete = { $p0 ->
+        [one] Dit apparaat ook verwijderen
+       *[other] Deze apparaten ook verwijderen
+    }
 preview-card-pages-go = { $p0 ->
         [one] Pagina { $p1 }, gemaakt voor { $p2 }, gaat mee
        *[other] Pagina's { $p1 }, gemaakt voor { $p2 }, gaan mee

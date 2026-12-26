@@ -1899,7 +1899,7 @@ pub(in crate::actions) const ACTIONS: &[ActionMeta] = &[
     // The generic half: Delete and F2 in a navigator tree (`table.clear` and `table.edit` in tree mode run these,
     // `Whole::shortcut_action`).
     with_params(
-        "kind?:text",
+        "kind?:text, delete_devices?:bool",
         hidden(in_navigator(with_icon(
             "trash",
             act(

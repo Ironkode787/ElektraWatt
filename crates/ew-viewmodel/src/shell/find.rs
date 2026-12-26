@@ -392,6 +392,7 @@ impl Frame {
             },
             edit,
             origin: CardOrigin::Find { query, hits },
+            page_delete: None,
         });
         Outcome::Done
     }

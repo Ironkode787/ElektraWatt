@@ -2507,6 +2507,7 @@ impl Frame {
             changes,
             reason: key!("reason-bulk"),
             origin: CardOrigin::Reorder { notices },
+            page_delete: None,
         });
         Outcome::Done
     }

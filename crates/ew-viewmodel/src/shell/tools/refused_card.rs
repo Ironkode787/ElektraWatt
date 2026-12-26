@@ -26,6 +26,7 @@ fn refused(name: &str, refusal: PreviewRefusal, origin: CardOrigin) -> Card {
         changes: 0,
         reason: key!("reason-macro-insert"),
         origin,
+        page_delete: None,
     }
 }
 

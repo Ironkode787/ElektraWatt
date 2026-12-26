@@ -467,6 +467,7 @@ impl Frame {
             changes,
             reason,
             origin,
+            page_delete: None,
         });
         Outcome::Done
     }
@@ -571,6 +572,10 @@ impl Whole {
                 self.cut_card_applied(&before);
             }
             return out;
+        }
+        // A stale delete of pages asks again which devices only they draw.
+        if let Some(delete) = card.page_delete {
+            return self.preview_delete(delete.targets, delete.delete_devices);
         }
         self.preview_host_card_as(&card.edit.command, card.reason, card.origin)
     }

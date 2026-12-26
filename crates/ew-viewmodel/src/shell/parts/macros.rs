@@ -708,6 +708,7 @@ impl Area<State> {
                 fields,
                 conflicts,
             }))),
+            page_delete: None,
         });
         Outcome::Done
     }

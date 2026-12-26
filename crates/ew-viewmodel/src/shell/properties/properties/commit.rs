@@ -830,6 +830,7 @@ impl Area<State> {
                     reason,
                     edit,
                     origin: CardOrigin::Properties(PropertiesCardOrigin::Properties),
+                    page_delete: None,
                 });
                 self.property_grid.edit = None;
                 self.property_grid.error = None;

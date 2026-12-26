@@ -805,6 +805,7 @@ impl Area<State> {
             changes,
             reason: key!("reason-drive"),
             origin: CardOrigin::Fluid(FluidCardOrigin::Drive(Box::new(drive))),
+            page_delete: None,
         });
         // The page view follows the column (rule 15): its page, and the column in view; a refused one, its valve.
         if retarget {

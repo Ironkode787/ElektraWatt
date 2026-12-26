@@ -7,6 +7,8 @@
 pub mod dialogs;
 // Copy pages… (doc 06 §3.6).
 mod page_copy;
+// Delete on navigator rows, as its card.
+mod page_delete;
 mod structure;
 // A location's layout, for the menus.
 pub(in crate::shell) use structure::layout_space_at;

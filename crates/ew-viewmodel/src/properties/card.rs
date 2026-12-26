@@ -4,7 +4,8 @@
 //! The inline preview card of the property grid and of the windows that open one (the find pane's replace, Parts,
 //! a renumbering, an arrangement, a table import, a paste, a macro): what it shows, the edit it keeps and its columns.
 
-use ew_api::commands::{RenumberDevices, RenumberPages};
+use ew_api::commands::{RenumberDevices, RenumberPages, TargetRef};
+use ew_api::output::Uuid;
 use ew_api::{AnyCommand, MacroConflict};
 
 use super::*;
@@ -126,6 +127,50 @@ impl WiresCard {
                 on: self.include_frozen,
                 action: "wires.renumber",
                 param: "include_frozen",
+            }),
+        }]])
+    }
+}
+
+/// What the card of a delete of pages offers beside the delete: the devices drawn on no other page, and the tick that
+/// deletes them too, off by default, as `page.delete` takes `delete_devices`. Apply commits the one `edit.delete`.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct PageDeleteCard {
+    /// What Delete was asked for, without the devices.
+    pub targets: Vec<TargetRef>,
+    /// The devices left without a symbol on any page, by ID and tag.
+    pub devices: Vec<(Uuid, String)>,
+    /// Whether the tick deletes them too.
+    pub delete_devices: bool,
+}
+
+impl PageDeleteCard {
+    /// The devices' tags, as the card names them.
+    pub(crate) fn names(&self) -> String {
+        let tags: Vec<&str> = self.devices.iter().map(|(_, tag)| tag.as_str()).collect();
+        tags.join(", ")
+    }
+
+    /// The devices and the tick that deletes them with their pages.
+    pub fn columns(&self) -> CardColumns {
+        CardColumns(vec![vec![CardGroup {
+            heading: strings::text(key!("preview-card-only-here")).to_owned(),
+            count: Some(self.devices.len()),
+            rows: vec![CardGroupRow {
+                id: None,
+                cells: vec![self.names()],
+                note: None,
+                picked: false,
+                action: None,
+            }],
+            tick: Some(CardTick {
+                words: strings::format_count(
+                    crate::count_key!("preview-card-only-here-delete"),
+                    self.devices.len(),
+                ),
+                on: self.delete_devices,
+                action: "navigator.delete",
+                param: "delete_devices",
             }),
         }]])
     }
@@ -573,6 +618,8 @@ pub struct Card {
     pub reason: Key<'static>,
     /// Where it was opened.
     pub origin: CardOrigin,
+    /// A delete of pages that draw devices no other page draws; `None` for every other card.
+    pub page_delete: Option<Box<PageDeleteCard>>,
 }
 
 impl Card {
@@ -724,6 +771,7 @@ mod tests {
                 made: None,
                 title,
             },
+            page_delete: None,
         };
         assert_eq!(
             card(Some(key!("command-valve-set_positions"))).command(),

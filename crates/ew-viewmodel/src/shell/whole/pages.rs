@@ -7,6 +7,7 @@
 use std::sync::Arc;
 
 use ew_api::checks::IntegrityItem;
+use ew_api::commands::TargetRef;
 use ew_api::output::FrameFacts;
 use serde_json::Value;
 
@@ -121,6 +122,19 @@ impl Whole {
     /// pages' `page_copy_toast`.
     pub(in crate::shell) fn page_copy_toast(&self, card: &Card) -> Option<String> {
         self.lens::<pages::State>().page_copy_toast(card)
+    }
+    /// pages' `preview_delete`.
+    pub(in crate::shell) fn preview_delete(
+        &mut self,
+        targets: Vec<TargetRef>,
+        delete_devices: bool,
+    ) -> Outcome {
+        self.lens_mut::<pages::State>()
+            .preview_delete(targets, delete_devices)
+    }
+    /// pages' `tick_page_delete`.
+    pub(in crate::shell) fn tick_page_delete(&mut self, delete_devices: bool) -> Outcome {
+        self.lens_mut::<pages::State>().tick_page_delete(delete_devices)
     }
     /// pages' `pointer_on_frame`.
     pub(in crate::shell) fn pointer_on_frame(&self) -> bool {

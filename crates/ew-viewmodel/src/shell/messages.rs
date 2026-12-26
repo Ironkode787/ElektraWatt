@@ -1159,6 +1159,7 @@ impl Frame {
             changes,
             reason: key!("reason-quick-fix"),
             origin: CardOrigin::QuickFix { rule },
+            page_delete: None,
         });
         Outcome::Done
     }

@@ -64,3 +64,5 @@ change here.
 - text-change: The two readings of a number such as `1,500` are offered as `1.5` and `1500`, without the words decimal and thousands, which stayed English in a Dutch window.
 - behaviour-change: A pin's Gives takes `24,0 V` and `.5 V`.
 - behaviour-change: A window that writes a decimal comma shows the numbers in the symbol editor's Properties with a comma.
+- behaviour-change: Delete on a page in the Pages list names on its card the devices drawn on no other page, with a tick that deletes them too. The tick starts off, and the devices then stay in the project as before.
+- api-add: `navigator.delete` takes `delete_devices?:bool`, the tick on the card of a delete of pages.

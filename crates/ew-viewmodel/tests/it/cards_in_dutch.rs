@@ -14,6 +14,7 @@ use ew_viewmodel::shell::parts::dialogs::PartsCardOrigin;
 
 use common::{Tmp, done, select_ids};
 use ew_viewmodel::ew_api::Text;
+use ew_viewmodel::navigator::RowKind;
 use ew_viewmodel::navigators::table::GestureCellText;
 use ew_viewmodel::shell::CardOrigin;
 use ew_viewmodel::shell::cabinet::dialogs::CabinetOrigin;
@@ -93,6 +94,13 @@ fn said(shell: &ShellModel) -> Vec<String> {
             );
             out.extend(d.throttles.iter().map(strings::render));
             out.extend(d.next.as_ref().err().map(strings::render));
+        }
+    }
+    // The heading over the devices a delete of pages leaves drawn nowhere, and the tick that takes them.
+    if let Some(delete) = &card.page_delete {
+        for group in delete.columns().groups() {
+            out.push(group.heading.clone());
+            out.extend(group.tick.as_ref().map(|t| t.words.clone()));
         }
     }
     out
@@ -191,6 +199,20 @@ fn a_copy_of_pages_card_follows_the_language() {
         Some(CardOrigin::Pages(PagesCardOrigin::PageCopy { .. }))
     ));
     follows_the_language(&mut s, 1);
+}
+
+#[test]
+fn a_delete_of_pages_card_follows_the_language() {
+    let (_tmp, mut s) = sample("cards-nl-delete", "101");
+    done(&mut s, "navigator.show", json!({"kind": "pages"}));
+    let rows = s.page_rows();
+    let row = (s.navigator_rows().into_iter())
+        .find(|r| matches!(r.kind, RowKind::Page(i) if rows[i].folio == "102"))
+        .expect("the row of 102");
+    done(&mut s, "pages.row", json!({"key": row.key}));
+    done(&mut s, "navigator.delete", json!({"kind": "pages"}));
+    assert!(s.property_grid().card().is_some_and(|c| c.page_delete.is_some()));
+    follows_the_language(&mut s, 2);
 }
 
 #[test]

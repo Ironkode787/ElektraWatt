@@ -448,9 +448,13 @@ impl Whole {
     }
 }
 
-impl Frame {
-    /// `navigator.delete {kind?}`: one `edit.delete` of the acted rows' records, on the host card.
+impl Whole {
+    /// `navigator.delete {kind?, delete_devices?}`: one `edit.delete` of the acted rows' records, on the host card.
+    /// `delete_devices` is the tick of the open card of a delete of pages, which is planned again with it.
     pub(crate) fn act_navigator_delete(&mut self, p: &Map<String, Value>) -> Outcome {
+        if let Some(delete_devices) = p.get("delete_devices").and_then(Value::as_bool) {
+            return self.tick_page_delete(delete_devices);
+        }
         let kind = or_return!(self.open_kind(p));
         if !self.is_writable() {
             return Outcome::refused(key!("reason-read-only"));
@@ -485,15 +489,7 @@ impl Frame {
             }
             targets
         };
-        // A card drawn over pages takes the pages it leaves holding nothing, which its card counts (doc 10 §3.6).
-        let (delete, rows) = self.card_delete(targets);
-        let origin = crate::shell::CardOrigin::Bulk {
-            rows,
-            lead: None,
-            made: None,
-            title: None,
-        };
-        let outcome = self.preview_host_card_as(&delete, key!("reason-nav-delete"), origin);
+        let outcome = self.preview_delete(targets, false);
         if outcome == Outcome::Done && self.as_built_pages(kind) {
             self.navigator.asked = Some(self.navigator.choice());
         }

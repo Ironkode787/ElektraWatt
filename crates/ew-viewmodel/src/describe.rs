@@ -616,6 +616,14 @@ fn card_and_toast_lines(model: &Whole, lines: &mut Vec<String>) {
                     line.push_str(" table");
                 }
                 lines.push(line);
+                // A delete of pages names the devices only they draw, and whether it takes them.
+                if let Some(delete) = &card.page_delete {
+                    let ticked = if delete.delete_devices { "on" } else { "off" };
+                    lines.push(format!(
+                        "  only here \"{}\" delete {ticked}",
+                        user(&delete.names())
+                    ));
+                }
                 // The part card names its origin, the field diff, the devices, the BOM
                 // rows and a fork's note.
                 if let crate::shell::CardOrigin::Cabinet(origin) = &card.origin {

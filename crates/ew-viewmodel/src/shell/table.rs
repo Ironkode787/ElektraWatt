@@ -800,6 +800,7 @@ impl Frame {
             origin: CardOrigin::Table {
                 gesture: TableGesture(gesture),
             },
+            page_delete: None,
         });
     }
 }

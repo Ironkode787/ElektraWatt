@@ -557,7 +557,11 @@ fn card_group(
         if let Some(note) = &r.note {
             ui.add(egui::Label::new(components::small_secondary(t, note)).wrap());
         }
-        let response = response.interact(egui::Sense::click());
+        // Only a row that a click does something with is one to click.
+        let response = match r.action {
+            Some(_) => response.interact(egui::Sense::click()),
+            None => response,
+        };
         if response.hovered() {
             *hovered = r.id.or(*hovered);
         }
@@ -1107,6 +1111,13 @@ pub fn show(ui: &mut Ui, shell: &ShellModel, events: &mut Vec<Event>) {
                 }
                 if let CardOrigin::Cabinet(CabinetOrigin::Route(c)) = &card.origin {
                     inset(ui, &mut |ui| cabinet_block(ui, c, events));
+                    ui.add_space(t.space_2);
+                }
+                // A delete of pages: the devices only they draw, and the tick that takes them.
+                if let Some(delete) = &card.page_delete {
+                    inset(ui, &mut |ui| {
+                        card_columns(ui, &delete.columns(), events);
+                    });
                     ui.add_space(t.space_2);
                 }
                 // Renumber wires: its scope and its tick, which plan the card again.

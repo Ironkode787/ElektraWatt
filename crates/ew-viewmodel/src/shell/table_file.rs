@@ -418,6 +418,7 @@ impl Frame {
                 bytes,
                 take_file,
             })),
+            page_delete: None,
         });
         Outcome::Done
     }

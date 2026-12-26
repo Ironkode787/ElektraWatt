@@ -473,6 +473,7 @@ impl Frame {
             changes: 0,
             reason: key!("reason-paste-versions"),
             origin: CardOrigin::PasteVersions(Box::new(choice)),
+            page_delete: None,
         });
         // The HUD's prompt follows the card ([`Frame::card_prompt`]), short, since the card
         // holds the choice; a stale tool notice must not stand over it.
