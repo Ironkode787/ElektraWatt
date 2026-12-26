@@ -642,7 +642,7 @@ eplan-slk-record-unsupported = The symbol-library database contains an unsupport
 eplan-slk-folder-name = The SLK file names no database folder of its own: a plain folder name ending in .sdb, beside it.
 eplan-slk-link = “{ $p0 }” is a link: the database of an SLK file is read only as itself, never through a link.
 dxf-no-unit = The drawing names no unit. Choose the unit it is drawn in.
-dxf-no-blocks = The drawing has no named block to make a symbol of.
+dxf-no-blocks = the drawing has no named block to make a symbol of
 dxf-no-page = The project has no drawn page { $p0 }.
 dxf-outline-empty = { $p0 } holds no line to make an outline of.
 

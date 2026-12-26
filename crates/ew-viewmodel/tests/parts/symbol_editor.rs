@@ -2079,5 +2079,33 @@ fn a_refused_symbol_file_names_the_file() {
         json!({ "path": wrong.to_string_lossy() }),
     );
     assert!(said.contains("(line 1, column 34)"), "{said}");
+    // A DXF without named blocks ends with one full stop, not two, in either language.
+    let no_blocks = tmp.0.join("no_blocks.dxf");
+    std::fs::write(
+        &no_blocks,
+        "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n\
+         0\nLINE\n8\n0\n10\n0\n20\n0\n11\n10\n21\n0\n0\nENDSEC\n0\nEOF\n",
+    )
+    .unwrap();
+    let said = failed(
+        &mut shell,
+        "parts.import",
+        json!({ "path": no_blocks.to_string_lossy() }),
+    );
+    assert_eq!(
+        said,
+        "no_blocks.dxf cannot be read as a symbol: the drawing has no named block to make a symbol of."
+    );
+    done(&mut shell, "view.language", json!({"value": "nl"}));
+    let said = failed(
+        &mut shell,
+        "parts.import",
+        json!({ "path": no_blocks.to_string_lossy() }),
+    );
+    assert_eq!(
+        said,
+        "no_blocks.dxf kan niet als symbool worden gelezen: de tekening heeft geen blok met een naam om een symbool van te maken."
+    );
+    done(&mut shell, "view.language", json!({"value": "en"}));
     shell.shutdown();
 }

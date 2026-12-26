@@ -622,7 +622,7 @@ eplan-slk-record-unsupported = De database van de symboolbibliotheek bevat een n
 eplan-slk-folder-name = Het SLK-bestand noemt geen eigen databasemap: een gewone mapnaam die op .sdb eindigt, ernaast.
 eplan-slk-link = “{ $p0 }” is een koppeling: de database van een SLK-bestand wordt alleen als zichzelf gelezen, nooit via een koppeling.
 dxf-no-unit = De tekening noemt geen eenheid. Kies de eenheid waarin ze getekend is.
-dxf-no-blocks = De tekening heeft geen blok met een naam om een symbool van te maken.
+dxf-no-blocks = de tekening heeft geen blok met een naam om een symbool van te maken
 dxf-no-page = Het project heeft geen getekende pagina { $p0 }.
 dxf-outline-empty = { $p0 } bevat geen lijn om een contour van te maken.
 
