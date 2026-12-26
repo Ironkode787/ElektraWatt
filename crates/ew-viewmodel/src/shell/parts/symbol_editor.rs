@@ -1115,13 +1115,17 @@ impl Area<State> {
     }
 
     /// Test placement: a copy of `draft`, drawn on the page's connection grid, under a key its content derives, placed
-    /// at `x`/`y` on the current page in orientation `variant`.
+    /// at `x`/`y` on the current page in orientation `variant`, as a device with the letter that Place gives it (`U` for a
+    /// category without one, which Place asks for).
     fn symbol_place(&mut self, draft: SymbolDraft, variant: u8, p: &Map<String, Value>) -> Result<(), Why> {
         if let Some(project) = &self.project {
             draft
                 .check_function(project.session.libraries())
                 .map_err(symbol_error)?;
         }
+        let letter = (self.project_session())
+            .and_then(|s| s.device_letter(&draft.function.category))
+            .unwrap_or_else(|| "U".to_owned());
         let page = self
             .current_page()
             .ok_or_else(|| why(key!("reason-no-page"), &[]))?;
@@ -1134,7 +1138,7 @@ impl Area<State> {
             .snap_grid(snapper.page_to_sheet((nm(p, "x")?, nm(p, "y")?)))
             .page_nm;
         let params = json!({"cmd":PlaceSymbol::NAME,"params":{"page":page.uuid_text(),"symbol":symbol,"copies":docs,
-            "pos":[pos.0,pos.1],"orient":crate::tools::orient2(variant),"target":{"new_device":{"letter":"U"}}}});
+            "pos":[pos.0,pos.1],"orient":crate::tools::orient2(variant),"target":{"new_device":{"letter":letter}}}});
         match run_handler!(self, "command.run", params.as_object().ok_or_else(damaged)?) {
             Outcome::Done => {}
             Outcome::Failed { message } => return Err(as_it_reads(message)),

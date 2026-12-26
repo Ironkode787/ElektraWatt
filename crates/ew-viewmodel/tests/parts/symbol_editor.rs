@@ -4,7 +4,7 @@
 //! The drawing of a symbol in Parts (doc 07 §5.6): its tools, its selection and Properties, its history, Save into My
 //! parts with a key from its name, Test on a page, Export, and the questions before a drawing with changes goes.
 
-use crate::common::{Tmp, done, failed, new_drawing};
+use crate::common::{Tmp, done, failed, new_drawing, tables};
 use ew_viewmodel::shell::{Mode, Outcome, ShellConfig, ShellModel};
 use serde_json::json;
 
@@ -662,9 +662,17 @@ fn a_test_placement_shows_the_page_and_its_toast_returns_to_the_drawing() {
         json!({"dir":tmp.0.join("project.ew"),"template":"builtin"}),
     );
     drawn(&mut shell, "Back");
+    let sample = shell.drawing_sample_tag();
     done(&mut shell, "symbol.scratch", json!({}));
     assert!(shell.symbol_editor().is_none());
     assert_eq!(shell.selection().items.len(), 1);
+    // The device has the letter that the drawing shows (`-K?`), as one that Place puts down.
+    let letter = sample.trim_matches(['-', '?']);
+    let pin = tables(&shell).cps[0].label.clone();
+    assert!(
+        !letter.is_empty() && pin.contains(&format!("{letter}1:")),
+        "{sample} {pin}"
+    );
     let toast = shell.notifications().newest_visible().unwrap().clone();
     let page = shell.page_labels()[shell.page_index()].clone();
     assert_eq!(toast.text, format!("Test copy placed on page {page}."));
@@ -987,7 +995,7 @@ fn a_symbol_without_a_letter_on_another_grid_leaves_no_new_page() {
     shell.shutdown();
 }
 
-/// A symbol file that cannot be read and a drawing that cannot be written are saidin the window's words, never in the
+/// A symbol file that cannot be read and a drawing that cannot be written are said in the window's words, never in the
 /// operating system's: a symbol file that is no JSON names its line and column in them.
 #[test]
 fn a_bad_symbol_file_and_a_failed_export_are_said_in_words() {
