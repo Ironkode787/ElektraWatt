@@ -609,8 +609,9 @@ a layout) when the header's extents hold the converted geometry (its `$EXTMIN` b
 0.01 mm), else the top of the converted geometry: extents that do not hold the drawing are stale and would put it off
 the sheet. `\U+XXXX` escapes are resolved in every code page, a pair of surrogate units as the one character. A unitless drawing is refused with EW-IMP-251's words until the
 caller names the unit (`--units`, or the dialog, which offers millimetres). Each import is a new graphic page; a
-second import of the same file is a copy (§2.3). In the window a page or an underlay whose import has findings says how
-many in its toast, and Messages opens on the migration report, as after a QElectroTech or an EPLAN import.
+second import of the same file is a copy (§2.3). In the window a page or an underlay whose import has findings (other
+than the DWG conversion provenance note EW-IMP-257) says how many in its toast, and Messages opens on the migration
+report, as after a QElectroTech or an EPLAN import.
 
 ### 6.2 Import targets
 

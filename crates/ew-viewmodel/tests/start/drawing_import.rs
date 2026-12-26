@@ -203,3 +203,73 @@ fn a_drawing_with_findings_opens_on_them() {
         s.shutdown();
     }
 }
+
+/// A fake ODA File Converter that copies the DWG as a DXF into its output folder.
+fn fake_converter(tmp: &Tmp) -> std::path::PathBuf {
+    if cfg!(windows) {
+        let path = tmp.0.join("converter.cmd");
+        std::fs::write(
+            &path,
+            "@echo off\r\ncopy /y \"%~1\\*.dwg\" \"%~2\\drawing.dxf\" >nul\r\n",
+        )
+        .unwrap();
+        path
+    } else {
+        let path = tmp.0.join("converter.sh");
+        std::fs::write(&path, "#!/bin/sh\ncp \"$1\"/*.dwg \"$2\"/drawing.dxf\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        path
+    }
+}
+
+/// A DWG without losses records its ODA conversion provenance (EW-IMP-257) in the migration report without opening
+/// Messages on every import; a DWG with actual findings opens Messages and counts those findings.
+#[test]
+fn a_clean_dwg_does_not_open_messages_for_its_conversion_note() {
+    let tmp = Tmp::new("dwg-clean-note");
+    let converter = fake_converter(&tmp);
+    let clean = tmp.0.join("whole.dwg");
+    let lossy = tmp.0.join("lossy.dwg");
+    std::fs::write(&clean, one_line(false)).unwrap();
+    std::fs::write(&lossy, one_line(true)).unwrap();
+    let mut s = tmp.sample_in(Mode::Gui, true, "101");
+    done(
+        &mut s,
+        "file.import_drawing",
+        json!({
+            "file": clean.to_string_lossy(),
+            "as": "page",
+            "converter": converter.to_string_lossy(),
+        }),
+    );
+    s.wait_jobs();
+    let folio = s.current_folio().unwrap().to_owned();
+    assert_eq!(
+        s.toast().map(|t| t.text.clone()),
+        Some(format!("Imported whole.dxf as page {folio}."))
+    );
+    assert!(!s.messages_shows_migration());
+
+    done(
+        &mut s,
+        "file.import_drawing",
+        json!({
+            "file": lossy.to_string_lossy(),
+            "as": "page",
+        }),
+    );
+    s.wait_jobs();
+    let folio = s.current_folio().unwrap().to_owned();
+    assert_eq!(
+        s.toast().map(|t| t.text.clone()),
+        Some(format!(
+            "Imported lossy.dxf as page {folio}. 2 findings are in the migration report."
+        ))
+    );
+    assert!(s.messages_shows_migration());
+    s.shutdown();
+}

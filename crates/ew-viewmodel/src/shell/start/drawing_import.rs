@@ -250,7 +250,7 @@ impl Area<State> {
                 {
                     Ok(report) => {
                         let said = strings::format(key!("toast-underlay-placed"), &[&name, &folio]);
-                        self.drawing_came_in(said, report.entries.len());
+                        self.drawing_came_in(said, &report.entries);
                         Outcome::Done
                     }
                     Err(e) => self.import_failed(&name, &drawing_why(&e)),
@@ -297,16 +297,20 @@ impl Area<State> {
                 go.insert("folio".to_owned(), Value::String(page.folio.clone()));
                 let _ = run_handler!(self, "page.goto", &go);
                 let said = strings::format(key!("toast-drawing-imported"), &[name, &page.folio]);
-                self.drawing_came_in(said, page.report.entries.len());
+                self.drawing_came_in(said, &page.report.entries);
                 Outcome::Done
             }
             Err(e) => self.import_failed(name, &drawing_why(&e)),
         }
     }
 
-    /// The end of a drawing's import, `said` in a toast. With `findings` the toast counts them and Messages opens on the
-    /// migration report, as after every import.
-    fn drawing_came_in(&mut self, said: String, findings: usize) {
+    /// The end of a drawing's import, `said` in a toast. With findings (other than the ODA conversion provenance note
+    /// EW-IMP-257 of every DWG) the toast counts them and Messages opens on the migration report, as after every import.
+    fn drawing_came_in(&mut self, said: String, entries: &[ew_api::import::ReportEntry]) {
+        let findings = entries
+            .iter()
+            .filter(|e| e.code != ew_api::import::Code::imp(257))
+            .count();
         if findings == 0 {
             return self.notify(said, true);
         }
