@@ -126,7 +126,7 @@ fn missing_keys(files: &[(String, Vec<u8>)]) -> Vec<String> {
 /// Every key declared more than once in one language folder (`<crate>/texts/<lang>/*.ftl`), in the same file or
 /// across two files of that folder: a second declaration silently overrides the first when Fluent loads the folder.
 fn duplicate_keys(files: &[(String, Vec<u8>)]) -> Vec<String> {
-    let mut seen: BTreeMap<(&str, &str), BTreeMap<String, (&str, usize)>> = BTreeMap::new();
+    let mut seen: BTreeMap<(&str, &str, String), (&str, usize)> = BTreeMap::new();
     let mut out = Vec::new();
     for (path, bytes) in files {
         let Some((folder, rest)) = path.split_once("/texts/") else {
@@ -138,18 +138,18 @@ fn duplicate_keys(files: &[(String, Vec<u8>)]) -> Vec<String> {
         if !file.ends_with(".ftl") || file.contains('/') {
             continue;
         }
-        let keys = seen.entry((folder, language)).or_default();
         for (n, line) in String::from_utf8_lossy(bytes).lines().enumerate() {
             let Some(key) = key_of(line) else {
                 continue;
             };
             let line_no = n + 1;
-            if let Some(&(first_file, first_line)) = keys.get(key) {
+            let entry = (folder, language, key.to_owned());
+            if let Some(&(first_file, first_line)) = seen.get(&entry) {
                 out.push(format!(
                     "{path}:{line_no}: duplicate key `{key}` (already declared in {first_file}:{first_line})"
                 ));
             } else {
-                keys.insert(key.to_owned(), (file, line_no));
+                seen.insert(entry, (file, line_no));
             }
         }
     }
