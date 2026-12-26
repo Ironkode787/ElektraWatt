@@ -6,10 +6,10 @@
 //! strip, in the strip's terminal order (BR1 over :1 to :4 is 1-2, 2-3, 3-4; :1 and :3 selected is 1-3, which passes
 //! :2, doc 08 §6.5), in one undo step.
 //!
-//! **Ends.** A terminal's bridge end is its part's bridge shaft, else its lowest side-1 CP
-//! ([`ew_api::Session::bridge_end`]), so a bridge can be drawn before the parts are chosen. A block's level from 2,
-//! chosen by selecting that level's symbol, bridges at the CP of that level with the same side, and a bridge joins
-//! terminals at its own level only (a level-1 bridge does not keep a level-2 bridge from being drawn).
+//! **Ends.** A terminal's bridge end is its part's bridge shaft, else its lowest side-1 CP, on the level whose symbol is
+//! selected, on whatever page it stands, else on the lowest ([`ew_api::Session::bridge_end`]), so a bridge can be drawn
+//! before the parts are chosen. A bridge joins terminals at its own level only (a level-1 bridge does not keep a level-2
+//! bridge from being drawn).
 //!
 //! **Selection by records.** The window selection's items of any kind count: a representation
 //! with one function, a function, or a device; each resolves to the terminal function of a terminal device (a device:
@@ -142,13 +142,11 @@ impl Whole {
             return Err(key!("reason-bridge-strips").into());
         }
 
-        // 3. Each terminal's bridge end, as its own part names it.
+        // 3. Each terminal's bridge end, as its own part names it on the level selected.
         for terminal in &mut terminals {
-            terminal.end =
-                (project.session.bridge_end(terminal.function)).ok_or(key!("reason-bridge-no-shaft"))?;
-            // A block's level from 2, chosen by selecting its symbol, bridges at that level's CP of the same side.
-            let f = terminal.function;
-            terminal.end = self.end_on_level(f, terminal.end, self.selected_level(f));
+            let selected = self.tools.selection.items.iter().map(|e| e.0);
+            terminal.end = (project.session.bridge_end(terminal.function, selected))
+                .ok_or(key!("reason-bridge-no-shaft"))?;
         }
 
         let bridges = self.project_bridges();
@@ -166,8 +164,12 @@ impl Whole {
         // 4. A pair of terminals the bridges at the chain's level join already (any CP of one to any CP of the other),
         // directly or through other terminals (BR1 over :1 to :4 joins :2 and :4), is kept; when every pair is, the
         // command is refused, naming the group that joins the first pair.
-        let level = self.cp_level(ends[0].0, ends[0].1);
-        let at_level = |bridge: &Bridge| bridge.a.is_some_and(|(f, i)| self.cp_level(f, i) == level);
+        let level = project.session.cp_level(ends[0].0, ends[0].1);
+        let at_level = |bridge: &Bridge| {
+            bridge
+                .a
+                .is_some_and(|(f, i)| project.session.cp_level(f, i) == level)
+        };
         let links: Vec<(Uuid, Uuid)> = bridges
             .iter()
             .filter(|bridge| at_level(bridge))
@@ -431,62 +433,6 @@ impl Frame {
             key!("note-action-choose-bridge-part"),
             vec![("part.choose", json!({ "bridge": device.to_string() }))],
         )
-    }
-}
-
-impl Whole {
-    /// The level (doc 08 §6.3) of the terminal CP `idx` of function `function` as the page shown draws it; 1 for a CP
-    /// without a level or one the page does not draw.
-    fn cp_level(&self, function: Uuid, idx: u16) -> u8 {
-        self.canvas()
-            .and_then(|c| {
-                c.page()
-                    .tables
-                    .cps
-                    .iter()
-                    .find(|c| c.idx == idx && c.function == function)
-                    .and_then(|c| c.level)
-            })
-            .unwrap_or(1)
-    }
-
-    /// The level of terminal function `function` that the selection names: the level of the CPs of a selected symbol
-    /// of it on the page shown (a table row of a block's level selects that level's symbol); 1 otherwise.
-    fn selected_level(&self, function: Uuid) -> u8 {
-        let Some(c) = self.canvas() else { return 1 };
-        let cps = &c.page().tables.cps;
-        self.tools
-            .selection
-            .items
-            .iter()
-            .find_map(|e| {
-                cps.iter()
-                    .find(|c| c.rep == e.0 && c.function == function && c.level.is_some())
-                    .and_then(|c| c.level)
-            })
-            .unwrap_or(1)
-    }
-
-    /// The bridge end `end` (a CP of level 1 of `function`) on level `level`: the CP of that level with the same side,
-    /// as the page shown draws them; `end` on level 1, or where the page draws no such CP.
-    fn end_on_level(&self, function: Uuid, end: u16, level: u8) -> u16 {
-        if level <= 1 {
-            return end;
-        }
-        let Some(c) = self.canvas() else { return end };
-        let cps = &c.page().tables.cps;
-        let Some(side) = cps
-            .iter()
-            .find(|c| c.function == function && c.idx == end)
-            .and_then(|c| c.side)
-        else {
-            return end;
-        };
-        cps.iter()
-            .filter(|c| c.function == function && c.level == Some(level) && c.side == Some(side))
-            .map(|c| c.idx)
-            .min()
-            .unwrap_or(end)
     }
 }
 

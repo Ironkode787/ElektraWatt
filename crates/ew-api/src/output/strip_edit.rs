@@ -359,17 +359,39 @@ pub struct BridgeRow {
 
 impl Session {
     /// The connection point a bridge ends on at the terminal of function `function` (doc 08 §6.5), as the terminal's own
-    /// part names its clamps ([`ew_derive::FunctionCps`]): its bridge shaft, else its first clamp of side 1 on its lowest
-    /// level; `None` for a terminal with neither.
-    pub fn bridge_end(&self, function: Uuid) -> Option<u16> {
+    /// part names its clamps ([`ew_derive::FunctionCps`]), wherever its symbols are drawn: on the level that the first of
+    /// the symbols `symbols` drawing it stands for (doc 08 §6.3), else on its lowest level, the bridge shaft, else the
+    /// first clamp of side 1; `None` for a terminal with neither.
+    pub fn bridge_end(&self, function: Uuid, symbols: impl IntoIterator<Item = Uuid>) -> Option<u16> {
+        let q = self.query();
+        let function: Id<ew_schema::Function> = Id::from_uuid(function);
+        let level = symbols.into_iter().find_map(|s| {
+            let rep = q
+                .reps()
+                .get(Id::from_uuid(s))
+                .filter(|r| r.functions.contains(&function))?;
+            Some(ew_derive::rep_level(&q, rep).unwrap_or(1))
+        });
+        let cps = q.get::<ew_derive::FunctionCps>(function);
+        let ends = cps.iter().filter_map(|c| {
+            let shaft = match c.clamp {
+                Some(ew_schema::ClampKey::Shaft(n)) => Some(n),
+                _ => None,
+            };
+            let at = c.level.unwrap_or(1);
+            ((shaft.is_some() || c.side == Some(ew_schema::Side::Side1)) && level.is_none_or(|l| l == at))
+                .then_some((at, shaft.is_none(), shaft, c.idx))
+        });
+        ends.min().map(|(.., idx)| idx)
+    }
+
+    /// The level of a terminal (doc 08 §6.3) that connection point `idx` of its function `function` is on, as its part
+    /// names it; 1 for one without a level.
+    pub fn cp_level(&self, function: Uuid, idx: u16) -> u8 {
         let q = self.query();
         let cps = q.get::<ew_derive::FunctionCps>(Id::from_uuid(function));
-        let shaft = cps
-            .iter()
-            .filter(|c| c.clamp == Some(ew_schema::ClampKey::Shaft(1)));
-        let side_1 = cps.iter().filter(|c| c.side == Some(ew_schema::Side::Side1));
-        let side_1 = side_1.min_by_key(|c| (c.level.unwrap_or(1), c.idx));
-        shaft.map(|c| c.idx).min().or(side_1.map(|c| c.idx))
+        let level = cps.iter().find(|c| c.idx == idx).and_then(|c| c.level);
+        level.unwrap_or(1)
     }
 
     /// Every bridge group of the project, in `BR<n>` order (`bridge_groups`).
