@@ -2499,10 +2499,7 @@ fn oracle_rejects_unrecorded_pin_move_and_in_place_end_flip() {
     for (path, value) in [
         ("overrides.length", serde_json::json!(1_234_000_000_i64)),
         ("overrides.end_a", serde_json::json!({"treatment": "bare"})),
-        (
-            "overrides.end_b",
-            serde_json::json!({"treatment": "ring_lug"}),
-        ),
+        ("overrides.end_b", serde_json::json!({"treatment": "ring_lug"})),
     ] {
         let set = AnyCommand {
             name: "fields.set".to_owned(),
@@ -2526,8 +2523,12 @@ fn oracle_rejects_unrecorded_pin_move_and_in_place_end_flip() {
             ew_model::Rev(before_model.rev().0 + 1),
         )
         .expect("flipped model");
-    let err = wire_values::check(&before_q, &ew_derive::Q::new(&flipped_model), &MovedCps::default())
-        .expect_err("unrecorded in-place end flip must fail");
+    let err = wire_values::check(
+        &before_q,
+        &ew_derive::Q::new(&flipped_model),
+        &MovedCps::default(),
+    )
+    .expect_err("unrecorded in-place end flip must fail");
     assert!(err.contains("ends set by hand"), "{err}");
 
     // (2) Unrecorded move of one wire end to another pin of the same function keeping its typed length.
@@ -2559,12 +2560,8 @@ fn oracle_rejects_unrecorded_pin_move_and_in_place_end_flip() {
             ew_model::Rev(before2.rev().0 + 1),
         )
         .expect("moved model");
-    let err2 = wire_values::check(
-        &before2_q,
-        &ew_derive::Q::new(&after2),
-        &MovedCps::default(),
-    )
-    .expect_err("unrecorded pin move keeping typed length must fail");
+    let err2 = wire_values::check(&before2_q, &ew_derive::Q::new(&after2), &MovedCps::default())
+        .expect_err("unrecorded pin move keeping typed length must fail");
     assert!(err2.contains("typed length"), "{err2}");
 }
 

@@ -121,7 +121,10 @@ pub fn check(before: &Q, after: &Q, moved: &MovedCps) -> Result<(), String> {
     };
     let still = was.iter().zip(&wb).filter(|(was, now)| was.ends == now.ends);
     let shapes_before: BTreeSet<_> = still.map(|(w, _)| shape(before, w)).collect();
-    let changed: Vec<bool> = wa.iter().map(|w| !shapes_before.contains(&shape(after, w))).collect();
+    let changed: Vec<bool> = wa
+        .iter()
+        .map(|w| !shapes_before.contains(&shape(after, w)))
+        .collect();
     if !changed.iter().any(|c| *c) && wb.len() == wa.len() {
         return Ok(());
     }

@@ -396,7 +396,9 @@ fn a_breaker_without_a_rated_current_is_named_until_it_has_one() {
     );
     let thin_through = size(&mut s, &pins[2]);
     assert!(
-        thin_through.1.contains(&format!("{breaker} has no rated current")),
+        thin_through
+            .1
+            .contains(&format!("{breaker} has no rated current")),
         "{thin_through:?}"
     );
     let thin = thin.0;
