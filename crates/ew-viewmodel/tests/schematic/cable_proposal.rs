@@ -373,7 +373,10 @@ fn a_cable_number_two_makers_have_is_chosen_with_its_maker() {
             let f = form(&s);
             assert_eq!(value(&f, "part"), "Borealis FT 4");
             assert_eq!(value(&f, "type"), "Borealis FT 4");
-            assert!(option_words(&f, "Acme FT 4").is_some(), "the other maker's part too");
+            assert!(
+                option_words(&f, "Acme FT 4").is_some(),
+                "the other maker's part too"
+            );
         }
         done(&mut s, "ui.dismiss", json!({}));
     }

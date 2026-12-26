@@ -23,7 +23,15 @@ fn own_part(s: &mut ShellModel, start: Value, number: &str, rows: &[(&str, &str)
         done(s, "parts.field", json!({"field": field, "value": value}));
     }
     done(s, "parts.save", json!({}));
-    let copy = s.parts_place().expect("Parts").sheet.as_ref().expect("the part").sheet.copy.to_string();
+    let copy = s
+        .parts_place()
+        .expect("Parts")
+        .sheet
+        .as_ref()
+        .expect("the part")
+        .sheet
+        .copy
+        .to_string();
     done(s, "parts.back", json!({}));
     copy
 }
@@ -31,7 +39,11 @@ fn own_part(s: &mut ShellModel, start: Value, number: &str, rows: &[(&str, &str)
 /// A card of one's own like EW-GEN-DI-1, `number`, a PROFINET device; its copy.
 fn own_card(s: &mut ShellModel, number: &str) -> String {
     done(s, "parts.open", json!({"part": "EW-GEN-DI-1"}));
-    let rows = [("bus.0.interface", "X1"), ("bus.0.bus", "profinet"), ("bus.0.role", "device")];
+    let rows = [
+        ("bus.0.interface", "X1"),
+        ("bus.0.bus", "profinet"),
+        ("bus.0.role", "device"),
+    ];
     own_part(s, json!({"like": true}), number, &rows)
 }
 
@@ -47,7 +59,12 @@ fn uses(s: &mut ShellModel, card: Uuid) -> Vec<(String, Option<u64>)> {
         panic!("{:?}", row.value);
     };
     (json.as_array().expect("the uses").iter())
-        .map(|u| (u["part"]["copy"].as_str().expect("a copy").to_owned(), u["added"].as_u64()))
+        .map(|u| {
+            (
+                u["part"]["copy"].as_str().expect("a copy").to_owned(),
+                u["added"].as_u64(),
+            )
+        })
         .collect()
 }
 
@@ -70,7 +87,11 @@ fn a_card_replaced_in_the_rack_keeps_its_added_part_and_its_bus_line() {
         .find_map(|r| r.module.filter(|m| *m != station))
         .expect("the card");
     let params = json!({"devices": [card], "part": accessory, "mode": "append"});
-    done(&mut s, "command.run", json!({"cmd": "part.assign", "params": params}));
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "part.assign", "params": params}),
+    );
 
     // A bus line from the station's PROFINET port to the card's.
     done(&mut s, "page.goto", json!({"folio": "102"}));
@@ -78,18 +99,35 @@ fn a_card_replaced_in_the_rack_keeps_its_added_part_and_its_bus_line() {
     let (kind, options) = (NewProjectKind::Schematic, SessionOptions::default());
     let api = Session::new_project(ProjectTemplate::Builtin, kind, options).expect("a new project");
     let symbol = api.starter_symbol_copy("ew.gen.bus").expect("the bus symbol");
-    let mut copies = api.starter_embed("ew.gen.bus").map_or_else(Vec::new, |c| c.copies);
+    let mut copies = api
+        .starter_embed("ew.gen.bus")
+        .map_or_else(Vec::new, |c| c.copies);
     // The bus ports' function definition, which a PROFINET port symbol brings with it.
-    let port = api.starter_embed("ew.bus.pn-port@qet10").expect("the port symbol").copies;
-    let more: Vec<Value> = port.into_iter().filter(|d| d["$k"] == "fndef" && !copies.contains(d)).collect();
+    let port = api
+        .starter_embed("ew.bus.pn-port@qet10")
+        .expect("the port symbol")
+        .copies;
+    let more: Vec<Value> = port
+        .into_iter()
+        .filter(|d| d["$k"] == "fndef" && !copies.contains(d))
+        .collect();
     copies.extend(more);
-    let folio = s.page_rows().iter().find(|p| p.folio == "102").expect("page 102").id;
+    let folio = s
+        .page_rows()
+        .iter()
+        .find(|p| p.folio == "102")
+        .expect("page 102")
+        .id;
     for (device, k) in [(station, 10), (card, 40)] {
         let params = json!({
             "page": folio, "symbol": symbol, "pos": grid_point(&s, (k, 10)), "copies": copies,
             "target": {"device": {"device": device}},
         });
-        done(&mut s, "command.run", json!({"cmd": "bus.place_ports", "params": params}));
+        done(
+            &mut s,
+            "command.run",
+            json!({"cmd": "bus.place_ports", "params": params}),
+        );
     }
     done(&mut s, "page.goto", json!({"folio": "102"}));
     // From the left: the head's DP socket, its X1 socket, and the card's X1.
@@ -108,7 +146,11 @@ fn a_card_replaced_in_the_rack_keeps_its_added_part_and_its_bus_line() {
     assert_eq!(before.len(), 1, "the bus line");
 
     done(&mut s, "plc.rack_editor", json!({"station": station.to_string()}));
-    done(&mut s, "plc.rack_slot", json!({"op": "replace", "slot": 1, "part": "DI-B"}));
+    done(
+        &mut s,
+        "plc.rack_slot",
+        json!({"op": "replace", "slot": 1, "part": "DI-B"}),
+    );
     assert_eq!(uses(&mut s, card), [(other, None), (accessory, Some(1))]);
     done(&mut s, "page.goto", json!({"folio": "102"}));
     assert_eq!(line(&s), before, "the bus line stays at its ports");

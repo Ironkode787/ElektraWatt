@@ -81,7 +81,9 @@ fn pe_and_pen_are_protective_conductors_and_fe_is_none() {
     }
     // A new cable of 3G1.5 over a phase, the neutral and the PEN: the PEN takes the green-yellow core.
     let (l1, n, pen) = (ids[4], ids[3], ids[1]);
-    let (cores, _) = s.cable_type(None, &[l1, n, pen], "3G1.5").expect("a written type");
+    let (cores, _) = s
+        .cable_type(None, &[l1, n, pen], "3G1.5")
+        .expect("a written type");
     let rows: Vec<_> = [l1, n, pen].map(|w| (w, String::new())).into();
     let given: Vec<String> = s.assign_cores(&cores, &rows).into_iter().map(|r| r.1).collect();
     if given != ["BN", "BU", "GNYE"] {

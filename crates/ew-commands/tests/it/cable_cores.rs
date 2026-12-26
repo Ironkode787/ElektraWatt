@@ -60,8 +60,7 @@ fn cable_part(library: u128, item: u128, cores: &[Core]) -> LibCopy<Part> {
     c.item.sections.cable_cores = cores
         .iter()
         .map(|[core, code, csa]| {
-            serde_json::from_value(json!({"core": core, "colour": colour(code), "csa": csa}))
-                .expect("a core")
+            serde_json::from_value(json!({"core": core, "colour": colour(code), "csa": csa})).expect("a core")
         })
         .collect();
     with_hash(c)
