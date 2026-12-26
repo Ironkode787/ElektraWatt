@@ -72,12 +72,12 @@ change here.
 - behaviour-change: A voltage emptied with Delete in the Potentials table, or in a table file, loses its AC or DC too. Before, it kept them.
 - api-add: `navigator.delete` takes `delete_devices?:bool`, the tick on the card of a delete of pages.
 - behaviour-change: A wire ended with P says of its interruption point what the Interruption point tool says, such as where its partner is or which name it got instead. It also says an error that the wire brings, or that it found no route.
-- behaviour-change: A choice such as Named, which waits in the field for its value, is kept when you click elsewhere, as a typed text is, and a message says that it was not taken. It was lost without a word.
-- behaviour-change: Show on page also finds a device of which only a contact is drawn, and a strip whose terminals are drawn without a segment of its own. It said that the device was not drawn on a page.
-- behaviour-change: A symbol placed on a new page with its grid no longer gets the letter U where it has none. The program asks for a letter code, as on any page.
-- behaviour-change: Discard on the drawing of a symbol is offered while a text is still in one of its fields.
+- behaviour-change: A choice such as Named, which waits in the field for its value, is kept when you click elsewhere, as a typed text is, and the program says that it was not taken. It was lost without a word.
+- behaviour-change: A link to a device in the station view or in a table also finds one of which only a contact is drawn, and a strip whose terminals are drawn without a segment of its own. It said that the device was not drawn on a page.
+- behaviour-change: A symbol placed on a new page with its grid no longer gets the letter U where it has none. The program asks for a letter code, as on any page. The copy that Test on a page draws has the letter that the drawing shows. It always had U.
+- behaviour-change: `parts.discard` on the drawing of a symbol also drops a text that is still in one of its fields. It was refused.
 - behaviour-change: Add hole here… and Place cable glands on a panel page that shows no enclosure say to start with an enclosure. They said to open a panel page.
-- behaviour-change: A paste, a duplicate and a placement select all they put on the page, texts, graphics and structure boxes too, so one drag moves them together. Insert macro selects what it put down.
-- behaviour-change: Cut and Duplicate are greyed for a page chosen in the page list, as Delete is. They were offered and then refused.
+- behaviour-change: A paste, a duplicate and a placement select all they put on the page, texts, graphics and structure boxes too, so one drag moves them together. Insert macro selects what it put down. After a drag all that moved stays selected.
+- behaviour-change: Cut and Duplicate are greyed for a page chosen in the page list. They were offered and then refused. Copy pages… in the menu of the page copies it.
 - behaviour-change: Rename in the menu of a structure node or a report block opens the name of that row, also where several rows are marked.
-- behaviour-change: The Delete key on a location or function that is in use asks what becomes of what uses it, as Delete in its menu does. It said that the node could not be removed.
+- behaviour-change: The Delete key on a location or function opens the form that Delete in its menu opens, which asks what becomes of what uses it. It refused one that is in use, and showed a preview for one that nothing uses.
