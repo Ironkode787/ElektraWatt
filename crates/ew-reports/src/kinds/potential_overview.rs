@@ -74,11 +74,7 @@ impl ReportKindDef for PotentialOverview {
         let mut set = RowSet::new(columns);
         set.rows = keyed.into_iter().map(|(_, r)| r).collect();
 
-        // The declared bonds first, in the order they were made (their IDs), then the drawn ones, in the order their
-        // wires were drawn: a drawn bond never moves a declared one's number (doc 09 §2.4).
-        let mut bonds: Vec<&ew_derive::BondLink> = wires.partition.bonds().iter().collect();
-        bonds.sort_by_key(|b| (b.drawn, b.bond));
-        for (i, bond) in bonds.into_iter().enumerate() {
+        for (i, bond) in wires.partition.numbered_bonds().into_iter().enumerate() {
             let name = |p: Option<PotentialId>| p.map_or("?", |p| wires.potential_name(p)).to_owned();
             let label = format!("B{} ({} \u{21C4} {})", i + 1, name(bond.a), name(bond.b));
             // The wire its `via` is a piece of, which need not be the wire's carrier.

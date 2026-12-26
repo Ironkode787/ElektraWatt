@@ -243,6 +243,17 @@ fn a_drawn_bond_never_takes_a_declared_bonds_number() {
         number(wire).is_some_and(|n| n != "B1"),
         "the earth wire after it: {bonds:?}"
     );
+    // The SQL view numbers them as the overview does.
+    let projection = s.sql_projection(None).expect("the projection");
+    let view = (projection.reader(ew_api::sql::Profile::EW_SQL).expect("a reader"))
+        .query("SELECT label, id FROM api_v1_bond ORDER BY label")
+        .expect("the bonds");
+    let labelled: Vec<(String, Option<Uuid>)> = (view.rows.iter())
+        .map(|r| (r[0].text(), r[1].text().parse().ok()))
+        .collect();
+    let mut printed = bonds.clone();
+    printed.sort();
+    assert_eq!(labelled, printed);
 }
 
 /// A project of an earlier version with a bond left without its wire, made before the sample's, and a second bond on

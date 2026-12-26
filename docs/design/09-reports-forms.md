@@ -256,7 +256,8 @@ accessory (kind end bracket or accessory) is always in that second group, whatev
 on; its folio column still lists the folios of its devices. Until layout placements exist, that column prints the folios of the
 devices' representations instead of the layout page.
 
-**Bond numbers in the potential overview.** The bond rows follow the potentials and are numbered B1, B2 …:
+**Bond numbers.** In the potential overview the bond rows follow the potentials and are numbered B1, B2 …, and
+`api_v1_bond.label` is that number:
 first the declared bonds (bond records, doc 03 §9.6), in the order they were made (their IDs, which grow with time),
 then the drawn ones (a wire from a 0 V point to earth, 08 §3.7), in the order their wires were drawn. A bond drawn on a
 page never moves a declared bond's number, and a new bond of either kind takes the next number of its group; a new

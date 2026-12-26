@@ -376,6 +376,14 @@ impl Partition {
         &self.bonds
     }
 
+    /// The bonds in the order they are numbered B1, B2 … wherever a bond is numbered (doc 09 §2.4): the declared ones
+    /// by ID, then the drawn ones by their wire's ID, so that a drawn bond never moves a declared one's number.
+    pub fn numbered_bonds(&self) -> Vec<&BondLink> {
+        let mut bonds: Vec<&BondLink> = self.bonds.iter().collect();
+        bonds.sort_by_key(|b| (b.drawn, b.bond));
+        bonds
+    }
+
     /// The links of every function with a CP in the graph, in function ID order (the pass-through pairs and the
     /// flow data of the potential flow).
     pub fn functions(&self) -> impl Iterator<Item = (Id<Function>, &FunctionLinks)> + '_ {

@@ -1077,8 +1077,8 @@ pub(crate) fn bonds(s: &Source<'_>) -> Vec<Row> {
     let (q, wires) = (s.q, s.wires);
     wires
         .partition
-        .bonds()
-        .iter()
+        .numbered_bonds()
+        .into_iter()
         .enumerate()
         .map(|(i, b)| {
             let name = |p: Option<PotentialId>| p.map(|p| wires.potential_name(p).to_owned());
