@@ -157,30 +157,41 @@ impl Normaliser for PartFunctions {
 
 /// Whether function `f` is a bare box: its function definition defines no connection points of its own (`ew.fn.blackbox`).
 /// A supply has points in its definition and is not a bare box.
-fn is_bare_box(tx: &TxBuilder<'_>, f: &Function) -> bool {
+pub(crate) fn is_bare_box(tx: &TxBuilder<'_>, f: &Function) -> bool {
     tx.get::<LibCopy<FnDef>>(f.def)
         .is_some_and(|d| d.item.cps.is_empty())
 }
 
-/// D4: where a box's own part leaves or names no pins (Remove part, Type not known yet), each drawn box pin takes the
-/// base name it printed before the change (`BoxCp.name`) so a later part can still pair the box's pins by name; the
-/// old `template_entry` is cleared. Whether anything changed.
+/// D4: where a box's part (own or added) leaves or names no pins (Remove part, Type not known yet), each drawn box pin
+/// takes the base name it printed before the change (`BoxCp.name`) so a later part can still pair the box's pins by
+/// name; the old `template_entry` is cleared. Whether anything changed.
 fn keep_box_pin_names(tx: &mut TxBuilder<'_>, before: &Device, dev: &Device) -> Result<bool, CmdError> {
-    let old_own = before.own_part().map(|u| u.part.copy);
-    let new_own = dev.own_part().map(|u| u.part.copy);
-    if old_own == new_own {
-        return Ok(false);
+    let groups: BTreeSet<Option<u16>> = before.parts.iter().map(|u| u.added).collect();
+    let mut losing_groups: BTreeSet<Option<u16>> = BTreeSet::new();
+    for group in groups {
+        let old_copy = before
+            .parts
+            .iter()
+            .find(|u| u.added == group)
+            .map(|u| u.part.copy);
+        let new_copy = dev.parts.iter().find(|u| u.added == group).map(|u| u.part.copy);
+        if old_copy == new_copy {
+            continue;
+        }
+        let had_pins = old_copy
+            .and_then(|p| {
+                tx.base_row(&(Kind::Part, p.cast()))
+                    .and_then(|r| r.get::<LibCopy<Part>>().cloned())
+            })
+            .is_some_and(|p| !p.item.cp_pattern.is_empty());
+        let now_pins = new_copy
+            .and_then(|p| tx.get::<LibCopy<Part>>(p))
+            .is_some_and(|p| !p.item.cp_pattern.is_empty());
+        if had_pins && !now_pins {
+            losing_groups.insert(group);
+        }
     }
-    let had_pins = old_own
-        .and_then(|p| {
-            tx.base_row(&(Kind::Part, p.cast()))
-                .and_then(|r| r.get::<LibCopy<Part>>().cloned())
-        })
-        .is_some_and(|p| !p.item.cp_pattern.is_empty());
-    let now_pins = new_own
-        .and_then(|p| tx.get::<LibCopy<Part>>(p))
-        .is_some_and(|p| !p.item.cp_pattern.is_empty());
-    if !had_pins || now_pins {
+    if losing_groups.is_empty() {
         return Ok(false);
     }
     let base_q = ew_derive::Q::new(tx.base_model());
@@ -191,7 +202,7 @@ fn keep_box_pin_names(tx: &mut TxBuilder<'_>, before: &Device, dev: &Device) -> 
         let Some(func) = tx.get::<Function>(f) else {
             continue;
         };
-        if group_of(&func, &dev.parts).is_some()
+        if !losing_groups.contains(&group_of(&func, &before.parts))
             || func.kind != FunctionKind::BlackBox
             || !is_bare_box(tx, &func)
         {
@@ -616,11 +627,8 @@ fn settle(
         .collect();
     functions.sort_by_key(|f| f.id);
     // A bare box (a definition without points of its own) always pairs its pins by name, also when a fork replaces
-    // its original (`is_version_of`).
+    // its original (`is_version_of`) or when an added part is replaced.
     if part_lay::is_version_of(old, &new.item) {
-        if group.is_some() {
-            return Ok(false);
-        }
         let boxes: Vec<Follower> = functions
             .into_iter()
             .filter(|f| is_bare_box(tx, f) && !tx.box_settled(f.id))
@@ -649,8 +657,19 @@ fn settle(
         typed_names_stay(tx, dev.id, *f, &new.item, &entry_cps(&new.item, *n, &def.item));
     }
     if group.is_some() {
+        let boxes: Vec<Follower> = functions
+            .iter()
+            .filter(|f| is_bare_box(tx, f) && !tx.box_settled(f.id))
+            .cloned()
+            .map(|f| (f, None))
+            .collect();
+        let taken = if boxes.is_empty() {
+            false
+        } else {
+            take_pieces(tx, dev.id, &boxes, &new.item)?.changed
+        };
         let functions: Vec<Follower> = functions.into_iter().map(|f| (f, None)).collect();
-        return name_again(tx, dev, &functions, &[]);
+        return Ok(name_again(tx, dev, &functions, &[])? || taken);
     }
     // One that had a piece of the old part and follows none of the new stays as it was: its pins decided that.
     let base = (tx.base_row(&(Kind::Device, dev.id.cast()))).and_then(|r| r.get::<Device>().cloned());

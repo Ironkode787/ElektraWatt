@@ -36,6 +36,7 @@ pub(crate) fn follow_part_boxes(
     tx: &mut TxBuilder<'_>,
     part: Id<Part>,
     remap: &BTreeMap<(Id<Function>, u16), u16>,
+    dropped: &BTreeSet<(Id<Function>, u16)>,
 ) -> Result<(), CmdError> {
     let devices: Vec<std::sync::Arc<Device>> = tx
         .iter::<Device>()
@@ -45,7 +46,7 @@ pub(crate) fn follow_part_boxes(
     for dev in devices {
         for f in tx.functions_of_device(dev.id) {
             follow_function_boxes(tx, &dev, f, &|idx| {
-                Some(remap.get(&(f, idx)).copied().unwrap_or(idx))
+                (!dropped.contains(&(f, idx))).then(|| remap.get(&(f, idx)).copied().unwrap_or(idx))
             })?;
         }
     }

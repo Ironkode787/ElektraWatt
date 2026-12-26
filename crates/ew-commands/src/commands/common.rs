@@ -322,10 +322,13 @@ fn own_cps(
         }
     }
     if matches!(func.kind, FunctionKind::BlackBox) {
-        // A box takes its pins from its device's own parts, never from an added part.
+        // A box takes its pins from its own part-use group (the device's own parts, or its added part).
+        let group = func
+            .added
+            .filter(|n| parts.iter().any(|(_, added, _)| *added == Some(*n)));
         if let Some((_, _, part)) = parts
             .iter()
-            .find(|(_, added, p)| added.is_none() && !p.item.cp_pattern.is_empty())
+            .find(|(_, added, p)| *added == group && !p.item.cp_pattern.is_empty())
         {
             return part
                 .item

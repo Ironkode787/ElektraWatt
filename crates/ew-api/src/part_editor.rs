@@ -747,9 +747,32 @@ pub(crate) fn pin_changes(before: &Q, after: &Q, devices: &[Id<Device>]) -> Vec<
                 before.get::<ew_derive::FunctionCps>(*f),
                 after.get::<ew_derive::FunctionCps>(*f),
             );
-            let pins: BTreeSet<(u16, u16)> = match was.def == is.def {
-                true => new.iter().map(|cp| (cp.idx, cp.idx)).collect(),
-                false => wired(*f),
+            let bare_box = before
+                .fndefs()
+                .get(was.def)
+                .is_some_and(|d| d.item.cps.is_empty());
+            let pins: BTreeSet<(u16, u16)> = match (was.def == is.def, bare_box) {
+                (true, false) => new.iter().map(|cp| (cp.idx, cp.idx)).collect(),
+                // A bare box whose old part named no pins pairs by name: no old pin is renamed when a part's pins
+                // arrive (an unwired pin that leaves is dropped, not renamed to a new pin placed at its old spot).
+                (true, true) if old.iter().all(|c| c.pin.is_none()) => wired(*f),
+                (true, true) => {
+                    let mut pairs = wired(*f);
+                    for r in after.idx().reps_of_function(*f) {
+                        let (Some(rb), Some(ra)) = (before.reps().get(r), after.reps().get(r)) else {
+                            continue;
+                        };
+                        if let (Some(bb), Some(ba)) = (rb.box_.as_ref(), ra.box_.as_ref()) {
+                            for cb in &bb.cps {
+                                if let Some(ca) = ba.cps.iter().find(|c| c.pos == cb.pos) {
+                                    pairs.insert((cb.idx, ca.idx));
+                                }
+                            }
+                        }
+                    }
+                    pairs
+                }
+                (false, _) => wired(*f),
             };
             for (i, j) in pins {
                 if let Some(o) = old.iter().find(|o| o.idx == i)
