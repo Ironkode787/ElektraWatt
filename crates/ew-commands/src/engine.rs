@@ -388,6 +388,34 @@ impl Engine {
         self.history.fold_last()
     }
 
+    /// Stamps `master.edited` on the project row to `today` for a save without pushing a history step or dropping the
+    /// redo branch ([`History::stamp_edited`]). Returns `true` when the date changed.
+    pub fn stamp_edited(&mut self, today: ew_schema::Date) -> bool {
+        let current = self.model.project();
+        if current.master.edited == Some(today) {
+            return false;
+        }
+        let mut updated = (**current).clone();
+        updated.master.edited = Some(today);
+        let op = Op::update(
+            AnyRow::Project(std::sync::Arc::clone(current)),
+            AnyRow::Project(std::sync::Arc::new(updated)),
+        );
+        let rev = self.model.rev().next();
+        let Ok(next) = self.model.apply_history(std::slice::from_ref(&op), rev) else {
+            return false;
+        };
+        let key = op.key();
+        self.model = next;
+        self.changes.push(Change {
+            rev,
+            touched_keys: vec![key],
+            touched_pages: Vec::new(),
+        });
+        self.history.stamp_edited(today, &op);
+        true
+    }
+
     /// [`Engine::fold_last_step`], the step named as the newest one is ([`History::fold_last_named_newest`]).
     pub fn fold_last_step_named_newest(&mut self) -> bool {
         self.history.fold_last_named_newest()

@@ -2174,32 +2174,22 @@ impl Session {
     }
 
     /// The edited date of a save ([`Session::save`]): the session's date on a project with changes that holds
-    /// another one. A refusal (a read-only project) writes nothing and the save goes on.
+    /// another one, stamped without pushing onto or emptying the redo stack.
     fn stamp_edited(&mut self) {
         let Some(today) = self.today else {
             return;
         };
-        if self.persistence.is_none() || !self.is_dirty() {
+        if self
+            .persistence
+            .as_ref()
+            .is_none_or(|p| *p.store.access() != Access::Edit)
+            || !self.is_dirty()
+        {
             return;
         }
-        let (id, edited) = {
-            let q = self.query();
-            let p = q.project();
-            (p.id, p.master.edited)
-        };
-        if edited == Some(today) {
-            return;
-        }
-        let cmd = commands::SetFields {
-            kind: commands::KindName::Project,
-            targets: vec![id.cast()],
-            path: "master.edited".to_owned(),
-            value: today.to_string().into(),
-            copies: Vec::new(),
-        };
-        // One undo takes the date back with the edit it follows: no step of its own.
-        if self.execute(&cmd).is_ok() {
-            self.engine.fold_last_step();
+        let before = self.engine.model().clone();
+        if self.engine.stamp_edited(today) {
+            self.committed(&before, "fields.set");
         }
     }
 

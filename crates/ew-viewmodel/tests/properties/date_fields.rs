@@ -123,3 +123,63 @@ fn the_edited_date_is_set_by_a_save_with_changes() {
     assert_ne!(shown(&shell, EDITED), "05-03-2026", "the date is undone with it");
     shell.shutdown();
 }
+
+/// Saving on a new day after Undo keeps what Redo holds — both steps on other records and steps on the project
+/// record itself — and saving with everything undone does not add an undo step of its own.
+#[test]
+fn saving_on_a_new_day_keeps_what_redo_holds() {
+    let tmp = Tmp::new("date-save-keeps-redo");
+    let mut shell = tmp.empty_shell(ew_viewmodel::shell::Mode::Gui);
+    shell.set_today("2026-03-04".to_owned());
+    let dir = tmp.0.join("p.ew");
+    crate::common::make_project(&mut shell, &dir, &[]);
+
+    done(&mut shell, "page.new", json!({"folio": "2"}));
+    done(&mut shell, "page.new", json!({"folio": "3"}));
+    done(&mut shell, "props.project", json!({}));
+    done(
+        &mut shell,
+        "props.set",
+        json!({"row": CREATED, "value": "15.11.26"}),
+    );
+    done(&mut shell, "page.new", json!({"folio": "4"}));
+
+    // Undo three steps (page 4, created date, page 3), then save on the next day.
+    done(&mut shell, "edit.undo", json!({}));
+    done(&mut shell, "edit.undo", json!({}));
+    done(&mut shell, "edit.undo", json!({}));
+    shell.set_today("2026-03-05".to_owned());
+    done(&mut shell, "file.save", json!({}));
+    assert!(!shell.is_dirty());
+    done(&mut shell, "props.project", json!({}));
+    assert_eq!(shown(&shell, EDITED), "05-03-2026");
+
+    // Redo brings all three steps back, including the project-row edit.
+    done(&mut shell, "edit.redo", json!({}));
+    assert!(shell.page_labels().iter().any(|f| f == "3"));
+    done(&mut shell, "edit.redo", json!({}));
+    done(&mut shell, "props.project", json!({}));
+    assert_eq!(shown(&shell, CREATED), "15-11-2026");
+    done(&mut shell, "edit.redo", json!({}));
+    assert!(shell.page_labels().iter().any(|f| f == "4"));
+
+    // Undo everything back to cursor 0 (dirty against disk) and save on another day: Redo stays and no spurious undo
+    // step is added.
+    done(&mut shell, "edit.undo", json!({}));
+    done(&mut shell, "edit.undo", json!({}));
+    done(&mut shell, "edit.undo", json!({}));
+    done(&mut shell, "edit.undo", json!({}));
+    assert!(shell.is_dirty());
+    shell.set_today("2026-03-06".to_owned());
+    done(&mut shell, "file.save", json!({}));
+    assert!(!shell.is_dirty());
+    assert!(
+        !matches!(shell.dispatch("edit.undo", &json!({})), Outcome::Done),
+        "saving at cursor 0 adds no undo step"
+    );
+    done(&mut shell, "props.project", json!({}));
+    assert_eq!(shown(&shell, EDITED), "06-03-2026");
+    done(&mut shell, "edit.redo", json!({}));
+    assert!(shell.page_labels().iter().any(|f| f == "2"));
+    shell.shutdown();
+}

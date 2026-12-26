@@ -309,6 +309,45 @@ impl History {
         true
     }
 
+    /// Records a save's edited-date stamp (`op` updating the project row to `today`) without pushing an entry or
+    /// dropping the redo branch: folds `op` into the step below the cursor when there is one (so one undo takes the
+    /// date back with that edit) and keeps every redo entry's project op aligned with `today` so Redo never meets a
+    /// stale `before` row.
+    pub fn stamp_edited(&mut self, today: ew_schema::Date, op: &Op) {
+        if let Ok(i) = self.undo_index() {
+            let entry = &mut self.entries[i];
+            self.bytes -= entry.before_bytes;
+            let tx = Arc::make_mut(&mut entry.tx);
+            merge_op(&mut tx.ops, op);
+            entry.before_bytes = tx.ops.iter().map(before_bytes).sum();
+            entry.after_bytes = tx.ops.iter().map(after_bytes).sum();
+            self.bytes += entry.before_bytes;
+        }
+        for entry in &mut self.entries[self.cursor..] {
+            if !entry.tx.ops.iter().any(|o| o.key().0 == ew_schema::Kind::Project) {
+                continue;
+            }
+            self.bytes -= entry.before_bytes + entry.after_bytes;
+            let tx = Arc::make_mut(&mut entry.tx);
+            tx.ops.retain_mut(|o| {
+                if o.key().0 != ew_schema::Kind::Project {
+                    return true;
+                }
+                let Op::Put { before, after, .. } = o;
+                if let Some(row) = before.as_mut() {
+                    *row = with_edited_date(row, today);
+                }
+                if let Some(row) = after.as_mut() {
+                    *row = with_edited_date(row, today);
+                }
+                !matches!((before.as_ref(), after.as_ref()), (Some(a), Some(b)) if a.same(b))
+            });
+            entry.before_bytes = tx.ops.iter().map(before_bytes).sum();
+            entry.after_bytes = tx.ops.iter().map(after_bytes).sum();
+            self.bytes += entry.before_bytes + entry.after_bytes;
+        }
+    }
+
     /// Folds the newest entry into the step below it as [`History::fold_last`] does, the step then named as the newest
     /// entry is (its command and label): a layout moved to the node made for it is undone as the move.
     pub fn fold_last_named_newest(&mut self) -> bool {
@@ -449,5 +488,40 @@ impl History {
                 .sum::<usize>();
             self.cursor = cursor;
         }
+    }
+}
+
+/// Folds `op` into `ops`, merging with an existing op for the same key and dropping a resulting no-op.
+fn merge_op(ops: &mut Vec<Op>, op: &Op) {
+    let key = op.key();
+    if let Some(pos) = ops.iter().position(|o| o.key() == key) {
+        let merged = match (ops[pos].before(), op.after()) {
+            (Some(a), Some(b)) if a.same(b) => None,
+            (Some(a), Some(b)) => Some(Op::update(a.clone(), b.clone())),
+            (None, Some(b)) => Some(Op::insert(b.clone())),
+            (Some(a), None) => Some(Op::delete(a.clone())),
+            (None, None) => None,
+        };
+        match merged {
+            Some(m) => ops[pos] = m,
+            None => {
+                ops.remove(pos);
+            }
+        }
+    } else {
+        ops.push(op.clone());
+        ops.sort_by_key(Op::key);
+    }
+}
+
+/// Returns `row` with `master.edited` set to `today` when it is the project row.
+fn with_edited_date(row: &ew_model::AnyRow, today: ew_schema::Date) -> ew_model::AnyRow {
+    match row {
+        ew_model::AnyRow::Project(p) => {
+            let mut next = (**p).clone();
+            next.master.edited = Some(today);
+            ew_model::AnyRow::Project(Arc::new(next))
+        }
+        other => other.clone(),
     }
 }
