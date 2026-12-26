@@ -108,11 +108,7 @@ pub fn selected_decks(
                 .get(&device.as_uuid())
                 .map(|explicit| {
                     let present = device_levels(q, device);
-                    explicit
-                        .iter()
-                        .copied()
-                        .filter(|l| present.contains(l))
-                        .collect()
+                    explicit.iter().copied().filter(|l| present.contains(l)).collect()
                 })
                 .unwrap_or_default();
             if !live.is_empty() {
