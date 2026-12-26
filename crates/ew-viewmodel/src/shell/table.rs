@@ -850,6 +850,7 @@ impl Whole {
                 );
                 // A capital where a language puts the columns first ("Functietekst ingesteld op 2 klemmen.").
                 let mut said = vec![strings::sentence_start(&set).into_owned()];
+                said.extend(self.notice_sentences());
                 said.extend(self.shared_pressure(&c.command));
                 said.extend(looks.and_then(|before| self.wires_changed(&before, &potentials)));
                 self.notify(said.join(" "), true);
