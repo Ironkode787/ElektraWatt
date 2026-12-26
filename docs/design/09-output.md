@@ -243,7 +243,9 @@ Every report block and navigator table exports from its `RowSet` with exactly th
   exactly when it holds `,`, `"`, LF or CR or begins or ends with a space. The presets write the `id` column first and
   no `row` column: `excel-nl` (`;`, decimal comma in number cells, byte-order mark, CR LF), `excel-en` (`,`, decimal
   point, byte-order mark, CR LF) and `rfc4180` (`,`, CR LF, no byte-order mark, values verbatim). `--bom` and
-  `--line-end` override a preset's byte-order mark and line end.
+  `--line-end` override a preset's byte-order mark and line end. A preset's decimal mark holds for every number of its
+  file, whatever the project sets; a `.csv` saved from the window takes `excel-nl` in a project that writes a comma and
+  `excel-en` else.
 - **The formula guard** (NFR-SEC-17): in `excel-nl` and `excel-en` a text cell and a header label whose first
   character is `=`, `+`, `-`, `@`, tab or CR gets a leading apostrophe, which the dialog says, and the Excel round-trip
   import (FR-EXP-004) strips exactly that prefix again; a number cell never gets it. `ew`, `rfc4180` and machine

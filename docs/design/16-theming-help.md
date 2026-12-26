@@ -45,12 +45,18 @@ renderer's final pass, applied to the screen only. Thumbnails, PNG export, PDF a
   in curly double quotes, “…”, in every language: never in backticks, straight double or single quotes. A sentence
   names a place once and a file once. `cargo xtask rules` refuses a placeholder quoted another way, and a
   `{ $value }` in no quotes. The describe text and the command line's machine forms keep their own quoting.
-- **A length's decimal mark** follows whose the length is, decided in one place (`strings::LengthOf`) that every
-  length the window shows goes through. A length of the project (a page's grid, a point, a text style's height, a
-  cabinet's size, a tube's diameter) takes the project's mark (`settings.formatting.decimal_separator`, else its print
-  language's), whatever the window's language. A length of a symbol or a part, which no project owns, takes the
-  window's. A sentence that compares a symbol's grid with a page's names both in the window's mark, one mark a
-  sentence.
+- **A number's decimal mark** follows whose the number is, and what reads it. A typed number is read with either
+  mark, so a number shown can be typed back as it stands.
+  - A number of the project (on a page, in a list, a table, Properties or a finding, and in a workbook's text) takes
+    the project's mark (`settings.formatting.decimal_separator`, else its print language's), whatever the window's
+    language. A sentence of the window that names a measure (`TextArg::Measured`) takes the window's mark, and one
+    that compares a symbol's grid with a page's names both in it: one mark a sentence.
+  - A number no project owns (Parts, a symbol, a form without a project) takes the window's (`strings::LengthOf`).
+  - A file a program reads has a point: the `ew` CSV, `rfc4180`, parts files, SQL, SVG, DXF, PLC files, parameters,
+    the describe text.
+  - A spreadsheet's CSV takes mark and field separator together: `excel-nl` (`;` and a comma) or `excel-en` (`,` and
+    a point); a table saved as `.csv` from the window takes the one of the project's mark ([09-output](09-output.md)
+    §4.6).
 - **A size, a count, a ratio** each have one form, written by `ew_l10n::render` from the argument's kind
   (`TextArg::Size`, `Count`, `Ratio`): a size in its binary unit after a no-break space ("32 MiB", "1,5 GiB" in
   Dutch), a count with its thousands set apart by a no-break space from 10 000 on ("20 000"), a ratio as a count to
