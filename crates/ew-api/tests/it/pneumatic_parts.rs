@@ -474,7 +474,7 @@ fn a_flow_control_of_ones_own_says_port_by_port_what_it_is() {
     set(&mut d, &cell(1, "thread"), "");
     assert_eq!(
         lacks(&d),
-        ["Port 2 has an external thread and its Port thread is empty."]
+        ["Port 2 has an external thread, but Port thread is empty."]
     );
     assert!(!d.shows_column(PORTS, "barb_id"));
     set(&mut d, &cell(0, "connection"), "barb");
@@ -490,7 +490,7 @@ fn a_flow_control_of_ones_own_says_port_by_port_what_it_is() {
         lacks(&d),
         [
             "Port 1 is a barb for a tube and has no size under Barb for a tube of (inside).",
-            "Port 2 has an external thread and its Port thread is empty.",
+            "Port 2 has an external thread, but Port thread is empty.",
         ]
     );
 }

@@ -4,7 +4,7 @@
 //! Another part for a device (doc 07 §5.11, doc 12 §3.5): what a choice of the part dialog would change, planned on a
 //! throwaway engine as [`Session::update_from_library`] is, so that the dialog shows it beside the list before anything
 //! is chosen: the values that differ now and then, what moves on the layout or leaves it, the wires whose size or colour
-//! follows another value (the command's own notices, with their reason), the wires whose ways no longer hold where
+//! follows another value (the command's own notices, with their reason), the wires whose ways no longer valid where
 //! items move, and the parts list's lines.
 
 use std::collections::BTreeSet;
@@ -110,12 +110,12 @@ pub struct ReplacePlan {
     /// Whether making room moves other items on the rail: the dialog then offers to take the device off its rail
     /// instead.
     pub crowded: bool,
-    /// The routed wires whose stored way no longer holds after the change, read from the preview the command makes.
+    /// The routed wires whose stored way no longer valids after the change, read from the preview the command makes.
     pub stale: Vec<Id<Connection>>,
     /// The wires whose size or colour the change gives another value, with the reason (the command's notices); then, where
-    /// items move, how many wires' ways no longer hold until Route ([`ReplacePlan::stale`]), in the words of EW-LAY-011.
+    /// items move, how many wires' ways no longer valid until Route ([`ReplacePlan::stale`]), in the words of EW-LAY-011.
     pub wires: Vec<crate::Text>,
-    /// Where ways no longer hold: that the wire metres of the lists are approximate until Route.
+    /// Where ways no longer valid: that the wire metres of the lists are approximate until Route.
     pub lengths: Option<crate::Text>,
     /// The component parts list's rows that go, come and change, as the part card words them.
     pub bom: (Vec<crate::Text>, Vec<crate::Text>, Vec<crate::Text>),
@@ -157,7 +157,7 @@ pub enum LeadKind {
     Faults,
     /// The wires that take another size or colour, as the lines name them.
     Restyled,
-    /// The wires whose way no longer holds until Route.
+    /// The wires whose way no longer valids until Route.
     Ways,
     /// The command's other lines under Wires.
     Notes,
@@ -234,7 +234,7 @@ pub struct LayoutPlan {
 
 impl LayoutPlan {
     /// What it does, one sentence each, for a step that has no card to say it before: what moves or leaves its place,
-    /// each overlap and thing past its rail's end, and how many ways no longer hold; nothing where nothing follows (no
+    /// each overlap and thing past its rail's end, and how many ways no longer valid; nothing where nothing follows (no
     /// "Nothing on the layout moves").
     pub fn sentences(&self) -> Vec<crate::Text> {
         (self.layout.iter())
@@ -245,12 +245,12 @@ impl LayoutPlan {
             .collect()
     }
 
-    /// That the wire metres of the lists are approximate until Route, where ways no longer hold ([`ReplacePlan::lengths`]).
+    /// That the wire metres of the lists are approximate until Route, where ways no longer valid ([`ReplacePlan::lengths`]).
     pub fn lengths(&self) -> Option<crate::Text> {
         (!self.stale.is_empty()).then(|| text!("replace-lengths-approximate"))
     }
 
-    /// How many wires' ways no longer hold until Route, in the words of EW-LAY-011, as Replace says it among the wires;
+    /// How many wires' ways no longer valid until Route, in the words of EW-LAY-011, as Replace says it among the wires;
     /// `None` where every way holds.
     pub fn ways(&self) -> Option<crate::Text> {
         (!self.stale.is_empty())
@@ -996,7 +996,7 @@ fn lead_counts(plan: &ReplacePlan, devices: usize) -> Vec<(LeadKind, usize, bool
     push(LeadKind::Sizes, sizes, false);
     push(LeadKind::Faults, rail.len(), true);
     // Wires, every line of which the section marks: the wires its lines of another size or colour name, the ways that
-    // no longer hold, and the command's other lines.
+    // no longer valid, and the command's other lines.
     push(
         LeadKind::Restyled,
         wires.iter().filter_map(wires_named).sum(),
@@ -1146,7 +1146,7 @@ pub(crate) fn added_kept(
         .collect()
 }
 
-/// The routed wires of every cabinet of `q` whose stored way no longer holds (doc 12 §8.5, as EW-LAY-011 reads it).
+/// The routed wires of every cabinet of `q` whose stored way no longer valids (doc 12 §8.5, as EW-LAY-011 reads it).
 fn stale_ways(q: &ew_derive::Q) -> BTreeSet<Id<Connection>> {
     q.table::<LayoutSpace>()
         .iter()

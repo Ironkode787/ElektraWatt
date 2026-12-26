@@ -320,7 +320,7 @@ pub struct MovedEnd {
     /// Its ferrule, twin ferrule or ring lug where it keeps it (the same treatment and part); `None` where it is made
     /// another way (a Re-make end change at its new CP says how) or takes none.
     pub made: Option<EndMade>,
-    /// Whether it keeps its marker: it is marked, and its marker says what it said.
+    /// Whether the marker: it is marked, and the marker stay says what it said.
     pub marker: bool,
     /// Whether the wire is replaced (a Replace row): a new wire is cut, both its ends made and marked anew, and then
     /// `stays`, `made` and `marker` say nothing.
@@ -359,7 +359,7 @@ pub enum ReworkChange {
     Closure(String, Option<Closed>, Option<Closed>),
     /// The input a plug sits in, before and after; `None` for one that sits in none.
     Plug(Option<PlugAt>, Option<PlugAt>),
-    /// The core a wire runs over, before and after; `None` for a wire of its own.
+    /// The core a wire runs over, before and after; `None` for a separate wire.
     Core(Option<CoreAt>, Option<CoreAt>),
     /// An end of a bus cable that goes to another port: the end it leaves and the one it goes to.
     BusEnd(Box<[BusEnd; 2]>),
@@ -562,16 +562,16 @@ pub enum ReworkReason {
         /// The end it no longer reaches.
         to: Text,
     },
-    /// The new length of a thing whose end moves is not known (no way, one that no longer holds, an estimate): the
+    /// The new length of a thing whose end moves is not known (no way, one that no longer valids, an estimate): the
     /// fitter checks that it reaches.
     LengthUnknown(LengthOf),
     /// Its way was laid for the wiring of the release; Route lays it again.
     WayGone,
-    /// Route laid its way, which it had none of in the release.
+    /// Route has laid the wire, which it had none of in the release.
     Laid,
-    /// Route laid its way again: its run or its door crossing is another.
+    /// Route has laid the wire again: its run or its door crossing is another.
     Rerouted,
-    /// Its stored way no longer holds, and why.
+    /// Its stored way no longer valids, and why.
     WayStale(crate::layout::StaleWhy),
     /// The device an end of the thing lands on, its strip or the device that carries it stands elsewhere, by its tag.
     Moved(String),

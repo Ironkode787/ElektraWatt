@@ -1230,8 +1230,8 @@ pub(super) fn phrase_row(
     row
 }
 
-/// A placement's Ways row (doc 12-3d §12.5): how many of the ways laid for its wires hold, or how many no longer hold,
-/// with Route ("5 no longer hold · Route"); none for a placement without a laid way.
+/// A placement's Ways row (doc 12-3d §12.5): how many of the ways laid for its wires hold, or how many no longer valid,
+/// with Route ("5 no longer valid · Route"); none for a placement without a laid way.
 fn ways_row(q: &Q, id: Id<Placement>) -> Option<PropRow> {
     let (text, stale) = ways_text(q, id)?;
     let mut row = phrase_row(
@@ -1248,7 +1248,7 @@ fn ways_row(q: &Q, id: Id<Placement>) -> Option<PropRow> {
     Some(row)
 }
 
-/// The words of a placement's Ways row and whether a way no longer holds; `None` for a placement without a laid way.
+/// The words of a placement's Ways row and whether a way no longer valids; `None` for a placement without a laid way.
 fn ways_text(q: &Q, id: Id<Placement>) -> Option<(crate::Text, bool)> {
     use ew_derive::layout::{RouteStatus, placement_of_function, route_status, stored_way};
     let records = q.get::<ew_derive::WireRecordSet>(());
@@ -1281,8 +1281,8 @@ fn ways_text(q: &Q, id: Id<Placement>) -> Option<(crate::Text, bool)> {
     Some((text, stale > 0))
 }
 
-/// A duct's inner area in words, with where it comes from (doc 12-3d §8.6): "2040 mm² · the part's inner size",
-/// "2040 mm² · 0.85 × 40 × 60: the part gives no inner size". Properties of a duct and Route's card say it.
+/// A duct's inner area in words, with where it comes from (doc 12-3d §8.6): "2040 mm² · inner size of the part",
+/// "2040 mm² · 0.85 × 40 × 60 · no inner size in the part". Properties of a duct and Route's card say it.
 pub(crate) fn duct_inner_words(
     q: &Q,
     fill: &ew_derive::layout::DuctFillV,

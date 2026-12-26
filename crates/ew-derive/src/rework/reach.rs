@@ -29,7 +29,7 @@ pub(super) enum Length {
     Typed(Nm),
     /// Of a way that holds.
     Laid(Nm),
-    /// None, an estimate, or one of a way that no longer holds.
+    /// None, an estimate, or one of a way that no longer valids.
     Unknown,
 }
 

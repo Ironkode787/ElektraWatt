@@ -373,7 +373,7 @@ fn a_blanking_plates_part_says_it_can_be_one() {
         s.part_replace_words(at).expect("its words").stands,
         (
             true,
-            format!("It can stand there. {tag} is a blanking plate, and this part can be one.")
+            format!("It fits here. {tag} is a blanking plate, and this part can be one.")
         )
     );
     s.shutdown();

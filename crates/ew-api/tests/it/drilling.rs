@@ -299,8 +299,11 @@ fn a_join_moves_clear_of_a_hole_and_a_hole_larger_than_a_sheet_is_drawn_across()
     let pages = crate::pdf_read::PdfFile::parse(&files[0].bytes)
         .and_then(|f| f.pages())
         .expect("the template reads back");
-    let says =
-        |p: &crate::pdf_read::PageRead| p.runs.iter().any(|r| r.text.contains("Drawn across the sheets"));
+    let says = |p: &crate::pdf_read::PageRead| {
+        p.runs
+            .iter()
+            .any(|r| r.text.contains("Drawn over several sheets"))
+    };
     assert!(says(&pages[0]), "the first sheet says so");
     assert!(!pages[1..].iter().any(says), "only the first sheet says so");
 }
@@ -463,7 +466,7 @@ fn each_template_sheet_says_how_it_joins_the_sheets_beside_it() {
     );
     let first = &pages[0];
     assert!(
-        join(first).is_none_or(|l| l == "Join: the sheets beside it lie on its tinted 10 mm"),
+        join(first).is_none_or(|l| l == "Join: lay the sheets next to this one on the tinted 10 mm"),
         "{first:#?}"
     );
 }
@@ -522,7 +525,7 @@ fn a_dutch_project_names_its_label_files_and_drawings_for_drilling_in_dutch() {
         "Blad 1 van ",
         "Gatentabel: X en Y vanaf de hoek",
         "100 mm: print op ware grootte",
-        "kant van de deur: leg deze kant ertegen",
+        "Leg deze kant tegen de linkerkant van de deur",
     ] {
         assert!(runs.iter().any(|r| r.contains(dutch)), "{dutch}: {runs:#?}");
     }

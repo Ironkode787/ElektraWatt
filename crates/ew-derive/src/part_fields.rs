@@ -1418,7 +1418,7 @@ mod tests {
         assert_eq!(paths, ["sections.enclosure.width", "sections.enclosure.height"]);
         assert_eq!(
             cabinet[0].text().english(),
-            "Without width and height the cabinet's outline, its doors and its walls have no size on the layout."
+            "Without width and height, the outline, doors and walls of the cabinet have no size in the layout."
         );
     }
 

@@ -144,7 +144,7 @@ fn a_shared_return_takes_the_size_of_its_largest_feeder() {
     assert_eq!(shared.0, one);
     let words = format!("size of the largest feeder, behind {small}, rated 16 A");
     assert!(
-        shared.1.contains(&words) && shared.1.contains("their sum is not checked"),
+        shared.1.contains(&words) && shared.1.contains("sum not checked"),
         "{shared:?}"
     );
 

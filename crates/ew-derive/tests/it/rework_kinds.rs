@@ -120,7 +120,7 @@ fn full() -> Fx {
         at(BUS_PORTS[1], 0),
         json!({"bus": {"cable": uid(BUS_CABLE)}}),
     );
-    // A cable of three black cores, one of them a wire, and a wire of its own.
+    // A cable of three black cores, one of them a wire, and a separate wire.
     fx.device(CORE_CABLE, "W", Some(3)).with("cable", json!({}));
     for n in 0..3_u128 {
         fx.push(
@@ -606,11 +606,11 @@ fn a_port_closed_another_way_is_a_row() {
 #[test]
 fn a_device_that_loses_or_gets_its_part_stays() {
     let lost = rows(|fx| uses(fx, BREAKER, json!([])));
-    assert_eq!(lost, [row(ReworkAction::ChangeParts, "take its part OLD-1 off")]);
+    assert_eq!(lost, [row(ReworkAction::ChangeParts, "take off part OLD-1")]);
     let mut base = full();
     uses(&mut base, BREAKER, json!([]));
     let (_, got) = work_on(&base, |fx| {
         uses(fx, BREAKER, json!([{"part": {"copy": uid(OLD)}, "qty": "1"}]))
     });
-    assert_eq!(got, [row(ReworkAction::ChangeParts, "fit its part OLD-1")]);
+    assert_eq!(got, [row(ReworkAction::ChangeParts, "fit part OLD-1")]);
 }

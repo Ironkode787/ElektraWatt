@@ -82,7 +82,7 @@ pub enum WireLength {
         /// Whether the way crosses into a door (its loop is in the length).
         door: bool,
     },
-    /// A stored way that no longer holds: the length it gave, printed with "≈".
+    /// A stored way that no longer valids: the length it gave, printed with "≈".
     Stale {
         /// The length, rounded once.
         length: Nm,
@@ -90,7 +90,7 @@ pub enum WireLength {
         run: Nm,
         /// Whether the way crosses into a door.
         door: bool,
-        /// Why it no longer holds.
+        /// Why it no longer valids.
         why: StaleWhy,
     },
     /// None of these.
@@ -98,7 +98,7 @@ pub enum WireLength {
 }
 
 impl WireLength {
-    /// Whether the length is the one the wire is cut to (doc 12-3d §9): a length along a way that no longer holds is
+    /// Whether the length is the one the wire is cut to (doc 12-3d §9): a length along a way that no longer valids is
     /// not, and every list prints it, and a sum that holds it, after "≈"; a typed, routed or cable's length is, and so
     /// is no length at all. The one home of that question for the wire list, the cut list and the consumables.
     pub fn exact(self) -> bool {
@@ -158,7 +158,7 @@ pub struct EndRecord {
 }
 
 /// The length of a wire (doc 13 §3.3, doc 12 §9): typed, else a core's cable, else its stored way's (routed, or stale
-/// where the way no longer holds), else missing. A typed length is never rounded; a routed one is rounded once, here.
+/// where the way no longer valids), else missing. A typed length is never rounded; a routed one is rounded once, here.
 pub fn wire_length(q: &Q, w: &PhysicalWire) -> WireLength {
     if let Some(n) = w.overrides.length {
         return WireLength::Typed(n);

@@ -590,7 +590,7 @@ fn hop(q: &Q, duct: &DuctLine, pos: i128, e: &RouteEnd) -> Option<(i128, i128)> 
 /// The run of a way along today's ducts (doc 12 §8.5): from each end the distance to its duct's centreline and the climb
 /// to its half height, the stretches along the ducts, the joints between them, and for an end in a door the rest from
 /// where the way leaves its duct (free air to the hinge side, along the door, up to the pin); for a direct way (no
-/// steps; also two devices of one door) across plus along plus the difference of the two heights. `None` when a duct of the way is gone or no longer holds a
+/// steps; also two devices of one door) across plus along plus the difference of the two heights. `None` when a duct of the way is gone or no longer valids a
 /// position of it ([`StaleWhy::DuctGone`], [`StaleWhy::DuctChanged`]).
 pub fn measure(q: &Q, ends: &[RouteEnd; 2], way: &[WayStep]) -> Result<Nm, StaleWhy> {
     let stretches: Vec<&DuctStretch> = way
@@ -661,7 +661,7 @@ pub fn measure(q: &Q, ends: &[RouteEnd; 2], way: &[WayStep]) -> Result<Nm, Stale
 // ---------------------------------------------------------------------------------------------------------
 // Whether a stored way holds
 
-/// Why a stored way no longer holds (doc 12 §8.5); the words are [`crate::text::stale_why`]'s.
+/// Why a stored way no longer valids (doc 12 §8.5); the words are [`crate::text::stale_why`]'s.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum StaleWhy {
     /// An end's pin is not where it was: its device moved, turned, went to another surface or rail, or took another
@@ -706,7 +706,7 @@ pub enum RouteStatus {
         /// Whether the way crosses a door's hinge.
         door: bool,
     },
-    /// The stored way no longer holds.
+    /// The stored way no longer valids.
     Stale {
         /// The stored run.
         run: Nm,
@@ -1076,7 +1076,7 @@ pub fn cabinet_page(q: &Q, space: Id<LayoutSpace>) -> Option<Id<ew_schema::Page>
 /// Which wires Route plans (doc 12 §8.5).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum RouteScope {
-    /// The wires without a way and those whose way no longer holds.
+    /// The wires without a way and those whose way no longer valids.
     Due,
     /// These wires, whatever their state.
     Wires(BTreeSet<Id<Connection>>),

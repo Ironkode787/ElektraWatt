@@ -103,7 +103,7 @@ fn released(edit: impl FnOnce(&Session, &mut Vec<Record>), without_ways: bool) -
     common::session_of(project, records, lib)
 }
 
-/// -X1031 10 mm further along its rail, after its wires were laid: their ways no longer hold (EW-LAY-011, an error).
+/// -X1031 10 mm further along its rail, after its wires were laid: their ways no longer valid (EW-LAY-011, an error).
 fn move_x1031(probe: &Session, records: &mut [Record]) {
     let x1031 = probe.resolve_reference("tag:-X1031").expect("-X1031");
     for r in records.iter_mut() {
@@ -673,7 +673,7 @@ fn without_personal_data_no_entry_names_the_personal_parties() {
 }
 
 /// A release package is refused while an error of the release check stands, naming it: -X1031 moved after its wires
-/// were laid, so their ways no longer hold (EW-LAY-011). The refusal carries the findings, so a Dutch window says it in
+/// were laid, so their ways no longer valid (EW-LAY-011). The refusal carries the findings, so a Dutch window says it in
 /// Dutch and the command line in English.
 #[test]
 fn a_release_package_with_an_open_error_is_refused_naming_it() {
@@ -972,7 +972,7 @@ fn what_the_lists_lack_of_the_stock_is_said() {
             .map(|l| l.part)
     };
     assert_eq!(
-        part_of("MY-FER-075: Without a sleeve length the wire list prints no strip length."),
+        part_of("MY-FER-075: Without a sleeve length, no strip length is printed in the wire list."),
         Some(Some(ew_derive::part_fields::PartLack {
             copy: ferrule,
             field: "sections.ferrule.sleeve"
@@ -980,20 +980,20 @@ fn what_the_lists_lack_of_the_stock_is_said() {
         "the ferrule's line is about its sleeve length"
     );
     assert_eq!(
-        part_of("No ring lug of the workshop stock takes 2.5 mm²: those ends are listed without a part."),
+        part_of("No ring lug in the workshop stock fits 2.5 mm². Those ends are listed without a part."),
         Some(None),
         "a line about the stock names no part"
     );
     for said in [
-        "MY-FER-075: Without a sleeve length the wire list prints no strip length.",
-        "No ring lug of the workshop stock takes 2.5 mm²: those ends are listed without a part.",
+        "MY-FER-075: Without a sleeve length, no strip length is printed in the wire list.",
+        "No ring lug in the workshop stock fits 2.5 mm². Those ends are listed without a part.",
     ] {
         assert!(wires.iter().any(|l| l == said), "{said}: {wires:#?}");
     }
     assert!(
         wires
             .iter()
-            .any(|l| l.starts_with("No wire part of the workshop stock matches ")),
+            .any(|l| l.starts_with("No wire part in the workshop stock matches ")),
         "{wires:#?}"
     );
     let labels = lacks_of(PackageMember::Labels);

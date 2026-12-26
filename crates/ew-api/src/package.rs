@@ -153,7 +153,7 @@ pub enum NoLengthWhy {
     /// An end of each is on a device without a location, so Route lays no way for it (doc 13 §3.2): wires of the
     /// cabinet [`NoLength::cabinet`] names.
     NoLocation,
-    /// The way Route laid no longer holds: their length is printed after "≈".
+    /// The way Route laid no longer valids: their length is printed after "≈".
     Stale,
 }
 
@@ -207,7 +207,7 @@ impl NoLength {
     }
 
     /// Whether a finding of the release check names these wires already: EW-MFG-001 a cabinet's wires not laid yet,
-    /// EW-LAY-011 those whose way no longer holds. The dialog says the other reasons in a line of their own.
+    /// EW-LAY-011 those whose way no longer valids. The dialog says the other reasons in a line of their own.
     pub fn in_a_finding(&self) -> bool {
         matches!(
             (self.why, &self.cabinet),
@@ -234,7 +234,7 @@ pub struct PlannedMember {
 /// One thing a member lacks of part data (doc 13-package §8.5), with the way to it.
 #[derive(Clone, PartialEq, Debug)]
 pub struct PackageLack {
-    /// Its sentence ("MY-FER-075: Without a sleeve length the wire list prints no strip length.").
+    /// Its sentence ("MY-FER-075: Without a sleeve length, no strip length is printed in the wire list.").
     pub text: Text,
     /// The part's missing field it names, which Edit part… opens Parts at; `None` for a line about the workshop stock
     /// (no ferrule or ring lug that takes a size, no wire part that matches, no marker part for a set), which
@@ -483,7 +483,7 @@ fn iso(d: PdfDate) -> String {
 
 /// The wires without a length that holds, by why: an end made on site; not laid yet, per cabinet as EW-MFG-001 counts
 /// them (the cabinet's wires that Route lays), and per cabinet those with an end on a device without a location, then
-/// those of no cabinet; every one in a project without a panel layout; a way that no longer holds.
+/// those of no cabinet; every one in a project without a panel layout; a way that no longer valids.
 fn without_length(q: &Q) -> Vec<NoLength> {
     use ew_derive::layout::{CabinetWire, NoWay, cabinet_name, cabinet_wires};
     let records = q.get::<WireRecordSet>(());

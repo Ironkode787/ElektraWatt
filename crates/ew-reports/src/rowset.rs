@@ -579,7 +579,7 @@ impl Cell {
         }
     }
 
-    /// `cell` as a value that no longer holds when `stale` (a wire's length along a way that no longer holds, doc 12
+    /// `cell` as a value that no longer valids when `stale` (a wire's length along a way that no longer valids, doc 12
     /// §8.5; a tube's estimated length, doc 11 §2.4 rule 5): printed after "≈". The one wrapper of the wire list's, the
     /// cut list's, the tube list's, the parts list's and the consumables' lengths; a stale way stores no revision, so the
     /// cell names none.

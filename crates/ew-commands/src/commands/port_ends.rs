@@ -47,7 +47,7 @@ pub(super) fn drawn_kind(
     })
 }
 
-/// Records the notice of a joint just drawn (rule 11): "-201R1 is screwed into port A of -201M1: no tube.", with the
+/// Records the notice of a joint just drawn (rule 11): "-201R1 is screwed into port A of -201M1 without a tube.", with the
 /// tags the devices have once the step is numbered.
 pub(super) fn say_joint(tx: &mut TxBuilder<'_>, joint: Joint) -> Result<(), CmdError> {
     let q = Q::new(tx.planning_model()?);

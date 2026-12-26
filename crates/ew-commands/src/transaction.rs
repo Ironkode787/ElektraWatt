@@ -22,7 +22,7 @@ pub struct Transaction {
     pub undoable: bool,
     /// The command's exposure class at commit. `undo` and `redo` refuse a `HumanOnly` step from an origin that
     /// could not have submitted it ([`Exposure::allows_history`]; ADR-0008 amendment 3's note). Recorded at
-    /// commit, not looked up at undo time, because the registry may no longer hold the command (a plugin unloaded).
+    /// commit, not looked up at undo time, because the registry may no longer valid the command (a plugin unloaded).
     /// In memory only: the history is not persisted.
     pub exposure: Exposure,
     /// The history panel's label: the command name, or the name the window gave the step ([`crate::History::label_last`]).

@@ -121,7 +121,7 @@ fn a_tube_takes_its_colour_by_name_and_its_order_increment_in_metres() {
     assert_eq!(
         open.sheet.message(increment).map(|m| m.text.english()).as_deref(),
         Some(
-            "An order increment is a length larger than 0 m, such as 1 for tube sold by the metre or 50 for a coil."
+            "The order increment must be a length greater than 0 m, such as 1 for tube sold by the metre or 50 for a coil."
         )
     );
 }

@@ -89,7 +89,7 @@ data,3,Device,+CAB-102S1,,EW-GEN-PB-1,Pushbutton with one normally open contact,
 data,4,Device,+CAB-102S2,,EW-GEN-PB-2,Pushbutton with one normally closed contact,,30,"X 330, Y 480",,in hole H7
 data,5,Device,+CAB-104E1,,EW-GEN-LMP-3,"Signal lamp, green",,30,"X 300, Y 560",,in hole H6
 data,6,Device,+CAB-104E2,,EW-GEN-LMP-2,"Signal lamp, red",,30,"X 360, Y 560",,in hole H8
-heading,"Bottom, page 905, seen from below; the door's edge at the top · devices without a rail, their centres measured from the bottom-left corner",,,,,,,,,,
+heading,"Bottom, page 905, seen from below, the door's edge at the top · devices without a rail, their centres measured from the bottom-left corner",,,,,,,,,,
 data,1,Device,+CAB-201X4,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 400, Y 125",,in hole H4
 data,2,Device,+CAB-201X5,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 430, Y 125",,in hole H5
 data,3,Device,+CAB-201X6,,EW-GEN-BHF-6,Bulkhead push-in fitting M12 for tube 6 mm,,20,"X 460, Y 125",,in hole H6

@@ -249,8 +249,7 @@ fn an_end_that_goes_in_and_meets_no_port_is_said() {
     assert_eq!(
         messages(&fx, "EW-FL-031"),
         [
-            "Port 2 of -1R1 and port A of -1M1 both have an external thread: neither screws into the other. Turn one round, \
-          or choose another part."
+            "Port 2 of -1R1 and port A of -1M1 both have an external thread and cannot be screwed together. Turn one round, or choose another part."
         ]
     );
     let typed = |fluid: Value, number: Value| {

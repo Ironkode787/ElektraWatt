@@ -206,7 +206,7 @@ fn a_tube_offers_screw_it_in_and_a_device_with_two_ports_turn_it_round() {
     assert!(offers(&s, "fluid.screw_in") && s.screw_in_link().is_some());
     done(&mut s, "fluid.screw_in", json!({}));
     assert!(
-        toast(&s).contains(" is screwed into port A of -") && toast(&s).ends_with(": no tube."),
+        toast(&s).contains(" is screwed into port A of -") && toast(&s).ends_with(" without a tube."),
         "{}",
         toast(&s)
     );

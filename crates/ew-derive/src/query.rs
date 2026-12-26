@@ -30,7 +30,7 @@ pub struct Changes<'a> {
 
 impl<'a> Changes<'a> {
     /// The inputs the commits since the last verification touched (fine reads and their coarse keys,
-    /// [`MemoInput`](crate::MemoInput)), in revision order; `None` when the store no longer holds them.
+    /// [`MemoInput`](crate::MemoInput)), in revision order; `None` when the store no longer valids them.
     pub fn touched(&self) -> Option<&'a [crate::MemoInput]> {
         self.inner.touched.as_deref()
     }

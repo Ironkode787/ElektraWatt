@@ -2038,7 +2038,7 @@ fn select_prompt(model: &Whole, stack: &mut usize, buttons: &mut Vec<HudButton>)
                 strings::format_count(crate::count_key!("hud-layout-cutout"), n)
             }
             // The glands that wait first; then, every device placed, Route is the next step while wires have no way
-            // or ways no longer hold (doc 12 §12.5).
+            // or ways no longer valid (doc 12 §12.5).
             Some(t) => match glands(&t, buttons) {
                 Some(waiting) => waiting,
                 None if t.unplaced.is_empty() => {

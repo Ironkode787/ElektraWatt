@@ -107,8 +107,8 @@ fn a_maker_s_table_comes_into_parts_as_a_set_and_save_writes_my_parts() {
     assert_eq!(
         sentences,
         [
-            "\"Row 2, ENC-8-10-3, is imported without data that a list or a check needs: Without a mounting plate named, the cabinet's plate has no area to place devices on. Without depth behind the door the closed-door check does not judge what stands in the cabinet. Enter it in the file, or on the part's sheet after saving.\"",
-            "\"Row 3, FT-4, is imported without data that a list or a check needs: Without a clamp type the wire list leaves the treatment of the wire ends at these pins open. Without a clamp range the check that a wire fits its clamp skips these pins. Without a number of wires the check that a clamp takes the wires landed on it skips these pins. Without how it mounts, the layout cannot say whether it fits a rail. Enter it in the file, or on the part's sheet after saving.\"",
+            "\"Row 2, ENC-8-10-3, is imported without data that a list or a check needs: Without a mounting plate, there is no area in the cabinet to place devices on. Without depth behind the door, the devices in the cabinet are not included in the closed-door check. Enter it in the file, or on the part's sheet after saving.\"",
+            "\"Row 3, FT-4, is imported without data that a list or a check needs: Without a clamp type, the treatment of the wire ends at these pins is not specified in the wire list. Without a clamp range, these pins are skipped by the check that a wire fits its clamp. Without a number of wires, these pins are skipped by the check of the number of wires in a clamp. Without a mounting method, the layout cannot check whether the part fits on a rail. Enter it in the file, or on the part's sheet after saving.\"",
             "\"Row 4 cannot be imported: it has no part number. Enter one in the file and read it again, or leave the row out.\"",
         ]
     );

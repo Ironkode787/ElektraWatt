@@ -63,7 +63,7 @@ fn uses(parts: &[u128]) -> Vec<PartUse> {
 }
 
 /// The part copies: an enclosure (750 × 1000 × 420 mm, its plate 650 × 900 mm), TS 35 and TS 32 rails, a TS 35 MCB
-/// (18 × 90 mm), a wider TS 35 MCB, an accessory mounted on its parent and a TS 32 device.
+/// (18 × 90 mm), a wider TS 35 MCB, an accessory mounted on another device and a TS 32 device.
 fn copies() -> Vec<LibCopy<Part>> {
     let encl = enclosure_part(LIB_L, ITEM_ENCL, ITEM_PLATE, "NSYS3D10840P");
     let plate = plate_part(LIB_L, ITEM_PLATE, "NSYMM108");

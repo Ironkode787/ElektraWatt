@@ -382,7 +382,7 @@ fn a_terminal_and_a_ferrule_say_what_the_lists_need_of_them() {
         .expect("the row");
     let said = ew_viewmodel::shell::parts::row_sentence(row).expect("What was read names the row");
     assert!(
-        said.contains("A ferrule without the cross-sections it takes is chosen for no wire end."),
+        said.contains("A ferrule without cross-sections is not chosen for any wire end."),
         "{said}"
     );
     s.shutdown();
@@ -406,7 +406,7 @@ fn a_terminal_and_a_ferrule_say_what_the_lists_need_of_them() {
     assert_eq!(
         lines,
         [
-            "FER-1.5-BK: A ferrule without the cross-sections it takes is chosen for no wire end. \
+            "FER-1.5-BK: A ferrule without cross-sections is not chosen for any wire end. \
              [\"sections.ferrule.csa_min\"]"
         ]
     );

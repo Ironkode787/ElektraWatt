@@ -257,7 +257,7 @@ fn sheet_lines(s: &ShellModel) -> Vec<String> {
         .iter()
         .filter(|l| !l.starts_with("  field \"Part number\"") && !l.starts_with("  field \"Maker\""))
         .filter(|l| {
-            **l != "  lacks \"The parts list cannot name the part until it has maker and part number.\""
+            **l != "  lacks \"Without maker and part number, the part cannot be identified in the parts list.\""
         })
         // A variant without its number, which stands between its name and its order number, and without its description,
         // its last cell.

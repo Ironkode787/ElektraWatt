@@ -196,7 +196,7 @@ fn the_wires_that_stay_on_an_exchanged_device_come_off_and_go_back_on() {
     // The tubes and bus cables have no such row, and the list says so.
     assert!(
         list.contains(
-            "a tube or a bus cable that stays on a replaced device, which comes off and goes back on"
+            "a tube or a bus cable that must be taken off and put back when its device is replaced"
         ),
         "{list}"
     );
@@ -223,7 +223,7 @@ fn the_wires_that_stay_on_an_exchanged_device_come_off_and_go_back_on() {
     );
     let replaced =
         (list.lines().find(|l| l.starts_with("data,Replace cable,-104W1,"))).expect("the cable's row");
-    assert!(replaced.contains("open its gland "), "{replaced}");
+    assert!(replaced.contains("open gland "), "{replaced}");
     assert!(
         replaced.contains(" and close it again on the new cable"),
         "{replaced}"
@@ -268,7 +268,7 @@ fn another_part_and_another_tube_number_are_on_the_list() {
     let rows = rework.counts.iter().find(|(a, _)| *a == ReworkAction::Remark);
     assert!(rows.is_some_and(|(_, n)| *n < markers), "{rows:?}, {markers}");
     // What it does not compare stands on it.
-    assert!(row("heading,\"Not on this list").contains("the side a door hinges on; "));
+    assert!(row("heading,\"Not on this list").contains("the hinge side of a door; "));
     let labels = now
         .label_files(&ew_api::LabelScope::Changes(against), None, None)
         .expect("the label files");
@@ -979,7 +979,7 @@ fn a_consequence_says_why_it_is_there() {
     assert!(
         by_hand.starts_with(&format!("data,Replace,{thick},"))
             && by_hand.contains(
-                ",\"no wire part of the workshop stock matches 1.5 mm² DBU, so the lists name no part for it\","
+                ",no wire part in the workshop stock matches 1.5 mm² DBU. The lists show no part for it.,"
             ),
         "{by_hand}"
     );
@@ -987,14 +987,14 @@ fn a_consequence_says_why_it_is_there() {
     assert!(
         partner.starts_with(&format!("data,Re-make end,{jumper},"))
             && partner.contains(&format!(
-                ",its twin ferrule's partner {thick} at -101G1:+1 changed size,"
+                ",\"{thick} at -101G1:+1, in the same twin ferrule, changed size\","
             )),
         "{partner}"
     );
     let (_, csv) = resized(&dir, shared, ew_schema::Csa::Mm2(Dec3(1_500)));
     let follows = row(&csv, "104.8");
     assert!(
-        follows.contains("its size is set on a connection it shares with 104.4"),
+        follows.contains("the size is set on a connection shared with 104.4"),
         "{follows}"
     );
 }
@@ -1299,7 +1299,8 @@ fn a_wire_drawn_anew_to_another_pin_is_one_moved_end() {
     assert!(
         unknown.len() == 1
             && unknown[0].starts_with("data,Move end,104.5,")
-            && unknown[0].contains(",the new way's length is not known: check that the wire reaches,"),
+            && unknown[0]
+                .contains(",the length of the new route is not known. Check that the wire is long enough.,"),
         "{unknown:?}"
     );
     let now = redrawn(Some(5000));
@@ -1308,14 +1309,13 @@ fn a_wire_drawn_anew_to_another_pin_is_one_moved_end() {
     let row = &longer[0];
     assert!(
         row.starts_with("data,Replace,104.5,")
-            && row.contains(
-                "end -104A1-A1:2 → -104A1-A1:4: a new wire is cut, both its ends made and marked anew"
-            )
-            && row.contains(" mm too short to reach -104A1-A1:4: a new wire is cut"),
+            && row
+                .contains("end -104A1-A1:2 → -104A1-A1:4, so cut a new wire, then finish and mark both ends")
+            && row.contains(" mm too short to reach -104A1-A1:4. Cut a new wire."),
         "{row}"
     );
     assert!(
-        !row.contains(" stays") && !row.contains("it keeps its"),
+        !row.contains(" stays") && !row.contains(" the "),
         "nothing of a replaced wire stays: {row}"
     );
     let files = now
@@ -1369,7 +1369,7 @@ fn a_wire_drawn_anew_at_a_twin_clamp_leaves_its_partner_alone() {
 }
 
 /// What only a workshop setting changed says that setting by its name (doc 13 §3.5): a routed length made with another
-/// Reserve per end, longer by more than that reserve, says so and not that Route laid its way again, and a wire part the workshop's stock now gives first to a
+/// Reserve per end, longer by more than that reserve, says so and not that Route has laid the wire again, and a wire part the workshop's stock now gives first to a
 /// wire of its size and colour says that.
 #[test]
 fn a_change_a_workshop_setting_made_names_it() {
@@ -1421,17 +1421,20 @@ fn a_change_a_workshop_setting_made_names_it() {
         .collect();
     assert!(!lengths.is_empty(), "{csv}");
     for row in lengths {
-        assert!(row.contains(",the workshop's Reserve per end changed,"), "{row}");
+        assert!(
+            row.contains(",the workshop setting Reserve per end changed,"),
+            "{row}"
+        );
     }
     let replaced = csv
         .lines()
         .find(|l| l.starts_with(&format!("data,Replace,{number},")))
         .unwrap_or_else(|| panic!("no Replace row of {number}: {csv}"));
     assert!(
-        replaced.contains("the workshop's Stock gives its wire part by its size and colour"),
+        replaced.contains("the wire part is chosen from the workshop's Stock by size and colour"),
         "{replaced}"
     );
-    assert!(!csv.contains("Route laid its way again"), "{csv}");
+    assert!(!csv.contains("Route has laid the wire again"), "{csv}");
 }
 
 /// A text of several words keeps its spaces in the labels and on the rework list: a wire's end marked by hand and a door

@@ -101,7 +101,7 @@ fn device_tag_prints_its_text_and_its_json_result() {
 
 /// Through the program: every entry of `ew queries --json` answers its example on the sample with exit
 /// 0, and the `output` of its `--json` result validates against the entry's own output schema. An example that names a
-/// record the sample no longer holds fails here.
+/// record the sample no longer valids fails here.
 #[test]
 fn every_example_validates_against_its_output_schema() {
     let t = Tmp::new("ew-query");

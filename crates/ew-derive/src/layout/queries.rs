@@ -797,7 +797,7 @@ pub fn proposed_field_location(q: &Q) -> Option<Id<StructureNode>> {
 /// 2. its every wire and core ends past junctions and its own points at a terminal's field side or, as a cable's core,
 ///    at a device in the cabinet ([`hangs_outside`]): outside;
 /// 3. a part of it declares how it mounts (rail, screws, cut-out, busbar): inside; its parts all declare that they are
-///    not mounted: outside; a part mounted on its parent, or one that says nothing, leaves it to the next rule;
+///    not mounted: outside; a part mounted on another device, or one that says nothing, leaves it to the next rule;
 /// 4. its category is field equipment (the category table's `field` flag, `ew_rds::category_flags`: a sensor, a motor):
 ///    outside; anything else: inside.
 fn stands_outside(q: &Q, device: Id<Device>) -> bool {

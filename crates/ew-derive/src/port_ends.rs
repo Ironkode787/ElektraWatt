@@ -303,7 +303,7 @@ pub fn joint_misfit(a: &PortEnd, b: &PortEnd) -> Option<JointMisfit> {
     (a.clone().counterpart().as_ref() != Some(&b)).then_some(JointMisfit::Size(a, b))
 }
 
-/// Joint `goes` in port `port` of `on` in words: "-201R1 is screwed into port A of -201M1: no tube.", a stem's
+/// Joint `goes` in port `port` of `on` in words: "-201R1 is screwed into port A of -201M1 without a tube.", a stem's
 /// "pushed".
 pub fn joint_words(pushed: bool, goes: TextArg, port: String, on: TextArg) -> Text {
     if pushed {

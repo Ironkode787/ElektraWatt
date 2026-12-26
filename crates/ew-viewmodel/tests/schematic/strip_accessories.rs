@@ -333,7 +333,7 @@ fn where_used_of_a_part_number_with_spaces_shows_its_rows() {
 }
 
 /// Add accessory of an end plate after terminal 3 of -X1021 makes the strip longer: its toast says what that pushes
-/// along the rail and the ways that no longer hold (Replace's reading, `Session::layout_plan`), and its Undo names
+/// along the rail and the ways that no longer valid (Replace's reading, `Session::layout_plan`), and its Undo names
 /// the step Add accessory, not its command's Set property.
 #[test]
 fn add_accessory_says_what_it_pushes_and_its_undo_names_it() {

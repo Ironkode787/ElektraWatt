@@ -179,7 +179,7 @@ fn parts_refuses_a_range_a_terminal_cannot_be_made_in() {
         refusal(v),
         Some((
             "sections.fluid.positions",
-            "A range of 8 to 32 positions leaves out the part's 4: the part's count lies in its range."
+            "The part has 4 positions. That is outside the range of 8 to 32. Choose a range that includes it."
                 .into()
         ))
     );
@@ -200,7 +200,7 @@ fn parts_refuses_a_range_a_terminal_cannot_be_made_in() {
     assert_eq!(
         refusal(v).map(|(_, t)| t),
         Some(
-            "A range of positions needs the same outputs on every position: 10 outputs do not divide over 4 positions."
+            "For a range of positions, every position must have the same number of outputs. 10 outputs cannot be divided over 4 positions."
                 .into()
         )
     );
@@ -208,13 +208,13 @@ fn parts_refuses_a_range_a_terminal_cannot_be_made_in() {
     v["sections"]["plc"]["channels"]["count"] = json!(12);
     v["sections"]["plc"]["io"][0]["bits"] = json!(12);
     assert!(
-        refusal(v).is_some_and(|(_, t)| t.ends_with("12 outputs are not the solenoids of 4 positions.")),
+        refusal(v).is_some_and(|(_, t)| t.ends_with("12 outputs do not match the solenoids of 4 positions.")),
         "three outputs a position for two solenoids"
     );
     let mut v = plug_part();
     v["sections"]["fluid"]["position_range"] = json!({"min": 4, "max": 13});
     assert_eq!(
         refusal(v).map(|(_, t)| t),
-        Some("With 13 positions solenoid 12 needs plug pin 26: the plug has 25 pins.".into())
+        Some("With 13 positions, solenoid 12 needs plug pin 26, but the plug has only 25 pins.".into())
     );
 }

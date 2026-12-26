@@ -20,7 +20,7 @@ data,Door,H5,270,480,Ø 22.3,Round cut-out 22 mm,+CAB-102S1
 data,Door,H6,300,560,Ø 22.3,Round cut-out 22 mm,+CAB-104E1
 data,Door,H7,330,480,Ø 22.3,Round cut-out 22 mm,+CAB-102S2
 data,Door,H8,360,560,Ø 22.3,Round cut-out 22 mm,+CAB-104E2
-heading,"Bottom 600 × 250 mm, page 905, seen from below; the door's edge at the top, centres measured from the bottom-left corner",,,,,,
+heading,"Bottom 600 × 250 mm, page 905, seen from below, the door's edge at the top, centres measured from the bottom-left corner",,,,,,
 data,Bottom,H1,80,125,Ø 20.5,Gland M20,-101W1
 data,Bottom,H2,112,125,Ø 20.5,Gland M20,-103W1
 data,Bottom,H3,141.5,125,Ø 16.5,Gland M16,-104W1

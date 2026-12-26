@@ -268,7 +268,7 @@ fn the_layout_rows_phrases_read_in_the_windows_language() {
     done(&mut s, "select.set", json!({"ids": [duct.to_string()]}));
     let fill = row_value(&s, "carrier/derived.fill");
     assert!(
-        fill.starts_with("vulgraad ") && fill.contains(" % waar ze het volst is"),
+        fill.starts_with("vulgraad ") && fill.contains(" % op het volste punt"),
         "{fill}"
     );
     let inner = row_value(&s, "carrier/derived.inner_area");
@@ -281,7 +281,7 @@ fn the_layout_rows_phrases_read_in_the_windows_language() {
         .id;
     done(&mut s, "select.set", json!({"ids": [f1.to_string()]}));
     let ways = row_value(&s, "placement/derived.ways");
-    assert!(ways.contains("klopt") || ways.contains("kloppen"), "{ways}");
+    assert!(ways.contains("geldig"), "{ways}");
     done(&mut s, "page.goto", json!({"folio": "904"}));
     let e1 = panel(&s)
         .placements
@@ -292,7 +292,7 @@ fn the_layout_rows_phrases_read_in_the_windows_language() {
     done(&mut s, "select.set", json!({"ids": [e1.to_string()]}));
     assert_eq!(
         row_value(&s, "placement/derived.behind_door"),
-        "diepte niet bekend: de gesloten deur wordt er niet op gecontroleerd"
+        "diepte niet bekend. De afstand tot de gesloten deur wordt niet gecontroleerd."
     );
     s.shutdown();
 }

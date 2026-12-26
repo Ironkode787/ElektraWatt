@@ -250,7 +250,7 @@ fn a_moved_lamp_is_drilled_moved_and_its_hole_closed() {
             ),
             row(
                 A::CloseHole,
-                "Door of +CAB1 · Ø 22.3 at X 215, Y 515 mm from its bottom-left corner: nothing stands in it any more"
+                "Door of +CAB1 · Ø 22.3 at X 215, Y 515 mm from its bottom-left corner, no longer used"
             ),
         ]
     );
@@ -341,8 +341,7 @@ fn rails_and_ducts_go_in_come_out_and_are_exchanged() {
             ),
             row(
                 A::ReplaceCarrier,
-                "cut to 500 → 530 mm; Mounting plate of +CAB1 · centre line at Y 500 mm, from X 50 to 580 mm from its bottom-left corner; what stands on it goes over \
-                 to the new one"
+                "cut to 500 → 530 mm; Mounting plate of +CAB1 · centre line at Y 500 mm, from X 50 to 580 mm from its bottom-left corner; move everything on it to the new one"
             )
         ]
     );
@@ -426,11 +425,11 @@ fn devices_slide_or_pass_each_other() {
 fn a_turned_device_says_the_turn() {
     // A half turn about its middle: its pattern falls on the two holes that are there.
     let half = work(|fx| put(fx, HEATER, 460, 130, 2));
-    assert_eq!(half, [row(A::MoveDevice, "turn it 180° on its place")]);
+    assert_eq!(half, [row(A::MoveDevice, "turn it 180° in place")]);
     let quarter = work(|fx| put(fx, HEATER, 470, 60, 1));
     assert_eq!(
         of(&quarter, A::MoveDevice),
-        ["turn it 90° anti-clockwise on its place"]
+        ["turn it 90° anti-clockwise in place"]
     );
     assert_eq!(of(&quarter, A::MakeHoles).len(), 1, "{quarter:?}");
 }
@@ -495,7 +494,7 @@ fn a_hole_by_hand_is_drilled_and_closed() {
             ),
             row(
                 A::CloseHole,
-                "Door of +CAB1 · Ø 9.0 at X 50, Y 50 mm from its bottom-left corner: nothing stands in it any more"
+                "Door of +CAB1 · Ø 9.0 at X 50, Y 50 mm from its bottom-left corner, no longer used"
             )
         ]
     );
@@ -528,7 +527,7 @@ fn a_part_without_holes_says_so() {
     assert!(
         moved[0]
             .1
-            .ends_with("; its holes are not known: its part gives none"),
+            .ends_with("; the holes are not known. The part has no hole data."),
         "{moved:?}"
     );
 }
@@ -543,11 +542,11 @@ fn new_metal_needs_every_hole() {
     assert!(
         of(&rows, A::MakeHoles)
             .iter()
-            .all(|w| w.starts_with("every hole of this face: "))
+            .all(|w| w.starts_with("all holes on this face"))
     );
     assert_eq!(
         of(&rows, A::ReplaceDevice),
-        ["part BOX-1 → BOX-2; what stands on it goes over to the new one"]
+        ["part BOX-1 → BOX-2; move everything on it to the new one"]
     );
     assert_eq!(of(&rows, A::CloseHole), Vec::<&str>::new());
 }
@@ -556,10 +555,7 @@ fn new_metal_needs_every_hole() {
 #[test]
 fn a_device_without_a_part_goes_in_and_comes_out() {
     let add = |fx: &mut Fx| device(fx, NEW, "K", 1, None);
-    assert_eq!(
-        work(add),
-        [row(A::MountDevice, "place missing; no part is chosen for it")]
-    );
+    assert_eq!(work(add), [row(A::MountDevice, "place missing; no part chosen")]);
     let mut base = release();
     add(&mut base);
     let (_, out) = work_on(&base, |fx| take_out(fx, NEW));
@@ -577,7 +573,10 @@ fn a_device_waits_for_the_one_in_its_place() {
     let mounted: &ReworkItem = items.iter().find(|i| i.action == A::MountDevice).expect("a row");
     assert_eq!(mounted.reasons, [ReworkReason::Waits(ew_l10n::Text::bare("-F2"))]);
     let words = reasons_text(&Q::new(&release().build()), &mounted.reasons);
-    assert_eq!(words.english(), "-F2 stands there: take it out first, step 2");
+    assert_eq!(
+        words.english(),
+        "-F2 is still in that place. Take it out first, see step 2."
+    );
 }
 
 /// The release without the layout, or without the door: what stands there now may have stood there then. No hole is made
@@ -606,7 +605,7 @@ fn what_the_release_does_not_know_is_not_new() {
     let said = line(&none);
     assert_eq!(said.matches("The release has no layout of ").count(), 1, "{said}");
     assert!(
-        said.contains(" of +CAB1: what stands there is compared by its parts and wires alone"),
+        said.contains(" of +CAB1. Only the parts and wires there"),
         "{said}"
     );
     let mut no_door = release();
@@ -617,7 +616,7 @@ fn what_the_release_does_not_know_is_not_new() {
     assert_eq!(rows, []);
     let said = line(&no_door);
     assert!(
-        said.starts_with("The release has no layout of the door of +CAB1: "),
+        said.starts_with("The release has no layout of the door of +CAB1. "),
         "{said}"
     );
 }
@@ -711,7 +710,7 @@ fn a_wire_at_a_moved_device_is_checked() {
     let words = reasons_text(&Q::new(&release().build()), &rows[0].1);
     assert_eq!(
         words.english(),
-        "-E1 is moved; it is 150 mm too short to reach -E1:1: a new wire is cut"
+        "-E1 is moved; it is 150 mm too short to reach -E1:1. Cut a new wire."
     );
     let (items, _) = work_on(&wired(Some("800")), typed(700));
     assert_eq!(
@@ -1020,7 +1019,7 @@ fn what_still_stands_in_the_way_is_named() {
         put(fx, LAMP, 300, 500, 0);
         put(fx, NEW, 400, 500, 0);
     };
-    let there = "-H2 is still there: take it off first";
+    let there = "-H2 is still there. Take it off first.";
     assert_eq!(waits(&base, A::MoveDevice, chain), [there, ""]);
     // The other way round the second stands free when the first has gone.
     let back = |fx: &mut Fx| {
@@ -1034,23 +1033,26 @@ fn what_still_stands_in_the_way_is_named() {
     };
     assert_eq!(
         waits(&base, A::MoveDevice, swap),
-        [there, "-H1 is still there: take it off first"]
+        [there, "-H1 is still there. Take it off first."]
     );
     // A hole under the old place of the lamp itself, and under one that comes out in a later step.
     let near = waits(&base, A::MakeHoles, |fx| put(fx, LAMP, 210, 500, 0));
-    assert_eq!(near, ["-H1 is still there: take it off first"]);
+    assert_eq!(near, ["-H1 is still there. Take it off first."]);
     let replaced = waits(&base, A::MakeHoles, |fx| {
         take_out(fx, NEW);
         put(fx, LAMP, 310, 500, 0);
     });
-    assert_eq!(replaced, ["-H2 stands there: take it out first, step 2"]);
+    assert_eq!(
+        replaced,
+        ["-H2 is still in that place. Take it out first, see step 2."]
+    );
     // A run that slides into the place another device leaves for the other rail.
     let slide = waits(&base, A::Slide, |fx| {
         fx.record(F3 + AT)["carrier"] = rail(RAIL_2);
         put(fx, F3, 300, 0, 0);
         put(fx, F2, 130, 0, 0);
     });
-    assert_eq!(slide, ["-F3 is still there: take it off first"]);
+    assert_eq!(slide, ["-F3 is still there. Take it off first."]);
     // A rail and a duct change places.
     let line = |y: i64| json!([[50 * MM, y * MM], [550 * MM, y * MM]]);
     let carriers = waits(&base, A::MoveCarrier, |fx| {
@@ -1077,14 +1079,14 @@ fn a_larger_hole_takes_no_smaller_one() {
     });
     assert_eq!(
         why,
-        ["the hole there is larger and cannot take the new thread: do not drill it"]
+        ["the existing hole is too large for the new thread. Do not drill it."]
     );
     let mut large = release();
     large.record(LAMP)["parts"] = json!([{"part": {"copy": uid(P_LAMP_30)}, "qty": "1"}]);
     let why = waits(&large, A::MakeHoles, |fx| *fx = release());
     assert_eq!(why.len(), 1, "{why:?}");
     assert!(
-        why[0].contains("the hole there is larger than the new one: do not drill it"),
+        why[0].contains("the existing hole is larger than the new one. Do not drill it."),
         "{why:?}"
     );
 }
@@ -1136,7 +1138,7 @@ fn a_wire_that_went_along_with_a_rail_is_checked() {
         moved(500),
         [(
             A::CheckLength,
-            format!("{both}; the new way's length is not known: check that the wire reaches")
+            format!("{both}; the length of the new route is not known. Check that the wire is long enough.")
         )]
     );
     assert_eq!(moved(540), [(A::CheckLength, both.to_owned())]);
@@ -2117,7 +2119,7 @@ fn a_wire_in_a_moved_duct_says_what_moved() {
     let there = "Duct 1 · Mounting plate of +CAB1 is moved";
     let unknown = (
         A::CheckLength,
-        format!("{there}; the new way's length is not known: check that the wire reaches"),
+        format!("{there}; the length of the new route is not known. Check that the wire is long enough."),
     );
     assert_eq!(of_first(&now, &base), unknown);
     let (action, words) = of_first(&laid(now.clone()), &base);
@@ -2125,7 +2127,7 @@ fn a_wire_in_a_moved_duct_says_what_moved() {
     assert_eq!(
         words,
         format!(
-            "{there}; Route laid its way again; it is 200 mm too short to reach -F3:2: a new wire is cut"
+            "{there}; Route has laid the wire again; it is 200 mm too short to reach -F3:2. Cut a new wire."
         )
     );
     // Its length typed for the old way says nothing of the new one.
@@ -2171,15 +2173,15 @@ fn what_lies_in_a_duct_unknown_is_named_by_the_closing_line() {
         for (language, clause) in [
             (
                 "en-GB",
-                "the earth bond of a rail or a plate; a cable, a tube or a wire that Route has not laid, in a duct that \
-                 moved or went; a tube or a bus cable that stays on a replaced device, which comes off and goes back \
-                 on. No work in the cabinet: ",
+                "the earth bond of a rail or a plate; a cable, a tube or a wire that Route has not laid, in a duct that was \
+                 moved or removed; a tube or a bus cable that must be taken off and put back when its device is \
+                 replaced. No work in the cabinet: ",
             ),
             (
                 "nl-NL",
                 "; een kabel, een slang of een draad die Routeren niet heeft gelegd, in een kabelgoot die is verplaatst \
-                 of verwijderd; een slang of een buskabel die op een vervangen apparaat blijft, die eraf en er weer \
-                 op gaat. Geen werk in de kast: ",
+                 of verwijderd; een slang of een buskabel die eraf en er weer op moet als het apparaat wordt \
+                 vervangen. Geen werk in de kast: ",
             ),
         ] {
             let said = ew_derive::text_in(&all, Some(&language.parse().expect("a tag")));

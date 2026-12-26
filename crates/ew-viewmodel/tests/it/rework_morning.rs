@@ -220,7 +220,7 @@ fn the_morning_after_a_release_gives_the_fitter_his_sheet() {
     let thicker = rows_of("102.1");
     assert!(
         thicker.iter().any(|(a, _, because)| a == "Replace"
-            && because.contains("no wire part of the workshop stock matches 4 mm²")),
+            && because.contains("no wire part in the workshop stock matches 4 mm²")),
         "{thicker:?}"
     );
     done(&mut s, "ui.dismiss", json!({}));

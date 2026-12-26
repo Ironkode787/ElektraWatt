@@ -389,7 +389,7 @@ impl Session {
         }
     }
 
-    /// The joint line `line` is, in words ("-201R1 is screwed into port A of -201M1: no tube.", doc 11 §2.8 rule 11);
+    /// The joint line `line` is, in words ("-201R1 is screwed into port A of -201M1 without a tube.", doc 11 §2.8 rule 11);
     /// `None` for a tube and for every other line.
     pub fn joint_said(&self, line: Uuid) -> Option<crate::Text> {
         let q = self.query();

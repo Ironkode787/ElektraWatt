@@ -41,7 +41,7 @@ pub struct CardDuct {
     pub wires: usize,
     /// How many of them run along its fullest piece.
     pub fullest: usize,
-    /// Its inner area in words, with where it comes from ("2040 mm² · 0.85 × 40 × 60: the part gives no inner size").
+    /// Its inner area in words, with where it comes from ("2040 mm² · 0.85 × 40 × 60 · no inner size in the part").
     pub inner: Text,
     /// What its fill assumed or left out ("with default diameters (unverified)").
     pub notes: Vec<Text>,
@@ -53,7 +53,7 @@ pub struct CardDuct {
 pub struct ShownWay {
     /// The points (page nm).
     pub points: Vec<(i64, i64)>,
-    /// Whether it no longer holds (drawn dashed).
+    /// Whether it no longer valids (drawn dashed).
     pub stale: bool,
     /// For a wire selected itself: where its chip stands (page nm), its number and its length.
     pub chip: Option<((i64, i64), String, Option<Nm>)>,
@@ -324,7 +324,7 @@ impl Session {
     }
 
     /// What Route has to do on the panel page labelled `folio` (doc 12 §12.5, the HUD's next step): the wires of its
-    /// cabinet Route lays that have no length yet, and those whose way no longer holds (EW-LAY-011's count, whatever the
+    /// cabinet Route lays that have no length yet, and those whose way no longer valids (EW-LAY-011's count, whatever the
     /// wire's length is: a length typed for a wire keeps the typed length and its way is still laid again); `None` for a
     /// page that shows no cabinet's plate.
     pub fn cabinet_due(&self, folio: &str) -> Option<(usize, usize)> {

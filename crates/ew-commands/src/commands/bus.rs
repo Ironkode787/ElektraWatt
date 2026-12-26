@@ -180,7 +180,7 @@ pub struct SetBusCable {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<UuidS>")]
     pub part: Option<Id<Part>>,
-    /// The cable's length in nanometres, entered by hand.
+    /// The cable's length in nanometres, entered manually.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<NmS>")]
     pub length: Option<Nm>,

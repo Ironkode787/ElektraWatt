@@ -172,7 +172,7 @@ impl PartLine {
 ///
 /// A missing device has no lines, and a device that is not fitted those of the tubes at it alone ([`TubePartLines`]),
 /// which are cut all the same. Otherwise one line per part use of the
-/// device (`Device.parts` order; a cable with a length entered by hand counts its first part use, when that part is
+/// device (`Device.parts` order; a cable with a length entered manually counts its first part use, when that part is
 /// sold by the metre, by that length in metres exact to the millimetre; for a strip placed on a rail, the end-bracket
 /// part use of a project made before accessories ([`crate::strip_bracket`]) gives a
 /// [`LineSource::GroupAccessory`] line whose quantity is the number of brackets attributed to the strip; a

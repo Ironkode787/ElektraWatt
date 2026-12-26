@@ -747,11 +747,13 @@ fn his_own_terminal_takes_its_positions_and_range_in_parts() {
     let (at, said) = refused(&mut s, &own);
     assert_eq!(at, positions);
     assert!(
-        said[0].starts_with("A range of 8 to 32 positions leaves out the part's 40"),
+        said[0].starts_with("The part has 40 positions. That is outside the range of 8 to 32. Choose a"),
         "{said:?}"
     );
     assert!(
-        said[1].starts_with("Een bereik van 8 tot 32 posities laat de "),
+        said[1].starts_with(
+            "Het artikel heeft 40 posities. Dat valt buiten het bereik van 8 tot 32. Kies een bereik "
+        ),
         "{said:?}"
     );
     s.set_draft_field(&mut own, max, "").expect("emptied");

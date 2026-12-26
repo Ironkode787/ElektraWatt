@@ -221,10 +221,11 @@ impl Language {
                 let n = list.items.len();
                 let mut out = String::new();
                 for (i, item) in list.items.iter().enumerate() {
-                    match i {
-                        0 => {}
-                        i if i + 1 == n => out.push_str(&text(&list.last)?),
-                        _ => out.push_str(&text(&list.between)?),
+                    if i > 0 {
+                        let join = text(if i + 1 == n { &list.last } else { &list.between })?;
+                        // As [`crate::listed`]: an item that is a sentence takes no semicolon after its full stop.
+                        let after = join.strip_prefix(';').filter(|_| out.ends_with('.'));
+                        out.push_str(after.unwrap_or(&join));
                     }
                     out.push_str(&self.words(item, on_error, own)?);
                 }
@@ -572,6 +573,13 @@ mod tests {
             assert_eq!(said("glued", p0).as_deref(), Some(glued));
         }
         assert_eq!(said("open", "V1.").as_deref(), Some("V1. Try V1..ew again"));
+        let between = || Text::bare("; ");
+        let items = ["It is set.", "it is used", "it stays"].map(TextArg::from);
+        let list = Text::bare(List::new(items.to_vec(), between(), between()));
+        assert_eq!(
+            language.text(&list, OnError::Miss).as_deref(),
+            Some("It is set. it is used; it stays")
+        );
     }
 
     /// A reader's tag takes its own language, else the first of its primary language, else en-GB.

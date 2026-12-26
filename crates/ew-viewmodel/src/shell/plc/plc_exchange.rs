@@ -94,7 +94,7 @@ pub enum ImportTab {
     Changed,
     /// The fields both sides changed: each takes the file's value or keeps the project's.
     Conflicts,
-    /// The objects of the last exchange the file no longer holds.
+    /// The objects of the last exchange the file no longer valids.
     Removed,
     /// The file's objects without a counterpart: a creatable one can be created unplaced.
     Parking,

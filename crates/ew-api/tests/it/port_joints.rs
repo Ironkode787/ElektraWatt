@@ -415,7 +415,7 @@ fn a_gauge_of_ones_own_is_screwed_in_as_it_is_drawn() {
     );
     assert!(
         said.iter()
-            .any(|t| t.ends_with(" is screwed into port 2 of -201K1-Q3: no tube.")),
+            .any(|t| t.ends_with(" is screwed into port 2 of -201K1-Q3 without a tube.")),
         "{said:?}"
     );
     assert_eq!(s.query().get::<TubeRows>(()).len(), before);

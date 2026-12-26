@@ -12,7 +12,7 @@ use super::*;
 
 /// What the strip edit `edit` of `strip` says it does on the layout (`Session::layout_plan`), compared with what its
 /// command then does: what moves and by how far, what leaves its place, each overlap and thing past its rail's end the
-/// check then finds, the ways that no longer hold, and nothing else new on the layout.
+/// check then finds, the ways that no longer valid, and nothing else new on the layout.
 fn audit_strip(s: &mut Session, case: &str, strip: Uuid, edit: &StripEdit) -> Audit {
     let mut a = Audit::new("A strip edit", case);
     let cmd = s.strip_edit(edit).unwrap_or_else(|e| panic!("{case}: {e:?}"));
@@ -41,7 +41,7 @@ fn audit_strip(s: &mut Session, case: &str, strip: Uuid, edit: &StripEdit) -> Au
     let stale: BTreeSet<Id<Connection>> = after.stale.difference(&before.stale).copied().collect();
     let said_stale: BTreeSet<Id<Connection>> = plan.stale.iter().copied().collect();
     a.says(
-        format!("ways that no longer hold: {}", said_stale.len()),
+        format!("ways that no longer valid: {}", said_stale.len()),
         said_stale == stale,
         stale.len(),
     );
@@ -80,7 +80,7 @@ fn declared_end_plate(s: &Session, tag: &str) -> Uuid {
 }
 
 /// On -X1021 of the sample: an end plate added after terminal 3 (the strip grows and pushes what follows it on its
-/// rail, whose ways no longer hold), taken off again, the terminals' own end plate left off and taken again, a terminal
+/// rail, whose ways no longer valid), taken off again, the terminals' own end plate left off and taken again, a terminal
 /// inserted at the end, and its end brackets given a part of his own of 13.7 mm (they overlap their neighbours).
 #[test]
 fn a_strip_edit_says_what_follows_on_the_layout() {

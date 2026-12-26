@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Route on the sample's panel page 902 through the shell (doc 12 §12.5): on the routed sample nothing is due; a turned
-//! strip says its ways no longer hold with the offer Route; Route opens the cabinet's card in the Preview tab with the
+//! strip says its ways no longer valid with the offer Route; Route opens the cabinet's card in the Preview tab with the
 //! canvas's ways and the duct's chip, the tick plans every wire again, Apply stores the ways in one undo step with its
 //! toast; on a schematic page Route routes the drawing as before.
 
@@ -182,7 +182,7 @@ fn route_on_902_opens_the_cabinets_card_and_apply_stores_the_ways() {
     assert!(shell.canvas().unwrap().region().is_none());
     assert_eq!(shell.canvas().unwrap().viewport(), before);
 
-    // -X1031 turned half round on its rail: its wires' ways no longer hold, and the toast offers Route.
+    // -X1031 turned half round on its rail: its wires' ways no longer valid, and the toast offers Route.
     let t = shell.panel_tables().expect("902's tables");
     let fp = t
         .placements
@@ -229,7 +229,7 @@ fn route_on_902_opens_the_cabinets_card_and_apply_stores_the_ways() {
         toasts(&shell)
     );
 
-    // Route plans the wires whose ways no longer hold: the card, the canvas's ways and the duct's chip.
+    // Route plans the wires whose ways no longer valid: the card, the canvas's ways and the duct's chip.
     done(&mut shell, "layout.route", json!({}));
     let card = cabinet_card(&shell).expect("the cabinet's card");
     let lead = ew_viewmodel::strings::render(&card.lead);
@@ -597,7 +597,7 @@ fn the_lead_names_the_wires_made_on_site_only_where_there_are_any() {
     );
 }
 
-/// The toast of a step of the layout that leaves ways no longer holding, with Undo and Route.
+/// The toast of a step of the layout that leaves ways no longer validing, with Undo and Route.
 fn says_stale_ways(shell: &ShellModel, start: &str) -> bool {
     shell.notifications().visible().iter().any(|n| {
         n.text.starts_with(start)
@@ -608,7 +608,7 @@ fn says_stale_ways(shell: &ShellModel, start: &str) -> bool {
 }
 
 /// The door lamps -104E1 and -104E2 share a wire whose way runs straight between them. -104E1 moved by a typed Centre
-/// x in Properties: that way no longer holds and is drawn dashed where it was laid while a lamp at its end is
+/// x in Properties: that way no longer valids and is drawn dashed where it was laid while a lamp at its end is
 /// selected, and the toast says so with Undo and Route, as the arrows and the turn keys do; so does -104E2 dragged.
 #[test]
 fn a_move_typed_in_properties_or_dragged_says_the_ways_it_leaves() {

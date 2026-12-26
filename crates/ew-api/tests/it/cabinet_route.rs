@@ -205,7 +205,10 @@ fn a_wire_to_a_device_without_a_surface_keeps_its_typed_length() {
         .expect("103.8 keeps its typed length");
     assert_eq!((row.typed, row.length), (Some(ew_units::Nm::from_mm(800)), None));
     let why = row.reason.as_ref().map(|(_, t)| t.english()).unwrap_or_default();
-    assert!(why.starts_with("-103W2 mounts on no surface of its own"), "{why}");
+    assert!(
+        why.starts_with("-103W2 is not mounted on a surface and cannot be"),
+        "{why}"
+    );
     assert!(card.laid().all(|w| w.number != "103.8"), "Route lays it no way");
 }
 
@@ -225,7 +228,7 @@ fn a_routed_wires_length_and_way_rows_and_a_ducts_fill() {
     .expect("101.1 given 400 mm");
     let (_, chip) = wire_row(&s, "101.9", "length").expect("a Length row");
     assert!(
-        chip.starts_with("No way yet: Route on page 902 gives it one"),
+        chip.starts_with("Not routed yet. Use Route on page 902"),
         "{chip}"
     );
     assert!(wire_row(&s, "101.9", "way").is_none(), "no way before Route");
@@ -243,7 +246,7 @@ fn a_routed_wires_length_and_way_rows_and_a_ducts_fill() {
     let (way, chip) = wire_row(&s, "101.9", "way").expect("a Way row");
     assert_eq!((way.as_str(), chip.as_str()), ("Duct 1", "routed"));
     // -101G1:L is at the top of -101G1 with no duct above it; the jumper runs along the bottom edge.
-    let front = "It runs over a device's front: the ducts give it no other way.";
+    let front = "The wire runs over the front of a device because there is no other route through the ducts.";
     let (_, chip) = wire_row(&s, "101.13", "length").unwrap();
     assert!(chip.starts_with("Routed: ") && chip.contains(front), "{chip}");
     let (_, chip) = wire_row(&s, "101.15", "length").unwrap();
@@ -269,7 +272,7 @@ fn a_routed_wires_length_and_way_rows_and_a_ducts_fill() {
     assert_eq!(s.ways_at("902", &[w]).len(), 1, "the selected wire's way on 902");
     let (text, chip) = wire_row(&s, "101.1", "length").unwrap();
     assert!(
-        text == "400 mm" && chip.starts_with("Entered by hand. Route gives it "),
+        text == "400 mm" && chip.starts_with("Entered manually. The routed length is "),
         "{text} · {chip}"
     );
 
@@ -294,10 +297,10 @@ fn a_routed_wires_length_and_way_rows_and_a_ducts_fill() {
     };
     assert_eq!(
         text("carrier/derived.inner_area"),
-        "2040 mm² · 0.85 × 40 × 60: the part gives no inner size"
+        "2040 mm² · 0.85 × 40 × 60 · no inner size in the part"
     );
     let fill = text("carrier/derived.fill");
-    assert!(fill.contains("% where fullest · the limit is 60 %"), "{fill}");
+    assert!(fill.contains("% at the fullest point · limit 60 %"), "{fill}");
     assert!(fill.ends_with("with default diameters (unverified)"), "{fill}");
     let select = link(&s, duct, "carrier/derived.wires").expect("Select them");
     assert_eq!(select.label.english(), "Select them");
@@ -420,7 +423,7 @@ fn a_turned_strip_stales_its_wires_and_the_lists_say_so() {
     assert!(!lines(&s, "cut_list").iter().any(|l| l.contains('≈')));
     turn_x1031(&mut s);
     let stale = row(&s, "103.5");
-    assert!(stale.contains(",≈ ") && stale.contains(",stale,"), "{stale}");
+    assert!(stale.contains(",≈ ") && stale.contains(",outdated,"), "{stale}");
     assert!(lines(&s, "cut_list").iter().any(|l| l.contains('≈')));
     assert!(lines(&s, "consumables").iter().any(|l| l.contains('≈')));
     run(&mut s, "layout.route", json!({"space": space})).expect("Route again");
@@ -618,7 +621,7 @@ fn ew_lay_011_is_one_finding_per_cause_whatever_its_wires() {
         "{}",
         f[0].message()
     );
-    // The strip's Properties say how many of its ways no longer hold, with Route.
+    // The strip's Properties say how many of its ways no longer valid, with Route.
     let ways = s
         .property_sheet(&[placement.as_uuid()])
         .sections
@@ -628,7 +631,7 @@ fn ew_lay_011_is_one_finding_per_cause_whatever_its_wires() {
         .cloned()
         .expect("a Ways row");
     assert!(
-        matches!(&ways.value, ew_api::output::RowValue::One { text, .. } if text.ends_with(" no longer hold")),
+        matches!(&ways.value, ew_api::output::RowValue::One { text, .. } if text.ends_with(" no longer valid")),
         "{ways:?}"
     );
     assert_eq!(
@@ -650,7 +653,7 @@ fn ew_lay_011_is_one_finding_per_cause_whatever_its_wires() {
     assert!(again[0].targets.len() < f[0].targets.len());
 }
 
-/// The release check (doc 13-package §8.6), which the release gate and the package ask: a way that no longer holds
+/// The release check (doc 13-package §8.6), which the release gate and the package ask: a way that no longer valids
 /// stops a release (EW-LAY-011 at error); wires without a length do not (EW-MFG-001 an info, not among the blockers).
 #[test]
 fn the_release_check_stops_at_a_stale_way_and_not_at_a_missing_length() {
@@ -816,7 +819,7 @@ fn ew_lay_006_reports_what_the_closed_door_meets() {
     };
     assert_eq!(
         reaches(&s, "-101G1"),
-        "117.5 mm from the plate; the closed door is 200 mm away"
+        "117.5 mm from the plate, the closed door is at 200 mm"
     );
 
     let (project, mut records, mut lib) = common::sample_records();
@@ -879,7 +882,7 @@ fn ew_lay_006_reports_what_the_closed_door_meets() {
     );
     assert_eq!(
         reaches(&s, "-101G1"),
-        "117.5 mm from the plate; the closed door is 100 mm away"
+        "117.5 mm from the plate, the closed door is at 100 mm"
     );
     assert!(
         findings(&with_comma, "EW-LAY-006")

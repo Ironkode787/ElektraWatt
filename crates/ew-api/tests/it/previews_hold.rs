@@ -184,7 +184,7 @@ struct Seen {
     drawn: BTreeMap<Id<Device>, Drawn>,
     /// Each wire's two ends, as device tag and pin.
     ends: BTreeMap<Id<Connection>, Vec<String>>,
-    /// The wires whose stored way no longer holds.
+    /// The wires whose stored way no longer valids.
     stale: BTreeSet<Id<Connection>>,
     /// Each wire's size and colour.
     looks: BTreeMap<Id<Connection>, String>,
@@ -449,7 +449,7 @@ fn audit_replace(
 /// The part dialog's "what follows" for `pick` on `target`'s devices, their added parts taken off as `chosen` says,
 /// compared with what its command does: each added part's row (those it takes off gone with their functions, the others
 /// where they were), what moves on the layout and by how much, what leaves its rail, what the device is drawn as and
-/// whether its wires stay on their pins, the wires that take another size or colour, the ways that no longer hold,
+/// whether its wires stay on their pins, the wires that take another size or colour, the ways that no longer valid,
 /// the parts list's rows, the values now and then, and the layout check's findings it does not name.
 fn audit_replace_with(
     s: &mut Session,
@@ -628,7 +628,7 @@ fn audit_replace_with(
     }
     // The overlaps and the things past their rail's end are said one by one, whatever grew and however it stands.
     a.says_what_the_check_finds(&plan.rail, &before, &after);
-    // A layout finding the change brings that none of the above says: the ways it says no longer hold (EW-LAY-011)
+    // A layout finding the change brings that none of the above says: the ways it says no longer valid (EW-LAY-011)
     // and the devices it says leave their place (Unplaced, EW-LAY-001) are said.
     let new_findings: Vec<_> = (after.layout_findings.difference(&before.layout_findings))
         .filter(|(rule, subject)| {
@@ -675,7 +675,7 @@ fn audit_replace_with(
         );
     }
 
-    // The wires: each that takes another size or colour named, the ways that no longer hold counted.
+    // The wires: each that takes another size or colour named, the ways that no longer valid counted.
     let restyled: Vec<String> = (before.looks.iter())
         .filter(|(w, l)| {
             after
@@ -701,7 +701,7 @@ fn audit_replace_with(
     let stale: BTreeSet<Id<Connection>> = after.stale.difference(&before.stale).copied().collect();
     let said_stale: BTreeSet<Id<Connection>> = plan.stale.iter().copied().collect();
     a.says(
-        format!("ways that no longer hold: {}", said_stale.len()),
+        format!("ways that no longer valid: {}", said_stale.len()),
         said_stale == stale,
         stale.len(),
     );
@@ -1150,7 +1150,7 @@ fn the_part_dialog_says_what_replacing_every_terminal_does() {
     verdict(audits);
 }
 
-/// The Replace preview and the bar of the cabinet's page count the same wires, the ways that no longer hold: a wire
+/// The Replace preview and the bar of the cabinet's page count the same wires, the ways that no longer valid: a wire
 /// whose length a person typed keeps that length and its way is still laid again, so the bar counts it as the preview
 /// and the rule (EW-LAY-011) do. The sample's cabinet has such a wire.
 #[test]

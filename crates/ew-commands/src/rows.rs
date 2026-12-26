@@ -78,7 +78,7 @@ pub(crate) fn before_bytes(op: &ew_model::Op) -> usize {
 }
 
 /// The size of the `after` row of an op as its compact JSON: counted by the history only while the step is in the redo
-/// branch (the live model no longer holds the row).
+/// branch (the live model no longer valids the row).
 pub(crate) fn after_bytes(op: &ew_model::Op) -> usize {
     op.after().map_or(0, json_len)
 }

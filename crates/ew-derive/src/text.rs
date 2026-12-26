@@ -548,7 +548,7 @@ pub enum LengthFrom {
     Cable,
     /// Along a stored way that holds.
     Routed,
-    /// Along a stored way that no longer holds.
+    /// Along a stored way that no longer valids.
     Stale,
     /// None.
     Missing,
@@ -954,8 +954,8 @@ pub fn rework_changes(changes: &[ReworkChange]) -> Text {
     ))
 }
 
-/// Why a row of the rework list is there (doc 13 §3.5): "its twin ferrule's partner 104.4 at -104A1:L+ changed size",
-/// "-104E2 is removed", "its potential 24V sets its size". `now` is the project as it is, whose devices a stale way
+/// Why a row of the rework list is there (doc 13 §3.5): "104.4 at -104A1:L+, in the same twin ferrule, changed size",
+/// "-104E2 is removed", "the size is set by potential 24V". `now` is the project as it is, whose devices a stale way
 /// names by `name`.
 pub fn rework_reason(now: &crate::Q, reason: &crate::ReworkReason, name: &crate::Naming) -> Text {
     use crate::{CarrierFate, FollowedFrom, LengthOf, ReworkReason};
@@ -1647,7 +1647,7 @@ pub fn open_item(category: OpenItem) -> Text {
 
 /// A mount kind in words, as every text names one (the refusals of the `layout.*` commands, the Unplaced devices
 /// navigator's Mount column, the checks, the layout tool's texts): a rail profile as printed ("TS 35×7.5", the same in
-/// every language), "screw-mounted", "in a cut-out", "busbar adapter", "mounted on its parent", "not mounted"; a kind
+/// every language), "screw-mounted", "in a cut-out", "busbar adapter", "mounted on another device", "not mounted"; a kind
 /// of a newer format by its stored name.
 pub fn mount_kind(kind: &MountKind) -> Text {
     match kind {
@@ -1847,7 +1847,7 @@ pub fn template_file(location: &str, surface: &str) -> Text {
 }
 
 /// The words of an edge at a template's corner (`left`, `right`, `top`, `bottom`) of the surface `surface` (of kind
-/// `kind`) in lower case: "Left edge of the door: lay this edge on it". The top and the bottom, seen from another side
+/// `kind`) in lower case: "Lay this edge on the left edge of the door". The top and the bottom, seen from another side
 /// than the fitter stands at, name their edges as he stands at the door: the left and the right edge by the cabinet's
 /// side, the others as its back edge and its door's edge (the bottom's page shows the door's edge at the top, the top's
 /// at the bottom).
@@ -2180,7 +2180,7 @@ pub fn device_place(q: &crate::Q, place: &crate::layout::DevicePlace, name: &cra
 }
 
 /// What a device that mounts on another stands on (doc 13 §6.1): "on -201K1, position 2", "on -201K1", "on the tube from
-/// -201K1:3", "on another device, which the project does not name"; the device is written by `name`.
+/// -201K1:3", "on an unknown device"; the device is written by `name`.
 pub fn on_device(q: &crate::Q, on: &crate::layout::OnWhat, name: &crate::Naming) -> Text {
     use crate::layout::OnWhat;
     match on {
@@ -2372,8 +2372,8 @@ fn mm_unit(n: Nm) -> String {
     format!("{} mm", mm_exact(i128::from(n.0)))
 }
 
-/// Why a stored way no longer holds, in words (doc 12 §8.5): "-X1031 moved", "its end moved from -102Q1:2 to
-/// -102Q1:4", "-102S1 is no longer placed", "duct 1 changed", "a duct of its way is gone". EW-LAY-011, a wire's
+/// Why a stored way no longer valids, in words (doc 12 §8.5): "-X1031 moved", "its end moved from -102Q1:2 to
+/// -102Q1:4", "-102S1 is no longer placed", "duct 1 changed", "a duct on the route was removed". EW-LAY-011, a wire's
 /// Properties, the toast, Route's card and the rework list print it, each device written by `name`.
 pub fn stale_why(q: &crate::Q, why: crate::layout::StaleWhy, name: &crate::Naming) -> Text {
     use crate::layout::StaleWhy;
@@ -2419,7 +2419,7 @@ pub fn surface_words(q: &crate::Q, surface: ew_ids::Id<ew_schema::MountingSurfac
 }
 
 /// Why a wire of a cabinet gets no way, in words with what to do (doc 12 §8.2): "-102S1 is not placed: place it, then
-/// route again", "-104A1-A1:M meets no duct: draw a duct above or below rail 2, or type the length", "-109E1 is on a
+/// route again", "there is no duct at -104A1-A1:M. Draw a duct above or below rail 2, or enter the length.", "-109E1 is on a
 /// side wall: …".
 pub fn no_way(q: &crate::Q, why: crate::layout::NoWay) -> Text {
     use crate::layout::NoWay;
@@ -2466,7 +2466,7 @@ pub fn no_way(q: &crate::Q, why: crate::layout::NoWay) -> Text {
 }
 
 /// How a routed or stale length is made, in words (doc 12 §9): "Routed: 820.7 mm of way, 50 mm reserve at each end and
-/// a 300 mm door loop, rounded up to 1225 mm"; "Stale: -X1031 moved. Route gives it a new way". `None` for a length of
+/// a 300 mm door loop, rounded up to 1225 mm"; "Outdated: -X1031 moved. Use Route to route the wire again.". `None` for a length of
 /// another source.
 pub fn length_words(q: &crate::Q, length: WireLength) -> Option<Text> {
     let reserve = mm_unit(crate::layout::reserve(q));

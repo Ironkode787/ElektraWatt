@@ -232,7 +232,7 @@ fn a_new_thing_names_its_part_and_its_page() {
         ]
     );
     let bare = new(json!([]));
-    assert_eq!(bare[0].1, "see page 201; no part is chosen for it");
+    assert_eq!(bare[0].1, "see page 201; no part chosen");
 }
 
 /// A cable cut to another length: its part is the same, its metres are no pieces.

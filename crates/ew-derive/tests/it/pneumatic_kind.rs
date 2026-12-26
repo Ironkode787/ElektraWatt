@@ -213,7 +213,7 @@ fn way_of_the_wires_waits_for_a_sensor_s_pins_to_be_named() {
     let (unnamed, read) = part(&[(sensor, &[])], json!({}));
     assert_eq!(
         says(&unnamed, &read).as_deref(),
-        Some("No pin of it that takes a wire is named: this applies once one is.")
+        Some("None of the pins for wires has a name yet. This applies as soon as one has a name.")
     );
 }
 
@@ -278,7 +278,7 @@ fn a_moulded_cable_asks_for_no_clamp() {
         assert!(matches!(fit.state, Readiness::NotHere(_)), "{fit:?}");
         assert_eq!(
             fit.lines()[0].english(),
-            "Its cable is moulded on: no wire is landed on its pins."
+            "The cable is moulded on. No wires are connected to the pins."
         );
     }
     for (p, read) in [with_mark(json!({})), alone(json!({}))] {

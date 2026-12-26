@@ -698,7 +698,7 @@ fn a_turned_strip_pushes_by_the_bracket_of_the_strip_on_its_left() {
     assert_eq!(bracket_findings(&s), Vec::<(String, String)>::new());
 }
 
-/// The layout findings of a session (EW-LAY-*) but the ways that no longer hold (EW-LAY-011, which a move brings and the
+/// The layout findings of a session (EW-LAY-*) but the ways that no longer valid (EW-LAY-011, which a move brings and the
 /// Replace dialog says), by rule and message, sorted.
 fn layout_findings(s: &Session) -> Vec<(String, String)> {
     let q = s.query();

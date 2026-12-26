@@ -1356,7 +1356,7 @@ fn a_prose_value_wraps_and_is_never_cut() {
     }
 }
 
-/// A placement's Reaches row ("77.5 mm from the plate; the closed door is 200 mm away") is a sentence the program
+/// A placement's Reaches row ("77.5 mm from the plate, the closed door is at 200 mm") is a sentence the program
 /// words: at 1920 × 1080 it wraps at its words and stands whole, never cut in its middle as an identifier is.
 #[test]
 fn the_reaches_row_wraps_whole() {

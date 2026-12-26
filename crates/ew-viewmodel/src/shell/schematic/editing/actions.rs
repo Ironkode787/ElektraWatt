@@ -875,7 +875,7 @@ impl Area<State> {
     }
 
     /// The after-commit duties, at the end of a dispatch: a committed record the page tables no longer
-    /// hold, or the project no longer holds, leaves the selection; the place tool's shape is read again for a new
+    /// hold, or the project no longer valids, leaves the selection; the place tool's shape is read again for a new
     /// revision.
     pub(in crate::shell) fn after_commit(&mut self) {
         // A box armed with records this dispatch took away (a Delete in a navigator, as an Undo would) ends.

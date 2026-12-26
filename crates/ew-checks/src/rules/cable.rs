@@ -727,7 +727,7 @@ fn wires_of_core(q: &Q, core: Id<Conductor>) -> BTreeMap<Id<Connection>, BTreeSe
                 .find(|w| w.constituents.contains(&id))
                 .map(|w| w.id)
         });
-        // A connection outside every extracted wire counts as a wire of its own.
+        // A connection outside every extracted wire counts as a separate wire.
         out.entry(wire.unwrap_or(id)).or_default().insert(id);
     }
     out

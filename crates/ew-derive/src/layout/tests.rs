@@ -380,6 +380,6 @@ fn a_door_is_named_by_its_place_among_the_doors() {
     assert_eq!(surface_word(&K::Door, Some(2), 3).english(), "Door 3");
     assert_eq!(
         crate::text::surface_caption(&K::Bottom, None, 1).english(),
-        "Bottom, seen from below; the door's edge at the top"
+        "Bottom, seen from below, the door's edge at the top"
     );
 }

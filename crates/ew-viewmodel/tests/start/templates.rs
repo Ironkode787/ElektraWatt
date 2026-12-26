@@ -313,7 +313,7 @@ fn shell_bad_param(name: &str) -> String {
 }
 
 /// Project properties name the template a project was made from, by its name in the list, and say so in words for a
-/// template the list no longer holds; the ID and generation under it are not rows.
+/// template the list no longer valids; the ID and generation under it are not rows.
 #[test]
 fn project_properties_name_the_template_the_project_came_from() {
     let tmp = Tmp::new("templates-made-from");

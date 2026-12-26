@@ -20,7 +20,7 @@
 //! bytes) and each op by its own fixed size: a measure of the rows' size, not of the memory they take. Each entry
 //! keeps two figures:
 //!
-//! - `before_bytes`: the `before` rows of its ops plus the ops themselves. The live model no longer holds
+//! - `before_bytes`: the `before` rows of its ops plus the ops themselves. The live model no longer valids
 //!   these rows once the step is applied, so they always count (also while the step is undone: a
 //!   simplification, the model shares them then, but the figure stays stable while the cursor moves).
 //! - `after_bytes`: the `after` rows. While the step is applied they are the live model's rows (the same
@@ -462,7 +462,7 @@ impl History {
     /// Moves the cursor below the undone step `index` (after the session applied its inverse).
     pub fn undone(&mut self, index: usize) {
         if index < self.cursor {
-            // The model no longer holds the `after` rows of the steps that leave the applied part.
+            // The model no longer valids the `after` rows of the steps that leave the applied part.
             self.bytes += self.entries[index..self.cursor]
                 .iter()
                 .map(|e| e.after_bytes)

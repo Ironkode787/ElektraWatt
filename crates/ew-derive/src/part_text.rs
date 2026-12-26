@@ -158,7 +158,7 @@ pub fn part_confidence(copy: &LibCopy<Part>, section: &str) -> Confidence {
 /// [`crate::layout::is_earth_connection`]) and
 /// no lead that comes with its device ([`crate::comes_with`], doc 08 §7.3); never one that is not fitted.
 /// The parts list leaves it out, the window says how many there are when it shows the list, and the rework list says of a
-/// new one that no part is chosen for it.
+/// new one that no part chosen.
 pub fn lacks_part(q: &Q, device: Id<Device>) -> bool {
     q.devices().get(device).is_some_and(|d| {
         d.parts.is_empty()

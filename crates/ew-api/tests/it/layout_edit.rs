@@ -805,7 +805,7 @@ fn two_surfaces_of_one_enclosure_read_with_their_ordinals() {
 }
 
 /// Device is a link (its tag the words); Realised part offers only the part uses `layout.move {part}`
-/// takes (an accessory mounted on its parent is not one); Label is read from the page that shows the placement's
+/// takes (an accessory mounted on another device is not one); Label is read from the page that shows the placement's
 /// surface, and is absent when none does.
 #[test]
 fn a_placements_device_is_a_link_its_parts_mount_and_its_label_comes_from_the_showing_page() {
@@ -841,7 +841,7 @@ fn a_placements_device_is_a_link_its_parts_mount_and_its_label_comes_from_the_sh
         other => panic!("{other:?}"),
     }
     let offered = options_of(&s, f1, "placement/derived.realised_part");
-    // An accessory part use (ACC-1, mounted on its parent) is not offered.
+    // An accessory part use (ACC-1, mounted on another device) is not offered.
     let parts = s.query().devices().get(placement.device).unwrap().parts.clone();
     let mut uses = serde_json::to_value(&parts).unwrap();
     uses.as_array_mut()
@@ -1330,7 +1330,7 @@ fn a_hole_by_hand_is_refused_in_words_or_made() {
     let refused = |s: &mut Session, cmd: AnyCommand| s.execute(&cmd).unwrap_err().to_string();
     let m7 = refused(&mut s, add([100_000_000, 100_000_000], "M7"));
     assert!(
-        m7.contains("“M7” is no screw size: type one of M3, M4, M5, M6, M8"),
+        m7.contains("“M7” is not a screw size. Enter one of M3, M4, M5, M6, M8"),
         "{m7}"
     );
     let off = refused(&mut s, add([-1_000_000, 100_000_000], "M6"));

@@ -154,7 +154,7 @@ fn said_under(s: &mut ShellModel, pn: &str) -> (bool, String) {
 fn the_line_under_a_part_says_what_let_it_stand() {
     let tmp = Tmp::new("part-sel-stands");
     let mut s = writable(&tmp);
-    let room = |tag: &str| format!("It can stand there. It has room for every wire of {tag}.");
+    let room = |tag: &str| format!("It fits here. It has room for every wire of {tag}.");
     for (tag, part) in [("-101W1", "EW-GEN-CBL-12"), ("-103W1", "EW-GEN-CBL-23")] {
         select(&mut s, tag);
         done(&mut s, "part.choose", json!({}));
@@ -181,7 +181,7 @@ fn the_line_under_a_part_says_what_let_it_stand() {
         done(&mut s, "part.choose", json!({ "use": 0 }));
         assert_eq!(
             said_under(&mut s, part),
-            (true, format!("It can stand there. {said}")),
+            (true, format!("It fits here. {said}")),
             "{tag} {part}"
         );
         done(&mut s, "ui.dismiss", json!({}));
