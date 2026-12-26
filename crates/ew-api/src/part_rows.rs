@@ -1054,7 +1054,8 @@ impl Session {
             },
         };
         let number = part.item.part_number.as_str();
-        if self.makers_of(&self.parts_of_number(q, number)).len() > 1 {
+        let alike = self.parts_of_number(q, number);
+        if self.makers_of(alike.iter().map(|c| &c.item.manufacturer)).len() > 1 {
             Some(format!(
                 "{} {number}",
                 self.library_manufacturer(&part.item.manufacturer)
@@ -1103,7 +1104,7 @@ impl Session {
         }
         let none = || text!("error-part-accessory", typed);
         let part = found.first().ok_or_else(none)?;
-        let makers = self.makers_of(&found);
+        let makers = self.makers_of(found.iter().map(|c| &c.item.manufacturer));
         if makers.len() > 1 {
             let named = format!("{} {typed}", makers[0]);
             return Err(text!(

@@ -48,7 +48,7 @@ use ew_schema::{
 use ew_units::Dec3;
 use serde_json::{Value, json};
 
-use crate::output::Uuid;
+use crate::output::{LayoutPartOffer, Uuid};
 use crate::{AnyCommand, Session};
 
 /// One core of a cable type: its identification, its colour and its cross-section, as a cable part stores them (an AWG
@@ -154,7 +154,9 @@ pub enum CableFit {
 /// One cable part in the Cable form's type list ([`Session::cable_type_offers`]).
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct CableTypeOffer {
-    /// Its part number.
+    /// Its copy ID.
+    pub part: Uuid,
+    /// Its part number, with its maker before it where several makers have it ([`LayoutPartOffer::name`]).
     pub number: String,
     /// Its summary (`number · 7G0.75 · 1 2 3 4 5 6 GNYE`), without the shielded, thinner, shield-free or no
     /// cross-section words.
@@ -416,7 +418,11 @@ impl Session {
     ) -> Option<(String, String)> {
         let q = self.query();
         let device = lead.device;
-        let number = |copy| Some(q.parts().get(copy)?.item.part_number.as_str().to_owned());
+        let number = |copy: Id<ew_schema::Part>| {
+            let offered = offers.iter().find(|o| o.part == copy.as_uuid());
+            (offered.map(|o| o.number.clone()))
+                .or_else(|| Some(q.parts().get(copy)?.item.part_number.as_str().to_owned()))
+        };
         let type_of = |cable: Id<Device>| {
             (q.devices().get(cable))
                 .and_then(|d| number(d.own_part()?.part.copy))
@@ -496,7 +502,40 @@ impl Session {
         }
     }
 
-    /// The cable parts that lack what the choice of a gland reads (an outer diameter), by their number and by their ID,
+    /// The cable part `text` names, as [`Session::layout_part_offers`] offers them: by its copy ID, its name or its
+    /// maker and number; `None` where no cable part is called so.
+    ///
+    /// # Errors
+    ///
+    /// Several makers have the number `text`: who they are and how to name the one meant.
+    pub fn cable_part_named(&self, text: &str) -> Result<Option<LayoutPartOffer>, CableRefused> {
+        let text = text.trim();
+        let mut offers = self.layout_part_offers("cable");
+        let by_name = |o: &LayoutPartOffer| o.name.eq_ignore_ascii_case(text) || o.part.to_string() == text;
+        // Its maker before the number, where the number alone names it too.
+        let by_maker = |o: &LayoutPartOffer| {
+            (text.char_indices().filter(|(_, c)| c.is_whitespace())).any(|(at, _)| {
+                o.number.eq_ignore_ascii_case(text[at..].trim())
+                    && self.names_maker(&o.maker, text[..at].trim())
+            })
+        };
+        let found = offers.iter().position(by_name);
+        if let Some(at) = found.or_else(|| offers.iter().position(by_maker)) {
+            return Ok(Some(offers.swap_remove(at)));
+        }
+        offers.retain(|o| o.number.eq_ignore_ascii_case(text));
+        if offers.is_empty() {
+            return Ok(None);
+        }
+        let makers = self.makers_of(offers.iter().map(|o| &o.maker));
+        let such_as = format!("{} {text}", makers[0]);
+        Err(CableRefused {
+            key: "error-part-several-makers",
+            args: vec![text.to_owned(), makers.join(", "), such_as],
+        })
+    }
+
+    /// The cable parts that lack what the choice of a gland reads (an outer diameter), by their name and by their ID,
     /// each with the sentence Parts says it in: what a Cable form says of the part chosen, before the cable is made.
     pub fn cables_without_gland(&self) -> BTreeMap<String, crate::Text> {
         let q = self.query();
@@ -512,6 +551,12 @@ impl Session {
             if let Some(lack) = lack {
                 out.insert(c.item.part_number.as_str().to_owned(), lack.text());
                 out.insert(c.id.to_string(), lack.text());
+            }
+        }
+        // A number several makers have is chosen with its maker.
+        for o in self.layout_part_offers("cable") {
+            if let Some(said) = out.get(&o.part.to_string()).cloned() {
+                out.insert(o.name, said);
             }
         }
         out
@@ -546,10 +591,7 @@ impl Session {
             let lead = (self.lead_of(wires)).and_then(|l| l.written_cores(count, pe, &csa));
             return Some((lead.unwrap_or_else(|| written_cores(count, pe, csa)), None));
         }
-        let offer = self
-            .layout_part_offers("cable")
-            .into_iter()
-            .find(|o| o.number.eq_ignore_ascii_case(text.trim()))?;
+        let offer = self.cable_part_named(text).ok().flatten()?;
         let part = offer.part;
         let cores = super::cable_edit::cable_command(offer)
             .conductors
@@ -711,7 +753,7 @@ impl Session {
         let mut ranked: Vec<(OfferKey, CableTypeOffer)> = Vec::new();
         // One read of the offers; each reads its own `sections.cable_cores` directly.
         for offer in self.layout_part_offers("cable") {
-            let number = offer.number.clone();
+            let number = offer.name.clone();
             let name = offer.type_designation.clone();
             let since = used.iter().position(|p| *p == offer.part).unwrap_or(used.len());
             let all = &offer.sections.cable_cores;
@@ -767,6 +809,7 @@ impl Session {
             ranked.push((
                 key,
                 CableTypeOffer {
+                    part: offer.part,
                     number,
                     words,
                     shielded,
@@ -984,6 +1027,8 @@ impl Session {
         };
         let pre_assembled = pre_assembled.filter(|p| *p != cable.and_then(ticked).unwrap_or_default());
         let Some((cores, part)) = self.cable_type(cable, &wires, type_text) else {
+            // A number several makers have names no one part.
+            self.cable_part_named(type_text)?;
             // A type whose cross-section reads two ways (`2X1,500`) is said to (doc 16 §6.3).
             let two_ways =
                 written_parts(type_text).is_some_and(|(_, _, size)| crate::output::csa_reads_two_ways(size));

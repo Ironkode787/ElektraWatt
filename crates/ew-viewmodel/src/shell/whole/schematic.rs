@@ -76,9 +76,14 @@ impl Whole {
         self.lens_mut::<schematic::State>().bus_cable_chosen(value)
     }
     /// schematic's `bus_part_made`.
-    pub(in crate::shell) fn bus_part_made(&mut self, form: FormDialog, number: &str, field: &'static str) {
+    pub(in crate::shell) fn bus_part_made(
+        &mut self,
+        form: FormDialog,
+        copy: Option<Uuid>,
+        field: &'static str,
+    ) {
         self.lens_mut::<schematic::State>()
-            .bus_part_made(form, number, field)
+            .bus_part_made(form, copy, field)
     }
     /// schematic's `cable_row_wires`.
     pub(in crate::shell) fn cable_row_wires(&self) -> Vec<Uuid> {
@@ -105,8 +110,8 @@ impl Whole {
         self.lens::<schematic::State>().cable_tick_set()
     }
     /// schematic's `cable_type_made`.
-    pub(in crate::shell) fn cable_type_made(&mut self, form: FormDialog, number: &str) {
-        self.lens_mut::<schematic::State>().cable_type_made(form, number)
+    pub(in crate::shell) fn cable_type_made(&mut self, form: FormDialog, copy: Option<Uuid>) {
+        self.lens_mut::<schematic::State>().cable_type_made(form, copy)
     }
     /// schematic's `catalogue`.
     pub(in crate::shell) fn catalogue(&mut self) -> Option<Arc<PlaceCatalogue>> {

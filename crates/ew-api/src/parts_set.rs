@@ -867,7 +867,12 @@ impl Session {
         let norm = ew_interop_api::pn_norm(text);
         let mut found = self.parts_numbered(&norm).map(|(c, ..)| c);
         let first = found.next().ok_or_else(|| SetRefusal::Like(text.to_owned()))?;
-        let makers = self.makers_of(std::iter::once(&first).chain(&found.collect::<Vec<_>>()));
+        let found: Vec<LibCopy<Part>> = found.collect();
+        let makers = self.makers_of(
+            std::iter::once(&first)
+                .chain(&found)
+                .map(|c| &c.item.manufacturer),
+        );
         if makers.len() == 1 {
             return Ok(first);
         }
@@ -877,12 +882,12 @@ impl Session {
         })
     }
 
-    /// The makers of `parts` by name, each once, in the names' order: a number that several have names no one part.
-    pub(crate) fn makers_of<'a>(&self, parts: impl IntoIterator<Item = &'a LibCopy<Part>>) -> Vec<String> {
+    /// The makers `of` names, by name, each once, in the names' order: a number that several have names no one part.
+    pub(crate) fn makers_of<'a>(&self, of: impl IntoIterator<Item = &'a ew_schema::LibRef>) -> Vec<String> {
         let mut makers: Vec<String> = Vec::new();
-        for c in parts {
-            let name = self.library_manufacturer(&c.item.manufacturer);
-            if !(makers.iter()).any(|m| *m == name || self.names_maker(&c.item.manufacturer, m)) {
+        for maker in of {
+            let name = self.library_manufacturer(maker);
+            if !(makers.iter()).any(|m| *m == name || self.names_maker(maker, m)) {
                 makers.push(name);
             }
         }

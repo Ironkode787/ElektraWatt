@@ -348,6 +348,42 @@ fn own_3x25_cable_beats_4g25_for_motor_three_phases() {
     assert_eq!(s.submit_form(), Outcome::Done);
 }
 
+/// A cable number two makers have is chosen with its maker: New cable type… saved under it comes back chosen, and
+/// New cable… asks for the maker where the number alone is typed.
+#[test]
+fn a_cable_number_two_makers_have_is_chosen_with_its_maker() {
+    let tmp = Tmp::new("proposal-two-makers");
+    let mut s = tmp.sample_in(Mode::Gui, true, "103");
+    let [u1, v1, w1, _] = motor_wires(&mut s, &tmp);
+    for (maker, cores) in [("Acme", "3"), ("Borealis", "5")] {
+        select_ids(&mut s, &[u1.clone(), v1.clone(), w1.clone()]);
+        done(&mut s, "cable.from_wires", json!({}));
+        s.set_form_field("part", "<new cable type>");
+        for (field, text) in [
+            ("manufacturer", maker),
+            ("part_number", "FT 4"),
+            ("cable.cores", cores),
+            ("cable.pe", "false"),
+            ("cable.csa", "2.5"),
+        ] {
+            done(&mut s, "parts.field", json!({"field": field, "value": text}));
+        }
+        done(&mut s, "parts.save", json!({}));
+        if maker == "Borealis" {
+            let f = form(&s);
+            assert_eq!(value(&f, "part"), "Borealis FT 4");
+            assert_eq!(value(&f, "type"), "Borealis FT 4");
+            assert!(option_words(&f, "Acme FT 4").is_some(), "the other maker's part too");
+        }
+        done(&mut s, "ui.dismiss", json!({}));
+    }
+    let Outcome::Failed { message } = s.dispatch("cable.new", &json!({"part": "FT 4"})) else {
+        panic!("two makers have FT 4");
+    };
+    assert!(message.contains("Acme, Borealis"), "{message}");
+    done(&mut s, "cable.new", json!({"part": "Borealis FT 4"}));
+}
+
 /// Row 9: an own cable part with three cores and no cross-section is listed with "no cross-section", never proposed,
 /// and can be chosen by hand.
 #[test]

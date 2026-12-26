@@ -128,12 +128,13 @@ impl Area<State> {
                 }
             };
         };
-        let Some(offer) = offers
-            .iter()
-            .find(|o| o.part.to_string() == part || o.number == part)
-        else {
-            let message = strings::format(key!("error-no-cable-part"), &[&part]);
-            return self.form_failed(CABLE_NEW, message);
+        let offer = match project.session.cable_part_named(&part) {
+            Ok(Some(offer)) => offer,
+            Ok(None) => {
+                let message = strings::format(key!("error-no-cable-part"), &[&part]);
+                return self.form_failed(CABLE_NEW, message);
+            }
+            Err(several) => return self.form_failed(CABLE_NEW, cable_refused_text(&several)),
         };
         let Some(cmd) = project.session.create_cable(offer.part) else {
             let message = strings::format(key!("error-no-cable-part"), &[&part]);
@@ -774,9 +775,9 @@ fn new_cable_options(session: &ew_api::Session) -> Vec<(String, String)> {
     std::iter::once(new_type_entry())
         .chain(session.layout_part_offers("cable").iter().map(|o| {
             let mut words = if o.description.is_empty() {
-                o.number.clone()
+                o.name.clone()
             } else {
-                format!("{} \u{b7} {}", o.number, o.description)
+                format!("{} \u{b7} {}", o.name, o.description)
             };
             let has_shield = session
                 .create_cable(o.part)
@@ -890,36 +891,32 @@ impl Area<State> {
         None
     }
 
-    /// Back in the Cable form `form` after New cable type… saved the cable part `number`: the form's list again,
+    /// Back in the Cable form `form` after New cable type… saved the cable part `copy`: the form's list again,
     /// the new type in it and chosen (in Cable… from wires also as the type, its cores proposed again; if it cannot
     /// take these wires, kept greyed and refused with the same reason).
-    pub(in crate::shell) fn cable_type_made(&mut self, mut form: FormDialog, number: &str) {
+    pub(in crate::shell) fn cable_type_made(&mut self, mut form: FormDialog, copy: Option<Uuid>) {
         let Some(project) = &self.project else {
             return;
         };
+        let offers = project.session.layout_part_offers("cable");
+        let Some(made) = offers.into_iter().find(|o| Some(o.part) == copy) else {
+            self.dialog = Some(Dialog::Form(form));
+            return;
+        };
         if form.action == CABLE_NEW {
-            let offers = project.session.layout_part_offers("cable");
-            let Some(value) = offers
-                .iter()
-                .find(|o| o.number == number)
-                .map(|o| o.part.to_string())
-            else {
-                self.dialog = Some(Dialog::Form(form));
-                return;
-            };
             if let Some(f) = form.fields.iter_mut().find(|f| f.name == "part") {
                 f.options = new_cable_options(&project.session);
             }
             self.read_without_gland();
             self.dialog = Some(Dialog::Form(form));
-            self.set_form_field("part", &value);
+            self.set_form_field("part", &made.part.to_string());
             return;
         }
         let wires = self.cable_wires();
         let offers = project.session.cable_type_offers(&wires);
         let cable_other = non_fitting_choosable(&offers);
         let options = from_wires_options(&offers);
-        let chosen = cable_part_choice(&options, number);
+        let chosen = cable_part_choice(&options, &made.name);
         if let Some(f) = form.fields.iter_mut().find(|f| f.name == "part") {
             f.options = options;
         }
@@ -927,7 +924,7 @@ impl Area<State> {
         self.read_without_gland();
         self.dialog = Some(Dialog::Form(form));
         if chosen.is_empty() || chosen.starts_with(SKIPPED_CABLE_PREFIX) {
-            self.set_form_field("type", number);
+            self.set_form_field("type", &made.name);
         } else {
             self.set_form_field("part", &chosen);
         }
@@ -990,9 +987,17 @@ impl Area<State> {
                 }
             };
         };
-        let Some(part) = form.cables.iter().find(|o| o.is_named(&part)).map(|o| o.part) else {
-            let message = strings::format(key!("error-no-cable-part"), &[&part]);
-            return self.form_failed(BUS_CABLE, message);
+        // As the form lists it, else by its maker and number.
+        let part = match form.cables.iter().find(|o| o.is_named(&part)) {
+            Some(listed) => listed.part,
+            None => match project.session.cable_part_named(&part) {
+                Ok(Some(named)) => named.part,
+                Ok(None) => {
+                    let message = strings::format(key!("error-no-cable-part"), &[&part]);
+                    return self.form_failed(BUS_CABLE, message);
+                }
+                Err(several) => return self.form_failed(BUS_CABLE, cable_refused_text(&several)),
+            },
         };
         // The cable: one of the project's bus cables chosen (a line that runs on), or a new one chosen; else the
         // lines' cable while its tag stands, else an existing one the typed tag names, else a new one.
@@ -1101,18 +1106,22 @@ impl Area<State> {
         Outcome::Done
     }
 
-    /// Back in the bus line's Cable form `form` after New bus cable… or New plug… saved the part `number`: the
+    /// Back in the bus line's Cable form `form` after New bus cable… or New plug… saved the part `copy`: the
     /// form's lists again with the new part, chosen in its field `field`; every other field keeps what it held.
-    pub(in crate::shell) fn bus_part_made(&mut self, form: FormDialog, number: &str, field: &'static str) {
+    pub(in crate::shell) fn bus_part_made(
+        &mut self,
+        form: FormDialog,
+        copy: Option<Uuid>,
+        field: &'static str,
+    ) {
         let lines = self.selected_bus_lines();
         let Some(project) = &self.project else {
             return;
         };
         let now = project.session.bus_cable_form(&lines);
         let offers = if field == "part" { &now.cables } else { &now.plugs };
-        let made = offers
-            .iter()
-            .find(|o| o.words == number || o.words.starts_with(&format!("{number} \u{b7}")))
+        let made = (offers.iter())
+            .find(|o| Some(o.part) == copy)
             .map(|o| o.part.to_string());
         let mut fresh = self.bus_cable_dialog(&now, None);
         for f in &mut fresh.fields {

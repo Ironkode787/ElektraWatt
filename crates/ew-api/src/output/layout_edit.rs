@@ -118,6 +118,11 @@ pub struct LayoutPartOffer {
     pub part: Uuid,
     /// The part number.
     pub number: String,
+    /// What a form and a script call the part: its number, a cable part's with its maker before it where the number has
+    /// several makers ([`Session::cable_part_named`]).
+    pub name: String,
+    /// Its maker.
+    pub maker: ew_schema::LibRef,
     /// The type designation, if it has one.
     pub type_designation: Option<String>,
     /// The description in the project's language ([`ew_derive::printed_text`]), else English, else its first language.
@@ -1515,6 +1520,8 @@ impl Session {
         let offer = |c: &LibCopy<Part>, copies: Vec<Value>| LayoutPartOffer {
             part: c.id.as_uuid(),
             number: c.item.part_number.as_str().to_owned(),
+            name: c.item.part_number.as_str().to_owned(),
+            maker: c.item.manufacturer.clone(),
             description: ew_derive::printed_text(&q, &c.item.description).to_owned(),
             profile: c.item.sections.rail.as_ref().map(|r| r.profile.clone()),
             size: c
@@ -1560,7 +1567,25 @@ impl Session {
                 .collect();
             held.push(offer(&c, copies));
         }
+        if kind == PartKind::Cable {
+            self.name_by_maker(&mut held);
+        }
         held
+    }
+
+    /// Each offer whose number several makers of `offers` have, named by its maker before the number.
+    fn name_by_maker(&self, offers: &mut [LayoutPartOffer]) {
+        let mut makers: BTreeMap<String, Vec<ew_schema::LibRef>> = BTreeMap::new();
+        for o in offers.iter() {
+            let number = o.number.to_ascii_uppercase();
+            makers.entry(number).or_default().push(o.maker.clone());
+        }
+        for o in offers {
+            let of_number = &makers[&o.number.to_ascii_uppercase()];
+            if of_number.len() > 1 && self.makers_of(of_number).len() > 1 {
+                o.name = format!("{} {}", self.library_manufacturer(&o.maker), o.number);
+            }
+        }
     }
 
     /// The faces of the project's cabinets as Surface… offers them (doc 12 §3.8): those of `enclosure`, else of every

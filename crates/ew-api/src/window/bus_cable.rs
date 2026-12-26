@@ -28,7 +28,8 @@ use crate::{AnyCommand, Session};
 pub struct BusPartOffer {
     /// The part copy's ID (its copy has, or will have, it in the project).
     pub part: Uuid,
-    /// The part number, as a script names the part.
+    /// The part number, as a script names the part, with its maker before it where several makers have it
+    /// ([`crate::output::LayoutPartOffer::name`]).
     pub number: String,
     /// The part number and its description, `EW-GEN-CBL-2 · PROFIBUS cable…`.
     pub words: String,
@@ -128,13 +129,13 @@ impl Session {
                 }
                 let switch = section.is_some_and(|s| s.ports.iter().any(|p| p.termination.is_some()));
                 let words = if o.description.is_empty() {
-                    o.number.clone()
+                    o.name.clone()
                 } else {
-                    format!("{} \u{b7} {}", o.number, o.description)
+                    format!("{} \u{b7} {}", o.name, o.description)
                 };
                 Some(BusPartOffer {
                     part: o.part,
-                    number: o.number,
+                    number: o.name,
                     words,
                     made_for,
                     switch,

@@ -2205,12 +2205,18 @@ impl Area<State> {
             Origin::Form(form) => {
                 self.parts_place = None;
                 match open.bus_part {
-                    Some(b) => self.bus_part_made(*form, &number, b.field),
+                    Some(b) => {
+                        let copy = self.saved_copy(item);
+                        self.bus_part_made(*form, copy, b.field);
+                    }
                     None if form.action == "layout.enclosure_new" => {
                         let copy = self.saved_copy(item);
                         self.enclosure_part_made(*form, copy);
                     }
-                    None => self.cable_type_made(*form, &number),
+                    None => {
+                        let copy = self.saved_copy(item);
+                        self.cable_type_made(*form, copy);
+                    }
                 }
                 Outcome::Done
             }
