@@ -1718,37 +1718,111 @@ fn add_contact_draws_the_contact_he_drew_for_his_contactor() {
     );
 }
 
+/// Terminal parts `OWN-TRM` and `OWN-PE` of his own, drawn with a terminal symbol `terminal` and a protective-earth
+/// terminal symbol `earth` of his own: the symbols' keys.
+fn own_terminals(s: &mut ShellModel, terminal: &str, earth: &str) -> [String; 2] {
+    [
+        (terminal, "ew.fn.terminal", "OWN-TRM"),
+        (earth, "ew.fn.terminal-pe", "OWN-PE"),
+    ]
+    .map(|(name, what, number)| {
+        let key = own_symbol(s, name, what);
+        let address = s.settings().symbols_recent.first().cloned().expect("saved");
+        done(s, "parts.new", json!({"symbol": address}));
+        for (field, value) in [("manufacturer", "Example"), ("part_number", number)] {
+            done(s, "parts.field", json!({"field": field, "value": value}));
+        }
+        done(s, "parts.save", json!({}));
+        done(s, "parts.back", json!({}));
+        key
+    })
+}
+
+/// Lays the row Terminal… holds at grid point `k`.
+fn lay(s: &mut ShellModel, k: (i64, i64)) {
+    let at = crate::common::sheet(s, grid_point(s, k));
+    crate::common::click(s, at, json!({"alt": true}));
+    done(s, "ui.dismiss", json!({}));
+}
+
+/// Terminal… lays a starter part's terminals, and those without a part, with the starter's symbols, whatever terminal
+/// symbols of his own there are and wherever their names sort; his own is laid where he chooses it as the Kind.
+#[test]
+fn starter_terminals_keep_the_starter_s_symbols_beside_his_own() {
+    const STARTER: [&str; 2] = ["ew.iec.terminal", "ew.iec.terminal-pe"];
+    for (language, terminal, earth) in [
+        ("en", "Custom terminal", "Earth, own"),
+        ("nl", "Eigen klem", "Aarde, eigen"),
+    ] {
+        let tmp = Tmp::new("journey-starter-terminal");
+        let mut s = project_in(Mode::Gui, &tmp);
+        done(&mut s, "view.language", json!({"value": language}));
+        let [his, _] = own_terminals(&mut s, terminal, earth);
+        done(&mut s, "page.goto", json!({"folio": "101"}));
+        done(&mut s, "view.zoom_actual", json!({}));
+        for (x, row) in [
+            (10, json!({"strip": "new", "from": "1", "part": "EW-GEN-TRM-1"})),
+            (20, json!({"from": "2", "part": "EW-GEN-TRM-2"})),
+            (30, json!({"from": "L1, PE", "part": "EW-GEN-TRM-1"})),
+        ] {
+            done(&mut s, "tool.place_terminal", row);
+            lay(&mut s, (x, 10));
+        }
+        let mut laid = placed(&s);
+        laid.sort();
+        assert_eq!(
+            laid,
+            [STARTER[0], STARTER[0], STARTER[1], STARTER[1]],
+            "{language}"
+        );
+        done(
+            &mut s,
+            "tool.place_terminal",
+            json!({"from": "N, PE1", "part": "none"}),
+        );
+        lay(&mut s, (10, 20));
+        assert!(!placed(&s).contains(&his), "{language}: {:?}", placed(&s));
+        // The form proposes the starter's, and his own is a Kind he can choose, with the part proposed.
+        done(&mut s, "tool.place_terminal", json!({}));
+        let field = |name: &str| {
+            let form = crate::common::form(&s);
+            form.fields
+                .iter()
+                .find(|f| f.name == name)
+                .expect("the field")
+                .clone()
+        };
+        let kind = field("kind");
+        assert_eq!(
+            (kind.value.as_str(), field("earth").value.as_str()),
+            (STARTER[0], STARTER[1])
+        );
+        let (chosen, _) = (kind.options.iter())
+            .find(|(_, words)| words.starts_with(terminal))
+            .expect("his own");
+        done(&mut s, "ui.dismiss", json!({}));
+        done(
+            &mut s,
+            "tool.place_terminal",
+            json!({"from": "5", "kind": chosen, "part": "EW-GEN-TRM-1"}),
+        );
+        lay(&mut s, (30, 20));
+        assert!(placed(&s).contains(&his), "{language}: {:?}", placed(&s));
+    }
+}
+
 /// A terminal part with a symbol of his own is laid with that symbol by Terminal…, a protective-earth one alone and as
 /// the PE of a row too, on a page of the symbol's grid and, as a copy, on one of another.
 #[test]
 fn a_terminal_part_is_laid_with_its_own_symbol() {
     let tmp = Tmp::new("journey-own-terminal");
     let mut s = project(&tmp);
-    let [trm, pe] = [
-        ("Terminal, own", "ew.fn.terminal", "OWN-TRM"),
-        ("Earth, own", "ew.fn.terminal-pe", "OWN-PE"),
-    ]
-    .map(|(name, what, number)| {
-        let key = own_symbol(&mut s, name, what);
-        let address = s.settings().symbols_recent.first().cloned().expect("saved");
-        done(&mut s, "parts.new", json!({"symbol": address}));
-        for (field, value) in [("manufacturer", "Example"), ("part_number", number)] {
-            done(&mut s, "parts.field", json!({"field": field, "value": value}));
-        }
-        done(&mut s, "parts.save", json!({}));
-        done(&mut s, "parts.back", json!({}));
-        key
-    });
+    let [trm, pe] = own_terminals(&mut s, "Terminal, own", "Earth, own");
     done(
         &mut s,
         "page.new",
         json!({"folio": "102", "type": "multi_line", "title": "Other grid"}),
     );
-    let lay = |s: &mut ShellModel, k: (i64, i64)| {
-        let at = crate::common::sheet(s, grid_point(s, k));
-        crate::common::click(s, at, json!({"alt": true}));
-        done(s, "ui.dismiss", json!({}));
-    };
     for folio in ["101", "102"] {
         done(&mut s, "page.goto", json!({"folio": folio}));
         done(&mut s, "view.zoom_actual", json!({}));

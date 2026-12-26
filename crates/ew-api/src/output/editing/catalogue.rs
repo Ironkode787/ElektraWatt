@@ -88,6 +88,8 @@ pub struct CatalogueSymbol {
     pub key: String,
     /// The copy ID when embedded; `None` for an unembedded starter or installed-library symbol.
     pub copy: Option<Uuid>,
+    /// Whether it is the starter library's, which [`ew_derive::placed_symbol`] takes where a part names none.
+    pub starter: bool,
     /// The key of the symbol's function definition (`ew.fn.mcb-1p`).
     pub fndef_key: String,
     /// The symbol's representation type in its JSON spelling (`multi_line`).
@@ -344,8 +346,6 @@ pub struct CatalogueTemplateFn {
     pub main: bool,
     /// The key of the symbol row that draws the entry ([`ew_derive::placed_symbol`]); `None` when no row does.
     pub symbol: Option<String>,
-    /// Whether that is the symbol the entry itself names.
-    pub own_symbol: bool,
     /// Whether the entry's FnDef is a black box.
     pub black_box: bool,
     /// The CPs a function placed from the entry gets, in CP index order: each function CP index and the designation
@@ -708,8 +708,6 @@ fn catalogue_part(
             let drawn = (!arranged && sockets.is_none())
                 .then(|| drawn_row(rows, Some(t), def_id, page))
                 .flatten();
-            let own_symbol =
-                drawn.is_some_and(|(_, _, s)| ew_derive::piece_symbol_copy(t) == Some(s.id.as_uuid()));
             let symbol = drawn
                 .or_else(|| {
                     rows.iter()
@@ -772,7 +770,6 @@ fn catalogue_part(
                 kind_text,
                 main: t.main,
                 symbol,
-                own_symbol,
                 black_box: def
                     .as_ref()
                     .is_some_and(|d| d.item.contact_kind == ContactKind::BlackBox),
@@ -951,9 +948,10 @@ fn symbol_row(
     set: Option<&IdentifierSet>,
     page: &Page,
     key: String,
-    copy: Option<Uuid>,
-    symbol: &SymbolDef,
+    embedded: Option<Uuid>,
+    copy: &LibCopy<SymbolDef>,
 ) -> CatalogueSymbol {
+    let symbol = &copy.item;
     let def = fndef_of(q, &symbol.fndef);
     let fndef_key = def
         .as_ref()
@@ -986,7 +984,8 @@ fn symbol_row(
             .map(|d| d.item.category.0.as_str().to_owned())
             .unwrap_or_default(),
         key,
-        copy,
+        copy: embedded,
+        starter: copy.library_id.as_uuid() == ew_schema::starter::LIBRARY,
         fndef_key,
         rep_type: rep_type_word(&symbol.rep_type),
         letter: letter_of(set, def.as_deref()),
@@ -996,7 +995,7 @@ fn symbol_row(
             && symbol.cps.is_empty()
             && symbol.meta.key.as_ref().is_some_and(|key| {
                 starter_symbol(key.as_str()).is_some_and(|s| {
-                    copy.is_none_or(|id| id == s.id.as_uuid())
+                    embedded.is_none_or(|id| id == s.id.as_uuid())
                         && s.item.fndef.library == symbol.fndef.library
                         && s.item.fndef.item == symbol.fndef.item
                 })
@@ -1208,7 +1207,7 @@ impl Session {
             if other_grid && !published.contains(&id.as_uuid()) && !named.contains(&id.as_uuid()) {
                 continue;
             }
-            let mut row = symbol_row(q, set, page, key, Some(id.as_uuid()), &copy.item);
+            let mut row = symbol_row(q, set, page, key, Some(id.as_uuid()), copy);
             if other_grid {
                 row.grid_mismatch = Some([
                     (copy.item.grid.num(), copy.item.grid.den()),
@@ -1224,7 +1223,7 @@ impl Session {
             if embedded_keys.contains(*key) || copy.item.grid != page.grid || q.symbols().contains(copy.id) {
                 continue;
             }
-            let row = symbol_row(q, set, page, (*key).to_owned(), None, &copy.item);
+            let row = symbol_row(q, set, page, (*key).to_owned(), None, copy);
             rows.push((row, fndef_copy(&copy.item.fndef), Arc::new(copy.clone())));
         }
         // Authored/imported library masters are offered independently of project copies.
@@ -1239,7 +1238,7 @@ impl Session {
                     continue;
                 }
                 let address = format!("library:{}:{}", copy.library_id, copy.item_id);
-                let mut row = symbol_row(q, set, page, address, None, &copy.item);
+                let mut row = symbol_row(q, set, page, address, None, &copy);
                 // A published symbol of another grid is listed with both grids; Place puts its copy drawn on the page's
                 // grid there. Whether the page's type takes it stays `allowed`.
                 if copy.item.grid != page.grid {

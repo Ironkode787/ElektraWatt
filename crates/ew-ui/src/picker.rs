@@ -1095,6 +1095,7 @@ mod tests {
         let symbol = CatalogueSymbol {
             key: "ew.iec.mcb-1p@qet10".to_owned(),
             copy: None,
+            starter: true,
             fndef_key: "ew.fn.mcb-1p".to_owned(),
             rep_type: "panel_front".to_owned(),
             letter: None,

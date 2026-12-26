@@ -49,16 +49,17 @@ pub(super) fn terminal_designation(p: &Map<String, Value>) -> Result<Option<&str
     }
 }
 
-/// The page's terminal kinds, Terminal…'s Kind: the terminal symbols a device places that its type allows, by their names
-/// ("Terminal" before "Terminal, protective earth"); those drawn on another grid than the page's stand behind them and
-/// are placed as their copies drawn on it (`row_on_page`).
+/// The page's terminal kinds, Terminal…'s Kind: the terminal symbols a device places that its type allows, the
+/// starter's first, each by their names ("Terminal" before "Terminal, protective earth"): so the first of a function
+/// is the symbol that draws it where no part names one. Those drawn on another grid than the page's stand behind them
+/// and are placed as their copies drawn on it (`row_on_page`).
 fn terminal_kinds(cat: &PlaceCatalogue) -> Vec<&CatalogueSymbol> {
     let mut kinds: Vec<&CatalogueSymbol> = cat
         .symbols
         .iter()
         .filter(|s| s.terminal && s.placed_by == PlacedBy::Device && s.allowed)
         .collect();
-    kinds.sort_by_key(|s| (s.grid_mismatch.is_some(), &s.name));
+    kinds.sort_by_key(|s| (s.grid_mismatch.is_some(), !s.starter, &s.name));
     kinds
 }
 
@@ -72,11 +73,11 @@ fn part_fndef(cat: &PlaceCatalogue, i: usize) -> Option<&str> {
     main_piece(cat.parts.get(i)?).map(|f| f.fndef_key.as_str())
 }
 
-/// The symbol that lays a terminal of part `part` in Terminal…: the one its main function names for itself, before
-/// the kind chosen; `None` where it names none.
-fn own_symbol(cat: &PlaceCatalogue, part: Uuid) -> Option<usize> {
+/// The symbol that draws a terminal of part `part`, as the catalogue answers it for its main function; `None` for a
+/// part without a function template.
+fn part_symbol(cat: &PlaceCatalogue, part: Uuid) -> Option<usize> {
     let part = cat.parts.iter().find(|r| r.copy == part)?;
-    let key = main_piece(part).filter(|f| f.own_symbol)?.symbol.as_ref()?;
+    let key = main_piece(part)?.symbol.as_ref()?;
     cat.symbols.iter().position(|s| s.key == *key)
 }
 
@@ -550,6 +551,12 @@ impl Area<State> {
         else {
             return self.form_failed(ACTION, strings::text(key!("error-terminal-kind")).to_owned());
         };
+        // The form always gives a Kind: only one that is not its function's first is a choice, which the part follows.
+        let fndef = &cat.symbols[symbol].fndef_key;
+        let chosen = kinds
+            .iter()
+            .find(|k| k.fndef_key == *fndef)
+            .is_some_and(|k| k.key != kind);
         let count_text = Some(text("count"))
             .filter(|c| !c.is_empty())
             .unwrap_or_else(|| "1".to_owned());
@@ -641,7 +648,7 @@ impl Area<State> {
         // Every terminal of the row carries the part, in the step that places it.
         let pick = match part.filter(|c| cat.parts.iter().any(|r| r.copy == c.copy())) {
             Some(part) => {
-                let symbol = own_symbol(&cat, part.copy()).unwrap_or(symbol);
+                let symbol = (part_symbol(&cat, part.copy()).filter(|_| !chosen)).unwrap_or(symbol);
                 Pick::PartSymbol(part, symbol)
             }
             None => Pick::Symbol(symbol),
@@ -667,7 +674,7 @@ impl Area<State> {
         };
         let part = self.terminal_part_proposal(cat, strip, row, 1);
         let copy = part.as_ref().map(PartChoice::copy);
-        let row = (copy.and_then(|p| own_symbol(cat, p))).map_or(row, |i| &cat.symbols[i]);
+        let row = (copy.and_then(|p| part_symbol(cat, p))).map_or(row, |i| &cat.symbols[i]);
         let (row, copies) = match self.row_embedded(row.clone(), copy) {
             Ok(r) => r,
             Err(out) => return out,
