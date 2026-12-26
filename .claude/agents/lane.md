@@ -51,9 +51,8 @@ rules hold here.
   `target/lane.log` and search that.
 - Before you hand over to the review, and after each mend, once: `cargo xtask gen` (commit what it changed) and
   `cargo xtask check -p` on the crates you changed and the crates that show the change.
-- After the reviewer's CLOSED, once and in this order: rebase, `cargo xtask gen`, then the whole workspace on the
-  build machine: `cargo xtask check`. That run is the gate: quote its summary and the tree it names. After a
-  failure, fix it, run the failed tests, then the whole again.
+- After a failure, fix it, run the failed tests, then that check once more. A check that passed is not run again.
+- The whole workspace is not yours to run: the main session runs it once before the merge.
 - No performance tests.
 
 ## Things to get right
