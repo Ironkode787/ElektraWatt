@@ -750,6 +750,7 @@ choice-used = Used
 choice-spare = Spare
 choice-reserved = Reserved
 choice-deactivated = Deactivated
+choice-not-fitted = Not fitted
 # The words of a choice that a navigator's column also heads by (output::navigators).
 choice-bridge-part = Bridge part
 choice-bus = Bus

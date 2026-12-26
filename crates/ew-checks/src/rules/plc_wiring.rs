@@ -250,7 +250,7 @@ impl Rule for WithoutConnection {
             };
             let connected = *state == EffectiveState::Used
                 || targets.iter().any(|t| t.channel == *id && t.function.is_some());
-            if connected || c.state.is_some() {
+            if connected || c.state.is_some() || *state == EffectiveState::NotFitted {
                 continue;
             }
             let manual = matches!(c.address, AddrSpec::Manual(_));

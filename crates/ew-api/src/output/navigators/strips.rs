@@ -61,11 +61,7 @@ pub(super) fn strips_table(q: &Q, b: &mut Builder) {
             let Some(t) = row_entity(&r.id, 1) else { continue };
             terminals.push((i, t));
         }
-        let spare = |t: Uuid| {
-            q.devices()
-                .get(Id::from_uuid(t))
-                .is_some_and(|d| d.state == DeviceState::Spare)
-        };
+        let spare = |t: Uuid| ew_derive::counted_state(q, Id::from_uuid(t)) == DeviceState::Spare;
         let n_spare = terminals.iter().filter(|(_, t)| spare(*t)).count();
         let drawables = device_drawables(q, &folios, strip);
         // The strip's own drawables are its strip segments.
@@ -225,11 +221,12 @@ pub(super) fn strips_table(q: &Q, b: &mut Builder) {
             if used.is_some() {
                 facets.push(("variants".to_owned(), String::new()));
             }
-            if let Some(d) = q.devices().get(id) {
-                if d.state == DeviceState::Spare {
+            if q.devices().get(id).is_some() {
+                let state = ew_derive::counted_state(q, id);
+                if state == DeviceState::Spare {
                     badges.push("spare".to_owned());
                 }
-                facets.push(("state".to_owned(), state_word(&d.state).to_owned()));
+                facets.push(("state".to_owned(), state_word(&state).to_owned()));
             }
             let potential = cell_of(&set, &texts, "potential");
             if !potential.is_empty() {

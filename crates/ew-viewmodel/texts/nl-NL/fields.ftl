@@ -385,7 +385,6 @@ choice-n = N
 choice-new-folio = Nieuw folio
 choice-new-page = Nieuwe pagina
 choice-next-folio = Volgend folio
-choice-not-fitted = Niet geplaatst
 choice-number = Nummer
 choice-off = Uit
 choice-on = Aan

@@ -13,7 +13,7 @@ use ew_schema::ReportBlock;
 use serde_json::json;
 
 /// Per list the device set Not fitted, the column that says it, the words and how many rows say them.
-const CASES: [(&str, &str, &str, &str, usize); 18] = [
+const CASES: [(&str, &str, &str, &str, usize); 24] = [
     ("device_list", "-101F1", "parts", "not fitted", 1),
     ("structure_overview", "-101F1", "part", "not fitted", 1),
     ("cable_overview_diagrams", "-103W1", "part", "not fitted", 1),
@@ -66,6 +66,13 @@ const CASES: [(&str, &str, &str, &str, usize); 18] = [
     ),
     ("actuator_list", "-201M1", "part", "not fitted", 1),
     ("air_consumption", "-201X1", "part", "not fitted", 1),
+    // A PLC module, a valve terminal with its input module, and a single valve on a fitted terminal.
+    ("plc_overview", "-104A1-A2", "state", "not fitted", 8),
+    ("io_list", "-104A1-A2", "state", "not fitted", 8),
+    ("plc_overview", "-201K1", "state", "not fitted", 16),
+    ("io_list", "-201K1", "state", "not fitted", 16),
+    ("plc_overview", "-201K1-Q1", "state", "not fitted", 1),
+    ("io_list", "-201K1-Q1", "state", "not fitted", 1),
 ];
 
 #[test]

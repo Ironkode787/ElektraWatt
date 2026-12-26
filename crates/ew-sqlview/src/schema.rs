@@ -826,7 +826,7 @@ pub const PLC_CHANNEL: View = View {
         t("signal_range", "the signal range; NULL without one"),
         t(
             "state",
-            "the effective state: `used`, `spare`, `reserved`, `deactivated`, `TBD`",
+            "the effective state: `used`, `spare`, `reserved`, `deactivated`, `not fitted`, `TBD`",
         ),
         t(
             "cpu",

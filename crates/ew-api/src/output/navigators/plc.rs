@@ -135,6 +135,7 @@ fn channel_cells(cells: Vec<String>, state: EffectiveState) -> Vec<Text> {
         EffectiveState::Spare => lowered(key!("choice-spare")),
         EffectiveState::Reserved => lowered(key!("choice-reserved")),
         EffectiveState::Deactivated => lowered(key!("choice-deactivated")),
+        EffectiveState::NotFitted => lowered(key!("choice-not-fitted")),
         EffectiveState::Tbd => plain(state.name()),
     };
     let at = PLC_COLUMNS.iter().position(|(k, _)| *k == "state");
@@ -418,7 +419,10 @@ pub(super) fn plc_table(q: &Q, b: &mut Builder) {
                 let mut badges = Vec::new();
                 let mut facets = vec![
                     ("kind".to_owned(), NavRole::Channel.word().to_owned()),
-                    ("state".to_owned(), r.state.name().to_lowercase()),
+                    (
+                        "state".to_owned(),
+                        r.state.name().to_lowercase().replace(' ', "_"),
+                    ),
                     config.clone(),
                 ];
                 facets.extend(buses.iter().cloned());

@@ -229,6 +229,30 @@ fn states_follow_the_target_device_else_the_part_default() {
     assert_eq!(m1[0], EffectiveState::Deactivated);
     assert_eq!(states(M2)[1], EffectiveState::Spare);
     assert!(states(M3).iter().all(|s| *s == EffectiveState::Deactivated));
+
+    // A module set Not fitted, or held by a station set Not fitted, turns every channel Not fitted, winning over
+    // used, spare, explicit states and the part's deactivated default.
+    for holder in [M1, STATION] {
+        let mut fx = fixture();
+        fx.record(channel(M1, 0))["state"] = json!("deactivated");
+        fx.record(holder)["state"] = json!("not_fitted");
+        let m = fx.build();
+        let q = Q::new(&m);
+        let s = q.get::<ChannelStates>(id(M1));
+        assert!(
+            s.iter().all(|(_, x)| *x == EffectiveState::NotFitted),
+            "holder {holder:#x}: {s:?}"
+        );
+    }
+    // A target device set Not fitted turns its channel Not fitted on a fitted module, winning over explicit state.
+    let mut fx = fixture();
+    fx.record(channel(M1, 1))["state"] = json!("spare");
+    fx.record(V1)["state"] = json!("not_fitted");
+    let m = fx.build();
+    let q = Q::new(&m);
+    let s: Vec<EffectiveState> = q.get::<ChannelStates>(id(M1)).iter().map(|(_, x)| *x).collect();
+    assert_eq!(s[1], EffectiveState::NotFitted);
+    assert_eq!(s[0], EffectiveState::Deactivated);
 }
 
 #[test]

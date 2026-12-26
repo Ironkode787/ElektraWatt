@@ -728,6 +728,7 @@ choice-used = Gebruikt
 choice-spare = Reserve
 choice-reserved = Gereserveerd
 choice-deactivated = Gedeactiveerd
+choice-not-fitted = Niet geplaatst
 # The words of a choice that a navigator's column also heads by (output::navigators).
 choice-bridge-part = Brugartikel
 choice-bus = Bus

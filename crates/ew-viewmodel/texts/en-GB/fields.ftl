@@ -392,7 +392,6 @@ choice-n = N
 choice-new-folio = New folio
 choice-new-page = New page
 choice-next-folio = Next folio
-choice-not-fitted = Not fitted
 choice-number = Number
 choice-off = Off
 choice-on = On

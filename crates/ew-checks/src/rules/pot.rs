@@ -1380,9 +1380,9 @@ fn mark_unused(function: &Function, idx: u16) -> Option<QuickFix> {
 }
 
 /// Whether CP `idx` of `function` is the pin of a PLC channel that needs no wire there: one whose effective state (doc
-/// 10 §3.2) says it is meant to stay unconnected (spare, reserved or deactivated), or one a cylinder sensor is plugged
-/// into (its target the sensor's mark, doc 11 §3.4 rule 7). A channel whose typed target is anything else still wants
-/// its wire.
+/// 10 §3.2) says it is meant to stay unconnected (spare, reserved, deactivated or not fitted), or one a cylinder sensor
+/// is plugged into (its target the sensor's mark, doc 11 §3.4 rule 7). A channel whose typed target is anything else
+/// still wants its wire.
 fn channel_pin_needs_no_wire(q: &Q, function: Id<Function>, idx: u16) -> bool {
     q.get::<ChannelsByCp>(()).at_cp(function, idx).any(|channel| {
         q.table::<Channel>().get(channel).is_some_and(|c| {
@@ -1395,7 +1395,10 @@ fn channel_pin_needs_no_wire(q: &Q, function: Id<Function>, idx: u16) -> bool {
                     *id == channel
                         && matches!(
                             state,
-                            EffectiveState::Spare | EffectiveState::Reserved | EffectiveState::Deactivated
+                            EffectiveState::Spare
+                                | EffectiveState::Reserved
+                                | EffectiveState::Deactivated
+                                | EffectiveState::NotFitted
                         )
                 })
         })

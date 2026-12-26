@@ -8,6 +8,7 @@ use ew_api::Session;
 use ew_api::checks::{CheckMode, PRE_DELIVERY};
 use ew_api::output::NavKind;
 use ew_api::sql::Profile;
+use ew_commands::Origin;
 use ew_ids::{Id, Uuid};
 use ew_schema::LibDocument;
 use serde_json::json;
@@ -112,6 +113,148 @@ fn sql(s: &Session, query: &str) -> String {
     words.join(" ")
 }
 
+fn spare_terminal(s: &mut Session) {
+    let id = device(s, "-X1031:U").to_string();
+    let params = json!({"kind": "device", "targets": [id], "path": "state", "value": "spare"});
+    run(s, "fields.set", params);
+}
+
+fn sql_col(s: &Session, query: &str) -> String {
+    let report = s.check(&PRE_DELIVERY, CheckMode::Release);
+    let views = s.sql_projection(Some(&report)).expect("the projection builds");
+    let set = views
+        .reader(Profile::EW_SQL)
+        .expect("a reader")
+        .query(query)
+        .expect("rows");
+    set.rows
+        .iter()
+        .map(|r| r[0].text())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn plc_module_sql(s: &Session) -> String {
+    sql_col(
+        s,
+        "SELECT DISTINCT state FROM api_v1_plc_channel WHERE module = '-104A1-A2' ORDER BY state",
+    )
+}
+
+fn plc_station_sql(s: &Session) -> String {
+    sql_col(
+        s,
+        "SELECT DISTINCT state FROM api_v1_plc_channel WHERE station = '-201K1' ORDER BY state",
+    )
+}
+
+fn plc_navigator(s: &Session) -> String {
+    let table = s.navigator_table(NavKind::Plc);
+    let nl = s
+        .navigator_texts(NavKind::Plc)
+        .render(|t| ew_api::catalogue().text_or_english(t, "nl-NL"));
+    let station_col = table
+        .columns
+        .iter()
+        .position(|c| c.key == "station")
+        .expect("station");
+    let state_col = table
+        .columns
+        .iter()
+        .position(|c| c.key == "state")
+        .expect("state");
+    let of_201k1 = |n: &&ew_api::output::NavNode| n.table_row && n.cells[station_col].ends_with("-201K1");
+    let en_nf = table
+        .nodes
+        .iter()
+        .filter(of_201k1)
+        .filter(|n| n.cells[state_col] == "not fitted")
+        .count();
+    let nl_nf = nl
+        .nodes
+        .iter()
+        .filter(of_201k1)
+        .filter(|n| n.cells[state_col] == "niet geplaatst")
+        .count();
+    let facet_nf = table
+        .nodes
+        .iter()
+        .filter(of_201k1)
+        .filter(|n| n.facets.iter().any(|(k, v)| k == "state" && v == "not_fitted"))
+        .count();
+    let spare_badges = table
+        .nodes
+        .iter()
+        .filter(of_201k1)
+        .filter(|n| n.badges.iter().any(|b| b == "spare"))
+        .count();
+    format!("{en_nf}/{nl_nf}/{facet_nf}/{spare_badges}")
+}
+
+fn strips_navigator(s: &Session) -> String {
+    let table = s.navigator_table(NavKind::Strips);
+    let strip_id = device(s, "-X1031");
+    let term_id = device(s, "-X1031:U");
+    let strip = table
+        .nodes
+        .iter()
+        .find(|n| n.records == [strip_id])
+        .expect("strip row");
+    let term = table
+        .nodes
+        .iter()
+        .find(|n| n.records == [term_id])
+        .expect("terminal row");
+    let strip_spare = strip
+        .badges
+        .iter()
+        .find(|b| b.contains("spare"))
+        .cloned()
+        .unwrap_or_default();
+    let term_spare = term
+        .badges
+        .iter()
+        .find(|b| *b == "spare")
+        .cloned()
+        .unwrap_or_default();
+    let facet = term
+        .facets
+        .iter()
+        .find(|(k, _)| k == "state")
+        .map(|(_, v)| v.as_str())
+        .unwrap_or_default();
+    format!("{strip_spare}|{term_spare}|{facet}")
+}
+
+fn devices_navigator(s: &Session) -> String {
+    let table = s.navigator_table(NavKind::Devices);
+    let valve_id = device(s, "-201K1-Q3");
+    let valve = table
+        .nodes
+        .iter()
+        .find(|n| n.records == [valve_id])
+        .expect("valve row");
+    let spare = valve
+        .badges
+        .iter()
+        .find(|b| *b == "spare")
+        .cloned()
+        .unwrap_or_default();
+    let facet = valve
+        .facets
+        .iter()
+        .find(|(k, _)| k == "state")
+        .map(|(_, v)| v.as_str())
+        .unwrap_or_default();
+    format!("{spare}|{facet}")
+}
+
+fn valve_auto_text(s: &Session) -> String {
+    let q = s.query();
+    let text = ew_derive::auto_function_text(&q, Id::from_uuid(device(s, "-201K1-Q3")));
+    text.neutral_or_first().unwrap_or_default().to_owned()
+}
+
 fn terminal(s: &Session) -> String {
     sql(
         s,
@@ -209,6 +352,54 @@ const CASES: &[Case] = &[
         fitted: "used EW-GEN-VLV-3",
         not_fitted: "not_fitted ",
     },
+    Case {
+        case: "the SQL view of a PLC module's channels",
+        change: nothing,
+        device: "-104A1-A2",
+        says: plc_module_sql,
+        fitted: "spare, used",
+        not_fitted: "not fitted",
+    },
+    Case {
+        case: "the SQL view of a valve terminal's and its input module's channels",
+        change: nothing,
+        device: "-201K1",
+        says: plc_station_sql,
+        fitted: "deactivated, spare, used",
+        not_fitted: "not fitted",
+    },
+    Case {
+        case: "the PLC navigator's State column, state: filter and spare badge",
+        change: nothing,
+        device: "-201K1",
+        says: plc_navigator,
+        fitted: "0/0/0/8",
+        not_fitted: "16/16/16/0",
+    },
+    Case {
+        case: "the Terminal strips navigator's spare badges and state: filter",
+        change: spare_terminal,
+        device: "-X1031",
+        says: strips_navigator,
+        fitted: "1 spare|spare|spare",
+        not_fitted: "||not_fitted",
+    },
+    Case {
+        case: "the Devices navigator's spare badge and state: filter",
+        change: nothing,
+        device: "-201K1",
+        says: devices_navigator,
+        fitted: "spare|spare",
+        not_fitted: "|not_fitted",
+    },
+    Case {
+        case: "the automatic Spare function text of a valve on a valve terminal",
+        change: nothing,
+        device: "-201K1",
+        says: valve_auto_text,
+        fitted: "Spare",
+        not_fitted: "",
+    },
 ];
 
 #[test]
@@ -232,4 +423,94 @@ fn a_device_not_fitted_is_told_as_one_that_is_not_there() {
         }
     }
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
+}
+
+/// Setting the valve terminal `-201K1` to Not fitted keeps every fitted row of the I/O list (and prints its 16
+/// channels as `not fitted` / `niet geplaatst`); setting it back to fitted makes every PLC list read what it read
+/// before; undo returns to Not fitted.
+#[test]
+fn io_list_keeps_a_not_fitted_valve_terminal_and_undo_restores_every_list() {
+    use ew_reports::Registry;
+    use ew_reports::render::RenderOptions;
+    use ew_schema::ReportBlock;
+
+    let mut s = sample();
+    let vt = device(&s, "-201K1").to_string();
+    let render_kind = |s: &Session, kind: &str, lang: Option<&str>| -> Vec<Vec<(String, String)>> {
+        let q = s.query();
+        let block: ReportBlock = serde_json::from_value(json!({
+            "id": Uuid::from_u128(0x52),
+            "source": {"kind": kind},
+            "form": Uuid::from_u128(0x53),
+        }))
+        .expect("a block");
+        let set = Registry::builtin().by_name(kind).expect(kind).rows(&q, &block);
+        let opts = RenderOptions {
+            lang: lang.map(|t| t.parse().expect("lang")),
+            ..RenderOptions::default()
+        };
+        (set.rows.iter())
+            .filter(|r| r.kind == ew_reports::RowKind::Data)
+            .map(|r| {
+                set.columns
+                    .iter()
+                    .zip(&r.cells)
+                    .map(|(col, cell)| (col.key.clone(), ew_reports::render::render(&q, cell, &opts)))
+                    .collect()
+            })
+            .collect()
+    };
+    let snapshot = |s: &Session| {
+        [
+            "plc_overview",
+            "io_list",
+            "plc_card_list",
+            "valve_terminal_config",
+        ]
+        .map(|k| render_kind(s, k, None))
+    };
+    let cell = |row: &[(String, String)], key: &str| -> String {
+        row.iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.clone())
+            .unwrap_or_default()
+    };
+
+    let before = snapshot(&s);
+    let fitted_addrs: Vec<String> = before[1].iter().map(|r| cell(r, "address")).collect();
+    assert!(!fitted_addrs.is_empty());
+
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [vt], "path": "state", "value": "not_fitted"}),
+    );
+    let not_fitted = snapshot(&s);
+    let nf_addrs: Vec<String> = not_fitted[1].iter().map(|r| cell(r, "address")).collect();
+    for addr in &fitted_addrs {
+        assert!(
+            nf_addrs.contains(addr),
+            "io_list dropped {addr} when -201K1 was set not_fitted"
+        );
+    }
+    let en_nf = not_fitted[1]
+        .iter()
+        .filter(|r| cell(r, "state") == "not fitted")
+        .count();
+    let nl_nf = render_kind(&s, "io_list", Some("nl-NL"))
+        .iter()
+        .filter(|r| cell(r, "state") == "niet geplaatst")
+        .count();
+    assert_eq!(en_nf, 16);
+    assert_eq!(nl_nf, 16);
+
+    run(
+        &mut s,
+        "fields.set",
+        json!({"kind": "device", "targets": [vt], "path": "state", "value": "used"}),
+    );
+    assert_eq!(snapshot(&s), before, "setting back to fitted restores every list");
+
+    s.undo(&Origin::Gui).expect("undo");
+    assert_eq!(snapshot(&s), not_fitted, "undo returns every list to not_fitted");
 }

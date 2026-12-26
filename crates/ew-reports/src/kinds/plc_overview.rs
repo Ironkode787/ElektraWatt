@@ -180,6 +180,7 @@ pub(super) fn state_text(s: EffectiveState) -> Cell {
         EffectiveState::Spare => text!("cell-spare"),
         EffectiveState::Reserved => text!("cell-reserved"),
         EffectiveState::Deactivated => text!("cell-deactivated"),
+        EffectiveState::NotFitted => text!("cell-not-fitted"),
         EffectiveState::Tbd => text!("cell-tbd"),
     })
 }

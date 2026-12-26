@@ -1859,6 +1859,8 @@ pub enum EffectiveState {
     Reserved,
     /// Deactivated.
     Deactivated,
+    /// The module or its target device is not fitted.
+    NotFitted,
     /// The address is an open item.
     Tbd,
 }
@@ -1871,6 +1873,7 @@ impl EffectiveState {
             EffectiveState::Spare => "spare",
             EffectiveState::Reserved => "reserved",
             EffectiveState::Deactivated => "deactivated",
+            EffectiveState::NotFitted => "not fitted",
             EffectiveState::Tbd => "TBD",
         }
     }
@@ -1904,13 +1907,14 @@ impl Query for ChannelStates {
         let slots = q.get::<SolenoidPositions>(*key);
         let devices = q.devices();
         let channels = module_channels(q, *key);
+        let module_fitted = crate::is_fitted(q, *key);
         // Step 4: the map claims channel c when it assigns c to solenoid s of position p, the valve at p
         // declares s, and s is unbound or bound to c. Only an unbound channel reaches step 4, so "bound to c"
         // cannot hold there; a coil counts as bound when any channel binds it, of this module or another
         // (a valve moved by `assembly.attach` keeps its binding) and whatever its ID: the CP → channel index, as normaliser N2 and `plc.bind_channel` read it. A module
         // whose map claims nothing does not read it.
         let claimed: std::collections::BTreeSet<u16> =
-            if slots.iter().any(|s| s.coil.is_some() && s.channel.is_some()) {
+            if module_fitted && slots.iter().any(|s| s.coil.is_some() && s.channel.is_some()) {
                 let bound = q.get::<ChannelsByCp>(());
                 slots
                     .iter()
@@ -1927,13 +1931,16 @@ impl Query for ChannelStates {
             .iter()
             .map(|c| {
                 let target = targets.iter().find(|t| t.channel == c.id);
-                let state = if let Some(s) = c.state.as_ref().and_then(explicit) {
+                let target_dev = target.and_then(|t| t.device).and_then(|d| devices.get(d));
+                let state = if !module_fitted || target_dev.is_some_and(|d| !crate::is_fitted(q, d.id)) {
+                    EffectiveState::NotFitted
+                } else if let Some(s) = c.state.as_ref().and_then(explicit) {
                     s
                 } else if c.address == AddrSpec::Tbd {
                     EffectiveState::Tbd
-                } else if let Some(dev) = target.and_then(|t| t.device).and_then(|d| devices.get(d)) {
+                } else if let Some(dev) = target_dev {
                     match crate::counted_state(q, dev.id) {
-                        DeviceState::NotFitted => EffectiveState::Deactivated,
+                        DeviceState::NotFitted => EffectiveState::NotFitted,
                         DeviceState::Spare => EffectiveState::Spare,
                         DeviceState::Reserved => EffectiveState::Reserved,
                         _ => EffectiveState::Used,

@@ -381,7 +381,7 @@ pub fn auto_function_text(q: &Q, device: Id<Device>) -> MlText {
         ..
     }) = mount_of(q, device)
     else {
-        let spare = (q.devices().get(device)).is_some_and(|d| d.state == ew_schema::DeviceState::Spare)
+        let spare = crate::counted_state(q, device) == ew_schema::DeviceState::Spare
             && !crate::valve_functions(q, device).is_empty();
         return if spare {
             crate::text::in_languages(&text!("valve-spare"))
