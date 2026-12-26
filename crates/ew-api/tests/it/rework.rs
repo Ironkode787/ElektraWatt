@@ -318,7 +318,8 @@ fn a_tube_without_a_length_says_so() {
 }
 
 /// A device and a cable that go in say what the workshop needs: the device its place and its part, the cable its type
-/// and, in the column of the wires' lengths, its own. A cable without a length leaves that empty.
+/// and, in the column of the wires' lengths, its own: the millimetres typed, else the words every list has for a length
+/// from the part or a missing one.
 #[test]
 fn a_new_device_and_a_new_cable_name_their_part_their_place_and_their_length() {
     let base = ew_testdir::Tmp::new("ew-rework-new");
@@ -346,16 +347,14 @@ fn a_new_device_and_a_new_cable_name_their_part_their_place_and_their_length() {
         .expect("both are taken out of the state before");
     before.save().expect("saved");
     std::fs::write(&file, before.export_ewz().expect("exported").bytes).expect("written");
-    let now = |length: Option<i64>| {
+    let now = |length: ew_schema::LengthSource| {
         let (project, mut records, lib) = common::sample_records();
         for r in &mut records {
             if let Record::Device(d) = r
                 && d.id == cable
                 && let Some(c) = &mut d.aspects.cable
             {
-                c.length = length.map_or(ew_schema::LengthSource::Missing, |mm| {
-                    ew_schema::LengthSource::Manual(Nm(mm * 1_000_000))
-                });
+                c.length = length.clone();
             }
         }
         common::session_of(project, records, lib)
@@ -368,19 +367,22 @@ fn a_new_device_and_a_new_cable_name_their_part_their_place_and_their_length() {
         (list.lines().find(|l| l.starts_with(start)).map(str::to_owned))
             .unwrap_or_else(|| panic!("no {start}: {list}"))
     };
-    let typed = now(Some(8_000));
+    let typed = now(ew_schema::LengthSource::Manual(Nm(8_000_000_000)));
     let mounted = row(&typed, "data,Mount device,-102Q1,");
     assert!(
         mounted.contains("Mounting plate, page 902") && mounted.contains("; EW-GEN-CON-1"),
         "{mounted}"
     );
     let added = row(&typed, "data,Add cable,-103W1,");
-    assert!(
-        added.contains(",8000,") && added.contains("EW-GEN-CBL-"),
-        "{added}"
-    );
-    let added = row(&now(None), "data,Add cable,-103W1,");
-    assert!(added.contains(",,") && !added.contains("8000"), "{added}");
+    assert!(added.contains("EW-GEN-CBL-"), "{added}");
+    for (length, printed) in [
+        (ew_schema::LengthSource::Manual(Nm(8_000_000_000)), ",8000,"),
+        (ew_schema::LengthSource::Missing, ",length missing,"),
+        (ew_schema::LengthSource::FromPart, ",from part,"),
+    ] {
+        let added = row(&now(length), "data,Add cable,-103W1,");
+        assert!(added.contains(printed), "{printed}: {added}");
+    }
 }
 
 /// A bridge that is gone comes off its strip: the row names the strip and the terminals the bridge joined.

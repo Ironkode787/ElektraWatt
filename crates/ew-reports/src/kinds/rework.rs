@@ -256,11 +256,13 @@ fn tube_cell(q: &Q, t: &TubeRow, key: &str, name: &Naming) -> Cell {
     }
 }
 
-/// The length of the cable `cable` in millimetres as a person typed it; empty for one without.
+/// The length of the cable `cable`: a typed one in millimetres, the column's unit; any other in the words every list
+/// prints for it ([`super::cable_overview::length_source_cell`]).
 fn cable_length(q: &Q, cable: Id<Device>) -> Cell {
     match (q.devices().get(cable)).and_then(|d| Some(&d.aspects.cable.as_ref()?.length)) {
         Some(LengthSource::Manual(n)) => Cell::Qty(Dec3(n.0 / 1_000), QtyUnit::None),
-        _ => Cell::Empty,
+        Some(source) => super::cable_overview::length_source_cell(source),
+        None => Cell::Empty,
     }
 }
 
