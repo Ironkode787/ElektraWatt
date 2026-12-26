@@ -1305,8 +1305,13 @@ impl Frame {
             // Every deepest row that carries a selected record (not a row above another that carries it, as a device's
             // above its symbol's): a wire listed under its potential and again under a pin, or in two wires' rows,
             // marks each (the last alone left the wire's own row unmarked).
+            let extra = (table.kind == NavKind::Strips)
+                .then(|| self.tools.selection.decks.keys())
+                .into_iter()
+                .flatten();
             let mut nodes: Vec<u32> = items
                 .iter()
+                .chain(extra)
                 .filter_map(|id| table.index.get(id))
                 .flat_map(|carried| {
                     let key = |i: &u32| table.nodes[*i as usize].key.as_str();
@@ -1318,6 +1323,22 @@ impl Frame {
                 .collect();
             nodes.sort_unstable();
             nodes.dedup();
+            // A strip terminal row selected by its level (not drawn, or restored by Undo) marks only the rows of those
+            // levels, not every level of the block.
+            if table.kind == NavKind::Strips && !self.tools.selection.decks.is_empty() {
+                nodes.retain(|i| {
+                    let Some((terminal, level)) =
+                        crate::navigators::table::row_deck(&table.nodes[*i as usize].key)
+                    else {
+                        return true;
+                    };
+                    self.tools
+                        .selection
+                        .decks
+                        .get(&terminal)
+                        .is_none_or(|levels| levels.contains(&level))
+                });
+            }
             n.marked = nodes
                 .iter()
                 .map(|i| table.nodes[*i as usize].key.clone())
@@ -1498,11 +1519,15 @@ impl Whole {
         let mut recs = Vec::new();
         let mut here = Vec::new();
         let mut elsewhere: Vec<Drawable> = Vec::new();
+        let mut decks: BTreeMap<Uuid, BTreeSet<u8>> = BTreeMap::new();
+        let mut drawn_terminals: BTreeSet<Uuid> = BTreeSet::new();
+        let mut payloads: Vec<(Vec<Uuid>, Vec<Uuid>)> = Vec::with_capacity(keys.len());
         for k in &keys {
             let (r, d) = self.row_payload(kind, k);
-            for x in r {
-                if !recs.contains(&x) {
-                    recs.push(x);
+            let mut row_here = Vec::new();
+            for x in &r {
+                if !recs.contains(x) {
+                    recs.push(*x);
                 }
             }
             for x in d {
@@ -1510,18 +1535,57 @@ impl Whole {
                     if !here.contains(&x.record) {
                         here.push(x.record);
                     }
+                    if !row_here.contains(&x.record) {
+                        row_here.push(x.record);
+                    }
                 } else if !elsewhere.iter().any(|e| e.record == x.record) {
                     elsewhere.push(x);
                 }
             }
+            if kind == NavKind::Strips
+                && let Some((terminal, level)) = crate::navigators::table::row_deck(k)
+            {
+                decks.entry(terminal).or_default().insert(level);
+                if !row_here.is_empty() {
+                    drawn_terminals.insert(terminal);
+                }
+            }
+            payloads.push((r, row_here));
         }
         // A potential's row picks the potential, whose wires the canvas marks, and never its wires (doc 08 §14.4 rule 1).
         let by_record = here.is_empty() || kind == NavKind::Potentials;
-        let items: Vec<EntityRef> = if by_record { &recs } else { &here }
-            .iter()
-            .map(|u| EntityRef(*u))
-            .collect();
-        if self.tools.selection.apply(&SelectionChange::Replace(items)) {
+        let items: Vec<EntityRef> = if kind == NavKind::Strips && !here.is_empty() {
+            // In Terminal strips, a mix of drawn and undrawn rows keeps every marked terminal: its symbol on the shown
+            // page where drawn, else its record (without duplicating a terminal whose other level is drawn here).
+            let mut out = Vec::new();
+            for (r, row_here) in &payloads {
+                let pick = if !row_here.is_empty() {
+                    row_here.as_slice()
+                } else {
+                    r.as_slice()
+                };
+                for x in pick {
+                    if row_here.is_empty() && drawn_terminals.contains(x) {
+                        continue;
+                    }
+                    let e = EntityRef(*x);
+                    if !out.contains(&e) {
+                        out.push(e);
+                    }
+                }
+            }
+            out
+        } else {
+            if by_record { &recs } else { &here }
+                .iter()
+                .map(|u| EntityRef(*u))
+                .collect()
+        };
+        if self
+            .tools
+            .selection
+            .apply_with_decks(&SelectionChange::Replace(items), decks)
+        {
             self.announce_selection();
         }
         let generation = self.tools.selection.generation;

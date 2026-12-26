@@ -1251,6 +1251,12 @@ impl Session {
     /// The property sheet of the records `ids` in the current snapshot. Deterministic; reads
     /// memoised queries only and adds no memoised family.
     pub fn property_sheet(&self, ids: &[Uuid]) -> PropertySheet {
+        self.property_sheet_decks(ids, &BTreeMap::new())
+    }
+
+    /// [`Self::property_sheet`] with explicit terminal levels `decks` from rows of the Terminal strips table (doc 08
+    /// §6.3, [`ew_derive::selected_decks`]).
+    pub fn property_sheet_decks(&self, ids: &[Uuid], decks: &BTreeMap<Uuid, BTreeSet<u8>>) -> PropertySheet {
         let q = self.query();
         // A library item a navigator row selected (a macro, a copy) is no record of a sheet kind: its own sheet, never
         // "no longer exists"; with others, the rows they share and the count, as records picked together.
@@ -1267,14 +1273,14 @@ impl Session {
             }
         }
         if !library.is_empty() {
-            let base = (!records.is_empty()).then(|| self.property_sheet(&records));
+            let base = (!records.is_empty()).then(|| self.property_sheet_decks(&records, decks));
             let mut sheets = base.into_iter().chain(library);
             if let Some(first) = sheets.next() {
                 return picked_together(first, sheets.collect());
             }
         }
         let mut cx = SheetCx::new(&q, self);
-        cx.decks = ew_derive::selected_decks(&q, ids.iter().copied());
+        cx.decks = ew_derive::selected_decks(&q, ids.iter().copied(), decks);
         let source = cx.source.clone();
         let rev = self.world().rev.0;
         let languages = q

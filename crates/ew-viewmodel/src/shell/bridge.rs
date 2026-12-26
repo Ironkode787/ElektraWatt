@@ -144,7 +144,7 @@ impl Frame {
             return Err(key!("reason-bridge-strips").into());
         }
         // 3. Each terminal's bridge end, as its own part names it on each level selected.
-        let decks = session.selected_decks(self.selected_ids());
+        let decks = session.selected_decks(self.selected_ids(), &self.tools.selection.decks);
         let mut ends: Vec<End> = Vec::with_capacity(found.len());
         for (function, device, terminal) in &terminals {
             let named: Vec<Option<u8>> = match decks.get(device) {
@@ -510,7 +510,12 @@ impl Frame {
         let mut removed: Vec<&Bridge> = Vec::new();
         let mut left: (std::collections::BTreeSet<Uuid>, Vec<String>) = Default::default();
         let (groups, decks) = (self.project_session())
-            .map(|s| (s.bridges(), s.selected_decks(self.selected_ids())))
+            .map(|s| {
+                (
+                    s.bridges(),
+                    s.selected_decks(self.selected_ids(), &self.tools.selection.decks),
+                )
+            })
             .unwrap_or_default();
         for group in &groups {
             // The selected terminals this bridge joins, at a level selected.

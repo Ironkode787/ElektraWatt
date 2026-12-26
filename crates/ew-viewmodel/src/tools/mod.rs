@@ -111,10 +111,12 @@ pub use structure_box::StructureBoxTool;
 pub use text::{BINDABLE, TextEditTool, TextTool};
 pub use wire::{WireKind, WireTarget, WireTool};
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use crate::strings::Key;
 pub use ew_api::DynCommand;
 use ew_api::commands::{KindName, TargetRef};
-use ew_api::output::{Id, PageTables};
+use ew_api::output::{Id, PageTables, Uuid};
 use ew_dl::{Destination, EntityRef};
 use ew_units::{Nm, Rect};
 
@@ -997,14 +999,18 @@ pub fn link_at(links: &[PageLink], p: (i64, i64), points_per_nm: f64) -> Option<
     best.map(|(_, _, i)| i)
 }
 
-/// The window's selection: entities in selection order without duplicates, the primary one, and a
-/// generation counted up by every change. It survives page and tab changes.
+/// The window's selection: entities in selection order without duplicates, the primary one, any explicit terminal
+/// levels named by marked rows of the Terminal strips table (doc 08 §6.3), and a generation counted up by every change.
+/// It survives page and tab changes.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Selection {
     /// The selected entities, in selection order.
     pub items: Vec<EntityRef>,
     /// The primary entity (the last one a click added).
     pub primary: Option<EntityRef>,
+    /// Explicit terminal levels named by rows of the Terminal strips table (device -> levels); cleared whenever the
+    /// selection changes without row levels.
+    pub decks: BTreeMap<Uuid, BTreeSet<u8>>,
     /// Counted up by every change.
     pub generation: u64,
 }
@@ -1020,9 +1026,20 @@ impl Selection {
         self.items.is_empty()
     }
 
-    /// Applies `change`; `true` when the selection changed (the generation is then counted up).
+    /// Applies `change`, clearing any explicit terminal row levels; `true` when the selection changed (the generation
+    /// is then counted up).
     pub fn apply(&mut self, change: &SelectionChange) -> bool {
-        let before = (self.items.clone(), self.primary);
+        self.apply_with_decks(change, BTreeMap::new())
+    }
+
+    /// Applies `change` with explicit terminal row levels `decks` (from rows of the Terminal strips table); `true` when
+    /// the selection or its levels changed (the generation is then counted up).
+    pub fn apply_with_decks(
+        &mut self,
+        change: &SelectionChange,
+        decks: BTreeMap<Uuid, BTreeSet<u8>>,
+    ) -> bool {
+        let before = (self.items.clone(), self.primary, self.decks.clone());
         match change {
             SelectionChange::Replace(v) => {
                 self.items.clear();
@@ -1053,7 +1070,8 @@ impl Selection {
                 }
             }
         }
-        let changed = (self.items.clone(), self.primary) != before;
+        self.decks = decks;
+        let changed = (self.items.clone(), self.primary, self.decks.clone()) != before;
         if changed {
             self.generation += 1;
         }

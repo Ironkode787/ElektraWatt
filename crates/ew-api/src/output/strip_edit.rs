@@ -402,10 +402,14 @@ impl Session {
         ends.min().map(|(.., idx)| idx)
     }
 
-    /// The levels that the selected records `ids` name of each terminal block, none for a block selected whole
-    /// ([`ew_derive::selected_decks`]).
-    pub fn selected_decks(&self, ids: impl IntoIterator<Item = Uuid>) -> BTreeMap<Uuid, BTreeSet<u8>> {
-        let decks = ew_derive::selected_decks(&self.query(), ids);
+    /// The levels that the selected records `ids` name of each terminal block, with any explicit row levels `decks`,
+    /// none for a block selected whole ([`ew_derive::selected_decks`]).
+    pub fn selected_decks(
+        &self,
+        ids: impl IntoIterator<Item = Uuid>,
+        decks: &BTreeMap<Uuid, BTreeSet<u8>>,
+    ) -> BTreeMap<Uuid, BTreeSet<u8>> {
+        let decks = ew_derive::selected_decks(&self.query(), ids, decks);
         decks.into_iter().map(|(d, l)| (d.as_uuid(), l)).collect()
     }
 

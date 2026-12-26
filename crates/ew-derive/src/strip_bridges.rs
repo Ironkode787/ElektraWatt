@@ -81,10 +81,16 @@ impl BridgeGroup {
     }
 }
 
-/// The levels (decks, doc 08 §6.3) that the selected records `ids` name of each device: a symbol names the level it
-/// draws. Empty for a block selected whole, by itself, by its function or by a symbol of no level: it is on every level.
-/// The one answer to which bridges of a block a selection means.
-pub fn selected_decks(q: &Q, ids: impl IntoIterator<Item = Uuid>) -> BTreeMap<Id<Device>, BTreeSet<u8>> {
+/// The levels (decks, doc 08 §6.3) that the selected records `ids` name of each device, with any explicit row levels
+/// `decks` (from rows of the Terminal strips table, drawn or not): a symbol names the level it draws, and a row level
+/// names that level of its block. Empty for a block selected whole, by itself, by its function or by a symbol of no
+/// level without an explicit row level: it is on every level. The one answer to which bridges of a block a selection
+/// means.
+pub fn selected_decks(
+    q: &Q,
+    ids: impl IntoIterator<Item = Uuid>,
+    decks: &BTreeMap<Uuid, BTreeSet<u8>>,
+) -> BTreeMap<Id<Device>, BTreeSet<u8>> {
     let mut named: BTreeMap<Id<Device>, BTreeSet<Option<u8>>> = BTreeMap::new();
     for id in ids {
         let rep = q.reps().get(Id::from_uuid(id));
@@ -97,8 +103,12 @@ pub fn selected_decks(q: &Q, ids: impl IntoIterator<Item = Uuid>) -> BTreeMap<Id
             None => Some(Id::from_uuid(id)).filter(|d| q.devices().get(*d).is_some()),
         };
         if let Some(device) = device {
-            let level = rep.and_then(|rep| crate::rep_level(q, rep));
-            named.entry(device).or_default().insert(level);
+            let entry = named.entry(device).or_default();
+            if let Some(explicit) = decks.get(&device.as_uuid()).filter(|l| !l.is_empty()) {
+                entry.extend(explicit.iter().copied().map(Some));
+            } else {
+                entry.insert(rep.and_then(|rep| crate::rep_level(q, rep)));
+            }
         }
     }
     let levels = |named: BTreeSet<Option<u8>>| match named.contains(&None) {

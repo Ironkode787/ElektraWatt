@@ -952,7 +952,11 @@ impl Whole {
                     }),
                 );
                 self.go_to(kind, Some(node), &mut out);
-                out.extend(self.menu_item("strip.bridge"));
+                let bridge_label = self.bridge_selection_label();
+                out.extend(self.menu_item("strip.bridge").map(|mut i| {
+                    i.label = bridge_label.unwrap_or(i.label);
+                    i
+                }));
                 out.extend(self.menu_item("strip.unbridge"));
                 out.extend(self.menu_item("terminal.swap_sides"));
                 out.extend(self.menu_item("terminal.to_strip"));

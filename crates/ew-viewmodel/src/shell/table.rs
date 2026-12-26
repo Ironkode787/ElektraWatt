@@ -1238,7 +1238,7 @@ impl Whole {
         };
         let i = view.rows[r];
         // F2 on the Bridge cell over the marked rows of two or more terminals bridges them, each at the level its row
-        // is (its symbol of that level, else the terminal); fewer rows say how a bridge is made, below.
+        // is (drawn or not, carrying `row_deck` into the selection); fewer rows say how a bridge is made, below.
         if kind == NavKind::Strips && view.table.columns[col].key == "bridge" {
             let rows: Vec<&NavNode> = view
                 .acted
@@ -1247,17 +1247,37 @@ impl Whole {
                 .filter(|n| row_terminal(&n.key).is_some())
                 .collect();
             if rows.len() >= 2 {
-                let items: Vec<ew_dl::EntityRef> = rows
-                    .iter()
-                    .flat_map(|n| match n.drawables.first() {
-                        Some(d) => vec![d.record],
-                        None => n.records.clone(),
-                    })
-                    .map(ew_dl::EntityRef)
-                    .collect();
+                let mut decks: std::collections::BTreeMap<Uuid, std::collections::BTreeSet<u8>> =
+                    std::collections::BTreeMap::new();
+                let mut drawn: std::collections::BTreeSet<Uuid> = std::collections::BTreeSet::new();
+                for n in &rows {
+                    if let Some((terminal, level)) = row_deck(&n.key) {
+                        decks.entry(terminal).or_default().insert(level);
+                        if !n.drawables.is_empty() {
+                            drawn.insert(terminal);
+                        }
+                    }
+                }
+                let mut items: Vec<ew_dl::EntityRef> = Vec::new();
+                for n in &rows {
+                    match n.drawables.first() {
+                        Some(d) => items.push(ew_dl::EntityRef(d.record)),
+                        None => {
+                            for &u in &n.records {
+                                if !drawn.contains(&u) {
+                                    items.push(ew_dl::EntityRef(u));
+                                }
+                            }
+                        }
+                    }
+                }
                 self.tools
                     .selection
-                    .apply(&crate::tools::SelectionChange::Replace(items));
+                    .apply_with_decks(&crate::tools::SelectionChange::Replace(items), decks);
+                let generation = self.tools.selection.generation;
+                if let Some(n) = self.generic_mut(NavKind::Strips) {
+                    n.applied = Some(generation);
+                }
                 return self.act_strip_bridge();
             }
         }

@@ -11,10 +11,12 @@
 //! the stand-in of the Preview tab; the toast of a commit with several targets is a notification of the
 //! shell (`crate::notifications`).
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use ew_api::Cost;
 use ew_api::commands::{Command as _, JoinDevice};
+use ew_api::output::Uuid;
 use ew_dl::EntityRef;
 
 use crate::canvas::PageId;
@@ -68,12 +70,16 @@ pub fn policy(targets: usize, identifier: bool, tags: usize, cost: Cost, alone: 
     }
 }
 
-/// What the sheet was fetched for: the project session, its revision, the records and the language its words are in.
+/// What the sheet was fetched for: the project session, its revision, the records, their explicit terminal levels and
+/// the language its words are in.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) struct SheetKey {
     pub epoch: u64,
     pub rev: u64,
     pub ids: Vec<EntityRef>,
+    /// Explicit terminal levels carried by the selection ([`crate::tools::Selection::decks`]): moving between two
+    /// undrawn levels of one block fetches the sheet again.
+    pub decks: BTreeMap<Uuid, BTreeSet<u8>>,
     /// The language generation ([`strings::generation`]): another language fetches the sheet again, with the same records.
     pub language: u64,
     /// What is chosen on the frame while Edit frame is active: the sheet is the frame's then.

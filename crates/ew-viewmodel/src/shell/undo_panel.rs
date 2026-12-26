@@ -319,6 +319,7 @@ impl Frame {
                 page: tab.page,
                 viewport,
                 selection: self.tools.selection.items.clone(),
+                decks: self.tools.selection.decks.clone(),
             },
         ))
     }
@@ -463,11 +464,16 @@ impl Whole {
             .into_iter()
             .filter(|e| project.session.can_be_picked(e.0))
             .collect();
-        if items != self.tools.selection.items
+        let decks: std::collections::BTreeMap<_, _> = context
+            .decks
+            .into_iter()
+            .filter(|(d, _)| project.session.can_be_picked(*d))
+            .collect();
+        if (items != self.tools.selection.items || decks != self.tools.selection.decks)
             && self
                 .tools
                 .selection
-                .apply(&crate::tools::SelectionChange::Replace(items))
+                .apply_with_decks(&crate::tools::SelectionChange::Replace(items), decks)
         {
             self.announce_selection();
         }

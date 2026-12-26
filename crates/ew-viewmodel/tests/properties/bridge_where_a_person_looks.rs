@@ -9,7 +9,7 @@
 use crate::common;
 
 use common::{Tmp, done, failed, tables};
-use ew_viewmodel::command_bar::{MenuSpot, canvas_menu};
+use ew_viewmodel::command_bar::{MenuSpot, canvas_menu, navigator_row_menu};
 use ew_viewmodel::ew_api::Session;
 use ew_viewmodel::ew_api::checks::{CheckMode, PRE_DELIVERY};
 use ew_viewmodel::ew_api::output::{RowExport, row_export};
@@ -555,10 +555,12 @@ fn every_place_names_the_bridge_of_the_deck_selected() {
         let r = rows
             .find(|r| r.key == "device/derived.bridge")
             .expect("the Bridge row");
-        let ew_viewmodel::ew_api::output::RowValue::One { text, .. } = &r.value else {
-            panic!("{:?}", r.value)
+        let text = match &r.value {
+            ew_viewmodel::ew_api::output::RowValue::One { text, .. } => text.clone(),
+            ew_viewmodel::ew_api::output::RowValue::Absent => String::new(),
+            other => panic!("{other:?}"),
         };
-        (text.clone(), r.note.as_ref().map(ew_viewmodel::strings::render))
+        (text, r.note.as_ref().map(ew_viewmodel::strings::render))
     };
     let named = |name: &str, note: &str| (name.to_owned(), Some(note.to_owned()));
     assert_eq!(row(&s), named("BR2", "Joins 2 and 6, passes 4."));
@@ -622,4 +624,317 @@ fn a_move_refused_for_the_upper_decks_bridge_says_its_numbers() {
         other.contains("BR1, which joins terminals 2 and 4 of -1X1"),
         "{other}"
     );
+}
+
+/// A row of the Terminal strips table whose level no symbol draws (+ Terminal at the end, or a block whose level-2
+/// symbols were deleted) still means that level for Bridge terminals, F2 on Bridge, Take out of the bridge, the
+/// context menu and Properties (doc 08 §6.3, §6.5). Marking both levels acts on both, a drawn level's row keeps
+/// acting as before, and one undo restores every step.
+#[test]
+fn an_undrawn_level_row_acts_on_its_level() {
+    let tmp = Tmp::new("bridge-undrawn-level");
+    let (mut s, symbols) = blocks(&tmp);
+    done(&mut s, "navigator.show", json!({"kind": "strips"}));
+    done(&mut s, "navigator.table", json!({"kind": "strips", "on": true}));
+    // + Terminal at the end three times: three two-level blocks without symbols (7/8, 9/10, 11/12).
+    for _ in 0..3 {
+        done(&mut s, "strip.insert", json!({"end": true}));
+    }
+    let all = rows(&s);
+    assert_eq!(all.len(), 12, "{all:?}");
+    let undrawn = &all[6..];
+    assert!(
+        undrawn.iter().all(|(_, _, d)| d.is_empty()),
+        "blocks added in the table have no symbols: {undrawn:?}"
+    );
+    let undrawn_l1: Vec<String> = (undrawn.iter())
+        .filter(|(k, ..)| !k.ends_with(":2"))
+        .map(|(k, ..)| k.clone())
+        .collect();
+    let undrawn_l2: Vec<String> = (undrawn.iter())
+        .filter(|(k, ..)| k.ends_with(":2"))
+        .map(|(k, ..)| k.clone())
+        .collect();
+    let undrawn_both: Vec<String> = undrawn.iter().map(|(k, ..)| k.clone()).collect();
+    assert_eq!((undrawn_l1.len(), undrawn_l2.len()), (3, 3));
+    let tail_cells =
+        |s: &ShellModel| -> Vec<String> { rows(s).into_iter().skip(6).map(|(_, b, _)| b).collect() };
+    let head_cells =
+        |s: &ShellModel| -> Vec<String> { rows(s).into_iter().take(6).map(|(_, b, _)| b).collect() };
+    let prop_bridge = |s: &ShellModel| -> (String, Option<String>) {
+        let sheet = s.property_grid().sheet().expect("the sheet");
+        let r = (sheet.sections.iter().flat_map(|x| &x.rows))
+            .find(|r| r.key == "device/derived.bridge")
+            .expect("the Bridge row");
+        let text = match &r.value {
+            ew_viewmodel::ew_api::output::RowValue::One { text, .. } => text.clone(),
+            ew_viewmodel::ew_api::output::RowValue::Absent => String::new(),
+            other => panic!("{other:?}"),
+        };
+        (text, r.note.as_ref().map(ew_viewmodel::strings::render))
+    };
+
+    let strip_menu = |s: &ShellModel, key: &str| {
+        let (_, node) = s
+            .nav(NavKind::Strips)
+            .and_then(|n| n.node_of(key))
+            .expect("the strip row");
+        navigator_row_menu(s, NavKind::Strips, node)
+    };
+
+    // Mark the three undrawn level-2 rows and press F2 on Bridge: bridges level 2.
+    done(
+        &mut s,
+        "table.cell",
+        json!({"kind": "strips", "row": undrawn_l2[0], "column": "bridge"}),
+    );
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": undrawn_l2}),
+    );
+    done(&mut s, "table.edit", json!({"kind": "strips"}));
+    assert_eq!(common::toast(&s), "Added 2 bridges between 3 terminals.");
+    assert_eq!(
+        tail_cells(&s),
+        ["", "BR1", "", "BR1", "", "BR1"],
+        "F2 on undrawn level-2 rows bridges level 2"
+    );
+
+    // Wire list and assembly list name level 2 (8 to 12).
+    let file = tmp.0.join("new.ew");
+    done(&mut s, "file.save", json!({}));
+    let (session, _) = Session::open_read_only(&file, "test").expect("the project");
+    let list = |kind: &str| {
+        row_export(&session.query(), &RowExport::Kind(kind.to_owned()), None)
+            .expect(kind)
+            .csv
+    };
+    let row = |csv: &str, what: &str| {
+        csv.lines()
+            .find(|l| l.starts_with("data,") && l.contains(what))
+            .unwrap_or_else(|| panic!("no {what}: {csv}"))
+            .to_owned()
+    };
+    let wires = row(&list("wire_list"), "BR1");
+    assert!(
+        wires.starts_with("data,BR1,-1X1:8,,-1X1:12,,") && wires.contains("terminals 8–12"),
+        "{wires}"
+    );
+    let assembly = row(&list("assembly_list"), "BR1");
+    assert!(assembly.contains("8 to 12"), "{assembly}");
+    drop(session);
+
+    // Properties on level 2 names BR1; on level 1 of the same block it is not bridged.
+    done(&mut s, "props.show", json!({"on": true}));
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": [&undrawn_l2[0]]}),
+    );
+    assert_eq!(
+        prop_bridge(&s),
+        ("BR1".to_owned(), Some("Joins 8, 10 and 12.".to_owned()))
+    );
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": [&undrawn_l1[0]]}),
+    );
+    assert_eq!(
+        prop_bridge(&s),
+        (
+            String::new(),
+            Some("Not bridged. Bridge terminals in this row's menu joins the terminals selected.".to_owned())
+        )
+    );
+
+    // Context menu on the bridged level-2 rows refuses bridging again and enables Take out.
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": undrawn_l2}),
+    );
+    let menu = strip_menu(&s, &undrawn_l2[0]);
+    let bridge_item = (menu.iter().find(|i| i.id == "strip.bridge")).expect("Bridge terminals");
+    assert!(!bridge_item.enabled);
+    assert!(
+        bridge_item
+            .reason
+            .as_deref()
+            .is_some_and(|r| r.contains("BR1") && r.contains("-1X1:8")),
+        "{:?}",
+        bridge_item.reason
+    );
+    assert!(
+        menu.iter()
+            .find(|i| i.id == "strip.unbridge")
+            .expect("Take out")
+            .enabled
+    );
+
+    // One undo removes the level-2 bridge.
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(tail_cells(&s), [""; 6], "one undo restores");
+
+    // Context menu on the first and third undrawn level-2 rows names level 2's numbers (8 and 12, passes 10).
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": [&undrawn_l2[0], &undrawn_l2[2]]}),
+    );
+    let menu = strip_menu(&s, &undrawn_l2[0]);
+    let bridge_item = (menu.iter().find(|i| i.id == "strip.bridge")).expect("Bridge terminals");
+    assert!(bridge_item.enabled);
+    assert_eq!(bridge_item.label, "Bridge terminals 8 and 12 (passes 10)");
+    let unbridge_item = (menu.iter().find(|i| i.id == "strip.unbridge")).expect("Take out");
+    assert!(!unbridge_item.enabled);
+
+    // With level 1 bridged first, level 2 can still be bridged, and Take out on level 2 leaves level 1.
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": undrawn_l1}),
+    );
+    done(&mut s, "strip.bridge", json!({}));
+    assert_eq!(tail_cells(&s), ["BR1", "", "BR1", "", "BR1", ""]);
+    done(
+        &mut s,
+        "table.cell",
+        json!({"kind": "strips", "row": undrawn_l2[0], "column": "bridge"}),
+    );
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": undrawn_l2}),
+    );
+    done(&mut s, "table.edit", json!({"kind": "strips"}));
+    assert_eq!(tail_cells(&s), ["BR1", "BR2", "BR1", "BR2", "BR1", "BR2"]);
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": undrawn_l2}),
+    );
+    done(&mut s, "strip.unbridge", json!({}));
+    assert_eq!(common::toast(&s), "Took 3 terminals out of BR2.");
+    assert_eq!(
+        tail_cells(&s),
+        ["BR1", "", "BR1", "", "BR1", ""],
+        "Take out on level 2 leaves level 1"
+    );
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(
+        tail_cells(&s),
+        ["BR1", "BR2", "BR1", "BR2", "BR1", "BR2"],
+        "one undo restores level 2"
+    );
+
+    // Rows of both levels marked: Take out removes both, Bridge terminals bridges both, each in one undo step.
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": undrawn_both}),
+    );
+    done(&mut s, "strip.unbridge", json!({}));
+    assert_eq!(common::toast(&s), "Took 3 terminals out of BR1 and BR2.");
+    assert_eq!(tail_cells(&s), [""; 6], "both levels taken out");
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(
+        tail_cells(&s),
+        ["BR1", "BR2", "BR1", "BR2", "BR1", "BR2"],
+        "one undo restores both"
+    );
+    done(&mut s, "edit.undo", json!({}));
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(tail_cells(&s), [""; 6]);
+    done(
+        &mut s,
+        "table.cell",
+        json!({"kind": "strips", "row": undrawn_both[0], "column": "bridge"}),
+    );
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": undrawn_both}),
+    );
+    done(&mut s, "table.edit", json!({"kind": "strips"}));
+    assert_eq!(common::toast(&s), "Added 4 bridges between 3 terminals.");
+    assert_eq!(tail_cells(&s), ["BR1", "BR2", "BR1", "BR2", "BR1", "BR2"]);
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(tail_cells(&s), [""; 6], "one undo restores both bridged");
+
+    // Drawn level-2 rows still act as before; deleting the level-2 symbols keeps level 2 acting on level 2
+    // (and marking both drawn level 1 and undrawn level 2 acts on both).
+    let drawn_l1: Vec<String> = (all[..6].iter())
+        .filter(|(k, ..)| !k.ends_with(":2"))
+        .map(|(k, ..)| k.clone())
+        .collect();
+    let drawn_l2: Vec<String> = (all[..6].iter())
+        .filter(|(k, ..)| k.ends_with(":2"))
+        .map(|(k, ..)| k.clone())
+        .collect();
+    let drawn_both: Vec<String> = all[..6].iter().map(|(k, ..)| k.clone()).collect();
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": drawn_l2}),
+    );
+    done(&mut s, "strip.bridge", json!({}));
+    assert_eq!(head_cells(&s), ["", "BR1", "", "BR1", "", "BR1"], "drawn level 2");
+    done(&mut s, "edit.undo", json!({}));
+    assert_eq!(head_cells(&s), [""; 6]);
+
+    // Delete the second level's symbols from the page.
+    let l2_reps: Vec<&String> = (symbols.iter())
+        .filter(|(_, l)| *l == 2)
+        .map(|(r, _)| r)
+        .collect();
+    done(&mut s, "select.set", json!({"ids": l2_reps}));
+    done(&mut s, "edit.delete_selection", json!({}));
+    assert!(
+        rows(&s)[..6]
+            .iter()
+            .filter(|(k, ..)| k.ends_with(":2"))
+            .all(|(_, _, d)| d.is_empty()),
+        "level-2 symbols deleted"
+    );
+    done(
+        &mut s,
+        "table.cell",
+        json!({"kind": "strips", "row": drawn_l2[0], "column": "bridge"}),
+    );
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": drawn_l2}),
+    );
+    done(&mut s, "table.edit", json!({"kind": "strips"}));
+    assert_eq!(
+        head_cells(&s),
+        ["", "BR1", "", "BR1", "", "BR1"],
+        "deleted level-2 symbols still bridge level 2"
+    );
+    done(&mut s, "edit.undo", json!({}));
+    // Marking both drawn level 1 and undrawn level 2 bridges both and takes both out in one undo step.
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": drawn_both}),
+    );
+    done(&mut s, "strip.bridge", json!({}));
+    assert_eq!(head_cells(&s), ["BR1", "BR2", "BR1", "BR2", "BR1", "BR2"]);
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": drawn_l2}),
+    );
+    done(&mut s, "strip.unbridge", json!({}));
+    assert_eq!(head_cells(&s), ["BR1", "", "BR1", "", "BR1", ""]);
+    done(
+        &mut s,
+        "navigator.select",
+        json!({"kind": "strips", "keys": drawn_l1}),
+    );
+    done(&mut s, "strip.unbridge", json!({}));
+    assert_eq!(head_cells(&s), [""; 6]);
 }
