@@ -2067,10 +2067,11 @@ impl Area<State> {
                 ],
             ))
         };
-        // What the change did to the wires, and an added part the part no longer names, which stays on the devices that
-        // carry it: the toast says so.
+        // What the change did to the wires and to the devices, and an added part the part no longer names, which stays
+        // on the devices that carry it: the toast says so.
         let said = std::iter::once(said)
             .chain(self.wires_changed(&looks, &[]))
+            .chain(self.save_notices())
             .chain(plan.added_kept.iter().map(strings::render))
             .collect::<Vec<_>>()
             .join(" ");
@@ -2080,6 +2081,13 @@ impl Area<State> {
         }
         self.parts_refresh();
         Outcome::Done
+    }
+
+    /// The notices of the Save just committed (the cores a cable took of its part), each as a sentence of its toast.
+    pub(super) fn save_notices(&self) -> Vec<String> {
+        (self.tools.commit_notices.iter())
+            .map(|n| format!("{}.", n.trim_end_matches('.')))
+            .collect()
     }
 
     /// Save of a new part: into My parts and the project (`Session::new_part_command`), in one undo step. From the part

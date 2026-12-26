@@ -296,6 +296,21 @@ fn a_thicker_cable_says_which_cores_change() {
     s.shutdown();
 }
 
+/// A corrected cable part saved in Parts: the toast names the cable that took its new cores.
+#[test]
+fn a_saved_cable_part_says_which_cable_took_its_cores() {
+    let tmp = Tmp::new("saved-cable-cores");
+    let mut s = tmp.sample_in(Mode::Gui, true, "101");
+    crate::common::own_of(&mut s, "EW-GEN-CBL-17", "OWN-CBL-4");
+    done(&mut s, "cable.new", json!({"part": "OWN-CBL-4"}));
+    done(&mut s, "parts.open", json!({"part": "OWN-CBL-4"}));
+    done(&mut s, "parts.field", json!({"field": "cable.csa", "value": "6"}));
+    done(&mut s, "parts.save", json!({}));
+    let said = crate::common::toast(&s);
+    assert!(said.contains("takes the cores of its part"), "{said}");
+    s.shutdown();
+}
+
 /// Save gives a part only to devices that can take it: a part made in passing for a part made in the part dialog (an
 /// end plate) is saved for that part, and one whose Kind is then set to a rail is saved alone, back in the dialog. So is
 /// an end plate made from another for the terminals themselves, and one's own breaker drawn as a coil for the breakers:

@@ -512,7 +512,7 @@ impl Session {
         let text = text.trim();
         let mut offers = self.layout_part_offers("cable");
         let by_name = |o: &LayoutPartOffer| o.name.eq_ignore_ascii_case(text) || o.part.to_string() == text;
-        // Its maker before the number, where the number alone names it too.
+        // Its maker before the number also where one maker has the number, as `part_named` takes it.
         let by_maker = |o: &LayoutPartOffer| {
             (text.char_indices().filter(|(_, c)| c.is_whitespace())).any(|(at, _)| {
                 o.number.eq_ignore_ascii_case(text[at..].trim())

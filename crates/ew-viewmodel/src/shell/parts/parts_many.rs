@@ -311,10 +311,11 @@ impl Area<State> {
                 )),
                 _ => said,
             };
-            // What the change did to the wires, and an added part the part no longer names, which stays on the devices
-            // that carry it: the toast says so.
+            // What the change did to the wires and to the devices, and an added part the part no longer names, which
+            // stays on the devices that carry it: the toast says so.
             let said = std::iter::once(said)
                 .chain(self.wires_changed(&looks, &[]))
+                .chain(command.iter().flat_map(|_| self.save_notices()))
                 .chain(
                     (save.plan.iter())
                         .flat_map(|p| &p.added_kept)
