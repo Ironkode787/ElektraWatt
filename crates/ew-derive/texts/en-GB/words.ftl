@@ -632,6 +632,14 @@ part-kind-only-enclosure = A part of another kind: { $p0 } takes an enclosure on
 part-kind-only-mounting-plate = A part of another kind: { $p0 } takes a mounting plate only
 part-kind-only-cable = A part of another kind: { $p0 } takes a cable only
 part-kind-only-blanking-plate = A part of another kind: { $p0 } is a blanking plate
+# The same rule the other way: what lets a part stand at such a thing, under the part the dialog shows. A cable part that
+# lists its cores has them counted against the cable's wires.
+part-kind-stands-cores = It can stand there. It has room for every wire of { $p0 }.
+part-kind-stands-cable = It can stand there. { $p0 } takes a cable, and this is one.
+part-kind-stands-enclosure = It can stand there. { $p0 } takes an enclosure, and this is one.
+part-kind-stands-mounting-plate = It can stand there. { $p0 } takes a mounting plate, and this is one.
+part-kind-stands-blanking-plate = It can stand there. { $p0 } is a blanking plate, and this part can be one.
+part-kind-stands-placeholder = It can stand there. Its type is not known yet.
 # The things on a face counted by their kind (doc 12-3d §12.6): "4 devices, 3 cable glands".
 thing-devices = { $count ->
         [one] 1 device

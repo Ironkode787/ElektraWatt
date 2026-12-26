@@ -627,6 +627,14 @@ part-kind-only-enclosure = Een artikel van een andere soort: { $p0 } neemt allee
 part-kind-only-mounting-plate = Een artikel van een andere soort: { $p0 } neemt alleen een montageplaat
 part-kind-only-cable = Een artikel van een andere soort: { $p0 } neemt alleen een kabel
 part-kind-only-blanking-plate = Een artikel van een andere soort: { $p0 } is een blindplaat
+# The same rule the other way: what lets a part stand at such a thing, under the part the dialog shows. A cable part that
+# lists its cores has them counted against the cable's wires.
+part-kind-stands-cores = Het kan er staan. Er is plaats voor elke draad van { $p0 }.
+part-kind-stands-cable = Het kan er staan. { $p0 } neemt een kabel, en dit is er een.
+part-kind-stands-enclosure = Het kan er staan. { $p0 } neemt een kast, en dit is er een.
+part-kind-stands-mounting-plate = Het kan er staan. { $p0 } neemt een montageplaat, en dit is er een.
+part-kind-stands-blanking-plate = Het kan er staan. { $p0 } is een blindplaat, en dit artikel kan er een zijn.
+part-kind-stands-placeholder = Het kan er staan. Het type is nog onbekend.
 # The things on a face counted by their kind (doc 12-3d §12.6): "4 devices, 3 cable glands".
 thing-devices = { $count ->
         [one] 1 apparaat

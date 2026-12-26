@@ -179,7 +179,7 @@ pub use drawn_path::{
     stored_path,
 };
 pub use imported_drawing::{DrawnNumber, imported_numbers, keeps_imported_drawing, names_and};
-pub use part_fit::{Misfit, fit_report, kind_misfit, part_fit};
+pub use part_fit::{Misfit, counts_cores, fit_report, kind_misfit, kind_stands, part_fit};
 pub use part_pins::{OwnFunction, PartPin, TakenPiece, own_function, part_pins, piece_owners};
 pub use piece_symbol::{piece_symbol_copy, placed_symbol};
 // The derived-index families of the connectivity (ARCH §6.3 rule 5) and the interruption-point

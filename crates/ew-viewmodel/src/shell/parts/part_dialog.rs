@@ -559,17 +559,17 @@ impl Area<State> {
             (Some(said), _) => (false, said),
             // It fits some of the devices only: "It can stand there" would be said over "Does not fit 8 of 17".
             (None, Some(why)) => (false, strings::format(key!("part-replace-stands-some"), &[&why])),
-            (None, None) => (
-                true,
-                strings::format(
-                    match offer.fit {
-                        Fit::SameFnDef => key!("part-replace-stands-function"),
-                        Fit::SameCategory => key!("part-replace-stands-category"),
-                        Fit::Other => key!("part-replace-stands-any"),
-                    },
-                    &[&tag],
-                ),
-            ),
+            (None, None) => {
+                let said = |key| strings::format(key, &[&tag]);
+                let words = match offer.fit {
+                    Fit::SameFnDef => said(key!("part-replace-stands-function")),
+                    Fit::SameCategory => said(key!("part-replace-stands-category")),
+                    // No function says what fits. A cable, a cabinet and the like narrow the list all the same.
+                    Fit::Other => (session.own_kind_stands(&c.target, &offer.pick))
+                        .map_or_else(|| said(key!("part-replace-stands-any")), |t| strings::render(&t)),
+                };
+                (true, words)
+            }
         };
         // The part the devices have now changes nothing: the lead says so, nothing follows, and Replace waits.
         let nothing = |lead: Option<Lead>, stands: (bool, String)| ReplaceWords {

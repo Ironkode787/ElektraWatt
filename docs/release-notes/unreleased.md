@@ -224,6 +224,7 @@ change here.
 - behaviour-change: A DXF or DWG imported as a page or as an underlay says how many findings the import has and opens Messages on them, as a QElectroTech file does; a line on a frozen layer was left out without a word.
 - behaviour-change: Import outline… takes the boundary of a filled area as a line of the outline; a filled front with a hole gave the hole alone.
 - behaviour-change: A form's table gives each column at least the width of its header and scrolls sideways where they do not fit; the headers of Rows of your own… on a wide list were painted over each other.
+- text-change: The line under a part chosen for a cable, a cabinet, its mounting plate or a blanking plate says what let the part stand there ("It has room for every wire of -101W1."); it said that any part could stand there, beside parts that cannot.
 
 ## Known limitations
 

@@ -154,7 +154,10 @@ its reason says for how many and names the first it does not fit ("Does not fit 
 says so, and that Replace gives it to every one of them all the same ("It fits only some of them. Replace gives it to
 all of them." with that reason, marked), never "It can stand there" over it. The
 dialog lists the offers that fit, and the others on request, greyed, each
-with its reason (§5.11); where the device has no function to fit yet, every part is offered. The fit says what can
+with its reason (§5.11); where the device has no function to fit yet, every part is offered, except that a cable, a
+cabinet, its mounting plate and a blanking plate take parts of their own kind alone (`ew_derive::kind_misfit`, a cable
+one with a core for each wire besides), and the line under the part chosen says which (`ew_derive::kind_stands`), never
+that any part can stand there. The fit says what can
 stand at the device on the schematic; what follows for the cabinet (a wider part on its rail, another way of
 mounting) is no misfit: it is shown with the offer and made by the Replace (§5.11). The fit reads
 the part itself (a library part's document, a held part's copy; `ew_derive::part_fit`) and the device's wires through

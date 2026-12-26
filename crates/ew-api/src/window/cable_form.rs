@@ -792,7 +792,7 @@ impl Session {
             .devices()
             .get(Id::from_uuid(cable))
             .is_some_and(|d| d.aspects.cable.is_some());
-        if part.kind != ew_schema::PartKind::Cable || part.sections.cable_cores.is_empty() || !is_cable {
+        if !ew_derive::counts_cores(part) || !is_cable {
             return None;
         }
         let mut wired_by_cond: BTreeMap<Id<Conductor>, Vec<Id<Connection>>> = BTreeMap::new();

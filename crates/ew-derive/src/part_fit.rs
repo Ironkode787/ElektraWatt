@@ -178,6 +178,39 @@ fn judged<'p>(
     Judged::Missing
 }
 
+/// What a device's records make it, which narrows the parts it takes as its own (doc 12 §3.1), where a function would
+/// say what fits.
+#[derive(Clone, Copy)]
+enum MadeOf {
+    /// A valve terminal's blanking plate.
+    BlankingPlate,
+    /// The device a cabinet names.
+    Enclosure,
+    /// The device a plate surface names.
+    MountingPlate,
+    /// A cable.
+    Cable,
+}
+
+fn made_of(q: &Q, device: Id<Device>) -> Option<MadeOf> {
+    if crate::is_blanking_plate(q, device) {
+        Some(MadeOf::BlankingPlate)
+    } else if q.table::<Enclosure>().iter().any(|(_, e)| e.device == device) {
+        Some(MadeOf::Enclosure)
+    } else if (q.table::<MountingSurface>().iter())
+        .any(|(_, s)| s.kind == SurfaceKind::Plate && s.device == Some(device))
+    {
+        Some(MadeOf::MountingPlate)
+    } else {
+        q.devices()
+            .get(device)?
+            .aspects
+            .cable
+            .as_ref()
+            .map(|_| MadeOf::Cable)
+    }
+}
+
 /// Why `part` cannot be the own part of `device`, a thing its records make one kind (doc 12 §3.1): the device a cabinet
 /// names takes an enclosure, the device a plate surface names a mounting plate, a cable a cable; a part is of that kind
 /// by its kind or by the section the kind has (a parts import that names no kind gives `device`, as Enclosure… takes
@@ -186,32 +219,48 @@ fn judged<'p>(
 /// takes an enclosure only"); `None` where it can, for a placeholder (its kind is not known yet), and for any other
 /// device, whose function says what fits it.
 pub fn kind_misfit(q: &Q, device: Id<Device>, part: &Part) -> Option<ew_l10n::Text> {
+    let made = made_of(q, device)?;
     let s = &part.sections;
-    if crate::is_blanking_plate(q, device) {
-        let tag = crate::short_tag(q, device);
-        return (!may_be_blanking_plate(part) && !part.is_placeholder())
-            .then(|| text!("part-kind-only-blanking-plate", tag));
-    }
-    let (own, by_section) = if q.table::<Enclosure>().iter().any(|(_, e)| e.device == device) {
-        (PartKind::Enclosure, s.enclosure.is_some())
-    } else if (q.table::<MountingSurface>().iter())
-        .any(|(_, s)| s.kind == SurfaceKind::Plate && s.device == Some(device))
-    {
-        (PartKind::MountingPlate, s.mounting_plate.is_some())
-    } else if q.devices().get(device)?.aspects.cable.is_some() {
-        (PartKind::Cable, !s.cable_cores.is_empty())
-    } else {
-        return None;
+    let takes = match made {
+        MadeOf::BlankingPlate => may_be_blanking_plate(part),
+        MadeOf::Enclosure => part.kind == PartKind::Enclosure || s.enclosure.is_some(),
+        MadeOf::MountingPlate => part.kind == PartKind::MountingPlate || s.mounting_plate.is_some(),
+        MadeOf::Cable => part.kind == PartKind::Cable || !s.cable_cores.is_empty(),
     };
-    if own == part.kind || by_section || part.is_placeholder() {
+    if takes || part.is_placeholder() {
         return None;
     }
     let tag = crate::short_tag(q, device);
-    Some(match own {
-        PartKind::Enclosure => text!("part-kind-only-enclosure", tag),
-        PartKind::MountingPlate => text!("part-kind-only-mounting-plate", tag),
-        _ => text!("part-kind-only-cable", tag),
+    Some(match made {
+        MadeOf::BlankingPlate => text!("part-kind-only-blanking-plate", tag),
+        MadeOf::Enclosure => text!("part-kind-only-enclosure", tag),
+        MadeOf::MountingPlate => text!("part-kind-only-mounting-plate", tag),
+        MadeOf::Cable => text!("part-kind-only-cable", tag),
     })
+}
+
+/// What lets `part`, which [`kind_misfit`] passes (and, for a cable, the count of its cores), stand at `device`, a
+/// thing its records make one kind: the line the part dialog says under the part, where no function says what fits.
+/// `None` for any other device.
+pub fn kind_stands(q: &Q, device: Id<Device>, part: &Part) -> Option<ew_l10n::Text> {
+    let made = made_of(q, device)?;
+    if part.is_placeholder() {
+        return Some(text!("part-kind-stands-placeholder"));
+    }
+    let tag = crate::short_tag(q, device);
+    Some(match made {
+        MadeOf::BlankingPlate => text!("part-kind-stands-blanking-plate", tag),
+        MadeOf::Enclosure => text!("part-kind-stands-enclosure", tag),
+        MadeOf::MountingPlate => text!("part-kind-stands-mounting-plate", tag),
+        MadeOf::Cable if counts_cores(part) => text!("part-kind-stands-cores", tag),
+        MadeOf::Cable => text!("part-kind-stands-cable", tag),
+    })
+}
+
+/// Whether the cores of `part` are counted against a cable's wires ([`crate::cable_room`]): a cable part that lists
+/// them. The part dialog greys one that has no room.
+pub fn counts_cores(part: &Part) -> bool {
+    part.kind == PartKind::Cable && !part.sections.cable_cores.is_empty()
 }
 
 /// Whether `part` can be a valve terminal's blanking plate: a device, an accessory or a kind this version does not know,

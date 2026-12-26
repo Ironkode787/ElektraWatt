@@ -1190,6 +1190,15 @@ impl Session {
             .or_else(|| (own.iter()).find_map(|d| ew_derive::kind_misfit(&q, Id::from_uuid(*d), part)))
     }
 
+    /// What lets `pick`, which can stand there, do so at the devices of `target` where their records, not a function,
+    /// narrow the parts they take (a cable, a cabinet, its plate, a blanking plate: [`ew_derive::kind_stands`]); `None`
+    /// for other devices, and for a target that changes no own part.
+    pub fn own_kind_stands(&self, target: &PartTarget, pick: &PartPick) -> Option<crate::Text> {
+        let (q, part) = (self.query(), self.offer_part(pick)?);
+        (self.own_devices(target).into_iter())
+            .find_map(|d| ew_derive::kind_stands(&q, Id::from_uuid(d), &part))
+    }
+
     /// Why the plug `pick` does not fit the port `target` names: it closes a port of another size, or its data name none.
     /// The person may choose it all the same: he holds the plug, and a part's data may be wrong. `None` for one that fits,
     /// for a port whose size its part does not say, and for every other target.
