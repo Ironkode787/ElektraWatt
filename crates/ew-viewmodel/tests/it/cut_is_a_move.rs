@@ -600,7 +600,11 @@ fn a_paste_on_another_page_draws_nothing_for_the_first_time_and_selects_what_mov
     done(&mut s, "page.new", page);
     done(&mut s, "pages.open", json!({"folio": "101"}));
     // A terminal wired to a button, its sides then swapped.
-    done(&mut s, "tool.place_terminal", json!({"strip": "new", "count": "1"}));
+    done(
+        &mut s,
+        "tool.place_terminal",
+        json!({"strip": "new", "count": "1"}),
+    );
     let at = common::grid_point(&s, (10, 10));
     common::click(&mut s, at, json!({"alt": true}));
     done(&mut s, "place.pick", json!({"part": "EW-GEN-PB-1"}));
@@ -644,19 +648,30 @@ fn a_paste_on_another_page_draws_nothing_for_the_first_time_and_selects_what_mov
     assert_eq!(wired_side(&s), side, "the terminal keeps its sides");
     let selected = |s: &ShellModel| s.selection().items.iter().map(|e| e.0).collect::<BTreeSet<_>>();
     assert_eq!(selected(&s), BTreeSet::from(all));
-    assert!(toast(&s).starts_with("Moved 3 symbols to page 102."), "{}", toast(&s));
+    assert!(
+        toast(&s).starts_with("Moved 3 symbols to page 102."),
+        "{}",
+        toast(&s)
+    );
     // A text alone.
     let page = tables(&s).page.to_string();
     let text = json!({"free_text": {"text": "alone", "at": [100_000_000, 100_000_000]}});
     let params = json!({"page": page, "kind": text});
-    done(&mut s, "command.run", json!({"cmd": "item.place", "params": params}));
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "item.place", "params": params}),
+    );
     let text = tables(&s).items.first().expect("the text").id;
     cut(&mut s, &[text]);
     paste_on(&mut s, "101");
     assert_eq!(selected(&s), BTreeSet::from([text]));
     assert_eq!(toast(&s), "Moved 1 other item to page 101.");
     let shown = s.notifications().visible();
-    assert!(shown.iter().all(|n| !n.text.contains("when you paste")), "in the cut's place");
+    assert!(
+        shown.iter().all(|n| !n.text.contains("when you paste")),
+        "in the cut's place"
+    );
     s.shutdown();
 }
 
@@ -678,7 +693,10 @@ fn a_wire_between_two_cut_symbols_keeps_its_counter() {
     done(&mut s, "page.new", page);
     paste_on(&mut s, "110");
     let (left, there) = (on(&mut s, "102"), on(&mut s, "110"));
-    assert!(!there.is_empty() && !there.contains("1"), "no numbering anew: {there:?}");
+    assert!(
+        !there.is_empty() && !there.contains("1"),
+        "no numbering anew: {there:?}"
+    );
     assert_eq!(&left | &there, before, "each wire has the counter it had");
     s.shutdown();
 }

@@ -893,15 +893,27 @@ fn a_strip_goes_with_the_terminals_a_delete_left_behind_and_not_with_drawn_ones(
     let x = strip(&s, "-X1021");
     let mine = |s: &Session| -> Vec<Id<Device>> {
         let q = s.query();
-        let of_x = |d: &Device| d.aspects.terminal.as_ref().is_some_and(|t| t.strip.as_uuid() == x);
-        q.devices().iter().filter(|(_, d)| of_x(d)).map(|(id, _)| id).collect()
+        let of_x = |d: &Device| {
+            d.aspects
+                .terminal
+                .as_ref()
+                .is_some_and(|t| t.strip.as_uuid() == x)
+        };
+        q.devices()
+            .iter()
+            .filter(|(_, d)| of_x(d))
+            .map(|(id, _)| id)
+            .collect()
     };
     let (terminals, wires) = (mine(&s), s.query().connections().iter().count());
     let delete = AnyCommand {
         name: "edit.delete".into(),
         params: json!({"targets": [{"kind": "device", "id": x.to_string()}]}),
     };
-    let why = s.execute(&delete).expect_err("its terminals are drawn").to_string();
+    let why = s
+        .execute(&delete)
+        .expect_err("its terminals are drawn")
+        .to_string();
     assert!(why.contains("is drawn on page 102"), "{why}");
     let symbols: Vec<Value> = (s.page_tables("102").unwrap().reps.iter())
         .filter(|r| r.device.is_some_and(|d| terminals.contains(&Id::from_uuid(d))))

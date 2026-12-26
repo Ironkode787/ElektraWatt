@@ -1076,7 +1076,9 @@ impl Whole {
     /// The toast of a cut's move: what moved where, and the tags it changed (`before`: theirs before) with Keep, beside
     /// Undo.
     fn say_cut_move(&mut self, before: &[(ew_api::output::Uuid, String)]) {
-        let Some(cut) = self.clip.cut().cloned() else { return };
+        let Some(cut) = self.clip.cut().cloned() else {
+            return;
+        };
         let parts: Vec<String> = (self.moved_words(&cut).into_iter())
             .chain(self.retagged_words(MoveReps::NAME, before))
             .collect();
@@ -1092,7 +1094,9 @@ impl Whole {
 
     /// What was cut is the selection, its texts, drawings and boxes too, where its paste left it.
     fn select_cut(&mut self) {
-        let Some(cut) = self.clip.cut().cloned() else { return };
+        let Some(cut) = self.clip.cut().cloned() else {
+            return;
+        };
         let things = cut.things.iter().map(|(id, _)| EntityRef(*id)).collect();
         if self.tools.selection.apply(&SelectionChange::Replace(things)) {
             self.announce_selection();
