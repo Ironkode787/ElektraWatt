@@ -369,7 +369,7 @@ pub fn import_part_outline(
     unit: Option<Unit>,
 ) -> Result<PartOutline, String> {
     let ew_import_dxf::FrontOutline { lines, entries } =
-        read_outline(name, bytes, unit).map_err(|t| t.english())?;
+        read_outline(name, bytes, unit).map_err(|t| crate::import::text_in(&t, ew_checks::messages::DEFAULT_LANGUAGE))?;
     let mut tiers = crate::library::LibraryTiers::for_user(vec![], vec![])
         .ok_or("No user library directory is configured.")?;
     tiers.company.push(library.to_path_buf());

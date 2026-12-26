@@ -297,6 +297,24 @@ fn a_drawing_becomes_a_parts_front_outline() {
     ]));
     assert_eq!(out.status.code(), Some(2));
     assert_eq!(stderr(&out), "error: The library holds no part nope.\n");
+    let broken = t.path("broken.dxf");
+    std::fs::write(&broken, "0\nSECTION\n2\nENTITIES\n0\n").unwrap();
+    let out = t.ew_process(&args([
+        &"import",
+        &"dxf",
+        &broken,
+        &"--as",
+        &"outline",
+        &"--library",
+        &lib,
+        &"--part",
+        &"3209510",
+    ]));
+    assert_eq!(out.status.code(), Some(2));
+    assert_eq!(
+        stderr(&out),
+        "error: malformed input at line 5: the file ends after a group code\n"
+    );
 }
 
 /// A fake ODA File Converter written by the test: it copies the DWG of its input folder (the test writes DXF text into
