@@ -64,8 +64,6 @@ change here.
 - text-change: The two readings of a number such as `1,500` are offered as `1.5` and `1500`, without the words decimal and thousands, which stayed English in a Dutch window.
 - behaviour-change: A pin's Gives takes `24,0 V` and `.5 V`.
 - behaviour-change: A window that writes a decimal comma shows the numbers in the symbol editor's Properties with a comma.
-- behaviour-change: Delete on a page in the Pages list names on its card the devices drawn on no other page, with a tick that deletes them too. The tick starts off, and the devices then stay in the project as before.
-- behaviour-change: Delete on a page in the Pages list names on its card the devices left on no other schematic page, cables and PLCs among them, and marks those that stand in a cabinet. A tick deletes them too. The tick starts off, and the devices then stay in the project as before.
 - behaviour-change: Delete on a page in the Pages list names on its card the devices left on no other schematic page, cables and PLCs among them, and marks those that stand in a cabinet. A tick deletes them too, and the card says which device stays because another still needs it. The tick starts off, and the devices then stay in the project as before.
 - behaviour-change: Devices no longer says "not drawn" at a bus cable that a bus line on a page draws, and opening its row shows that page.
 - behaviour-change: `page.delete` with `delete_devices` also removes the cables and PLCs that the pages leave without a drawing, and says which device stays because something still needs it. Before, cables and PLCs stayed without a word.
