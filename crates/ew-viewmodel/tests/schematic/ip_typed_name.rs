@@ -108,10 +108,10 @@ fn a_wire_ended_in_a_name_in_use_says_its_partner_or_its_other_name() {
     done(&mut s, "tool.ip", json!({}));
     let said = toast(&s);
     assert!(
-        said.starts_with("N1 is taken, so this point is N1-1.") && said.contains(" has no source yet"),
+        said.starts_with("N1 is in use, so this point is N1-1.") && said.contains(" has no source yet"),
         "{said}"
     );
-    assert!(!said.contains("The wire makes an error"), "{said}");
+    assert!(!said.contains("The wire causes an error"), "{said}");
     // An error that the wire does bring (24 V on 0V) stands in one toast with where the point's partner is.
     done(&mut s, "tool.ip", json!({}));
     done(&mut s, "ip.name", json!({"text": "0V"}));
@@ -119,7 +119,7 @@ fn a_wire_ended_in_a_name_in_use_says_its_partner_or_its_other_name() {
     done(&mut s, "tool.ip", json!({}));
     let said = toast(&s);
     assert!(
-        said.starts_with("The wire makes an error: ")
+        said.starts_with("The wire causes an error: ")
             && said.contains(" 0V at ")
             && said.contains(" continues from "),
         "{said}"
