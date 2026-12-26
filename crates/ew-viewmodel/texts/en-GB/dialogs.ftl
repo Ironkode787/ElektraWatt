@@ -162,7 +162,16 @@ dialog-structure-merge-ok = Merge
 dialog-structure-delete-title = Delete structure node
 dialog-structure-delete-ok = Delete
 dialog-structure-delete-unused = { $p0 } has no references or child nodes.
-dialog-structure-delete-impact = { $p0 } ({ $p1 } references, { $p2 } child nodes, { $p3 } panel layouts)
+dialog-structure-delete-impact = { $p3 } ({ $p0 ->
+        [one] 1 reference
+       *[other] { $p0 } references
+    }, { $p1 ->
+        [one] 1 child node
+       *[other] { $p1 } child nodes
+    }, { $p2 ->
+        [one] 1 panel layout
+       *[other] { $p2 } panel layouts
+    })
 dialog-structure-move-layout-title = Move panel layout
 dialog-structure-move-layout-ok = Move
 form-field-new-title = New field of your own

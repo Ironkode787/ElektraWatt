@@ -448,15 +448,10 @@ impl Area<State> {
                 let impact = if unused {
                     strings::format(key!("dialog-structure-delete-unused"), &[&node_label])
                 } else {
-                    let layout_n = usize::from(has_layout);
-                    strings::format(
-                        key!("dialog-structure-delete-impact"),
-                        &[
-                            &node_label,
-                            &ref_count.to_string(),
-                            &children_count.to_string(),
-                            &layout_n.to_string(),
-                        ],
+                    strings::format_counts(
+                        crate::count_key!("dialog-structure-delete-impact"),
+                        &[ref_count, children_count, usize::from(has_layout)],
+                        &[&node_label],
                     )
                 };
                 let mut res_options = Vec::new();

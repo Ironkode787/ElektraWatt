@@ -523,9 +523,14 @@ fn structure_unified_attach_merge_delete_and_page_form() {
         json!({ "kind": "structure", "key": used }),
     );
     done(&mut shell, "navigator.delete", json!({ "kind": "structure" }));
+    let Some(Dialog::Form(form)) = shell.dialog() else {
+        panic!("expected delete dialog");
+    };
+    assert_eq!(form.action, "structure.delete");
     assert!(
-        matches!(shell.dialog(), Some(Dialog::Form(f)) if f.action == "structure.delete"),
-        "expected delete dialog"
+        form.fields[0].options[0].1.contains("1 reference,"),
+        "{:?}",
+        form.fields[0].options
     );
     done(
         &mut shell,

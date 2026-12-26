@@ -156,7 +156,16 @@ dialog-structure-merge-ok = Samenvoegen
 dialog-structure-delete-title = Structuurknooppunt verwijderen
 dialog-structure-delete-ok = Verwijderen
 dialog-structure-delete-unused = { $p0 } heeft geen verwijzingen of onderliggende knooppunten.
-dialog-structure-delete-impact = { $p0 } ({ $p1 } verwijzingen, { $p2 } onderliggende knooppunten, { $p3 } paneellayouts)
+dialog-structure-delete-impact = { $p3 } ({ $p0 ->
+        [one] 1 verwijzing
+       *[other] { $p0 } verwijzingen
+    }, { $p1 ->
+        [one] 1 onderliggend knooppunt
+       *[other] { $p1 } onderliggende knooppunten
+    }, { $p2 ->
+        [one] 1 paneellayout
+       *[other] { $p2 } paneellayouts
+    })
 dialog-structure-move-layout-title = Paneellayout verplaatsen
 dialog-structure-move-layout-ok = Verplaatsen
 form-field-new-title = Nieuw eigen veld
