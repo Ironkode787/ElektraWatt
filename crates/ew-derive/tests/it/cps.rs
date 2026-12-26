@@ -521,3 +521,17 @@ fn overrides_apply_to_the_fndef_index_of_a_positional_entry() {
     assert_eq!(designations(&out), [(0, "21"), (1, "22"), (2, "24x")]);
     assert!(out[2].overridden);
 }
+
+#[test]
+fn cp_level_reads_each_points_deck_and_defaults_to_one() {
+    let mut fx = with_terminals();
+    terminal_function(&mut fx, &[PART_TERM]);
+    let m = fx.build();
+    let q = Q::new(&m);
+    let f = id(0x1001);
+    assert_eq!(ew_derive::cp_level(&q, f, 0), 1);
+    assert_eq!(ew_derive::cp_level(&q, f, 1), 2);
+    assert_eq!(ew_derive::cp_level(&q, f, 2), 3);
+    assert_eq!(ew_derive::cp_level(&q, f, 3), 1, "unleveled CP defaults to 1");
+    assert_eq!(ew_derive::cp_level(&q, f, 99), 1, "missing CP defaults to 1");
+}

@@ -176,6 +176,16 @@ pub fn base_cp_designation(q: &Q, key: Id<Function>, idx: u16) -> Option<String>
         .map(|c| c.designation)
 }
 
+/// The level (deck, doc 08 §6.3) of connection point `idx` on `function`, as its part or definition names it; 1 for a
+/// point without a level.
+pub fn cp_level(q: &Q, function: Id<Function>, idx: u16) -> u8 {
+    q.get::<FunctionCps>(function)
+        .iter()
+        .find(|c| c.idx == idx)
+        .and_then(|c| c.level)
+        .unwrap_or(1)
+}
+
 /// The fluid ports of a device whose role `takes` takes, in function ID and CP order: a port is known by the role its
 /// function definition gives it, never by the name that is printed at it, which a part or a person may change.
 pub fn ports_of_role(

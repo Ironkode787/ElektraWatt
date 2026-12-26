@@ -13,7 +13,7 @@ use ew_schema::{BridgeKind, Connection, ConnectionKind, Device, Endpoint, PartRe
 use crate::potentials::{PotentialId, PotentialPartition};
 use crate::query::{Policy, Query};
 use crate::tag::DeviceTag;
-use crate::{CpRef, FunctionCps, Q};
+use crate::{CpRef, Q};
 
 /// One bridge of a strip: the bridge connections of one group (doc 08 §2.3: one bridge object per group).
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -124,12 +124,10 @@ impl Query for StripBridges {
             }
         };
         let end_level = |e: &Endpoint| -> u8 {
-            let Endpoint::Cp(f, i) = e else { return 1 };
-            let cps = q.get::<FunctionCps>(*f);
-            cps.iter()
-                .find(|c| c.idx == *i)
-                .and_then(|c| c.level)
-                .unwrap_or(1)
+            match e {
+                Endpoint::Cp(f, i) => crate::cp_level(q, *f, *i),
+                _ => 1,
+            }
         };
 
         // The strip's bridge connections, each once.

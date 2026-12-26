@@ -168,7 +168,8 @@ pub use cp_point::{
     strip_segment_of, strip_terminal_end, terminal_drawn_function,
 };
 pub use cps::{
-    ClampData, Cp, FunctionCps, actuator_working_ports, base_cp_designation, ports_of_role, terminal_levels,
+    ClampData, Cp, FunctionCps, actuator_working_ports, base_cp_designation, cp_level, ports_of_role,
+    terminal_levels,
 };
 pub use cut_list::{
     CUT_INCREMENT, CutFor, CutGroup, CutRow, CutWhat, OrderLength, carrier_cuts, cut_rows, cut_to,

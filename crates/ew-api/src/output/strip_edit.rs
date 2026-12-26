@@ -388,10 +388,7 @@ impl Session {
     /// The level of a terminal (doc 08 §6.3) that connection point `idx` of its function `function` is on, as its part
     /// names it; 1 for one without a level.
     pub fn cp_level(&self, function: Uuid, idx: u16) -> u8 {
-        let q = self.query();
-        let cps = q.get::<ew_derive::FunctionCps>(Id::from_uuid(function));
-        let level = cps.iter().find(|c| c.idx == idx).and_then(|c| c.level);
-        level.unwrap_or(1)
+        ew_derive::cp_level(&self.query(), Id::from_uuid(function), idx)
     }
 
     /// Every bridge group of the project, in `BR<n>` order (`bridge_groups`).
