@@ -125,10 +125,7 @@ fn a_report_with_findings_opens_on_them() {
             .clone();
         // What the import found goes before the lines the project's terminals have, one each.
         let first = table.nodes.iter().find(|n| n.key.contains("rule:"));
-        assert!(
-            first.is_some_and(|n| n.key.contains("rule:EW-IMP-")),
-            "{first:?}"
-        );
+        assert!(first.is_some_and(|n| n.key.contains("rule:EW-IMP-")), "{first:?}");
         // The project has no pages, and the finding is chosen all the same, for its details beside the list.
         done(
             &mut s,

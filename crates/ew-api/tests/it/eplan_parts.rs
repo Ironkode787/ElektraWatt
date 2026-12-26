@@ -551,7 +551,12 @@ fn a_numbered_pe_terminal_of_a_report_has_an_earth_wire_and_a_pen_terminal_is_sa
     )
     .expect("the wire list")
     .csv;
-    for (end, earth) in [("-X1:PE1,", true), ("-X1:PE 3,", true), ("-X1:5PE,", true), ("-X1:PEN,", false)] {
+    for (end, earth) in [
+        ("-X1:PE1,", true),
+        ("-X1:PE 3,", true),
+        ("-X1:5PE,", true),
+        ("-X1:PEN,", false),
+    ] {
         let wires: Vec<&str> = (list.lines())
             .filter(|l| l.starts_with("data,") && l.contains(end))
             .collect();
