@@ -232,10 +232,11 @@ added, and the cable's cores the type does not name go, so the cable reads as it
 is refused in words ("Core 1 still has a wire, but 2x AWG2/0 has no such core: …"), never kept silently. A cable's
 cores follow its own part alone: an added part, or one replaced on its added row, leaves them as they are. They follow
 it by every route (the normaliser `cable_cores`): another part given in any way, or the part's own cores changed by
-Save or Update; a core renamed keeps its wires at its place, a colour or size set by hand gives way where the part's
-cores changed, and one line per cable says what changed, whatever was done (several cables: the toast says the first
-and counts the others). A Save or Update after which the part would no longer take a cable's wires is refused, as
-choosing it is. The tag proposed is the
+Save or Update; a core renamed keeps its wires at its place, though a green-yellow core or a shield never takes the
+name of a core of another kind, a colour or size set by hand gives way where the part's cores changed, and
+one line per cable says what changed, whatever was done (several cables: the toast says the first and counts the
+others). A Save or Update after which the part would no longer take a cable's wires is refused, as choosing it is.
+The tag proposed is the
 one the cable takes: the scheme's format for a device with the `cable` aspect on the page shown, not the strips'
 format. A wire without a core takes one by what its potential says it is: its type, or without one a name (from a
 definition, a source point or the supply) that is a type's own word (`N`, `PE`, `L1`, `L2`, `L3`, `L`, `L+`, `L-`, `M`,

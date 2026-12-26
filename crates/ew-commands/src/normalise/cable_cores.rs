@@ -114,7 +114,8 @@ fn follow(tx: &mut TxBuilder<'_>, cable: Id<Device>) -> Result<bool, CmdError> {
 }
 
 /// A core of `held` whose name the part's cores `now` no longer have, where a name new to them stands at its place in
-/// `old`, takes that name, with its wires.
+/// `old`, takes that name, with its wires. A green-yellow core takes no other colour's name and a shield no core's:
+/// their wires take the core the part has for them ([`cores_from_part`]).
 fn rename(
     tx: &mut TxBuilder<'_>,
     held: &BTreeMap<Id<Conductor>, Conductor>,
@@ -122,7 +123,11 @@ fn rename(
     now: &[CableCore],
 ) -> Result<(), CmdError> {
     let has = |cores: &[CableCore], name: &str| cores.iter().any(|c| c.core.as_str() == name);
+    let green_yellow = |c: &CableCore| ew_derive::is_green_yellow(c.colour.as_ref());
     for (a, b) in old.iter().zip(now) {
+        if (green_yellow(a) && !green_yellow(b)) || a.shield != b.shield {
+            continue;
+        }
         if has(now, a.core.as_str()) || has(old, b.core.as_str()) || held.values().any(|c| c.core == b.core) {
             continue;
         }
