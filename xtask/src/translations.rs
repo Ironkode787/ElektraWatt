@@ -35,6 +35,7 @@ pub(crate) fn check(root: &Path, files: &[(String, Vec<u8>)]) -> Result<Vec<Stri
     let template = crate::book_po::parse(&read(TEMPLATE)?)?;
     let dutch = crate::book_po::parse(&read(DUTCH)?)?;
     let mut out = missing_keys(files);
+    out.extend(duplicate_keys(files));
     out.extend(other_quotes(files));
     out.extend(untranslated(&template, &dutch));
     Ok(out)
@@ -122,6 +123,39 @@ fn missing_keys(files: &[(String, Vec<u8>)]) -> Vec<String> {
     out
 }
 
+/// Every key declared more than once in one language folder (`<crate>/texts/<lang>/*.ftl`), in the same file or
+/// across two files of that folder: a second declaration silently overrides the first when Fluent loads the folder.
+fn duplicate_keys(files: &[(String, Vec<u8>)]) -> Vec<String> {
+    let mut seen: BTreeMap<(&str, &str), BTreeMap<String, (&str, usize)>> = BTreeMap::new();
+    let mut out = Vec::new();
+    for (path, bytes) in files {
+        let Some((folder, rest)) = path.split_once("/texts/") else {
+            continue;
+        };
+        let Some((language, file)) = rest.split_once('/') else {
+            continue;
+        };
+        if !file.ends_with(".ftl") || file.contains('/') {
+            continue;
+        }
+        let keys = seen.entry((folder, language)).or_default();
+        for (n, line) in String::from_utf8_lossy(bytes).lines().enumerate() {
+            let Some(key) = key_of(line) else {
+                continue;
+            };
+            let line_no = n + 1;
+            if let Some(&(first_file, first_line)) = keys.get(key) {
+                out.push(format!(
+                    "{path}:{line_no}: duplicate key `{key}` (already declared in {first_file}:{first_line})"
+                ));
+            } else {
+                keys.insert(key.to_owned(), (file, line_no));
+            }
+        }
+    }
+    out
+}
+
 /// The key a line of a text file declares: its `<id> =`, the id starting with a letter.
 fn key_of(line: &str) -> Option<&str> {
     let (id, _) = line.split_once(" =")?;
@@ -158,7 +192,7 @@ fn untranslated(template: &[crate::book_po::Entry], dutch: &[crate::book_po::Ent
 
 #[cfg(test)]
 mod tests {
-    use super::{missing_keys, quotes_otherwise, untranslated};
+    use super::{duplicate_keys, missing_keys, quotes_otherwise, untranslated};
     use crate::book_po::parse;
 
     /// A key of a crate's English texts that its Dutch folder lacks is named with the folder and the English file; a
@@ -189,6 +223,29 @@ mod tests {
         assert_eq!(
             missing_keys(&files),
             [named("menu-edit", "menu.ftl"), named("tool-wire", "tools.ftl")]
+        );
+    }
+
+    /// A key declared twice in one language folder (in one file or across two files) is refused; the same key in
+    /// another language or another crate is not.
+    #[test]
+    fn a_duplicate_key_in_a_language_folder_is_named() {
+        let file = |path: &str, text: &str| (path.to_owned(), text.as_bytes().to_vec());
+        let files = vec![
+            file(
+                "crates/a/texts/en-GB/session.ftl",
+                "error-pin = First\nerror-other = Other\nerror-pin = Second\n",
+            ),
+            file("crates/a/texts/nl-NL/a.ftl", "error-pin = Eerste\n"),
+            file("crates/a/texts/nl-NL/b.ftl", "error-pin = Tweede\n"),
+            file("crates/b/texts/en-GB/session.ftl", "error-pin = Other crate\n"),
+        ];
+        assert_eq!(
+            duplicate_keys(&files),
+            [
+                "crates/a/texts/en-GB/session.ftl:3: duplicate key `error-pin` (already declared in session.ftl:1)",
+                "crates/a/texts/nl-NL/b.ftl:1: duplicate key `error-pin` (already declared in a.ftl:1)",
+            ]
         );
     }
 

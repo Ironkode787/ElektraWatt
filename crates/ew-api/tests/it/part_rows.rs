@@ -1115,6 +1115,26 @@ fn a_hole_row_names_only_the_cells_it_lacks() {
     );
 }
 
+/// A pin's potential that is none of the list is refused with `error-part-pin-role` in both languages (a duplicate
+/// key in `session.ftl` previously masked this wording).
+#[test]
+fn an_unknown_pin_potential_is_refused_in_words() {
+    let s = common::new_project(7);
+    let mut d = s.new_part_draft().expect("a new part");
+    let pin = d.add_pin(Some("1"));
+    let Err(PartDraftError::Field(m)) = d.set_pin(pin, None, Some("bogus"), None) else {
+        panic!("unknown potential role must be refused");
+    };
+    assert_eq!(m.text.key(), "error-part-pin-role");
+    assert_eq!(
+        ["en-GB", "nl-NL"].map(|l| ew_api::catalogue().text_or_english(&m.text, l)),
+        [
+            "bogus is no potential a pin can carry",
+            "bogus is geen potentiaal die een pen kan voeren",
+        ]
+    );
+}
+
 /// Every table of the sheet takes its rows in the order a person types them (FT-2815): saved and opened again, the sheet
 /// shows them all, those of a list that has a key in the order of its keys and those of any other list as typed.
 #[test]
