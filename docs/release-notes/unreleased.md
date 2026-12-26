@@ -223,6 +223,7 @@ change here.
 - behaviour-change: Import outline… has an Import report on the part's front that says what the import left out of the drawing; `ew import dxf --as outline` prints it.
 - behaviour-change: A DXF or DWG imported as a page or as an underlay says how many findings the import has and opens Messages on them, as a QElectroTech file does; a line on a frozen layer was left out without a word.
 - behaviour-change: Import outline… takes the boundary of a filled area as a line of the outline; a filled front with a hole gave the hole alone.
+- behaviour-change: A form's table gives each column at least the width of its header and scrolls sideways where they do not fit; the headers of Rows of your own… on a wide list were painted over each other.
 
 ## Known limitations
 

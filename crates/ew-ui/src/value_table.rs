@@ -8,8 +8,9 @@
 //! an inline field drawn in its editing look while it has the focus (`color.surface.panel`, a 1-px accent border,
 //! `radius.sm`, inset 2 px), a remove button (`x`) at each row's end, and the table's add button under it ("Add value
 //! set", [`FormTable::add_key`]). Columns
-//! share the width the first column and the remove button leave, never under `size.table_column.min`; a table wider
-//! than the dialog scrolls sideways. Each edit is a view event; the shell keeps the table (no preview, no command).
+//! share the width the first column and the remove button leave, never under `size.table_column.min` or what their own
+//! header needs; a table wider than the dialog scrolls sideways. Each edit is a view event; the shell keeps the table
+//! (no preview, no command).
 //!
 //! **Accessibility.** A row is named by the table's own row word, its `form-table-row-<name>` text ("value set 2",
 //! Copy pages…'s "text to change 2"), as its add button is: a cell field "`<column>`, `<row>`", the first
@@ -43,13 +44,28 @@ fn small_strong(t: &Tokens) -> egui::FontId {
     })
 }
 
-/// The width of each variable column: the share of `rest` (the width the first column and the remove button leave),
-/// never under `min`.
-pub(crate) fn column_width(rest: f32, columns: usize, min: f32) -> f32 {
-    if columns == 0 {
-        return min;
+/// The width of each variable column: an equal share of `rest` (the width the first column and the remove button
+/// leave), never under `min` or what its header needs (`needs`). What a wide header takes over the share comes off the
+/// others. Where the headers need more than `rest` the table scrolls, and no column is narrower than the equal share.
+fn column_widths(rest: f32, needs: &[f32], min: f32) -> Vec<f32> {
+    let floors: Vec<f32> = needs.iter().map(|need| need.max(min)).collect();
+    if floors.iter().sum::<f32>() > rest {
+        let equal = (rest / floors.len().max(1) as f32).max(min);
+        return floors.into_iter().map(|floor| floor.max(equal)).collect();
     }
-    (rest / columns as f32).max(min)
+    // From the widest down: a column that needs more than an equal share of what is left takes its need.
+    let mut widest = floors.clone();
+    widest.sort_by(|a, b| b.total_cmp(a));
+    let (mut left, mut share) = (rest, min);
+    for (i, floor) in widest.iter().enumerate() {
+        let equal = left / (widest.len() - i) as f32;
+        if *floor <= equal {
+            share = equal;
+            break;
+        }
+        left -= floor;
+    }
+    floors.into_iter().map(|floor| floor.max(share)).collect()
 }
 
 /// One cell field: frameless, `size.row` high, its editing look while focused. `true` when its text changed (`text`
@@ -152,22 +168,33 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) -> O
         return None;
     }
     let mut hovered = None;
+    let labels: Vec<String> = (table.columns.iter())
+        .map(|(name, ty)| {
+            if ty.is_empty() || ty == TICK {
+                name.clone()
+            } else {
+                strings::format(key!("macro-value-label"), &[name, &var_type_word(ty)])
+            }
+        })
+        .collect();
+    // What a column needs for its header, with the cells' `space.4` at each side: no column is narrower, so that no
+    // header runs into the next. A column of ticks holds its tick box too.
+    let header_width = |label: &str, least: f32| {
+        let width = ui
+            .painter()
+            .layout_no_wrap(label.to_owned(), small_strong(&t), t.text_secondary.color32())
+            .size()
+            .x;
+        (width.max(least) + 2.0 * t.space_4).ceil()
+    };
+    let needs: Vec<f32> = (labels.iter().zip(&table.columns))
+        .map(|(label, (_, ty))| header_width(label, if ty == TICK { t.size_row } else { 0.0 }))
+        .collect();
+    let key_need = header_width(strings::text(table.key_label), 0.0);
     // A table of ticks only (Drilling…'s surfaces) gives its tick columns their header's width and the first column the
     // rest, so that a row's long words do not run under a tick.
     let ticks_only = table.columns.iter().all(|(_, ty)| ty == TICK);
-    let tick_width = |name: &str| {
-        let label = ui
-            .painter()
-            .layout_no_wrap(name.to_owned(), small_strong(&t), t.text_secondary.color32())
-            .size()
-            .x;
-        (label.max(t.size_row) + 2.0 * t.space_4).ceil()
-    };
-    let ticks: f32 = if ticks_only {
-        table.columns.iter().map(|(name, _)| tick_width(name)).sum()
-    } else {
-        0.0
-    };
+    let ticks: f32 = if ticks_only { needs.iter().sum() } else { 0.0 };
     // Given rows are text: the first column is as wide as its longest row, so that a long wire name does not run
     // into the next column (the Cable form's "J-E-206-N → -1X1:2/b"), up to half the table, or all the ticks leave.
     let typed = table.keys_typed();
@@ -207,18 +234,20 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) -> O
             .max(t.size_table_column)
             .min(ui.available_width() / 3.0)
     };
+    let key_width = key_width.max(key_need);
     let remove_width = if table.fixed {
         0.0
     } else {
         t.size_control_inline + t.space_2
     };
-    let rest = ui.available_width() - key_width - remove_width;
-    let width = if ticks_only && table.fixed {
-        ticks / table.columns.len().max(1) as f32
+    let rest = if ticks_only && table.fixed {
+        ticks
     } else {
-        column_width(rest, table.columns.len(), t.size_table_column_min)
+        ui.available_width() - key_width - remove_width
     };
-    let total = key_width + width * table.columns.len() as f32 + remove_width;
+    // The one width of column `i`, its header's and its cells'.
+    let widths = column_widths(rest, &needs, t.size_table_column_min);
+    let total = key_width + widths.iter().sum::<f32>() + remove_width;
     egui::ScrollArea::horizontal()
         .id_salt("form-value-table")
         .show(ui, |ui| {
@@ -230,17 +259,9 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) -> O
             painter.rect_filled(header, egui::CornerRadius::ZERO, t.surface_sunken.color32());
             let font = small_strong(&t);
             let mut x = header.left();
-            let labels = std::iter::once((strings::text(table.key_label).to_owned(), key_width)).chain(
-                table.columns.iter().map(|(name, ty)| {
-                    let label = if ty.is_empty() || ty == TICK {
-                        name.clone()
-                    } else {
-                        strings::format(key!("macro-value-label"), &[name, &var_type_word(ty)])
-                    };
-                    (label, width)
-                }),
-            );
-            for (label, w) in labels {
+            let headers = std::iter::once((strings::text(table.key_label), key_width))
+                .chain(labels.iter().map(String::as_str).zip(widths.iter().copied()));
+            for (label, w) in headers {
                 painter.text(
                     egui::pos2(x + t.space_4, header.center().y),
                     egui::Align2::LEFT_CENTER,
@@ -315,7 +336,13 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) -> O
                                 events.push(Event::FormTableCell(i, None, key));
                             }
                         }
-                        for (c, ((col, ty), value)) in table.columns.iter().zip(&row.cells).enumerate() {
+                        for (c, (((col, ty), value), width)) in table
+                            .columns
+                            .iter()
+                            .zip(&row.cells)
+                            .zip(widths.iter().copied())
+                            .enumerate()
+                        {
                             // A column of ticks (Give location's devices): a tick box named by its column and row.
                             if ty == TICK {
                                 let (rect, _) = ui
@@ -413,12 +440,22 @@ pub(crate) fn show(ui: &mut Ui, table: &FormTable, events: &mut Vec<Event>) -> O
 
 #[cfg(test)]
 mod tests {
-    use super::column_width;
+    use super::column_widths;
 
     #[test]
-    fn columns_share_the_rest_and_keep_their_minimum() {
-        assert_eq!(column_width(300.0, 3, 80.0), 100.0);
-        assert_eq!(column_width(100.0, 3, 80.0), 80.0);
-        assert_eq!(column_width(100.0, 0, 80.0), 80.0);
+    fn columns_share_the_rest_and_keep_their_minimum_and_their_headers_width() {
+        assert_eq!(column_widths(300.0, &[0.0; 3], 80.0), [100.0; 3]);
+        assert_eq!(column_widths(100.0, &[0.0; 3], 80.0), [80.0; 3]);
+        assert_eq!(column_widths(100.0, &[], 80.0), [0.0; 0]);
+        // A wide header takes its width off the others, and the table stays as wide as it was.
+        assert_eq!(
+            column_widths(300.0, &[50.0, 150.0, 50.0], 40.0),
+            [75.0, 150.0, 75.0]
+        );
+        // Headers that need more than there is: each as wide as its own, and none under the equal share.
+        assert_eq!(
+            column_widths(180.0, &[150.0, 90.0, 30.0], 40.0),
+            [150.0, 90.0, 60.0]
+        );
     }
 }
