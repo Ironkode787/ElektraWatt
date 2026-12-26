@@ -1052,6 +1052,7 @@ via-colour-no-row = ingebouwde standaard: het kleurprofiel heeft geen regel voor
 protected-by-supply = { $p0 }, { $p1 } A
 protected-by-unrated = { $p0 }, geen nominale stroom
 via-no-protection = geen beveiligingsapparaat vóór de draad bepaalt de doorsnede
+via-unrated-protection = { $p0 } heeft geen nominale stroom
 via-frozen = vastgezet
 via-frozen-sign-hidden = vastgezet (teken verborgen)
 via-wire-numbering = draadnummering

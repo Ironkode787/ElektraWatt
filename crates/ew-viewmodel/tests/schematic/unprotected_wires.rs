@@ -389,7 +389,17 @@ fn a_breaker_without_a_rated_current_is_named_until_it_has_one() {
     wire(&mut s, &[&pins[1], &format!("{filter}:1")]);
     wire(&mut s, &[&pins[2], &format!("{lamp}:X1")]);
     let [before, behind, through] = pins.clone().map(|pin| number(&mut s, &pin));
-    let thin = size(&mut s, &pins[1]).0;
+    let thin = size(&mut s, &pins[1]);
+    assert!(
+        thin.1.contains(&format!("{breaker} has no rated current")),
+        "{thin:?}"
+    );
+    let thin_through = size(&mut s, &pins[2]);
+    assert!(
+        thin_through.1.contains(&format!("{breaker} has no rated current")),
+        "{thin_through:?}"
+    );
+    let thin = thin.0;
 
     let said = found(&tmp, &mut s, "EW-POT-025");
     assert!(

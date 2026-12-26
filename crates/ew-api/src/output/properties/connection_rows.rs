@@ -344,6 +344,9 @@ impl Session {
                                 text!("via-no-supply")
                             }
                             ew_derive::Unrated::NoProtection => text!("via-no-protection"),
+                            ew_derive::Unrated::UnratedProtection(device) => {
+                                text!("via-unrated-protection", device_tag_text(q, device))
+                            }
                         });
                         Provenance::Derived {
                             via: super::via_joined(std::iter::once(via.clone()).chain(why)).unwrap_or(via),

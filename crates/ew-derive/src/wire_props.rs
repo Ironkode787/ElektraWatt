@@ -34,7 +34,7 @@ use ew_schema::{
 
 use crate::potentials::{PotentialId, potential_id_at, potential_part};
 use crate::profile;
-use crate::protection::{Protection, Reach, is_fed, protected};
+use crate::protection::{Protection, Protector, Reach, is_fed, protected};
 use crate::query::{Policy, Query};
 use crate::settings;
 use crate::supply::{current_of, currents_differ};
@@ -552,11 +552,14 @@ pub enum Unrated {
     /// Only supplies that state nothing reach it, before any protective device, and it returns the circuit of none that is
     /// known.
     NoProtection,
+    /// It stands behind this protective device, which states no rated current.
+    UnratedProtection(Id<Device>),
 }
 
 /// Why no protective device's rating sizes the connection `conn` (doc 08 §4.2): a protective device at an end that no
-/// supply feeds, else no supply reaching its potential, else no protective device upstream; `None` where a rating sizes
-/// the wire ([`wire_rating`], a return's largest feeder too), and where what protects it states none.
+/// supply feeds, else no supply reaching its potential, else no protective device upstream, else a protective device
+/// upstream without a rated current; `None` where a rating sizes the wire ([`wire_rating`], a return's largest feeder
+/// too).
 pub fn unrated(q: &Q, conn: Id<Connection>) -> Option<Unrated> {
     let c = q.connections().get(conn)?;
     let potential = [&c.a, &c.b]
@@ -574,7 +577,11 @@ pub fn unrated(q: &Q, conn: Id<Connection>) -> Option<Unrated> {
     if !is_fed(q, potential) {
         return Some(Unrated::NoSupply);
     }
-    (protected(q, potential).by.is_none()).then_some(Unrated::NoProtection)
+    match protected(q, potential).by {
+        None => Some(Unrated::NoProtection),
+        Some(Protector::Device(device)) => Some(Unrated::UnratedProtection(device)),
+        Some(Protector::Supply(_)) => None,
+    }
 }
 
 /// The reads shared by the wires of one query.
