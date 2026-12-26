@@ -232,15 +232,10 @@ pub struct Fragment {
 /// page-based numbering get the next free counter of their main page's scope from online numbering, in the order of
 /// their anchor cells (FR-NUM-028), so the tags follow the pasted positions and not the minted IDs. (7) A page item of a kind this
 /// version does not know is left out before any ID is minted, and a wire marker whose connection list is empty
-/// after effect 4 is not inserted, each with a notice. (8) A cut and its paste are a move: a device of the target
-/// project that the fragment's symbols drew and no symbol draws now (Cut left it unplaced) comes back itself
-/// (`Insertion::unplaced_devices`): it, its functions, the strip of such a terminal, a module's channels and the device
-/// links between such devices keep their IDs, parts, frozen tags, counters, levels and data and are not inserted again; the pasted symbols, wires and bridges draw them. What
-/// the cut left of them goes in the same transaction: the fragment's wires and junctions the project still holds (they
-/// are pasted anew) and a wire drawn on another page than the target that ends at such a device, which a notice per
-/// page counts. A wire on the target page that ends at such a device follows its new pin as a drag's wires do
-/// (`rep.move`, `geometry::follow_end`). (9) The copied terminals of a strip of `strips` go on with a strip of the
-/// project, numbered and placed as `terminal.move` brings them there, and no new strip is left; refused as it refuses.
+/// after effect 4 is not inserted, each with a notice. (8) The copied terminals of a strip of `strips` go on with a strip
+/// of the project, numbered and placed as `terminal.move` brings them there, and no new strip is left; refused as it
+/// refuses. A paste makes every record anew: a cut removes nothing, and its paste in the window moves what it cut
+/// (`rep.move`), so nothing comes back here.
 ///
 /// Cost: `Bulk` above 500 records. Outcome: the first pasted representation; the notices name every cleared
 /// reference and unmatched structure node.
@@ -282,8 +277,7 @@ pub struct StripGoesOn {
 
 impl PasteFragment {
     /// The copied terminals of each strip of [`PasteFragment::strips`] come to the strip it goes on with, by the one
-    /// function by which a terminal changes its strip; the copied strip goes. A strip a cut left unplaced came back
-    /// itself (effect 8), so nothing of it changes.
+    /// function by which a terminal changes its strip; the copied strip goes.
     fn go_on(&self, tx: &mut TxBuilder<'_>, members: &[(Uuid, Uuid)]) -> Result<(), CmdError> {
         for (i, s) in self.strips.iter().enumerate() {
             let bad = |member: &str| {
@@ -359,7 +353,6 @@ impl Command for PasteFragment {
             keep_frozen: false,
             keep_counter: BTreeSet::new(),
             keep_refs: BTreeSet::new(),
-            keep_unplaced: true,
             folios: None,
             bounded: true,
         };

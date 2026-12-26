@@ -89,10 +89,6 @@ pub(crate) struct Insertion<'f> {
     /// Project records a reference to which stays when the project holds them (the devices a macro's `device_ref`
     /// variables name); any other reference outside the fragment resolves as effect 3 says.
     pub(crate) keep_refs: BTreeSet<Uuid>,
-    /// Whether a device the project still holds comes back itself where the fragment's symbols drew it and none of
-    /// them is drawn any more ([`Insertion::unplaced_devices`]: a cut left it so), its functions and a strip it
-    /// belongs to with it (`edit.paste`); a macro and a copy of pages make every device anew.
-    pub(crate) keep_unplaced: bool,
     /// The folio of each page record by its source ID (`page.copy` with an offset); `None` proposes the folios after
     /// [`Insertion::page`] (a page macro, `page.copy` with `after`).
     pub(crate) folios: Option<&'f BTreeMap<Uuid, ew_schema::Folio>>,
@@ -656,110 +652,6 @@ impl Insertion<'_> {
         Ok(out)
     }
 
-    /// The devices of the fragment that a cut left unplaced, with their functions, by (kind, source ID) (doc 06 §3.6),
-    /// and the functions those cut symbols drew (`cut_functions`): a device the project holds with every function the
-    /// fragment gives it, some of them drawn by the fragment's symbols and none of those drawn by a symbol of the
-    /// project now. The strip of such a terminal comes along with its functions, so that a terminal comes back to its
-    /// own strip, and so do the channels of such a module, the device links between such devices and the potential and
-    /// medium definitions at such a device that the project holds.
-    fn unplaced_devices(
-        &self,
-        tx: &TxBuilder<'_>,
-        keys: &[RecordAt],
-    ) -> (BTreeSet<(Kind, Uuid)>, BTreeSet<Id<ew_schema::Function>>) {
-        let typed = |kind: Kind| {
-            keys.iter()
-                .filter(move |k| k.1 == kind)
-                .filter_map(|k| Record::from_value(self.record_value(k.0).clone()).ok())
-        };
-        // The fragment's functions by their device, and the functions its symbols draw.
-        let mut functions: BTreeMap<Uuid, Vec<Uuid>> = BTreeMap::new();
-        for r in typed(Kind::Function) {
-            if let Record::Function(f) = r
-                && let Some(d) = f.device
-            {
-                functions.entry(d.as_uuid()).or_default().push(f.id.as_uuid());
-            }
-        }
-        let mut drawn: BTreeSet<Uuid> = BTreeSet::new();
-        for r in typed(Kind::Representation) {
-            if let Record::Representation(rep) = r {
-                drawn.extend(rep.functions.iter().map(|f| f.as_uuid()));
-                drawn.extend(rep.pin_map.as_slice().iter().map(|p| p.function.as_uuid()));
-            }
-        }
-        let held = |d: Uuid| tx.get::<Device>(Id::from_uuid(d)).is_some();
-        let mut kept = BTreeSet::new();
-        let mut cut_functions = BTreeSet::new();
-        for (d, fs) in &functions {
-            let own = fs.iter().all(|f| {
-                tx.get::<ew_schema::Function>(Id::from_uuid(*f))
-                    .is_some_and(|x| x.device.map(|x| x.as_uuid()) == Some(*d))
-            });
-            let shown: Vec<Uuid> = fs.iter().copied().filter(|f| drawn.contains(f)).collect();
-            if held(*d)
-                && own
-                && !shown.is_empty()
-                && shown
-                    .iter()
-                    .all(|f| tx.reps_of_function(Id::from_uuid(*f)).is_empty())
-            {
-                kept.insert((Kind::Device, *d));
-                kept.extend(fs.iter().map(|f| (Kind::Function, *f)));
-                cut_functions.extend(shown.iter().map(|f| Id::from_uuid(*f)));
-            }
-        }
-        let strips: Vec<Uuid> = kept
-            .iter()
-            .filter(|k| k.0 == Kind::Device)
-            .filter_map(|k| {
-                let d = tx.get::<Device>(Id::from_uuid(k.1))?;
-                d.aspects.terminal.as_ref().map(|t| t.strip.as_uuid())
-            })
-            .collect();
-        for s in strips {
-            if held(s) && keys.iter().any(|k| k.1 == Kind::Device && k.2 == s) {
-                kept.insert((Kind::Device, s));
-                kept.extend(
-                    functions
-                        .get(&s)
-                        .into_iter()
-                        .flatten()
-                        .map(|f| (Kind::Function, *f)),
-                );
-            }
-        }
-        // A kept module's channels, a link between kept devices and a definition at a kept device are the project's
-        // records still.
-        let device_kept = |d: ew_ids::Id<Device>| kept.contains(&(Kind::Device, d.as_uuid()));
-        let stays =
-            |at: &Endpoint| matches!(at, Endpoint::Cp(f, _) if kept.contains(&(Kind::Function, f.as_uuid())));
-        let mut records = BTreeSet::new();
-        let attached = [
-            Kind::Channel,
-            Kind::DeviceLink,
-            Kind::PotentialDef,
-            Kind::MediumDef,
-        ];
-        for r in attached.into_iter().flat_map(&typed) {
-            let (key, with) = match &r {
-                Record::Channel(c) => ((Kind::Channel, c.id.as_uuid()), device_kept(c.module)),
-                Record::DeviceLink(l) => (
-                    (Kind::DeviceLink, l.id.as_uuid()),
-                    device_kept(l.from) && device_kept(l.to),
-                ),
-                Record::PotentialDef(p) => ((Kind::PotentialDef, p.id.as_uuid()), stays(&p.at)),
-                Record::MediumDef(m) => ((Kind::MediumDef, m.id.as_uuid()), stays(&m.at)),
-                _ => continue,
-            };
-            if with && tx.row(&(key.0, Id::from_uuid(key.1))).is_some() {
-                records.insert(key);
-            }
-        }
-        kept.extend(records);
-        (kept, cut_functions)
-    }
-
     /// The media of the fragment that the project has, each by the project's own: the same record in its own project, else
     /// one of the same name ([`one_name`]), kind and pressure. The others are inserted.
     fn held_media(
@@ -885,79 +777,23 @@ impl Insertion<'_> {
         // the tags numbering gives them (doc 06 §3.6). What it left unbound is said first, the rest in this order.
         let mut notices: Vec<Said> = Vec::new();
         let same_project = self.fragment.project.as_uuid() == tx.project().id.as_uuid();
-        // Effect 8: a device a cut left unplaced comes back itself, keeping its ID, its functions and its tag; it is
-        // not inserted again. `cut_functions` holds only the functions the cut symbols drew (doc 06 §3.6).
-        let (kept, cut_functions) = if self.keep_unplaced && same_project {
-            self.unplaced_devices(tx, &keys)
-        } else {
-            (BTreeSet::new(), BTreeSet::new())
-        };
-        // What a paste still answers itself before its wires are written (doc 06 §3.6 "What goes with what moves"):
-        // 1. Cut wire or copy: in its own project (once effect 8 drops what the cut left open), a wire the project no
-        //    longer holds comes back under its own ID with its core or bus cable, so a second paste finds it held.
-        // 2. Page read again: when the project holds none of the fragment's symbols any more, judge the target page.
-        // 3. Cable mark: left out via `cable_mark::is_cable_mark_by` so `follow_moves` places it where cores come back.
+        // The fragment's connections, by which a cable's mark is told apart.
         let mut frag_conns: BTreeMap<Uuid, Connection> = BTreeMap::new();
-        let mut cut_wires: BTreeSet<Uuid> = BTreeSet::new();
-        let mut has_reps = false;
-        let mut all_reps_absent = true;
-        for &(record_index, kind, id) in &keys {
-            match kind {
-                Kind::Representation => {
-                    has_reps = true;
-                    if tx.get::<Representation>(Id::from_uuid(id)).is_some() {
-                        all_reps_absent = false;
-                    }
-                }
-                Kind::Connection => {
-                    if let Ok(Record::Connection(c)) =
-                        Record::from_value(self.record_value(record_index).clone())
-                    {
-                        if self.keep_unplaced
-                            && same_project
-                            && !self.has_pages()
-                            && (tx.get::<Connection>(Id::from_uuid(id)).is_none() || !kept.is_empty())
-                        {
-                            cut_wires.insert(id);
-                        }
-                        frag_conns.insert(id, c);
-                    }
-                }
-                _ => {}
+        for &(record_index, _, id) in keys.iter().filter(|k| k.1 == Kind::Connection) {
+            if let Ok(Record::Connection(c)) = Record::from_value(self.record_value(record_index).clone()) {
+                frag_conns.insert(id, c);
             }
         }
-        let page_judged = self.keep_unplaced
-            && same_project
-            && !self.has_pages()
-            && has_reps
-            && all_reps_absent
-            && (frag_conns.is_empty() || !cut_wires.is_empty());
-        let core_taken = |tx: &TxBuilder<'_>, k: Id<ew_schema::Conductor>| {
-            tx.iter::<Connection>().iter().any(|c| {
-                matches!(c.kind, ew_schema::ConnectionKind::Core(x) if x == k)
-                    && !cut_wires.contains(&c.id.as_uuid())
-            })
-        };
         let media = self.held_media(tx, &keys, same_project);
-        // Effect 3: the new IDs, in the order of the records' own IDs. Cut wires keep their own IDs.
+        // Effect 3: the new IDs, in the order of the records' own IDs.
         let mut order: Vec<usize> = (0..keys.len()).collect();
         order.sort_by_key(|&i| (keys[i].1.rank(), keys[i].0));
         let to_insert: Vec<usize> = order
             .iter()
             .copied()
-            .filter(|&i| {
-                let key = (keys[i].1, keys[i].2);
-                !kept.contains(&key) && !media.contains_key(&key)
-            })
+            .filter(|&i| !media.contains_key(&(keys[i].1, keys[i].2)))
             .collect();
-        let minted: Vec<usize> = to_insert
-            .iter()
-            .copied()
-            .filter(|&i| !(keys[i].1 == Kind::Connection && cut_wires.contains(&keys[i].2)))
-            .collect();
-        let mut ids = self.mint_ids(tx, &keys, &minted)?;
-        ids.extend(kept.iter().map(|k| (*k, k.1)));
-        ids.extend(cut_wires.iter().map(|&id| ((Kind::Connection, id), id)));
+        let mut ids = self.mint_ids(tx, &keys, &to_insert)?;
         ids.extend(media);
         let plan = Plan {
             ids,
@@ -1001,7 +837,7 @@ impl Insertion<'_> {
             let (record_index, kind, old) = keys[i];
             let at = self.pointer(record_index);
             let mut v = self.record_value(record_index).clone();
-            // Question 3: a cable's mark is left out (`follow_moves` places it where cut cores come back).
+            // A cable's mark is left out: a paste takes no cable.
             if !self.has_pages()
                 && kind == Kind::PageItem
                 && let Ok(Record::PageItem(item)) = Record::from_value(v.clone())
@@ -1041,23 +877,7 @@ impl Insertion<'_> {
             let mut unresolved: Vec<(Vec<Step>, &LinkDecl, Uuid, Option<String>)> = Vec::new();
             for decl in LINKS.iter().filter(|d| d.from == kind) {
                 for (path, target) in occurrences(&v, decl.field) {
-                    let resolved = if kind == Kind::Connection && cut_wires.contains(&old) {
-                        match decl.field {
-                            "kind.core"
-                                if tx.get::<ew_schema::Conductor>(Id::from_uuid(target)).is_some()
-                                    && !core_taken(tx, Id::from_uuid(target)) =>
-                            {
-                                Resolved::Keep
-                            }
-                            "kind.bus.cable" if tx.get::<Device>(Id::from_uuid(target)).is_some() => {
-                                Resolved::Keep
-                            }
-                            _ => self.resolve(tx, &plan, decl, target),
-                        }
-                    } else {
-                        self.resolve(tx, &plan, decl, target)
-                    };
-                    match resolved {
+                    match self.resolve(tx, &plan, decl, target) {
                         Resolved::To(new) => {
                             if let Some(slot) = at_path(&mut v, &path) {
                                 *slot = Value::from(new.hyphenated().to_string());
@@ -1274,55 +1094,10 @@ impl Insertion<'_> {
             self.move_by_steps(tx, &mut typed, grid, steps)?;
         }
         // A fragment with its pages keeps every position as its source holds it (a symbol off the grid too).
-        // Effect 8: what the cut left of the devices that come back goes, so nothing is left behind: the wires of the
-        // fragment and its junctions where the project still holds them (they are pasted anew), and a wire drawn on
-        // another page that ends at such a device (left open there by the cut).
-        if !kept.is_empty() {
-            let mut gone: BTreeSet<ew_model::AnyKey> = BTreeSet::new();
-            for &(_, kind, id) in &keys {
-                if matches!(kind, Kind::Connection | Kind::Junction)
-                    && tx.row(&(kind, Id::from_uuid(id))).is_some()
-                {
-                    gone.insert((kind, Id::from_uuid(id)));
-                }
-            }
-            // The wires left open on another page at functions the cut symbols drew, by page; the notice counts them.
-            let mut open: BTreeMap<Id<Page>, BTreeSet<Id<Connection>>> = BTreeMap::new();
-            for &f in &cut_functions {
-                for c in tx.connections_of_function(f) {
-                    if gone.contains(&(Kind::Connection, c.cast())) {
-                        continue;
-                    }
-                    if let Some(p) = tx
-                        .get::<Connection>(c)
-                        .and_then(|c| c.page)
-                        .filter(|p| *p != page.id)
-                    {
-                        open.entry(p).or_default().insert(c);
-                    }
-                }
-            }
-            for (p, wires) in &open {
-                gone.extend(wires.iter().map(|c| (Kind::Connection, c.cast())));
-                let on = crate::words::page(tx, *p);
-                let named: Vec<ew_l10n::TextArg> =
-                    wires.iter().map(|c| crate::words::wire(tx, *c).into()).collect();
-                // Wires of the project that this transaction removes: named now, as they were.
-                let text = if wires.len() == 1 {
-                    text!("notice-paste-moved-wire-removed", few(named), on)
-                } else {
-                    text!("notice-paste-moved-wires-removed", few(named), on)
-                };
-                notices.push(Box::new(move |_| Some(text.clone())));
-            }
-            let gone: Vec<ew_model::AnyKey> = gone.into_iter().collect();
-            tx.delete_many(&gone)?;
-        }
         // The records, in (kind rank, fragment order).
         // Effect 6 is completed by online numbering (normaliser #4), which numbers the new devices in the order
         // of their anchor cells (FR-NUM-028), whatever IDs this transaction mints.
         let mut out = Inserted::default();
-        let target = page.id;
         let mut after = page;
         for (_, old, record) in typed {
             let key = match record {
@@ -1344,13 +1119,7 @@ impl Insertion<'_> {
                 Record::Device(r) => (Kind::Device, tx.insert(r)?.cast()),
                 Record::Function(r) => (Kind::Function, tx.insert(r)?.cast()),
                 Record::Representation(r) => (Kind::Representation, tx.insert(r)?.cast()),
-                Record::Connection(r) => {
-                    let id = tx.insert::<Connection>(r)?;
-                    if cut_wires.contains(&old) {
-                        tx.wire_moved(id, None);
-                    }
-                    (Kind::Connection, id.cast())
-                }
+                Record::Connection(r) => (Kind::Connection, tx.insert(r)?.cast()),
                 Record::Junction(r) => (Kind::Junction, tx.insert(r)?.cast()),
                 Record::Channel(r) => (Kind::Channel, tx.insert(r)?.cast()),
                 Record::PotentialDef(r) => (Kind::PotentialDef, tx.insert(r)?.cast()),
@@ -1381,72 +1150,10 @@ impl Insertion<'_> {
                 _ => {}
             }
         }
-        // Effect 8 on the target page: a wire there that ends at a function the cut symbols drew (to a device the cut
-        // did not take) follows its new place as a drag's wires do (`rep.move`, `geometry::follow_end`): its end moves
-        // from where the route ended, the point the cut symbol drew, to the pin the pasted symbol draws.
-        if !cut_functions.is_empty() {
-            self.follow_kept_ends(tx, &cut_functions, target, grid)?;
-        }
-        if page_judged {
-            tx.moved_between(target, target);
-        }
         for said in notices {
             tx.notice_named(said);
         }
         Ok(out)
-    }
-
-    /// The wires on `page` that end at a function of `cut_functions` (the functions the cut symbols drew), each end
-    /// moved by [`crate::geometry::follow_end`] from its route's end point to the point the function's new symbol on
-    /// `page` draws that pin at. A wire with no route, or whose end has no symbol on the page, keeps its route.
-    fn follow_kept_ends(
-        &self,
-        tx: &mut TxBuilder<'_>,
-        cut_functions: &BTreeSet<Id<ew_schema::Function>>,
-        page: Id<Page>,
-        grid: Grid,
-    ) -> Result<(), CmdError> {
-        let pin_at = |tx: &TxBuilder<'_>, e: &Endpoint| -> Option<Pt2> {
-            let Endpoint::Cp(f, idx) = e else { return None };
-            if !cut_functions.contains(f) {
-                return None;
-            }
-            tx.reps_of_function(*f).into_iter().find_map(|r| {
-                let rep = tx.get::<Representation>(r).filter(|rep| rep.page == page)?;
-                crate::geometry::rep_cps(tx, &rep)
-                    .into_iter()
-                    .find(|c| c.function == *f && c.idx == *idx)
-                    .map(|c| c.pos)
-            })
-        };
-        let mut wires: BTreeSet<Id<Connection>> = BTreeSet::new();
-        for &f in cut_functions {
-            wires.extend(tx.connections_of_function(f));
-        }
-        for cid in wires {
-            let Some(c) = tx.get::<Connection>(cid).filter(|c| c.page == Some(page)) else {
-                continue;
-            };
-            let (Some(first), Some(last)) = (c.route.first().copied(), c.route.last().copied()) else {
-                continue;
-            };
-            let delta = |to: Option<Pt2>, from: Pt2| {
-                to.and_then(|to| sub(to, from).ok()).filter(|d| *d != Pt2::ORIGIN)
-            };
-            let (da, db) = (delta(pin_at(tx, &c.a), first), delta(pin_at(tx, &c.b), last));
-            if da.is_none() && db.is_none() {
-                continue;
-            }
-            let mut next = (*c).clone();
-            if crate::geometry::follow_ends(&mut next.route, grid, da, db).is_err() {
-                return tx.reject(text!(
-                    "refusal-rep-move-route-out-of-range",
-                    crate::words::wire(tx, cid)
-                ));
-            }
-            tx.put(next);
-        }
-        Ok(())
     }
 }
 
@@ -1544,25 +1251,6 @@ fn one_name(a: &ew_mltext::MlText, b: &ew_mltext::MlText, source: Option<&ew_mlt
         })
         .peekable();
     shared.peek().is_some() && shared.all(|alike| alike)
-}
-
-/// The most things a notice names before it counts the rest.
-const NAMED_FEW: usize = 3;
-
-/// Things a notice names: all of them in a sentence (`a, b and c`), or the first [`NAMED_FEW`] and how many more where
-/// that is more than one.
-fn few(mut items: Vec<ew_l10n::TextArg>) -> ew_l10n::TextArg {
-    if items.len() <= NAMED_FEW + 1 {
-        return crate::words::and_list(items);
-    }
-    let more = items.len() - NAMED_FEW;
-    items.truncate(NAMED_FEW);
-    text!(
-        "notice-words-and-more",
-        crate::words::comma_list(items),
-        more.to_string()
-    )
-    .into()
 }
 
 /// Drops a record's import lineage (`source_ref`): a pasted record is new, not imported, so its lineage is not a

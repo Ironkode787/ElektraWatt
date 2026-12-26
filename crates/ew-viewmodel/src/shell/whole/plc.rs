@@ -7,9 +7,7 @@
 use std::sync::Arc;
 
 use ew_api::AnyCommand;
-use ew_api::commands::PasteFragment;
 use ew_api::output::{RackView, Uuid};
-use serde_json::Value;
 
 use super::Whole;
 use crate::actions::ActionItem;
@@ -106,17 +104,13 @@ impl Whole {
     pub(in crate::shell) fn redrawn_tags(&self, command: &AnyCommand) -> Vec<(Uuid, String)> {
         self.lens::<plc::State>().redrawn_tags(command)
     }
-    /// plc's `pasted_tags`.
-    pub(in crate::shell) fn pasted_tags(&self, records: &[Value]) -> Vec<(Uuid, String)> {
-        self.lens::<plc::State>().pasted_tags(records)
-    }
     /// plc's `retagged_words`.
     pub(in crate::shell) fn retagged_words(&self, name: &str, before: &[(Uuid, String)]) -> Option<String> {
         self.lens::<plc::State>().retagged_words(name, before)
     }
     /// plc's `moved_words`.
-    pub(in crate::shell) fn moved_words(&self, back: &[Uuid], paste: &PasteFragment) -> Option<String> {
-        self.lens::<plc::State>().moved_words(back, paste)
+    pub(in crate::shell) fn moved_words(&self, reps: &[Uuid]) -> Option<String> {
+        self.lens::<plc::State>().moved_words(reps)
     }
     /// plc's `retagged`.
     pub(in crate::shell) fn retagged(&self, before: &[(Uuid, String)]) -> Vec<(Uuid, String, String)> {

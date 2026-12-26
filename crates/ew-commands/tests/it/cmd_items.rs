@@ -947,9 +947,11 @@ fn rep_move_items_rejections() {
         ),
         "/items/1"
     );
-    let mut cross = mv(vec![REP_101F1], vec![on_101.cast()], pt(1, 0));
+    // Items go onto another page (a cut's paste takes its texts so).
+    let mut cross = mv(vec![], vec![on_101.cast()], pt(1, 0));
     cross.page = Some(PAGE_102);
-    assert_eq!(pointer(e.execute(&cross).unwrap_err(), "rep.move"), "/items");
+    e.execute(&cross).expect("onto page 102");
+    assert_eq!(item(&e, on_101).page, PAGE_102);
     assert!(matches!(
         e.execute(&mv(vec![], vec![id::<()>(0x4ff)], pt(1, 0))),
         Err(CmdError::NotFound { .. })

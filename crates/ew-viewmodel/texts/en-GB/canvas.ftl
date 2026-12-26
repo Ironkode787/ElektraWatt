@@ -365,6 +365,7 @@ label-paste-retag = { $p0 } becomes { $p1 }: a tag follows the page its device i
 label-paste-goes-on = goes on as { $p0 } · { $p1 }: new strip
 label-paste-new-strip = new strip · { $p1 }: goes on as { $p0 }
 label-paste = Paste { $p0 }
+label-paste-move = Move { $p0 }
 label-paste-and = { $p0 } and { $p1 }
 label-paste-list = { $p0 }, { $p1 }
 label-paste-symbols = { $p0 ->
@@ -385,6 +386,7 @@ label-paste-dropped = { $p0 ->
     }
 tool-paste = Paste
 hint-paste = Click or { $p0 } to paste; { $p1 } ends
+hint-paste-move = Click or { $p0 } to move. { $p1 } stops
 overview-page-title = Valve terminal { $p0 }
 canvas-solenoid-draw = Draw solenoid { $p0 } on an electrical page…
 canvas-solenoid-draw-here = Draw solenoid { $p0 } on this page…
@@ -493,10 +495,6 @@ preview-move-relocated = { $p0 }: location changes from { $p1 ->
        *[other] { $p2 }
     }
 reason-move-other-location = page { $p0 } has no place outside the structure boxes of another location
-preview-move-stays = { $p0 ->
-        [one] 1 selected text or box stays on page { $p1 }
-       *[other] { $p0 } selected texts and boxes stay on page { $p1 }
-    }
 preview-move-layout-lead = { $p0 ->
         [0] Moves layout { $p1 } to { $p2 }
         [one] Moves layout { $p1 } and 1 device to { $p2 }

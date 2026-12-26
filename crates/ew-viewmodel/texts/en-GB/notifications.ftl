@@ -236,22 +236,10 @@ toast-deleted-wires = { $p0 ->
         [one] 1 wire that ended at the deleted symbols was deleted with them
        *[other] { $p0 } wires that ended at the deleted symbols were deleted with them
     }.
-toast-cut-terminals = { $p0 ->
-        [one] Cut 1 terminal
-       *[other] Cut { $p0 } terminals
-    }.
-toast-cut-symbols = { $p0 ->
-        [one] Cut 1 symbol
-       *[other] Cut { $p0 } symbols
-    }.
-toast-cut-wires = { $p0 ->
-        [one] 1 wire that ended at them is removed with them; a paste keeps the wires between the cut items only
-       *[other] { $p0 } wires that ended at them are removed with them; a paste keeps the wires between the cut items only
-    }.
-toast-cut-annotation-left = { $p0 ->
-        [one] 1 wire leaves a wire annotation that stays on page { $p1 }
-       *[other] { $p0 } wires leave a wire annotation that stays on page { $p1 }
-    }.
+toast-cut = Cut: { $p1 }. { $p0 ->
+        [one] It moves
+       *[other] They move
+    } when you paste.
 toast-terminals-removed = { $p0 ->
         [one] { $p1 } is removed from its strip and the project
        *[other] { $p1 } are removed from their strip and the project
@@ -285,7 +273,6 @@ toast-placed-no-cell = Placed { $p0 }.
 toast-one-symbol = { $p0 } is drawn as one symbol.
 toast-one-symbol-many = { $p0 } devices are drawn as one symbol each.
 toast-retagged = { $p0 }: a device takes its tag from the page that draws its own box, not from a bus page, which shows its interfaces.
-toast-paste-retagged = { $p0 }: a tag follows the page its device is drawn on, and the paste put the cut devices back on this one.
 toast-place-retagged = { $p0 }: a tag follows the page its device is drawn on.
 toast-terminals-to-strip = { $p0 ->
         [one] { $p1 } is now { $p2 }
@@ -444,6 +431,28 @@ toast-dismiss = Dismiss
 toast-name = Notification
 announce-copied = Copied { $p0 }
 toast-copied = Copied { $p0 }. { $p1 } hangs the copy on the pointer; a click puts it down.
+toast-paste-cut-elsewhere = Pasted as a copy. The originals are still in their project.
+toast-not-copied = Not copied: { $p0 }.
+not-copied-bonds = { $p0 ->
+        [one] 1 bond
+       *[other] { $p0 } bonds
+    }
+not-copied-bridges = { $p0 ->
+        [one] 1 bridge
+       *[other] { $p0 } bridges
+    }
+not-copied-cables = { $p0 ->
+        [one] 1 cable
+       *[other] { $p0 } cables
+    }
+not-copied-images = { $p0 ->
+        [one] 1 image
+       *[other] { $p0 } images
+    }
+not-copied-annotations = { $p0 ->
+        [one] 1 wire annotation
+       *[other] { $p0 } wire annotations
+    }
 banner-paste-refused = Not pasted: { $p0 }
 notices-title = Third-party notices
 notices-generated-missing = The notices of the Rust crates are generated for every release (THIRD-PARTY-NOTICES.txt next to the application); this build has none.

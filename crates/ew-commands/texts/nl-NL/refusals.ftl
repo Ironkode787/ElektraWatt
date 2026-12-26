@@ -623,7 +623,8 @@ refusal-rep-move-other-page = { $p0 } staat op { $p1 }, de elementen op { $p2 };
 refusal-rep-anchor-policy-unknown = onbekend ankerbeleid
 refusal-rep-move-steps-other-page = een verplaatsing naar een andere pagina neemt `delta`; `steps` verplaatst op de eigen pagina van de symbolen
 refusal-rep-move-steps-and-delta = geef `steps` of een `delta` die niet nul is, niet beide
-refusal-rep-move-items-other-page = pagina-elementen en structuurkaders verplaatsen op hun eigen pagina; een verplaatsing naar een andere pagina neemt geen `items`
+refusal-rep-move-follows = Een draadaanduiding gaat mee met zijn draden, en een tekst van een symbool met zijn symbool. Verplaats die.
+refusal-rep-move-other-grid = { $p0 } zou niet op het raster van { $p1 } staan. Wijzig het raster van die pagina, of kopieer en plak.
 # The terminals of a strip (device.place, terminal.add).
 refusal-terminal-not-strip = het apparaat is geen klemmenstrook; kies een apparaat met het aspect klemmenstrook
 refusal-terminal-designation-used = aanduiding { $p0 } wordt al gebruikt in de klemmenstrook; kies een andere

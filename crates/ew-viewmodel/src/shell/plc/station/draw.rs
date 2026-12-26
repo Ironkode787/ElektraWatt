@@ -11,8 +11,12 @@
 //!
 //! Not here: what the view shows is in `shell/plc/station.rs`; the rack's edits in `station/rack.rs`.
 
+use std::collections::BTreeSet;
+
 use ew_api::AnyCommand;
-use ew_api::commands::{Command as _, DrawStation, PasteFragment, PlaceBlackBox, PlaceSymbol, StationBox};
+use ew_api::commands::{
+    Command as _, DrawStation, MoveReps, PasteFragment, PlaceBlackBox, PlaceSymbol, StationBox,
+};
 use ew_api::output::{Id, Uuid};
 use serde_json::{Map, Value, json};
 
@@ -1257,7 +1261,8 @@ impl Area<State> {
 
     /// The devices that the box placement `command` draws again, each with its tag now: a station's or a card's box
     /// (`plc.draw_station`), an existing function drawn as a box or by a symbol (`existing_function`) or a new function
-    /// of a device's (`join_device`), or what a paste brings back. Empty for any other command.
+    /// of a device's (`join_device`), what a paste lands or what a move onto another page takes. Empty for any other
+    /// command.
     pub(in crate::shell) fn redrawn_tags(&self, command: &AnyCommand) -> Vec<(Uuid, String)> {
         let Some(session) = self.project_session() else {
             return Vec::new();
@@ -1285,6 +1290,20 @@ impl Area<State> {
             }
         } else if let Ok(Some(paste)) = command.parse::<PasteFragment>() {
             return self.pasted_tags(&paste.fragment.records);
+        } else if let Ok(Some(moved)) = command.parse::<MoveReps>() {
+            // A move onto another page, a cut's paste: the devices it moves, and the strips of the terminals among them.
+            let q = session.query();
+            let reps = moved.reps.iter().filter(|_| moved.page.is_some());
+            let devices: BTreeSet<Uuid> = reps
+                .filter_map(|r| q.reps().get(*r))
+                .flat_map(|r| r.functions.iter())
+                .filter_map(|f| q.functions().get(*f).and_then(|f| f.device))
+                .map(|d| {
+                    let terminal = q.devices().get(d).and_then(|d| d.aspects.terminal.as_ref());
+                    terminal.map_or(d.as_uuid(), |t| t.strip.as_uuid())
+                })
+                .collect();
+            devices.into_iter().collect()
         } else {
             Vec::new()
         };
@@ -1294,10 +1313,10 @@ impl Area<State> {
             .collect()
     }
 
-    /// The devices a paste of the fragment `records` brings back, each with its tag now: those of its records the
-    /// project holds, but a terminal, whose tag is its strip's with its number (doc 06 §3.6: a paste brings back the
-    /// devices a cut left unplaced). The records are the fragment's own document, not a command's parameters.
-    pub(in crate::shell) fn pasted_tags(&self, records: &[Value]) -> Vec<(Uuid, String)> {
+    /// The devices of the fragment `records` the project holds, each with its tag now, but a terminal, whose tag is its
+    /// strip's with its number: a paste can draw one first on the page it lands on, as a strip whose terminals go on.
+    /// The records are the fragment's own document, not a command's parameters.
+    fn pasted_tags(&self, records: &[Value]) -> Vec<(Uuid, String)> {
         let Some(session) = self.project_session() else {
             return Vec::new();
         };
@@ -1318,19 +1337,17 @@ impl Area<State> {
             .collect()
     }
 
-    /// The toast of a placement `name` that changed the tags `before` ([`Self::redrawn_tags`]): of devices placed
-    /// first on a bus page (a device's tag names the page that draws its main function, so its box on a
-    /// schematic page takes that page's tag), or of devices a paste brought back from a cut to another page, whose
-    /// page their tags follow; `None` where no tag changed.
+    /// The toast of a placement or a move `name` that changed the tags `before` ([`Self::redrawn_tags`]): of devices
+    /// placed first on a bus page (a device's tag names the page that draws its main function, so its box on a
+    /// schematic page takes that page's tag), or of devices a paste or a cut's move put on a page their tags follow;
+    /// `None` where no tag changed.
     pub(in crate::shell) fn retagged_words(&self, name: &str, before: &[(Uuid, String)]) -> Option<String> {
         let pairs: Vec<String> = self
             .retagged(before)
             .into_iter()
             .map(|(_, was, now)| strings::format(key!("retag-pair"), &[&was, &now]))
             .collect();
-        let why = if name == PasteFragment::NAME {
-            key!("toast-paste-retagged")
-        } else if name == PlaceSymbol::NAME {
+        let why = if [PasteFragment::NAME, PlaceSymbol::NAME, MoveReps::NAME].contains(&name) {
             key!("toast-place-retagged")
         } else {
             key!("toast-retagged")
@@ -1338,34 +1355,32 @@ impl Area<State> {
         (!pairs.is_empty()).then(|| strings::format(why, &[&pairs.join(", ")]))
     }
 
-    /// What a paste (`edit.paste` with `params`) that brought back the devices `back` a cut left unplaced moved, in
-    /// words for its toast: "Moved 12 terminals of -X1 to page 101." when its symbols are the terminals of one strip,
-    /// else "Moved 3 symbols to page 101."; `None` for a paste of no symbol or with no page on show.
-    pub(in crate::shell) fn moved_words(&self, back: &[Uuid], paste: &PasteFragment) -> Option<String> {
+    /// What a cut's move of the symbols `reps` onto the page on show moved, in words for its toast: "Moved 12 terminals
+    /// of -X1 to page 101." when they are the terminals of one strip, else "Moved 3 symbols to page 101."; `None` for a
+    /// move of no symbol or with no page on show.
+    pub(in crate::shell) fn moved_words(&self, reps: &[Uuid]) -> Option<String> {
         let session = self.project_session()?;
-        let records: Vec<&Value> = paste.fragment.records.iter().collect();
-        let symbols = records.iter().filter(|r| r["$k"] == "representation").count();
-        if symbols == 0 {
+        if reps.is_empty() {
             return None;
         }
         let page = strings::format(key!("refusal-words-page"), &[&self.canvas()?.page().folio]);
         let q = session.query();
-        let device = |id: &Uuid| id.to_string().parse().ok().and_then(|d| q.devices().get(d));
-        let strips: Vec<&Uuid> = back
-            .iter()
-            .filter(|d| device(d).is_some_and(|d| d.aspects.strip.is_some()))
-            .collect();
-        // Every device of the fragment a terminal (of a block of two levels too) or its strip.
-        let only_terminals = records
-            .iter()
-            .filter(|r| r["$k"] == "device")
-            .filter_map(|r| r["id"].as_str()?.parse::<Uuid>().ok())
-            .all(|d| strips.contains(&&d) || device(&d).is_some_and(|d| d.aspects.terminal.is_some()));
-        let n = symbols.to_string();
-        Some(match strips.as_slice() {
-            [strip] if only_terminals => {
-                let tag = session.device_tag(**strip).unwrap_or_default();
-                let key = if symbols == 1 {
+        let mut strips = BTreeSet::new();
+        // Every function every symbol draws a terminal's (of a block of two levels too).
+        let only_terminals = reps.iter().all(|r| {
+            q.reps().get(Id::from_uuid(*r)).is_some_and(|rep| {
+                rep.functions.iter().all(|f| {
+                    let device = q.functions().get(*f).and_then(|f| f.device);
+                    let terminal = device.and_then(|d| q.devices().get(d)?.aspects.terminal.as_ref());
+                    terminal.map(|t| strips.insert(t.strip)).is_some()
+                })
+            })
+        });
+        let n = reps.len().to_string();
+        Some(match strips.first() {
+            Some(strip) if only_terminals && strips.len() == 1 => {
+                let tag = session.device_tag(strip.as_uuid()).unwrap_or_default();
+                let key = if reps.len() == 1 {
                     key!("toast-paste-moved-terminal")
                 } else {
                     key!("toast-paste-moved-terminals")
@@ -1373,7 +1388,7 @@ impl Area<State> {
                 strings::format(key, &[&n, &tag, &page])
             }
             _ => {
-                let key = if symbols == 1 {
+                let key = if reps.len() == 1 {
                     key!("toast-paste-moved-symbol")
                 } else {
                     key!("toast-paste-moved")

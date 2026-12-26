@@ -213,10 +213,6 @@ pub(crate) struct ToolHost {
     pub terminal_part_note: Option<ew_api::Text>,
     /// Terminal…'s kind and part before the name PE proposed those of a protective-earth terminal.
     pub terminal_before_earth: Option<(String, String)>,
-    /// The devices the last Cut left unplaced (a terminal's strip, not the terminal), with their tags as they read
-    /// before it: a paste that brings them back to another page says how their tags followed it (doc 06 §3.6). It
-    /// outlives the clipboard's content: an Undo of the Cut and a later copy leave it until the next paste.
-    pub cut_tags: Vec<(ew_api::output::Uuid, String)>,
     /// The notices of the last command the shell committed (`Outcome::notices`, in the window's words): what a paste
     /// did besides (the wires it removed), which its toast says.
     pub commit_notices: Vec<String>,
@@ -388,21 +384,6 @@ pub enum ResultNote {
         cables: Vec<(EntityRef, String)>,
         /// The terminals removed from the project by their rows of Terminal strips.
         removed: Option<RemovedTerminals>,
-    },
-    /// A cut (Ctrl+X): how many symbols it took, whether all are terminals, the wires drawn to their pins that it
-    /// removes with them (a paste brings back only the wires between the cut items), the page folio and the page's
-    /// wire annotations before the cut (to report wires that leave a staying annotation, doc 06 §3.6).
-    Cut {
-        /// The symbols cut.
-        symbols: usize,
-        /// Whether every symbol cut is a terminal.
-        terminals: bool,
-        /// The wires the cut takes with the symbols.
-        wires: Vec<EntityRef>,
-        /// The page folio.
-        folio: String,
-        /// Each person's wire annotation on the page before the cut and its listed wires.
-        annotations: Vec<(EntityRef, Vec<EntityRef>)>,
     },
 }
 

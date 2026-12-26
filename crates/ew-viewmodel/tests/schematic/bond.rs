@@ -436,15 +436,16 @@ fn the_bonds_terminal_moved_to_another_page_leaves_one_bond() {
     shell.shutdown();
 }
 
-/// Cut on the bond's terminal takes its wire, so the bond with it.
+/// A cut of the bond's terminal takes nothing: the wire and the bond stand until the paste moves them.
 #[test]
-fn a_cut_of_the_bonds_terminal_takes_the_bond() {
+fn a_cut_of_the_bonds_terminal_keeps_the_bond() {
     let tmp = Tmp::new("bond-terminal-cut");
     let (mut shell, _) = with_the_bond(&tmp);
+    let before: Vec<_> = bonds(&mut shell).into_iter().map(|b| b.1).collect();
     done(&mut shell, "select.set", json!({"refs": ["-X1021:8"]}));
     done(&mut shell, "edit.cut", json!({}));
-    assert_eq!(bonds(&mut shell), []);
-    assert_eq!(findings(&mut shell, "EW-POT-002"), 0);
+    let after: Vec<_> = bonds(&mut shell).into_iter().map(|b| b.1).collect();
+    assert_eq!(after, before);
     shell.shutdown();
 }
 

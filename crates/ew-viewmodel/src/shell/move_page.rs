@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Move to page… (doc 06 §3.4): the selected symbols onto another page of its kind, and the preview card a move opens
-//! first, which a PLC card's Move to page shares when it keeps a wire to what stays behind as a pair of interruption
-//! points or leaves selected texts and boxes on the page.
+//! Move to page… (doc 06 §3.4): the selected symbols, texts and boxes onto another page of its kind, and the preview
+//! card a move opens first, which a PLC card's Move to page and a cut's paste onto another page share when it keeps a
+//! wire to what stays behind as a pair of interruption points.
 
 use ew_api::DynCommand;
 use ew_api::commands::{Command as _, CreateSection, KeepAsIps, MoveReps, MoveRepsToNewPage, MoveShares};
@@ -91,15 +91,13 @@ impl Whole {
 impl Frame {
     /// A cross-page move (`rep.move` or `rep.move_to_new_page` as `page_move`, with its `keep` of
     /// [`Whole::move_keep`]): when the move keeps a wire to what stays behind as a pair of interruption points, or
-    /// leaves selected texts and boxes on the page (`leaving`: the page left, its folio and the selected items/boxes,
-    /// judged against the move's own preview), or finds no room on the page it goes to (`crowded`,
+    /// finds no room on the page it goes to (`crowded`,
     /// [`Self::stand_clear`]'s line), or gives a device another location, or `always`, the preview card that lists the
     /// pairs and those lines under its lead, which says how many symbols move to which page (Apply moves); `None`
     /// otherwise, the caller then commits the move as it is, `keep` in it.
     pub(super) fn move_card(
         &mut self,
         page_move: PageMove<'_>,
-        leaving: Option<(Uuid, &str, Vec<Uuid>)>,
         crowded: Option<ew_api::Text>,
         always: bool,
     ) -> Option<Outcome> {
@@ -131,29 +129,12 @@ impl Frame {
             }
             PageMove::Shares(shares, lead) => (shares, Some(lead)),
         };
-        let (notices, relocated, left) = (self.project.as_mut())
+        let (notices, relocated) = (self.project.as_mut())
             .and_then(|p| {
                 let preview = p.session.preview(cmd).ok()?;
-                let left = leaving
-                    .as_ref()
-                    .map_or(0, |(page, _, ids)| p.session.items_staying(&preview, *page, ids));
-                Some((
-                    preview.outcome().notices.clone(),
-                    p.session.relocated(&preview),
-                    left,
-                ))
+                Some((preview.outcome().notices.clone(), p.session.relocated(&preview)))
             })
             .unwrap_or_default();
-        let stays = (left > 0)
-            .then(|| {
-                let (_, folio, _) = leaving.as_ref()?;
-                Some(strings::counted(
-                    crate::count_key!("preview-move-stays"),
-                    left,
-                    vec![(*folio).into()],
-                ))
-            })
-            .flatten();
         let relocated = relocated.into_iter().map(|r| {
             let place = |l: String| if l.is_empty() { "none".to_owned() } else { l };
             strings::keyed(
@@ -167,16 +148,15 @@ impl Frame {
         });
         let warned: Vec<ew_api::Text> = crowded.into_iter().chain(relocated).collect();
         let pairs = notices.iter().any(|n| n.key() == PAIR);
-        let reason = match (pairs, &stays) {
-            (true, _) => key!("reason-move-keeps-wires"),
-            (false, Some(_)) => key!("reason-move-leaves-items"),
-            (false, None) if always || !warned.is_empty() => key!("reason-move-preview"),
-            (false, None) => return None,
+        let reason = if pairs {
+            key!("reason-move-keeps-wires")
+        } else if always || !warned.is_empty() {
+            key!("reason-move-preview")
+        } else {
+            return None;
         };
         // The section made for the new page is among the command's notices, which the card shows.
-        let rows = (warned.into_iter().chain(stays))
-            .map(crate::preview::PreviewNotice::line)
-            .collect();
+        let rows = warned.into_iter().map(crate::preview::PreviewNotice::line).collect();
         let origin = CardOrigin::Bulk {
             rows,
             lead,
@@ -203,11 +183,11 @@ impl Whole {
     }
 
     /// `edit.move_to_page {page}` (Page ▸ Move to page…, which asks for the page when it is left out): the selected
-    /// symbols of the page shown onto the page of folio `page` ([`Self::pages_to_move_to`]), clear of what stands
+    /// symbols, texts and boxes of the page shown onto the page of folio `page` ([`Self::pages_to_move_to`]), clear of what stands
     /// there ([`Frame::stand_clear`]) (`new`: a new page where a made page of this one's kind goes, its folio as New
     /// page proposes it, [`Frame::new_page_folio`]), one undo step. Its preview card comes first
-    /// ([`Frame::move_card`]): what moves where, the pairs of interruption points that keep a wire to what stays
-    /// behind, the selected texts and boxes that stay on the page; Apply moves and shows the page
+    /// ([`Frame::move_card`]): what moves where and the pairs of interruption points that keep a wire to what stays
+    /// behind; Apply moves and shows the page
     /// ([`Frame::moved_to`]).
     pub(crate) fn act_move_to_page(&mut self, p: &Map<String, Value>) -> Outcome {
         let folio = match string_param(p, "page") {
@@ -226,14 +206,11 @@ impl Whole {
         if reps.is_empty() {
             return Outcome::refused(key!("reason-move-select-symbols"));
         }
-        // The selected texts and boxes that actually stay on `here` are read from the move's own preview.
-        let selected_items: Vec<Uuid> = selection_kinds(&self.tools.selection, &page.tables)
+        let items: Vec<_> = selection_kinds(&self.tools.selection, &page.tables)
             .iter()
             .filter(|(_, k)| matches!(k, EntityKind::Item | EntityKind::StructureBox))
-            .map(|(e, _)| e.0)
+            .map(|(e, _)| Id::from_uuid(e.0))
             .collect();
-        let from_folio = page.folio.clone();
-        let leaving = (!selected_items.is_empty()).then_some((here, from_folio.as_str(), selected_items));
         let (number, new_section) = if folio == "new" {
             self.new_page_folio(here)
         } else {
@@ -248,6 +225,7 @@ impl Whole {
                 reps,
                 title: MlText::default(),
                 number,
+                items,
                 new_section,
                 keep,
             };
@@ -262,7 +240,7 @@ impl Whole {
                 delta: Pt2::ORIGIN,
                 page: Some(Id::from_uuid(to)),
                 steps: None,
-                items: Vec::new(),
+                items,
                 routes: Vec::new(),
                 connect: Vec::new(),
                 into: None,
@@ -275,7 +253,7 @@ impl Whole {
             PageMove::ToPage(&to_page)
         };
         // With `always` the card opens (or the preview refuses), so `None` does not come back.
-        self.move_card(page_move, leaving, crowded, true)
+        self.move_card(page_move, crowded, true)
             .unwrap_or(Outcome::Done)
     }
 }

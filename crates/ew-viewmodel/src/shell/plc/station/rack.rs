@@ -204,13 +204,14 @@ impl Area<State> {
                 reps: drawings.iter().map(|(rep, _)| Id::from_uuid(*rep)).collect(),
                 title: MlText::neutral(strings::text(key!("rack-draw-page-title"))),
                 number: None,
+                items: Vec::new(),
                 new_section: None,
                 keep: self.move_keep(),
             };
             if let Some((_, on)) = drawings.first() {
                 (command.number, command.new_section) = self.new_page_folio(*on);
             }
-            if let Some(card) = self.move_card(PageMove::ToNewPage(&command), None, None, false) {
+            if let Some(card) = self.move_card(PageMove::ToNewPage(&command), None, false) {
                 return card;
             }
             let makes = command.new_section.is_some();
@@ -284,7 +285,7 @@ impl Area<State> {
             Ok(line) => line,
             Err(refused) => return refused,
         };
-        if let Some(card) = self.move_card(PageMove::ToPage(&command), None, crowded, false) {
+        if let Some(card) = self.move_card(PageMove::ToPage(&command), crowded, false) {
             return card;
         }
         let out = self.rack_commit(cursor, &command);
@@ -394,7 +395,7 @@ impl Area<State> {
             key!("preview-move-card-lead"),
             vec![tag.into(), crate::shell::card_pages::folio_run(&on).into()],
         );
-        self.move_card(PageMove::Shares(&command, lead), None, crowded, true)
+        self.move_card(PageMove::Shares(&command, lead), crowded, true)
             .unwrap_or(Outcome::Done)
     }
 

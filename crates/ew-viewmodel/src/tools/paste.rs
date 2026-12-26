@@ -18,17 +18,28 @@
 //! nothing, so the Escape chain ends the tool (the revision is unchanged). The tool reads no `Session`: the fragment was
 //! parsed once by the action that armed it, which also gives the strips its terminals can go on with
 //! ([`PasteTool::on_strips`]); `Key(OtherStrip)` (S) → `Transient`: they go on with them or take a new one.
+//!
+//! **A cut that still stands** ([`PasteTool::moving`], doc 06 §3.6) floats what was cut and previews and commits its
+//! move instead: on its own page the drag's `rep.move` by grid steps, on another one `rep.move` onto it (the host shows
+//! its card first where it keeps a wire as a pair of interruption points); put back where it was cut, the cut ends and
+//! nothing moves.
 
 use std::sync::Arc;
 
 use ew_api::AnyCommand;
+use ew_api::commands::{KeepAsIps, MoveReps};
+use ew_api::output::Id;
 use ew_api::window::ParsedFragment;
+use ew_dl::EntityRef;
+use ew_units::{Grid, Nm, Pt2};
 use serde_json::json;
 
+use super::move_keys::release_command;
 use super::{
-    Anchor, Button, CanvasEvent, DynCommand, Ghost, Overlay, OverlayItem, PREVIEW_DWELL_MS, PreviewInfo,
+    Anchor, Button, CanvasEvent, DynCommand, Ghost, HostStep, Overlay, OverlayItem, PREVIEW_DWELL_MS, PreviewInfo,
     Tool, ToolCx, ToolKey, ToolOutput, rect_of,
 };
+use crate::clipboard::Cut;
 use crate::key;
 use crate::strings;
 use ew_api::commands::PasteFragment;
@@ -60,6 +71,10 @@ pub struct PasteTool {
     going_on: bool,
     /// The key that changes it, as the person has it.
     strip_key: String,
+    /// What the copy left behind, in words, for the label.
+    not_copied: Option<String>,
+    /// The cut this paste moves, with the forms its move keeps a wire as a pair with on another page.
+    cut: Option<(Arc<Cut>, Option<KeepAsIps>)>,
 }
 
 impl PasteTool {
@@ -77,7 +92,27 @@ impl PasteTool {
             goes_on: None,
             going_on: false,
             strip_key: String::new(),
+            not_copied: None,
+            cut: None,
         }
+    }
+
+    /// A tool moving `cut`, whose things still stand where they were cut: `fragment`, their copy, floating by the cut's
+    /// anchor and rectangles, which hold what a copy leaves behind too.
+    pub fn moving(mut fragment: ParsedFragment, cut: Arc<Cut>, keep: Option<KeepAsIps>) -> PasteTool {
+        fragment.anchor = cut.anchor;
+        fragment.ghost.clone_from(&cut.ghost);
+        fragment.free = cut.free.iter().copied().collect();
+        let mut tool = PasteTool::new(Arc::new(fragment), 0);
+        tool.cut = Some((cut, keep));
+        tool
+    }
+
+    /// The tool saying what the copy left behind.
+    #[must_use]
+    pub fn not_copied(mut self, words: Option<String>) -> PasteTool {
+        self.not_copied = words;
+        self
     }
 
     /// The tool with the strips the block's terminals can go on with, as the page proposes it.
@@ -241,6 +276,14 @@ impl PasteTool {
     /// representations, wires the connections, other items the texts, graphics and boxes; the records behind them
     /// (devices, functions, junctions) are not counted.
     fn label(&self) -> String {
+        if let Some((cut, _)) = &self.cut {
+            let words = strings::format(key!("label-paste-move"), &[&cut.words()]);
+            return std::iter::once(&words)
+                .chain(&self.notices)
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .join("; ");
+        }
         let what = counts_words(self.put_down.unwrap_or_else(|| self.fragment.counts()));
         let mut text = strings::format(key!("label-paste"), &[&what]);
         if self.dropped > 0 {
@@ -269,15 +312,22 @@ impl PasteTool {
         for n in &self.notices {
             text.push_str(&format!("; {n}"));
         }
+        if let Some(left) = &self.not_copied {
+            text.push_str(&format!(" · {left}"));
+        }
         text
     }
 
-    /// `edit.paste {page, at, fragment, adapt?, strips?}` at the anchor; `None` before the first move or without a page.
+    /// `edit.paste {page, at, fragment, adapt?, strips?}` at the anchor, or for a cut its move there
+    /// ([`Self::move_command`]); `None` before the first move or without a page.
     fn command(&self, cx: &ToolCx<'_>) -> Option<Box<dyn DynCommand>> {
         let (_, at) = self.at?;
         let page = cx.page.tables.page;
         if page.is_nil() {
             return None;
+        }
+        if let Some((cut, keep)) = &self.cut {
+            return Some(Box::new(Self::move_command(cx, cut, keep.clone(), at)?));
         }
         let mut params =
             json!({"page": page.to_string(), "at": [at.0, at.1], "fragment": self.fragment.params});
@@ -289,6 +339,47 @@ impl PasteTool {
             params["strips"] = g.strips.iter().map(on).collect();
         }
         Some(Box::new(AnyCommand::named::<PasteFragment>(params)))
+    }
+
+    /// The move of `cut` to the anchor `at` on the page shown: on the page cut from the drag's `rep.move`
+    /// ([`release_command`]) by the grid steps between the anchors, on another one `rep.move` onto it by their distance,
+    /// with `keep`.
+    fn move_command(cx: &ToolCx<'_>, cut: &Cut, keep: Option<KeepAsIps>, at: (i64, i64)) -> Option<MoveReps> {
+        let page = cx.page.tables.page;
+        if page == cut.page {
+            let (num, den) = cx.snapper.grid();
+            let grid = Grid::new(u64::try_from(num).ok()?, u64::try_from(den).ok()?).ok()?;
+            let step = |to: i64, from: i64| grid.snap(Nm(to)).checked_sub(grid.snap(Nm(from)));
+            let steps = (step(at.0, cut.anchor.0)?, step(at.1, cut.anchor.1)?);
+            let moved: Vec<EntityRef> = cut.things.iter().map(|(id, _)| EntityRef(*id)).collect();
+            return Some(release_command(cx, &moved, steps, cx.connect_on_move));
+        }
+        let (symbols, others) = cut.things.split_at(cut.symbols);
+        Some(MoveReps {
+            reps: symbols.iter().map(|(id, _)| Id::from_uuid(*id)).collect(),
+            delta: Pt2::new(
+                Nm(at.0.checked_sub(cut.anchor.0)?),
+                Nm(at.1.checked_sub(cut.anchor.1)?),
+            ),
+            page: Some(Id::from_uuid(page)),
+            steps: None,
+            items: others.iter().map(|(id, _)| Id::from_uuid(*id)).collect(),
+            routes: Vec::new(),
+            connect: Vec::new(),
+            into: None,
+            keep,
+        })
+    }
+
+    /// The click or Enter that puts the block down: a cut put back where it stands ends the cut, else its command.
+    fn put_it_down(&self, cx: &ToolCx<'_>) -> ToolOutput {
+        let back = self.cut.as_ref().is_some_and(|(cut, _)| {
+            cx.page.tables.page == cut.page && self.at.is_some_and(|(_, at)| at == cut.anchor)
+        });
+        if back {
+            return ToolOutput::Host(HostStep::CutPutBack);
+        }
+        self.command(cx).map_or(ToolOutput::None, ToolOutput::Commit)
     }
 }
 
@@ -317,10 +408,10 @@ impl Tool for PasteTool {
                 if self.outside(cx) {
                     return ToolOutput::Refused(key!("reason-paste-outside"));
                 }
-                self.command(cx).map_or(ToolOutput::None, ToolOutput::Commit)
+                self.put_it_down(cx)
             }
             CanvasEvent::Activate if self.outside(cx) => ToolOutput::Refused(key!("reason-paste-outside")),
-            CanvasEvent::Activate => self.command(cx).map_or(ToolOutput::None, ToolOutput::Commit),
+            CanvasEvent::Activate => self.put_it_down(cx),
             CanvasEvent::Key(ToolKey::OtherStrip) if self.goes_on.is_some() => {
                 self.going_on = !self.going_on;
                 self.tags.clear();
@@ -334,8 +425,23 @@ impl Tool for PasteTool {
 
     fn follows(&self, cmd: &dyn super::DynCommand) -> super::Follows {
         let _ = cmd;
-        // A paste brings back what a cut left unplaced and says what it did; a committed paste returns to Select with
-        // the pasted representations selected.
+        // A cut's move says what it moved and the tags it changed, and gives way to Select with what moved selected, as
+        // a drag does.
+        if let Some((cut, _)) = &self.cut {
+            let symbols = &cut.things[..cut.symbols];
+            return super::Follows {
+                cut_move: true,
+                moved: Some(super::MovedReps {
+                    reps: symbols.iter().map(|(id, _)| id.to_string()).collect(),
+                    seat: true,
+                    turn: false,
+                }),
+                retag: true,
+                gives_way: true,
+                ..super::Follows::default()
+            };
+        }
+        // A committed paste says what it did and returns to Select with the pasted representations selected.
         super::Follows {
             paste: true,
             retag: true,
@@ -344,7 +450,12 @@ impl Tool for PasteTool {
     }
 
     fn status_hint(&self) -> super::Hint {
-        super::Hint::new(key!("hint-paste"), &[super::ENTER, super::ESCAPE])
+        let hint = if self.cut.is_some() {
+            key!("hint-paste-move")
+        } else {
+            key!("hint-paste")
+        };
+        super::Hint::new(hint, &[super::ENTER, super::ESCAPE])
     }
 
     fn ghost(&self) -> Option<Ghost> {

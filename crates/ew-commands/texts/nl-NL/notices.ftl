@@ -7,7 +7,6 @@
 
 # wat een opdracht of een normaliseerder wegliet of aanpaste in plaats van te weigeren (`Outcome.notices`).
 notice-words-and = { $p0 } en { $p1 }
-notice-words-and-more = { $p0 } en nog { $p1 }
 notice-none = geen
 notice-nothing = niets
 notice-lost-bond-gone = de draad tussen { $p0 } en { $p1 } was een potentiaalverbinding en verbindt die twee niet meer, dus de potentiaalverbinding is weg; vraagt de controle erom, kies dan Potentiaalverbinding op de draad die de twee potentialen nu verbindt
@@ -113,8 +112,6 @@ notice-paste-marker = een draadaanduiding op { $p0 } is weggelaten: haar draden 
 notice-page-copy-drawn-elsewhere = kopieën die alleen tekenen wat op de gekopieerde pagina's stond, omdat hun originelen ook op andere pagina's getekend zijn: { $p0 }
 notice-page-copy-frozen-cleared = kopieën die het kenmerk van het schema op hun nieuwe pagina krijgen, omdat het hernoemen hun vastgezette kenmerken liet zoals ze waren: { $p0 }
 notice-page-copy-bus = kopieën op nog geen bus en zonder adres, tot hun buslijn op een buspagina getekend is: { $p0 }
-notice-paste-moved-wire-removed = { $p1 } verliest { $p0 }, die op de verplaatste symbolen eindigde
-notice-paste-moved-wires-removed = { $p1 } verliest { $p0 }, die op de verplaatste symbolen eindigden
 notice-part-drawing-kept-pin = { $p0 } wordt nog getekend zoals eerst: zijn nieuwe artikel { $p1 } heeft geen pin { $p2 }, waar { $p3 } op zit
 notice-join-part-gone-one = { $p0 } is verdwenen met zijn artikel { $p1 }
 notice-join-part-gone-many = { $p0 } is verdwenen met zijn artikelen { $p1 }

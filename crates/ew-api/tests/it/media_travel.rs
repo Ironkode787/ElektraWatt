@@ -90,14 +90,6 @@ fn fragment(s: &Session, reps: &[Uuid]) -> Value {
         .params
 }
 
-/// Removes the symbols `reps` as Cut does.
-fn cut(s: &mut Session, reps: &[Uuid]) {
-    let targets: Vec<Value> = (reps.iter())
-        .map(|r| json!({"kind": "representation", "id": r.to_string()}))
-        .collect();
-    run(s, "edit.delete", json!({ "targets": targets }));
-}
-
 fn paste(s: &mut Session, page: Uuid, fragment: &Value) {
     let params = json!({"page": page.to_string(), "at": fragment["anchor"], "fragment": fragment});
     run(s, "edit.paste", params);
@@ -194,39 +186,6 @@ fn a_renamed_medium_is_not_taken_for_the_one_it_was() {
         media_after(json!({"nl-NL": "Perslucht"}), json!({"en-GB": "Compressed air"})),
         2
     );
-}
-
-/// A cut and its paste move the supply: it keeps its one definition, never two at its port (FI-04).
-#[test]
-fn a_supply_cut_and_pasted_keeps_one_definition() {
-    let mut s = common::sample();
-    let (fragment, before) = (copied(&s), definitions(&s));
-    let page = fluid_page(&mut s);
-    let symbols = supply(&s);
-    cut(&mut s, &symbols);
-    paste(&mut s, page, &fragment);
-    assert_eq!(definitions(&s), before);
-}
-
-/// The potentials 24V and 0V at the supply -101G1 stay its two when it is cut and pasted.
-#[test]
-fn a_power_supply_cut_and_pasted_keeps_its_potentials_once() {
-    let mut s = common::sample();
-    let names = |s: &Session| {
-        let q = s.query();
-        let mut names: Vec<String> = (q.potential_defs().iter())
-            .map(|(_, p)| p.name.to_string())
-            .collect();
-        names.sort();
-        names
-    };
-    let symbols = drawn(&s, "101", "-101G1");
-    let (fragment, before) = (fragment(&s, &symbols), names(&s));
-    run(&mut s, "page.create", json!({"number": 109}));
-    let page = page_of(&s, "109");
-    cut(&mut s, &symbols);
-    paste(&mut s, page, &fragment);
-    assert_eq!(names(&s), before);
 }
 
 #[test]

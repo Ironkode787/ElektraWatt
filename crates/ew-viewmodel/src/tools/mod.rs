@@ -510,6 +510,8 @@ pub enum HostStep {
         /// The new pin: function CP index, page point and direction.
         pin: black_box::BoxCpAt,
     },
+    /// The paste tool's click where its cut was cut from: nothing moves, the cut ends and what was cut is selected.
+    CutPutBack,
     /// The Edit frame tool's click: `choice` is chosen on the frame (Properties shows it).
     FrameChoose {
         /// What is chosen.
@@ -544,9 +546,11 @@ pub struct Follows {
     pub placed: Option<Placement>,
     /// The IP tool's point: what its toast says, and its memory and next name after the commit.
     pub ip: Option<IpCommit>,
-    /// A paste: the tags of what a cut left unplaced compared once, what it did besides said, the tags it changed
-    /// offered to keep, and the pasted representations selected after it.
+    /// A paste: what it did besides said, the tags it changed offered to keep, and the pasted representations selected
+    /// after it.
     pub paste: bool,
+    /// A cut's paste, which moves it: what moved is said, with the tags it changed and Keep.
+    pub cut_move: bool,
     /// The tags of the devices the command draws again are compared after it, and a changed tag is said.
     pub retag: bool,
     /// A drawn wire: an error finding it brings is said at once.

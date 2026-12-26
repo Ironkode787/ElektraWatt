@@ -830,7 +830,6 @@ impl Command for CopyPages {
             keep_frozen: true,
             keep_counter: counted,
             keep_refs: BTreeSet::new(),
-            keep_unplaced: false,
             folios: folios.as_ref(),
             bounded: false,
         };

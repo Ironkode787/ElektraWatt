@@ -6,8 +6,8 @@
 //! deleted itself, one drawn only on other pages is refused, and the toast names the devices that stay without a
 //! symbol.
 //!
-//! Not here: Cut (`shell/clipboard.rs`); the toast's sentence about the devices left without a symbol is made after
-//! the commit in `shell/schematic/editing.rs`.
+//! Not here: Cut (`shell/clipboard.rs`), which removes nothing; the toast's sentence about the devices left without a
+//! symbol is made after the commit in `shell/schematic/editing.rs`.
 
 use std::sync::Arc;
 
@@ -107,18 +107,11 @@ impl Whole {
     /// `edit.delete_selection` (Delete): `edit.delete` with every entity of the selection the page tables
     /// resolve.
     pub(crate) fn act_delete_selection(&mut self) -> Outcome {
-        self.delete_selection(false)
-    }
-
-    /// Delete's `edit.delete` of the selection; for a cut (`cut`) its toast says what the cut took instead, without
-    /// the sentences of the devices and terminals it leaves undrawn (its paste brings them back).
-    pub(super) fn delete_selection(&mut self, cut: bool) -> Outcome {
         // In a station's view Delete takes the card under the cursor out of its slot (a valve off its position); a
         // range of a valve terminal's positions it empties, previewed.
-        if !cut
-            && self
-                .station_tab()
-                .is_some_and(|t| t.to.is_some() && t.to != t.cursor)
+        if self
+            .station_tab()
+            .is_some_and(|t| t.to.is_some() && t.to != t.cursor)
         {
             let empty = Map::from_iter([("op".to_owned(), Value::String("empty".to_owned()))]);
             return run_handler!(self, "plc.rack_positions", &empty);
@@ -129,7 +122,7 @@ impl Whole {
         }
         self.cancel_pending_move();
         // A device or a function selected by reference (`select.set` with `tag:…`) is deleted as
-        // the representations the page shown draws of it, as Cut takes it; a device that no page draws (an empty strip,
+        // the representations the page shown draws of it; a device that no page draws (an empty strip,
         // a device never placed) is deleted itself. A device drawn only on other pages is refused, never deleted there.
         let targets = self.copy_targets();
         let Some(page) = self.canvas().map(|c| Arc::clone(c.page())) else {
@@ -164,9 +157,7 @@ impl Whole {
             let out = self.commit_from_host(&cmd);
             if out == Outcome::Done {
                 self.tools.selection.clear();
-                if !cut {
-                    self.say_taken_off(&taken);
-                }
+                self.say_taken_off(&taken);
             }
             return out;
         }
@@ -215,44 +206,15 @@ impl Whole {
         // The toast counts the wires the delete takes with the symbols. A device that keeps no symbol but stays in the
         // project (EW-CORE-047) is named, with where it stays; terminals left drawn nowhere are counted, with a way to
         // remove them from the project too.
-        let note = if cut {
-            let annotations = self
-                .project_session()
-                .map(|s| {
-                    s.wire_annotations(page.tables.page)
-                        .into_iter()
-                        .map(|(id, conns)| {
-                            (
-                                EntityRef(id),
-                                conns.into_iter().map(EntityRef).collect::<Vec<_>>(),
-                            )
-                        })
-                        .collect::<Vec<_>>()
-                })
-                .unwrap_or_default();
-            (!reps.is_empty()).then(|| ResultNote::Cut {
-                symbols: reps.len(),
-                terminals: page
-                    .tables
-                    .reps
-                    .iter()
-                    .filter(|r| reps.contains(&EntityRef(r.id)))
-                    .all(|r| r.terminal),
-                wires,
-                folio: page.tables.folio.clone(),
-                annotations,
-            })
-        } else {
-            let unplaced = self.devices_kept_unplaced(&reps, &unused);
-            let undrawn = self.terminals_left_undrawn(&reps);
-            let cables = self.cables_of(page.tables.connections.iter().map(|c| c.id));
-            delete_note(&reps, &page.tables, wires, unplaced, undrawn, cables)
-        };
+        let unplaced = self.devices_kept_unplaced(&reps, &unused);
+        let undrawn = self.terminals_left_undrawn(&reps);
+        let cables = self.cables_of(page.tables.connections.iter().map(|c| c.id));
+        let note = delete_note(&reps, &page.tables, wires, unplaced, undrawn, cables);
         let unmounted = self.sensors_unmounted(&page.tables, &reps, &unused);
         let out = self.commit_from_host(&cmd);
         if out == Outcome::Done {
             self.tools.result_note = note;
-            if !cut && !unmounted.is_empty() {
+            if !unmounted.is_empty() {
                 let text = crate::strings::format(
                     key!("toast-sensors-unmounted"),
                     &[&crate::strings::and_list(&unmounted)],

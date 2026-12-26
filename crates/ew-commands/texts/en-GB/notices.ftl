@@ -7,7 +7,6 @@
 
 # What a command or a normaliser dropped or adjusted instead of refusing (`Outcome.notices`), by key.
 notice-words-and = { $p0 } and { $p1 }
-notice-words-and-more = { $p0 } and { $p1 } more
 notice-none = none
 notice-nothing = nothing
 notice-lost-bond-gone = the wire between { $p0 } and { $p1 } was a bond and joins them no more, so the bond is gone; if the check asks for one, choose Bond on the wire that joins the two potentials now
@@ -113,8 +112,6 @@ notice-paste-marker = a wire annotation on { $p0 } was left out: its wires were 
 notice-page-copy-drawn-elsewhere = copies that draw only what stood on the copied pages, as their originals are drawn on other pages too: { $p0 }
 notice-page-copy-frozen-cleared = copies that take the scheme's tag on their new page, as the rename left their frozen tags as they were: { $p0 }
 notice-page-copy-bus = copies on no bus and without an address until their bus line is drawn on a bus page: { $p0 }
-notice-paste-moved-wire-removed = { $p1 } loses { $p0 }, which ended at the moved symbols
-notice-paste-moved-wires-removed = { $p1 } loses { $p0 }, which ended at the moved symbols
 notice-part-drawing-kept-pin = { $p0 } is still drawn as before: its new part { $p1 } has no pin { $p2 }, where { $p3 } is
 notice-join-part-gone-one = { $p0 } went with its part { $p1 }
 notice-join-part-gone-many = { $p0 } went with its parts { $p1 }

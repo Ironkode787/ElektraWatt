@@ -11,7 +11,7 @@ use super::Outcome;
 use crate::shell::Frame;
 use crate::shell::whole::Whole;
 use crate::strings::Key;
-use crate::{key, strings};
+use crate::strings;
 
 /// A banner: the sentence it shows, and its key, which is no sentence in a language and by which a line of a session
 /// record names it (doc 16 §3.11): the key of its text (of its first sentence, where notes follow it:
@@ -265,10 +265,7 @@ impl Whole {
         // What a banner of the outcome is: a failure's message, or the text of a refusal's reason.
         let (banner, refused) = match outcome {
             Outcome::Failed { message } => (Banner::failed(message), false),
-            Outcome::Refused { reason: reason_key } => (
-                Banner::refusal(&reason_key),
-                reason_key != key!("reason-cut-incomplete-items"),
-            ),
+            Outcome::Refused { reason: reason_key } => (Banner::refusal(&reason_key), true),
             // An action that opened its parameter form has not run: its banner stays.
             Outcome::Done
                 if ours

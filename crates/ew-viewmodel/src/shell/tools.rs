@@ -32,6 +32,7 @@ use ew_units::Rect;
 use serde_json::{Map, Value};
 
 use super::canvas_actions::point_mm;
+use super::move_page::PageMove;
 use super::navigation::bump;
 use super::{Focus, Mode, Outcome, RecordedCommand, failed, flag};
 use crate::canvas::{CanvasModel, CanvasPage, PageId, reading_key};
@@ -304,22 +305,39 @@ impl Frame {
             .map(|r| EntityRef(r.id))
             .collect();
         let line = |e: &EntityRef| page.tables.connections.iter().any(|t| t.id == e.0);
-        // An entity's rectangles that touch are outlined as one, around them all: the white casing of a pin name's
-        // own outline cut a lamp's circle where the name stands on it, and the selected lamp read as drawn squashed.
-        let mut out: Vec<(EntityRef, Rect)> = Vec::new();
-        for (e, r) in page
-            .entities
-            .iter()
-            .filter(|(e, _)| (selection.contains(*e) || by_tag.contains(e)) && !line(e))
-        {
-            let mut r = *r;
-            while let Some(i) = out.iter().position(|(o, q)| o == e && touch(*q, r)) {
-                r = r.union(out.swap_remove(i).1);
-            }
-            out.push((*e, r));
-        }
-        out.into_iter().map(|(_, r)| r).collect()
+        outlined(page, |e| (selection.contains(*e) || by_tag.contains(e)) && !line(e))
     }
+
+    /// The rectangles of what the standing cut holds on group `group`'s page, outlined until its paste moves it (doc 06
+    /// §3.6); what is selected shows the selection's outline instead.
+    pub fn cut_rects(&self, group: usize) -> Vec<Rect> {
+        let (Some(c), Some(cut)) = (self.canvas_of(group), self.standing_cut()) else {
+            return Vec::new();
+        };
+        let page = c.page();
+        if page.tables.page != cut.page {
+            return Vec::new();
+        }
+        let selection = &self.tools.selection;
+        outlined(page, |e| {
+            cut.things.iter().any(|(id, _)| *id == e.0) && !selection.contains(*e)
+        })
+    }
+}
+
+/// The rectangles of the entities of `page` that `of` picks, those of one entity that touch as one, around them all:
+/// the white casing of a pin name's own outline cut a lamp's circle where the name stands on it, and the selected lamp
+/// read as drawn squashed.
+fn outlined(page: &CanvasPage, of: impl Fn(&EntityRef) -> bool) -> Vec<Rect> {
+    let mut out: Vec<(EntityRef, Rect)> = Vec::new();
+    for (e, r) in page.entities.iter().filter(|(e, _)| of(e)) {
+        let mut r = *r;
+        while let Some(i) = out.iter().position(|(o, q)| o == e && touch(*q, r)) {
+            r = r.union(out.swap_remove(i).1);
+        }
+        out.push((*e, r));
+    }
+    out.into_iter().map(|(_, r)| r).collect()
 }
 
 impl Whole {
@@ -749,6 +767,7 @@ impl Whole {
                 }
             }
             ToolOutput::Host(crate::tools::HostStep::PinForWire { rep, pin }) => self.pin_for_wire(rep, pin),
+            ToolOutput::Host(crate::tools::HostStep::CutPutBack) => self.cut_put_back(),
             // The Edit frame tool's click, released drag and double click.
             ToolOutput::Host(crate::tools::HostStep::FrameChoose { choice }) => self.frame_choose(choice),
             ToolOutput::Host(crate::tools::HostStep::FrameLine { line, to }) => {
@@ -762,6 +781,11 @@ impl Whole {
                 match self.without_held_copies(cmd).and_then(|c| self.with_terminal(c)) {
                     Ok(cmd) => {
                         let follows = self.tools.tool.follows(cmd.as_ref());
+                        if follows.cut_move
+                            && let Some(card) = self.cut_move_card(cmd.as_ref())
+                        {
+                            return card;
+                        }
                         let out = self.commit_tool(cmd.as_ref(), follows);
                         if out == Outcome::Done {
                             self.tool_typed = None;
@@ -884,7 +908,10 @@ impl Whole {
         };
         self.tools.put_down = true;
         self.tools.drew_existing = follows.drew_existing;
-        let (retag, moved_back) = self.tags_before_commit(any.as_ref(), &follows);
+        let retag = match &any {
+            Some(a) if follows.retag => self.redrawn_tags(a),
+            _ => Vec::new(),
+        };
         // The online report is memoised per revision.
         let errors_before = if follows.wire_errors {
             self.open_errors()
@@ -949,7 +976,7 @@ impl Whole {
             }
             // A placement says them in its result line.
             _ if done && follows.placed.is_none() => {
-                self.say_retagged(cmd, any.as_ref(), &follows, &retag, &moved_back)
+                self.say_retagged(cmd, &follows, &retag)
             }
             _ => {}
         }
@@ -1010,28 +1037,73 @@ impl Whole {
 }
 
 impl Whole {
-    /// The tags of the devices a commit draws again, before it ([`Whole::redrawn_tags`]); a paste that brings
-    /// back what a cut left unplaced compares with the tags before the cut, once, and names the devices it brings back.
-    fn tags_before_commit(
+    /// A cut's paste onto another page with something to say of its wires or its devices shows the move's card first,
+    /// as Move to page… does (doc 06 §3.4), and the paste tool gives way; the card's Apply says what moved.
+    fn cut_move_card(&mut self, cmd: &dyn DynCommand) -> Option<Outcome> {
+        let moved = AnyCommand::of(cmd).ok()?.parse::<MoveReps>().ok()??;
+        moved.page?;
+        let card = self.move_card(PageMove::ToPage(&moved), None, false)?;
+        self.tools.overlay = Overlay::default();
+        self.end_editing_tool();
+        Some(card)
+    }
+
+    /// The symbols `command` moves when it is the standing cut's move onto another page (its card's command).
+    pub(super) fn cut_moved_by(&self, command: &AnyCommand) -> Option<Vec<ew_api::output::Uuid>> {
+        let moved = command.parse::<MoveReps>().ok()??;
+        moved.page?;
+        let cut = self.standing_cut()?;
+        let ids: Vec<_> = (moved.reps.iter().map(|r| r.as_uuid()))
+            .chain(moved.items.iter().map(|i| i.as_uuid()))
+            .collect();
+        (ids.len() == cut.things.len() && ids.iter().zip(&cut.things).all(|(a, (b, _))| a == b))
+            .then(|| ids[..cut.symbols].to_vec())
+    }
+
+    /// After the card of a cut's move applied: what moved is said, with the tags it changed (`before`: theirs before),
+    /// and what moved is selected, as a paste without a card does.
+    pub(super) fn cut_card_applied(
         &mut self,
-        any: Option<&AnyCommand>,
-        follows: &Follows,
-    ) -> (Vec<(ew_api::output::Uuid, String)>, Vec<ew_api::output::Uuid>) {
-        let mut retag = match any {
-            Some(a) if follows.retag => self.redrawn_tags(a),
-            _ => Vec::new(),
+        reps: &[ew_api::output::Uuid],
+        before: &[(ew_api::output::Uuid, String)],
+    ) {
+        self.say_cut_move(reps, before);
+        let moved = crate::tools::MovedReps {
+            reps: reps.iter().map(ToString::to_string).collect(),
+            ..Default::default()
         };
-        let mut moved_back = Vec::new();
-        if follows.paste {
-            let cut = std::mem::take(&mut self.tools.cut_tags);
-            moved_back = cut.iter().map(|(d, _)| *d).collect();
-            for (d, tag) in &mut retag {
-                if let Some((_, was)) = cut.iter().find(|(c, _)| c == d) {
-                    tag.clone_from(was);
-                }
-            }
+        self.after_reps_moved(&moved, false);
+    }
+
+    /// The toast of a cut's move of the symbols `reps`: what moved where, and the tags it changed (`before`: theirs
+    /// before) with Keep, beside Undo.
+    fn say_cut_move(&mut self, reps: &[ew_api::output::Uuid], before: &[(ew_api::output::Uuid, String)]) {
+        let parts: Vec<String> = (self.moved_words(reps).into_iter())
+            .chain(self.retagged_words(MoveReps::NAME, before))
+            .collect();
+        let kept: Vec<(ew_api::output::Uuid, String)> = (self.retagged(before).into_iter())
+            .map(|(d, was, _)| (d, was))
+            .collect();
+        if !kept.is_empty() {
+            self.notify_keep_tags(parts.join(" "), &kept);
+        } else if !parts.is_empty() {
+            self.notify(parts.join(" "), true);
         }
-        (retag, moved_back)
+    }
+
+    /// A cut put back where it was cut from: nothing moves, the cut ends, and what was cut is the selection.
+    fn cut_put_back(&mut self) -> Outcome {
+        let things: Vec<EntityRef> = (self.clip.cut())
+            .map(|c| c.things.iter().map(|(id, _)| EntityRef(*id)).collect())
+            .unwrap_or_default();
+        self.clip.end_cut();
+        self.tools.overlay = Overlay::default();
+        self.tools.preview = None;
+        self.end_editing_tool();
+        if self.tools.selection.apply(&SelectionChange::Replace(things)) {
+            self.announce_selection();
+        }
+        Outcome::Done
     }
 }
 
@@ -1175,34 +1247,33 @@ impl Whole {
         );
     }
 
-    /// A commit that changed tags says so: a paste first what it moved back from a cut, then the tags it changed, then
-    /// what it did besides (the wires it removed with the devices it brought back), and offers to keep the tags it
-    /// changed as they read, beside Undo; another commit the tags its boxes changed.
+    /// A commit that changed tags says so: a cut's move first what it moved, then the tags it changed; a paste the tags
+    /// it changed, then what it did besides, and that the originals stay where a cut from another project is copied; both
+    /// offer to keep the tags they changed as they read, beside Undo; another commit the tags its boxes changed.
     fn say_retagged(
         &mut self,
         cmd: &dyn DynCommand,
-        any: Option<&AnyCommand>,
         follows: &Follows,
         retag: &[(ew_api::output::Uuid, String)],
-        moved_back: &[ew_api::output::Uuid],
     ) {
+        if follows.cut_move {
+            let reps: Vec<ew_api::output::Uuid> = (follows.moved.iter())
+                .flat_map(|m| m.reps.iter().filter_map(|r| r.parse().ok()))
+                .collect();
+            return self.say_cut_move(&reps, retag);
+        }
         let notices = (follows.paste && !self.tools.commit_notices.is_empty()).then(|| {
             strings::format(
                 key!("toast-paste-notices"),
                 &[&self.tools.commit_notices.join("; ")],
             )
         });
-        let moved = match any
-            .filter(|_| !moved_back.is_empty())
-            .map(|a| a.parse::<PasteFragment>())
-        {
-            Some(Ok(Some(paste))) => self.moved_words(moved_back, &paste),
-            _ => None,
-        };
-        let parts: Vec<String> = moved
-            .into_iter()
-            .chain(self.retagged_words(cmd.name(), retag))
+        // A paste of a cut made in another project is a copy: its things stay where they were cut.
+        let elsewhere = (follows.paste && self.cut_elsewhere())
+            .then(|| strings::text(key!("toast-paste-cut-elsewhere")).to_owned());
+        let parts: Vec<String> = (self.retagged_words(cmd.name(), retag).into_iter())
             .chain(notices)
+            .chain(elsewhere)
             .collect();
         let kept: Vec<(ew_api::output::Uuid, String)> = if follows.paste {
             self.retagged(retag)
@@ -1739,6 +1810,21 @@ impl Frame {
             Ok(p) => project.session.derived_diff(p),
             Err(_) => Default::default(),
         };
+        // A cut's move says before the click that a tag follows the page, as its toast says after it: a device's, or a
+        // strip's, not a terminal's, which is its strip's with its number.
+        let follows: Vec<String> = if cmd.name() == MoveReps::NAME {
+            let q = project.session.query();
+            (derived.tags.iter())
+                .filter(|c| {
+                    c.before != c.after
+                        && !c.before.contains('?')
+                        && (q.devices().get(c.key)).is_some_and(|d| d.aspects.terminal.is_none())
+                })
+                .map(|c| strings::format(key!("label-paste-retag"), &[&c.before, &c.after]))
+                .collect()
+        } else {
+            Vec::new()
+        };
         self.count(|c| c.preview_with += 1);
         // What the tool may show of its preview (the predicted tag, the unmapped CPs).
         let mut info = PreviewInfo {
@@ -1757,18 +1843,7 @@ impl Frame {
                 .then(|| result.as_ref().ok().map(ew_api::window::paste_counts))
                 .flatten(),
         };
-        // A paste that brings a cut device back to another page says before the click that its tag follows the page,
-        // as its toast says after it.
-        if cmd.name() == PasteFragment::NAME {
-            for c in &derived.tags {
-                if let Some((_, was)) = self.tools.cut_tags.iter().find(|(d, _)| *d == c.key.as_uuid())
-                    && *was != c.after
-                {
-                    info.notices
-                        .push(strings::format(key!("label-paste-retag"), &[was, &c.after]));
-                }
-            }
-        }
+        info.notices.extend(follows);
         self.tools.preview = Some(PreviewState {
             base_rev: rev,
             result,
@@ -1935,7 +2010,7 @@ impl Whole {
     }
 
     /// The tool's part of the Escape chain: `Escape` to the tool; when it answers `None` (its first state), a
-    /// tool other than Select is replaced by Select, and Select with a selection clears it.
+    /// tool other than Select is replaced by Select, Select with a selection clears it, and else a cut ends.
     pub(super) fn dismiss_tool(&mut self) -> Outcome {
         if self.supply_form_back() {
             return Outcome::Done;
@@ -1950,6 +2025,9 @@ impl Whole {
                     }
                 } else if self.tools.selection.clear() {
                     self.announce_selection();
+                } else {
+                    // With nothing else to leave, Escape ends a cut: its outline goes and nothing changes.
+                    self.clip.end_cut();
                 }
                 Outcome::Done
             }

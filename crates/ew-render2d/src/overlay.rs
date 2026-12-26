@@ -161,6 +161,8 @@ pub enum ToolToken {
     Selection,
     /// The hatch of a thing that needs a look (`canvas.stale`): a selected duct's fullest piece.
     Stale,
+    /// A muted neutral (the ink of an open connection point's marker): the outline of what waits to be moved.
+    Muted,
 }
 
 impl Theme {
@@ -173,6 +175,7 @@ impl Theme {
             ToolToken::RubberBand => self.rubber_band,
             ToolToken::Selection => self.selection,
             ToolToken::Stale => self.stale,
+            ToolToken::Muted => self.open_cp,
         }
     }
 }
@@ -272,6 +275,12 @@ pub enum ToolMark {
     /// the selection colour just outside its edges, so that what the area holds and its own edges stay readable.
     Chosen {
         /// The rectangle.
+        r: Rect,
+    },
+    /// What a cut holds until it is pasted (doc 06 §3.6): the selection's outline, its band and white casing (doc 16a
+    /// §7.1), in [`ToolToken::Muted`].
+    Waiting {
+        /// The rectangle of what waits, outset as a selected one.
         r: Rect,
     },
     /// A rectangle hatched with diagonal lines [`HATCH_PT`] apart, with its outline (doc 16a §7: a duct's fullest piece
@@ -672,6 +681,13 @@ pub fn build(input: &OverlayInput<'_>) -> Overlay {
                 let around = PxRect::new(inside.x0 - w, inside.y0 - w, inside.x1 + w, inside.y1 + w);
                 solid(around, w, &pane, &mut px);
                 ToolToken::Selection
+            }
+            ToolMark::Waiting { r } => {
+                let mut o = Overlay::default();
+                selection(outline_rect(&input.transform, input.ppp, *r), s, &pane, &mut o);
+                sel.casing.append(&mut o.casing);
+                px = o.selected;
+                ToolToken::Muted
             }
             ToolMark::Line { a, b, dash, token } => {
                 line_px(screen(*a), screen(*b), width, s, *dash, &pane, &mut px);

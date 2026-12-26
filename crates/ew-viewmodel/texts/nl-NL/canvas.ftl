@@ -331,6 +331,7 @@ label-paste-retag = { $p0 } wordt { $p1 }: een kenmerk volgt de pagina waarop zi
 label-paste-goes-on = gaat door als { $p0 } · { $p1 }: nieuwe strook
 label-paste-new-strip = nieuwe strook · { $p1 }: gaat door als { $p0 }
 label-paste = { $p0 } plakken
+label-paste-move = { $p0 } verplaatsen
 label-paste-and = { $p0 } en { $p1 }
 label-paste-list = { $p0 }, { $p1 }
 label-paste-symbols = { $p0 ->
@@ -351,6 +352,7 @@ label-paste-dropped = { $p0 ->
     }
 tool-paste = Plakken
 hint-paste = Klik of { $p0 } om te plakken; { $p1 } stopt
+hint-paste-move = Klik of { $p0 } om te verplaatsen. { $p1 } stopt
 overview-page-title = Ventieleiland { $p0 }
 canvas-solenoid-draw = Magneetspoel { $p0 } op een elektrische pagina tekenen…
 canvas-solenoid-draw-here = Magneetspoel { $p0 } op deze pagina tekenen…
@@ -458,10 +460,6 @@ preview-move-relocated = { $p0 }: locatie gaat van { $p1 ->
        *[other] { $p2 }
     }
 reason-move-other-location = pagina { $p0 } heeft geen plaats buiten de structuurkaders van een andere locatie
-preview-move-stays = { $p0 ->
-        [one] 1 geselecteerde tekst of kader blijft op pagina { $p1 }
-       *[other] { $p0 } geselecteerde teksten en kaders blijven op pagina { $p1 }
-    }
 preview-move-layout-lead = { $p0 ->
         [0] Verplaatst layout { $p1 } naar { $p2 }
         [one] Verplaatst layout { $p1 } en 1 apparaat naar { $p2 }

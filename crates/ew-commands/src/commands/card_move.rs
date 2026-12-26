@@ -110,6 +110,7 @@ impl Command for MoveShares {
                     reps: share.reps.clone(),
                     title: share.title.clone(),
                     number: share.number,
+                    items: Vec::new(),
                     new_section: None,
                     keep: self.keep.clone(),
                 }

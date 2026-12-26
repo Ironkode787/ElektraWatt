@@ -190,22 +190,10 @@ toast-deleted-wires = { $p0 ->
         [one] 1 draad die op de verwijderde symbolen eindigde, is mee verwijderd
        *[other] { $p0 } draden die op de verwijderde symbolen eindigden, zijn mee verwijderd
     }.
-toast-cut-terminals = { $p0 ->
-        [one] 1 klem geknipt
-       *[other] { $p0 } klemmen geknipt
-    }.
-toast-cut-symbols = { $p0 ->
-        [one] 1 symbool geknipt
-       *[other] { $p0 } symbolen geknipt
-    }.
-toast-cut-wires = { $p0 ->
-        [one] 1 draad die erop eindigde, is mee verwijderd; plakken houdt alleen de draden tussen de geknipte delen
-       *[other] { $p0 } draden die erop eindigden, zijn mee verwijderd; plakken houdt alleen de draden tussen de geknipte delen
-    }.
-toast-cut-annotation-left = { $p0 ->
-        [one] 1 draad verlaat een draadaanduiding die op pagina { $p1 } blijft
-       *[other] { $p0 } draden verlaten een draadaanduiding die op pagina { $p1 } blijft
-    }.
+toast-cut = Geknipt: { $p1 }. { $p0 ->
+        [one] Het wordt
+       *[other] Ze worden
+    } verplaatst als u plakt.
 toast-terminals-removed = { $p0 ->
         [one] { $p1 } is uit de strook en het project verwijderd
        *[other] { $p1 } zijn uit de strook en het project verwijderd
@@ -251,7 +239,6 @@ toast-placed-no-cell = { $p0 } geplaatst.
 toast-one-symbol = { $p0 } is als één symbool getekend.
 toast-one-symbol-many = { $p0 } apparaten zijn elk als één symbool getekend.
 toast-retagged = { $p0 }: een apparaat krijgt zijn kenmerk van de pagina met zijn eigen kader, niet van een buspagina, die zijn interfaces toont.
-toast-paste-retagged = { $p0 }: een kenmerk volgt de pagina waarop zijn apparaat getekend staat, en het plakken zette de geknipte apparaten op deze terug.
 toast-place-retagged = { $p0 }: een kenmerk volgt de pagina waarop zijn apparaat getekend staat.
 toast-terminals-to-strip = { $p0 ->
         [one] { $p1 } is nu { $p2 }
@@ -395,6 +382,28 @@ toast-dismiss = Sluiten
 toast-name = Notificatie
 announce-copied = { $p0 } gekopieerd
 toast-copied = { $p0 } gekopieerd. { $p1 } hangt de kopie aan de aanwijzer; een klik zet hem neer.
+toast-paste-cut-elsewhere = Als kopie geplakt. De originelen staan nog in hun project.
+toast-not-copied = Niet gekopieerd: { $p0 }.
+not-copied-bonds = { $p0 ->
+        [one] 1 potentiaalverbinding
+       *[other] { $p0 } potentiaalverbindingen
+    }
+not-copied-bridges = { $p0 ->
+        [one] 1 brug
+       *[other] { $p0 } bruggen
+    }
+not-copied-cables = { $p0 ->
+        [one] 1 kabel
+       *[other] { $p0 } kabels
+    }
+not-copied-images = { $p0 ->
+        [one] 1 afbeelding
+       *[other] { $p0 } afbeeldingen
+    }
+not-copied-annotations = { $p0 ->
+        [one] 1 draadaanduiding
+       *[other] { $p0 } draadaanduidingen
+    }
 banner-paste-refused = Niet geplakt: { $p0 }
 notices-title = Kennisgevingen van derden
 notices-generated-missing = De kennisgevingen van de Rust-crates worden voor elke release gegenereerd (THIRD-PARTY-NOTICES.txt naast de applicatie); deze build heeft er geen.

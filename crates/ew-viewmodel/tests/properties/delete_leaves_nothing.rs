@@ -1,11 +1,10 @@
 // SPDX-FileCopyrightText: 2026 The ElektraWatt contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Delete and Cut on a page leave nothing behind unseen (doc 06 §3.4, §3.6): the wire drawn to a deleted or cut
-//! terminal goes with it, so no wire stays drawn on no page, and the toast says so. A delete's toast says the terminal
-//! stays in the project and its lists, and its Remove them from the project takes it out in one step; a cut's says
-//! what it took, and its paste brings back the wires between the cut terminals only. A cable whose last core goes with
-//! a delete stays too, named by the toast and offered the same way (doc 08 §7.8).
+//! Delete on a page leaves nothing behind unseen (doc 06 §3.4): the wire drawn to a deleted terminal goes with it, so
+//! no wire stays drawn on no page, and the toast says so. It says the terminal stays in the project and its lists, and
+//! its Remove them from the project takes it out in one step. A cable whose last core goes with a delete stays too, named
+//! by the toast and offered the same way (doc 08 §7.8).
 
 use crate::common;
 
@@ -156,42 +155,6 @@ fn delete_in_the_strips_table_deletes_whole_rows() {
     assert_eq!(rows(&mut s, NavKind::Connections, NavRole::Connection), 0);
 }
 
-#[test]
-fn a_cut_says_what_it_took_and_its_paste_keeps_the_wires_between_the_cut_terminals() {
-    let tmp = Tmp::new("cut-says-what");
-    let (mut s, reps) = terminals(&tmp, 3);
-    // One wire between the two terminals cut, one from the second to the third, which stays.
-    let (a, b) = (pin(&s, &reps[0], true), pin(&s, &reps[1], true));
-    wire(&mut s, &a, &b);
-    let (b, c) = (pin(&s, &reps[1], false), pin(&s, &reps[2], false));
-    wire(&mut s, &b, &c);
-    let ids: Vec<String> = reps[..2].iter().map(|r| r.id.to_string()).collect();
-    done(&mut s, "select.set", json!({ "ids": ids }));
-    done(&mut s, "edit.cut", json!({}));
-    let toast = s.toast().cloned().expect("the cut's toast");
-    assert_eq!(
-        toast.text,
-        "Cut 2 terminals. 2 wires that ended at them are removed with them; \
-         a paste keeps the wires between the cut items only."
-    );
-    assert_eq!(
-        toast.actions(),
-        ["undo"],
-        "nothing to remove: the paste brings them back"
-    );
-    assert_eq!(rows(&mut s, NavKind::Connections, NavRole::Connection), 0);
-    // Its tone says what happened, a cut done.
-    assert_eq!(toast.tone(), NoteTone::Success);
-    done(&mut s, "select.set", json!({ "ids": [reps[2].id.to_string()] }));
-    done(&mut s, "tool.rotate_cw", json!({}));
-    done(&mut s, "edit.paste_in_place", json!({}));
-    assert_eq!(
-        rows(&mut s, NavKind::Connections, NavRole::Connection),
-        1,
-        "the wire between the cut terminals comes back"
-    );
-}
-
 /// The EW-CORE-047 findings after Check project, each its row's texts.
 fn not_connected(s: &mut ShellModel) -> Vec<String> {
     done(s, "messages.show", json!({"on": true}));
@@ -284,20 +247,4 @@ fn a_cable_is_named_when_its_last_core_is_deleted() {
     );
     assert_eq!(toast.actions(), ["undo", "remove_undrawn"]);
     assert_eq!(not_connected(&mut s).len(), 1);
-}
-
-/// Cut on the switch leaves the cable as Delete does: the check names it, the cut's toast does not, since its paste
-/// brings the wires back.
-#[test]
-fn a_cut_names_no_cable_and_the_check_does() {
-    let tmp = Tmp::new("cut-leaves-a-cable");
-    let mut s = tmp.sample_in(Mode::Headless, true, "104");
-    done(&mut s, "select.set", json!({"refs": ["tag:-104B1"]}));
-    done(&mut s, "edit.cut", json!({}));
-    let toast = s.toast().cloned().expect("the cut's toast");
-    assert!(!toast.text.contains("connects nothing"), "{}", toast.text);
-    assert_eq!(toast.actions(), ["undo"]);
-    let found = not_connected(&mut s);
-    assert_eq!(found.len(), 1, "{found:?}");
-    assert!(found[0].contains(CONNECTS_NOTHING), "{found:?}");
 }

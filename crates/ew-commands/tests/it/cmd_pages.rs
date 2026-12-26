@@ -160,6 +160,7 @@ fn a_new_page_for_moved_symbols_takes_its_page_s_title_and_the_section_of_its_nu
         reps,
         title: Default::default(),
         number: Some(150),
+        items: Vec::new(),
         new_section: None,
         keep: None,
     };

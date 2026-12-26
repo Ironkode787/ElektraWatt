@@ -626,7 +626,8 @@ refusal-rep-move-other-page = { $p0 } is on { $p1 }, the items on { $p2 }; move 
 refusal-rep-anchor-policy-unknown = unknown anchor policy
 refusal-rep-move-steps-other-page = a move to another page takes `delta`; `steps` moves on the representations' own page
 refusal-rep-move-steps-and-delta = give either `steps` or a non-zero `delta`, not both
-refusal-rep-move-items-other-page = page items and structure boxes move on their own page; a move to another page takes no `items`
+refusal-rep-move-follows = A wire annotation goes with its wires, and a symbol's text with its symbol. Move those instead.
+refusal-rep-move-other-grid = { $p0 } would not stand on the grid of { $p1 }. Change that page's grid, or copy and paste instead.
 # The terminals of a strip (device.place, terminal.add).
 refusal-terminal-not-strip = the device is not a terminal strip; pick a device with the strip aspect
 refusal-terminal-designation-used = designation { $p0 } is already used in the strip; choose another

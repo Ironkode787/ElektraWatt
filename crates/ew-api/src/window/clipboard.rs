@@ -32,12 +32,12 @@
 //! **What a copy drops**: an import lineage (`source_ref`: a pasted record is new, not imported), a
 //! PLC station aspect (its configuration project is not copied; the station's own module stays with its settings, and
 //! the paste is a station again by normaliser N0, which joins it to the project's configuration project), an assembly
-//! cover outside the copy and a junction's sequence entries outside the copy. Cable cores and bus-line cables stay on
-//! the fragment's connections so that a cut and its paste move them as a move does (and a copy clears them on paste).
-//! A page item of a kind this version does not know, and an image (its asset is not in the fragment), is dropped as
-//! `page_item`, and a wire marker that keeps none of its copied connections as `wire_marker`. Bonds and cables are
-//! listed in [`CopiedFragment::skipped`]. The fragment's records keep their source IDs; it is data, not machine text,
-//! so the shell's ID alias does not apply to it.
+//! cover outside the copy and a junction's sequence entries outside the copy. A paste clears the cable cores and
+//! bus-line cables that stay on the fragment's connections. What a person is told of is listed in
+//! [`CopiedFragment::skipped`]: a cable's symbol (`cable`), a bond and a bridge drawn on no page at copied terminals, an
+//! image (`image`: its asset is not in the fragment), a page item of a kind this version does not know (`page_item`) and
+//! a wire marker that keeps none of its copied connections (`wire_marker`). The fragment's records keep their source
+//! IDs; it is data, not machine text, so the shell's ID alias does not apply to it.
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -83,10 +83,8 @@ pub struct CopiedFragment {
     pub copies: usize,
     /// How many selected connections were dropped because an end lies outside the copy.
     pub dropped_connections: usize,
-    /// Number of selected page items omitted from the fragment or copied with a shorter wire-marker connection list.
-    pub incomplete_page_items: usize,
-    /// What was reached but not copied, by kind (`bond`, `cable`, `conductor`, `page_item`, `plc_station`,
-    /// `wire_marker`), in name order.
+    /// What was reached but not copied, by kind (`bond`, `bridge`, `cable`, `image`, `page_item`, `wire_marker`), in
+    /// name order.
     pub skipped: Vec<(String, usize)>,
 }
 
@@ -893,8 +891,8 @@ impl Session {
         //    an unknown variant and a marker left without a connection are counted, not copied.
         let mut items: Vec<PageItem> = Vec::new();
         let mut unknown_items = 0usize;
+        let mut images = 0usize;
         let mut emptied_markers = 0usize;
-        let mut incomplete_page_items = 0usize;
         for id in &sel_items {
             let Some(item) = q.page_items().get(*id) else {
                 continue;
@@ -908,9 +906,6 @@ impl Session {
                         .copied()
                         .filter(|c| connections.contains(c))
                         .collect();
-                    if kept.len() != m.connections.len() || kept.is_empty() {
-                        incomplete_page_items += 1;
-                    }
                     if kept.is_empty() {
                         emptied_markers += 1;
                     } else {
@@ -923,17 +918,17 @@ impl Session {
                 }
                 // An image names an asset of this project's store, which a fragment does not carry, a surface view
                 // is set on its page (`page.surface_view.set`) and an underlay is placed by an import: none is copied.
-                PageItemKind::Image(_)
-                | PageItemKind::SurfaceView(_)
-                | PageItemKind::Underlay(_)
-                | PageItemKind::Unknown(_) => {
+                PageItemKind::Image(_) => images += 1,
+                PageItemKind::SurfaceView(_) | PageItemKind::Underlay(_) | PageItemKind::Unknown(_) => {
                     unknown_items += 1;
-                    incomplete_page_items += 1;
                 }
             }
         }
         if unknown_items > 0 {
             skipped.insert("page_item".into(), unknown_items);
+        }
+        if images > 0 {
+            skipped.insert("image".into(), images);
         }
         if emptied_markers > 0 {
             skipped.insert("wire_marker".into(), emptied_markers);
@@ -972,6 +967,23 @@ impl Session {
         }
         if !bonds.is_empty() {
             skipped.insert("bond".into(), bonds.len());
+        }
+        // A bridge drawn on no page between copied terminals stays behind too (a drawn one goes with the copy).
+        let bridges: BTreeSet<Id<Connection>> = functions
+            .iter()
+            .flat_map(|f| q.idx().connected_cps_of_function(*f))
+            .flat_map(|(_, c)| c)
+            .filter(|c| {
+                q.connections().get(*c).is_some_and(|c| {
+                    c.page.is_none()
+                        && matches!(c.kind, ConnectionKind::Bridge(_))
+                        && copied_end(&c.a)
+                        && copied_end(&c.b)
+                })
+            })
+            .collect();
+        if !bridges.is_empty() {
+            skipped.insert("bridge".into(), bridges.len());
         }
         // The records, with what a copy drops.
         let pos_of_rep = |r: Id<Representation>| q.reps().get(r).map(|r| (r.pos.x.0, r.pos.y.0));
@@ -1330,9 +1342,24 @@ impl Session {
             counts: paste_counts_of(lines.iter().filter_map(|(_, r)| r.kind_name())),
             copies: libs.len(),
             dropped_connections,
-            incomplete_page_items,
             skipped: skipped.into_iter().collect(),
         })
+    }
+
+    /// Where a record that `rep.move` moves stands: its page and its place there (a representation's position, a page
+    /// item's anchor point, a structure box's first vertex); `None` for a record that is gone or that no move takes. A
+    /// cut's paste moves what it cut while each still stands where it stood (doc 06 §3.6).
+    pub fn standing(&self, id: Uuid) -> Option<(Uuid, (i64, i64))> {
+        let q = self.query();
+        if let Some(r) = q.reps().get(Id::from_uuid(id)) {
+            return Some((r.page.as_uuid(), (r.pos.x.0, r.pos.y.0)));
+        }
+        if let Some(i) = q.page_items().get(Id::from_uuid(id)) {
+            return Some((i.page.as_uuid(), page_item_pos(i)?));
+        }
+        let b = q.structure_boxes().get(Id::from_uuid(id))?;
+        let first = b.outline.first()?;
+        Some((b.page.as_uuid(), (first.x.0, first.y.0)))
     }
 
     /// Whether `u` names a stored record of any kind the copy looks at (a device, function, page, potential

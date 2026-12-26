@@ -515,18 +515,17 @@ fn a_move_says_which_device_changes_location() {
     s.shutdown();
 }
 
-/// A selected text moved with a symbol stays on its page: the preview says so first, one line counted, even where the
-/// move keeps no wire as a pair; Apply moves the symbol and leaves the text, and one Undo takes the move back.
+/// A selected text moves with a symbol to the other page, and one Undo takes both back.
 #[test]
-fn a_text_selected_with_a_symbol_stays_and_the_preview_says_so() {
-    let tmp = Tmp::new("move-page-text-stays");
+fn a_text_selected_with_a_symbol_goes_with_it() {
+    let tmp = Tmp::new("move-page-text-goes");
     let mut s = tmp.sample_in(Mode::Headless, true, "102");
     let page = s.canvas().expect("page 102").page().tables.page.to_string();
     done(
         &mut s,
         "command.run",
         json!({"cmd": "item.place", "params": {
-            "page": page, "kind": {"free_text": {"text": "stays here", "at": [100_000_000, 100_000_000]}}
+            "page": page, "kind": {"free_text": {"text": "goes along", "at": [100_000_000, 100_000_000]}}
         }}),
     );
     let text_on_102 = |s: &mut ShellModel| {
@@ -535,7 +534,7 @@ fn a_text_selected_with_a_symbol_stays_and_the_preview_says_so() {
         tables
             .items
             .iter()
-            .find(|i| i.text.as_deref() == Some("stays here"))
+            .find(|i| i.text.as_deref() == Some("goes along"))
             .map(|i| i.id)
     };
     let text = text_on_102(&mut s).expect("the text").to_string();
@@ -549,12 +548,14 @@ fn a_text_selected_with_a_symbol_stays_and_the_preview_says_so() {
         .filter(|r| r.device.is_some())
         .map(|r| r.id.to_string())
         .collect();
-    let line = "1 selected text or box stays on page 102";
     let mut moved = None;
     for rep in reps {
         done(&mut s, "select.set", json!({"ids": [rep, text]}));
         let out = s.dispatch("edit.move_to_page", &json!({"page": "103"}));
-        if out == Outcome::Done && s.property_grid().card().is_some() {
+        if out == Outcome::Done
+            && (s.property_grid().card().is_none()
+                || s.dispatch("preview.apply", &json!({})) == Outcome::Done)
+        {
             moved = Some(rep);
             break;
         }
@@ -562,15 +563,7 @@ fn a_text_selected_with_a_symbol_stays_and_the_preview_says_so() {
         let _ = s.dispatch("preview.cancel", &json!({}));
     }
     let rep = moved.expect("a symbol of page 102 that moves");
-    assert!(
-        s.preview_pane().notice_words().iter().any(|n| n == line),
-        "{:?}",
-        s.preview_pane().notice_words()
-    );
-    let steps = s.revision();
-    done(&mut s, "preview.apply", json!({}));
-    assert_ne!(s.revision(), steps, "Apply moves");
-    assert!(text_on_102(&mut s).is_some(), "the text stays");
+    assert!(text_on_102(&mut s).is_none(), "the text left");
     let on_102 = |s: &ShellModel| {
         s.canvas()
             .expect("page 102")
@@ -582,7 +575,7 @@ fn a_text_selected_with_a_symbol_stays_and_the_preview_says_so() {
     };
     assert!(!on_102(&s), "the symbol moved");
     done(&mut s, "edit.undo", json!({}));
-    done(&mut s, "page.goto", json!({"folio": "102"}));
+    assert!(text_on_102(&mut s).is_some(), "one undo step, the text back");
     assert!(on_102(&s), "one undo step");
     s.shutdown();
 }

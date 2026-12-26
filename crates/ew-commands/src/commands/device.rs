@@ -774,8 +774,11 @@ fn zero() -> Pt2 {
 /// with the representations, translated by `delta`, or with `steps` by `round_half_away(k × num / den)` nm per axis
 /// on their page's grid (they need not lie on the grid). `reps` and `items` together name at least one record; every
 /// item lies on one page, the page of every named representation; an item of a kind this build does not move (a
-/// variant or shape it keeps verbatim) and `items` with a cross-page `page` are rejected. A moved wire marker writes
-/// a clean list (its entries naming a connection that does not exist or is not on its page are dropped).
+/// variant or shape it keeps verbatim) is rejected. A moved wire marker writes a clean list (its entries naming a
+/// connection that does not exist or is not on its page are dropped). With a cross-page `page` the items go onto it
+/// too, but a wire annotation goes where its wires go and a symbol's text where its symbol goes; a move that would
+/// leave all it names where it is, is refused. A symbol that would not stand on the grid of a page of another
+/// connection grid is refused.
 ///
 /// **Re-solved routes and connect on move** (both optional, so a script's move keeps the follow):
 /// after the follow, each entry of `routes` replaces a connection's route exactly as `connection.route` would (errors
@@ -915,13 +918,6 @@ impl MoveReps {
         if out.is_empty() {
             return Ok(out);
         }
-        if self.page.is_some() {
-            return Err(CmdError::invalid_params(
-                Self::NAME,
-                "/items",
-                text!("refusal-rep-move-items-other-page"),
-            ));
-        }
         let page = out[0].page();
         if let Some(i) = out.iter().position(|m| m.page() != page) {
             return Err(CmdError::invalid_params(
@@ -987,11 +983,30 @@ impl MoveReps {
         Ok(notices)
     }
 
-    /// Puts the moved page items and structure boxes, translated by `d` (a moved wire marker with a clean list).
-    fn put_items(tx: &mut TxBuilder<'_>, items: &[MovedItem], d: Pt2) -> Result<(), CmdError> {
+    /// Whether a page item goes onto another page only with something else: a wire annotation with its wires
+    /// (`cable_mark::follow_moves`), a symbol's text with its symbol (the `bound_texts` normaliser).
+    fn goes_with_another(tx: &TxBuilder<'_>, item: &PageItem) -> bool {
+        match &item.kind {
+            PageItemKind::WireMarker(_) => true,
+            PageItemKind::FreeText(t) => t.of.is_some_and(|r| tx.get::<Representation>(r).is_some()),
+            _ => false,
+        }
+    }
+
+    /// Puts the moved page items and structure boxes, translated by `d` (a moved wire marker with a clean list), on
+    /// page `to` of a cross-page move, where what goes with something else is left to it.
+    fn put_items(
+        tx: &mut TxBuilder<'_>,
+        items: &[MovedItem],
+        d: Pt2,
+        to: Option<Id<Page>>,
+    ) -> Result<(), CmdError> {
         for m in items {
             match m {
                 MovedItem::Item(item) => {
+                    if to.is_some_and(|p| p != item.page) && Self::goes_with_another(tx, item) {
+                        continue;
+                    }
                     let Some(mut next) = crate::commands::items::translate_item(item, d) else {
                         // The item in words and the true reason
                         let page = crate::words::page(tx, item.page);
@@ -1011,16 +1026,18 @@ impl MoveReps {
                         };
                         return tx.reject(why);
                     };
+                    next.page = to.unwrap_or(next.page);
                     crate::commands::items::clean_marker(tx, &mut next);
                     tx.put(next);
                 }
                 MovedItem::Box(b) => {
-                    let Some(next) = crate::commands::items::translate_box(b, d) else {
+                    let Some(mut next) = crate::commands::items::translate_box(b, d) else {
                         return tx.reject(text!(
                             "refusal-rep-move-box-out-of-range",
                             crate::words::page(tx, b.page)
                         ));
                     };
+                    next.page = to.unwrap_or(next.page);
                     tx.put(next);
                 }
             }
@@ -1175,7 +1192,7 @@ impl MoveReps {
         if let Some(first) = items.first() {
             let grid = tx.require::<Page>(first.page())?.grid;
             let d = Pt2::new(Nm(steps_nm(grid, steps[0])), Nm(steps_nm(grid, steps[1])));
-            Self::put_items(tx, &items, d)?;
+            Self::put_items(tx, &items, d, None)?;
         }
         Ok(Outcome {
             notices: self.routes_and_hints(tx)?,
@@ -1351,6 +1368,10 @@ pub struct MoveRepsToNewPage {
     /// `page.create` proposes one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub number: Option<u32>,
+    /// Page items and structure boxes going onto the new page with them, as `rep.move`'s `items`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schemars(with = "Vec<UuidS>")]
+    pub items: Vec<AnyId>,
     /// A section made for the new page, which holds `number`, as `page.create`'s `new_section`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub new_section: Option<crate::commands::CreateSection>,
@@ -1377,7 +1398,7 @@ impl Command for MoveRepsToNewPage {
             delta: zero(),
             page: Some(page),
             steps: None,
-            items: Vec::new(),
+            items: self.items.clone(),
             routes: Vec::new(),
             connect: Vec::new(),
             into: None,
@@ -1450,6 +1471,12 @@ impl MoveReps {
             Some(page) => Some(tx.require::<Page>(page)?),
             None => None,
         };
+        let stays = |m: &MovedItem| {
+            matches!(m, MovedItem::Item(i) if Some(i.page) != self.page && Self::goes_with_another(tx, i))
+        };
+        if self.page.is_some() && self.reps.is_empty() && items.iter().all(stays) {
+            return tx.reject(text!("refusal-rep-move-follows"));
+        }
         let ids = expand_manifold_reps(tx, &self.reps)?;
         let mut reps: Vec<Arc<Representation>> = Vec::new();
         let mut moved: Vec<Representation> = Vec::new();
@@ -1472,6 +1499,16 @@ impl MoveReps {
             if let (Some(p), Some(page)) = (self.page, &target_page) {
                 next.page = p;
                 check_rep_type(tx, page, &rep.rep_type)?;
+                // Another connection grid is named with the way out, not as a position off the grid (doc 06 §3.4).
+                if tx.require::<Page>(rep.page)?.grid != page.grid
+                    && crate::geometry::grid_anchor(tx, &next, page.grid).is_none()
+                {
+                    return tx.reject(text!(
+                        "refusal-rep-move-other-grid",
+                        crate::words::symbol(tx, *id),
+                        crate::words::page(tx, p)
+                    ));
+                }
             }
             crate::geometry::require_rep_on_grid(tx, next.page, &next, "/delta")?;
             if rep_cps_checked(tx, &next).is_err() {
@@ -1669,7 +1706,7 @@ impl MoveReps {
                 words,
             )?);
         }
-        Self::put_items(tx, &items, self.delta)?;
+        Self::put_items(tx, &items, self.delta, self.page)?;
         notices.extend(self.routes_and_hints(tx)?);
         Ok(Outcome {
             notices,

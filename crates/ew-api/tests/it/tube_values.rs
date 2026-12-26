@@ -1163,40 +1163,6 @@ fn ew_model_end(f: Uuid) -> ew_schema::Endpoint {
     ew_schema::Endpoint::Cp(Id::from_uuid(f), 0)
 }
 
-/// An air supply cut with its half of a tube and pasted back: its medium comes back with its port, once, and the tube
-/// that takes its length and its tube again carries it on both pages.
-#[test]
-fn a_supply_cut_and_pasted_with_its_half_of_a_tube_feeds_the_whole_tube() {
-    let mut k = Kit::new(2607);
-    let (supply, cylinder) = (k.supply(0, 10, 10), k.cylinder(1, 10, 10));
-    let (source, target) = (k.point(0, "IP", true, 20, 20), k.point(1, "IP", false, 20, 20));
-    k.tube(0, (supply, 0), (source, 0));
-    let near = k.tube(1, (target, 0), (cylinder, 0)).0;
-    k.set(near, "tube_length", json!(7 * M));
-    let tube = k.part("EW-GEN-TUB-8");
-    k.set(near, "tube_part", tube);
-    let label = k.label(cylinder, 0);
-    let read = |k: &Kit| {
-        let mut row = k.row(&label);
-        row.ends.sort();
-        row
-    };
-    let was = read(&k);
-    assert_eq!((was.lines, was.typed, was.od), (2, Some(7 * M), Some(8_000_000)));
-
-    let (reps, fragment) = k.copied(0);
-    k.erase_reps(&reps);
-    assert_eq!(k.carried([near]), [""], "nothing feeds the half left");
-    k.paste(0, &fragment, 0);
-    assert_eq!(read(&k), was);
-    let lines: Vec<Uuid> = k.s.query().connections().ids().map(|c| c.as_uuid()).collect();
-    let lines: [Uuid; 2] = lines.try_into().expect("the tube's two lines");
-    assert_eq!(k.carried(lines), ["Compressed air, 6 bar"; 2]);
-    let q = k.s.query();
-    assert_eq!(q.table::<ew_schema::MediumDef>().iter().count(), 1);
-    assert_eq!(q.table::<ew_schema::Medium>().iter().count(), 1);
-}
-
 /// A tube through a pair of interruption points behind a regulator has one pressure: Properties of its line on either
 /// page, the tube the lists read and the cylinder at its end say the same, whatever the regulator is set to.
 #[test]

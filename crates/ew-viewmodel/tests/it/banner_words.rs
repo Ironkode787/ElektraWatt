@@ -3,7 +3,7 @@
 
 //! The words of the banner (doc 16a §6.11): it shows as the shell made it. A banner of a keyed text keeps the case of
 //! a name that opens it; a banner made of a command's words, which are lower-case to stand after a title (a failure,
-//! a refusal's reason, a rule's hint), starts as a sentence where it is made.
+//! a rule's hint), starts as a sentence where it is made.
 
 use crate::common::Tmp;
 use ew_viewmodel::key;
@@ -22,7 +22,7 @@ fn a_name_that_opens_a_keyed_banner_keeps_its_case() {
 }
 
 /// A banner holds what it says as keyed lines, not a finished sentence: with one up, a language switch gives it the new
-/// language's words (its key's text; a refusal's reason; a failure's words keep the language they came in).
+/// language's words (its key's text; a failure's words keep the language they came in).
 #[test]
 fn a_banner_that_is_up_changes_its_words_with_the_language() {
     use crate::common::done;
@@ -42,25 +42,6 @@ fn a_banner_that_is_up_changes_its_words_with_the_language() {
         "worded in the new language"
     );
     assert_ne!(dutch, english);
-    // A refusal's banner, worded as a sentence of its own.
-    s.dismiss_banner();
-    let out = s.run_said(
-        Some("edit.cut"),
-        |_| Outcome::refused(key!("reason-cut-incomplete-items")),
-        |_| false,
-    );
-    assert!(matches!(out, Outcome::Refused { .. }));
-    let refused_nl = s.banner().map(str::to_owned).expect("the refusal's banner");
-    done(&mut s, "view.language", json!({"value": "en"}));
-    let refused_en = s
-        .banner()
-        .map(str::to_owned)
-        .expect("the refusal's banner stands");
-    assert_ne!(refused_nl, refused_en, "{refused_nl} / {refused_en}");
-    assert_eq!(
-        refused_en,
-        strings::sentence_of(&strings::keyed(key!("reason-cut-incomplete-items"), Vec::new()))
-    );
     s.shutdown();
 }
 

@@ -516,6 +516,10 @@ impl Whole {
             // The ports the step closes, said with their plug once they are closed (doc 11 §8.4 rule 7).
             let closes = ew_api::plugs::closes_of(&edit.command);
             let made = fold.then(|| self.step_mark());
+            // A cut's move says what it moved, and the tags it changed, read before it lands.
+            let cut_moved = self
+                .cut_moved_by(&edit.command)
+                .map(|reps| (reps, self.redrawn_tags(&edit.command)));
             let before = self.history_cursor();
             let out = self.commit(&edit.command, Kept::Card(preview, None));
             if out == Outcome::Done {
@@ -560,6 +564,11 @@ impl Whole {
                 && let Some(folio) = moved_to
             {
                 let _ = self.dispatch("page.goto", &json!({ "folio": folio }));
+            }
+            if out == Outcome::Done
+                && let Some((reps, before)) = cut_moved
+            {
+                self.cut_card_applied(&reps, &before);
             }
             return out;
         }

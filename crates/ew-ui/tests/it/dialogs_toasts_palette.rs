@@ -703,8 +703,8 @@ fn a_greyed_commands_toast_title_stands_whole() {
     h.state_mut().shell_mut().shutdown();
 }
 
-/// A persona run: toasts that stayed covered the sheet (Delete's and Cut's stayed, as warnings, until the next command
-/// committed). A toast's tone says what happened: the Cut's toast, with its Undo, goes at 8 s as any other, and the
+/// A persona run: toasts that stayed covered the sheet (Delete's stayed, as a warning, until the next command
+/// committed). A toast's tone says what happened: the Delete's toast, with its Undo, goes at 8 s as any other, and the
 /// notifications list of the status bar's bell keeps it, its Undo usable there.
 #[test]
 fn a_toast_with_an_offer_goes_at_8_s_and_its_offer_stays_usable_in_the_list() {
@@ -715,12 +715,12 @@ fn a_toast_with_an_offer_goes_at_8_s_and_its_offer_stays_usable_in_the_list() {
     dispatch(&mut h, "view.reduce_motion", json!({"on": false}));
     dispatch(&mut h, "page.goto", json!({"folio": "102"}));
     dispatch(&mut h, "select.set", json!({"refs": ["tag:-102E1"]}));
-    dispatch(&mut h, "edit.cut", json!({}));
+    dispatch(&mut h, "edit.delete_selection", json!({}));
     h.step();
     let shown = h.ctx.input(|i| i.time);
-    let cut = h.state().shell().toast().cloned().expect("the cut's toast");
-    assert!(cut.text.starts_with("Cut 1 symbol."), "{}", cut.text);
-    assert_eq!(cut.tone(), ew_viewmodel::notifications::NoteTone::Success);
+    let said = h.state().shell().toast().cloned().expect("the delete's toast");
+    assert!(said.text.contains("deleted"), "{}", said.text);
+    assert_eq!(said.tone(), ew_viewmodel::notifications::NoteTone::Success);
     assert!(opacity_at(&mut h, shown, 4.0).is_some(), "on show");
     assert_eq!(opacity_at(&mut h, shown, 8.0), None, "gone at 8 s");
     dispatch(&mut h, "notifications.show", json!({"on": true}));
@@ -733,9 +733,9 @@ fn a_toast_with_an_offer_goes_at_8_s_and_its_offer_stays_usable_in_the_list() {
             [n.label(), n.value()]
                 .into_iter()
                 .flatten()
-                .any(|t| t == cut.text)
+                .any(|t| t == said.text)
         })
-        .expect("the cut in the list")
+        .expect("the delete in the list")
         .rect();
     // Its Undo, the link under it, still usable.
     let undo = h
@@ -743,10 +743,10 @@ fn a_toast_with_an_offer_goes_at_8_s_and_its_offer_stays_usable_in_the_list() {
         .filter(|n| n.accesskit_node().label().as_deref() == Some("Undo"))
         .filter(|n| !n.accesskit_node().is_disabled())
         .find(|n| (n.rect().top() - entry.bottom()).abs() < 40.0)
-        .expect("the list's Undo of the cut");
+        .expect("the list's Undo of the delete");
     undo.click();
     settle(&mut h);
-    assert!(h.state().shell().can_redo(), "the cut undone from the list");
+    assert!(h.state().shell().can_redo(), "the delete undone from the list");
     h.state_mut().shell_mut().shutdown();
 }
 

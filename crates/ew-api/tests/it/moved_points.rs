@@ -435,6 +435,7 @@ fn moved(s: &mut Session, reps: &[Id<Representation>], folio: Option<&str>) -> R
         reps: cmd.reps,
         title: Default::default(),
         number: None,
+        items: Vec::new(),
         new_section: None,
         keep: cmd.keep,
     };

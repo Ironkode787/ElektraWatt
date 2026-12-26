@@ -4,10 +4,10 @@
 //! The clipboard actions: copy, cut, paste, duplicate, copy tag list and the
 //! headless clipboard.
 //!
-//! **Reads**: a copy is one `Session::copy_fragment`, a tag list one `Session::tag_list`, `edit.paste_clip`
-//! one `parse_fragment`, duplicate one of each of the first and third, a cut one of each and the tags of the devices
-//! it leaves unplaced; the paste tool's moves make no `Session` call,
-//! a dwell that changes the anchor or the revision one `preview_with`.
+//! **Reads**: a copy or a cut is one `Session::copy_fragment`, a tag list one `Session::tag_list`, `edit.paste_clip`
+//! one `parse_fragment`, duplicate one of each of the first and third; a cut and its paste ask where each thing cut
+//! stands (`Session::standing`); the paste tool's moves make no `Session` call,
+//! a dwell that changes a copy's anchor or the revision one `preview_with`.
 
 use std::sync::Arc;
 
@@ -20,14 +20,14 @@ use super::navigation::bump;
 use super::said::Banner;
 use super::whole::run_handler;
 use super::{Mode, Outcome, failed, string_param};
-use crate::clipboard::{ClipKind, ClipboardState, copy_refusal, fragment_words};
+use crate::clipboard::{ClipKind, ClipboardState, Cut, copy_refusal, fragment_words, not_copied_words};
 use crate::key;
 use crate::properties::{Card, PasteChoice, PasteConflict, PendingEdit};
 use crate::shell::CardOrigin;
 use crate::shell::Frame;
 use crate::shell::whole::Whole;
 use crate::strings;
-use crate::tools::{PasteTool, PreviewRefusal, PreviewState, SelectionChange, ToolOutput};
+use crate::tools::{PasteTool, PreviewRefusal, PreviewState, SelectionChange, ToolOutput, transform};
 use ew_api::DerivedDiff;
 use ew_api::commands::Command as _;
 use ew_api::commands::PasteFragment;
@@ -62,6 +62,18 @@ impl Frame {
                 | PageType::ExternalDocument
         )
         .then(|| strings::keyed(key!("reason-paste-page"), vec![ew_api::page_kind_words(kind)]))
+    }
+
+    /// The cut whose paste is a move now: each thing cut still stands where it was cut (doc 06 §3.6).
+    pub(super) fn standing_cut(&self) -> Option<Arc<Cut>> {
+        let cut = self.clip.cut()?;
+        let project = self.project.as_ref()?;
+        cut.stands(&project.dir, &project.session).then(|| Arc::clone(cut))
+    }
+
+    /// Whether the cut the clipboard holds was made in another project than the open one, where its things stay.
+    pub(super) fn cut_elsewhere(&self) -> bool {
+        (self.clip.cut().zip(self.project.as_ref())).is_some_and(|(cut, p)| cut.project != p.dir)
     }
 
     /// The text a copy asked the window to put on the system clipboard, once (egui's `Context::copy_text`).
@@ -151,16 +163,17 @@ impl Whole {
     /// `edit.copy` (Ctrl+C): the selection's fragment to the clipboard.
     pub(crate) fn act_copy(&mut self) -> Outcome {
         let copied = or_return!(self.copy_selection());
+        let left = not_copied_words(&copied.skipped);
         let what = self.write_copied_fragment(copied);
         // Seen, not only heard: a copy changes nothing on the page, and its paste hangs on the pointer, over the
         // original where the pointer still stands; the toast says what was copied, as the paste will say what it puts
-        // down, and how it is put down.
+        // down, how it is put down, and what was left behind.
         let paste = crate::command_bar::key_name(self, "edit.paste_clip");
-        self.notify_with(
-            strings::format(key!("toast-copied"), &[&what, &paste]),
-            "copy",
-            false,
-        );
+        let mut said = strings::format(key!("toast-copied"), &[&what, &paste]);
+        if let Some(left) = left {
+            said = format!("{said} {left}");
+        }
+        self.notify_with(said, "copy", false);
         Outcome::Done
     }
 }
@@ -177,40 +190,74 @@ impl Frame {
             }),
             copied.dropped_connections,
         );
+        self.clip.keep_skipped(copied.skipped);
         self.tools.announcement = Some(strings::format(key!("announce-copied"), &[&what]));
         what
     }
 }
 
 impl Whole {
-    /// `edit.cut` (Ctrl+X): copy, then `edit.delete` of the selection through `edit.delete_selection`'s path (one undo
-    /// step), which takes the wires drawn to the cut symbols with them; its toast counts both. The clipboard keeps the
-    /// fragment, and its paste brings the devices the cut left unplaced back, a move (`edit.paste` effect 8), with the
-    /// wires between the cut items.
+    /// `edit.cut` (Ctrl+X): the selection's fragment to the clipboard, and nothing removed: what was cut stays on the
+    /// page, outlined, and its paste is its move (doc 06 §3.6).
     pub(crate) fn act_cut(&mut self) -> Outcome {
         let copied = or_return!(self.copy_selection());
-        if copied.incomplete_page_items > 0 {
-            return Outcome::refused(key!("reason-cut-incomplete-items"));
-        }
-        // The tags of what the cut leaves unplaced, as they read before it: the paste that brings it back says how
-        // they followed the page (doc 06 §3.6).
-        let parsed = parse_fragment(&copied.text);
-        bump(&self.calls, |c| c.parse_fragment += 1);
-        self.tools.cut_tags = parsed
-            .map(|f| match f.params["records"].as_array() {
-                Some(records) => self.pasted_tags(records),
-                None => Vec::new(),
-            })
-            .unwrap_or_default();
+        let Some(cut) = self.cut_of_selection() else {
+            return Outcome::refused(key!("reason-nothing-selected"));
+        };
+        let what = cut.words();
+        let count = cut.things.len();
         self.write_copied_fragment(copied);
-        let targets = self.copy_targets();
-        // A device selected by tag is cut as the representations the copy took.
-        if targets != self.tools.selection.items
-            && self.tools.selection.apply(&SelectionChange::Replace(targets))
-        {
+        self.clip.keep_cut(cut);
+        if self.tools.selection.clear() {
             self.announce_selection();
         }
-        self.delete_selection(true)
+        let said = strings::format_counted(crate::count_key!("toast-cut"), count, &[&what]);
+        self.tools.announcement = Some(said.clone());
+        self.notify_with(said, "cut", false);
+        Outcome::Done
+    }
+
+    /// What a cut of the selection holds: what a move of it takes, each thing where it stands, with the block's anchor
+    /// and rectangles as the page draws them; `None` where a move takes nothing of it.
+    fn cut_of_selection(&self) -> Option<Cut> {
+        let page = self.canvas()?.page();
+        let project = self.project.as_ref()?;
+        let t = &page.tables;
+        let mut picked = crate::tools::Selection::default();
+        picked.apply(&SelectionChange::Replace(self.selected_targets()));
+        let mut things = transform::selected_movable(&picked, page);
+        let is_rep = |e: &EntityRef| t.reps.iter().any(|r| r.id == e.0);
+        things.sort_by_key(|e| !is_rep(e));
+        let (mut rects, mut free, mut stood) = (Vec::new(), Vec::new(), Vec::new());
+        for e in &things {
+            if let Some(r) = t.reps.iter().find(|r| r.id == e.0) {
+                rects.push(r.body);
+            } else if let Some(i) = t.items.iter().find(|i| i.id == e.0) {
+                if matches!(i.kind.as_str(), "free_text" | "graphic") {
+                    free.push(rects.len());
+                }
+                rects.push(i.bounds);
+            } else if let Some(b) = t.structure_boxes.iter().find(|b| b.id == e.0) {
+                let (xs, ys) = (b.outline.iter().map(|p| p.0), b.outline.iter().map(|p| p.1));
+                let (x0, x1) = (xs.clone().min()?, xs.max()?);
+                rects.push([x0, ys.clone().min()?, x1, ys.max()?]);
+            }
+            stood.push((e.0, project.session.standing(e.0)?.1));
+        }
+        let min = (rects.iter().map(|r| r[0]).min()?, rects.iter().map(|r| r[1]).min()?);
+        let anchor = page.snapper.snap_grid(page.snapper.page_to_sheet(min)).page_nm;
+        Some(Cut {
+            project: project.dir.clone(),
+            page: t.page,
+            symbols: things.iter().filter(|e| is_rep(e)).count(),
+            things: stood,
+            anchor,
+            ghost: rects
+                .iter()
+                .map(|r| [r[0] - anchor.0, r[1] - anchor.1, r[2] - anchor.0, r[3] - anchor.1])
+                .collect(),
+            free,
+        })
     }
 }
 
@@ -279,13 +326,16 @@ impl Whole {
         self.arm_paste(text, dropped, &[])
     }
 
-    /// The paste tool floating `f`, with the strips its terminals can go on with on the page shown.
-    fn paste_tool(&self, f: ParsedFragment, dropped: usize) -> PasteTool {
+    /// The paste tool floating `f`, with the strips its terminals can go on with on the page shown and what its copy
+    /// left behind (`skipped`).
+    fn paste_tool(&self, f: ParsedFragment, dropped: usize, skipped: &[(String, usize)]) -> PasteTool {
         let page = self.canvas().map(|c| c.page().tables.page);
         let goes_on = (self.project.as_ref().zip(page))
             .and_then(|(p, page)| p.session.strips_to_go_on(&f.params, page));
         let key = crate::command_bar::key_name(self, "paste.other_strip");
-        PasteTool::new(Arc::new(f), dropped).on_strips(goes_on, key)
+        PasteTool::new(Arc::new(f), dropped)
+            .on_strips(goes_on, key)
+            .not_copied(not_copied_words(skipped))
     }
 
     /// `paste.other_strip` (S) while a block is on the pointer: its terminals go on with the strip they were copied
@@ -314,7 +364,9 @@ impl Whole {
                 return self.fail_banner(Banner::of(key!("banner-paste-refused"), &[&fragment_words(&e)]));
             }
         };
-        let conflicts: Vec<ew_api::VersionConflict> = match &self.project {
+        // A cut that still stands is moved: it brings no library copy, so no version is chosen.
+        let cut = self.standing_cut();
+        let conflicts: Vec<ew_api::VersionConflict> = match self.project.as_ref().filter(|_| cut.is_none()) {
             Some(project) => project
                 .session
                 .paste_versions(&f.params)
@@ -326,7 +378,16 @@ impl Whole {
         if !conflicts.is_empty() {
             return self.open_paste_choice(text, dropped, &conflicts);
         }
-        let tool = self.paste_tool(f, dropped).adapting(adapt.to_vec());
+        let tool = match cut {
+            Some(cut) => {
+                let here = self.canvas().map(|c| c.page().tables.page);
+                let keep = (here != Some(cut.page)).then(|| self.move_keep()).flatten();
+                PasteTool::moving(f, cut, keep)
+            }
+            None => self
+                .paste_tool(f, dropped, self.clip.skipped())
+                .adapting(adapt.to_vec()),
+        };
         self.activate_tool(Box::new(tool));
         // The block hangs on the pointer at once, else in the middle of the view (no ghost showed until the
         // pointer moved, and the click set the block down where the person did not expect it).
@@ -551,8 +612,11 @@ impl Whole {
             let y = g.at(g.snap(Nm(anchor.1)).checked_add(2)?)?;
             Some((x.0, y.0))
         });
-        let tool = self.paste_tool(f, copied.dropped_connections);
+        let tool = self.paste_tool(f, copied.dropped_connections, &copied.skipped);
         self.activate_tool(Box::new(tool));
+        if let Some(left) = not_copied_words(&copied.skipped) {
+            self.notify_with(left, "copy", false);
+        }
         if let Some(start) = start {
             let out = self
                 .with_tool(|t, cx| {

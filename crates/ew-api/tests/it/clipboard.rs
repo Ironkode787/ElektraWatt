@@ -1383,9 +1383,9 @@ fn cb_items_a_structure_box_keeps_its_external_in_its_own_project_only() {
     assert_eq!(pasted.assigns.location, Some(Slot::Node(Id::from_uuid(node))));
 }
 
-/// Copy preserves its lossy bytes and notices while reporting whether Cut can transfer every selected item.
+/// A copy says what it leaves behind of the items selected, and its bytes and counts do not follow what it omits.
 #[test]
-fn copy_fragment_reports_incomplete_page_items() {
+fn copy_fragment_says_what_it_leaves_behind() {
     let unknown = Uuid::from_u128(0x0192_f3a0_0000_7000_8000_0000_0000_a002);
     let (mut s, page) = with_unknown_item(unknown);
     let w4 = wire_to_switch(&s, "-X1011:L1");
@@ -1435,11 +1435,9 @@ fn copy_fragment_reports_incomplete_page_items() {
     .1
     .as_uuid();
     let empty = s.copy_fragment(&[unknown]).unwrap();
-    assert_eq!(empty.incomplete_page_items, 1);
     assert_eq!(empty.skipped, vec![("page_item".to_owned(), 1)]);
     assert_eq!(empty.records, 0);
     let omitted = s.copy_fragment(&[marker]).unwrap();
-    assert_eq!(omitted.incomplete_page_items, 1, "an empty marker counts once");
     assert_eq!(omitted.skipped, vec![("wire_marker".to_owned(), 1)]);
     assert_eq!(omitted.records, 0);
     // With no record lines, each retains the exact same fragment bytes as an empty known-item selection's header.
@@ -1447,7 +1445,6 @@ fn copy_fragment_reports_incomplete_page_items() {
     let mut partial = reps_of(&s, "101", &["-101Q1"]);
     partial.extend([terminal_l1(&s).id, marker]);
     let copied = s.copy_fragment(&partial).unwrap();
-    assert_eq!(copied.incomplete_page_items, 1);
     assert!(copied.skipped.is_empty());
     let records = parse_fragment(&copied.text).unwrap().params["records"].clone();
     assert_eq!(
@@ -1462,17 +1459,16 @@ fn copy_fragment_reports_incomplete_page_items() {
     // Omitted items do not change Copy's bytes or record/library counts.
     partial.push(unknown);
     let mixed = s.copy_fragment(&partial).unwrap();
-    assert_eq!(mixed.incomplete_page_items, 2);
     assert_eq!(mixed.text, copied.text);
     assert_eq!((mixed.records, mixed.copies), (copied.records, copied.copies));
     assert_eq!(mixed.skipped, empty.skipped);
     let mut complete: Vec<_> = s.page_tables("101").unwrap().reps.iter().map(|r| r.id).collect();
     complete.extend([marker, text, graphic, box_id]);
     let copied = s.copy_fragment(&complete).unwrap();
-    assert_eq!(copied.incomplete_page_items, 0);
     for selected in [text, graphic, box_id] {
-        assert_eq!(s.copy_fragment(&[selected]).unwrap().incomplete_page_items, 0);
+        assert!(s.copy_fragment(&[selected]).unwrap().skipped.is_empty());
     }
+    assert!(!copied.skipped.iter().any(|(k, _)| k == "wire_marker"));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
