@@ -439,3 +439,72 @@ fn a_file_no_dxf_reader_reads_is_refused_as_a_symbol_source_with_its_reason() {
         "error: malformed input at line 1: a group code is not a number\n"
     );
 }
+
+/// One imported line or item reads singular on the command line ("1 line", "1 item").
+#[test]
+fn a_one_line_dxf_reads_singular_on_the_command_line() {
+    let t = Tmp::new("ew-dxf-singular");
+    let one = "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n\
+               0\nLINE\n8\n0\n10\n0\n20\n0\n11\n10\n21\n0\n0\nENDSEC\n0\nEOF\n";
+    let dxf = t.path("one.dxf");
+    std::fs::write(&dxf, one).unwrap();
+
+    let project = t.tiny("p.ew");
+    let out = t.ew(&args([&"import", &"dxf", &dxf, &"--project", &project]));
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert_eq!(stdout(&out), "Imported one.dxf as page 2 with 1 item.\n");
+
+    let lib = t.path("data").join("libraries").join("std.ewlib");
+    let out = t.ew_process(&args([
+        &"lib",
+        &"create",
+        &lib,
+        &"--key",
+        &"std",
+        &"--name",
+        &"Standard",
+        &"--licence",
+        &"CC0-1.0",
+    ]));
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let list = t.path("supplier.csv");
+    let map = t.path("supplier.toml");
+    std::fs::write(
+        &list,
+        "Maker,Order code,Text,Category\nPhoenix Contact,3209510,Feed-through terminal,terminal\n",
+    )
+    .unwrap();
+    std::fs::write(
+        &map,
+        "[columns]\nmanufacturer = \"Maker\"\npart_number = \"Order code\"\ndescription = \"Text\"\nkind = \"Category\"\n",
+    )
+    .unwrap();
+    let out = t.ew_process(&args([
+        &"lib",
+        &"import",
+        &"parts",
+        &"std",
+        &list,
+        &"--map",
+        &map,
+        &"--as-of",
+        &"2026-01-01",
+    ]));
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let out = t.ew_process(&args([
+        &"import",
+        &"dxf",
+        &dxf,
+        &"--as",
+        &"outline",
+        &"--library",
+        &lib,
+        &"--part",
+        &"3209510",
+    ]));
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    assert_eq!(
+        stdout(&out),
+        "The outline of one.dxf is the front outline of 3209510, version 1.0.1 (1 line).\n"
+    );
+}

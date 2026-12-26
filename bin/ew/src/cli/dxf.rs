@@ -317,11 +317,15 @@ fn import(
                 Ok(o) => {
                     print_findings(&o.entries, io);
                     print_findings(&notes, io);
+                    let lines = if o.lines == 1 {
+                        "1 line".to_owned()
+                    } else {
+                        format!("{} lines", o.lines)
+                    };
                     outln!(
                         io,
-                        "The outline of {name} is the front outline of {part}, version {} ({} lines).",
+                        "The outline of {name} is the front outline of {part}, version {} ({lines}).",
                         o.version,
-                        o.lines
                     );
                     0
                 }
@@ -380,7 +384,12 @@ fn import(
                 session.close();
                 return 2;
             }
-            outln!(io, "Imported {name} as page {} with {items} items.", page.folio);
+            let count = if items == 1 {
+                "1 item".to_owned()
+            } else {
+                format!("{items} items")
+            };
+            outln!(io, "Imported {name} as page {} with {count}.", page.folio);
             0
         }
     }
