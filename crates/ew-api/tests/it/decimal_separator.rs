@@ -295,3 +295,37 @@ fn the_connections_round_trip_through_excel_nl_in_a_comma_project() {
     assert_eq!(outcomes, [CellOutcome::Applied], "{:?}", import.cells);
     assert!(import.command.is_some());
 }
+
+/// A tube's size in the tube table and the medium table takes the project's mark in a window of another language too:
+/// a Dutch window over the English sample, which writes a point, shows 8×5.5 as its pages do.
+#[test]
+fn a_tube_size_of_a_fluid_table_takes_the_project_s_decimal_mark_in_a_dutch_window() {
+    let (project, mut records, lib) = common::sample_records();
+    let spec = |t: &mut ew_schema::TubeSpec| {
+        (t.od, t.id) = (Some(ew_units::Nm(8_000_000)), Some(ew_units::Nm(5_500_000)));
+    };
+    for r in &mut records {
+        match r {
+            ew_schema::Record::Medium(m) => spec(&mut m.default_tube),
+            ew_schema::Record::Connection(c) => {
+                if let ew_schema::ConnectionKind::Fluid(line) = &mut c.kind {
+                    spec(&mut line.tube);
+                }
+            }
+            _ => {}
+        }
+    }
+    let s = common::session_of(project, records, lib);
+    let dutch: ew_mltext::LangTag = "nl-NL".parse().expect("a tag");
+    for kind in [NavKind::Tubes, NavKind::Media] {
+        let table = s.navigator_texts(kind).render(|t| match t.args() {
+            [ew_api::TextArg::Ml(words)] => ew_derive::text_in(words, Some(&dutch)).to_owned(),
+            _ => t.english(),
+        });
+        let sizes: Vec<&String> = (table.nodes.iter().flat_map(|n| &n.cells))
+            .filter(|c| c.contains('\u{d7}'))
+            .collect();
+        assert!(sizes.iter().any(|c| c.contains("8\u{d7}5.5")), "{kind:?}: {sizes:?}");
+        assert!(!sizes.iter().any(|c| c.contains("5,5")), "{kind:?}: {sizes:?}");
+    }
+}
