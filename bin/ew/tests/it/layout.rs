@@ -291,7 +291,7 @@ fn route_on_the_panel_page_stores_the_cabinets_ways() {
         "{text}"
     );
     assert!(
-        !text.contains("are routed") && text.contains("  No way for "),
+        !text.contains("are routed") && text.contains("  No way for ") && !text.contains(".."),
         "{text}"
     );
 }

@@ -239,9 +239,10 @@ fn route_cabinet(mut session: ew_api::Session, folio: &str, a: &RouteArgs, io: &
     for w in &card.without {
         let why = w.reason.as_ref().map(|(_, t)| t.english()).unwrap_or_default();
         text.push_str(&format!(
-            "  No way for {}: {why}.
+            "  No way for {}: {}.
 ",
-            name(w)
+            name(w),
+            why.trim_end_matches('.')
         ));
     }
     // The ways of wires the cabinet no longer lays go with this run, whatever else it does.
