@@ -53,7 +53,7 @@ mod highlight;
 mod ips;
 pub(super) mod libraries;
 mod messages;
-mod pages;
+pub(super) mod pages;
 mod parts;
 mod plc;
 mod potentials;

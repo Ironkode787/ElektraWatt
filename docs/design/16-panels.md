@@ -40,8 +40,9 @@ A chapter of [User experience and user interface](16-ux-ui.md), whose table says
 **The Pages navigator.** The `pages` pane is a navigator, built from `Session::page_rows` once per revision. **Views:** flat (one level) or by section (the default: a node per section in section order, front
 matter first, then its pages); the pages by function and location are the Project structure panel's, the one tree of
 the structure, and `pages.mode {mode: "structure"}` is refused as any unknown view is. **Sort:** by folio (page order, the default) or by
-type (the page type's declaration order, then page order). **Filter:** a text field; a row matches when the typed text,
-case-folded, is a substring of its folio or its title, and the parents of a match stay shown and expand; the facets of
+type (the page type's declaration order, then page order). **Filter:** a text field; a row matches as a row of the
+Pages table does, by words of its cells (folio, title, type, form, generated, changed in), or by the typed text,
+case-folded, as a substring of its folio or title, and the parents of a match stay shown and expand; the facets of
 §5.3 are not built. **Rows:** a page row reads `<folio> <title>` with the badges `generated`, `not printed`, `QET grid`
 and `current` (the focused tab's page); every node starts expanded. A report block without rows has its place among the
 rows ("912 Parts list", generated, not printed; [09](09-reports-forms.md) §3.1), which opens like any page and prints

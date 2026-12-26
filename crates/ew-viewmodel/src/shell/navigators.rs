@@ -2791,7 +2791,7 @@ fn json_map(v: Value) -> Map<String, Value> {
 
 /// A navigator's words in the UI language: a value no language changes (a tag, a folio) as it is, any other text
 /// rendered ([`strings::render`]).
-pub(super) fn nav_words(text: &ew_api::Text) -> String {
+pub(crate) fn nav_words(text: &ew_api::Text) -> String {
     match (text.is_bare(), text.args()) {
         (true, [ew_api::TextArg::Plain(value)]) => value.clone(),
         _ => strings::render(text),

@@ -9,8 +9,9 @@
 //! The model reads the rows of `Session::page_rows`, which the shell fetches once per revision; the trees are
 //! derived from them on demand. **Node keys** are path strings: `s:<n>` and `s:front` (front matter) in section mode;
 //! a page row is `<parent key>/p:<page uuid>`, or `p:<page uuid>` in flat mode. Nodes are ordered by their first page in
-//! the chosen sort. With a filter, a row matches when the filter, lower-cased, is a substring of its folio or title
-//! lower-cased; parents of a match stay shown and are expanded.
+//! the chosen sort. With a filter, a row matches as a row of the Pages table does: by words of its cells (folio,
+//! title, type, frame, generated, changed in), or by the filter, lower-cased, as a substring of its folio or title;
+//! parents of a match stay shown and are expanded.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -256,22 +257,23 @@ impl PageNavigator {
         order
     }
 
-    /// Whether a page row passes the filter: the framework's filter over the row's label
-    /// `<folio> <title>`, its tokens and its facets (`page:<folio>`, `kind:page`). A substring of the folio or of the
-    /// title is a substring of the label, so the as-built matches are kept.
+    /// Whether a page row passes the filter: the framework's filter over the row's label `<folio> <title>`, the words
+    /// of its cells and its facets (`page:<folio>`, `kind:page`).
     fn matches(&self, row: &PageRow, query: &crate::navigators::Query) -> bool {
         if self.filter.is_empty() {
             return true;
         }
         let label = format!("{} {}", row.folio, row.title);
+        let cells: Vec<String> = row.cells.iter().map(crate::shell::navigators::nav_words).collect();
         let mut tokens = ew_api::output::nav_tokens(&label);
+        tokens.extend(cells.iter().flat_map(|c| ew_api::output::nav_tokens(c)));
         tokens.sort();
         tokens.dedup();
         let facets = [
             ("page".to_owned(), row.folio.to_lowercase()),
             ("kind".to_owned(), "page".to_owned()),
         ];
-        query.matches(&tokens, &facets, &label, &[])
+        query.matches(&tokens, &facets, &label, &cells)
     }
 
     /// The full tree of the rows the filter keeps; in the section view without a filter, also the `sections` that
@@ -505,6 +507,7 @@ mod tests {
             section: section.map(|s| (s, format!("S{s}"))),
             qet_grid: true,
             changed_in: None,
+            cells: Vec::new(),
         }
     }
 

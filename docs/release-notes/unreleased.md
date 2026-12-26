@@ -122,3 +122,5 @@ change here.
 - text-change: In a window that writes a decimal comma, a part's sheet in Parts shows its saved numbers with a comma, in its fields, technical data, tables and the room kept free. It showed a point. A list of sizes keeps the point.
 - text-change: A refusal, a notice and a Properties line that names a measure, such as a pin's cross-section or a wire's length, writes it with the decimal mark of the window's language. A Dutch window showed `82.5 mm`.
 - text-change: The pages and lists of a project that writes a decimal comma print wire markers, technical data, duct and tube sizes, holes and cut allowances with a comma. They printed a point beside the lists' comma.
+- text-change: The Pages table shows a page's type in words, as Properties and New page do, in the window's language. It showed `multi_line`.
+- behaviour-change: The filter of the Pages list finds a page by every cell of its row, as the Pages table does: its type, its form or its revision. It found by folio and title alone.

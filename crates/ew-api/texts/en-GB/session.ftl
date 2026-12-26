@@ -2027,3 +2027,19 @@ pins-on-one-point = { $p0 } is on { $p1 }, but the page has no wire between them
 pins-on-one-point-tube = { $p0 } is on { $p1 }, but the page has no tube between them.
 texts-of-ip = interruption point { $p0 }
 texts-of-sensor-mark = the mark of sensor { $p0 }
+
+# A page's type, as the Pages list, the Pages table, Properties and New page word it.
+choice-title-page = Title page
+choice-table-of-contents = Table of contents
+choice-section-divider = Section divider
+choice-graphic = Graphic
+choice-single-line = Single-line
+choice-multi-line = Multi-line
+choice-overview = Overview
+choice-bus-topology = Bus topology
+choice-fluid = Fluid
+choice-assembly-overview = Assembly overview
+choice-panel-layout = Panel layout
+choice-model-view = Model view
+choice-external-document = External document
+choice-report = Report

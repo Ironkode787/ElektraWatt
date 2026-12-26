@@ -80,7 +80,7 @@ pub use cabinet::layout::PlaceCard;
 mod messages;
 mod move_page;
 mod navigation;
-mod navigators;
+pub(crate) mod navigators;
 pub(crate) use navigators::undrawn_port;
 // The PLC and Fluid tabs' own entries: workspaces, guides, panels, pages and pickers of a discipline.
 mod command_tabs;

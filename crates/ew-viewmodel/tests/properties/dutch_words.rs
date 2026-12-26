@@ -968,8 +968,8 @@ fn the_w51_dutch_texts_read_word_for_word() {
     shell.shutdown();
 }
 
-/// In nl-NL the navigators' section groups and yes-or-no cells read in Dutch: the report
-/// blocks' sections ("Sectie 9 - …"), the cables' Shield column ("nee").
+/// In nl-NL the navigators' section groups, yes-or-no cells and page types read in Dutch: the report
+/// blocks' sections ("Sectie 9 - …"), the cables' Shield column ("nee"), a page's "Meerlijnschema".
 #[test]
 fn the_navigators_sections_and_yes_or_no_cells_read_in_dutch() {
     let tmp = Tmp::new("sections-nl");
@@ -1005,6 +1005,23 @@ fn the_navigators_sections_and_yes_or_no_cells_read_in_dutch() {
     assert!(
         cells.contains("nee") && cells.iter().all(|c| c == "ja" || c == "nee"),
         "{cells:?}"
+    );
+    done(&mut shell, "navigator.show", json!({"kind": "pages"}));
+    done(&mut shell, "navigator.table", json!({"kind": "pages"}));
+    let t = shell.nav(NavKind::Pages).and_then(|n| n.table()).unwrap();
+    let kind = t
+        .columns
+        .iter()
+        .position(|c| c.key == "type")
+        .expect("the Type column");
+    let types: BTreeSet<&str> = t
+        .nodes
+        .iter()
+        .filter_map(|n| n.cells.get(kind).map(String::as_str))
+        .collect();
+    assert!(
+        types.contains("Meerlijnschema") && types.iter().all(|t| !t.contains('_')),
+        "{types:?}"
     );
     shell.shutdown();
 }

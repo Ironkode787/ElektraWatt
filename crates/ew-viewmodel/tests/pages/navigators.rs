@@ -847,3 +847,44 @@ fn an_undrawn_contact_is_placed_from_its_row() {
         "the contact is drawn"
     );
 }
+
+/// The Pages list's filter finds a page by any cell of its row, as the Pages table does: its type in words and the
+/// form it prints on, not its folio and title alone.
+#[test]
+fn the_pages_filter_finds_a_page_by_its_type_and_its_frame() {
+    let tmp = Tmp::new("navigators-cells");
+    let shell = open(&tmp, false);
+    let rows = shell.page_rows().to_vec();
+    let mut nav = PageNavigator::new();
+    nav.mode = NavMode::Flat;
+    let found = |nav: &PageNavigator| -> Vec<usize> {
+        nav.visible(&rows)
+            .iter()
+            .filter_map(|r| match r.kind {
+                RowKind::Page(i) => Some(i),
+                RowKind::Node { .. } => None,
+            })
+            .collect()
+    };
+    // The frame's name is a cell of the table that no folio and no title of the sample holds.
+    let frame = rows
+        .iter()
+        .find_map(|r| {
+            let name = ew_viewmodel::strings::render(&r.cells[3]);
+            (!name.is_empty()).then_some(name)
+        })
+        .expect("a page with a frame");
+    for typed in [frame.as_str(), "multi-line"] {
+        nav.filter = typed.to_owned();
+        let shown = found(&nav);
+        assert!(!shown.is_empty(), "filter {typed:?} finds no page");
+        assert!(
+            shown.iter().all(|&i| !rows[i].title.to_lowercase().contains(&typed.to_lowercase())),
+            "filter {typed:?} found by a title"
+        );
+    }
+    nav.filter = "multi-line".into();
+    for i in found(&nav) {
+        assert_eq!(rows[i].kind, ew_api::PageType::MultiLine);
+    }
+}
