@@ -150,6 +150,11 @@ mod platform {
         if unsafe { GetProcessTimes(handle.0, &mut creation, &mut exit, &mut kernel, &mut user) } == 0 {
             return ProcessState::Alive { started: None };
         }
+        // A process that exited with code 259 (`STILL_ACTIVE`) while another process still holds a handle to it
+        // has a non-zero exit time; a running process leaves `exit` zeroed.
+        if exit.dwLowDateTime != 0 || exit.dwHighDateTime != 0 {
+            return ProcessState::Dead;
+        }
         let ticks = (u64::from(creation.dwHighDateTime) << 32) | u64::from(creation.dwLowDateTime);
         let started = ticks.checked_sub(FILETIME_UNIX_EPOCH_DIFF).map(|since_unix| {
             let secs = since_unix / 10_000_000;
