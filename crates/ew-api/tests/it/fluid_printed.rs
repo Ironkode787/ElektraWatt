@@ -284,8 +284,8 @@ fn a_spare_valve_says_so_until_it_is_used() {
 }
 
 /// The printed tube list has the room for its texts at one size: the roles, the line kind and the length's source are
-/// columns a person ticks in List columns…, and its file keeps them: `ew export report`'s, and Export list…'s and the
-/// package's too.
+/// columns a person ticks in List columns…, and its file keeps them: `ew export report`'s and Export list…'s. The
+/// package holds the list as a page of its PDF only.
 #[test]
 fn the_tube_list_prints_its_rows_at_one_size() {
     let s = sample();
