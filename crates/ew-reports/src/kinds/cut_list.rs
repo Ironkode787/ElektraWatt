@@ -183,11 +183,10 @@ fn allowance_note(q: &Q, groups: &[(CutGroup, Vec<CutRow>)]) -> Option<Text> {
     let cut = groups
         .iter()
         .any(|(g, rows)| *g == CutGroup::Tubes && rows.iter().any(|r| r.length.is_some()));
-    (cut && allowance.0 > 0)
-        .then(|| {
-            let mm = ew_derive::mm_exact(i128::from(allowance.0));
-            text!("list-cut-allowance", ew_l10n::TextArg::Measured(mm))
-        })
+    (cut && allowance.0 > 0).then(|| {
+        let mm = ew_derive::mm_exact(i128::from(allowance.0));
+        text!("list-cut-allowance", ew_l10n::TextArg::Measured(mm))
+    })
 }
 
 /// What "≈" before a tube's length means, where the list has a tube whose length is the project's estimate.

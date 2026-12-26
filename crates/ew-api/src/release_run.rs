@@ -1314,7 +1314,9 @@ impl Session {
     fn archived_reports(&self) -> BTreeMap<String, Vec<u8>> {
         // The `ew` dialect has a point.
         let q = self.query();
-        let q = q.in_mark(ew_reports::csv::Preset::Ew.decimal_comma()).unwrap_or(q);
+        let q = q
+            .in_mark(ew_reports::csv::Preset::Ew.decimal_comma())
+            .unwrap_or(q);
         q.report_blocks()
             .ids()
             .map(|block| {

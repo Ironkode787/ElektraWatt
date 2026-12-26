@@ -671,8 +671,18 @@ impl PartSheet {
     }
 
     /// The text of cell `column` of row `row` of `table` as such a window shows it ([`shown`]).
-    pub fn shown_cell<'a>(&self, table: &'a DraftTable, row: usize, column: usize, comma: bool) -> Cow<'a, str> {
-        let text = table.rows.get(row).and_then(|r| r.get(column)).map_or("", String::as_str);
+    pub fn shown_cell<'a>(
+        &self,
+        table: &'a DraftTable,
+        row: usize,
+        column: usize,
+        comma: bool,
+    ) -> Cow<'a, str> {
+        let text = table
+            .rows
+            .get(row)
+            .and_then(|r| r.get(column))
+            .map_or("", String::as_str);
         let opened = (table.origin.get(row).copied().flatten())
             .and_then(|o| table.opened.get(o))
             .and_then(|r| r.get(column));

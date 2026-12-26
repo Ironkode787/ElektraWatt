@@ -8,11 +8,11 @@
 use crate::common;
 
 use ew_api::Session;
-use ew_api::output::{NavKind, RowValue};
 use ew_api::output::{
     CellOutcome, CsvOptions, ImportTableOptions, ListFormat, PageTableOf, Preset, RowExport, RowsFormat,
     RowsOutput, list_output, row_output, table_csv,
 };
+use ew_api::output::{NavKind, RowValue};
 use ew_derive::PageOrder;
 use ew_schema::DecimalSeparator;
 
@@ -106,14 +106,18 @@ fn csv_files(s: &Session, preset: Preset) -> Vec<String> {
         (RowExport::Wires, None),
         (RowExport::Terminals { strip: None }, None),
     ];
-    what.extend(q.report_blocks().ids().map(|b| (RowExport::Report, Some(b.to_string()))));
+    what.extend(
+        q.report_blocks()
+            .ids()
+            .map(|b| (RowExport::Report, Some(b.to_string()))),
+    );
     let options = CsvOptions::preset(preset);
     what.iter()
         .flat_map(|(what, block)| {
             let block = block.as_deref();
             [
-                row_output(&q, what, block, &RowsFormat::Csv(options.clone())).map(|f| f.output),
-                list_output(&q, what, block, &ListFormat::Csv(options.clone())).map(|f| f.output),
+                row_output(&q, what, block, &RowsFormat::Csv(options)).map(|f| f.output),
+                list_output(&q, what, block, &ListFormat::Csv(options)).map(|f| f.output),
             ]
         })
         .filter_map(|output| match output {
@@ -172,7 +176,10 @@ fn a_table_of_the_window_takes_the_project_s_decimal_mark() {
     assert!(!dutch.iter().any(|c| c == "0.75"), "{dutch:?}");
     let file = s.table_export_csv("nav:connections", Preset::ExcelEn).unwrap();
     let mut cells = file.rows.iter().flat_map(|r| &r.cells);
-    assert!(cells.any(|c| c.text() == "0.75"), "an English spreadsheet's file has a point");
+    assert!(
+        cells.any(|c| c.text() == "0.75"),
+        "an English spreadsheet's file has a point"
+    );
 }
 
 /// Every text of the Properties of `record`.
@@ -276,10 +283,14 @@ fn the_connections_round_trip_through_excel_nl_in_a_comma_project() {
         table: Some(key),
         ..ImportTableOptions::default()
     };
-    let same = s.table_import(csv.as_bytes(), &options).expect("the file reads back");
+    let same = s
+        .table_import(csv.as_bytes(), &options)
+        .expect("the file reads back");
     assert!(same.command.is_none(), "{:?}", same.cells);
     let changed = csv.replacen(";0,75;", ";1,5;", 1);
-    let import = s.table_import(changed.as_bytes(), &options).expect("the file reads back");
+    let import = s
+        .table_import(changed.as_bytes(), &options)
+        .expect("the file reads back");
     let outcomes: Vec<_> = import.cells.iter().map(|c| c.outcome).collect();
     assert_eq!(outcomes, [CellOutcome::Applied], "{:?}", import.cells);
     assert!(import.command.is_some());

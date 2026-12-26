@@ -375,11 +375,7 @@ fn pose_words(e: &PoseError) -> Text {
     match e {
         PoseError::OffRailAxis => text!("refusal-layout-pose-rail-axis"),
         PoseError::RailTurn => text!("refusal-layout-pose-rail-turn"),
-        PoseError::OffRail(s, l) => text!(
-            "refusal-layout-pose-off-rail",
-            mm(*s),
-            mm(*l)
-        ),
+        PoseError::OffRail(s, l) => text!("refusal-layout-pose-off-rail", mm(*s), mm(*l)),
         PoseError::OffSurface => text!("refusal-layout-pose-surface-plane"),
         PoseError::SurfaceTurn => text!("refusal-layout-pose-surface-turn"),
         PoseError::OnDuct => text!("refusal-layout-pose-duct"),
@@ -1255,12 +1251,7 @@ fn snap_text(tx: &TxBuilder<'_>, q: &Q, w: &Wording<'_>, e: SnapError) -> Text {
     match e {
         SnapError::NoGap { width } => {
             let rail = rail_in_sentence(q, w.carrier);
-            text!(
-                "refusal-layout-snap-no-gap",
-                rail,
-                item,
-                mm(width)
-            )
+            text!("refusal-layout-snap-no-gap", rail, item, mm(width))
         }
         SnapError::MovedLocked => text!("refusal-layout-snap-unlock", item),
         SnapError::Locked(p) if swap => text!("refusal-layout-snap-swap-locked", placed(p)),
@@ -1268,25 +1259,13 @@ fn snap_text(tx: &TxBuilder<'_>, q: &Q, w: &Wording<'_>, e: SnapError) -> Text {
         SnapError::PastEnd {
             neighbour: Some(p),
             by,
-        } if swap => text!(
-            "refusal-layout-snap-swap-past-end",
-            placed(Some(p)),
-            mm(by)
-        ),
+        } if swap => text!("refusal-layout-snap-swap-past-end", placed(Some(p)), mm(by)),
         SnapError::PastEnd {
             neighbour: Some(p),
             by,
-        } => text!(
-            "refusal-layout-snap-push-past-end",
-            placed(Some(p)),
-            mm(by)
-        ),
+        } => text!("refusal-layout-snap-push-past-end", placed(Some(p)), mm(by)),
         SnapError::PastEnd { neighbour: None, by } => {
-            text!(
-                "refusal-layout-snap-item-past-end",
-                sentence_start(&item),
-                mm(by)
-            )
+            text!("refusal-layout-snap-item-past-end", sentence_start(&item), mm(by))
         }
         SnapError::SwapAcrossRails => text!("refusal-layout-snap-swap-across"),
         SnapError::SwapNoTarget => text!("refusal-layout-snap-swap-no-target"),

@@ -9,8 +9,8 @@
 use std::collections::BTreeMap;
 
 use ew_derive::{PageOrder, PageRef, Q};
-use ew_schema::PageType;
 use ew_ids::Uuid;
+use ew_schema::PageType;
 
 use super::{Builder, NavOpen, NavRole};
 use super::{plain, yes_no};
@@ -99,7 +99,12 @@ const KIND: usize = 2;
 /// The cells of page `entry`, the row `row` of the page list, as the Pages table shows them and the filter of the list
 /// reads them: folio, title, type, frame, generated and changed in, in words; `frames` are the project's frames by name
 /// (doc 09 §3.8).
-pub(crate) fn cells(q: &Q, frames: &[(Uuid, crate::Text)], entry: PageRef, row: &PageRow) -> Vec<crate::Text> {
+pub(crate) fn cells(
+    q: &Q,
+    frames: &[(Uuid, crate::Text)],
+    entry: PageRef,
+    row: &PageRow,
+) -> Vec<crate::Text> {
     // The frame by the name Properties' Form row gives it, never its key.
     let frame = ew_derive::page_frame_form(q, &entry)
         .and_then(|id| frames.iter().find(|(f, _)| *f == id.as_uuid()))

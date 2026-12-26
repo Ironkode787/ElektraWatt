@@ -246,7 +246,8 @@ impl Frame {
         if path.exists() && !replace {
             return Outcome::refused(key!("reason-file-exists"));
         }
-        let preset = csv.then(|| preset.unwrap_or_else(|| Preset::spreadsheet(project.session.decimal_comma())));
+        let preset =
+            csv.then(|| preset.unwrap_or_else(|| Preset::spreadsheet(project.session.decimal_comma())));
         let table = or_return!(self.restricted_table(kind, preset));
         let Some(project) = &self.project else {
             return Outcome::Done;

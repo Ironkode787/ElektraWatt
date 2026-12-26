@@ -150,7 +150,11 @@ fn a_size_typed_with_its_unit_is_drawn_with_one_unit() {
     let mut h = crate::support::harness_with(shell, crate::support::Scripted::default(), None);
     crate::support::dispatch(&mut h, "parts.open", json!({}));
     crate::support::dispatch(&mut h, "parts.new", json!({"start": "device"}));
-    for (field, value) in [("mech.width", "35 mm"), ("mech.height", "90 mm"), ("mech.depth", "70 mm")] {
+    for (field, value) in [
+        ("mech.width", "35 mm"),
+        ("mech.height", "90 mm"),
+        ("mech.depth", "70 mm"),
+    ] {
         crate::support::dispatch(&mut h, "parts.field", json!({"field": field, "value": value}));
     }
     crate::support::settle(&mut h);
@@ -208,7 +212,11 @@ fn a_saved_part_s_numbers_show_the_window_s_decimal_mark() {
     for number in ["6,2", "0,5", "12,5", "\u{d8} 4,5"] {
         assert!(shown.iter().any(|t| t == number), "{number}: {shown:?}");
     }
-    crate::support::dispatch(&mut h, "parts.field", json!({"field": "mech.depth", "value": "7.5"}));
+    crate::support::dispatch(
+        &mut h,
+        "parts.field",
+        json!({"field": "mech.depth", "value": "7.5"}),
+    );
     crate::support::settle(&mut h);
     let shown = drawn(&h);
     assert!(shown.iter().any(|t| t == "7.5"), "{shown:?}");

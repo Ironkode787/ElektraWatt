@@ -879,7 +879,9 @@ fn the_pages_filter_finds_a_page_by_its_type_and_its_frame() {
         let shown = found(&nav);
         assert!(!shown.is_empty(), "filter {typed:?} finds no page");
         assert!(
-            shown.iter().all(|&i| !rows[i].title.to_lowercase().contains(&typed.to_lowercase())),
+            shown
+                .iter()
+                .all(|&i| !rows[i].title.to_lowercase().contains(&typed.to_lowercase())),
             "filter {typed:?} found by a title"
         );
     }

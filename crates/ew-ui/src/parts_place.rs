@@ -2189,7 +2189,10 @@ fn row_cell<'a>(
             let unit = ew_viewmodel::ew_api::unit_of(field);
             let says = e.and_then(|e| e.field_says(field));
             // Several parts' rows come in the sheet's mark already.
-            let shown = e.map_or_else(|| row.text.as_str().into(), |e| e.sheet.shown_row(row, window_comma()));
+            let shown = e.map_or_else(
+                || row.text.as_str().into(),
+                |e| e.sheet.shown_row(row, window_comma()),
+            );
             Box::new(move |ui, ev| {
                 crate::parts_sheet::text_value(
                     ui,

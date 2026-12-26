@@ -206,7 +206,10 @@ impl PortSize {
     pub fn words(&self) -> ew_l10n::Text {
         match self {
             PortSize::Thread(t) => text!("port-size-thread", t.clone()),
-            PortSize::PushIn(od) => text!("port-size-push-in", ew_l10n::TextArg::Measured(crate::mm_micro(*od))),
+            PortSize::PushIn(od) => text!(
+                "port-size-push-in",
+                ew_l10n::TextArg::Measured(crate::mm_micro(*od))
+            ),
             PortSize::ExternalThread(t) => text!("port-size-external", t.clone()),
             PortSize::Stem(od) => text!("port-size-stem", ew_l10n::TextArg::Measured(crate::mm_micro(*od))),
             PortSize::Barb(id) => text!("port-size-barb", ew_l10n::TextArg::Measured(crate::mm_micro(*id))),

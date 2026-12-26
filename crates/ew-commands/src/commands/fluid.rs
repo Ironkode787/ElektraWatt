@@ -646,7 +646,10 @@ pub(super) fn line_words(tx: &TxBuilder<'_>, c: &Connection) -> Text {
 pub(crate) fn check_tube(tx: &TxBuilder<'_>, spec: &TubeSpec) -> Result<(), CmdError> {
     for d in [spec.od, spec.id].into_iter().flatten() {
         if d.0 <= 0 {
-            return tx.reject(text!("refusal-tube-diameter-positive", ew_l10n::TextArg::Measured(ew_derive::mm_micro(d))));
+            return tx.reject(text!(
+                "refusal-tube-diameter-positive",
+                ew_l10n::TextArg::Measured(ew_derive::mm_micro(d))
+            ));
         }
     }
     if let (Some(od), Some(id)) = (spec.od, spec.id)
@@ -661,7 +664,10 @@ pub(crate) fn check_tube(tx: &TxBuilder<'_>, spec: &TubeSpec) -> Result<(), CmdE
     if let Some(p) = spec.p_rating
         && p < Dec3::ZERO
     {
-        return tx.reject(text!("refusal-tube-rating-negative", ew_l10n::TextArg::Measured(p.to_string())));
+        return tx.reject(text!(
+            "refusal-tube-rating-negative",
+            ew_l10n::TextArg::Measured(p.to_string())
+        ));
     }
     if let Some(part) = &spec.part {
         tx.require::<LibCopy<Part>>(part.copy)?;

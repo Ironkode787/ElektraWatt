@@ -895,7 +895,10 @@ impl IpTool {
             &[
                 &other,
                 &steps.to_string(),
-                &crate::strings::mm_number(&crate::canvas::mm1(steps * step), crate::strings::LengthOf::Library),
+                &crate::strings::mm_number(
+                    &crate::canvas::mm1(steps * step),
+                    crate::strings::LengthOf::Library,
+                ),
             ],
         ))
     }

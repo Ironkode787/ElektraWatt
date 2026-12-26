@@ -1195,13 +1195,23 @@ fn a_csv_from_the_window_takes_the_project_s_decimal_mark() {
     );
     done(&mut shell, "lists.wires", json!({}));
     done(&mut shell, "navigator.show", json!({"kind": "connections"}));
-    done(&mut shell, "navigator.table", json!({"kind": "connections", "on": true}));
+    done(
+        &mut shell,
+        "navigator.table",
+        json!({"kind": "connections", "on": true}),
+    );
     let read = |file: &Path| std::fs::read_to_string(file).unwrap();
-    for (action, name) in [("lists.export", "wires.csv"), ("navigator.export_table", "table.csv")] {
+    for (action, name) in [
+        ("lists.export", "wires.csv"),
+        ("navigator.export_table", "table.csv"),
+    ] {
         let file = out.join(name);
         done(&mut shell, action, json!({"path": text(&file)}));
         let csv = read(&file);
-        assert!(csv.lines().next().is_some_and(|l| l.contains(';')), "{name}: {csv}");
+        assert!(
+            csv.lines().next().is_some_and(|l| l.contains(';')),
+            "{name}: {csv}"
+        );
         // A cross-section alone in its field (a part number holds a point in every file).
         assert!(csv.contains(";0,75;") && !csv.contains(";0.75;"), "{name}: {csv}");
     }

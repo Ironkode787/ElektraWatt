@@ -467,7 +467,10 @@ fn a_word_typed_in_the_search_narrows_the_import_set() {
     for (typed, shown, gone) in [("relay", part, refused), ("Q-2", refused, part)] {
         support::dispatch(&mut h, "parts.find", json!({"text": typed}));
         settle(&mut h);
-        assert!(h.query_by_label_contains(shown).is_some(), "{typed} finds {shown}");
+        assert!(
+            h.query_by_label_contains(shown).is_some(),
+            "{typed} finds {shown}"
+        );
         assert!(h.query_by_label_contains(gone).is_none(), "{typed} hides {gone}");
     }
 }

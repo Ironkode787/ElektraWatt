@@ -264,7 +264,11 @@ impl PageNavigator {
             return true;
         }
         let label = format!("{} {}", row.folio, row.title);
-        let cells: Vec<String> = row.cells.iter().map(crate::shell::navigators::nav_words).collect();
+        let cells: Vec<String> = row
+            .cells
+            .iter()
+            .map(crate::shell::navigators::nav_words)
+            .collect();
         let mut tokens = ew_api::output::nav_tokens(&label);
         tokens.extend(cells.iter().flat_map(|c| ew_api::output::nav_tokens(c)));
         tokens.sort();
