@@ -408,11 +408,20 @@ impl Session {
                 LibDocument::Symbol(s) if s.id.as_uuid() == copy => Some(s),
                 _ => None,
             })?;
-        let def = match self.libraries().resolve(&symbol.item.fndef).ok()? {
-            LibDocument::Fndef(f) => Some(Arc::new(f)),
-            _ => None,
+        self.symbol_copy_shape(&symbol)
+    }
+
+    /// The shape of `symbol`, a copy the project need not hold ([`Session::symbol_shape`]): its designations from the
+    /// embedded FnDef, else the library's; `None` where neither has it.
+    pub fn symbol_copy_shape(&self, symbol: &LibCopy<SymbolDef>) -> Option<SymbolShape> {
+        let def = match fndef_of(&self.query(), &symbol.item.fndef) {
+            Some(def) => def,
+            None => match self.libraries().resolve(&symbol.item.fndef).ok()? {
+                LibDocument::Fndef(f) => Arc::new(f),
+                _ => return None,
+            },
         };
-        Some(shape_with(copy, &symbol.item, def))
+        Some(shape_with(symbol.id.as_uuid(), &symbol.item, Some(def)))
     }
 
     /// The copy ID the starter symbol `key` has once embedded, `v5(NS_LIBCOPY, library ‖ item)` (the ID of its

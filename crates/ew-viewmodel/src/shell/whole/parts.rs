@@ -219,11 +219,11 @@ impl Whole {
     }
     /// parts' `symbol_on_page_grid`.
     pub(in crate::shell) fn symbol_on_page_grid(
-        &mut self,
+        &self,
         source: &str,
         grid: (u64, u64),
-    ) -> Result<String, ew_api::Text> {
-        self.lens_mut::<parts::State>().symbol_on_page_grid(source, grid)
+    ) -> Result<(Vec<ew_api::symbols::schema::LibDocument>, ew_api::output::Uuid), ew_api::Text> {
+        self.lens::<parts::State>().symbol_on_page_grid(source, grid)
     }
     /// parts' `symbol_refusal`.
     pub fn symbol_refusal(&self, action: &str) -> Option<ew_api::Text> {

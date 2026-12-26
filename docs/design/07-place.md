@@ -776,10 +776,10 @@ The **Macro browser** is the Macros navigator (`NavKind::Macros`): the macros of
 In the Insert symbol picker a symbol of another connection grid says so, naming both grids as the
 status bar does ("4 mm", "2.65 mm"), and its Place puts it on the page in front: the project gets the
 symbol's copy drawn on the page's grid (`SymbolDraft::on_grid`: every length scaled by the ratio of the grid steps,
-every connection point on the page grid's point of its own index, as the starter library's QET edition), embedded
-once (`library.embed`), and the place tool is armed with it. One place decides this (`row_on_page`) for whatever names
-the symbol: the symbol itself, a part's piece drawn with a symbol of his own, a function not placed yet, a change of
-symbol; a test placement of the drawing in hand is brought to the grid by the same function. No symbol is refused for
+every connection point on the page grid's point of its own index, as the starter library's QET edition). The copy
+travels in the placement, one undo step; a placement left with Escape leaves nothing in the project. One place decides
+this (`row_on_page`) for whatever names the symbol: the symbol itself, a kind of Terminal…, a part's piece drawn with a
+symbol of his own, a function not placed yet, a change of symbol; a test placement of the drawing in hand is brought to the grid by the same function. No symbol is refused for
 the grid it was drawn on. The picker's second choice, **Place on a new page with its grid** (`picker.new_page`),
 places it at 40/40 mm on a new page and selects it: one undo step for the page and one for the placement. New page (`page.new`) has a Connection grid, "4 mm" or "2.65 mm",
 the current page's by default; on a page whose grid is neither (an imported one) the field is empty and the new page

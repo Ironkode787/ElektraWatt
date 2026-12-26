@@ -20,6 +20,7 @@ use crate::tools::{
 };
 use ew_api::output::{CatalogueSymbol, PlaceCatalogue, SymbolShape, Uuid};
 use ew_api::symbols::Ident;
+use ew_api::symbols::schema::LibDocument;
 use serde_json::{Map, Value};
 use std::sync::Arc;
 
@@ -179,24 +180,34 @@ impl Area<State> {
         self.arm(cat, pick, &params.into_iter().collect())
     }
 
-    /// The catalogue row `row` as the page in front takes it: itself, or, for a symbol drawn on another connection grid,
-    /// its copy drawn on the page's grid, which the project then holds. Whatever names the symbol asks this, so none is
-    /// refused for the grid it was drawn on.
-    pub(super) fn row_on_page(&mut self, row: CatalogueSymbol) -> Result<CatalogueSymbol, Outcome> {
-        let Some([_, page]) = row.grid_mismatch else {
-            return Ok(row);
+    /// The catalogue row `row`, whose placement embeds `copies`, as the page in front takes it: itself, or, for a symbol
+    /// drawn on another connection grid, its copy drawn on the page's grid, which travels among `copies` in the place of
+    /// the symbol. Whatever names the symbol asks this, so none is refused for the grid it was drawn on. Nothing is
+    /// committed here: the project holds the copy once a placement does.
+    fn row_on_page(
+        &mut self,
+        mut row: CatalogueSymbol,
+        mut copies: Vec<Value>,
+    ) -> Result<(CatalogueSymbol, Vec<Value>), Outcome> {
+        let Some([_, page]) = row.grid_mismatch.take() else {
+            return Ok((row, copies));
         };
-        let copy = self
+        let internal = |why: String| Outcome::Failed { message: why };
+        let (docs, copy) = self
             .symbol_on_page_grid(&row.key, page)
-            .map_err(|why| Outcome::Failed {
-                message: crate::strings::render(&why),
-            })?;
-        Ok(CatalogueSymbol {
-            copy: copy.parse().ok(),
-            key: copy,
-            grid_mismatch: None,
-            ..row
-        })
+            .map_err(|why| internal(crate::strings::render(&why)))?;
+        if let Some(drawn) = row.copy.replace(copy) {
+            copies.retain(|c| c["id"] != drawn.to_string());
+        }
+        for doc in &docs {
+            if let LibDocument::Symbol(symbol) = doc {
+                // The Place tool floats it before the project holds it.
+                self.cached_shape(copy.to_string(), |s| s.symbol_copy_shape(symbol));
+            }
+        }
+        let docs: Result<Vec<Value>, _> = docs.iter().map(serde_json::to_value).collect();
+        crate::shell::copies::extend_copies(&mut copies, docs.map_err(|e| internal(e.to_string()))?);
+        Ok((row, copies))
     }
 
     pub(in crate::shell::schematic) fn arm(
@@ -293,9 +304,6 @@ impl Area<State> {
         if !row.allowed {
             return Outcome::refused(key!("reason-rep-type-not-allowed"));
         }
-        // The strip chooser asks for the terminal by the catalogue's key, not by the copy on the page's grid.
-        let listed = row.key.clone();
-        let row = or_return!(self.row_on_page(row));
         // A black box (a black-box symbol, or a template function that is one) arms the black box tool;
         // `tool.black_box` arms nothing else.
         let is_box = row.black_box || box_cps.is_some();
@@ -382,7 +390,7 @@ impl Area<State> {
                     letter,
                 }
             }
-            (_, part) if terminal => match self.terminal_target(cat, listed, part, p) {
+            (_, part) if terminal => match self.terminal_target(cat, row.key, part, p) {
                 Ok(target) => target,
                 Err(out) => return out,
             },
@@ -396,10 +404,10 @@ impl Area<State> {
         self.arm_place_tool(shape, target, p, copies, levels)
     }
 
-    /// A symbol row as a placement names it, by the copy its embedding gives it, and the library documents the placement
-    /// embeds for it and the part `part`.
+    /// A symbol row as a placement on the page in front names it, by the copy its embedding gives it
+    /// ([`Self::row_on_page`]), and the library documents the placement embeds for it and the part `part`.
     pub(in crate::shell::schematic) fn row_embedded(
-        &self,
+        &mut self,
         mut row: CatalogueSymbol,
         part: Option<Uuid>,
     ) -> Result<(CatalogueSymbol, Vec<Value>), Outcome> {
@@ -408,7 +416,7 @@ impl Area<State> {
         };
         let copies = embedding(&project.session, &row.key, part)?;
         row.copy = row.copy.or_else(|| project.session.starter_symbol_copy(&row.key));
-        Ok((row, copies))
+        self.row_on_page(row, copies)
     }
 
     /// Arms the Place tool with `shape` for `target`: its autoconnect hints, the Join chooser where the symbol's FnDef
@@ -731,9 +739,8 @@ impl Area<State> {
         let Some(rep) = self.tools.exchange_rep else {
             return Outcome::refused(key!("reason-one-rep"));
         };
-        let key = or_return!(self.row_on_page(cat.symbols[i].clone())).key;
-        // A starter symbol the project lacks travels in the exchange itself (one undo step).
-        let (row, copies) = or_return!(self.starter_row(&key));
+        // A symbol the project lacks travels in the exchange itself (one undo step).
+        let (row, copies) = or_return!(self.row_embedded(cat.symbols[i].clone(), None));
         let Some(shape) = self.row_shape(&row) else {
             return Outcome::refused(key!("reason-unknown-symbol"));
         };

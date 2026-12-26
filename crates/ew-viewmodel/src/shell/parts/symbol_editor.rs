@@ -15,7 +15,7 @@ use crate::shell::symbol_document::{
 use crate::shell::whole::{Area, run_handler};
 use crate::shell::{Mode, Outcome, Prompt, failed};
 use crate::{key, strings};
-use ew_api::commands::{Command as _, EmbedLibraryCopies, PlaceSymbol};
+use ew_api::commands::{Command as _, PlaceSymbol};
 use ew_api::symbols::{self, SymbolDraft};
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
@@ -1076,6 +1076,7 @@ impl Area<State> {
             }
         }
         editor.draft.version.clone_from(&draft.version);
+        let terminal = draft.is_terminal();
         let saved_version = (draft.version != version).then(|| draft.version.clone());
         editor.home = Some(target);
         // The published symbol as the Insert symbol picker addresses it, while the draft is this one.
@@ -1096,9 +1097,17 @@ impl Area<State> {
         self.libraries_changed();
         // What was saved where, and how it gets onto a page: the click's answer.
         self.notify_toned(
-            note.unwrap_or_else(|| match &saved_version {
-                Some(v) => strings::format(key!("symbol-saved-version"), &[&name, &library, v]),
-                None => strings::format(key!("symbol-saved-to"), &[&name, &library]),
+            note.unwrap_or_else(|| {
+                let saved = match &saved_version {
+                    Some(v) => strings::format(key!("symbol-saved-version"), &[&name, &library, v]),
+                    None => strings::format(key!("symbol-saved-to"), &[&name, &library]),
+                };
+                let place = if terminal {
+                    key!("symbol-saved-place-terminal")
+                } else {
+                    key!("symbol-saved-place-symbol")
+                };
+                format!("{saved} {}", strings::text(place))
             }),
             NoteTone::Success,
         );
@@ -1135,13 +1144,14 @@ impl Area<State> {
     }
 
     /// The symbol of a catalogue row (`source`: a starter key, a library address or a project copy) on another
-    /// connection grid than the page's, as its copy drawn on the page's grid `grid` ([`SymbolDraft::on_grid`]), which
-    /// the project then holds: its copy ID, for `place.pick`. The same symbol on the same grid is the same copy.
+    /// connection grid than the page's, as its copy drawn on the page's grid `grid` ([`SymbolDraft::on_grid`]): the
+    /// library documents a placement embeds for it and its copy ID. The same symbol on the same grid is the same copy.
+    /// Nothing is committed here.
     pub(in crate::shell) fn symbol_on_page_grid(
-        &mut self,
+        &self,
         source: &str,
         grid: (u64, u64),
-    ) -> Result<String, Why> {
+    ) -> Result<(Vec<symbols::schema::LibDocument>, ew_api::output::Uuid), Why> {
         let project = self
             .project
             .as_ref()
@@ -1153,32 +1163,7 @@ impl Area<State> {
         // The copy draws the function the symbol draws, so it draws the piece of a part whose symbol it is.
         held.function_ref = Some(held.symbol.fndef.clone());
         held.key = key_of_name(&name_words(&held.symbol.name));
-        let mut draft = on_page_grid(&held, grid)?;
-        let (docs, symbol) = self.placed_copies(&mut draft, "grid")?;
-        let project = self
-            .project
-            .as_ref()
-            .ok_or_else(|| why(key!("reason-no-project"), &[]))?;
-        let q = project.session.query();
-        let lacking: Vec<Value> = docs
-            .iter()
-            .filter(|d| match d {
-                symbols::schema::LibDocument::Symbol(s) => !q.symbols().contains(s.id),
-                symbols::schema::LibDocument::Fndef(f) => q.fndefs().get(f.id).is_none(),
-                _ => true,
-            })
-            .filter_map(|d| serde_json::to_value(d).ok())
-            .collect();
-        drop(q);
-        if !lacking.is_empty() {
-            let command = EmbedLibraryCopies { copies: lacking };
-            match self.run_commit(&command) {
-                Outcome::Done => {}
-                Outcome::Failed { message } => return Err(as_it_reads(message)),
-                Outcome::Refused { reason } => return Err(reason),
-            }
-        }
-        Ok(symbol.to_string())
+        self.placed_copies(&mut on_page_grid(&held, grid)?, "grid")
     }
 
     /// The library documents a placement of `draft` embeds and its symbol's copy ID: the draft under a key its

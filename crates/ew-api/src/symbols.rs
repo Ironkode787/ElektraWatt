@@ -1207,6 +1207,11 @@ impl SymbolDraft {
         Ok(report)
     }
 
+    /// Whether it draws a terminal, which goes on a strip.
+    pub fn is_terminal(&self) -> bool {
+        ew_rds::category_flags(self.function.category.0.as_str()).terminal
+    }
+
     /// Verify an assigned function before publishing or placing the draft.
     ///
     /// # Errors

@@ -15,8 +15,13 @@ use serde_json::json;
 /// A shell on a new project from the built-in template with a schematic page 101 of the 4 mm grid on show, the
 /// person's user folder (My parts) under `tmp`.
 fn project(tmp: &Tmp) -> ShellModel {
+    project_in(Mode::Headless, tmp)
+}
+
+/// [`project`] in a shell of mode `mode`: a form opens in the window's alone.
+fn project_in(mode: Mode, tmp: &Tmp) -> ShellModel {
     let mine = LibraryTiers::under(&tmp.0.join("data"), &tmp.0.join("cache"), Vec::new(), Vec::new());
-    let mut s = ShellModel::new(Mode::Headless, tmp.config().with_libraries(Some(mine)));
+    let mut s = ShellModel::new(mode, tmp.config().with_libraries(Some(mine)));
     done(
         &mut s,
         "file.new",
@@ -811,6 +816,88 @@ fn a_terminal_symbol_of_his_own_goes_on_the_strip_chosen_for_it_on_a_page_of_ano
             "one copy of his symbol: {keys:?}"
         );
     }
+}
+
+/// Terminal…'s Kind offers the terminal symbol he drew on the 4 mm grid on a page of the 2.65 mm grid, and one click
+/// places it on the strip: the project then holds one copy of it, drawn on the page's grid. Until that click it holds
+/// none: Escape at the strip chooser, or with the terminal floating, leaves no symbol and no undo step. Save says where
+/// the symbol is placed from, by what it is.
+#[test]
+fn terminal_places_a_terminal_symbol_of_his_own_on_a_page_of_another_grid() {
+    let tmp = Tmp::new("drawing-own-terminal-form");
+    let mut s = project_in(Mode::Gui, &tmp);
+    let drawn = |s: &mut ShellModel, name: &str, what: &str| {
+        crate::common::new_drawing(s, name);
+        draw_contact(s);
+        done(s, "parts.field", json!({"field": "symbol.what", "value": what}));
+        done(s, "parts.save", json!({}));
+        let said = s.notifications().visible().last().expect("what Save says").text.clone();
+        let key = s.symbol_editor().expect("the drawing").draft.key.clone();
+        while s.parts_place().is_some() {
+            done(s, "parts.back", json!({}));
+        }
+        (key, said)
+    };
+    let (_, contact) = drawn(&mut s, "Contact of his own", "ew.fn.contact-no");
+    assert!(contact.contains("Draw ▸ Symbol places it"), "{contact}");
+    let (key, clamp) = drawn(&mut s, "Clamp of his own", "ew.fn.terminal");
+    assert!(clamp.contains("Draw ▸ Terminal… places it"), "{clamp}");
+    let fine =
+        json!({"number": 102, "title": "Fine", "kind": "multi_line", "grid": {"num": 7_937_500, "den": 3}});
+    let page = json!({"cmd": "page.create", "params": fine});
+    done(&mut s, "command.run", page);
+    done(&mut s, "page.goto", json!({"folio": "102"}));
+    done(&mut s, "strip.new", json!({}));
+    let before = s.revision();
+    // The strip chooser, closed again.
+    done(&mut s, "place.pick", json!({ "symbol": key }));
+    assert_eq!(s.picker().map(|p| p.mode), Some(PickerMode::Strip), "which strip");
+    done(&mut s, "ui.dismiss", json!({}));
+    assert_eq!(s.revision(), before, "the strip chooser left");
+    // Terminal…: his symbol among the kinds, behind the starter's.
+    let pick = |s: &mut ShellModel| {
+        done(s, "tool.place_terminal", json!({}));
+        let form = crate::common::form(s);
+        let kind = form.fields.iter().find(|f| f.name == "kind").expect("Kind");
+        let his = kind.options.iter().position(|(_, w)| w.starts_with("Clamp of his own"));
+        let his = his.unwrap_or_else(|| panic!("his symbol is a kind: {:?}", kind.options));
+        assert!(his > 0 && kind.value == kind.options[0].0, "the starter's stays the first");
+        let value = kind.options[his].0.clone();
+        s.set_form_field("kind", &value);
+        // The strip there is, not a new one.
+        let strip = form.fields.iter().find(|f| f.name == "strip").expect("Strip");
+        s.set_form_field("strip", &strip.options[0].0);
+        let form = crate::common::form(s);
+        let given = form.fields.iter().map(|f| (f.name.to_string(), json!(f.value)));
+        done(s, "tool.place_terminal", serde_json::Value::Object(given.collect()));
+        assert_eq!(s.tool().name(), "place");
+    };
+    pick(&mut s);
+    done(&mut s, "ui.dismiss", json!({}));
+    assert_eq!(s.revision(), before, "the floating terminal left");
+    pick(&mut s);
+    click(&mut s, (20, 20));
+    done(&mut s, "tool.select", json!({}));
+    let laid = tables(&s);
+    assert_eq!(laid.reps.len(), 1);
+    assert!(laid.reps[0].terminal && laid.cps[0].label.contains("X1:"), "on the strip: {:?}", laid.cps);
+    let grid = ew_viewmodel::ew_api::symbols::units::Grid::QET_10PX;
+    for cp in &laid.cps {
+        let on = |v: i64| {
+            let n = ew_viewmodel::ew_api::symbols::units::Nm(v);
+            grid.at(grid.snap(n)).is_some_and(|g| (g.0 - v).abs() <= 1)
+        };
+        assert!(on(cp.at.0) && on(cp.at.1), "on the page's grid: {:?}", cp.at);
+    }
+    assert_eq!(s.revision(), before.map(|r| r + 1), "one step: his symbol comes with it");
+    done(&mut s, "tool.place_terminal", json!({}));
+    let form = crate::common::form(&s);
+    let kind = form.fields.iter().find(|f| f.name == "kind").expect("Kind");
+    let his = kind.options.iter().filter(|(_, w)| w.starts_with("Clamp of his own"));
+    assert_eq!(his.count(), 1, "one line for his symbol: {:?}", kind.options);
+    done(&mut s, "ui.dismiss", json!({}));
+    done(&mut s, "edit.undo", json!({}));
+    assert!(placed(&s).is_empty(), "one undo step");
 }
 
 /// What the drawing's context menu greys says what the action itself says when it is refused (`Whole::symbol_refusal`):

@@ -47,15 +47,16 @@ pub(super) fn terminal_designation(p: &Map<String, Value>) -> Result<Option<&str
     }
 }
 
-/// The page's terminal kinds, Terminal…'s Kind: its terminal symbols a device places, allowed and on its grid, by their
-/// names ("Terminal" before "Terminal, protective earth").
+/// The page's terminal kinds, Terminal…'s Kind: the terminal symbols a device places that its type allows, by their names
+/// ("Terminal" before "Terminal, protective earth"); those drawn on another grid than the page's stand behind them and
+/// are placed as their copies drawn on it (`row_on_page`).
 fn terminal_kinds(cat: &PlaceCatalogue) -> Vec<&CatalogueSymbol> {
     let mut kinds: Vec<&CatalogueSymbol> = cat
         .symbols
         .iter()
-        .filter(|s| s.terminal && s.placed_by == PlacedBy::Device && s.allowed && s.grid_mismatch.is_none())
+        .filter(|s| s.terminal && s.placed_by == PlacedBy::Device && s.allowed)
         .collect();
-    kinds.sort_by(|a, b| a.name.cmp(&b.name));
+    kinds.sort_by_key(|s| (s.grid_mismatch.is_some(), &s.name));
     kinds
 }
 
@@ -443,7 +444,11 @@ impl Area<State> {
                     field(
                         "kind",
                         key!("form-kind"),
-                        kinds.iter().map(|s| (s.key.clone(), s.name.clone())).collect(),
+                        kinds
+                            .iter()
+                            .filter(|s| !self.held_on_page_grid(&cat, s))
+                            .map(|s| (s.key.clone(), s.name.clone()))
+                            .collect(),
                         kinds[0].key.clone(),
                     ),
                     // A block of levels is one terminal of one part with a number on each level (doc 08 §6.3); a part
@@ -662,6 +667,14 @@ impl Area<State> {
             }
         });
         Outcome::Done
+    }
+
+    /// Whether the copy of `kind` drawn on the page's grid is a kind of the page itself: placed once, the symbol would
+    /// stand twice under one name in Terminal…'s Kind.
+    fn held_on_page_grid(&self, cat: &PlaceCatalogue, kind: &CatalogueSymbol) -> bool {
+        kind.grid_mismatch
+            .and_then(|[_, page]| self.symbol_on_page_grid(&kind.key, page).ok())
+            .is_some_and(|(_, copy)| cat.symbols.iter().any(|s| s.copy == Some(copy)))
     }
 
     /// The choices for the PE of a row on strip `strip`: the PE kind with the part it gets, and as the others; none

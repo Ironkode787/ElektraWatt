@@ -21,8 +21,11 @@ symbol-function-key-taken = The library already holds another symbol's function 
 symbol-file-unreadable = This file cannot be read as a symbol. It may be damaged, or not a symbol file.
 symbol-export-failed = The draft could not be written to that file. Check that the folder exists and that you may write to it.
 symbol-saved-new = Saved { $p0 } as a new symbol; the symbol with the earlier key stays in the library.
-symbol-saved-to = Saved { $p0 } to the library { $p1 }. Draw ▸ Symbol places it on a page.
-symbol-saved-version = Saved { $p0 } as version { $p2 } to the library { $p1 }. Draw ▸ Symbol places it on a page.
+symbol-saved-to = Saved { $p0 } to the library { $p1 }.
+symbol-saved-version = Saved { $p0 } as version { $p2 } to the library { $p1 }.
+# The sentence behind either, by what the symbol is.
+symbol-saved-place-symbol = Draw ▸ Symbol places it on a page.
+symbol-saved-place-terminal = Draw ▸ Terminal… places it on a page.
 symbol-unsaved = This symbol has unsaved changes. Save it or choose Discard changes.
 symbol-not-open = Open a symbol in Parts first.
 symbol-untitled = New symbol
