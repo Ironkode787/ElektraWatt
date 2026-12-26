@@ -378,6 +378,24 @@ fn a_dwg_imports_through_the_users_converter_and_without_one_the_refusal_says_ho
         text.ends_with("Imported plant.dxf as page 2 with 2 items.\n"),
         "{text}"
     );
+    let out = t.ew(&args([
+        &"import",
+        &"dwg",
+        &dwg,
+        &"--as",
+        &"symbol",
+        &"--converter",
+        &converter,
+    ]));
+    assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
+    let drafts: serde_json::Value = serde_json::from_str(&stdout(&out)).unwrap();
+    let details = drafts[0]["import_details"].as_array().unwrap();
+    assert!(
+        details
+            .iter()
+            .any(|d| d["code"] == "EW-IMP-257" && d["kind"] == "dxf-dwg-converted"),
+        "{details:?}"
+    );
 }
 
 #[test]

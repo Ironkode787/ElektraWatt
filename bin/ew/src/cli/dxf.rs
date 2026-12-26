@@ -282,7 +282,19 @@ fn import(
                 .clone()
                 .unwrap_or_else(|| ew_api::symbols::file_key(&a.file));
             match ew_api::symbols::import_dxf(&bytes, &name, &key, a.units) {
-                Ok(drafts) => {
+                Ok(mut drafts) => {
+                    for draft in &mut drafts {
+                        for note in &notes {
+                            let (kind, args) = note.say.stored();
+                            draft.import_details.push(ew_api::symbols::ImportDetail {
+                                code: note.code.to_string(),
+                                message: String::new(),
+                                kind: Some(kind),
+                                args,
+                                line: note.location.as_ref().and_then(|l| l.line),
+                            });
+                        }
+                    }
                     outln!(
                         io,
                         "{}",
