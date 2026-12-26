@@ -363,6 +363,11 @@ impl ProjectIps {
     }
 }
 
+/// The sentence of a point that takes `name` because `base` is in use.
+pub(crate) fn taken_words(base: &str, name: &str) -> String {
+    crate::strings::format(key!("hud-ip-taken"), &[base, name])
+}
+
 /// The name and direction the end of a wire ended in an interruption point (the Wire tool's P) gets from the proposal
 /// `base`: `auto` is the direction the page's quarters or the memory give at the end. With `typed` the name is the
 /// user's, unchanged, and a `source` whose name has a source in the project already becomes `target` with that name
@@ -829,9 +834,7 @@ impl IpTool {
     /// The sentence the HUD and the placement toast say when the proposal is not its base's name:
     /// "0V is taken, so this point is 0V-1."; `None` when the point takes its base's name or a typed one.
     pub fn taken_note(&self) -> Option<String> {
-        self.shown_taken
-            .as_ref()
-            .map(|base| crate::strings::format(key!("hud-ip-taken"), &[base, &self.shown]))
+        self.shown_taken.as_ref().map(|base| taken_words(base, &self.shown))
     }
 
     /// What a click at the insertion point `pos` does with the ghost's CP: on the CP of an interruption

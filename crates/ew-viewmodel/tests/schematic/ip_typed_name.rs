@@ -7,7 +7,7 @@
 
 use crate::common;
 
-use common::{Tmp, at, done, tables};
+use common::{Tmp, at, done, tables, toast};
 use ew_api::output::PageTables;
 use ew_viewmodel::shell::{Mode, ShellModel};
 use serde_json::json;
@@ -80,6 +80,39 @@ fn a_name_typed_with_the_ip_tool_names_the_end_of_the_next_wire_ended_with_p() {
     let names = new_ip_names(&before, &s);
     assert_eq!(names.len(), 1);
     assert_ne!(names[0], "0V");
+}
+
+/// A wire ended with P says what became of its point, as the IP tool's click does: a name in use pairs with its partner
+/// and says where that one is, and a name the program proposed instead says why.
+#[test]
+fn a_wire_ended_in_a_name_in_use_says_its_partner_or_its_other_name() {
+    let tmp = Tmp::new("typed-p-partner");
+    let mut s = shell(&tmp, "102");
+    done(&mut s, "tool.ip", json!({}));
+    done(&mut s, "ip.name", json!({"text": "N1"}));
+    done(&mut s, "tool.ip_direction", json!({"direction": "source"}));
+    let free = grid_point(&s, (46, 40));
+    cursor(&mut s, free);
+    done(&mut s, "canvas.activate", json!({}));
+    // The typed name names the next point too: the source has one now, so the wire's end is its target.
+    route_down_from(&mut s, "-X1021:2/b", 6);
+    done(&mut s, "tool.ip", json!({}));
+    let said = toast(&s);
+    assert!(said.starts_with("N1 at ") && said.contains(" continues from "), "{said}");
+    // P took the typed name: the next end takes the last one, finds it in use and says so. Its point is a target without
+    // a source, which the wire says as any wire says an error it brings.
+    route_down_from(&mut s, "-X1021:3/b", 4);
+    done(&mut s, "tool.ip", json!({}));
+    let said = toast(&s);
+    assert!(
+        said.starts_with("The wire makes an error: ") && said.contains("N1-1"),
+        "{said}"
+    );
+    let log: Vec<&str> = s.notifications().entries().map(|n| n.text.as_str()).collect();
+    assert!(
+        log.iter().any(|t| t.starts_with("N1 is taken, so this point is N1-1.")),
+        "{log:?}"
+    );
 }
 
 /// A name typed with the IP tool names the point its click places, across a switch of tools; `ip.name` with an empty or blank text cancels the typed name, across a switch of tools too, so the

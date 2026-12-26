@@ -35,7 +35,7 @@ use crate::strings::Key;
 use crate::tools::WireTarget;
 use crate::tools::area::drawing_area;
 use crate::tools::black_box::{reshape_by_grip, reshape_command, selected_black_box};
-use crate::tools::ip::{proposal_base, propose, quarter_direction};
+use crate::tools::ip::{proposal_base, propose, quarter_direction, taken_words};
 use crate::tools::pt2;
 use crate::tools::wire::PageGridMap;
 use crate::tools::{
@@ -262,7 +262,8 @@ impl Area<State> {
         let result = self
             .with_tool(|t, cx| {
                 let w = t.as_any_mut()?.downcast_mut::<WireTool>()?;
-                Some(w.end_in_ip(cx, (&shape, target.as_deref()), |start, pos| {
+                let mut taken = None;
+                let ended = w.end_in_ip(cx, (&shape, target.as_deref()), |start, pos| {
                     let tables = &cx.page.tables;
                     let direction = area
                         .and_then(|a| quarter_direction(pos, a))
@@ -286,8 +287,11 @@ impl Area<State> {
                     let base = proposal_base(potential, memory.last_name.as_deref());
                     // The first name of the series that no point of the project has, as the IP tool's.
                     let (name, direction) = propose(&base, false, direction, &project, tables);
+                    taken = (name != base).then(|| taken_words(&base, &name));
                     (name, direction.word())
-                }))
+                });
+                w.ip_taken = taken;
+                Some(ended)
             })
             .flatten();
         match result {

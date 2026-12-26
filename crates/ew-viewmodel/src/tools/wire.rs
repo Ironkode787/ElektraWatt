@@ -976,6 +976,9 @@ pub struct WireTool {
     /// Whether a junction the wire makes on a wire is a dot instead of the bevel (`.` while routing, docs/design/06a-drafting.md
     /// §7.6).
     dot: bool,
+    /// Why the last end in an interruption point ([`WireTool::end_in_ip`]) has another name than its proposal ("0V is
+    /// taken, so this point is 0V-1."), which its toast says.
+    pub(crate) ip_taken: Option<String>,
 }
 
 /// A tube part a fluid line carries and the library documents the first tube that takes it embeds.
@@ -1057,6 +1060,7 @@ impl WireTool {
             next: None,
             missed: None,
             dot: false,
+            ip_taken: None,
         }
     }
 
@@ -1698,11 +1702,18 @@ impl Tool for WireTool {
     /// found, and after a wire drawn so until the next one starts, that the wire stays unrouted (not a refusal).
     fn follows(&self, cmd: &dyn super::DynCommand) -> super::Follows {
         // A drawn wire that brings an error says so at once, in the finding's words; one drawn without a route (no
-        // clear way found) says so in a toast, where the person looks (the status line alone was not seen).
-        let drawn = matches!(cmd.name(), Connect::NAME | ConnectMany::NAME);
+        // clear way found) says so in a toast, where the person looks (the status line alone was not seen). One ended
+        // with P says of its interruption point what the IP tool's click on a free point says.
+        let ip = cmd.name() == DrawToIp::NAME;
+        let drawn = ip || matches!(cmd.name(), Connect::NAME | ConnectMany::NAME);
         super::Follows {
             wire_errors: drawn,
             unrouted: drawn && self.direct,
+            ip: ip.then(|| super::IpCommit {
+                taken: self.ip_taken.clone(),
+                free: true,
+                ..super::IpCommit::default()
+            }),
             ..super::Follows::default()
         }
     }

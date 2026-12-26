@@ -71,3 +71,4 @@ change here.
 - behaviour-change: Renaming a potential that is defined in two places, with one of its wires selected, renames it at once. Before, a preview asked first.
 - behaviour-change: A voltage emptied with Delete in the Potentials table, or in a table file, loses its AC or DC too. Before, it kept them.
 - api-add: `navigator.delete` takes `delete_devices?:bool`, the tick on the card of a delete of pages.
+- behaviour-change: A wire ended with P says of its interruption point what the Interruption point tool says, such as where its partner is or which name it got instead. It also says an error that the wire brings, or that it found no route.

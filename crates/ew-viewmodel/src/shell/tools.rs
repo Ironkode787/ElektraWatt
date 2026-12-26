@@ -957,21 +957,6 @@ impl Whole {
         if done && layout {
             self.say_stale_ways(stale_before, None);
         }
-        // A wire without a route is said in a toast; an error it brings, said next, takes the toast's place.
-        if done && follows.unrouted {
-            let text = strings::format_count(crate::count_key!("toast-wires-unrouted"), 1);
-            self.notify(text, true);
-        }
-        if done && follows.wire_errors {
-            self.say_wire_errors(&errors_before);
-            // What drawing it did besides: the plug of the closed port it was drawn to (doc 11 §8.4 rule 11).
-            if !self.tools.commit_notices.is_empty() {
-                let said = strings::sentence(&self.tools.commit_notices.join("; "));
-                let undo = self.undo_offer();
-                self.notes
-                    .push(Note::new("drawn", said).toned(NoteTone::Info).offering([undo]));
-            }
-        }
         match card_said {
             // One toast: the card's pages, then the tags its boxes changed, with Undo.
             Some(said) if done => {
@@ -1003,6 +988,22 @@ impl Whole {
         }
         if let Some(ip) = follows.ip.clone() {
             self.note_ip(done, ip, any.as_ref());
+        }
+        // A wire without a route is said in a toast; an error it brings, said next, takes the toast's place, as either
+        // takes that of the interruption point it ended in.
+        if done && follows.unrouted {
+            let text = strings::format_count(crate::count_key!("toast-wires-unrouted"), 1);
+            self.notify(text, true);
+        }
+        if done && follows.wire_errors {
+            self.say_wire_errors(&errors_before);
+            // What drawing it did besides: the plug of the closed port it was drawn to (doc 11 §8.4 rule 11).
+            if !self.tools.commit_notices.is_empty() {
+                let said = strings::sentence(&self.tools.commit_notices.join("; "));
+                let undo = self.undo_offer();
+                self.notes
+                    .push(Note::new("drawn", said).toned(NoteTone::Info).offering([undo]));
+            }
         }
         self.tools.tool.on_commit(done);
         if !keep_ghost {
@@ -1229,9 +1230,10 @@ impl Frame {
 }
 
 impl Whole {
-    /// The IP tool's point after its commit (`done`): one dropped on a pin says where it stands and what it connects
-    /// to at the end of the dispatch; one placed free says what it became and where its partner is, after the reason
-    /// of a renamed point, so a click made without reading the pointer's label still tells.
+    /// An interruption point after its commit (`done`), of the IP tool or of P while a wire is drawn: one dropped on a
+    /// pin says where it stands and what it connects to at the end of the dispatch; one on no pin says what it became
+    /// and where its partner is, after the reason of a renamed point, so a click made without reading the pointer's
+    /// label still tells.
     fn note_ip(&mut self, done: bool, ip: crate::tools::IpCommit, any: Option<&AnyCommand>) {
         if done
             && let Some(pin) = ip.pin
@@ -1253,18 +1255,26 @@ impl Whole {
                 placed: self.ip_placed_text(&point, false),
             });
         } else if done && (ip.taken.is_some() || ip.free) {
-            let placed = match any.filter(|_| ip.free).map(|a| a.parse::<PlaceIp>()) {
-                Some(Ok(Some(place))) => self.ip_placed_text(
-                    &IpPoint {
-                        name: place.name.as_str(),
-                        direction: &place.direction,
-                        pos: place.pos,
-                        external: place.external.is_some(),
-                    },
-                    true,
-                ),
-                _ => None,
-            };
+            // The point of `ip.place`, else of a wire's end (`connection.draw_to_ip`).
+            let placed = any.filter(|_| ip.free).and_then(|a| {
+                let place = a.parse::<PlaceIp>().ok().flatten();
+                let end = a.parse::<DrawToIp>().ok().flatten().map(|d| d.ip);
+                let point = (place.as_ref().map(|p| IpPoint {
+                    name: p.name.as_str(),
+                    direction: &p.direction,
+                    pos: p.pos,
+                    external: p.external.is_some(),
+                }))
+                .or_else(|| {
+                    end.as_ref().map(|p| IpPoint {
+                        name: p.name.as_str(),
+                        direction: &p.direction,
+                        pos: p.pos,
+                        external: p.external.is_some(),
+                    })
+                })?;
+                self.ip_placed_text(&point, true)
+            });
             let text: Vec<String> = ip.taken.into_iter().chain(placed).chain(ip.beside).collect();
             if !text.is_empty() {
                 self.notify(text.join(" "), true);

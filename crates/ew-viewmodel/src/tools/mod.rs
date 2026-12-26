@@ -597,7 +597,8 @@ pub struct IpCommit {
     pub taken: Option<String>,
     /// A point placed beside a pin without joining it says so.
     pub beside: Option<String>,
-    /// A point placed free (`ip.place`): its toast says what it became and where its partner is.
+    /// A point on no pin (`ip.place`, or a wire's end made with P): its toast says what it became and where its
+    /// partner is.
     pub free: bool,
 }
 
