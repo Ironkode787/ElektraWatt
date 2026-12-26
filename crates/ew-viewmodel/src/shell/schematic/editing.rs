@@ -565,7 +565,7 @@ impl Area<State> {
                 sentences.extend(without);
                 sentences.push(question);
                 let connect = self
-                    .undo_validity()
+                    .committed_undo_validity()
                     .zip(AnyCommand::of(&wire).ok())
                     .map(|(v, wire)| {
                         Offer::steps(
@@ -743,7 +743,7 @@ impl Area<State> {
             let label = strings::format_count(crate::count_key!("note-action-remove-undrawn"), left.len());
             let removal = self.removal_command(&left);
             let removal = removal.and_then(|r| AnyCommand::of(&r).ok());
-            let remove = self.undo_validity().zip(removal).map(|(v, delete)| {
+            let remove = self.committed_undo_validity().zip(removal).map(|(v, delete)| {
                 Offer::steps(
                     "remove_undrawn",
                     key!("note-action-remove-undrawn"),

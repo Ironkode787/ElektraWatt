@@ -142,3 +142,45 @@ fn the_toasts_of_a_closed_project_leave_the_screen_and_their_undo_expires() {
     );
     s.shutdown();
 }
+
+/// A toast for an act that changed nothing offers no Undo, so it can never remove the step committed before it.
+#[test]
+fn a_toast_for_a_no_change_act_offers_no_undo() {
+    use ew_viewmodel::ew_api::output::{NavKind, NavRole};
+    let tmp = Tmp::new("no-change-toast-undo");
+    let mut s = tmp.sample_in(Mode::Headless, true, "102");
+    let mark_only = |s: &mut ShellModel, tag: &str| {
+        done(s, "navigator.show", json!({"kind": "devices"}));
+        let marked: Vec<String> = (s.nav(NavKind::Devices).into_iter())
+            .flat_map(|n| n.marked().iter().cloned().collect::<Vec<_>>())
+            .collect();
+        for key in marked {
+            done(s, "navigator.mark", json!({"kind": "devices", "key": key}));
+        }
+        let key = common::row_key(s, NavKind::Devices, NavRole::Device, tag);
+        done(s, "navigator.mark", json!({"kind": "devices", "key": key}));
+    };
+    // Put -102F1 in a new location +CAB9 first, then perform an unrelated edit (page 150).
+    mark_only(&mut s, "-102F1");
+    done(&mut s, "devices.set_location", json!({"new_location": "CAB9"}));
+    done(&mut s, "page.new", json!({"folio": "150"}));
+    assert!(s.page_labels().iter().any(|f| f == "150"));
+    // Setting the same location again on the same device changes nothing: the toast must offer no Undo.
+    mark_only(&mut s, "-102F1");
+    let rev_before = s.revision();
+    done(&mut s, "devices.set_location", json!({"location": "+CAB9"}));
+    assert_eq!(s.revision(), rev_before, "nothing changed");
+    let toast = s.toast().expect("the location toast");
+    assert_eq!(
+        toast.action(),
+        None,
+        "a no-change toast must offer no Undo: {toast:?}"
+    );
+    assert_eq!(state(&s)["toast"]["undo"], false);
+    assert_eq!(refused(&mut s, "toast.undo", json!({})), "reason-no-toast-undo");
+    assert!(
+        s.page_labels().iter().any(|f| f == "150"),
+        "the earlier step is untouched"
+    );
+    s.shutdown();
+}

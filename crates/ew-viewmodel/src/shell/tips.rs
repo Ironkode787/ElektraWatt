@@ -110,23 +110,13 @@ impl Frame {
         let Some(project) = &self.project else { return };
         let action = match tip {
             Tip::LineOnCp => {
-                let h = project.session.history();
-                let cursor = h.cursor();
-                let Some(rev) = cursor
-                    .checked_sub(1)
-                    .and_then(|i| h.entries().get(i))
-                    .map(|e| e.rev().0)
-                else {
+                let Some(validity) = self.committed_undo_validity() else {
                     return;
                 };
                 Offer::steps(
                     "convert",
                     key!("toast-convert"),
-                    Validity::Undo {
-                        epoch: project.epoch,
-                        cursor,
-                        rev,
-                    },
+                    validity,
                     vec![("edit.undo", Value::Null), ("tool.wire", Value::Null)],
                 )
             }

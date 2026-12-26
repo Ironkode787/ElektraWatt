@@ -900,7 +900,7 @@ impl Area<State> {
                 let own = own.and_then(|step| {
                     let device = step.1["device"].as_str()?.parse().ok()?;
                     let tag = self.project_session()?.device_tag(device)?;
-                    let valid = self.undo_validity()?;
+                    let valid = self.committed_undo_validity()?;
                     self.property_grid.pressure_typed = Some(valid.clone());
                     let label = strings::format(key!("note-action-medium-own"), &[&tag]);
                     let offer = crate::notifications::Offer::steps(

@@ -1437,7 +1437,7 @@ impl ShellModel {
         let before = self.epoch_rev();
         // The context before the action is kept for the history entries it commits.
         let context = self.take_context();
-        let outer = self.notes.begin_action();
+        let outer = self.notes.begin_action(before);
         // The dialog a button of it answers with this action closes when the action is done and leaves it as it was;
         // refused, it stays with the refusal in words (`run_said`).
         let answered = self.answered_dialog(action);

@@ -443,6 +443,9 @@ pub struct NotificationLog {
     /// The newest serial when the action on hand began, while one runs ([`Self::begin_action`]): a toast the action
     /// said is newer.
     action_from: Option<u64>,
+    /// The `(project epoch, model revision)` when the action on hand began, while one runs ([`Self::begin_action`]):
+    /// only a step committed after this revision is offered Undo.
+    action_rev: Option<Option<(u64, u64)>>,
     /// Whether the log popup is open.
     pub(crate) popup: bool,
 }
@@ -558,17 +561,27 @@ impl NotificationLog {
     }
 
     /// Marks the start of an action: the toasts it says until [`Self::end_action`] are its own
-    /// ([`Self::said_in_action`], [`Self::push`]). An action run inside another is part of it. Returns what
-    /// [`Self::end_action`] restores.
-    pub(crate) fn begin_action(&mut self) -> Option<u64> {
-        let outer = self.action_from;
-        self.action_from = Some(outer.unwrap_or(self.serials));
+    /// ([`Self::said_in_action`], [`Self::push`]), and `before` records `(project epoch, model revision)` at its
+    /// start so offers bound to this action's step never bind to an earlier one. An action run inside another is part
+    /// of it. Returns what [`Self::end_action`] restores.
+    pub(crate) fn begin_action(
+        &mut self,
+        before: Option<(u64, u64)>,
+    ) -> (Option<u64>, Option<Option<(u64, u64)>>) {
+        let outer = (self.action_from, self.action_rev);
+        self.action_from = Some(outer.0.unwrap_or(self.serials));
+        self.action_rev = Some(outer.1.unwrap_or(before));
         outer
     }
 
     /// Marks the end of the action [`Self::begin_action`] began, restoring `outer`.
-    pub(crate) fn end_action(&mut self, outer: Option<u64>) {
-        self.action_from = outer;
+    pub(crate) fn end_action(&mut self, outer: (Option<u64>, Option<Option<(u64, u64)>>)) {
+        (self.action_from, self.action_rev) = outer;
+    }
+
+    /// The `(project epoch, model revision)` at the start of the action on hand, if an action is running.
+    pub(crate) fn action_rev(&self) -> Option<Option<(u64, u64)>> {
+        self.action_rev
     }
 
     /// Whether the action on hand has said a toast.
@@ -750,7 +763,7 @@ mod tests {
             },
             Run::Undo,
         );
-        let outer = log.begin_action();
+        let outer = log.begin_action(None);
         let pasted = log.push(
             Note::new("edit", "Pasted: -1041K1 is unbound.".into()).offering([Some(undo(1)), Some(keep)]),
         );

@@ -321,7 +321,7 @@ impl Frame {
         self.notes.push(Note::of(WIRED, sentences).offering([undo]));
     }
 
-    /// What keeps an action offered on the step just committed valid: while that step is the next undo step.
+    /// What keeps an action offered on the current top undo step valid: while that step is the next undo step.
     pub(super) fn undo_validity(&self) -> Option<Validity> {
         self.project.as_ref().and_then(|p| {
             let h = p.session.history();
@@ -335,9 +335,26 @@ impl Frame {
         })
     }
 
-    /// Undo of the step just committed, valid while that step is the next undo step.
+    /// [`Self::undo_validity`], but `None` when the action on hand committed no step (the top entry is from an
+    /// earlier action, so offering Undo on this action's toast would undo the step before).
+    pub(super) fn committed_undo_validity(&self) -> Option<Validity> {
+        let v = self.undo_validity()?;
+        let Validity::Undo { epoch, rev, .. } = v else {
+            return None;
+        };
+        if let Some(Some((before_epoch, before_rev))) = self.notes.action_rev()
+            && before_epoch == epoch
+            && rev <= before_rev
+        {
+            return None;
+        }
+        Some(v)
+    }
+
+    /// Undo of the step just committed in this action, valid while that step is the next undo step; `None` when the
+    /// action committed nothing.
     pub(super) fn undo_offer(&self) -> Option<Offer> {
-        self.undo_validity().map(Offer::undo)
+        self.committed_undo_validity().map(Offer::undo)
     }
 
     /// What keeps an offer valid while the open project session lasts.
@@ -673,7 +690,7 @@ impl Frame {
             return;
         };
         let step = crate::notifications::command_step(&keep_all);
-        let keep = self.undo_validity().map(|v| {
+        let keep = self.committed_undo_validity().map(|v| {
             Offer::steps("keep_tag", key!("note-action-keep-tags"), v, vec![step])
                 .once()
                 .labelled(label)
