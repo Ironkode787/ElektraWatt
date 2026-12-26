@@ -101,7 +101,9 @@ without unpacking. Open it with File ▸ Import…, which takes a QElectroTech p
 A DXF or DWG drawing, or a PDF, chosen with File ▸ Import…. Add as page makes the drawing a new graphic page after
 the last page. Place under page puts it under the shown page as a locked underlay to redraw over: no check, report
 or export reads it, unless an export prints underlays. An underlay is kept outside the project unless you choose
-Place and embed; a customer's drawing may be confidential. A drawing that names no unit is read in millimetres. A
+Place and embed; a customer's drawing may be confidential. A drawing that names no unit is read in millimetres. What
+the import left out (a layer that is off or frozen, a type it does not read) or assumed stands in the migration report,
+on which Messages then opens. A
 DWG is read through the ODA File Converter, which ElektraWatt does not include: install it, and choose its program
 when the import asks for it.
 

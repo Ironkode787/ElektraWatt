@@ -623,6 +623,10 @@ toast-route-kept = { $p0 ->
 toast-lists-frame = Elke lijst van het project, ook de inhoudsopgave, wordt nu afgedrukt op { $p0 }; de kaders van de getekende pagina's en de sectiescheidingen blijven zoals ze waren.
 toast-drawing-imported = { $p0 } geïmporteerd als pagina { $p1 }.
 toast-underlay-placed = { $p0 } onder pagina { $p1 } gelegd.
+toast-import-findings = { $p0 ->
+        [one] 1 bevinding staat in het migratierapport
+       *[other] { $p0 } bevindingen staan in het migratierapport
+    }.
 toast-parts-set-saved = { $p0 } opgeslagen in Mijn artikelen: { $p1 } nieuw, { $p2 } gewijzigd.
 toast-parts-set-saved-map-not = { $p0 } opgeslagen in Mijn artikelen: { $p1 } nieuw, { $p2 } gewijzigd. De toewijzing van de kolommen is niet bewaard ({ $p3 }), dus de volgende tabel van deze bron wordt opnieuw toegewezen.
 toast-parts-map-left-out = De voor { $p0 } bewaarde toewijzing van de kolommen laat een kolom weg: { $p1 }.

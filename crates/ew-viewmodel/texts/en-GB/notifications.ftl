@@ -683,6 +683,11 @@ toast-route-kept = { $p0 ->
 toast-lists-frame = Every list of the project, the table of contents among them, now prints on { $p0 }; the frames of the drawn pages and the section dividers stay as they were.
 toast-drawing-imported = Imported { $p0 } as page { $p1 }.
 toast-underlay-placed = Placed { $p0 } under page { $p1 }.
+# After either, where the drawing's import found something.
+toast-import-findings = { $p0 ->
+        [one] 1 finding is in the migration report
+       *[other] { $p0 } findings are in the migration report
+    }.
 toast-parts-set-saved = { $p0 } saved to My parts: { $p1 } new, { $p2 } changed.
 toast-parts-set-saved-map-not = { $p0 } saved to My parts: { $p1 } new, { $p2 } changed. Its map of the columns was not kept ({ $p3 }), so the next table of this source is mapped anew.
 toast-parts-map-left-out = The map saved for { $p0 } leaves a column out: { $p1 }.

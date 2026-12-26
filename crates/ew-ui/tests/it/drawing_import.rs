@@ -57,8 +57,11 @@ fn a_dxf_becomes_a_page_and_then_an_underlay_through_the_import_dialog() {
     let shown = h.state().shell().current_folio().map(str::to_owned).unwrap();
     // The outcome is a toast, not a banner: a banner is for a state of the whole project (doc 16a §6.11).
     assert_eq!(h.state().shell().banner(), None);
+    // The unit it was read in is a finding, and Messages opens on it.
+    let found = "1 finding is in the migration report.";
+    assert!(h.state().shell().messages_shows_migration());
     let toast = h.state().shell().toast().map(|t| t.text.clone());
-    assert_eq!(toast, Some(format!("Imported plan.dxf as page {shown}.")));
+    assert_eq!(toast, Some(format!("Imported plan.dxf as page {shown}. {found}")));
 
     support::open_menu(&mut h, &["File"]);
     settle(&mut h);
@@ -68,7 +71,10 @@ fn a_dxf_becomes_a_page_and_then_an_underlay_through_the_import_dialog() {
     finish_jobs(&mut h);
     assert!(h.state().shell().dialog().is_none());
     let toast = h.state().shell().toast().map(|t| t.text.clone());
-    assert_eq!(toast, Some(format!("Placed plan.dxf under page {shown}.")));
+    assert_eq!(
+        toast,
+        Some(format!("Placed plan.dxf under page {shown}. {found}"))
+    );
     support::dispatch(&mut h, "file.save", json!({}));
     let (saved, _) = Session::open_read_only(&dir, "test").unwrap();
     let underlays: Vec<_> = saved

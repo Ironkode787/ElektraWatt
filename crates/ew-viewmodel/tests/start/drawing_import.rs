@@ -7,6 +7,7 @@
 
 use crate::common::{Tmp, done};
 
+use ew_viewmodel::navigators::NavKind;
 use ew_viewmodel::shell::Mode;
 use serde_json::json;
 
@@ -120,4 +121,85 @@ fn a_dxf_refusal_reads_in_the_windows_language() {
         "Kan plan.dxf niet importeren: onjuiste invoer op regel 1: een groepscode is geen getal."
     );
     s.shutdown();
+}
+
+/// A drawing in millimetres of one line, and with `lossy` a line on a frozen layer and a `3DSOLID` beside it.
+fn one_line(lossy: bool) -> String {
+    let line = |layer: &str, y: u8| format!("0\nLINE\n8\n{layer}\n10\n0\n20\n{y}\n11\n24\n21\n{y}\n");
+    let mut entities = line("0", 0);
+    if lossy {
+        entities += &line("OLD", 5);
+        entities += "0\n3DSOLID\n8\n0\n";
+    }
+    format!(
+        "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n\
+         0\nLAYER\n2\nOLD\n70\n1\n62\n7\n0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n{entities}\
+         0\nENDSEC\n0\nEOF\n"
+    )
+}
+
+/// A drawing whose import left something out leaves the person with it, as a page and as an underlay: the toast counts
+/// the findings and Messages opens on the migration report, which lists them. A drawing that came in whole says only
+/// that it did.
+#[test]
+fn a_drawing_with_findings_opens_on_them() {
+    for (locale, target, said, found, layer, kind) in [
+        (
+            "en",
+            "page",
+            "Imported {f} as page {p}.",
+            " 2 findings are in the migration report.",
+            "on the layer OLD, which is off or frozen",
+            "3DSOLID",
+        ),
+        (
+            "nl",
+            "underlay",
+            "{f} onder pagina {p} gelegd.",
+            " 2 bevindingen staan in het migratierapport.",
+            "op de laag OLD, die uit of bevroren is",
+            "3DSOLID",
+        ),
+    ] {
+        let tmp = Tmp::new("drawing-findings");
+        for (name, lossy) in [("whole.dxf", false), ("lossy.dxf", true)] {
+            std::fs::write(tmp.0.join(name), one_line(lossy)).unwrap();
+        }
+        let mut s = tmp.sample_in(Mode::Gui, true, "101");
+        done(&mut s, "view.language", json!({"value": locale}));
+        let mut import = |name: &str| {
+            let file = tmp.0.join(name);
+            done(
+                &mut s,
+                "file.import_drawing",
+                json!({"file": file.to_string_lossy(), "as": target}),
+            );
+            s.wait_jobs();
+            let folio = s.current_folio().unwrap_or_default();
+            let said = said.replace("{f}", name).replace("{p}", folio);
+            let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
+            let rows: Vec<String> = s
+                .nav(NavKind::Messages)
+                .and_then(|n| n.table())
+                .map(|t| {
+                    t.nodes
+                        .iter()
+                        .flat_map(|n| n.cells.iter().map(ToString::to_string))
+                        .collect()
+                })
+                .unwrap_or_default();
+            (said, toast, s.messages_shows_migration(), rows)
+        };
+        let (said, toast, shown, _) = import("whole.dxf");
+        assert_eq!((toast, shown), (said, false), "{target}");
+        let (said, toast, shown, rows) = import("lossy.dxf");
+        assert_eq!((toast, shown), (format!("{said}{found}"), true), "{target}");
+        for finding in [layer, kind] {
+            assert!(
+                rows.iter().any(|c| c.contains(finding)),
+                "{target}: {finding} in {rows:?}"
+            );
+        }
+        s.shutdown();
+    }
 }
