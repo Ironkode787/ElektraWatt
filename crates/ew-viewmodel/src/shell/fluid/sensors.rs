@@ -480,6 +480,7 @@ impl Area<State> {
                     rows: wired.into_iter().collect(),
                     lead: None,
                     made: None,
+                    title: None,
                 };
                 self.preview_host_card_as(&cmd, key!("reason-bulk"), origin)
             }

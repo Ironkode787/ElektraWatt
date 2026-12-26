@@ -340,7 +340,13 @@ impl Area<State> {
             return self.rack_refuse(cursor, strings::text(key!("rack-range-no-valve")).to_owned());
         }
         let command = or_return!(self.positions_command(&view, terminal, rows));
-        let out = self.preview_bulk(&command);
+        let origin = CardOrigin::Bulk {
+            rows: Vec::new(),
+            lead: None,
+            made: None,
+            title: Some(key!("command-valve-set_positions")),
+        };
+        let out = self.preview_host_card_as(&command, key!("reason-bulk"), origin);
         self.range_refused(cursor, out)
     }
 
@@ -503,6 +509,7 @@ impl Area<State> {
                 .collect(),
             lead,
             made: None,
+            title: Some(key!("command-valve-set_positions")),
         };
         let out = self.preview_host_card_as(&command, key!("reason-bulk"), origin);
         self.range_refused(cursor, out)

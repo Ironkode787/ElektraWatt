@@ -4,7 +4,7 @@
 //! The inline preview card of the property grid and of the windows that open one (the find pane's replace, Parts,
 //! a renumbering, an arrangement, a table import, a paste, a macro): what it shows, the edit it keeps and its columns.
 
-use ew_api::commands::{FixAll, RenumberDevices, RenumberPages};
+use ew_api::commands::{RenumberDevices, RenumberPages};
 use ew_api::{AnyCommand, MacroConflict};
 
 use super::*;
@@ -596,10 +596,9 @@ impl Card {
             ),
             CardOrigin::Wires(_) => Borrowed(strings::text(key!("wires-renumber-title"))),
             CardOrigin::Table { gesture } => Owned(strings::sentence_start(gesture.kind.word()).into_owned()),
-            // Valves set spare, their open ports plugged in the same step.
-            CardOrigin::Bulk { .. } if self.preview.name == FixAll::NAME => {
-                Borrowed(strings::text(key!("command-valve-set_positions")))
-            }
+            CardOrigin::Bulk {
+                title: Some(title), ..
+            } => Borrowed(strings::text(*title)),
             _ => Borrowed(strings::command_title(&self.preview.name)),
         }
     }
@@ -699,5 +698,41 @@ mod tests {
         assert_eq!(words[0], "A second source");
         assert!(words[1].contains("L-1") && words[1].contains('2'), "{words:?}");
         assert!(words[2].contains("N-1"), "{words:?}");
+    }
+
+    /// A bulk card takes the command title its origin names (valve positions wrapped with plugs in `FixAll`), and an
+    /// untitled bulk card keeps its own command's title even when that command is `FixAll`.
+    #[test]
+    fn a_bulk_card_uses_its_own_title_rather_than_assuming_every_fix_all_is_valve_positions() {
+        use crate::tools::{PreviewRefusal, Refusal};
+        use ew_api::commands::FixAll;
+        let card = |title: Option<Key<'static>>| Card {
+            preview: PreviewState {
+                base_rev: 0,
+                command: Value::Null,
+                name: FixAll::NAME.to_owned(),
+                result: Err(PreviewRefusal(Refusal::Shell(ew_api::Text::bare("")))),
+                derived: Default::default(),
+            },
+            edit: PendingEdit::for_command(no_command()),
+            targets: 0,
+            changes: 0,
+            reason: key!("reason-bulk"),
+            origin: CardOrigin::Bulk {
+                rows: Vec::new(),
+                lead: None,
+                made: None,
+                title,
+            },
+        };
+        assert_eq!(
+            card(Some(key!("command-valve-set_positions"))).command(),
+            strings::text(key!("command-valve-set_positions"))
+        );
+        assert_eq!(card(None).command(), strings::command_title(FixAll::NAME));
+        assert_ne!(
+            card(None).command(),
+            strings::text(key!("command-valve-set_positions"))
+        );
     }
 }

@@ -491,6 +491,7 @@ impl Frame {
             rows,
             lead: None,
             made: None,
+            title: None,
         };
         let outcome = self.preview_host_card_as(&delete, key!("reason-nav-delete"), origin);
         if outcome == Outcome::Done && self.as_built_pages(kind) {

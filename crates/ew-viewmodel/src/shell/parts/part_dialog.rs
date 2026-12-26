@@ -1565,6 +1565,7 @@ impl Area<State> {
                 rows,
                 lead: None,
                 made: None,
+                title: None,
             };
             return self.preview_host_card_as(&cmd, key!("reason-accessory-replace"), origin);
         }

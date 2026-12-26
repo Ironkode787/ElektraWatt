@@ -356,6 +356,7 @@ impl Area<State> {
                 rows: Vec::new(),
                 lead: None,
                 made: None,
+                title: None,
             },
         );
         if out == Outcome::Done {
@@ -378,6 +379,7 @@ impl Area<State> {
                     rows,
                     lead: Some(lead),
                     made: None,
+                    title: None,
                 };
             }
         }
@@ -742,6 +744,7 @@ impl Area<State> {
                 rows: Vec::new(),
                 lead: None,
                 made,
+                title: None,
             },
         );
         if out != Outcome::Done {
@@ -774,6 +777,7 @@ impl Area<State> {
                 rows,
                 lead: Some(lead),
                 made,
+                title: None,
             };
         }
         self.form_done(MOVE_LAYOUT_ACTION, out)
