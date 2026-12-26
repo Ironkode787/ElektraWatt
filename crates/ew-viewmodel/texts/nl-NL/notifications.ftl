@@ -190,10 +190,11 @@ toast-deleted-wires = { $p0 ->
         [one] 1 draad die op de verwijderde symbolen eindigde, is mee verwijderd
        *[other] { $p0 } draden die op de verwijderde symbolen eindigden, zijn mee verwijderd
     }.
-toast-cut = Geknipt: { $p1 }. { $p0 ->
+toast-cut = { $p1 } geknipt. { $p0 ->
         [one] Het wordt
        *[other] Ze worden
     } verplaatst als u plakt.
+toast-cut-moved = { $p0 } verplaatst naar { $p1 }.
 toast-terminals-removed = { $p0 ->
         [one] { $p1 } is uit de strook en het project verwijderd
        *[other] { $p1 } zijn uit de strook en het project verwijderd

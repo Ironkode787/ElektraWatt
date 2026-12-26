@@ -6,6 +6,8 @@
 
 use crate::common;
 
+use std::collections::BTreeSet;
+
 use common::{Tmp, done, tables};
 use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use serde_json::json;
@@ -263,7 +265,7 @@ fn a_paste_on_the_page_cut_from_moves_the_symbol_and_its_wires_follow() {
     assert_eq!(s.revision(), steps, "a cut changes nothing");
     assert_eq!(drawn(&s), before);
     assert!(!s.cut_rects(0).is_empty(), "outlined until pasted");
-    assert_eq!(toast(&s), "Cut: 1 symbol. It moves when you paste.");
+    assert_eq!(toast(&s), "1 symbol cut. It moves when you paste.");
     paste_at(&mut s, 210.0, 120.0);
     let after = drawn(&s);
     assert_ne!(after.0, before.0, "the symbol moved");
@@ -584,6 +586,100 @@ fn a_coil_and_a_page_link_move_and_the_contacts_stay() {
     let now = drawn(&s);
     assert_eq!(now.0.len(), contacts.0.len(), "the contacts stay");
     assert_eq!(now.1.len(), contacts.1.len(), "with their wires");
+    s.shutdown();
+}
+
+/// What a cut brings to another page is not drawn there for the first time: a terminal whose sides a person swapped
+/// keeps its wire on that side, and no card is said to join its station. The toast says what moved, and what moved is
+/// selected, a text alone too.
+#[test]
+fn a_paste_on_another_page_draws_nothing_for_the_first_time_and_selects_what_moved() {
+    let tmp = Tmp::new("cut-move-no-first");
+    let mut s = common::new_project(&tmp);
+    let page = json!({"folio": "102", "type": "multi_line", "title": "Next"});
+    done(&mut s, "page.new", page);
+    done(&mut s, "pages.open", json!({"folio": "101"}));
+    // A terminal wired to a button, its sides then swapped.
+    done(&mut s, "tool.place_terminal", json!({"strip": "new", "count": "1"}));
+    let at = common::grid_point(&s, (10, 10));
+    common::click(&mut s, at, json!({"alt": true}));
+    done(&mut s, "place.pick", json!({"part": "EW-GEN-PB-1"}));
+    let at = common::grid_point(&s, (30, 10));
+    common::click(&mut s, at, json!({"alt": true}));
+    done(&mut s, "tool.wire", json!({}));
+    let drawn_here = tables(&s).reps.clone();
+    let terminal = drawn_here.iter().find(|r| r.terminal).expect("the terminal").id;
+    let button = drawn_here.iter().find(|r| !r.terminal).expect("the button").id;
+    for rep in [terminal, button] {
+        let pin = (tables(&s).cps.iter()).find(|c| c.rep == rep).expect("a pin").at;
+        let at = s.canvas().unwrap().page().snapper.page_to_sheet(pin);
+        common::click(&mut s, at, json!({}));
+    }
+    done(&mut s, "tool.select", json!({}));
+    done(&mut s, "select.set", json!({"ids": [terminal]}));
+    done(&mut s, "terminal.swap_sides", json!({}));
+    let wired_side = |s: &ShellModel| {
+        (tables(s).cps.iter())
+            .find(|c| c.rep == terminal && !c.connections.is_empty())
+            .expect("the wired clamp")
+            .side
+    };
+    let side = wired_side(&s);
+    // A card of a station.
+    done(&mut s, "plc.new_station", json!({}));
+    done(&mut s, "plc.rack_set", json!({"head": "EW-GEN-CPU-1"}));
+    done(&mut s, "plc.rack_create", json!({}));
+    done(&mut s, "pages.open", json!({"folio": "101"}));
+    done(&mut s, "place.pick", json!({"part": "EW-GEN-DI-1"}));
+    let at = common::grid_point(&s, (10, 30));
+    common::click_at(&mut s, at);
+    done(&mut s, "tool.select", json!({}));
+    let card = (tables(&s).reps.iter())
+        .find(|r| r.id != terminal && r.id != button)
+        .expect("the card")
+        .id;
+    let all = [terminal, button, card];
+    cut(&mut s, &all);
+    paste_on(&mut s, "102");
+    assert_eq!(wired_side(&s), side, "the terminal keeps its sides");
+    let selected = |s: &ShellModel| s.selection().items.iter().map(|e| e.0).collect::<BTreeSet<_>>();
+    assert_eq!(selected(&s), BTreeSet::from(all));
+    assert!(toast(&s).starts_with("Moved 3 symbols to page 102."), "{}", toast(&s));
+    // A text alone.
+    let page = tables(&s).page.to_string();
+    let text = json!({"free_text": {"text": "alone", "at": [100_000_000, 100_000_000]}});
+    let params = json!({"page": page, "kind": text});
+    done(&mut s, "command.run", json!({"cmd": "item.place", "params": params}));
+    let text = tables(&s).items.first().expect("the text").id;
+    cut(&mut s, &[text]);
+    paste_on(&mut s, "101");
+    assert_eq!(selected(&s), BTreeSet::from([text]));
+    assert_eq!(toast(&s), "Moved 1 other item to page 101.");
+    let shown = s.notifications().visible();
+    assert!(shown.iter().all(|n| !n.text.contains("when you paste")), "in the cut's place");
+    s.shutdown();
+}
+
+/// A wire cut with both its ends keeps its counter on the page it comes to (doc 08 §5.3).
+#[test]
+fn a_wire_between_two_cut_symbols_keeps_its_counter() {
+    let tmp = Tmp::new("cut-move-counter");
+    let mut s = tmp.sample_in(Mode::Headless, true, "102");
+    let (_, stop) = device_and_symbol(&mut s, "tag:-102S2");
+    let (_, start) = device_and_symbol(&mut s, "tag:-102S1");
+    let on = |s: &mut ShellModel, folio: &str| -> BTreeSet<String> {
+        let numbers = saved(s, &tmp.sample_copy()).wire_numbers();
+        let of_page = |n: String| n.strip_prefix(&format!("{folio}.")).map(str::to_owned);
+        numbers.into_iter().filter_map(|(_, n)| of_page(n)).collect()
+    };
+    let before = on(&mut s, "102");
+    let page = json!({"folio": "110", "type": "multi_line", "title": "Spare"});
+    cut(&mut s, &[stop, start]);
+    done(&mut s, "page.new", page);
+    paste_on(&mut s, "110");
+    let (left, there) = (on(&mut s, "102"), on(&mut s, "110"));
+    assert!(!there.is_empty() && !there.contains("1"), "no numbering anew: {there:?}");
+    assert_eq!(&left | &there, before, "each wire has the counter it had");
     s.shutdown();
 }
 

@@ -236,10 +236,11 @@ toast-deleted-wires = { $p0 ->
         [one] 1 wire that ended at the deleted symbols was deleted with them
        *[other] { $p0 } wires that ended at the deleted symbols were deleted with them
     }.
-toast-cut = Cut: { $p1 }. { $p0 ->
+toast-cut = { $p1 } cut. { $p0 ->
         [one] It moves
        *[other] They move
     } when you paste.
+toast-cut-moved = Moved { $p0 } to { $p1 }.
 toast-terminals-removed = { $p0 ->
         [one] { $p1 } is removed from its strip and the project
        *[other] { $p1 } are removed from their strip and the project

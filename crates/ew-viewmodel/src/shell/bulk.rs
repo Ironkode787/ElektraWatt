@@ -518,8 +518,8 @@ impl Whole {
             let made = fold.then(|| self.step_mark());
             // A cut's move says what it moved, and the tags it changed, read before it lands.
             let cut_moved = self
-                .cut_moved_by(&edit.command)
-                .map(|reps| (reps, self.redrawn_tags(&edit.command)));
+                .moves_the_cut(&edit.command)
+                .then(|| self.redrawn_tags(&edit.command));
             let before = self.history_cursor();
             let out = self.commit(&edit.command, Kept::Card(preview, None));
             if out == Outcome::Done {
@@ -566,9 +566,9 @@ impl Whole {
                 let _ = self.dispatch("page.goto", &json!({ "folio": folio }));
             }
             if out == Outcome::Done
-                && let Some((reps, before)) = cut_moved
+                && let Some(before) = cut_moved
             {
-                self.cut_card_applied(&reps, &before);
+                self.cut_card_applied(&before);
             }
             return out;
         }

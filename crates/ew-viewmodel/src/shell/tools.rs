@@ -899,7 +899,11 @@ impl Whole {
         let any = AnyCommand::of(cmd).ok();
         // A drop into a valve terminal's box says where the device sits now.
         let into = any.as_ref().is_some_and(seats_into);
-        self.mark_before_commit();
+        // What a move brings from another page is not drawn for the first time on this one: no card joins a station by
+        // it and no terminal turns to a first wire.
+        if !any.as_ref().is_some_and(from_another_page) {
+            self.mark_before_commit();
+        }
         // The wires a placement draws by its autoconnect hints, said in the toast, and the far hits it offers.
         let (connects, far) = match &follows.placed {
             Some(p) if p.autoconnect => match &any {
@@ -1032,6 +1036,9 @@ impl Whole {
         if done && let Some(moved) = follows.moved {
             self.after_reps_moved(&moved, into);
         }
+        if done && follows.cut_move {
+            self.select_cut();
+        }
         out
     }
 }
@@ -1050,37 +1057,27 @@ impl Whole {
         Some(card)
     }
 
-    /// The symbols `command` moves when it is the standing cut's move onto another page (its card's command).
-    pub(super) fn cut_moved_by(&self, command: &AnyCommand) -> Option<Vec<ew_api::output::Uuid>> {
-        let moved = command.parse::<MoveReps>().ok()??;
-        moved.page?;
-        let cut = self.standing_cut()?;
-        let ids: Vec<_> = (moved.reps.iter().map(|r| r.as_uuid()))
-            .chain(moved.items.iter().map(|i| i.as_uuid()))
-            .collect();
-        (ids.len() == cut.things.len() && ids.iter().zip(&cut.things).all(|(a, (b, _))| a == b))
-            .then(|| ids[..cut.symbols].to_vec())
+    /// Whether `command` is the standing cut's move onto another page (its card's command).
+    pub(super) fn moves_the_cut(&self, command: &AnyCommand) -> bool {
+        let (Ok(Some(moved)), Some(cut)) = (command.parse::<MoveReps>(), self.standing_cut()) else {
+            return false;
+        };
+        let ids = (moved.reps.iter().map(|r| r.as_uuid())).chain(moved.items.iter().map(|i| i.as_uuid()));
+        moved.page.is_some() && ids.eq(cut.things.iter().map(|(id, _)| *id))
     }
 
     /// After the card of a cut's move applied: what moved is said, with the tags it changed (`before`: theirs before),
     /// and what moved is selected, as a paste without a card does.
-    pub(super) fn cut_card_applied(
-        &mut self,
-        reps: &[ew_api::output::Uuid],
-        before: &[(ew_api::output::Uuid, String)],
-    ) {
-        self.say_cut_move(reps, before);
-        let moved = crate::tools::MovedReps {
-            reps: reps.iter().map(ToString::to_string).collect(),
-            ..Default::default()
-        };
-        self.after_reps_moved(&moved, false);
+    pub(super) fn cut_card_applied(&mut self, before: &[(ew_api::output::Uuid, String)]) {
+        self.say_cut_move(before);
+        self.select_cut();
     }
 
-    /// The toast of a cut's move of the symbols `reps`: what moved where, and the tags it changed (`before`: theirs
-    /// before) with Keep, beside Undo.
-    fn say_cut_move(&mut self, reps: &[ew_api::output::Uuid], before: &[(ew_api::output::Uuid, String)]) {
-        let parts: Vec<String> = (self.moved_words(reps).into_iter())
+    /// The toast of a cut's move: what moved where, and the tags it changed (`before`: theirs before) with Keep, beside
+    /// Undo.
+    fn say_cut_move(&mut self, before: &[(ew_api::output::Uuid, String)]) {
+        let Some(cut) = self.clip.cut().cloned() else { return };
+        let parts: Vec<String> = (self.moved_words(&cut).into_iter())
             .chain(self.retagged_words(MoveReps::NAME, before))
             .collect();
         let kept: Vec<(ew_api::output::Uuid, String)> = (self.retagged(before).into_iter())
@@ -1093,18 +1090,22 @@ impl Whole {
         }
     }
 
-    /// A cut put back where it was cut from: nothing moves, the cut ends, and what was cut is the selection.
-    fn cut_put_back(&mut self) -> Outcome {
-        let things: Vec<EntityRef> = (self.clip.cut())
-            .map(|c| c.things.iter().map(|(id, _)| EntityRef(*id)).collect())
-            .unwrap_or_default();
-        self.clip.end_cut();
-        self.tools.overlay = Overlay::default();
-        self.tools.preview = None;
-        self.end_editing_tool();
+    /// What was cut is the selection, its texts, drawings and boxes too, where its paste left it.
+    fn select_cut(&mut self) {
+        let Some(cut) = self.clip.cut().cloned() else { return };
+        let things = cut.things.iter().map(|(id, _)| EntityRef(*id)).collect();
         if self.tools.selection.apply(&SelectionChange::Replace(things)) {
             self.announce_selection();
         }
+    }
+
+    /// A cut put back where it was cut from: nothing moves, the cut ends, and what was cut is the selection.
+    fn cut_put_back(&mut self) -> Outcome {
+        self.tools.overlay = Overlay::default();
+        self.tools.preview = None;
+        self.end_editing_tool();
+        self.select_cut();
+        self.clip.end_cut();
         Outcome::Done
     }
 }
@@ -1259,10 +1260,7 @@ impl Whole {
         retag: &[(ew_api::output::Uuid, String)],
     ) {
         if follows.cut_move {
-            let reps: Vec<ew_api::output::Uuid> = (follows.moved.iter())
-                .flat_map(|m| m.reps.iter().filter_map(|r| r.parse().ok()))
-                .collect();
-            return self.say_cut_move(&reps, retag);
+            return self.say_cut_move(retag);
         }
         let notices = (follows.paste && !self.tools.commit_notices.is_empty()).then(|| {
             strings::format(
@@ -2328,6 +2326,11 @@ pub(super) enum Kept<'a> {
 fn seats_into(command: &AnyCommand) -> bool {
     matches!(command.parse::<PlaceSymbol>(), Ok(Some(place)) if place.into.is_some())
         || matches!(command.parse::<MoveReps>(), Ok(Some(moves)) if moves.into.is_some())
+}
+
+/// Whether `command` moves symbols, texts or drawings onto another page.
+fn from_another_page(command: &AnyCommand) -> bool {
+    matches!(command.parse::<MoveReps>(), Ok(Some(moves)) if moves.page.is_some())
 }
 
 /// The toast of a refused command: an invalid parameter names its field in words, never its JSON Pointer

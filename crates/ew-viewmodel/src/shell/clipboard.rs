@@ -214,7 +214,8 @@ impl Whole {
         }
         let said = strings::format_counted(crate::count_key!("toast-cut"), count, &[&what]);
         self.tools.announcement = Some(said.clone());
-        self.notify_with(said, "cut", false);
+        // The toast of an edit, so that the one of its move takes its place.
+        self.notify(said, false);
         Outcome::Done
     }
 

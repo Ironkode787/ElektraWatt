@@ -21,6 +21,7 @@ use ew_api::output::{Id, Uuid};
 use serde_json::{Map, Value, json};
 
 use crate::area::StationTab;
+use crate::clipboard::Cut;
 use crate::key;
 use crate::notifications::{Note, Offer};
 use crate::shell::card_pages::{ShareDraw, folio_run, laid_box};
@@ -1355,19 +1356,20 @@ impl Area<State> {
         (!pairs.is_empty()).then(|| strings::format(why, &[&pairs.join(", ")]))
     }
 
-    /// What a cut's move of the symbols `reps` onto the page on show moved, in words for its toast: "Moved 12 terminals
-    /// of -X1 to page 101." when they are the terminals of one strip, else "Moved 3 symbols to page 101."; `None` for a
-    /// move of no symbol or with no page on show.
-    pub(in crate::shell) fn moved_words(&self, reps: &[Uuid]) -> Option<String> {
+    /// What the move of `cut` onto the page on show moved, in words for its toast: "Moved 12 terminals of -X1 to page
+    /// 101." when they are the terminals of one strip, else "Moved 3 symbols to page 101." or, with texts, drawings or
+    /// boxes, "Moved 3 symbols and 1 other item to page 101."; `None` with no page on show.
+    pub(in crate::shell) fn moved_words(&self, cut: &Cut) -> Option<String> {
         let session = self.project_session()?;
-        if reps.is_empty() {
-            return None;
-        }
         let page = strings::format(key!("refusal-words-page"), &[&self.canvas()?.page().folio]);
+        if cut.symbols < cut.things.len() {
+            return Some(strings::format(key!("toast-cut-moved"), &[&cut.words(), &page]));
+        }
+        let reps = &cut.things;
         let q = session.query();
         let mut strips = BTreeSet::new();
         // Every function every symbol draws a terminal's (of a block of two levels too).
-        let only_terminals = reps.iter().all(|r| {
+        let only_terminals = reps.iter().all(|(r, _)| {
             q.reps().get(Id::from_uuid(*r)).is_some_and(|rep| {
                 rep.functions.iter().all(|f| {
                     let device = q.functions().get(*f).and_then(|f| f.device);

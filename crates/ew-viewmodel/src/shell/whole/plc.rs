@@ -12,6 +12,7 @@ use ew_api::output::{RackView, Uuid};
 use super::Whole;
 use crate::actions::ActionItem;
 use crate::area::{StationDraft, StationTab};
+use crate::clipboard::Cut;
 use crate::shell::plc;
 use crate::shell::plc::station::{StationPart, StationShown, StationTodo};
 
@@ -109,8 +110,8 @@ impl Whole {
         self.lens::<plc::State>().retagged_words(name, before)
     }
     /// plc's `moved_words`.
-    pub(in crate::shell) fn moved_words(&self, reps: &[Uuid]) -> Option<String> {
-        self.lens::<plc::State>().moved_words(reps)
+    pub(in crate::shell) fn moved_words(&self, cut: &Cut) -> Option<String> {
+        self.lens::<plc::State>().moved_words(cut)
     }
     /// plc's `retagged`.
     pub(in crate::shell) fn retagged(&self, before: &[(Uuid, String)]) -> Vec<(Uuid, String, String)> {
