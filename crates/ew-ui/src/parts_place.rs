@@ -2766,4 +2766,50 @@ mod lack_tests {
         assert!(shown.ends_with("\u{2026} \u{b7} and 2 more"), "{shown}");
         assert!(m(&shown) <= 30.0, "{shown}");
     }
+
+    #[test]
+    fn parts_search_hint_fits_at_1920() {
+        let t = crate::theme::tokens(crate::theme::Theme::Light, crate::theme::Density::Comfortable);
+        let list_inner = super::LIST_WIDTH[0] - 2.0 * t.space_3;
+        let mut results = Vec::new();
+        for locale in ["en-GB", "nl-NL"] {
+            let t = t.clone();
+            assert!(ew_viewmodel::strings::set_locale(locale));
+            let hint = ew_viewmodel::strings::text(ew_viewmodel::key!("parts-search-hint")).to_owned();
+            let ready = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let measured = std::sync::Arc::new(std::sync::Mutex::new((egui::Rect::NOTHING, 0.0_f32)));
+            let ready_w = ready.clone();
+            let measured_w = measured.clone();
+            let mut query = String::new();
+            let h_hint = hint.clone();
+            let mut h = egui_kittest::Harness::builder()
+                .with_size(egui::vec2(list_inner + 40.0, 100.0))
+                .build_ui(move |ui| {
+                    if !ready_w.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                        crate::fonts::install(ui.ctx());
+                        crate::theme::install(ui.ctx(), &t);
+                        return;
+                    }
+                    let box_rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(list_inner, 60.0));
+                    ui.scope_builder(egui::UiBuilder::new().max_rect(box_rect), |ui| {
+                        let r = super::view_field(ui, &mut query, |ui, e| {
+                            ui.add(e.hint_text(&h_hint).desired_width(f32::INFINITY))
+                        });
+                        let font = crate::theme::font(&t.type_body);
+                        let tw = crate::components::text_width(ui, &h_hint, font);
+                        *measured_w.lock().unwrap() = (r.rect, tw);
+                    });
+                });
+            h.run();
+            let (field_rect, text_w) = *measured.lock().unwrap();
+            let inner_w = field_rect.width() - 2.0 * h.ctx.global_style().spacing.button_padding.x;
+            if text_w > inner_w {
+                results.push(format!(
+                    "{locale}: hint {hint:?} needs {text_w:.1}px, field has {inner_w:.1}px (outer {:.1}px)",
+                    field_rect.width()
+                ));
+            }
+        }
+        assert!(results.is_empty(), "{}", results.join("\n"));
+    }
 }
