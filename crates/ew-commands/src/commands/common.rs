@@ -199,9 +199,8 @@ pub(crate) fn one() -> u32 {
 /// `TemplateFn::function_cps`, which yields pattern entries only, so no filter follows); else, for a black box, the CP
 /// pattern of the device's first part use that has one (the generic black-box FnDef defines no CPs, the card's part
 /// does); else its FnDef copy's; then, for a terminal, the copies its listed levels add (`Terminal::level_copies`,
-/// doc 08 §6.3). The one accessor the commands use (join, `plc.bind_channel`, the boxes that follow a corrected part),
-/// so their CP checks agree with the CPs the pages draw; the join refuses a black box before it reads CPs, so only
-/// `plc.bind_channel` reaches the black-box branch.
+/// doc 08 §6.3). Used where commands check a hypothetical record or hold an immutable `TxBuilder` (join,
+/// `plc.bind_channel`, `solenoid_binding`); `box_follow` asks `ew_derive::FunctionCps` directly.
 pub(crate) fn function_cp_indices(
     tx: &TxBuilder<'_>,
     func: &Function,

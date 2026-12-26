@@ -13,7 +13,6 @@ use ew_schema::{
 };
 use ew_units::{Nm, Orient2, Pt2};
 
-use crate::commands::common::function_cp_indices;
 use crate::commands::connection::follow_moved_cps;
 use crate::error::CmdError;
 use crate::tx::TxBuilder;
@@ -63,14 +62,23 @@ pub(crate) fn follow_function_boxes(
     f: Id<Function>,
     map_cp: &dyn Fn(u16) -> Option<u16>,
 ) -> Result<(), CmdError> {
-    let Some(func) = tx.get::<Function>(f) else {
+    if tx.get::<Function>(f).is_none() {
         return Ok(());
-    };
+    }
     // A PLC card's pins the part gains are drawn by no box: the card's row says how many are drawn, and Draw the
     // rest on pages of their own draws them (doc 10 §3.6).
     let card = crate::normalise::channel_instantiation::module_section(tx, dev)
         .is_some_and(|plc| plc.pin_of.is_some());
-    let cps = function_cp_indices(tx, &func, dev);
+    // Ask the owner (`ew_derive::FunctionCps`) which connection points `f` has now and whether each comes from a part
+    // pattern (`cp.pin.is_some()`): a box whose part names no pins keeps its own named pins (`box_pin_cps`) with
+    // their `BoxCp.name` intact.
+    let cps: BTreeMap<u16, bool> = {
+        let q = ew_derive::Q::new(tx.planning_model()?);
+        q.get::<ew_derive::FunctionCps>(f)
+            .iter()
+            .map(|c| (c.idx, c.pin.is_some()))
+            .collect()
+    };
     let reps: Vec<std::sync::Arc<Representation>> = (tx.reps_of_function(f).into_iter())
         .filter_map(|rid| tx.get::<Representation>(rid))
         .collect();
@@ -195,13 +203,14 @@ pub(crate) fn follow_bus_symbols_of(
     Ok(done)
 }
 
-/// One box of [`follow_function_boxes`]: the box `rep` of function `f`, whose CPs are `cps` now. It takes no CP that
-/// another box of `f` draws (`elsewhere`: a card drawn as several boxes) and, for a PLC card (`card`), no CP at all.
+/// One box of [`follow_function_boxes`]: the box `rep` of function `f`, whose CPs are `cps` now (each mapped to
+/// whether a part pattern supplies it: `true` clears `BoxCp.name`, `false` keeps it). It takes no CP that another box
+/// of `f` draws (`elsewhere`: a card drawn as several boxes) and, for a PLC card (`card`), no CP at all.
 fn follow_box(
     tx: &mut TxBuilder<'_>,
     rep: &Representation,
     f: Id<Function>,
-    cps: &BTreeSet<u16>,
+    cps: &BTreeMap<u16, bool>,
     map_cp: &dyn Fn(u16) -> Option<u16>,
     (card, elsewhere): (bool, &BTreeSet<u16>),
 ) -> Result<(), CmdError> {
@@ -229,15 +238,20 @@ fn follow_box(
         .iter()
         .filter_map(|c| {
             let idx = map_cp(c.idx)?;
-            (cps.contains(&idx) || ends_here(tx, idx)).then(|| BoxCp {
+            let from_part = cps.get(&idx).copied();
+            (from_part.is_some() || ends_here(tx, idx)).then(|| BoxCp {
                 idx,
-                name: if cps.contains(&idx) { None } else { c.name.clone() },
+                name: if from_part == Some(true) {
+                    None
+                } else {
+                    c.name.clone()
+                },
                 ..c.clone()
             })
         })
         .collect();
     let new: Vec<u16> = cps
-        .iter()
+        .keys()
         .copied()
         .filter(|i| !card && !elsewhere.contains(i) && !kept.iter().any(|c| c.idx == *i))
         .collect();

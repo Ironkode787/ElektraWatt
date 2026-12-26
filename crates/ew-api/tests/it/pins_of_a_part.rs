@@ -1211,6 +1211,193 @@ fn a_stand_in_filled_in_later_keeps_the_wires_of_a_drawn_box() {
     assert_eq!(on_page(&s, thing), ["W", "X", "Y"]);
 }
 
+/// The names stored on the box's own connection points (`BoxCp.name`) in `idx` order.
+fn box_cp_names(s: &Session, f: Id<Function>) -> Vec<Option<String>> {
+    let q = s.query();
+    let mut out: Vec<(u16, Option<String>)> = (q.reps().iter())
+        .filter(|(_, r)| r.functions.contains(&f))
+        .flat_map(|(_, r)| r.box_.iter().flat_map(|b| b.cps.iter()))
+        .map(|c| (c.idx, c.name.as_ref().map(|n| n.as_str().to_owned())))
+        .collect();
+    out.sort_by_key(|(idx, _)| *idx);
+    out.into_iter().map(|(_, name)| name).collect()
+}
+
+/// Type not known yet, and only maker and part number filled in later in Parts (no pins) on a wired box:
+/// every drawn pin and its `BoxCp.name` survive, the wire stays on Y, and Save asks no question about pins.
+#[test]
+fn a_stand_in_filled_in_without_pins_keeps_the_pins_of_a_wired_box() {
+    let (mut s, _) = drawn();
+    let (b, thing) = box_wired_at_y(&mut s);
+    own_box(&mut s, "BOX-ANY", &["1"]);
+    let unknown = json!({"devices": [b.to_string()], "description": "Control box", "mode": "replace_all"});
+    run(&mut s, &command("part.placeholder", unknown));
+    let stand_in = {
+        let q = s.query();
+        q.devices()
+            .get(b)
+            .expect("the device")
+            .own_part()
+            .expect("the stand-in")
+            .part
+            .copy
+            .as_uuid()
+    };
+    let mut sheet = s.part_draft(stand_in).expect("a draft");
+    for (field, value) in [("manufacturer", "Example"), ("part_number", "NOW-KNOWN")] {
+        s.set_draft_field(&mut sheet, field, value).expect(field);
+    }
+    let plan = s.part_edit_plan(&sheet).expect("a plan");
+    assert!(plan.refused.is_none(), "{:?}", plan.refused);
+    let preview = s.preview(&plan.command).expect("preview");
+    s.commit(preview).expect("commit");
+    let want = [Some("X".to_owned()), Some("Y".to_owned()), Some("Z".to_owned())];
+    assert_eq!(on_page(&s, thing), ["X", "Y", "Z"]);
+    assert_eq!(wired_pins(&s, thing), ["Y"]);
+    assert_eq!(box_cp_names(&s, thing), want);
+    assert!(plan.boxes.is_empty(), "box unchanged: {:?}", plan.boxes);
+    assert!(plan.pins.is_empty(), "no pin renamed: {:?}", plan.pins);
+    assert!(!plan.asks_first(), "nothing drawn or connected changes");
+    s.undo(&ew_api::Origin::Gui).expect("undo");
+    assert_eq!(on_page(&s, thing), ["X", "Y", "Z"]);
+    assert_eq!(wired_pins(&s, thing), ["Y"]);
+    assert_eq!(box_cp_names(&s, thing), want);
+    s.redo(&ew_api::Origin::Gui).expect("redo");
+    assert_eq!(on_page(&s, thing), ["X", "Y", "Z"]);
+    assert_eq!(wired_pins(&s, thing), ["Y"]);
+    assert_eq!(box_cp_names(&s, thing), want);
+
+    // Because `BoxCp.name` survived, adding pins later still pairs the wire on Y by name and clears `BoxCp.name`.
+    let mut sheet = s.part_draft(stand_in).expect("a draft");
+    for pin in ["Z", "X", "Y"] {
+        sheet.add_pin(Some(pin));
+    }
+    let plan = s.part_edit_plan(&sheet).expect("a plan");
+    assert!(plan.refused.is_none(), "{:?}", plan.refused);
+    let preview = s.preview(&plan.command).expect("preview");
+    s.commit(preview).expect("commit");
+    assert_eq!(on_page(&s, thing), ["X", "Y", "Z"]);
+    assert_eq!(wired_pins(&s, thing), ["Y"]);
+    assert_eq!(box_cp_names(&s, thing), [None, None, None]);
+}
+
+/// Type not known yet, and only maker and part number filled in later in Parts (no pins) on an unwired box:
+/// every drawn pin and its `BoxCp.name` survive, and Save asks no question about pins.
+#[test]
+fn a_stand_in_filled_in_without_pins_keeps_the_pins_of_an_unwired_box() {
+    let (mut s, _) = drawn();
+    let (b, thing) = own_drawn_box(&mut s, 50, &["X", "Y", "Z"]);
+    own_box(&mut s, "BOX-ANY", &["1"]);
+    let unknown = json!({"devices": [b.to_string()], "description": "Control box", "mode": "replace_all"});
+    run(&mut s, &command("part.placeholder", unknown));
+    let stand_in = {
+        let q = s.query();
+        q.devices()
+            .get(b)
+            .expect("the device")
+            .own_part()
+            .expect("the stand-in")
+            .part
+            .copy
+            .as_uuid()
+    };
+    let mut sheet = s.part_draft(stand_in).expect("a draft");
+    for (field, value) in [("manufacturer", "Example"), ("part_number", "NOW-KNOWN")] {
+        s.set_draft_field(&mut sheet, field, value).expect(field);
+    }
+    let plan = s.part_edit_plan(&sheet).expect("a plan");
+    assert!(plan.refused.is_none(), "{:?}", plan.refused);
+    let preview = s.preview(&plan.command).expect("preview");
+    s.commit(preview).expect("commit");
+    let want = [Some("X".to_owned()), Some("Y".to_owned()), Some("Z".to_owned())];
+    assert_eq!(on_page(&s, thing), ["X", "Y", "Z"]);
+    assert_eq!(box_cp_names(&s, thing), want);
+    assert!(plan.boxes.is_empty(), "box unchanged: {:?}", plan.boxes);
+    assert!(!plan.asks_first(), "nothing drawn or connected changes");
+    s.undo(&ew_api::Origin::Gui).expect("undo");
+    assert_eq!(on_page(&s, thing), ["X", "Y", "Z"]);
+    assert_eq!(box_cp_names(&s, thing), want);
+    s.redo(&ew_api::Origin::Gui).expect("redo");
+    assert_eq!(on_page(&s, thing), ["X", "Y", "Z"]);
+    assert_eq!(box_cp_names(&s, thing), want);
+}
+
+/// Saving an own part without pins in Parts leaves every drawn pin and its `BoxCp.name` on both wired and unwired
+/// boxes.
+#[test]
+fn an_own_part_without_pins_saved_keeps_the_pins_of_a_drawn_box() {
+    let (mut s, _) = drawn();
+    let (wired_dev, wired_fn) = box_wired_at_y(&mut s);
+    let (free_dev, free_fn) = own_drawn_box(&mut s, 20, &["X", "Y", "Z"]);
+    own_box(&mut s, "BOX-0", &[]);
+    let assign = pick(&s, &[wired_dev, free_dev], AssignMode::Own, "BOX-0");
+    run(&mut s, &assign);
+    let want = [Some("X".to_owned()), Some("Y".to_owned()), Some("Z".to_owned())];
+    let check = |s: &Session, label: &str| {
+        assert_eq!(on_page(s, wired_fn), ["X", "Y", "Z"], "{label} wired on_page");
+        assert_eq!(wired_pins(s, wired_fn), ["Y"], "{label} wired wire");
+        assert_eq!(box_cp_names(s, wired_fn), want, "{label} wired names");
+        assert_eq!(on_page(s, free_fn), ["X", "Y", "Z"], "{label} unwired on_page");
+        assert_eq!(box_cp_names(s, free_fn), want, "{label} unwired names");
+    };
+    check(&s, "assigned");
+
+    let mut sheet = s.part_draft(part_copy(&s, "BOX-0")).expect("a draft");
+    s.set_draft_field(&mut sheet, "part_number", "BOX-0-REV")
+        .expect("part_number");
+    let plan = s.part_edit_plan(&sheet).expect("a plan");
+    assert!(plan.refused.is_none(), "{:?}", plan.refused);
+    let preview = s.preview(&plan.command).expect("preview");
+    s.commit(preview).expect("commit");
+    check(&s, "after part.edit_copy");
+    assert!(plan.boxes.is_empty(), "box unchanged: {:?}", plan.boxes);
+    assert!(!plan.asks_first(), "nothing drawn or connected changes");
+    s.undo(&ew_api::Origin::Gui).expect("undo edit");
+    check(&s, "after undo edit");
+    s.redo(&ew_api::Origin::Gui).expect("redo edit");
+    check(&s, "after redo edit");
+}
+
+/// Updating an own part without pins through `library.update` leaves every drawn pin and its `BoxCp.name` on both
+/// wired and unwired boxes.
+#[test]
+fn an_own_part_without_pins_updated_from_library_keeps_the_pins_of_a_drawn_box() {
+    let (mut s, _) = drawn();
+    let (wired_dev, wired_fn) = box_wired_at_y(&mut s);
+    let (free_dev, free_fn) = own_drawn_box(&mut s, 20, &["X", "Y", "Z"]);
+    own_box(&mut s, "BOX-0", &[]);
+    let assign = pick(&s, &[wired_dev, free_dev], AssignMode::Own, "BOX-0");
+    run(&mut s, &assign);
+    let want = [Some("X".to_owned()), Some("Y".to_owned()), Some("Z".to_owned())];
+    let check = |s: &Session, label: &str| {
+        assert_eq!(on_page(s, wired_fn), ["X", "Y", "Z"], "{label} wired on_page");
+        assert_eq!(wired_pins(s, wired_fn), ["Y"], "{label} wired wire");
+        assert_eq!(box_cp_names(s, wired_fn), want, "{label} wired names");
+        assert_eq!(on_page(s, free_fn), ["X", "Y", "Z"], "{label} unwired on_page");
+        assert_eq!(box_cp_names(s, free_fn), want, "{label} unwired names");
+    };
+
+    let copy = part_copy(&s, "BOX-0");
+    let held = {
+        let q = s.query();
+        let c = q.parts().get(Id::from_uuid(copy)).expect("held");
+        ew_schema::LibDocument::Part((**c).clone())
+    };
+    let mut doc = serde_json::to_value(held).expect("JSON");
+    doc["version"] = json!("1.0.2");
+    doc["description"] = json!({"en-GB": "Updated pinless box"});
+    let parsed = ew_schema::LibDocument::from_value(doc.clone()).expect("a part document");
+    doc["sha256"] = json!(ew_schema::Sha256(ew_format::library_copy_hash(&parsed).unwrap()).to_string());
+    let cmd = command("library.update", json!({"copies": [doc]}));
+    let preview = s.preview(&cmd).expect("preview update");
+    s.commit(preview).expect("commit update");
+    check(&s, "after library.update");
+    s.undo(&ew_api::Origin::Gui).expect("undo update");
+    check(&s, "after undo update");
+    s.redo(&ew_api::Origin::Gui).expect("redo update");
+    check(&s, "after redo update");
+}
+
 /// An element that keeps the drawing it came with can show numbers the lists do not print: Check project says so as long
 /// as it is so, and of no other device.
 #[test]
