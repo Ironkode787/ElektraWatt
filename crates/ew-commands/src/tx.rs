@@ -420,7 +420,7 @@ impl<'a> TxBuilder<'a> {
     /// Records a notice worded from the records as the transaction leaves them: `said` runs once the normalisers are
     /// done, on the transaction's state, so a record the transaction makes or renumbers is named as its page shows it
     /// (a pasted device by the tag online numbering gave it, `-106A1`, never its source's `-201K1` or a bare `-K`);
-    /// `None` where what it reports no longer valids.
+    /// `None` where what it reports no longer holds.
     pub fn notice_named(&mut self, said: impl Fn(&TxBuilder<'_>) -> Option<Text> + 'static) {
         self.notices.push(Box::new(said));
     }

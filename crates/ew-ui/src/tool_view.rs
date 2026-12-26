@@ -146,7 +146,7 @@ pub fn marks_of(
             }
         }));
     }
-    // The ways of the wires at the selected placements, in the selection's accent; one that no longer valids dashed.
+    // The ways of the wires at the selected placements, in the selection's accent; one that no longer holds dashed.
     if let Some(c) = shell.canvas_of(group) {
         let snapper = &c.page().snapper;
         out.extend(

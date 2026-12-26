@@ -283,7 +283,7 @@ fn a_terminal_whose_levels_move_its_pins_says_so_not_that_nothing_moves() {
     );
     assert!(
         !plan.stale.is_empty(),
-        "the ways to its pins no longer valid: {layout:?}"
+        "the ways to its pins no longer hold: {layout:?}"
     );
     assert!(
         plan.layout.iter().all(|t| t.key() != "replace-layout-same"),

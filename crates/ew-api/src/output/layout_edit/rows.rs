@@ -1230,7 +1230,7 @@ pub(super) fn phrase_row(
     row
 }
 
-/// A placement's Ways row (doc 12-3d §12.5): how many of the ways laid for its wires hold, or how many no longer valid,
+/// A placement's Ways row (doc 12-3d §12.5): how many of the ways laid for its wires hold, or how many no longer hold,
 /// with Route ("5 no longer valid · Route"); none for a placement without a laid way.
 fn ways_row(q: &Q, id: Id<Placement>) -> Option<PropRow> {
     let (text, stale) = ways_text(q, id)?;
@@ -1248,7 +1248,7 @@ fn ways_row(q: &Q, id: Id<Placement>) -> Option<PropRow> {
     Some(row)
 }
 
-/// The words of a placement's Ways row and whether a way no longer valids; `None` for a placement without a laid way.
+/// The words of a placement's Ways row and whether a way no longer holds; `None` for a placement without a laid way.
 fn ways_text(q: &Q, id: Id<Placement>) -> Option<(crate::Text, bool)> {
     use ew_derive::layout::{RouteStatus, placement_of_function, route_status, stored_way};
     let records = q.get::<ew_derive::WireRecordSet>(());

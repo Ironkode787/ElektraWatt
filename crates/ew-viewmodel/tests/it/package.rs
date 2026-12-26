@@ -3,7 +3,7 @@
 
 //! Output ▸ Workshop ▸ Package… on a copy of the sample (doc 13-package §8.5): in a script `package.export` writes the
 //! package and its toast names it; in the window the dialog lists what goes in and what stood in the release check,
-//! a way that no longer valids first, whose fix closes the dialog and opens Route's card; a member without content has
+//! a way that no longer holds first, whose fix closes the dialog and opens Route's card; a member without content has
 //! no tick, and a file that exists is asked about first. A line about a part's missing field offers Edit part… at it.
 
 use crate::common;
@@ -136,7 +136,7 @@ fn the_dialog_says_what_check_project_does_not_show() {
 }
 
 /// The dialog on a copy whose -X1031 turned half round after its wires were laid: what goes in, each row ticked; the
-/// check names the way that no longer valids first, as an error; its fix closes the dialog and opens Route's card; the
+/// check names the way that no longer holds first, as an error; its fix closes the dialog and opens Route's card; the
 /// draft's revision line; a file that exists is asked about before it is replaced.
 #[test]
 fn the_dialog_lists_a_stale_way_first_and_its_fix_opens_route() {

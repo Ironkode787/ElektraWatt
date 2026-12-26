@@ -237,7 +237,7 @@ pub fn verify_content(session: &Session, plan: &Plan) -> Result<(), FmtError> {
 }
 
 /// [`verify_content`] with the lines `discarded` (file and 1-based line on disk) left out of the files on disk: the
-/// repair's check, whose canonical bytes no longer valid the broken lines.
+/// repair's check, whose canonical bytes no longer hold the broken lines.
 fn verify_content_except(
     session: &Session,
     plan: &Plan,

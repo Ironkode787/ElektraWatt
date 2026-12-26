@@ -3,7 +3,7 @@
 
 //! The rules of a cabinet's ways and room (doc 15 §4.5.4, §4.5.5; doc 12 §7 to §9): EW-LAY-007, a footprint or a duct
 //! inside the room a device's part keeps free; EW-LAY-008, a duct over the fill limit where it is fullest; EW-LAY-011,
-//! ways that no longer valid, one finding per cause; EW-MFG-001, the wires of a cabinet without a length. They run at
+//! ways that no longer hold, one finding per cause; EW-MFG-001, the wires of a cabinet without a length. They run at
 //! the project scope, as the other layout rules (`rules/layout.rs`), and read `ew_derive::layout`.
 
 use std::collections::BTreeMap;
@@ -330,7 +330,7 @@ pub const STALE_WAY: RuleMeta = RuleMeta {
     release: Release::V1_0,
 };
 
-/// EW-LAY-011: the stored ways that no longer valid (doc 12 §8.5), one finding per cause and cabinet: a device that moved
+/// EW-LAY-011: the stored ways that no longer hold (doc 12 §8.5), one finding per cause and cabinet: a device that moved
 /// or is no longer placed, a duct that changed or is gone, a wire whose end moved to another pin. Its wires are its
 /// targets beside the cause, and its fingerprint is keyed on the cause alone (`Finding::keyed_on`), so a wire more or less
 /// at the cause keeps the finding; quick fix Route.

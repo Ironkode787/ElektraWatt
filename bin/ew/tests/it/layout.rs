@@ -265,7 +265,7 @@ fn route_on_the_panel_page_stores_the_cabinets_ways() {
     let o = t.ew(&["route", &p, "--page", "902"]);
     assert_eq!(stdout(&o), "Every wire of +CAB has its way.\n", "{}", stderr(&o));
 
-    // -X1011 taken off its rail: its wires' ways no longer valid and Route finds none; it says so, never that every wire
+    // -X1011 taken off its rail: its wires' ways no longer hold and Route finds none; it says so, never that every wire
     // has its way.
     let strip = layout()
         .lines()

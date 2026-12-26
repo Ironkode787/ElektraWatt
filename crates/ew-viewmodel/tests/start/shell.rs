@@ -591,7 +591,7 @@ fn a_recent_entry_stays_when_the_open_fails() {
     let mut shell = tmp.empty_shell(Mode::Headless);
     open(&mut shell, &dir);
     shell.dispatch("file.close", &json!({}));
-    // The directory is there but no longer valids a project.
+    // The directory is there but no longer holds a project.
     std::fs::remove_dir_all(&dir).unwrap();
     std::fs::create_dir_all(&dir).unwrap();
     assert!(matches!(

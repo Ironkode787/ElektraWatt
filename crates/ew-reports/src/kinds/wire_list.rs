@@ -300,7 +300,7 @@ pub(super) fn wire_no(q: &Q, rec: &WireRecord, name: &ew_derive::Naming) -> Opti
 }
 
 /// A wire's length as the Length mm cell prints it (doc 13 §3.3, doc 12 §9): the millimetres as a number, as typed or
-/// routed, after "≈" along a way that no longer valids, `cable` for a core, `—` without one.
+/// routed, after "≈" along a way that no longer holds, `cable` for a core, `—` without one.
 fn length_cell(length: WireLength) -> Cell {
     match length {
         WireLength::Typed(n) | WireLength::Routed { length: n, .. } | WireLength::Stale { length: n, .. } => {
@@ -364,7 +364,7 @@ fn bridge_row(q: &Q, b: &Bridge) -> Row {
     r
 }
 
-/// The sentence at the head of a list that prints a wire's length along a way that no longer valids (`stale`), alone or
+/// The sentence at the head of a list that prints a wire's length along a way that no longer holds (`stale`), alone or
 /// in a sum: what its "≈" means and what to do. The wire list, the cut list and the consumables ask it; the order list
 /// takes it over with the consumables' head.
 pub(super) fn stale_note(stale: bool) -> Option<Text> {

@@ -320,7 +320,7 @@ impl Area<State> {
     }
 
     /// The stored ways of the wires at the placements selected on the panel page of canvas `group`, and of the wires
-    /// selected (in the Connections table, by a Way row's Show on), each with whether it no longer valids (doc 12
+    /// selected (in the Connections table, by a Way row's Show on), each with whether it no longer holds (doc 12
     /// §12.5); none while a cabinet card is open.
     pub fn selected_ways(&self, group: usize) -> Vec<(Vec<(i64, i64)>, bool)> {
         self.shown_ways(group)

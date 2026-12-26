@@ -41,7 +41,7 @@ pub struct WireUse {
     pub length: i128,
     /// The wires without a length.
     pub without_length: usize,
-    /// Whether a summed length is along a way that no longer valids (doc 12 §8.5): the sum prints with "≈".
+    /// Whether a summed length is along a way that no longer holds (doc 12 §8.5): the sum prints with "≈".
     pub stale: bool,
 }
 

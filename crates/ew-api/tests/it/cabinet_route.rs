@@ -621,7 +621,7 @@ fn ew_lay_011_is_one_finding_per_cause_whatever_its_wires() {
         "{}",
         f[0].message()
     );
-    // The strip's Properties say how many of its ways no longer valid, with Route.
+    // The strip's Properties say how many of its ways no longer hold, with Route.
     let ways = s
         .property_sheet(&[placement.as_uuid()])
         .sections
@@ -653,7 +653,7 @@ fn ew_lay_011_is_one_finding_per_cause_whatever_its_wires() {
     assert!(again[0].targets.len() < f[0].targets.len());
 }
 
-/// The release check (doc 13-package §8.6), which the release gate and the package ask: a way that no longer valids
+/// The release check (doc 13-package §8.6), which the release gate and the package ask: a way that no longer holds
 /// stops a release (EW-LAY-011 at error); wires without a length do not (EW-MFG-001 an info, not among the blockers).
 #[test]
 fn the_release_check_stops_at_a_stale_way_and_not_at_a_missing_length() {

@@ -552,7 +552,7 @@ impl Area<State> {
         }
         // A new layout view gets its legend page (doc 12 §5.4).
         let new_view = row.path.ends_with("surface") && matches!(row.value, RowValue::Absent);
-        // A placement moved or turned by its rows says the ways it leaves no longer validing, as the arrows say them.
+        // A placement moved or turned by its rows says the ways it leaves no longer holding, as the arrows say them.
         let moved = [MovePlacement::NAME, CentreThings::NAME]
             .contains(&cmd.name.as_str())
             .then(|| self.panel_tables()?.placement(target).map(|p| p.tag.clone()))

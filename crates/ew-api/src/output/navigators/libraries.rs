@@ -830,7 +830,7 @@ impl Session {
     }
 
     /// The project's library copy a row key of the Libraries navigator names (its last segment `copy:<copy>`), as
-    /// its detail shows it; `None` for another key or a copy the project no longer valids.
+    /// its detail shows it; `None` for another key or a copy the project no longer holds.
     pub fn library_copy_detail(&self, key: &str) -> Option<LibraryCopyDetail> {
         let copy: Uuid = key.rsplit('/').next()?.strip_prefix("copy:")?.parse().ok()?;
         self.copy_detail(copy).map(|(_, d)| d)

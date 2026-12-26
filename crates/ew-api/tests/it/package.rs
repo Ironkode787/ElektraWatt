@@ -103,7 +103,7 @@ fn released(edit: impl FnOnce(&Session, &mut Vec<Record>), without_ways: bool) -
     common::session_of(project, records, lib)
 }
 
-/// -X1031 10 mm further along its rail, after its wires were laid: their ways no longer valid (EW-LAY-011, an error).
+/// -X1031 10 mm further along its rail, after its wires were laid: their ways no longer hold (EW-LAY-011, an error).
 fn move_x1031(probe: &Session, records: &mut [Record]) {
     let x1031 = probe.resolve_reference("tag:-X1031").expect("-X1031");
     for r in records.iter_mut() {
@@ -673,7 +673,7 @@ fn without_personal_data_no_entry_names_the_personal_parties() {
 }
 
 /// A release package is refused while an error of the release check stands, naming it: -X1031 moved after its wires
-/// were laid, so their ways no longer valid (EW-LAY-011). The refusal carries the findings, so a Dutch window says it in
+/// were laid, so their ways no longer hold (EW-LAY-011). The refusal carries the findings, so a Dutch window says it in
 /// Dutch and the command line in English.
 #[test]
 fn a_release_package_with_an_open_error_is_refused_naming_it() {

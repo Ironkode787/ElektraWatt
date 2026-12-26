@@ -924,7 +924,7 @@ impl Whole {
         } else {
             Vec::new()
         };
-        // A placement dragged or dropped says the ways it leaves no longer validing.
+        // A placement dragged or dropped says the ways it leaves no longer holding.
         let layout = cmd.name().starts_with("layout.");
         let stale_before = if layout { self.stale_ways() } else { 0 };
         // An earlier toast stays (its Undo expires with this commit); a new toast of key `edit` replaces it.

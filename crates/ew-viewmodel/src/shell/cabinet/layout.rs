@@ -1604,7 +1604,7 @@ impl Area<State> {
         ))
     }
 
-    /// How many wires of the cabinet of the page shown have a way that no longer valids (`Session::cabinet_due`); 0 off
+    /// How many wires of the cabinet of the page shown have a way that no longer holds (`Session::cabinet_due`); 0 off
     /// a panel page.
     pub(in crate::shell) fn stale_ways(&self) -> usize {
         self.current_folio()
@@ -1613,7 +1613,7 @@ impl Area<State> {
     }
 
     /// After a committed step of the layout (the arrows, a turn key, a drag, a measure typed in Properties): when it
-    /// left more ways no longer validing than `before`, the toast says what the step did (`said`, "Turned -X1031.") and
+    /// left more ways no longer holding than `before`, the toast says what the step did (`said`, "Turned -X1031.") and
     /// that, with Undo and Route (doc 12-3d §12.5: "Turned -X1031. The routes of 5 wires are no longer valid."). A stale way
     /// stays drawn dashed where it was laid until Route lays it again; the toast says why.
     pub(in crate::shell) fn say_stale_ways(&mut self, before: usize, said: Option<String>) {

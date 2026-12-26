@@ -870,7 +870,7 @@ fn nudge_turn_lock_and_delete_a_selected_placement() {
         rail_poses(&shell, "Rail 1"),
         rows_of(&[("-101Q1", 105.2), ("-101F1", 155.2), ("-101G1", 203.2)])
     );
-    // Free again: -101G1 is free to its right. Its wires' ways no longer valid: one EW-LAY-011 (doc 12-3d §8.5).
+    // Free again: -101G1 is free to its right. Its wires' ways no longer hold: one EW-LAY-011 (doc 12-3d §8.5).
     done(&mut shell, "layout.options", json!({"mode": "free"}));
     select_placement(&mut shell, "-101G1");
     assert_eq!(key(&mut shell, "cursor.right"), Outcome::Done);

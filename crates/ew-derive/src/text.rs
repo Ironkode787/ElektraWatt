@@ -548,7 +548,7 @@ pub enum LengthFrom {
     Cable,
     /// Along a stored way that holds.
     Routed,
-    /// Along a stored way that no longer valids.
+    /// Along a stored way that no longer holds.
     Stale,
     /// None.
     Missing,
@@ -2372,7 +2372,7 @@ fn mm_unit(n: Nm) -> String {
     format!("{} mm", mm_exact(i128::from(n.0)))
 }
 
-/// Why a stored way no longer valids, in words (doc 12 §8.5): "-X1031 moved", "its end moved from -102Q1:2 to
+/// Why a stored way no longer holds, in words (doc 12 §8.5): "-X1031 moved", "its end moved from -102Q1:2 to
 /// -102Q1:4", "-102S1 is no longer placed", "duct 1 changed", "a duct on the route was removed". EW-LAY-011, a wire's
 /// Properties, the toast, Route's card and the rework list print it, each device written by `name`.
 pub fn stale_why(q: &crate::Q, why: crate::layout::StaleWhy, name: &crate::Naming) -> Text {
