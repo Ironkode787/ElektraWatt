@@ -1843,3 +1843,30 @@ fn a_terminal_part_is_laid_with_its_own_symbol() {
         assert_eq!((laid.len(), of(&trm), of(&pe)), (3, 1, 2), "{folio}: {laid:?}");
     }
 }
+
+/// Switching the window's language after the place catalogue was built refreshes its symbol names, so Terminal…'s Kind
+/// reads in the new language at once instead of keeping the old one's cached names.
+#[test]
+fn switching_language_refreshes_terminal_kind_names() {
+    let tmp = Tmp::new("journey-terminal-language-switch");
+    let mut s = project_in(Mode::Gui, &tmp);
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    let kind_name = |s: &mut ShellModel| -> String {
+        done(s, "tool.place_terminal", json!({}));
+        let form = crate::common::form(s);
+        let name = form
+            .fields
+            .iter()
+            .find(|f| f.name == "kind")
+            .and_then(|f| f.options.iter().find(|(v, _)| v == "ew.iec.terminal"))
+            .map(|(_, label)| label.clone())
+            .expect("the starter terminal kind");
+        done(s, "ui.dismiss", json!({}));
+        name
+    };
+    assert_eq!(kind_name(&mut s), "Terminal");
+    done(&mut s, "view.language", json!({"value": "nl"}));
+    assert_eq!(kind_name(&mut s), "Klem");
+    done(&mut s, "view.language", json!({"value": "en"}));
+    assert_eq!(kind_name(&mut s), "Terminal");
+}

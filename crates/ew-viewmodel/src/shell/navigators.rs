@@ -1135,9 +1135,10 @@ impl Frame {
             .or_else(|| ew_api::folio_in_section(range, None, free))
     }
 
-    /// A language change (View ▸ Language) fetches the navigators' tables again, so that the navigators' words
-    /// ([`nav_words`]) follow it (the end of the dispatch fetches them); the property sheet is fetched again because its
-    /// key holds the language ([`crate::properties::SheetKey`]), and an open edit and the grid's card stay.
+    /// A language change (View ▸ Language) fetches the navigators' tables and the place catalogue again, so that the
+    /// navigators' words ([`nav_words`]) and the catalogue's symbol names follow it (the end of the dispatch fetches
+    /// them); the property sheet is fetched again because its key holds the language ([`crate::properties::SheetKey`]),
+    /// and an open edit and the grid's card stay.
     pub(super) fn refetch_for_language(&mut self) {
         for n in self.navs.values_mut() {
             n.table = None;
@@ -1145,6 +1146,7 @@ impl Frame {
         if let Some(n) = self.pages_table.as_mut() {
             n.table = None;
         }
+        self.tools.catalogue = None;
     }
 
     // -----------------------------------------------------------------------------------------------------------
