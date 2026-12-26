@@ -820,8 +820,11 @@ impl Frame {
     pub(super) fn grid_fit_foot(&self, form: &FormDialog) -> Option<String> {
         let word = form.fields.iter().find(|f| f.name == "grid")?.value.as_str();
         let g = self.tools.grid_fit.as_ref().filter(|g| g.word == word)?;
-        // An empty page changes its grid with nothing to say.
-        if g.items + g.wires == 0 {
+        // An empty page, or the page's own grid, changes nothing.
+        let same = self
+            .tables_of_page(g.page)
+            .is_some_and(|(_, t)| page_grid_word(t.grid.0, t.grid.1) == Some(word));
+        if g.items + g.wires == 0 || same {
             return None;
         }
         Some(strings::format(

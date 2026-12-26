@@ -681,6 +681,12 @@ fn connection_grid_with_the_pages_own_grid_does_not_fold_into_an_earlier_step() 
     done(&mut shell, "page.goto", json!({"folio": "102"}));
     let rev_before = shell.revision();
     done(&mut shell, "page.grid", json!({}));
+    let form = common::form(&shell);
+    assert_eq!(
+        shell.form_foot(&form),
+        None,
+        "choosing the page's own grid must not claim wires will be drawn anew"
+    );
     assert_eq!(shell.submit_form(), Outcome::Done);
     assert_eq!(
         shell.revision(),
