@@ -193,3 +193,4 @@ change here.
 - behaviour-change: Switching the window's language refreshes the symbol names in Place and Terminal… at once; they kept the earlier language until the page or the project changed.
 - behaviour-change: Saving a project on a new day keeps what Redo holds and adds no undo step of its own when everything was undone. The first save of a day emptied Redo.
 - behaviour-change: A tab or other control character pasted into a PLC card's pin pattern in Parts is refused in words at the field. It stopped the program.
+- behaviour-change: In Edit frame, Undo to here or switching to another page drops the chosen cells so Join and Clear no longer act on stale cell positions. Join could join the wrong cells or stop the program.

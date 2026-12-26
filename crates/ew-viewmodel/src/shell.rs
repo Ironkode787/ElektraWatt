@@ -1452,6 +1452,7 @@ impl ShellModel {
         self.sync_views();
         self.track_editing_page(before);
         self.sync_tool_context();
+        self.lens_mut::<pages::State>().sync_frame_tool();
         self.lens_mut::<schematic::State>().after_commit();
         // The import's set counts the project's copies as the action left them.
         self.lens_mut::<parts::State>().count_set();

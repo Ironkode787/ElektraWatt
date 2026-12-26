@@ -429,3 +429,50 @@ fn a_template_that_does_not_open_says_why_as_an_open_does() {
     );
     s.shutdown();
 }
+
+/// Undo to here or a page change while Edit frame has cells chosen drops the cell choice so Join or Clear neither
+/// stops the program on a gone cell index nor acts on a neighbour cell.
+#[test]
+fn undo_to_here_and_page_change_drop_the_frame_cell_choice() {
+    let tmp = Tmp::new("frame-edit-stale-cells");
+    let mut s = tmp.sample_in(Mode::Headless, true, "101");
+    done(&mut s, "page.new", json!({"folio": "150"}));
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    done(&mut s, "history.show", json!({"on": true}));
+    done(&mut s, "frame.edit", json!({}));
+    let last = s
+        .frame_facts()
+        .expect("frame")
+        .cells
+        .iter()
+        .map(|c| c.index)
+        .max()
+        .expect("cells");
+    // Way 1: split the last cell (making index `last + 1`), choose both halves, then Undo to here before the split.
+    done(&mut s, "frame.choose", json!({"cells": [last]}));
+    done(&mut s, "frame.split", json!({"dir": "side_by_side"}));
+    done(&mut s, "frame.choose", json!({"cells": [last, last + 1]}));
+    // Undo to entry 1 (before the split): index `last + 1` no longer exists.
+    done(&mut s, "history.undo_to", json!({"entry": 1}));
+    assert_eq!(
+        common::refused(&mut s, "frame.join", json!({})),
+        "reason-frame-join-two"
+    );
+    assert_eq!(s.tool().state(), "idle", "cell choice was dropped by undo_to");
+
+    // Way 2: split the last cell again, choose both halves, switch to another page, and try Join.
+    done(&mut s, "frame.choose", json!({"cells": [last]}));
+    done(&mut s, "frame.split", json!({"dir": "side_by_side"}));
+    done(&mut s, "frame.choose", json!({"cells": [last, last + 1]}));
+    done(&mut s, "page.goto", json!({"folio": "150"}));
+    assert_eq!(
+        common::refused(&mut s, "frame.join", json!({})),
+        "reason-frame-join-two"
+    );
+    assert_eq!(
+        s.tool().state(),
+        "idle",
+        "cell choice was dropped by page change"
+    );
+    s.shutdown();
+}

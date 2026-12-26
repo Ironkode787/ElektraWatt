@@ -142,11 +142,13 @@ impl Area<State> {
 
     /// Chooses `choice` on the frame (the tool's click, or `frame.choose` of a script): Properties shows it.
     pub(in crate::shell) fn frame_choose(&mut self, choice: FrameChoice) -> Outcome {
+        let (page, rev) = (self.focused_page_id(), self.revision());
         let facts = self.frame_facts();
         let overlay = self
             .with_tool(|t, _| {
                 let tool = t.as_any_mut().and_then(|a| a.downcast_mut::<FrameTool>())?;
                 tool.choose(choice);
+                tool.set_basis(page, rev);
                 facts.map(|f| tool.overlay(&f))
             })
             .flatten();
@@ -157,6 +159,40 @@ impl Area<State> {
         self.property_grid.edit = None;
         self.property_grid.choices = None;
         Outcome::Done
+    }
+
+    /// Drops Edit frame's choice when the page changed, or its cell choice when the model revision changed
+    /// outside the tool's own edit (Undo to here, Undo, Redo, external change): plain cell indices otherwise name
+    /// another cell or one past the end of the title block.
+    pub(in crate::shell) fn sync_frame_tool(&mut self) {
+        let (page, rev) = (self.focused_page_id(), self.revision());
+        let stale = self
+            .tools
+            .tool
+            .as_any()
+            .and_then(|t| t.downcast_ref::<FrameTool>())
+            .and_then(|tool| {
+                let (was_page, was_rev) = tool.basis()?;
+                let page_moved = was_page != page;
+                let cells_stale = matches!(tool.chosen(), FrameChoice::Cells(_)) && was_rev != rev;
+                (page_moved || cells_stale).then_some(())
+            })
+            .is_some();
+        if !stale {
+            return;
+        }
+        let facts = self.frame_facts();
+        let overlay = self
+            .with_tool(|t, _| {
+                let tool = t.as_any_mut().and_then(|a| a.downcast_mut::<FrameTool>())?;
+                tool.reset_choice();
+                facts.map(|f| tool.overlay(&f))
+            })
+            .flatten();
+        self.tools.overlay = overlay.unwrap_or_default();
+        self.property_grid.key = None;
+        self.property_grid.edit = None;
+        self.property_grid.choices = None;
     }
 
     /// `frame.choose {cells?, rulers?}`: chooses cells of the title block by their index, the rulers, or (neither)
@@ -234,8 +270,16 @@ impl Area<State> {
         }
         let first = !facts.block_forks.is_empty();
         let out = self.run_commit(&AnyCommand::named::<EditForm>(params));
-        if matches!(out, Outcome::Done) && first {
-            self.notify(strings::text(key!("toast-frame-forked")).to_owned(), true);
+        if matches!(out, Outcome::Done) {
+            let (page, rev) = (self.focused_page_id(), self.revision());
+            let _ = self.with_tool(|t, _| {
+                if let Some(tool) = t.as_any_mut().and_then(|a| a.downcast_mut::<FrameTool>()) {
+                    tool.set_basis(page, rev);
+                }
+            });
+            if first {
+                self.notify(strings::text(key!("toast-frame-forked")).to_owned(), true);
+            }
         }
         self.property_grid.key = None;
         out

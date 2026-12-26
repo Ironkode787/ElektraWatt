@@ -102,6 +102,8 @@ pub struct CellDraft {
 pub struct FrameTool {
     hover: Option<FrameHit>,
     chosen: FrameChoice,
+    /// The `(page, revision)` at which `chosen` was established or updated by the tool's own edit.
+    basis: Option<(Option<ew_api::output::Uuid>, Option<u64>)>,
     drag: Option<LineDrag>,
     /// The chosen cell's editor, while it is open.
     editor: Option<CellDraft>,
@@ -346,6 +348,24 @@ impl FrameTool {
     /// Chooses `choice` (from Properties or a script): the overlay follows at the next move.
     pub fn choose(&mut self, choice: FrameChoice) {
         self.chosen = choice;
+    }
+
+    /// The `(page, revision)` at which the current choice was established or updated by the tool's own edit.
+    pub fn basis(&self) -> Option<(Option<ew_api::output::Uuid>, Option<u64>)> {
+        self.basis
+    }
+
+    /// Records the `(page, revision)` for the current choice.
+    pub fn set_basis(&mut self, page: Option<ew_api::output::Uuid>, rev: Option<u64>) {
+        self.basis = Some((page, rev));
+    }
+
+    /// Drops the choice back to the frame and cancels any open drag or cell editor.
+    pub fn reset_choice(&mut self) {
+        self.chosen = FrameChoice::Frame;
+        self.basis = None;
+        self.drag = None;
+        self.editor = None;
     }
 
     /// Opens the cell editor on the chosen cell, holding `draft` (its caption and Field now).
