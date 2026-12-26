@@ -97,7 +97,8 @@ pub(crate) fn named_node<'n>(
         found = hits(&|c| c.to_lowercase() == rest.to_lowercase());
     }
     match found.as_slice() {
-        [(id, _)] => Ok(id),
+        // Nodes that print alike are one to a reader (a location coded `MA+UP` beside `UP` below `MA`): the first.
+        [(id, first), rest @ ..] if rest.iter().all(|(_, d)| d == first) => Ok(id),
         [] => Err(text!("typed-node-missing", label, typed, sign)),
         several => {
             let named: Vec<&str> = several.iter().map(|(_, d)| *d).collect();
@@ -114,7 +115,9 @@ impl crate::Session {
     ///
     /// The refusal in words, which says how a designation is written.
     pub fn typed_node(&self, aspect: Aspect, text: &str) -> Result<Uuid, Text> {
-        let rows = self.structure_nodes(aspect);
+        // The deepest first: of two that print alike, the one whose codes stand below each other.
+        let mut rows = self.structure_nodes(aspect);
+        rows.sort_by_key(|n| std::cmp::Reverse(n.depth));
         let ids: Vec<String> = rows.iter().map(|n| n.id.to_string()).collect();
         let nodes: Vec<(&str, &str)> = (ids.iter().zip(&rows))
             .map(|(id, n)| (id.as_str(), n.designation.as_str()))
@@ -693,6 +696,8 @@ mod tests {
             ("n7", "+CAB+LID"),
             ("n8", "+MA+LID"),
             ("n9", "+A.1"),
+            ("n10", "+TWO+UP"),
+            ("n11", "+TWO+UP"),
         ];
         let read = |text: &str| named_node(Aspect::Location, &nodes, text).map_err(|why| why.english());
         for (text, id) in [
@@ -706,6 +711,9 @@ mod tests {
             // The whole designation of one is no other's own code.
             ("+DOOR", "n6"),
             ("+A.1", "n9"),
+            // Two that print alike cannot be told apart by any text.
+            ("+TWO+UP", "n10"),
+            ("UP", "n10"),
         ] {
             assert_eq!(read(text), Ok(id), "{text}");
         }

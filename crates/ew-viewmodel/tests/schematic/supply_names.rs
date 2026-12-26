@@ -186,3 +186,32 @@ fn the_device_typed_for_an_infeed_leaves_its_location_among_two_of_one_code() {
     let out = s.dispatch("supply.place", &json!({"system": "supply_dc", "location": "UP"}));
     assert!(format!("{out:?}").contains("+MA+UP, +MB+UP"), "{out:?}");
 }
+
+/// A location coded `MB+UP`, as Comes from made one of a typed path before, prints as `UP` below `MB` does: the infeed
+/// at it still takes another device.
+#[test]
+fn an_infeed_at_one_of_two_locations_that_print_alike_takes_another_device() {
+    let tmp = Tmp::new("supply-names-alike");
+    let mut s = project(&tmp);
+    done(
+        &mut s,
+        "structure.new",
+        json!({"kind": "location", "designation": "MB"}),
+    );
+    let below = json!({"kind": "location", "designation": "UP", "parent": "+MB"});
+    done(&mut s, "structure.new", below);
+    let (rep, point) = free_point(&mut s, "L1", (20, 20), "source");
+    let params = json!({"points": [point.function.to_string()], "location": "MB+UP", "device": "-X0"});
+    done(
+        &mut s,
+        "command.run",
+        json!({"cmd": "ip.supply_in", "params": params}),
+    );
+    select_ids(&mut s, &[rep.id.to_string()]);
+    done(
+        &mut s,
+        "props.set",
+        json!({"row": "function/derived.supply_device", "value": "-X1"}),
+    );
+    assert_eq!(printed(&s, &rep), "+MB+UP / -X1");
+}
