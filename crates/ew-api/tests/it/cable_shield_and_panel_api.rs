@@ -831,15 +831,15 @@ fn the_cable_forms_show_a_length_in_the_projects_mark() {
     common::run_cmd(&mut s, "project.settings.set", comma);
     let named = |s: &Session, r: &str| s.resolve_reference(r).unwrap_or_else(|e| panic!("{r}: {e:?}"));
     let (motor, bus) = (named(&s, "tag:-103W1"), named(&s, "tag:-105W1"));
-    let on_bus = |c: &ew_schema::Connection| {
-        matches!(&c.kind, ew_schema::ConnectionKind::Bus(l) if l.cable.map(|c| c.as_uuid()) == Some(bus))
-    };
+    let on_bus = |c: &ew_schema::Connection| matches!(&c.kind, ew_schema::ConnectionKind::Bus(l) if l.cable.map(|c| c.as_uuid()) == Some(bus));
     let line = (s.query().connections().iter())
         .find(|(_, c)| on_bus(c))
         .map(|(id, _)| id.as_uuid())
         .expect("the bus line in its cable");
     for cable in [motor, bus] {
-        let typed = s.parse_field_input("device", "cable.length", "1275 mm").expect("a length");
+        let typed = s
+            .parse_field_input("device", "cable.length", "1275 mm")
+            .expect("a length");
         let set = json!({"kind": "device", "targets": [cable.to_string()], "path": "cable.length", "value": typed.value});
         common::run_cmd(&mut s, "fields.set", set);
     }

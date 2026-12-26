@@ -72,7 +72,10 @@ fn the_readings_offered_are_in_the_unit_typed() {
         ("device", "duty.load", "1.500 kN"),
         ("medium", "p_nom", "1.500 MPa"),
     ] {
-        assert!(matches!(read(kind, path, typed), InputError::Invalid(_)), "{typed}");
+        assert!(
+            matches!(read(kind, path, typed), InputError::Invalid(_)),
+            "{typed}"
+        );
     }
     for (kind, path, typed) in [
         ("device", "duty.load", "1.500 N"),
