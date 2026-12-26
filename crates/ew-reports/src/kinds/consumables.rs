@@ -254,7 +254,7 @@ impl ReportKindDef for Consumables {
             head.push(Text::bare(List::new(left_out, between(), between())));
         }
         head.extend(stale_note(c.wires.iter().any(|w| w.stale)));
-        set.rows.extend(head_rows(set.columns.len(), &head));
+        set.rows.extend(head_rows(q, set.columns.len(), &head));
         for (g, (words, rows)) in groups.into_iter().enumerate() {
             if rows.is_empty() {
                 continue;

@@ -794,7 +794,7 @@ impl ActuatorRow {
             let size = match (&t.props.od, &t.props.id) {
                 (Some(od), Some(id)) => {
                     let size = format!("{}×{}", crate::mm_micro(od.value), crate::mm_micro(id.value));
-                    Some(TextArg::Plain(size))
+                    Some(TextArg::Measured(size))
                 }
                 _ => None,
             };

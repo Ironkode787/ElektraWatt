@@ -15,7 +15,7 @@ use ew_mltext::{LangTag, MlText};
 use ew_schema::{DeviceState, LibCopy, Medium, Part, ReportBlock, ReportKind, SensorPosition, Unit};
 
 use super::cable_overview::part_cell;
-use super::conn::{ml_cell, put, words_cell};
+use super::conn::{measured_cell, ml_cell, put, words_cell};
 use crate::kind::ReportKindDef;
 use crate::names::Names;
 use crate::rowset::{Cell, CellType, ColumnDef, MissingReason, QtyUnit, Row, RowId, RowKey, RowKind, RowSet};
@@ -220,7 +220,8 @@ fn tube_row(q: &Q, columns: &[ColumnDef], r: &TubeRow) -> Row {
         "line_kind",
         ml_cell(line_kind_text(&r.line_kind)),
     );
-    put(columns, &mut cells, "size", Cell::ident(&r.props.size_text()));
+    let size = ew_l10n::Text::bare(r.props.size_text());
+    put(columns, &mut cells, "size", measured_cell(q, &size));
     if let Some(m) = &r.props.material {
         put(columns, &mut cells, "material", Cell::ident(m.value.code()));
     }
@@ -496,7 +497,7 @@ impl ReportKindDef for MediumOverview {
                 c,
                 &mut cells,
                 "default_tube",
-                Cell::ident(&tube_spec_text(q, &m.default_tube)),
+                measured_cell(q, &ew_l10n::Text::bare(tube_spec_text(q, &m.default_tube))),
             );
             // A supply's total (doc 11 §5.7 rule 9), where its air is counted when another supply counts it (rule 10), "—"
             // while nothing is counted; a medium of another discipline none.

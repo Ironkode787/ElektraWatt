@@ -517,8 +517,8 @@ rule-ew-fl-005 = the fluid net at { $at } has more than one medium: { $media }. 
 rule-ew-fl-006 = { $form ->
         [od] tube { $tube } has an outside diameter of { DECIMAL($od) } mm, but port { $port } is for { DECIMAL($port_od) } mm
         [thread] tube { $tube }: fitting { $part } at { $port } is for { $fitting_thread }, but the port is { $port_thread }
-        [stem] tube { $tube }: fitting { $part } at { $port } has a stem of { $fitting_thread } mm, but the port is for { $port_thread } mm
-        [holds] tube { $tube }: fitting { $part } at { $port } is for { $fitting_thread } mm, but the stem of the port is { $port_thread } mm
+        [stem] tube { $tube }: fitting { $part } at { $port } has a stem of { DECIMAL($fitting_thread) } mm, but the port is for { DECIMAL($port_thread) } mm
+        [holds] tube { $tube }: fitting { $part } at { $port } is for { DECIMAL($fitting_thread) } mm, but the stem of the port is { DECIMAL($port_thread) } mm
         [fitting_od] tube { $tube }: fitting { $part } at { $port } is for a tube of { DECIMAL($fitting_od) } mm, but the tube is { DECIMAL($od) } mm
         [tee] the tee of tubes { $tubes }: { $part } does not fit tubes of { $sizes } mm
        *[rating] tube { $tube } is rated for { DECIMAL($rating) } bar, below the { DECIMAL($pressure) } bar in its net
@@ -726,7 +726,7 @@ rule-ew-fl-031 = { $form ->
             }
         }
         [size] { $end ->
-            [stem] Port { $port } of { $device } ({ $size } mm) does not fit port { $other_port } of { $other_device } ({ $other_size } mm). The diameters are different.
+            [stem] Port { $port } of { $device } ({ DECIMAL($size) } mm) does not fit port { $other_port } of { $other_device } ({ DECIMAL($other_size) } mm). The diameters are different.
            *[external] Port { $port } of { $device } ({ $size }) does not fit port { $other_port } of { $other_device } ({ $other_size }). The threads are different.
         }
         [tube] { $tube ->

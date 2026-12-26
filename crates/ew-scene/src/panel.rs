@@ -276,8 +276,8 @@ pub struct CarrierDraw {
     pub axis: Option<(Pt2, Pt2)>,
     /// The outline rectangles (one per path segment).
     pub outline: Vec<Rect>,
-    /// A duct's width and height, printed "W×H" in millimetres; `None` for a rail.
-    pub duct: Option<(Nm, Nm)>,
+    /// A duct's width and height in millimetres, "W×H" as the pages print it (`37,5×60`); `None` for a rail.
+    pub duct: Option<String>,
     /// Its name as every list prints it ("Rail 1", "Duct 5", `ew_derive::text::carrier_label`), in the language the
     /// pages print; empty prints none.
     pub name: String,
@@ -1307,9 +1307,8 @@ impl Builder<'_> {
             let style = self.style(LAYOUT_LABEL_STYLE, entity);
             let m = self.fonts.vertical_metrics(&style);
             let mut text = c.name.clone();
-            if let Some((w, h)) = c.duct {
-                let (w, h) = (ew_derive::mm_truncated(w), ew_derive::mm_truncated(h));
-                let both = format!("{text} {w}\u{d7}{h}").trim_start().to_owned();
+            if let Some(size) = &c.duct {
+                let both = format!("{text} {size}").trim_start().to_owned();
                 let adv = self.fonts.shape(&both, &style, None).advance();
                 if text.is_empty() || adv.0 + 2 * LABEL_PAD.0 <= r.width().0.max(r.height().0) {
                     text = both;
@@ -1322,7 +1321,7 @@ impl Builder<'_> {
             let desc = if has_descender(&text) { m.descent } else { Nm::ZERO };
             let ink = |at, angle| ink_box(at, 0, angle, shaped.advance(), &m, desc);
             let vertical = r.height() > r.width();
-            let (at, runs) = match c.duct {
+            let (at, runs) = match &c.duct {
                 Some(_) => (centre(r), true),
                 None => {
                     let flat = ink(centre(r), Angle2::ZERO);
@@ -1336,7 +1335,7 @@ impl Builder<'_> {
             };
             let ground = ink(at, angle);
             // A duct's text keeps off the duct's holes; a rail's stands off them already.
-            let (dx, dy) = match c.duct {
+            let (dx, dy) = match &c.duct {
                 Some(_) => clear_of_holes(ground, r, &holes),
                 None => (0, 0),
             };

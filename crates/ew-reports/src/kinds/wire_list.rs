@@ -382,7 +382,7 @@ pub fn reading_notes(q: &Q, markers: bool, name: &ew_derive::Naming) -> Vec<Text
     use ew_schema::Marking;
     let ws = &q.project().settings.workshop;
     let records = q.get::<ew_derive::WireRecordSet>(());
-    let mm = |n: ew_units::Nm| ew_derive::mm_exact(i128::from(n.0));
+    let mm = |n: ew_units::Nm| TextArg::Measured(ew_derive::mm_exact(i128::from(n.0)));
     let any = |f: &dyn Fn(&WireRecord) -> bool| records.iter().any(f);
     let sentences = |parts: Vec<Text>, between: &str| {
         let between = || Text::bare(TextArg::Plain(between.to_owned()));

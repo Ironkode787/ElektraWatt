@@ -208,3 +208,55 @@ fn properties_show_the_project_s_decimal_mark() {
     let size = property_texts(&s, wire);
     assert!(size.iter().any(|t| t == "0,75 mm²"), "{size:?}");
 }
+
+/// Every text the pages of the sample print, in a project with `separator`, a marker on every wire, a breaker's
+/// rated current of 0.5 A and ducts 37.5 mm wide.
+fn printed_texts(separator: DecimalSeparator) -> Vec<String> {
+    let (mut project, mut records, lib) = common::sample_records();
+    project.settings.formatting.decimal_separator = Some(separator);
+    for r in &mut records {
+        match r {
+            ew_schema::Record::Connection(c) => c.overrides.show_marker = true,
+            ew_schema::Record::Carrier(c) => {
+                if let ew_schema::CarrierParams::Duct(d) = &mut c.params {
+                    d.width = ew_units::Nm(37_500_000);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut s = common::session_of(project, records, lib);
+    let breaker = s.resolve_reference("tag:-101F1").expect("-101F1");
+    let params = serde_json::json!({"kind": "device", "targets": [breaker], "path": "tech_data",
+        "value": [{"key": "rated_current", "value": {"value": "0.5", "unit": "A"}}]});
+    common::run_cmd(&mut s, "fields.set", params);
+    let q = s.query();
+    let mut runs = Vec::new();
+    for entry in &q.get::<PageOrder>(()).entries {
+        for (_, list) in &ew_api::output::page_scene(&q, entry).layers {
+            crate::cylinder_sensors::glyph_runs(&list.items, &[], None, &mut runs);
+        }
+    }
+    runs.into_iter().map(|(_, words, _)| words).collect()
+}
+
+/// The pages of a comma project write its numbers with a comma, as its lists do: a wire's marker, a device's technical
+/// data and a duct's size on the panel page.
+#[test]
+fn the_pages_write_the_project_s_decimal_mark() {
+    let point = printed_texts(DecimalSeparator::Point);
+    let comma = printed_texts(DecimalSeparator::Comma);
+    // A word of a text, so that a cable's type (`4G0.75`) is not read as the cross-section.
+    let says = |t: &str, number: &str| {
+        t.split_whitespace()
+            .any(|w| w == number || (number.ends_with('\u{d7}') && w.starts_with(number)))
+    };
+    // The breaker's characteristic and rated current print as one word, `C0.5`.
+    for number in ["0.75", "C0.5", "37.5\u{d7}"] {
+        assert!(point.iter().any(|t| says(t, number)), "{number} on a page");
+        let written: Vec<&String> = comma.iter().filter(|t| says(t, number)).collect();
+        assert!(written.is_empty(), "{number}: {written:?}");
+        let with_comma = number.replace('.', ",");
+        assert!(comma.iter().any(|t| says(t, &with_comma)), "{with_comma}");
+    }
+}

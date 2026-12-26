@@ -181,6 +181,7 @@ pub fn tech_data_text(q: &Q, device: Id<Device>) -> String {
 /// device's value ([`crate::fluid_value`]) before its technical values ([`tech_data_text`]); empty without either.
 pub fn tech_data_with_value(q: &Q, device: Id<Device>) -> MlText {
     let (value, data) = (crate::fluid_value(q, device), tech_data_text(q, device));
+    let data = crate::printed_measure(q, data);
     if value.is_empty() {
         return MlText::neutral(&data);
     }

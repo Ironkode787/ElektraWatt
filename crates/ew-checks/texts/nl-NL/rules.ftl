@@ -519,8 +519,8 @@ rule-ew-fl-005 = het fluïdumnet bij { $at } heeft meer dan één medium: { $med
 rule-ew-fl-006 = { $form ->
         [od] slang { $tube } heeft een buitendiameter van { DECIMAL($od) } mm, maar poort { $port } is voor { DECIMAL($port_od) } mm
         [thread] slang { $tube }: koppeling { $part } bij { $port } is voor { $fitting_thread }, maar de poort is { $port_thread }
-        [stem] slang { $tube }: koppeling { $part } bij { $port } heeft een steeknippel van { $fitting_thread } mm, maar de poort is voor { $port_thread } mm
-        [holds] slang { $tube }: koppeling { $part } bij { $port } is voor { $fitting_thread } mm, maar de steeknippel van de poort is { $port_thread } mm
+        [stem] slang { $tube }: koppeling { $part } bij { $port } heeft een steeknippel van { DECIMAL($fitting_thread) } mm, maar de poort is voor { DECIMAL($port_thread) } mm
+        [holds] slang { $tube }: koppeling { $part } bij { $port } is voor { DECIMAL($fitting_thread) } mm, maar de steeknippel van de poort is { DECIMAL($port_thread) } mm
         [fitting_od] slang { $tube }: koppeling { $part } bij { $port } is voor een slang van { DECIMAL($fitting_od) } mm, maar de slang is { DECIMAL($od) } mm
         [tee] het T-stuk van slangen { $tubes }: { $part } past niet op slangen van { $sizes } mm
        *[rating] slang { $tube } is berekend op { DECIMAL($rating) } bar, minder dan de { DECIMAL($pressure) } bar in het net
@@ -726,7 +726,7 @@ rule-ew-fl-031 = { $form ->
             }
         }
         [size] { $end ->
-            [stem] Poort { $port } van { $device } ({ $size } mm) past niet in poort { $other_port } van { $other_device } ({ $other_size } mm). De diameters verschillen.
+            [stem] Poort { $port } van { $device } ({ DECIMAL($size) } mm) past niet in poort { $other_port } van { $other_device } ({ DECIMAL($other_size) } mm). De diameters verschillen.
            *[external] Poort { $port } van { $device } ({ $size }) past niet in poort { $other_port } van { $other_device } ({ $other_size }). De schroefdraad verschilt.
         }
         [tube] { $tube ->

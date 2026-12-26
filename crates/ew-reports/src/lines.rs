@@ -199,7 +199,7 @@ impl ListMeasure {
         }
         let mut leads: Vec<String> = crate::page_head(q, block)
             .iter()
-            .map(|t| ew_derive::text_in(&crate::words::in_languages(t), lang.as_ref()).to_owned())
+            .map(|t| ew_derive::text_in(&crate::words::in_languages_sized(q, t), lang.as_ref()).to_owned())
             .collect();
         let head = (0..leads.len()).collect();
         let mut continued = Vec::new();

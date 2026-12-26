@@ -121,3 +121,4 @@ change here.
 - behaviour-change: Properties and Find show a cross-section, a technical value, a number field and a part's quantity with the project's decimal mark, as the lists print it (`0,75 mm²`, `0,5 A`). They showed a point in a comma project.
 - text-change: In a window that writes a decimal comma, a part's sheet in Parts shows its saved numbers with a comma, in its fields, technical data, tables and the room kept free. It showed a point. A list of sizes keeps the point.
 - text-change: A refusal, a notice and a Properties line that names a measure, such as a pin's cross-section or a wire's length, writes it with the decimal mark of the window's language. A Dutch window showed `82.5 mm`.
+- text-change: The pages and lists of a project that writes a decimal comma print wire markers, technical data, duct and tube sizes, holes and cut allowances with a comma. They printed a point beside the lists' comma.

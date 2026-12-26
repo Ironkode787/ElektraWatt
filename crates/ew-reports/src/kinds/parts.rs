@@ -352,7 +352,7 @@ fn tube_allowance_note(q: &Q) -> Option<ew_l10n::Text> {
     (allowance.0 > 0 && q.get::<ew_derive::TubeRows>(()).iter().any(counted)).then(|| {
         text!(
             "list-tube-allowance",
-            ew_derive::mm_exact(i128::from(allowance.0))
+            ew_l10n::TextArg::Measured(ew_derive::mm_exact(i128::from(allowance.0)))
         )
     })
 }

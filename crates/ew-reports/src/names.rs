@@ -16,7 +16,7 @@ use ew_mltext::{LangTag, MlText};
 use ew_schema::Device;
 
 use crate::rowset::Cell;
-use crate::words::{in_languages, in_languages_measured};
+use crate::words::{in_languages_measured, in_languages_sized};
 
 /// The place of a text's first device; the next ones follow it. A private-use character, which no text of a project
 /// has a meaning for.
@@ -73,7 +73,7 @@ impl<'q> Names<'q> {
     /// The cell of the program's words that `text` makes with the names it is given.
     pub(crate) fn words(q: &'q Q, text: impl FnOnce(&Naming) -> Text) -> Cell {
         let names = Names::new(q);
-        let text = in_languages(&text(&|device, level| names.name(device, level)));
+        let text = in_languages_sized(q, &text(&|device, level| names.name(device, level)));
         names.cell(text)
     }
 

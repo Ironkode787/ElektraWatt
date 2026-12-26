@@ -102,7 +102,7 @@ pub(super) fn fluid_line_rows(q: &Q, cx: &SheetCx<'_>, targets: &[Uuid]) -> Vec<
         // The effective tube and the source of its size and material.
         let size = props.size_text();
         let text = [
-            (!size.is_empty()).then(|| format!("{size} mm")),
+            (!size.is_empty()).then(|| ew_derive::printed_measure(q, format!("{size} mm"))),
             props.material.as_ref().map(|m| m.value.code().to_owned()),
         ]
         .into_iter()

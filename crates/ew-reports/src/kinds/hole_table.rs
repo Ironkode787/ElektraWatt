@@ -144,7 +144,7 @@ fn surface_rows(
                     q,
                     &ew_derive::text::made(&f.made),
                 )),
-                words(&ew_derive::text::hole_what(&f.hole)),
+                Cell::Text(crate::words::in_languages_sized(q, &ew_derive::text::hole_what(&f.hole))),
                 owners,
             ],
         );

@@ -1440,6 +1440,14 @@ fn contents_txt(
     lang: Option<&LangTag>,
 ) -> String {
     let words = |t: &Text| in_print_language(t, lang);
+    // A measured value in a sentence takes the mark the lists print it with.
+    let comma = ew_derive::text::writes_comma(q, lang);
+    let sized = |t: &Text| {
+        words(&t.with_measured(&|s| match comma {
+            true => ew_l10n::render::decimal_with_comma(s),
+            false => s.to_owned(),
+        }))
+    };
     let m = &q.project().master;
     let head: Vec<String> = [
         Some(drawing_stem(q)),
@@ -1534,15 +1542,15 @@ fn contents_txt(
         .collect();
     if !lacks.is_empty() {
         lines.push(words(&text!("package-contents-lacks")));
-        lines.extend(lacks.into_iter().map(|l| format!("  {}", words(l))));
+        lines.extend(lacks.into_iter().map(|l| format!("  {}", sized(l))));
         lines.push(String::new());
     }
     // How to read the papers, as the wire list's first page says it (doc 13 §3.1); Contents prints no marker.
     let heading = ew_derive::project_heading(q);
     let notes = ew_reports::kinds::reading_notes(q, false, &ew_derive::list_names(q, &heading));
     if let Some((head, rest)) = notes.split_first() {
-        lines.push(words(head));
-        lines.extend(rest.iter().map(|n| format!("  {}", words(n))));
+        lines.push(sized(head));
+        lines.extend(rest.iter().map(|n| format!("  {}", sized(n))));
         lines.push(String::new());
     }
     lines.push(words(&text!("package-contents-what")));

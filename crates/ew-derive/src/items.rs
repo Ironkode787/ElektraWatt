@@ -468,12 +468,13 @@ pub fn connection_marker(q: &Q, c: &Connection, grouped: bool) -> Option<String>
     if !shows_marker(q, c, mode) {
         return None;
     }
-    Some(match mode {
+    let text = match mode {
         None => Some(explicit_marker_text(c))
             .filter(|t| !t.is_empty())
             .unwrap_or_else(|| effective_marker_text(q, c.id)),
         Some(_) => effective_marker_text(q, c.id),
-    })
+    };
+    Some(crate::printed_measure(q, text))
 }
 
 /// The number a connection prints on the page: a fluid line's the number of its tube where it has one
@@ -806,7 +807,7 @@ pub fn group_marker(q: &Q, item: &PageItem) -> Option<GroupMarker> {
     }
     parts.extend(colours);
     Some(GroupMarker {
-        text: parts.join(" "),
+        text: crate::printed_measure(q, parts.join(" ")),
         shown,
     })
 }

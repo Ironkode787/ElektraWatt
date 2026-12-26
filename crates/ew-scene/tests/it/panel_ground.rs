@@ -76,7 +76,7 @@ fn view(labels: bool) -> PageView {
                     carrier: Id::from_uuid(id(DUCT)),
                     axis: None,
                     outline: vec![Rect::from_points(mm(0.0, 100.0), mm(200.0, 140.0))],
-                    duct: Some((Nm(40_000_000), Nm(60_000_000))),
+                    duct: Some("40\u{d7}60".to_owned()),
                     name: String::new(),
                 },
             ],

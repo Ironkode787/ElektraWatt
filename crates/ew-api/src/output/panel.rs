@@ -302,7 +302,10 @@ fn carriers(q: &Q, surface: Id<MountingSurface>, named: bool) -> Vec<CarrierDraw
             let geom = geom.as_ref().as_ref()?;
             let c = table.get(id)?;
             let duct = match (&c.kind, &c.params) {
-                (CarrierKind::Duct, CarrierParams::Duct(d)) => Some((d.width, d.height)),
+                (CarrierKind::Duct, CarrierParams::Duct(d)) => {
+                    let (w, h) = (ew_derive::mm_truncated(d.width), ew_derive::mm_truncated(d.height));
+                    Some(ew_derive::printed_measure(q, format!("{w}\u{d7}{h}")))
+                }
                 _ => None,
             };
             Some(CarrierDraw {

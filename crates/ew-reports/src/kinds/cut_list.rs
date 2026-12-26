@@ -19,7 +19,7 @@ use super::wire_list::{cut_on_site, ends_on_site, stale_note};
 use crate::kind::ReportKindDef;
 use crate::names::Names;
 use crate::rowset::{Cell, CellType, ColumnDef, MissingReason, QtyUnit, Row, RowId, RowKey, RowKind, RowSet};
-use crate::words::{in_languages, selecting};
+use crate::words::selecting;
 
 /// The columns of the cut list: Part number, Description, For, From, To, Pieces, Length mm, Total m, Order m (a tube
 /// part's order row's alone).
@@ -76,7 +76,7 @@ impl ReportKindDef for CutList {
         head.extend(estimate_note(&groups));
         let wires = groups.iter().filter(|(g, _)| *g == CutGroup::Wires);
         head.extend(stale_note(wires.flat_map(|(_, rows)| rows).any(|r| r.stale)));
-        set.rows.extend(head_rows(set.columns.len(), &head));
+        set.rows.extend(head_rows(q, set.columns.len(), &head));
         for (group, rows) in groups {
             if rows.is_empty() {
                 continue;
@@ -140,7 +140,7 @@ impl ReportKindDef for TubeCutList {
         }
         head.extend(allowance_note(q, &groups));
         head.extend(estimate_note(&groups));
-        set.rows.extend(head_rows(set.columns.len(), &head));
+        set.rows.extend(head_rows(q, set.columns.len(), &head));
         for (group, rows) in groups {
             if group == CutGroup::Tubes {
                 for r in &rows {
@@ -160,11 +160,11 @@ impl ReportKindDef for TubeCutList {
 
 /// The sentences at the head of a list, each a line across the table: what a reader needs to read it. Rows, so that
 /// they go where the list goes, to its pages, its CSV and its XLSX.
-pub(super) fn head_rows(columns: usize, notes: &[Text]) -> impl Iterator<Item = Row> + '_ {
+pub(super) fn head_rows<'a>(q: &'a Q, columns: usize, notes: &'a [Text]) -> impl Iterator<Item = Row> + 'a {
     (0u32..).zip(notes).map(move |(i, note)| {
         let mut cells = vec![Cell::Empty; columns];
         if let Some(first) = cells.first_mut() {
-            *first = ml_cell(in_languages(note));
+            *first = ml_cell(crate::words::in_languages_sized(q, note));
         }
         Row {
             id: RowId(vec![RowKey::Name("head".to_owned()), RowKey::Index(i)]),
@@ -184,7 +184,10 @@ fn allowance_note(q: &Q, groups: &[(CutGroup, Vec<CutRow>)]) -> Option<Text> {
         .iter()
         .any(|(g, rows)| *g == CutGroup::Tubes && rows.iter().any(|r| r.length.is_some()));
     (cut && allowance.0 > 0)
-        .then(|| text!("list-cut-allowance", ew_derive::mm_exact(i128::from(allowance.0))))
+        .then(|| {
+            let mm = ew_derive::mm_exact(i128::from(allowance.0));
+            text!("list-cut-allowance", ew_l10n::TextArg::Measured(mm))
+        })
 }
 
 /// What "≈" before a tube's length means, where the list has a tube whose length is the project's estimate.
