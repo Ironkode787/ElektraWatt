@@ -87,8 +87,11 @@ impl Sheet {
                 ew_api::output::parse_mm(text).ok_or_else(invalid)? as f64 / 1e6
             }
             (Some(RowValue::Degrees(_)), Some(text)) => {
-                let text = text.trim().trim_end_matches('°').replace(',', ".");
-                text.parse().map_err(|_| invalid())?
+                let text = text.trim().trim_end_matches('°').trim();
+                if let Some(why) = ew_api::output::two_readings(text, strings::LengthOf::Library.comma()) {
+                    return Err(why);
+                }
+                text.replace(',', ".").parse().map_err(|_| invalid())?
             }
             _ => return Ok(value),
         };
@@ -1517,5 +1520,33 @@ pub fn trim_mm(mm: f64) -> String {
         "0".to_owned()
     } else {
         text.to_owned()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn degrees_refuses_two_readings() {
+        let sheet = Sheet {
+            title: String::new(),
+            line: String::new(),
+            rows: vec![SheetRow {
+                key: "angle",
+                label: String::new(),
+                value: RowValue::Degrees(Some(0.0)),
+                more: false,
+                help: None,
+                locked: None,
+            }],
+        };
+        let comma = strings::LengthOf::Library.comma();
+        let ambiguous = if comma { "1.500°" } else { "1,500°" };
+        let own = if comma { "1,500°" } else { "1.500°" };
+        assert!(sheet.typed("angle", json!(ambiguous)).is_err());
+        assert_eq!(sheet.typed("angle", json!(own)), Ok(json!(1.5)));
+        assert_eq!(sheet.typed("angle", json!("22,5°")), Ok(json!(22.5)));
+        assert_eq!(sheet.typed("angle", json!("22.5°")), Ok(json!(22.5)));
     }
 }

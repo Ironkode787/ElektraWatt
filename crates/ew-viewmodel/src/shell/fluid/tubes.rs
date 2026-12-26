@@ -701,6 +701,10 @@ impl Area<State> {
                 fluid.remove(name);
                 continue;
             }
+            let comma = strings::LengthOf::project(self.project_session()).comma();
+            if let Some(why) = ew_api::output::two_readings(text, comma) {
+                return self.form_failed(action, crate::shell::tools::rejected_words(&why));
+            }
             match ew_units::Dec3::parse_lenient(text) {
                 Ok(share) if !refusal.refuses_share(share) => {
                     fluid.insert(name.into(), json!(share.to_string()));

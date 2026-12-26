@@ -194,6 +194,11 @@ fn a_share_outside_its_range_is_refused_in_the_rules_words() {
             "0 %",
             "The warning share must be above 0 and at most 100 %, such as 70.",
         ),
+        (
+            "leakage",
+            "1,500 %",
+            "“1,500” can mean 1500 or 1.5. Type the one you mean.",
+        ),
     ] {
         // The form stays open after a refusal; the share refused before is emptied, the program's value again.
         s.set_form_field("leakage", "");

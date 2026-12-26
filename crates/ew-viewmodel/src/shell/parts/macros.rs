@@ -96,11 +96,12 @@ fn var_type(path: &str, ty: &ew_api::output::FieldType) -> &'static str {
 
 /// A typed text as the JSON value `macro.insert` coerces for a variable of type `ty`: `bool`
 /// `true`/`yes` and `false`/`no` (any case) a boolean; `tag_counter` and `channel_binding` digits an integer; `number`
-/// a decimal text with a comma taken as the point; `part` a copy ID `{"copy": <ID>}`; anything else the text. A text
-/// that does not read as its type stays a text, which the command then refuses in words.
-fn literal_value(ty: &str, text: &str) -> Value {
+/// a decimal text read by the project's decimal mark (`comma`); `part` a copy ID `{"copy": <ID>}`; anything else the
+/// text. A text that does not read as its type stays a text, which the command then refuses in words. A number that
+/// reads two ways is refused with [`ew_api::output::two_readings`].
+fn literal_value(ty: &str, text: &str, comma: bool) -> Result<Value, ew_api::Text> {
     let text = text.trim();
-    match ty {
+    Ok(match ty {
         "bool" => match text.to_lowercase().as_str() {
             "true" | "yes" => Value::Bool(true),
             "false" | "no" => Value::Bool(false),
@@ -109,23 +110,28 @@ fn literal_value(ty: &str, text: &str) -> Value {
         "tag_counter" | "channel_binding" => text
             .parse::<u64>()
             .map_or_else(|_| Value::from(text), Value::from),
-        "number" => Value::from(text.replace(',', ".")),
+        "number" => {
+            if let Some(why) = ew_api::output::two_readings(text, comma) {
+                return Err(why);
+            }
+            Value::from(text.replace(',', "."))
+        }
         "part" if text.parse::<Uuid>().is_ok() => json!({ "copy": text }),
-        "text_slots" => slots_value(text).unwrap_or_else(|| Value::from(text)),
+        "text_slots" => slots_value(text, comma)?.unwrap_or_else(|| Value::from(text)),
         _ => Value::from(text),
-    }
+    })
 }
 
 /// A text-slots value typed in words, in the UI language: `as the symbol` is the empty list (every slot as
 /// the symbol draws it), else one clause per slot, `;` between them: `slot 2: at 10; -5.5 mm, turned 90°, hidden`, each
-/// part optional and in any order. The two coordinates are separated by `;` (or, as written before, `, `), and a
-/// number takes a decimal point or comma whatever the project writes, so `10; -5,5` and
-/// `10; -5.5` read the same. `None` for a text that does not read so.
-fn slots_value(text: &str) -> Option<Value> {
+/// part optional and in any order. The two coordinates are separated by `;` (or, as written before, `, `), and each
+/// number is checked against the project's decimal mark (`comma`) with [`ew_api::output::two_readings`]. `Ok(None)` for
+/// a text that does not read so; `Err` for a number that reads two ways.
+fn slots_value(text: &str, comma: bool) -> Result<Option<Value>, ew_api::Text> {
     let word = |k: Key<'_>| strings::text(k).to_lowercase();
     let text = text.to_lowercase().replace('\u{2212}', "-");
     if text == word(key!("macro-slots-default")) {
-        return Some(Value::Array(Vec::new()));
+        return Ok(Some(Value::Array(Vec::new())));
     }
     // A `;` that a slot word does not follow separates the coordinates: its text belongs to the clause before.
     let slot_word = word(key!("macro-slots-slot"));
@@ -159,38 +165,69 @@ fn slots_value(text: &str) -> Option<Value> {
             })
             .collect();
         let mut tokens = clause.split_whitespace().filter(|t| *t != "mm");
-        if tokens.next()? != word(key!("macro-slots-slot")) {
-            return None;
+        let Some(head) = tokens.next() else {
+            return Ok(None);
+        };
+        if head != word(key!("macro-slots-slot")) {
+            return Ok(None);
         }
-        let n: u16 = tokens.next()?.parse().ok().filter(|n| *n >= 1)?;
+        let Some(num) = tokens.next() else {
+            return Ok(None);
+        };
+        let Ok(n) = num.parse::<u16>().map(|n| (n >= 1).then_some(n)) else {
+            return Ok(None);
+        };
+        let Some(n) = n else {
+            return Ok(None);
+        };
         let mut slot = Map::new();
         slot.insert("slot".to_owned(), json!(n - 1));
         while let Some(t) = tokens.next() {
             if t == word(key!("macro-slots-at")) {
-                let x = ew_api::output::parse_mm(tokens.next()?)?;
-                let y = ew_api::output::parse_mm(tokens.next()?)?;
-                slot.insert(
-                    "pos".to_owned(),
-                    json!([i64::try_from(x).ok()?, i64::try_from(y).ok()?]),
-                );
-            } else if t == word(key!("macro-slots-turned")) {
-                // Degrees to millidegrees, through the millimetre reading's six fraction digits.
-                let micro = ew_api::output::parse_mm(tokens.next()?)?;
-                if micro % 1000 != 0 {
-                    return None;
+                let (Some(xt), Some(yt)) = (tokens.next(), tokens.next()) else {
+                    return Ok(None);
+                };
+                for tok in [xt, yt] {
+                    if let Some(why) = ew_api::output::two_readings(tok, comma) {
+                        return Err(why);
+                    }
                 }
-                slot.insert("angle".to_owned(), json!(i32::try_from(micro / 1000).ok()?));
+                let (Some(x), Some(y)) = (ew_api::output::parse_mm(xt), ew_api::output::parse_mm(yt)) else {
+                    return Ok(None);
+                };
+                let (Ok(x), Ok(y)) = (i64::try_from(x), i64::try_from(y)) else {
+                    return Ok(None);
+                };
+                slot.insert("pos".to_owned(), json!([x, y]));
+            } else if t == word(key!("macro-slots-turned")) {
+                let Some(at) = tokens.next() else {
+                    return Ok(None);
+                };
+                if let Some(why) = ew_api::output::two_readings(at, comma) {
+                    return Err(why);
+                }
+                // Degrees to millidegrees, through the millimetre reading's six fraction digits.
+                let Some(micro) = ew_api::output::parse_mm(at) else {
+                    return Ok(None);
+                };
+                if micro % 1000 != 0 {
+                    return Ok(None);
+                }
+                let Ok(angle) = i32::try_from(micro / 1000) else {
+                    return Ok(None);
+                };
+                slot.insert("angle".to_owned(), json!(angle));
             } else if t == word(key!("macro-slots-hidden")) {
                 slot.insert("visible".to_owned(), Value::Bool(false));
             } else if t == word(key!("macro-slots-shown")) {
                 slot.insert("visible".to_owned(), Value::Bool(true));
             } else {
-                return None;
+                return Ok(None);
             }
         }
         slots.push(Value::Object(slot));
     }
-    Some(Value::Array(slots))
+    Ok(Some(Value::Array(slots)))
 }
 
 /// A text-slots value in words, as [`slots_value`] reads them back, its numbers with the project's decimal
@@ -646,13 +683,23 @@ impl Area<State> {
                 error: None,
             })
             .collect();
+        let comma = strings::LengthOf::project(Some(&project.session)).comma();
+        let mut refused_fields: Vec<(String, ew_api::Text)> = Vec::new();
+        let mut values_map = std::collections::BTreeMap::new();
+        for f in &fields {
+            if f.value.trim().is_empty() {
+                continue;
+            }
+            match literal_value(&f.ty, &f.value, comma) {
+                Ok(v) => {
+                    values_map.insert(f.name.clone(), v);
+                }
+                Err(why) => refused_fields.push((f.name.clone(), why)),
+            }
+        }
         let values = MacroValues {
             value_set: value_set.clone(),
-            values: fields
-                .iter()
-                .filter(|f| !f.value.trim().is_empty())
-                .map(|f| (f.name.clone(), literal_value(&f.ty, &f.value)))
-                .collect(),
+            values: values_map,
         };
         let cmd: AnyCommand = match project
             .session
@@ -678,7 +725,16 @@ impl Area<State> {
         }
         // The refusal as the session made it, its words led by a prevent rule's code, which the card's lead line
         // shows apart.
-        let result = raw.map_err(PreviewRefusal::command_rule_first);
+        let result = if let Some((_, first_why)) = refused_fields.first().cloned() {
+            for (name, why) in refused_fields {
+                if let Some(f) = fields.iter_mut().find(|f| f.name == name) {
+                    f.error = Some(why);
+                }
+            }
+            Err(PreviewRefusal::shell(first_why))
+        } else {
+            raw.map_err(PreviewRefusal::command_rule_first)
+        };
         let derived = result
             .as_ref()
             .map(|p| project.session.derived_diff(p))
@@ -1268,25 +1324,32 @@ impl Area<State> {
             if set.is_empty() {
                 return self.save_done(failed(key!("error-value-set-name"), &[&(i + 1).to_string()]));
             }
-            let values: Map<String, Value> = values
-                .iter()
-                .filter(|(_, v)| v.as_str().is_none_or(|s| !s.trim().is_empty()))
-                .map(|(var, v)| {
-                    let ty = self
-                        .state()
-                        .macros
-                        .variables
-                        .iter()
-                        .find(|x| x.name == *var)
-                        .map_or("text", |x| x.ty);
-                    let v = match v {
-                        Value::String(s) => literal_value(ty, s),
-                        other => other.clone(),
-                    };
-                    (var.clone(), v)
-                })
-                .collect();
-            sets.push(json!({ "name": set, "values": values }));
+            let mut cell_values = Map::new();
+            for (var, v) in values {
+                if v.as_str().is_some_and(|s| s.trim().is_empty()) {
+                    continue;
+                }
+                let ty = self
+                    .state()
+                    .macros
+                    .variables
+                    .iter()
+                    .find(|x| x.name == *var)
+                    .map_or("text", |x| x.ty);
+                let v = match v {
+                    Value::String(s) => match literal_value(ty, s, of.comma()) {
+                        Ok(v) => v,
+                        Err(why) => {
+                            return self.save_done(Outcome::Failed {
+                                message: crate::shell::tools::rejected_words(&why),
+                            });
+                        }
+                    },
+                    other => other.clone(),
+                };
+                cell_values.insert(var.clone(), v);
+            }
+            sets.push(json!({ "name": set, "values": cell_values }));
             set_names.push(set);
         }
         let value_sets = match serde_json::from_value(Value::Array(sets)) {
@@ -1387,45 +1450,62 @@ mod tests {
         };
         let en = "slot 2: at 10; -5.5 mm, turned 90°, hidden; slot 3: shown; slot 5";
         assert_eq!(value_text(&slots, false), en);
-        assert_eq!(literal_value("text_slots", en), slots);
+        assert_eq!(literal_value("text_slots", en, false), Ok(slots.clone()));
         // The project's decimal comma, and the form written before, read the same.
         assert_eq!(
             value_text(&slots, true),
             "slot 2: at 10; -5,5 mm, turned 90°, hidden; slot 3: shown; slot 5"
         );
-        assert_eq!(literal_value("text_slots", &value_text(&slots, true)), slots);
+        assert_eq!(
+            literal_value("text_slots", &value_text(&slots, true), true),
+            Ok(slots.clone())
+        );
         assert_eq!(
             literal_value(
                 "text_slots",
-                "slot 2: at 10, -5.5 mm, turned 90°, hidden; slot 3: shown; slot 5"
+                "slot 2: at 10, -5.5 mm, turned 90°, hidden; slot 3: shown; slot 5",
+                false
             ),
-            slots
+            Ok(slots.clone())
         );
         assert_eq!(
-            literal_value("text_slots", "slot 1: at 2,5; 7, turned 22,5°"),
-            json!([{"slot": 0, "pos": [2_500_000, 7_000_000], "angle": 22_500}])
+            literal_value("text_slots", "slot 1: at 2,5; 7, turned 22,5°", true),
+            Ok(json!([{"slot": 0, "pos": [2_500_000, 7_000_000], "angle": 22_500}]))
         );
-        assert_eq!(literal_value("text_slots", "As the symbol"), json!([]));
+        // A number that reads two ways is refused in the project's decimal mark.
+        assert!(literal_value("number", "1,500", false).is_err());
+        assert!(literal_value("number", "1.500", true).is_err());
+        assert_eq!(literal_value("number", "1,500", true), Ok(json!("1.500")));
+        assert_eq!(literal_value("number", "1.500", false), Ok(json!("1.500")));
+        assert!(literal_value("text_slots", "slot 1: at 1,500; 7", false).is_err());
+        assert!(literal_value("text_slots", "slot 1: at 1.500; 7", true).is_err());
+        assert!(literal_value("text_slots", "slot 1: turned 1.500°", true).is_err());
+        assert_eq!(literal_value("text_slots", "As the symbol", false), Ok(json!([])));
         assert_eq!(value_text(&json!([]), false), "as the symbol");
         // Any order, the minus sign, no unit.
         assert_eq!(
-            literal_value("text_slots", "Slot 2: hidden, turned 90, at 10 −5.5"),
-            json!([{"slot": 1, "visible": false, "angle": 90_000, "pos": [10_000_000, -5_500_000]}])
+            literal_value("text_slots", "Slot 2: hidden, turned 90, at 10 −5.5", false),
+            Ok(json!([{"slot": 1, "visible": false, "angle": 90_000, "pos": [10_000_000, -5_500_000]}]))
         );
         // A text that does not read stays a text, which the command refuses.
         assert_eq!(
-            literal_value("text_slots", "slot 0: hidden"),
-            json!("slot 0: hidden")
+            literal_value("text_slots", "slot 0: hidden", false),
+            Ok(json!("slot 0: hidden"))
         );
-        assert_eq!(literal_value("text_slots", "slot 2: left"), json!("slot 2: left"));
+        assert_eq!(
+            literal_value("text_slots", "slot 2: left", false),
+            Ok(json!("slot 2: left"))
+        );
         assert!(strings::set_locale("nl"));
         let nl = (
             slots_text(items, true),
             slots_value(
                 "tekstvak 2: op 10; -5,5 mm, gedraaid 90°, verborgen; tekstvak 3: zichtbaar; tekstvak 5",
+                true,
             ),
             slots_value(
                 "tekstvak 2: op 10; -5.5 mm, gedraaid 90°, verborgen; tekstvak 3: zichtbaar; tekstvak 5",
+                true,
             ),
         );
         assert!(strings::set_locale("en"));
@@ -1436,8 +1516,8 @@ mod tests {
                     "tekstvak 2: op 10; -5,5 mm, gedraaid 90°, verborgen; tekstvak 3: zichtbaar; tekstvak 5"
                         .to_owned()
                 ),
-                Some(slots.clone()),
-                Some(slots.clone())
+                Ok(Some(slots.clone())),
+                Ok(Some(slots.clone()))
             )
         );
     }
