@@ -322,10 +322,18 @@ fn a_cables_cores_follow_its_own_part_by_every_route() {
             ["BN", "GNYE"],
             Before::Earthed,
             Box::new(|_| {
-                let moved = [THREE[0], ["2", "BK", "1.5"], ["3", "BK", "1.5"], ["PE", "GNYE", "1.5"]];
+                let moved = [
+                    THREE[0],
+                    ["2", "BK", "1.5"],
+                    ["3", "BK", "1.5"],
+                    ["PE", "GNYE", "1.5"],
+                ];
                 Box::new(edit(THIN, corrected(THIN, &moved)))
             }),
-            Then::Follow(&["2 1.5 BK", "3 1.5 BK", "BN 1.5 BN", "PE 1.5 GNYE"], ["BN", "PE"]),
+            Then::Follow(
+                &["2 1.5 BK", "3 1.5 BK", "BN 1.5 BN", "PE 1.5 GNYE"],
+                ["BN", "PE"],
+            ),
         ),
         (
             "part.edit_copy, the protective conductor taken out",
