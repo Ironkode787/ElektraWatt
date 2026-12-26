@@ -461,6 +461,11 @@ fn a_sensor_s_own_mark_is_the_one_placed_from_devices() {
     assert_eq!(s.submit_form(), Outcome::Done);
     let (_, sensor) = sensors(&s).remove(0);
     assert_eq!(reps_of(&s, &sensor), 0, "{}", toast(&s));
+    assert!(
+        toast(&s).contains("Place it on the page from Devices. Added "),
+        "{}",
+        toast(&s)
+    );
     done(&mut s, "place.pick", json!({ "function": sensor }));
     place_somewhere(&mut s);
     let marks: Vec<String> = (tables(&s).reps.iter())

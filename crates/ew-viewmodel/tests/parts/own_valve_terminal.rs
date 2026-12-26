@@ -378,7 +378,9 @@ fn a_valve_is_drawn_in_its_cell_with_its_own_parts_symbol() {
     fill(&mut s, terminal, 1, "OWN-VLV");
     assert_eq!(valves(&s), Vec::<String>::new(), "{}", toast(&s));
     assert!(
-        toast(&s).contains("its own symbol is drawn on another connection grid"),
+        toast(&s).contains(
+            "its own symbol is drawn on another connection grid than the page. Place it on the page from Devices. Position 1:"
+        ),
         "{}",
         toast(&s)
     );

@@ -90,9 +90,14 @@ impl Area<State> {
         }
         self.state_mut().sensor_part = Some(part);
         // The command's notices: the sensors it made and how to connect them, the positions held already.
-        let said = self.tools.commit_notices.join(" ");
-        if !said.is_empty() {
-            self.notify(said, true);
+        if !self.tools.commit_notices.is_empty() {
+            let said: Vec<String> = self
+                .tools
+                .commit_notices
+                .iter()
+                .map(|n| strings::sentence(n))
+                .collect();
+            self.notify(said.join(" "), true);
         }
         self.form_done(action, Outcome::Done)
     }

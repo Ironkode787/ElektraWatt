@@ -276,8 +276,13 @@ impl Area<State> {
         }
         let out = self.run_logged(&AnyCommand::named::<SetPositions>(params));
         if out == Outcome::Done && !self.tools.commit_notices.is_empty() {
-            let said = self.tools.commit_notices.join("; ");
-            self.notify(strings::sentence_start(&said).into_owned(), true);
+            let said: Vec<String> = self
+                .tools
+                .commit_notices
+                .iter()
+                .map(|n| strings::sentence(n))
+                .collect();
+            self.notify(said.join(" "), true);
         }
         out
     }
