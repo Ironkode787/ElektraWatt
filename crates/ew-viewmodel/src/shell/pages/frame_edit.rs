@@ -190,6 +190,7 @@ impl Area<State> {
             })
             .flatten();
         self.tools.overlay = overlay.unwrap_or_default();
+        self.state_mut().frame_field_cell = None;
         self.property_grid.key = None;
         self.property_grid.edit = None;
         self.property_grid.choices = None;
@@ -367,6 +368,9 @@ impl Area<State> {
                 ]
             })
             .collect();
+        if rects.len() != cells.len() || rects.len() < 2 {
+            return Outcome::refused(key!("reason-frame-join-two"));
+        }
         let union = rects.iter().fold(rects[0], |u, r| {
             [u[0].min(r[0]), u[1].min(r[1]), u[2].max(r[2]), u[3].max(r[3])]
         });
@@ -388,6 +392,9 @@ impl Area<State> {
                 Self::cell_mut(item, first)?["rect"] = json!([[union[0], union[1]], [union[2], union[3]]]);
                 let list = item["cells"].as_array_mut().ok_or_else(String::new)?;
                 for i in &gone {
+                    if *i >= list.len() {
+                        return Err(strings::text(key!("reason-frame-no-cell")).to_owned());
+                    }
                     list.remove(*i);
                 }
                 Ok(())

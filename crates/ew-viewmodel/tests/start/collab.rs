@@ -956,3 +956,30 @@ fn a_project_for_a_newer_reader_says_which_format_it_needs() {
         "{stamps}"
     );
 }
+
+/// An external change applied through `poll_disk` (outside `dispatch`, as the window's timer runs) drops Edit frame's
+/// chosen cells immediately so Join refuses instead of acting on stale cell indices.
+#[test]
+fn an_external_change_via_poll_disk_drops_edit_frames_chosen_cells() {
+    let tmp = Tmp::new("collab-frame-sync");
+    let (mut s, dir) = writable(&tmp);
+    done(&mut s, "page.goto", json!({"folio": "101"}));
+    done(&mut s, "frame.edit", json!({}));
+    done(&mut s, "frame.choose", json!({"cells": [0, 1]}));
+    assert_eq!(s.tool().state(), "cells");
+    let wire = sample_wire(0);
+    colleague(&tmp, &dir, &[colour(&wire, json!(["RD"]))]);
+    while s.poll_disk() {
+        std::thread::sleep(ew_api::external::QUIESCENCE);
+    }
+    assert_eq!(
+        s.tool().state(),
+        "idle",
+        "poll_disk must drop chosen frame cells after an external change"
+    );
+    assert_eq!(
+        s.dispatch("frame.join", &json!({})),
+        Outcome::refused(ew_viewmodel::key!("reason-frame-join-two"))
+    );
+    s.shutdown();
+}
