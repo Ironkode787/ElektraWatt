@@ -444,3 +444,30 @@ fn spawn_pick_sends_the_answer_before_it_requests_a_repaint() {
         .expect("the dialog thread requested a repaint");
     assert_eq!(answer.try_recv(), Ok(Pick::Path(PathBuf::from("a.csv"))));
 }
+
+/// The list's search narrows the set an import brought, a refused row found by its number as the others are.
+#[test]
+fn a_word_typed_in_the_search_narrows_the_import_set() {
+    let tmp = Tmp::new();
+    let file = tmp.0.join("parts.csv");
+    std::fs::write(
+        &file,
+        "Maker;Article;Kind;Description;In\nExample;Q-1;device;Relay;10 A\nExample;Q-2;device;Contactor;10 Qx\n",
+    )
+    .unwrap();
+    let (shell, _) = new_project(&tmp);
+    let mut h = harness_with(shell, Scripted::default(), None);
+    support::dispatch(&mut h, "parts.import", json!({"path": file.to_string_lossy()}));
+    for (column, member) in [("Article", "part_number"), ("In", "tech_data.in")] {
+        support::dispatch(&mut h, "parts.map", json!({"column": column, "member": member}));
+    }
+    settle(&mut h);
+    // The refused row has no maker: it is named by its number alone.
+    let (part, refused) = ("Q-1 Example", "Q-2  \u{b7} refused");
+    for (typed, shown, gone) in [("relay", part, refused), ("Q-2", refused, part)] {
+        support::dispatch(&mut h, "parts.find", json!({"text": typed}));
+        settle(&mut h);
+        assert!(h.query_by_label_contains(shown).is_some(), "{typed} finds {shown}");
+        assert!(h.query_by_label_contains(gone).is_none(), "{typed} hides {gone}");
+    }
+}

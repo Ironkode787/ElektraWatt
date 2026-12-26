@@ -113,3 +113,5 @@ change here.
 - behaviour-change: A new pin of a part gets the number one above the highest of its pins, as a strip's next terminal does. A box with pins 1, 2 and 5 goes on with 6, not 3. The symbol editor proposes 1, not the count of its points plus one, where no pin has a number.
 - behaviour-change: After a connection point, the Pin tool proposes the number one above the highest pin. A 3 typed among pins 1, 2 and 5 is followed by 6. It was followed by 4 and then by a second 5.
 - behaviour-change: A new symbol drawn while the Pin tool is chosen proposes a number in Designation, which stayed empty, and a connection point placed without one is numbered one above the highest pin, not by its place among the points.
+- behaviour-change: A size typed with its unit, such as `35 mm`, is written with one unit at a part's front drawing. It read `35 mm mm`.
+- behaviour-change: The search in Parts narrows the rows of an imported set, also a refused row by its number or description. It did nothing there.

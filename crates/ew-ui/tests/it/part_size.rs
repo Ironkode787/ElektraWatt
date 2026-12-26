@@ -8,7 +8,7 @@ use crate::own_parts::{fill, new_project, press, records};
 use crate::relays_paste_and_ip_wires::key;
 use crate::support::Tmp;
 
-use ew_viewmodel::shell::Outcome;
+use ew_viewmodel::shell::{Mode, Outcome, ShellModel};
 use serde_json::json;
 
 /// The owner met no way to give a part its footprint. A new part is typed with its width, height, depth, its mounting
@@ -137,4 +137,27 @@ fn a_message_of_a_new_part_moves_no_field() {
         "the foot names the field"
     );
     assert_eq!(at(&d, "Width"), before, "the message moves no field");
+}
+
+/// The sizes written at a part's front drawing say their unit once, where a field holds it typed with its number.
+#[test]
+fn a_size_typed_with_its_unit_is_drawn_with_one_unit() {
+    let tmp = Tmp::new();
+    let mut shell = ShellModel::new(Mode::Gui, tmp.config());
+    let dir = tmp.0.join("proj.ew");
+    let params = json!({"dir": dir.to_string_lossy(), "template": "builtin"});
+    assert_eq!(shell.dispatch("file.new", &params), Outcome::Done);
+    let mut h = crate::support::harness_with(shell, crate::support::Scripted::default(), None);
+    crate::support::dispatch(&mut h, "parts.open", json!({}));
+    crate::support::dispatch(&mut h, "parts.new", json!({"start": "device"}));
+    for (field, value) in [("mech.width", "35 mm"), ("mech.height", "90 mm"), ("mech.depth", "70 mm")] {
+        crate::support::dispatch(&mut h, "parts.field", json!({"field": field, "value": value}));
+    }
+    crate::support::settle(&mut h);
+    let drawn: Vec<String> = crate::support::texts(&h)
+        .iter()
+        .map(|t| t.galley.text().to_owned())
+        .collect();
+    assert!(drawn.iter().any(|t| t == "35 mm"), "{drawn:?}");
+    assert!(drawn.iter().any(|t| t == "90 mm"), "{drawn:?}");
 }

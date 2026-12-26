@@ -276,6 +276,19 @@ impl SetRow {
         })
     }
 
+    /// Whether the words typed in the list's search find the row (a blank text finds every row): a row with a part as a
+    /// part held is found, a refused one by its number and its description.
+    pub fn found_by(&self, typed: &str) -> bool {
+        let typed = typed.trim();
+        match &self.part {
+            Some(part) => crate::part_offers::held_rank(typed, part, &self.maker, false).is_some(),
+            None => {
+                typed.is_empty()
+                    || ew_mltext::found(typed, [self.number.as_str(), &self.description]).is_some()
+            }
+        }
+    }
+
     /// The cells the row leaves out ([`SetRow::left_out`]) in the words of `lang` (`en-GB` or `nl-NL`), one sentence each.
     pub fn left_out_said(&self, lang: &str) -> Vec<String> {
         self.left_out

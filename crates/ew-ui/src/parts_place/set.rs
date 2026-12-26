@@ -20,13 +20,14 @@ use crate::fields::TypedField;
 use crate::part_dialog::elide_to;
 use crate::theme;
 
-/// Whether `row` passes the list's filters: the kind, the maker, Lacks something.
+/// Whether `row` passes the list's filters: the search, the kind, the maker, Lacks something.
 fn passes(place: &PartsPlace, row: &SetRow) -> bool {
     let kind = row.part.as_ref().map(|_| row.kind.clone());
-    place
-        .kind
-        .as_ref()
-        .is_none_or(|k| kind.as_deref() == Some(k.as_str()))
+    row.found_by(&place.query)
+        && place
+            .kind
+            .as_ref()
+            .is_none_or(|k| kind.as_deref() == Some(k.as_str()))
         && place.maker.as_ref().is_none_or(|m| *m == row.maker)
         && match place.lacking {
             ew_viewmodel::ew_api::parts::Lacking::Off => true,

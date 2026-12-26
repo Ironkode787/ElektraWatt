@@ -2051,7 +2051,7 @@ fn keep_free(ui: &mut Ui, e: &OpenSheet, editable: bool, events: &mut Vec<Event>
                         let shown = if text.is_empty() {
                             "\u{2014}".to_owned()
                         } else {
-                            strings::format(key!("parts-size-mm"), &[&text])
+                            size_said(&text)
                         };
                         ui.label(shown);
                         // The sides stand apart as the fields do ("above —  below —").
@@ -2352,6 +2352,20 @@ fn rendered(
     shown
 }
 
+/// A size of a part as typed (`35`, `35 mm`, `3,5 cm`) as its number of millimetres in the window's mark; `None` where
+/// it does not read as a length.
+fn size_number(text: &str) -> Option<String> {
+    ew_viewmodel::ew_api::output::parse_mm(text).map(|nm| strings::mm(nm, strings::LengthOf::Library))
+}
+
+/// A size of a part with its unit, said once: [`size_number`] in millimetres; a text that does not read stands as typed.
+fn size_said(text: &str) -> String {
+    size_number(text).map_or_else(
+        || text.to_owned(),
+        |n| strings::format(key!("parts-size-mm"), &[&n]),
+    )
+}
+
 /// The sizes written at the front's drawing `shown` (doc 07 §5.6, picture A): the width under it, the height at its
 /// right, and under the picture how it mounts and how deep it is, each as typed with its unit.
 fn size_marks(ui: &mut Ui, shown: egui::Rect, d: &ew_viewmodel::ew_api::PartSheet) {
@@ -2371,7 +2385,7 @@ fn size_marks(ui: &mut Ui, shown: egui::Rect, d: &ew_viewmodel::ew_api::PartShee
     } else {
         (text("mech.width"), text("mech.height"), text("mech.depth"))
     };
-    let mm = |v: String| strings::format(key!("parts-size-mm"), &[&v]);
+    let depth = depth.and_then(|d| size_number(&d));
     let font = theme::font(&t.type_small);
     let colour = t.text_secondary.color32();
     let painter = ui.painter();
@@ -2379,7 +2393,7 @@ fn size_marks(ui: &mut Ui, shown: egui::Rect, d: &ew_viewmodel::ew_api::PartShee
         painter.text(
             pos2(shown.center().x, shown.bottom() + t.space_1),
             egui::Align2::CENTER_TOP,
-            mm(w),
+            size_said(&w),
             font.clone(),
             colour,
         );
@@ -2388,7 +2402,7 @@ fn size_marks(ui: &mut Ui, shown: egui::Rect, d: &ew_viewmodel::ew_api::PartShee
         painter.text(
             pos2(shown.right() + t.space_2, shown.center().y),
             egui::Align2::LEFT_CENTER,
-            mm(h),
+            size_said(&h),
             font,
             colour,
         );

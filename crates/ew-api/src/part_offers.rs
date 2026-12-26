@@ -299,7 +299,7 @@ fn inactive(s: &ItemStatus) -> bool {
 /// with it, 3 contains it (three characters or more), 4 every word starts a word of the part number, type, manufacturer,
 /// description (in every language) or keywords, or the part is for what the text names (`purpose`), 5 a word stands
 /// inside one ([`ew_mltext::found`]); `None` when it does not match.
-fn held_rank(text: &str, part: &Part, manufacturer: &str, purpose: bool) -> Option<u8> {
+pub(crate) fn held_rank(text: &str, part: &Part, manufacturer: &str, purpose: bool) -> Option<u8> {
     if text.is_empty() {
         return Some(0);
     }
