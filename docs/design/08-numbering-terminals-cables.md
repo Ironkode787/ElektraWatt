@@ -291,7 +291,7 @@ one goes first.
 
 **The program never proposes a cable that is thinner than the wires' size (rule 1), or that has no place for one of
 them.** The proposal is what Enter makes, so it is the first cable of the list that fits, or there is none. A place is a core, for a
-PE wire the green-yellow core, and for the shield's wire the shield. The shield's wire mostly lands on PE; counted as a
+PE or PEN wire the green-yellow core, and for the shield's wire the shield. The shield's wire mostly lands on PE; counted as a
 PE wire, a motor's three phases, PE and shield were refused every cable, also with every core given by hand.
 
 **The one count,** `cable_room` in `ew-derive` (`part_text.rs`), for a new cable and for another part of one that exists:
@@ -301,7 +301,7 @@ PE wire, a motor's three phases, PE and shield were refused every cable, also wi
 pub struct CoreNeed<'a> { pub core: Option<&'a str>, pub place: CorePlace }
 pub enum CorePlace { Core, GreenYellow, Shield }
 /// One need per core: its wires, several where a cable's core runs on over pages, and the name of the core they were
-/// given or have. The one answer to which wire is a PE's and which the shield's.
+/// given or have. The one answer to which wire is a protective conductor's and which the shield's.
 pub fn core_needs<'a>(q: &Q, cores: &[(&[Id<Connection>], Option<&'a str>)]) -> Vec<CoreNeed<'a>>;
 /// The core of the part each wire takes, and what is short, if anything.
 pub fn cable_room(cores: &[CableCore], wires: &[CoreNeed]) -> CableRoom;
@@ -310,7 +310,7 @@ pub enum CableShort { ShieldFree, GreenYellow, Cores { have: usize, need: usize 
 ```
 
 A core that was given or that the wire has, and that the part names, goes first, whatever its colour. Of the rest each
-wire takes a place of its own kind; no wire but a PE's takes a green-yellow core, and none but the shield's a shield.
+wire takes a place of its own kind; no wire but a protective conductor's takes a green-yellow core, and none but the shield's a shield.
 `ShieldFree`: wires are left without a place, and the part has as many shields free.
 
 **The one list,** `Session::cable_type_offers(&self, wires: &[Uuid]) -> Vec<CableTypeOffer>`: every cable part of the
@@ -354,7 +354,7 @@ pub enum CableFit { Fits, ShieldFree, Thinner, NoSize, Skip(CableShort) }
      conductor (PE or PEN). Type GNYE in its row."; the shield's wire: it has no shield left for it;
    - any other: the cores are taken, or the free one is green-yellow, as before.
 
-   Where more wires say PE than the type has green-yellow cores and a shield is free, none of them is given a core:
+   Where more wires say PE or PEN than the type has green-yellow cores and a shield is free, none of them is given a core:
    which one is the shield's is not known, and a protective conductor on a shield is a wrong document.
 8. **The shield's wire** is known by its core, where it has or was given one that is a shield. Without a core, **a wire
    with an end at a pin or a terminal named SH, with or without a number, or SHIELD counts as the shield's only where
