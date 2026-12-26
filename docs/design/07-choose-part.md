@@ -264,6 +264,7 @@ takes it from there. `place.pick`, which asks no variant, makes it with `of`; Te
 | The bus symbol (`arm_part_ports`, `BoxTarget::Ports`) | the target holds the choice; `from_part` of `bus.place_ports` takes an optional `part_variant` |
 | Put a station on this page, "A new station" (`put_station_part`), on a bus page and on an electrical one | holds the choice and arms with it on both |
 | A valve terminal's position (Fill…, Replace…: `fill_cell`) | `valve.set_positions` and `valve.set_occupancy` take an optional `part_variant` beside `part`: a valve made there, or one that takes another part, has it, absent the own numbers. A valve that has the part already changes its variant alone, by the edit of the Variant row of Properties; without the member the commands leave its variant as it is |
+| The positions table's Part cell and a paste of part numbers (§3.7 of [10](10-plc-behaviour.md)) | a variant's number gives that variant. The cell reads back what it prints: the number shown, entered unchanged, writes nothing; the part's own number typed on a valve that has a variant takes the variant off, by the edit of the Variant row. A paste and Fill… of the part's own number keep it |
 | `place.variant` while a tool is armed | sets the armed tool's choice, a box's and a bus symbol's too |
 
 Two ways ask no variant and place the own numbers: Use it now on a new part's toast, and

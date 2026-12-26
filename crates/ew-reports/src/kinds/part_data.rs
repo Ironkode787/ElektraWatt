@@ -112,7 +112,7 @@ fn push_configs(q: &Q, set: &mut RowSet, source: Id<Device>) -> bool {
         } else {
             config.label.clone()
         };
-        let copy = config.part.as_ref().and_then(|p| q.parts().get(p.copy));
+        let copy = config.part.as_ref().and_then(|p| ew_derive::printed_part(q, p));
         let [manufacturer, part_number, description] = match copy {
             Some(copy) => part_cells(q, &copy.item),
             None => [

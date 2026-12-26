@@ -46,7 +46,7 @@ use ew_schema::{
     Confidence, Device, FnDef, FnRole, LibCopy, LibRef, Manufacturer, Part, PartRef, TechVal, Unit,
 };
 
-use crate::Q;
+use crate::{DrawnRows, Q};
 
 /// The copy ID of the embedded copy that a `LibRef` resolves to: `v5(NS_LIBCOPY, library ‖ item)`.
 fn copy_of<T>(r: &LibRef) -> Id<T> {
@@ -64,9 +64,9 @@ fn main_function_def(q: &Q, device: Id<Device>) -> Option<Id<FnDef>> {
 }
 
 /// What the part use `part` prints (see the module documentation): its copy as its variant lists it; `None` when the
-/// project holds no copy of it.
-pub fn printed_part(q: &Q, part: &PartRef) -> Option<Arc<LibCopy<Part>>> {
-    let copy = q.parts().get(part.copy).cloned()?;
+/// project holds no copy of it. `rows`: the snapshot, or a command's open transaction.
+pub fn printed_part(rows: &impl DrawnRows, part: &PartRef) -> Option<Arc<LibCopy<Part>>> {
+    let copy = rows.part(part.copy)?;
     match copy.item.with_variant(part.variant.as_ref().map(|v| v.as_str())) {
         std::borrow::Cow::Borrowed(_) => Some(copy),
         std::borrow::Cow::Owned(item) => Some(Arc::new(LibCopy {
@@ -77,8 +77,8 @@ pub fn printed_part(q: &Q, part: &PartRef) -> Option<Arc<LibCopy<Part>>> {
 }
 
 /// The part number the part use `part` prints ([`printed_part`]); empty when the project holds no copy of it.
-pub fn printed_number(q: &Q, part: &PartRef) -> String {
-    printed_part(q, part).map_or_else(String::new, |c| c.item.part_number.as_str().to_owned())
+pub fn printed_number(rows: &impl DrawnRows, part: &PartRef) -> String {
+    printed_part(rows, part).map_or_else(String::new, |c| c.item.part_number.as_str().to_owned())
 }
 
 /// The part a device's slots print: among its own part uses (an added part never prints on the device's main

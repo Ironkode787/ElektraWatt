@@ -822,8 +822,8 @@ fn group_of(func: &Function, parts: &[ew_schema::PartUse]) -> Option<u16> {
 /// went.
 fn drop_left_added(tx: &mut TxBuilder<'_>, before: &Device, dev: &Device) -> Result<bool, CmdError> {
     let now: BTreeSet<u16> = dev.parts.iter().filter_map(|u| u.added).collect();
-    let left: BTreeMap<u16, Id<Part>> = (before.parts.iter())
-        .filter_map(|u| u.added.filter(|n| !now.contains(n)).map(|n| (n, u.part.copy)))
+    let left: BTreeMap<u16, &ew_schema::PartRef> = (before.parts.iter())
+        .filter_map(|u| u.added.filter(|n| !now.contains(n)).map(|n| (n, &u.part)))
         .collect();
     if left.is_empty() {
         return Ok(false);
@@ -839,7 +839,7 @@ fn drop_left_added(tx: &mut TxBuilder<'_>, before: &Device, dev: &Device) -> Res
         else {
             continue;
         };
-        let number = words::part(tx, part);
+        let number = words::part_use(tx, part);
         // The function's pins as its symbol prints them (`1.1-1.2`), one pin or more, where it is drawn or wired.
         if let Some(Hold { pins, one, by, .. }) = function_hold(tx, f) {
             return tx.reject(match (by, one) {

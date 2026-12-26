@@ -228,7 +228,7 @@ impl AssignPart {
                 ));
             }
             if let Some(hold) = added_part::hold(tx, t.device, t.added) {
-                let part = crate::words::part(tx, used.part.copy);
+                let part = crate::words::part_use(tx, &used.part);
                 let pins = hold.pins;
                 return Err(CmdError::invalid_params(
                     name,
@@ -499,7 +499,7 @@ impl Command for AssignPart {
                         added_part::add_use(tx, *d, part_ref.clone(), qty)?;
                         notices.push(text!(
                             "notice-part-added",
-                            crate::words::part(tx, self.part),
+                            crate::words::part_use(tx, &part_ref),
                             crate::words::device(tx, *d)
                         ));
                     }
@@ -509,7 +509,7 @@ impl Command for AssignPart {
                     let made = added_part::make_functions(tx, *d, self.part, n)?;
                     notices.push(text!(
                         "notice-part-added",
-                        crate::words::part(tx, self.part),
+                        crate::words::part_use(tx, &part_ref),
                         crate::words::device(tx, *d)
                     ));
                     notices.extend(added_part::name_pins(tx, *d, &made)?);

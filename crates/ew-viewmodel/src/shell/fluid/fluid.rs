@@ -224,6 +224,42 @@ impl Area<State> {
         out
     }
 
+    /// Where position `position` of `module` holds a valve of the part `copy` in another variant than `variant` (`None`:
+    /// the part's own), changes the variant alone, by the edit the Variant row of Properties makes
+    /// (`valve.set_positions` without a variant keeps the valve's); `None` where the position holds no such valve.
+    pub(in crate::shell) fn revariant_valve(
+        &mut self,
+        module: Uuid,
+        position: u32,
+        copy: Uuid,
+        variant: Option<&str>,
+    ) -> Option<Outcome> {
+        let session = self.project_session()?;
+        let valve = session.valve_at(module, u64::from(position))?;
+        let other = (session.query().devices().get(Id::from_uuid(valve)))
+            .and_then(|d| d.own_part())
+            .is_some_and(|u| {
+                u.part.copy.as_uuid() == copy
+                    && u.part.variant.as_ref().map(ew_api::symbols::Ident::as_str) != variant
+            });
+        if !other {
+            return None;
+        }
+        let edit = session.layout_edit(&ew_api::output::LayoutEdit {
+            kind: "device".to_owned(),
+            target: valve,
+            others: Vec::new(),
+            row: "derived.variant".to_owned(),
+            text: variant.unwrap_or_default().to_owned(),
+        });
+        Some(match edit {
+            Ok(cmd) => self.run_logged(&cmd),
+            Err(e) => Outcome::Failed {
+                message: crate::shell::tools::layout_edit_words(&e),
+            },
+        })
+    }
+
     /// Puts a valve of the part and variant `choice` on the position `fill` names, as the terminal's positions table
     /// fills one: one `valve.set_positions` row, one undo step. A valve made there is named and seated in its cell as
     /// every valve of a terminal is (N-FL-2: `-2K1-Q3`); a blanking plate there goes; a valve of another part takes the
@@ -235,33 +271,12 @@ impl Area<State> {
         choice: &PartChoice,
     ) -> Outcome {
         self.tools.picker = None;
+        if let Some(out) = self.revariant_valve(fill.module, fill.position, choice.copy(), choice.variant()) {
+            return out;
+        }
         let Some(session) = self.project_session() else {
             return Outcome::refused(key!("reason-no-project"));
         };
-        let held = session.valve_at(fill.module, u64::from(fill.position));
-        let of_the_part = held.filter(|v| {
-            let q = session.query();
-            let own = q.devices().get(Id::from_uuid(*v)).and_then(|d| d.own_part());
-            own.is_some_and(|u| {
-                u.part.copy.as_uuid() == choice.copy()
-                    && u.part.variant.as_ref().map(ew_api::symbols::Ident::as_str) != choice.variant()
-            })
-        });
-        if let Some(valve) = of_the_part {
-            let edit = session.layout_edit(&ew_api::output::LayoutEdit {
-                kind: "device".to_owned(),
-                target: valve,
-                others: Vec::new(),
-                row: "derived.variant".to_owned(),
-                text: choice.variant().unwrap_or_default().to_owned(),
-            });
-            return match edit {
-                Ok(cmd) => self.run_logged(&cmd),
-                Err(e) => Outcome::Failed {
-                    message: crate::shell::tools::layout_edit_words(&e),
-                },
-            };
-        }
         let copies = valve_copies(session, fill.module, choice.copy());
         let mut params = json!({
             "terminal": fill.terminal.to_string(),

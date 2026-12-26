@@ -286,12 +286,13 @@ impl Session {
         if spec.od.is_none() && spec.part.is_none() {
             return None;
         }
-        let parts = q.table::<ew_schema::LibCopy<ew_schema::Part>>();
-        let copy = spec.part.as_ref().and_then(|p| parts.get(p.copy));
-        let tube = copy.and_then(|c| c.item.sections.fluid.as_ref()?.tube.as_ref());
+        let copy = spec.part.as_ref().and_then(|p| ew_derive::printed_part(&q, p));
+        let tube = copy
+            .as_ref()
+            .and_then(|c| c.item.sections.fluid.as_ref()?.tube.as_ref());
         Some(DefaultTube {
             part: spec.part.as_ref().map(|p| p.copy.as_uuid()),
-            number: copy.map(|c| c.item.part_number.as_str().to_owned()),
+            number: copy.as_ref().map(|c| c.item.part_number.as_str().to_owned()),
             od: spec.od.or(tube.and_then(|t| t.od)).map(|n| n.0),
             id: spec.id.or(tube.and_then(|t| t.id)).map(|n| n.0),
             material: spec

@@ -294,14 +294,12 @@ impl Session {
         let after = self.query_over(preview.candidate());
         let device = q.devices().get(first)?;
         let own = (device.own_part())
-            .and_then(|u| q.parts().get(u.part.copy))
+            .and_then(|u| ew_derive::printed_part(&q, &u.part))
             .map(|c| c.item.part_number.as_str().to_owned());
         let before: BTreeSet<u16> = device.parts.iter().filter_map(|u| u.added).collect();
         let new_use = (after.devices().get(first)?.parts.iter())
             .find(|u| u.added.is_some_and(|n| !before.contains(&n)))?;
-        let number = after
-            .parts()
-            .get(new_use.part.copy)?
+        let number = ew_derive::printed_part(&after, &new_use.part)?
             .item
             .part_number
             .as_str()
@@ -388,20 +386,17 @@ impl Session {
         Some(crate::part_offers::kind_word(&part.item.kind))
     }
 
-    /// The copy among `device`'s part uses whose part number is `number`: the part of a parts list's row that lists the
-    /// device (the Parts panel's row of the project window).
+    /// The copy among `device`'s part uses that prints the part number `number` ([`ew_derive::printed_part`]): the part
+    /// of a parts list's row that lists the device (the Parts panel's row of the project window).
     pub fn device_copy_numbered(&self, device: ew_ids::Uuid, number: &str) -> Option<ew_ids::Uuid> {
         let q = self.query();
         let d = q.devices().get(Id::from_uuid(device))?;
         d.parts
             .iter()
-            .map(|u| u.part.copy)
-            .find(|c| {
-                q.parts()
-                    .get(*c)
-                    .is_some_and(|p| p.item.part_number.as_str() == number)
+            .find(|u| {
+                ew_derive::printed_part(&q, &u.part).is_some_and(|p| p.item.part_number.as_str() == number)
             })
-            .map(|c| c.as_uuid())
+            .map(|u| u.part.copy.as_uuid())
     }
 
     /// Builds the command and added-part rows for [`Session::replace_plan`] and [`Session::replace_refusal`].

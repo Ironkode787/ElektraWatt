@@ -522,7 +522,8 @@ The valve terminal is **one device tree in three disciplines** (ARCH §4.3, REF-
   5. **Paste** (Ctrl+V, Edit ▸ Paste) of part numbers onto the Part column, below.
 
   A Part cell typed into is a one-row call, committed at once with its toast as a table cell is; a number it does not
-  know is refused under the row in the words of paste rule 4. **Drive a cylinder…** on the range is no range call: it
+  know is refused under the row in the words of paste rule 4. It reads back what it prints
+  ([07](07-choose-part.md) §5.11.1). **Drive a cylinder…** on the range is no range call: it
   opens the Drive card on each position of the range in turn, each column its own undo step
   ([11](11-drive-cylinder.md) §7.1 rule 17).
 - **Paste of part numbers** (FR-FLU-039):
@@ -533,7 +534,8 @@ The valve terminal is **one device tree in three disciplines** (ARCH §4.3, REF-
   2. An empty line leaves its position as it is. "Blanking plate" or "Blindplaat" (either language, any case) is a
      blanking plate, as a plate part's number is (a part a blanking plate of the project carries).
   3. A line is matched exactly, case and the spaces around it ignored, with the part numbers, then the order numbers,
-     of the project's parts, then of the parts the device browser lists; a library part is embedded in the same step.
+     then the variants' numbers (which give that variant), of the project's parts, then of the parts the device browser
+     lists; a library part is embedded in the same step.
   4. Nothing is guessed. A line that matches no part, matches two, names a part that is no valve for a terminal or
      finds no position left is marked in the preview with its reason, and its position stays as it is: "EW-VLV-99 is
      no part of the project or its libraries." / "EW-VLV-99 is geen artikel van het project of zijn bibliotheken.";

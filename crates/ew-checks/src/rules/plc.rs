@@ -1061,8 +1061,7 @@ impl Rule for NotAModule {
             .map(|i| d.parts.get(usize::from(i)));
         let part = named
             .unwrap_or_else(|| d.own_part())
-            .and_then(|u| q.parts().get(u.part.copy))
-            .map(|c| c.item.part_number.to_string())
+            .map(|u| ew_derive::printed_number(q, &u.part))
             .unwrap_or_default();
         let finding = Finding::new(
             &NOT_A_MODULE,

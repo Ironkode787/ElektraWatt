@@ -205,14 +205,13 @@ pub const CORE_DIFFERS_FROM_PART: RuleMeta = RuleMeta {
     release: Release::Mvp,
 };
 
-/// The cable part of a cable device: its own part (`Device::own_part`, the one its cores follow), where that defines
-/// cable cores; an added part never does.
+/// The cable part of a cable device: its own part (`Device::own_part`, the one its cores follow) as its use prints it,
+/// where that defines cable cores; an added part never does.
 fn cable_part(q: &Q, cable: Id<Device>) -> Option<(Id<Part>, std::sync::Arc<LibCopy<Part>>)> {
     let u = q.devices().get(cable)?.own_part()?;
-    q.parts()
-        .get(u.part.copy)
+    ew_derive::printed_part(q, &u.part)
         .filter(|p| !p.item.sections.cable_cores.is_empty())
-        .map(|p| (u.part.copy, p.clone()))
+        .map(|p| (u.part.copy, p))
 }
 
 /// The members in which a conductor differs from its core definition, as the arguments of the rule's pattern: per member

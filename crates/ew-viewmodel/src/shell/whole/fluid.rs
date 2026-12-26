@@ -9,6 +9,7 @@ use crate::actions::ActionItem;
 use crate::shell::fluid;
 use crate::shell::{FormDialog, Outcome};
 use crate::tools::{CellFill, PartChoice};
+use ew_api::output::Uuid;
 
 impl Whole {
     /// fluid's `fluid_page_here`.
@@ -42,6 +43,17 @@ impl Whole {
     /// fluid's `fill_cell`.
     pub(in crate::shell) fn fill_cell(&mut self, fill: CellFill, choice: &PartChoice) -> Outcome {
         self.lens_mut::<fluid::State>().fill_cell(fill, choice)
+    }
+    /// fluid's `revariant_valve`.
+    pub(in crate::shell) fn revariant_valve(
+        &mut self,
+        module: Uuid,
+        position: u32,
+        copy: Uuid,
+        variant: Option<&str>,
+    ) -> Option<Outcome> {
+        self.lens_mut::<fluid::State>()
+            .revariant_valve(module, position, copy, variant)
     }
     /// fluid's `refresh_sensor_adds`.
     pub(crate) fn refresh_sensor_adds(&mut self) {

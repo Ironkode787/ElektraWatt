@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use ew_ids::Id;
 use ew_l10n::{Text, TextArg};
-use ew_mltext::{Ident, MlText};
+use ew_mltext::MlText;
 use ew_schema::{AddrSpec, Channel, Device, DeviceState, Extra, FnDef, Kind, LibCopy, Part, ValveTerminal};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -77,17 +77,6 @@ pub struct NewPartPage {
     pub title: MlText,
 }
 
-/// The part number of the part that gives `device` its positions (its own part), else its tag.
-fn part_number(tx: &TxBuilder<'_>, device: &Device) -> TextArg {
-    device
-        .own_part()
-        .and_then(|u| tx.get::<LibCopy<Part>>(u.part.copy))
-        .map_or_else(
-            || words::device(tx, device.id),
-            |c| c.item.part_number.as_str().to_owned().into(),
-        )
-}
-
 /// The printed folio of a page, else the page in words.
 fn page_words(tx: &TxBuilder<'_>, page: Id<ew_schema::Page>) -> TextArg {
     words::folio(tx, page).map_or_else(|| words::page(tx, page).into(), Into::into)
@@ -115,7 +104,7 @@ impl Command for SetCount {
         if !range.contains(new) {
             return tx.reject(text!(
                 "refusal-valve-count-range",
-                part_number(tx, &dev),
+                dev.own_part().map_or(name, |u| words::part_use(tx, &u.part)),
                 range.min.to_string(),
                 range.max.to_string()
             ));
@@ -425,7 +414,7 @@ pub(crate) fn give_count(
     if !range.contains(positions) {
         return tx.reject(text!(
             "refusal-valve-count-range",
-            part_number(tx, &dev),
+            dev.own_part().map_or(name, |u| words::part_use(tx, &u.part)),
             range.min.to_string(),
             range.max.to_string()
         ));
@@ -549,8 +538,7 @@ fn position_words(tx: &TxBuilder<'_>, held: Option<Arc<Device>>, outputs: &[(Str
     if is_plate(&held) {
         return text!("words-valve-blank");
     }
-    let own = held.own_part().map(|u| u.part.clone());
-    let part = own.as_ref().and_then(|p| tx.get::<LibCopy<Part>>(p.copy));
+    let part = held.own_part().and_then(|u| ew_derive::printed_part(tx, &u.part));
     let solenoids: Vec<String> = part
         .as_ref()
         .and_then(|c| c.item.sections.fluid.as_ref())
@@ -562,10 +550,7 @@ fn position_words(tx: &TxBuilder<'_>, held: Option<Arc<Device>>, outputs: &[(Str
         .cloned()
         .collect();
     let more: Vec<TextArg> = part
-        .map(|c| {
-            let variant = own.as_ref().and_then(|p| p.variant.as_ref()).map(Ident::as_str);
-            TextArg::from(c.item.with_variant(variant).part_number.as_str())
-        })
+        .map(|c| TextArg::from(c.item.part_number.as_str()))
         .into_iter()
         .chain(
             Some(ew_derive::outputs_text(&mine))

@@ -811,7 +811,7 @@ pub(super) fn fluid_port_rows(q: &Q, device: Id<Device>) -> Vec<Built> {
 /// What closes the port `c`: "closed with plug EW-GEN-STP-2", "closed with a plug, no part", or the same of a silencer.
 fn closed_words(q: &Q, c: &ew_derive::ClosedPort) -> crate::Text {
     let number = (c.part.as_ref())
-        .and_then(|p| q.parts().get(p.copy))
+        .and_then(|p| ew_derive::printed_part(q, p))
         .map(|p| p.item.part_number.as_str().to_owned());
     match (&c.kind, number) {
         (ew_schema::ClosureKind::Silencer, Some(number)) => text!("props-port-silencer", number),

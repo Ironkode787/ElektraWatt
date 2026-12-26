@@ -2520,14 +2520,14 @@ fn add_part_for_entry(
         variant,
         extra: Extra::new(),
     };
-    let n = super::added_part::add_use(tx, device, part_ref, Dec3::ONE)?;
+    let n = super::added_part::add_use(tx, device, part_ref.clone(), Dec3::ONE)?;
     let made = super::added_part::make_functions(tx, device, part, n)?;
     let placed = made[usize::from(template)];
     // A symbol drawn for an entry's black-box FnDef draws it as any symbol: the function is then a normal one.
     tx.update::<Function>(placed, |f| f.kind = FunctionKind::Normal)?;
     let mut notices = vec![text!(
         "notice-part-added",
-        crate::words::part(tx, part),
+        crate::words::part_use(tx, &part_ref),
         crate::words::device(tx, device)
     )];
     notices.extend(super::added_part::name_pins(tx, device, &made)?);

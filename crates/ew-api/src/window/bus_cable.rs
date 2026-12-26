@@ -202,7 +202,7 @@ impl Session {
             .iter()
             .filter(|(_, d)| d.aspects.cable.is_some())
             .filter_map(|(id, d)| {
-                let copy = q.parts().get(d.own_part()?.part.copy)?;
+                let copy = ew_derive::printed_part(&q, &d.own_part()?.part)?;
                 let made_for = copy
                     .item
                     .sections

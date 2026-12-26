@@ -443,7 +443,7 @@ impl Command for JoinDevice {
         // The source's parts go with it (a contactor whose spare contact moved alone): said by its tag and their numbers.
         if !source_device.parts.is_empty() {
             let parts: Vec<ew_l10n::TextArg> = (source_device.parts.iter())
-                .map(|u| crate::words::part(tx, u.part.copy))
+                .map(|u| crate::words::part_use(tx, &u.part))
                 .collect();
             let many = parts.len() > 1;
             let (who, list) = (crate::words::device(tx, source), crate::words::and_list(parts));
@@ -661,7 +661,7 @@ impl JoinDevice {
         for u in &source_device.parts {
             outcome.notices.push(text!(
                 "notice-part-added",
-                crate::words::part(tx, u.part.copy),
+                crate::words::part_use(tx, &u.part),
                 crate::words::device(tx, self.device)
             ));
         }

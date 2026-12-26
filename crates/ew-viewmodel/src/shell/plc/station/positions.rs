@@ -12,6 +12,7 @@ use ew_api::commands::{
     FixAll, FixCommand, NewPartPage, OccupancyParam, PositionRow, SetCount, SetPositions, ValveStateParam,
 };
 use ew_api::output::{CataloguePart, Id, RackView, Uuid};
+use ew_api::symbols::Ident;
 use ew_api::symbols::schema::PartRef;
 use serde_json::{Map, Value};
 
@@ -52,7 +53,8 @@ fn state_param(word: &str) -> Option<ValveStateParam> {
 
 /// What `line` names (paste rules 2 to 4): a blanking plate (the words, or the number of a part a blanking plate of the
 /// project carries), a valve part matched exactly (case and the spaces around it ignored) with the part numbers, then
-/// the order numbers, of the project's parts, then of the libraries' parts the device browser lists; nothing guessed.
+/// the order numbers, then the variants' numbers (which give that variant), of the project's parts, then of the
+/// libraries' parts the device browser lists; nothing guessed.
 fn match_line(line: &str, parts: &[CataloguePart], plates: &[Uuid]) -> Line {
     let line = line.split('\t').next().unwrap_or_default().trim();
     if line.is_empty() {
@@ -63,44 +65,40 @@ fn match_line(line: &str, parts: &[CataloguePart], plates: &[Uuid]) -> Line {
         return Line::Holds(OccupancyParam::Blank { part: None });
     }
     let same = |s: &str| !s.is_empty() && s.to_lowercase() == lower;
-    let held = |p: &&CataloguePart| p.library.is_none();
-    let from_library = |p: &&CataloguePart| p.library.is_some();
-    let hits: Vec<&CataloguePart> = [
-        parts
-            .iter()
-            .filter(held)
-            .filter(|p| same(&p.part_number))
-            .collect::<Vec<_>>(),
-        parts
-            .iter()
-            .filter(held)
-            .filter(|p| same(&p.order_number))
-            .collect(),
-        parts
-            .iter()
-            .filter(from_library)
-            .filter(|p| same(&p.part_number))
-            .collect(),
-        parts
-            .iter()
-            .filter(from_library)
-            .filter(|p| same(&p.order_number))
-            .collect(),
-    ]
-    .into_iter()
-    .find(|h| !h.is_empty())
-    .unwrap_or_default();
+    // Each hit: the part, the variant whose number the line is, and the number it prints.
+    fn whole(p: &CataloguePart) -> (&CataloguePart, Option<Ident>, &str) {
+        (p, None, &p.part_number)
+    }
+    let hits = [false, true]
+        .into_iter()
+        .find_map(|library| {
+            let of = || parts.iter().filter(move |p| p.library.is_some() == library);
+            [
+                of().filter(|p| same(&p.part_number))
+                    .map(whole)
+                    .collect::<Vec<_>>(),
+                of().filter(|p| same(&p.order_number)).map(whole).collect(),
+                of().filter_map(|p| {
+                    let (key, _, number) = p.variants.iter().find(|v| same(&v.2))?;
+                    Some((p, key.parse::<Ident>().ok(), number.as_str()))
+                })
+                .collect(),
+            ]
+            .into_iter()
+            .find(|h| !h.is_empty())
+        })
+        .unwrap_or_default();
     match hits.as_slice() {
         [] => Line::Out(strings::format(key!("rack-paste-unknown"), &[line])),
-        [p] if plates.contains(&p.copy) => Line::Holds(OccupancyParam::Blank {
+        [(p, ..)] if plates.contains(&p.copy) => Line::Holds(OccupancyParam::Blank {
             part: Some(Id::from_uuid(p.copy)),
         }),
-        [p] if p.terminal_valve => Line::Holds(OccupancyParam::Valve {
+        [(p, variant, _)] if p.terminal_valve => Line::Holds(OccupancyParam::Valve {
             state: ValveStateParam::Used,
             part: Some(Id::from_uuid(p.copy)),
-            part_variant: None,
+            part_variant: variant.clone(),
         }),
-        [p] => Line::Out(strings::format(key!("rack-paste-not-valve"), &[&p.part_number])),
+        [(.., number)] => Line::Out(strings::format(key!("rack-paste-not-valve"), &[*number])),
         _ => Line::Out(strings::format(key!("rack-paste-two"), &[line])),
     }
 }
@@ -462,7 +460,9 @@ impl Area<State> {
                 )),
                 (Line::Holds(holds), Some((m, n))) => {
                     let holds = match holds {
-                        OccupancyParam::Valve { part, .. } => OccupancyParam::Valve {
+                        OccupancyParam::Valve {
+                            part, part_variant, ..
+                        } => OccupancyParam::Valve {
                             state: view
                                 .cells
                                 .iter()
@@ -470,7 +470,7 @@ impl Area<State> {
                                 .and_then(|c| c.at.state)
                                 .unwrap_or(ValveStateParam::Used),
                             part,
-                            part_variant: None,
+                            part_variant,
                         },
                         other => other,
                     };
@@ -549,6 +549,14 @@ impl Area<State> {
             }
             return Outcome::Done;
         }
+        // What the Part cell opens with: the position's part number, a plate's words.
+        let shown = at.as_ref().map(|a| {
+            if a.blank {
+                strings::text(key!("rack-blank-plate")).to_owned()
+            } else {
+                a.part_number.clone()
+            }
+        });
         let holds = if string_param(p, "column").ok().flatten() == Some("state") {
             let word = string_param(p, "state").ok().flatten().unwrap_or_default();
             let Some(state) = state_param(word) else {
@@ -557,27 +565,17 @@ impl Area<State> {
             if at.as_ref().and_then(|a| a.state).is_none() {
                 return self.rack_refuse(cursor, strings::text(key!("rack-state-no-valve")).to_owned());
             }
-            OccupancyParam::Valve {
+            Some(OccupancyParam::Valve {
                 state,
                 part: None,
                 part_variant: None,
-            }
+            })
         } else {
             let text = match string_param(p, "text") {
                 Ok(Some(t)) => t.to_owned(),
                 Ok(None) => {
-                    // The field opens with the position's part number (a plate's words).
-                    let shown = at
-                        .map(|a| {
-                            if a.blank {
-                                strings::text(key!("rack-blank-plate")).to_owned()
-                            } else {
-                                a.part_number
-                            }
-                        })
-                        .unwrap_or_default();
                     if let Some(tab) = self.station_tab_mut() {
-                        tab.part_cell = Some(shown);
+                        tab.part_cell = Some(shown.unwrap_or_default());
                     }
                     return Outcome::Done;
                 }
@@ -593,7 +591,11 @@ impl Area<State> {
                 .project_session()
                 .map(ew_api::Session::plate_parts)
                 .unwrap_or_default();
+            // Unchanged, the text writes nothing (it may be a number no paste would know).
+            let unchanged =
+                at.as_ref().is_some_and(|a| a.holder.is_some()) && shown.as_deref() == Some(text.trim());
             match match_line(&text, &parts, &plates) {
+                _ if unchanged => None,
                 Line::Keep => {
                     if let Some(tab) = self.station_tab_mut() {
                         tab.part_cell = None;
@@ -601,22 +603,37 @@ impl Area<State> {
                     return Outcome::Done;
                 }
                 Line::Out(why) => return self.rack_refuse(cursor, why),
-                Line::Holds(OccupancyParam::Valve { part, .. }) => OccupancyParam::Valve {
-                    state: at.and_then(|a| a.state).unwrap_or(ValveStateParam::Used),
-                    part,
-                    part_variant: None,
-                },
-                Line::Holds(other) => other,
+                Line::Holds(OccupancyParam::Valve {
+                    part, part_variant, ..
+                }) => {
+                    // A valve of that part in another variant has its variant changed alone, as a filled cell has.
+                    let variant = part_variant.as_ref().map(Ident::as_str);
+                    match part.and_then(|p| self.revariant_valve(module, position, p.as_uuid(), variant)) {
+                        Some(Outcome::Done) => None,
+                        Some(Outcome::Failed { message }) => return self.rack_refuse(cursor, message),
+                        Some(other) => return other,
+                        None => Some(OccupancyParam::Valve {
+                            state: at.and_then(|a| a.state).unwrap_or(ValveStateParam::Used),
+                            part,
+                            part_variant,
+                        }),
+                    }
+                }
+                Line::Holds(other) => Some(other),
             }
         };
-        let command = or_return!(self.positions_command(&view, terminal, vec![(module, position, holds)]));
-        let before = self.history_cursor();
-        let out = self.rack_commit(cursor, &command);
-        if out != Outcome::Done {
-            return out;
+        let mut out = Outcome::Done;
+        if let Some(holds) = holds {
+            let command =
+                or_return!(self.positions_command(&view, terminal, vec![(module, position, holds)]));
+            let before = self.history_cursor();
+            out = self.rack_commit(cursor, &command);
+            if out != Outcome::Done {
+                return out;
+            }
+            self.name_step(before, Some(key!("command-valve-set_positions")));
+            self.notify_closed(&ew_api::plugs::closes_of(&command));
         }
-        self.name_step(before, Some(key!("command-valve-set_positions")));
-        self.notify_closed(&ew_api::plugs::closes_of(&command));
         if let Some(tab) = self.station_tab_mut() {
             tab.part_cell = None;
         }

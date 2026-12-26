@@ -21,17 +21,9 @@ use crate::rule::{Modes, Release, Rule, RuleKind, RuleMeta, Scope, ScopeKind};
 /// The web between two holes when the workshop sets none (doc 12 §10.5; the program's assumption): 5 mm.
 pub const DEFAULT_WEB: Nm = Nm(5_000_000);
 
-/// The parts without holes EW-LAY-017 reports: each with its part use, what it lacks, its devices and the first surface
-/// it is on.
-type PartsWithoutHoles = BTreeMap<
-    Id<ew_schema::Part>,
-    (
-        ew_schema::PartRef,
-        PartLack,
-        Vec<Id<ew_schema::Device>>,
-        Id<MountingSurface>,
-    ),
->;
+/// The parts without holes EW-LAY-017 reports: each with what it lacks, its devices and the first surface it is on.
+type PartsWithoutHoles =
+    BTreeMap<Id<ew_schema::Part>, (PartLack, Vec<Id<ew_schema::Device>>, Id<MountingSurface>)>;
 
 /// A hole as a finding names it: its number and its first owner ("H5 (-104E2)").
 fn hole_words(
@@ -273,11 +265,13 @@ impl Rule for HolesNotKnown {
             if let Some(lack) = lack {
                 let entry = by_part
                     .entry(part.copy)
-                    .or_insert_with(|| (part.clone(), lack, Vec::new(), surface));
-                entry.2.push(pl.device);
+                    .or_insert_with(|| (lack, Vec::new(), surface));
+                entry.1.push(pl.device);
             }
         }
-        for (copy, (part, lack, mut devices, surface)) in by_part {
+        for (copy, (lack, mut devices, surface)) in by_part {
+            // The part itself, which the person mends in Parts, not one use's variant of it.
+            let part = ew_schema::PartRef::new(copy);
             devices.sort_by_key(|d| ew_derive::short_tag(q, *d));
             devices.dedup();
             let names: Vec<TextArg> = devices.iter().map(|d| device_name(q, *d).into()).collect();

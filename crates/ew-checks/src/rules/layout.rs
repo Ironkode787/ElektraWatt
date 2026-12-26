@@ -105,9 +105,9 @@ pub(super) fn device_name(q: &Q, device: Id<Device>) -> Named {
     full_tag(q, device, text!("word-a-device-without-designation"))
 }
 
-/// A part as printed: its part number.
+/// A part as printed: the part number its use prints (`ew_derive::printed_part`).
 pub(super) fn part_name(q: &Q, part: &PartRef) -> Named {
-    q.table::<LibCopy<Part>>().get(part.copy).map_or_else(
+    ew_derive::printed_part(q, part).map_or_else(
         || text!("word-a-missing-part").into(),
         |c| c.item.part_number.to_string().into(),
     )

@@ -563,16 +563,9 @@ impl Session {
                     ..base("process_tag".to_owned(), key!("find-field-process-tag"), text)
                 });
             }
-            if wants(FindField::PartNumber)
-                && let Some(Value::Array(parts)) = json.get("parts")
-            {
-                for (i, part) in parts.iter().enumerate() {
-                    let copy = part
-                        .get("part")
-                        .and_then(|p| p.get("copy"))
-                        .and_then(Value::as_str)
-                        .and_then(|s| Uuid::parse_str(s).ok());
-                    let Some(p) = copy.and_then(|c| q.parts().get(Id::from_uuid(c))) else {
+            if wants(FindField::PartNumber) {
+                for (i, used) in device.parts.iter().enumerate() {
+                    let Some(p) = ew_derive::printed_part(&q, &used.part) else {
                         continue;
                     };
                     let text = ew_mltext::to_nfc(&format!(

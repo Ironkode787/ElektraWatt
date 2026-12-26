@@ -43,6 +43,15 @@ pub(crate) fn part(tx: &TxBuilder<'_>, id: ew_ids::Id<ew_schema::Part>) -> TextA
     )
 }
 
+/// The part a use names, by the number the use prints (its variant's, `ew_derive::printed_part`), or a part by its
+/// kind's words when the project does not hold it.
+pub(crate) fn part_use(tx: &TxBuilder<'_>, part: &ew_schema::PartRef) -> TextArg {
+    ew_derive::printed_part(tx, part).map_or_else(
+        || kind_words(Kind::Part),
+        |c| TextArg::Plain(c.item.part_number.as_str().to_owned()),
+    )
+}
+
 /// A function by its device's tag, or "a function without a device".
 pub(crate) fn function(tx: &TxBuilder<'_>, id: ew_ids::Id<Function>) -> TextArg {
     tx.get::<Function>(id)

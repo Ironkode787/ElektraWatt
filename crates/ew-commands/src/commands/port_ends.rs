@@ -11,8 +11,8 @@ use ew_ids::Id;
 use ew_l10n::{Text, TextArg};
 use ew_model::EndpointKey;
 use ew_schema::{
-    Connection, ConnectionKind, Device, Endpoint, Function, FunctionKind, Kind, LengthSource, LibCopy,
-    NumberSpec, Page, Part, Representation,
+    Connection, ConnectionKind, Device, Endpoint, Function, FunctionKind, Kind, LengthSource, NumberSpec,
+    Page, Representation,
 };
 use ew_units::Orient2;
 use schemars::JsonSchema;
@@ -87,8 +87,7 @@ fn take_fittings_off(tx: &mut TxBuilder<'_>, ends: &[(Id<Connection>, bool)]) ->
         let Some(part) = fitting else {
             continue;
         };
-        let number = (tx.get::<LibCopy<Part>>(part.copy))
-            .map_or_else(String::new, |p| p.item.part_number.as_str().to_owned());
+        let number = crate::words::part_use(tx, part);
         let q = Q::new(tx.planning_model()?);
         let at = EndpointKey::of(end)
             .and_then(CpRef::of)

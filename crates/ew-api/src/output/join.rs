@@ -448,9 +448,7 @@ impl Session {
         let way = JoinWay::of(device, function, all, |d| held_or_starter(&q, d));
         let parts = (device.parts.iter())
             .filter_map(|u| {
-                q.parts()
-                    .get(u.part.copy)
-                    .map(|c| c.item.part_number.as_str().to_owned())
+                ew_derive::printed_part(&q, &u.part).map(|c| c.item.part_number.as_str().to_owned())
             })
             .collect();
         Some(JoinNote {

@@ -205,3 +205,6 @@ change here.
 - behaviour-change: A new terminal gets the number one above the highest on its strip, also from Place, Terminal… and Add terminal, which offered the lowest free number. A strip 1, 2, 20 goes on with 21. Type a number to fill a gap.
 - behaviour-change: A strip numbered 01, 02 goes on with 03 everywhere, also in the Terminal strips table, in a block of levels, on a move to another strip and in the number a finding proposes.
 - behaviour-change: A terminal without a label in a QElectroTech project is numbered after the labelled terminals of its strip. It took its place in the drawing as its number, which another terminal could have already.
+- behaviour-change: A device with a variant of its part shows the variant's number also in the station view, its positions table and the titles made from them, in Find, in messages and findings and on a cabinet page without the device. These showed the part's own number.
+- behaviour-change: The Part cell of a valve terminal's positions table takes a variant's number, and so does a paste. The part's own number typed on a valve with a variant takes the variant off, and Enter on the number shown changes nothing.
+- behaviour-change: The Parts panel offers Replace in this project… on the row of a variant's number too.

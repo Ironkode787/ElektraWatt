@@ -450,14 +450,6 @@ fn number_alike<K: Copy + Ord>(words: &mut [(K, String)], page: impl Fn(K) -> Op
     }
 }
 
-/// The part number of a part copy, empty when the project holds none.
-fn part_number(q: &Q, copy: Id<Part>) -> String {
-    q.table::<LibCopy<Part>>()
-        .get(copy)
-        .map(|c| c.item.part_number.as_str().to_owned())
-        .unwrap_or_default()
-}
-
 /// The title of a layout record (the Properties header): a placement's device tag, a carrier's label, a surface's
 /// words, an enclosure's device tag, a space's name or its location.
 pub(crate) fn layout_title(q: &Q, kind: Kind, id: Uuid) -> Option<String> {
@@ -1869,13 +1861,9 @@ impl Session {
     pub fn fill_candidates(&self, surface: Uuid) -> Vec<(Uuid, Option<crate::Text>, bool)> {
         use ew_derive::layout::NotOnRail;
         let q = self.query();
-        let copies = q.table::<LibCopy<Part>>();
         let why = |not: NotOnRail| match not {
             NotOnRail::NoPart => text!("fill-not-no-part"),
-            NotOnRail::NotStated(part) => text!(
-                "fill-not-stated",
-                (copies.get(part.copy)).map_or_else(String::new, |c| c.item.part_number.as_str().to_owned())
-            ),
+            NotOnRail::NotStated(part) => text!("fill-not-stated", ew_derive::printed_number(&q, &part)),
             NotOnRail::Otherwise(kind) => text!("fill-not-otherwise", ew_derive::text::mount_kind(&kind)),
         };
         let space = q

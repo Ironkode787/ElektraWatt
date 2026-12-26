@@ -462,6 +462,59 @@ fn the_part_and_state_cells_are_typed_in_place() {
     assert_eq!(view.cells[0].at.state, Some(ValveStateParam::Spare));
 }
 
+/// Doc 10 "the station's view", the positions table: the Part cell reads back what it prints. A variant's number gives
+/// that variant, the number shown entered unchanged writes nothing, the part's own number takes the variant off, and
+/// Fill down takes the first row's variant with its part.
+#[test]
+fn the_part_cell_reads_back_a_variants_number() {
+    let tmp = Tmp::new("positions-variant");
+    let (mut s, terminal) = terminal(&tmp, 4);
+    done(&mut s, "parts.open", json!({"part": VALVE}));
+    done(&mut s, "parts.own", json!({}));
+    done(&mut s, "parts.row", json!({"table": "variants"}));
+    for (field, value) in [
+        ("manufacturer", "Example"),
+        ("part_number", "MY-VLV"),
+        ("variants[0].key", "bu"),
+        ("variants[0].name", "Blue"),
+        ("variants[0].part_number", "MY-VLV-BU"),
+    ] {
+        done(&mut s, "parts.field", json!({"field": field, "value": value}));
+    }
+    done(&mut s, "parts.save", json!({}));
+    while s.parts_place().is_some() {
+        done(&mut s, "parts.back", json!({}));
+    }
+    let enter = |s: &mut ShellModel, text: &str| {
+        select(s, terminal, 1, false);
+        done(s, "plc.rack_cell", json!({"text": text, "down": true}));
+    };
+    enter(&mut s, "MY-VLV-BU");
+    assert_eq!(
+        holds(&s, terminal),
+        ["MY-VLV-BU", "-", "-", "-"].map(str::to_owned)
+    );
+
+    select(&mut s, terminal, 1, false);
+    done(&mut s, "plc.rack_cell", json!({}));
+    let shown = s.station_tab().and_then(|t| t.part_cell.clone());
+    assert_eq!(shown.as_deref(), Some("MY-VLV-BU"));
+    done(&mut s, "history.show", json!({"on": true}));
+    let steps = |s: &ShellModel| s.history_pane().view().expect("the history").cursor;
+    let before = steps(&s);
+    enter(&mut s, "MY-VLV-BU");
+    assert_eq!(steps(&s), before, "unchanged, nothing is written");
+
+    enter(&mut s, "MY-VLV");
+    assert_eq!(holds(&s, terminal)[0], "MY-VLV", "the variant is off");
+    enter(&mut s, "MY-VLV-BU");
+    select(&mut s, terminal, 1, false);
+    select(&mut s, terminal, 4, true);
+    done(&mut s, "plc.rack_positions", json!({"op": "fill_down"}));
+    done(&mut s, "preview.apply", json!({}));
+    assert_eq!(holds(&s, terminal), vec!["MY-VLV-BU"; 4]);
+}
+
 /// Doc 11 §3.2 rule 2: a part made in a range asks its count on the tool options card while it hangs on the pointer;
 /// a count outside the range stays there with its sentence, a new one grows the box drawn as positions, which the HUD
 /// counts, and the click places the terminal with it.

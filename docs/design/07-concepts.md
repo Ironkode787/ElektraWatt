@@ -669,10 +669,13 @@ what the sheet shows.
 Every list prints a variant's numbers where it gives them, else the part's, and its technical
 values where the device has none of its own (a device's own value wins over its variant's, which wins over its
 part's). One function hands out what a part use prints, `ew_derive::printed_part` (number, order number, type,
-description and technical values, the variant's over the part's): the lists, the slot texts, the strip editor and the
-SQL view read a part use through it, and a placement's row prints the variant its device names for the part use it
-realises. A reader of a part copy itself (the libraries, the part dialog, the Parts row of Properties, a finding about a
-copy) reads the copy. A part use naming a key its part does not hold prints the part and is reported (EW-CORE-085).
+description and technical values, the variant's over the part's). **A text that has a part use (a `PartRef`) in hand
+prints its number through that function; a text about the record itself (a part's ID, a library part, something to mend
+in Parts) prints the record's number.** So the lists, the slot texts, the strip editor, the SQL view, the station view,
+Find, the exchange file and the sentences about a device's part print the variant's, and a placement's row prints the
+variant its device names for the part use it realises; the libraries, the part dialog, the Parts row of Properties and a
+finding about a copy read the copy. A part use naming a key its part does not hold prints the part and is reported
+(EW-CORE-085).
 
 **The parts a wire consumes** (FR-PRT-035). The wire, the ferrule and the marker carry a section each, and every
 member has a reader:

@@ -26,24 +26,23 @@ use crate::rules::pot::{PinWords, final_type, potential_name};
 use crate::rules::term::full_tag;
 
 /// The PLC section a station takes its limits from: the first part use whose part's `plc` section has role
-/// `station`, else the station's module section.
+/// `station`, else the station's module section; the part as that use prints it (`ew_derive::printed_part`).
 pub fn station_section(
     q: &Q,
     station: Id<Device>,
 ) -> Option<(std::sync::Arc<ew_schema::LibCopy<ew_schema::Part>>, PlcSection)> {
     let dev = q.devices().get(station)?;
-    let parts = q.parts();
     dev.parts
         .iter()
         .find_map(|u| {
-            let copy = parts.get(u.part.copy)?;
-            let plc = copy
+            let part = ew_derive::printed_part(q, &u.part)?;
+            let plc = part
                 .item
                 .sections
                 .plc
                 .clone()
                 .filter(|s| s.role == PlcRole::Station)?;
-            Some((std::sync::Arc::clone(copy), plc))
+            Some((part, plc))
         })
         .or_else(|| module_part(q, station))
 }

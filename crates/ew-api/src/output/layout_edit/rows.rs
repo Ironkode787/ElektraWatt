@@ -500,7 +500,7 @@ fn placement_rows(q: &Q, id: Id<Placement>) -> Option<Vec<PropRow>> {
             .map(|r| realised_use_word(q, d, r, s.added))
             .unwrap_or_default(),
         None => (p.part.as_ref())
-            .map(|r| part_number(q, r.copy))
+            .map(|r| ew_derive::printed_number(q, r))
             .unwrap_or_default(),
     };
     let mut part_row = choice_row(
@@ -980,7 +980,7 @@ fn carrier_rows(q: &Q, id: Id<Carrier>) -> Option<Vec<PropRow>> {
     let current = c
         .part
         .as_ref()
-        .map(|p| part_number(q, p.copy))
+        .map(|p| ew_derive::printed_number(q, p))
         .unwrap_or_default();
     let mut rows = vec![choice_row(
         k,

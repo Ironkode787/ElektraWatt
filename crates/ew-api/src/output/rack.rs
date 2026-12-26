@@ -286,11 +286,6 @@ fn description(q: &Q, part: &Part) -> String {
     ew_derive::printed_text(q, &part.description).to_owned()
 }
 
-/// A part's number alone.
-fn part_number(part: &Part) -> String {
-    part.part_number.to_string()
-}
-
 /// A device's short tag, as the navigators print it.
 fn tag(q: &Q, d: Id<Device>) -> String {
     ew_derive::short_tag(q, d)
@@ -555,7 +550,7 @@ fn device_row(q: &Q, device: Id<Device>) -> RackRow {
     let described = ew_derive::module_part(q, device);
     let first = || {
         let d = q.devices().get(device)?;
-        q.parts().get(d.own_part()?.part.copy).map(|c| c.item.clone())
+        ew_derive::printed_part(q, &d.own_part()?.part).map(|c| c.item.clone())
     };
     let part = described
         .as_ref()
@@ -568,7 +563,10 @@ fn device_row(q: &Q, device: Id<Device>) -> RackRow {
         unnumbered: unnumbered(&tag),
         tag,
         part: part.as_ref().map(|p| part_text(q, p)).unwrap_or_default(),
-        part_number: part.as_ref().map(part_number).unwrap_or_default(),
+        part_number: part
+            .as_ref()
+            .map(|p| p.part_number.to_string())
+            .unwrap_or_default(),
         group: described
             .as_ref()
             .and_then(|(copy, _)| super::editing::catalogue_plc(&copy.item))
@@ -689,13 +687,13 @@ fn position_of(q: &Q, module: Id<Device>, position: u32, slot: &ValveSlot) -> Ra
             let part = q
                 .devices()
                 .get(*device)
-                .and_then(|d| q.parts().get(d.own_part()?.part.copy));
+                .and_then(|d| ew_derive::printed_part(q, &d.own_part()?.part));
             RackPosition {
                 holder: Some(device.as_uuid()),
                 valve: Some(tag(q, *device)),
                 unnumbered: unnumbered(&tag(q, *device)),
-                part: part.map(|c| part_text(q, &c.item)).unwrap_or_default(),
-                part_number: part.map(|c| part_number(&c.item)).unwrap_or_default(),
+                part: part.as_ref().map(|c| part_text(q, &c.item)).unwrap_or_default(),
+                part_number: part.map(|c| c.item.part_number.to_string()).unwrap_or_default(),
                 page: drawn_folio(q, *device),
                 gives: valve_words(q, *device),
                 drives: ew_derive::tracked_target(q, *device).map(|d| (d.as_uuid(), tag(q, d))),
@@ -832,11 +830,7 @@ impl Session {
         // The part: the one that describes the station for the PLC, else (a multipin terminal) its own.
         let part = section.as_ref().map(|(copy, _)| copy.item.clone()).or_else(|| {
             multipin
-                .then(|| {
-                    q.parts()
-                        .get(device.own_part()?.part.copy)
-                        .map(|c| c.item.clone())
-                })
+                .then(|| ew_derive::printed_part(&q, &device.own_part()?.part).map(|c| c.item.clone()))
                 .flatten()
         });
         let count = ew_derive::valve_count(&q, id).map(|c| RackCount {
@@ -866,7 +860,10 @@ impl Session {
         Some(RackView {
             tag: tag(&q, id),
             part: part.as_ref().map(|p| part_text(&q, p)).unwrap_or_default(),
-            part_number: part.as_ref().map(part_number).unwrap_or_default(),
+            part_number: part
+                .as_ref()
+                .map(|p| p.part_number.to_string())
+                .unwrap_or_default(),
             part_description: part.as_ref().map(|p| description(&q, p)).unwrap_or_default(),
             head: device_row(&q, id),
             plc,
@@ -916,7 +913,10 @@ impl Session {
             RackRow {
                 module: Some(id),
                 part: part.as_ref().map(|p| part_text(&q, p)).unwrap_or_default(),
-                part_number: part.as_ref().map(part_number).unwrap_or_default(),
+                part_number: part
+                    .as_ref()
+                    .map(|p| p.part_number.to_string())
+                    .unwrap_or_default(),
                 group: part
                     .as_ref()
                     .and_then(super::editing::catalogue_plc)
@@ -947,7 +947,10 @@ impl Session {
         RackView {
             tag: String::new(),
             part: head_part.as_ref().map(|p| part_text(&q, p)).unwrap_or_default(),
-            part_number: head_part.as_ref().map(part_number).unwrap_or_default(),
+            part_number: head_part
+                .as_ref()
+                .map(|p| p.part_number.to_string())
+                .unwrap_or_default(),
             part_description: head_part.as_ref().map(|p| description(&q, p)).unwrap_or_default(),
             head: match head {
                 Some(h) => row_of(0, h),
@@ -1505,7 +1508,7 @@ impl Session {
                 .devices()
                 .get(id)
                 .and_then(|d| d.own_part())
-                .and_then(|u| q.parts().get(u.part.copy).map(|p| part_number(&p.item)))
+                .map(|u| ew_derive::printed_number(&q, &u.part))
                 .unwrap_or_default(),
         }
     }
@@ -1736,7 +1739,7 @@ impl Session {
                 );
             }
             Some((i, c)) if code.is_empty() => {
-                if let Some(part) = c.part.as_ref().and_then(|p| q.parts().get(p.copy)) {
+                if let Some(part) = c.part.as_ref().and_then(|p| ew_derive::printed_part(&q, p)) {
                     return Err(text!(
                         "error-order-code-names-part",
                         n.to_string(),
