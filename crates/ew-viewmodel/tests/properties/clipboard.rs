@@ -819,17 +819,36 @@ fn a_pasted_symbol_and_text_are_both_selected_and_move_together() {
     done(&mut shell, "canvas.pointer", at(below, json!({})));
     done(&mut shell, "canvas.press", at(below, json!({})));
     let selected: Vec<String> = shell.selection().items.iter().map(|e| e.0.to_string()).collect();
-    let pasted = texts(&shell).into_iter().find(|(id, _)| *id != original).expect("the pasted text");
-    assert!(selected.contains(&pasted.0), "the pasted text is selected: {selected:?}");
-    assert_eq!(selected.len(), 2, "and the pasted symbol, neither original: {selected:?}");
-    let symbol = selected.iter().find(|id| **id != pasted.0).expect("the pasted symbol").clone();
+    let pasted = texts(&shell)
+        .into_iter()
+        .find(|(id, _)| *id != original)
+        .expect("the pasted text");
+    assert!(
+        selected.contains(&pasted.0),
+        "the pasted text is selected: {selected:?}"
+    );
+    assert_eq!(
+        selected.len(),
+        2,
+        "and the pasted symbol, neither original: {selected:?}"
+    );
+    let symbol = selected
+        .iter()
+        .find(|id| **id != pasted.0)
+        .expect("the pasted symbol")
+        .clone();
     assert_ne!(symbol, rep);
     let stood = rep_pos(&shell, &symbol);
     done(&mut shell, "tool.move", json!({}));
     done(&mut shell, "cursor.down", json!({}));
     done(&mut shell, "canvas.activate", json!({}));
     assert_ne!(rep_pos(&shell, &symbol), stood, "the symbol moves");
-    assert!(texts(&shell).iter().all(|(id, bounds)| *id != pasted.0 || *bounds != pasted.1), "the text moves");
+    assert!(
+        texts(&shell)
+            .iter()
+            .all(|(id, bounds)| *id != pasted.0 || *bounds != pasted.1),
+        "the text moves"
+    );
     shell.shutdown();
 }
 

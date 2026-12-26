@@ -218,6 +218,10 @@ impl Whole {
     pub(crate) fn selected_wires(&self) -> Vec<Uuid> {
         self.lens::<schematic::State>().selected_wires()
     }
+    /// schematic's `select_put_on_page`.
+    pub(in crate::shell) fn select_put_on_page(&mut self, before: Option<&ew_api::output::PageTables>) {
+        self.lens_mut::<schematic::State>().select_put_on_page(before)
+    }
     /// schematic's `set_cable_tick`.
     pub(in crate::shell) fn set_cable_tick(&mut self) {
         self.lens_mut::<schematic::State>().set_cable_tick()

@@ -408,7 +408,8 @@ fn a_page_chosen_in_the_page_list_is_not_counted_on_the_canvas() {
     assert_eq!(hud(&s).prompt, s.tool_hint());
     assert!(!bar(&s, false).iter().any(|f| f.kind == StatusKind::Selection));
     // Nor are Cut and Duplicate, which were offered and then refused.
-    let offered = ["edit.delete_selection", "edit.cut", "edit.duplicate"].map(|id| actions::find(id).unwrap());
+    let offered =
+        ["edit.delete_selection", "edit.cut", "edit.duplicate"].map(|id| actions::find(id).unwrap());
     for action in offered {
         assert_eq!(
             (action.enabled)(&s),

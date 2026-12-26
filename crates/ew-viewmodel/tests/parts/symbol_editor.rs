@@ -974,7 +974,9 @@ fn a_symbol_without_a_letter_on_another_grid_leaves_no_new_page() {
         .position(|s| s.name.starts_with("Offer block"))
         .unwrap();
     assert_eq!(picker.catalogue.symbols[i].letter, None);
-    let at = (picker.rows.iter()).position(|r| *r == PickerRow::Symbol(i)).unwrap();
+    let at = (picker.rows.iter())
+        .position(|r| *r == PickerRow::Symbol(i))
+        .unwrap();
     done(&mut shell, "picker.row", json!({"to": at}));
     let pages = shell.page_labels().len();
     assert_eq!(

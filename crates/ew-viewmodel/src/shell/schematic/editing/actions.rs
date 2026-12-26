@@ -1313,12 +1313,18 @@ impl Area<State> {
 
 /// What the step just committed put on the page and a drag moves: the symbols, page items and structure boxes `now`
 /// holds that `before` did not. Wires and junctions stay out: they follow.
-fn put_on_page(before: Option<&ew_api::output::PageTables>, now: &ew_api::output::PageTables) -> Vec<EntityRef> {
+fn put_on_page(
+    before: Option<&ew_api::output::PageTables>,
+    now: &ew_api::output::PageTables,
+) -> Vec<EntityRef> {
     fn movable(t: &ew_api::output::PageTables) -> impl Iterator<Item = Uuid> + '_ {
         let reps = t.reps.iter().map(|r| r.id);
         let boxes = t.structure_boxes.iter().map(|b| b.id);
         reps.chain(t.items.iter().map(|i| i.id)).chain(boxes)
     }
     let old: std::collections::BTreeSet<Uuid> = before.into_iter().flat_map(movable).collect();
-    movable(now).filter(|id| !old.contains(id)).map(EntityRef).collect()
+    movable(now)
+        .filter(|id| !old.contains(id))
+        .map(EntityRef)
+        .collect()
 }

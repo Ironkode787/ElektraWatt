@@ -506,7 +506,11 @@ fn an_empty_layout_page_names_its_first_step_and_plate_chooses_a_plate() {
     );
     // Add hole here… and Place cable glands say what to do next, not to open the page that is open.
     for action in ["layout.feature_add", "layout.glands_place"] {
-        assert_eq!(refused(&mut s, action, json!({})), "reason-no-panel-view", "{action}");
+        assert_eq!(
+            refused(&mut s, action, json!({})),
+            "reason-no-panel-view",
+            "{action}"
+        );
     }
     done(
         &mut s,

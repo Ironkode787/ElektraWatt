@@ -180,7 +180,11 @@ fn show_on_page_finds_a_device_whose_main_function_is_not_drawn() {
     let tmp = Tmp::new("show-contact");
     let mut s = new_project(&tmp);
     done(&mut s, "view.zoom_actual", json!({}));
-    done(&mut s, "place.pick", json!({"part": "EW-GEN-RLY-1", "template": 1}));
+    done(
+        &mut s,
+        "place.pick",
+        json!({"part": "EW-GEN-RLY-1", "template": 1}),
+    );
     let p = grid_point(&s, (40, 30));
     click_at(&mut s, p);
     let relay = (tables(&s).reps.iter())
@@ -198,12 +202,15 @@ fn show_on_page_finds_a_device_whose_main_function_is_not_drawn() {
     let tmp = Tmp::new("show-strip");
     let mut s = tmp.sample_in(Mode::Headless, true, "101");
     done(&mut s, "navigator.show", json!({"kind": "strips"}));
-    let strips: Vec<_> = (s.nav(NavKind::Strips).and_then(|n| n.table()).expect("the strips"))
-        .nodes
-        .iter()
-        .filter(|n| n.role == NavRole::Strip)
-        .filter_map(|n| n.records.first().copied())
-        .collect();
+    let strips: Vec<_> = (s
+        .nav(NavKind::Strips)
+        .and_then(|n| n.table())
+        .expect("the strips"))
+    .nodes
+    .iter()
+    .filter(|n| n.role == NavRole::Strip)
+    .filter_map(|n| n.records.first().copied())
+    .collect();
     assert!(!strips.is_empty());
     for strip in strips {
         done(&mut s, "nav.show", json!({"record": strip.to_string()}));

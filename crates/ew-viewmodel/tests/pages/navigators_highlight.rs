@@ -517,7 +517,11 @@ fn structure_unified_attach_merge_delete_and_page_form() {
         .find(|r| r.role == "structure_node" && r.label.starts_with("+PANEL1"))
         .expect("the row of +PANEL1")
         .key;
-    done(&mut shell, "navigator.row", json!({ "kind": "structure", "key": used }));
+    done(
+        &mut shell,
+        "navigator.row",
+        json!({ "kind": "structure", "key": used }),
+    );
     done(&mut shell, "navigator.delete", json!({ "kind": "structure" }));
     assert!(
         matches!(shell.dialog(), Some(Dialog::Form(f)) if f.action == "structure.delete"),
@@ -642,7 +646,10 @@ fn every_structure_row_offers_its_own_context_menu() {
     let chosen = (table.nodes.iter())
         .find(|n| has(n, NavRole::StructureNode, "aspect:location/") && n.label.starts_with("+PANEL1"))
         .map(|n| n.key.clone());
-    let rename = node.iter().find(|(id, _)| id == "navigator.rename").expect("Rename");
+    let rename = node
+        .iter()
+        .find(|(id, _)| id == "navigator.rename")
+        .expect("Rename");
     done(&mut shell, "navigator.rename", rename.1.clone());
     assert_eq!(shell.nav_rename().map(|r| r.key.clone()), chosen);
 

@@ -491,7 +491,10 @@ fn insert_the_psu_macro_on_folio_106_from_the_navigator() {
     // What the macro put on the page is selected, as after a paste.
     let selected = shell.selection().items.clone();
     let reps = &shell.canvas().unwrap().page().tables.reps;
-    let inserted = reps.iter().filter(|r| selected.iter().any(|e| e.0 == r.id)).count();
+    let inserted = reps
+        .iter()
+        .filter(|r| selected.iter().any(|e| e.0 == r.id))
+        .count();
     assert_eq!(inserted, reps_on_show(&shell) - before, "{selected:?}");
     done(&mut shell, "edit.undo", json!({}));
     assert_eq!(reps_on_show(&shell), before, "one undo step removes the macro");

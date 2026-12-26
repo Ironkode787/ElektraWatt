@@ -834,7 +834,9 @@ impl IpTool {
     /// The sentence the HUD and the placement toast say when the proposal is not its base's name:
     /// "0V is taken, so this point is 0V-1."; `None` when the point takes its base's name or a typed one.
     pub fn taken_note(&self) -> Option<String> {
-        self.shown_taken.as_ref().map(|base| taken_words(base, &self.shown))
+        self.shown_taken
+            .as_ref()
+            .map(|base| taken_words(base, &self.shown))
     }
 
     /// What a click at the insertion point `pos` does with the ghost's CP: on the CP of an interruption

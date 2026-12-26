@@ -38,7 +38,6 @@ use crate::shell::Frame;
 use crate::shell::forms::{FormDialog, FormField, FormRow, FormTable};
 use crate::shell::navigation::bump;
 use crate::shell::said::Banner;
-use crate::shell::schematic;
 use crate::shell::tools::Kept;
 use crate::shell::whole::Area;
 use crate::shell::{Dialog, Mode, Outcome, failed, string_param};
@@ -777,8 +776,7 @@ impl Area<State> {
             let out = self.commit(&edit.command, Kept::Card(preview, None));
             if out == Outcome::Done {
                 self.sync_views();
-                self.lens_mut::<schematic::State>()
-                    .select_put_on_page(before.as_deref());
+                self.select_put_on_page(before.as_deref());
             }
             return out;
         }
