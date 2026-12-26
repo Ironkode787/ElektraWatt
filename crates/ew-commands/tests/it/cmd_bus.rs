@@ -93,20 +93,20 @@ fn the_create_commands_refuse_a_duplicate_name_a_zero_rate_and_a_newer_bus() {
     let (mut e, l, p) = with_nets();
     // The net by its name, never its ID.
     let message = rejected(e.execute(&lnet("DP", BusSystem::Profinet, None)));
-    assert_eq!(message, "logical net DP exists already; names are unique");
+    assert_eq!(message, "logical net DP already exists. Names must be unique.");
     assert!(
         !message.contains(&l.to_string()) && !message.contains('@'),
         "{message}"
     );
     let message = rejected(e.execute(&pnet("DP")));
-    assert_eq!(message, "physical net DP exists already; names are unique");
+    assert_eq!(message, "physical net DP already exists. Names must be unique.");
     assert!(
         !message.contains(&p.to_string()) && !message.contains('@'),
         "{message}"
     );
     let (path, message) = invalid(e.execute(&lnet("DP2", BusSystem::ProfibusDp, Some(0))));
     assert_eq!(path, "/rate");
-    assert!(message.contains("a data rate of 0 bit/s"), "{message}");
+    assert!(message.contains("the data rate cannot be 0 bit/s"), "{message}");
     let (path, message) = invalid(e.execute(&lnet("DP3", BusSystem::Unknown(json!("sercos")), None)));
     assert_eq!(path, "/bus");
     assert!(message.contains("is not a bus system"), "{message}");
@@ -128,7 +128,7 @@ fn fields_set_writes_a_bus_port_and_refuses_what_it_cannot_write() {
     // The function by its device's tag, never its ID.
     assert!(message.starts_with("function -"), "a tag: {message}");
     assert!(
-        message.ends_with(" has no bus port; set `bus_port` first"),
+        message.ends_with(" has no bus port. Set `bus_port` first."),
         "{message}"
     );
     assert!(
@@ -145,7 +145,7 @@ fn fields_set_writes_a_bus_port_and_refuses_what_it_cannot_write() {
     assert_eq!(path, "/path");
     assert_eq!(
         message,
-        "a function without a device has no bus port; set `bus_port` first"
+        "a function without a device has no bus port. Set `bus_port` first."
     );
 
     e.execute(&set(
@@ -180,7 +180,7 @@ fn fields_set_writes_a_bus_port_and_refuses_what_it_cannot_write() {
     assert_eq!(path, "/value");
     assert_eq!(
         message,
-        "a PROFIBUS DP port takes a station number: type 0 to 125, or TBD"
+        "a PROFIBUS DP port needs a station number. Enter 0 to 125, or TBD."
     );
     let port = e
         .model()
@@ -238,7 +238,10 @@ fn fields_set_writes_a_master_and_refuses_a_junction_and_a_zero_rate() {
         "master",
         json!({"junction": FN_102F2.to_string()}),
     )));
-    assert!(message.contains("a master is a CP"), "{message}");
+    assert!(
+        message.contains("a master must be a connection point"),
+        "{message}"
+    );
     let (_, message) = invalid(e.execute(&set(KindName::LogicalNet, l.cast(), "rate", json!(0))));
-    assert!(message.contains("a data rate of 0 bit/s"), "{message}");
+    assert!(message.contains("the data rate cannot be 0 bit/s"), "{message}");
 }

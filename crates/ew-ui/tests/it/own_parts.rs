@@ -819,7 +819,7 @@ fn a_starter_part_is_copied_as_a_part_of_ones_own() {
     let said = d
         .texts()
         .into_iter()
-        .any(|t| t.starts_with("A starter part. It comes with the program"));
+        .any(|t| t.starts_with("A starter part. It cannot be changed here"));
     assert!(said, "the reason in words");
     press(&mut d, "Make my own from it");
     let copy = draft(&mut d);

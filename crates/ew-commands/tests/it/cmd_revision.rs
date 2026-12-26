@@ -151,14 +151,14 @@ fn create_refusals_name_revisions_and_pages_in_words() {
     };
     assert_eq!(
         reason(e.execute(&create("V3.0", NewRevisionState::Open)).unwrap_err()),
-        "revision V2.0 is open; at most one revision collects the current edits"
+        "revision V2.0 is open. Only one revision can be open at a time."
     );
     assert_eq!(
         reason(
             e.execute(&create("V1.0", NewRevisionState::Released))
                 .unwrap_err()
         ),
-        "another revision already has the label V1.0; a label names one revision"
+        "another revision already has the label V1.0. Each revision needs its own label."
     );
     let twice = CreateRevision {
         page_notes: vec![note(PAGE_101), note(PAGE_101)],
@@ -166,7 +166,7 @@ fn create_refusals_name_revisions_and_pages_in_words() {
     };
     assert_eq!(
         reason(e.execute(&twice).unwrap_err()),
-        "page 101 has a note already; one note per page"
+        "page 101 already has a note. A page can have only one note."
     );
 }
 
@@ -305,8 +305,7 @@ fn a_released_revision_is_not_editable() {
     match &err {
         CmdError::InvalidParams { text, .. } => assert_eq!(
             text.english(),
-            "revision V1.0 is not open; a released or withdrawn revision is immutable: make the change in the open \
-             revision"
+            "revision V1.0 is not open. A released or withdrawn revision cannot be changed. Make the change in the open revision."
         ),
         other => panic!("expected InvalidParams, got {other:?}"),
     }
@@ -533,8 +532,7 @@ fn create_prevents_a_label_out_of_format_or_order() {
     // with what the user can do
     assert_eq!(
         finding,
-        "the label 2 is not in the project's revision label format V{major}.{minor}; give a label in that format; the \
-         next free label is V1.0"
+        "the label 2 is not in the revision label format V{major}.{minor} of the project. Enter a label in that format; the next free label is V1.0."
     );
     e.execute(&create("V2.0", NewRevisionState::Released))
         .expect("V2.0");
@@ -542,8 +540,7 @@ fn create_prevents_a_label_out_of_format_or_order() {
     assert_eq!(rule, "EW-REL-004");
     assert_eq!(
         finding,
-        "the label V1.5 does not follow revision V2.0: revision labels increase in natural order; give a later label; \
-         the next free label is V3.0"
+        "the label V1.5 does not come after revision V2.0. Enter a later label; the next free label is V3.0."
     );
     e.execute(&create("V3.0", NewRevisionState::Open))
         .expect("V3.0 follows");
@@ -553,8 +550,7 @@ fn create_prevents_a_label_out_of_format_or_order() {
     );
     assert_eq!(
         finding,
-        "the label V3.5 does not precede V3.0, the label of the open revision: revision labels increase in natural \
-             order, the open revision last; give an earlier label"
+        "the label V3.5 does not come before V3.0, the label of the open revision. The open revision must be the last one. Enter an earlier label."
     );
     e.execute(&create("V0.9", NewRevisionState::Released))
         .expect("history before the open revision");
@@ -570,15 +566,13 @@ fn fields_set_label_prevents_a_label_out_of_format_or_order() {
     assert_eq!(rule, LABEL_ORDER_RULE);
     assert_eq!(
         finding,
-        "the label 2 is not in the project's revision label format V{major}.{minor}; give a label in that format; the \
-         next free label is V3.0"
+        "the label 2 is not in the revision label format V{major}.{minor} of the project. Enter a label in that format; the next free label is V3.0."
     );
     let (rule, finding) = prevented(e.execute(&set(&[v2], "label", json!("V0.5"))).unwrap_err());
     assert_eq!(rule, LABEL_ORDER_RULE);
     assert_eq!(
         finding,
-        "the label V0.5 does not follow revision V1.0: revision labels increase in natural order; give a later label; \
-         the next free label is V3.0"
+        "the label V0.5 does not come after revision V1.0. Enter a later label; the next free label is V3.0."
     );
     assert_eq!(lines(e.model()), before, "a prevented label writes nothing");
     e.execute(&set(&[v2], "label", json!("V3.0")))
@@ -727,8 +721,8 @@ fn the_roles_are_not_set_by_fields_set() {
                     assert_eq!(
                         message,
                         format!(
-                            "“{path}” of a revision is not set here: set by Check ▸ Revision ▸ Set author or by \
-                             approval (four eyes need one confirmed path per role)"
+                            "“{path}” of a revision cannot be set here. Use Check ▸ Revision ▸ Set author, or approve the revision. \
+                             Four eyes need one confirmed path per role."
                         )
                     );
                 }

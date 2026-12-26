@@ -322,8 +322,7 @@ fn create_enclosure_on_a_new_location_and_its_refusal_on_one_with_an_enclosure()
     };
     assert_eq!(
         message,
-        "Location +CAB already has enclosure -UC1; a location has one enclosure. \
-         Choose another location, or edit -UC1."
+        "Location +CAB already has enclosure -UC1 and can have only one. Choose another location, or edit -UC1."
     );
     let Some(Dialog::Form(form)) = s.dialog() else {
         panic!("the dialog stays")

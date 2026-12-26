@@ -1515,8 +1515,7 @@ mod tests {
                     ew_commands::text!("refusal-revision-checker-is-author"),
                 )),
                 None,
-                "Approve revision: Checker: the checker is the author's party; four eyes need another party: choose \
-                 another checker",
+                "Approve revision: Checker: the checker and the author are the same party. Four eyes need two parties. Choose another checker.",
             ),
         ];
         for (e, report, text) in cases {
@@ -1728,7 +1727,7 @@ mod tests {
         let params = serde_json::json!({ "revision": WAIVER, "reason": " " });
         assert_eq!(
             refusal_text(command_failed(&e, &params)),
-            "Withdraw revision: Reason: a withdrawal needs a reason"
+            "Withdraw revision: Reason: enter a reason for the withdrawal"
         );
     }
 

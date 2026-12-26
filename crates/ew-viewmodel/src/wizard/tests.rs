@@ -799,7 +799,8 @@ fn a_refused_svg_logo_says_how_to_export_again() {
         assert_eq!(refused, Err(Refusal::Logo(want)), "{hazard:?}");
         let words = refused.unwrap_err().words();
         assert!(
-            words.starts_with("The logo is not accepted: the SVG file is refused: ") && words.contains("SVG"),
+            words.starts_with("The logo is not accepted: the SVG file cannot be used: ")
+                && words.contains("SVG"),
             "{hazard:?}: {words}"
         );
     }

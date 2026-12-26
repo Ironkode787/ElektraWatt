@@ -106,11 +106,11 @@ fn create_page_rejections() {
     let mut e = engine(mini_model());
     let mut none = CreatePage::at(Some(SEC1), 0);
     none.number = None;
-    assert!(reason(e.execute(&none)).contains("explicit folio"));
+    assert!(reason(e.execute(&none)).contains("specify a folio"));
     let mut report = CreatePage::at(Some(SEC1), 120);
     report.kind = ew_schema::PageType::Report;
     assert!(reason(e.execute(&report)).contains("report"));
-    assert!(reason(e.execute(&CreatePage::at(Some(SEC1), 101))).contains("has folio 101 already"));
+    assert!(reason(e.execute(&CreatePage::at(Some(SEC1), 101))).contains("already has folio 101"));
 }
 
 /// The section made for a page that a command makes where no section is for its kind (doc 06 §2.3, "Where a made
@@ -184,9 +184,12 @@ fn create_page_refuses_a_folio_outside_the_section_range() {
     let mut e = engine(mini_model());
     assert_eq!(
         reason(e.execute(&CreatePage::at(Some(SEC1), 210))),
-        "folio 210 lies outside section 1's folio range 100 to 199; choose a folio in the range"
+        "folio 210 is outside the folio range 100 to 199 of section 1. Choose a folio in the range."
     );
-    assert!(reason(e.execute(&CreatePage::at(Some(SEC1), 99))).contains("outside section 1's folio range"));
+    assert!(
+        reason(e.execute(&CreatePage::at(Some(SEC1), 99)))
+            .contains("outside the folio range 100 to 199 of section 1")
+    );
     e.execute(&CreatePage::at(Some(SEC1), 199))
         .expect("the range's last folio");
     e.execute(&CreatePage::at(None, 5000))
@@ -206,7 +209,7 @@ fn create_page_refuses_the_divider_folio() {
     );
     assert_eq!(
         reason(e.execute(&CreatePage::at(Some(sec2), 200))),
-        "folio 200 is the divider page of section 2; choose another folio"
+        "folio 200 is the divider page of section 2. Choose another folio."
     );
     e.execute(&labelled(Some(sec2), 200, "200.1"))
         .expect("a sub-page after the divider");
@@ -226,11 +229,11 @@ fn create_page_refuses_a_folio_a_report_block_generates() {
     bulk(&mut e, &next).expect("a next-folio block at 180");
     assert_eq!(
         reason(e.execute(&CreatePage::at(Some(SEC1), 190))),
-        "folio 190 is a page the report block at folio 190 generates; choose another folio"
+        "folio 190 is used by a page of the report block at folio 190. Choose another folio."
     );
     assert_eq!(
         reason(e.execute(&labelled(Some(SEC1), 190, "190.2"))),
-        "folio 190.2 is a page the report block at folio 190 generates; choose another folio"
+        "folio 190.2 is used by a page of the report block at folio 190. Choose another folio."
     );
     e.execute(&labelled(Some(SEC1), 190, "190a"))
         .expect("190a is not a continuation");
@@ -259,12 +262,12 @@ fn create_page_names_the_first_of_several_refusals() {
     // Range before divider: number 300 is outside 200 to 299, and its label prints the divider's folio "200".
     assert_eq!(
         reason(e.execute(&labelled(Some(sec2), 300, "200"))),
-        "folio 200 lies outside section 2's folio range 200 to 299; choose a folio in the range"
+        "folio 200 is outside the folio range 200 to 299 of section 2. Choose a folio in the range."
     );
     // Divider before report block: folio 200 is the divider page and the page the block at 200 generates.
     assert_eq!(
         reason(e.execute(&CreatePage::at(Some(sec2), 200))),
-        "folio 200 is the divider page of section 2; choose another folio"
+        "folio 200 is the divider page of section 2. Choose another folio."
     );
     // Report block before duplicate: no command makes a page that prints "190" beside a block at 190,
     // so the project is loaded with both, as a file may hold them.
@@ -278,12 +281,12 @@ fn create_page_names_the_first_of_several_refusals() {
     let mut both = engine(ew_model::Model::from_records(p, records, library()).expect("a loadable project"));
     assert_eq!(
         reason(both.execute(&CreatePage::at(Some(SEC1), 190))),
-        "folio 190 is a page the report block at folio 190 generates; choose another folio"
+        "folio 190 is used by a page of the report block at folio 190. Choose another folio."
     );
     // The duplicate alone, last in the order.
     assert_eq!(
         reason(e.execute(&CreatePage::at(Some(SEC1), 101))),
-        "page 101 Power Supply 1 - Main Current has folio 101 already; choose a free folio"
+        "page 101 Power Supply 1 - Main Current already has folio 101. Choose a free folio."
     );
 }
 
@@ -294,10 +297,10 @@ fn create_page_refuses_a_printed_folio_another_page_prints() {
     let mut e = engine(mini_model());
     assert_eq!(
         reason(e.execute(&labelled(Some(SEC1), 102, "101"))),
-        "page 101 Power Supply 1 - Main Current has folio 101 already; choose a free folio"
+        "page 101 Power Supply 1 - Main Current already has folio 101. Choose a free folio."
     );
     e.execute(&labelled(Some(SEC1), 101, "101.1")).unwrap();
-    assert!(reason(e.execute(&labelled(Some(SEC1), 101, "101.1"))).contains("has folio 101.1 already"));
+    assert!(reason(e.execute(&labelled(Some(SEC1), 101, "101.1"))).contains("already has folio 101.1"));
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -675,13 +678,13 @@ fn reorder_refusals() {
             "an empty list",
             reorder(&[], None, Some(SEC1)),
             "/pages",
-            "name at least one page".into(),
+            "specify at least one page".into(),
         ),
         (
             "more than 1000 pages",
             reorder(&many, None, Some(SEC1)),
             "/pages",
-            "at most 1000 pages may be moved at once".into(),
+            "no more than 1000 pages can be moved at once".into(),
         ),
         (
             // The page by its folio, never its ID
@@ -706,7 +709,7 @@ fn reorder_refusals() {
             "before together with section",
             reorder(&[PAGE_101], Some(PAGE_102), Some(SEC1)),
             "/section",
-            "give either before or section, not both".into(),
+            "specify either before or section, not both".into(),
         ),
         (
             "an unknown section",
@@ -718,7 +721,8 @@ fn reorder_refusals() {
             "a before that is moved",
             reorder(&[PAGE_101], Some(PAGE_101), None),
             "/before",
-            "the page to put the pages before is one of the moved pages; name a page that stays".into(),
+            "pages cannot be moved before a page that is itself moved. Choose a page that is not moved."
+                .into(),
         ),
         (
             "an order that does not change (before)",
@@ -804,7 +808,7 @@ fn reorder_into_a_section_skips_its_lists_and_stops_at_its_range() {
     let before = lines(e.model());
     assert_eq!(
         reason(bulk(&mut e, &reorder(&[PAGE_102], None, Some(sec)))),
-        "Section 2 ends at 202 and its last page is 202. Widen its range (Edit section…) first."
+        "Section 2 ends at 202 and its last page is 202. Use Edit section… to make the range larger first."
     );
     assert_eq!(lines(e.model()), before);
 }
@@ -827,8 +831,7 @@ fn a_move_that_would_give_a_page_a_number_below_its_range_is_refused() {
     let mut e = engine(below_range_model());
     bulk(&mut e, &reorder(&[PAGE_101], None, Some(SEC2_BELOW))).unwrap();
     let before = lines(e.model());
-    let refusal = "Section 2 holds pages outside its range 200–299, so a page would take 150. Renumber its pages \
-                   first (Page ▸ Renumber pages…).";
+    let refusal = "Section 2 has pages outside its range 200–299. A page would get folio 150. Use Page ▸ Renumber pages… first.";
     assert_eq!(
         reason(bulk(&mut e, &reorder(&[PAGE_102], Some(PAGE_150), None))),
         refusal
@@ -972,19 +975,19 @@ fn create_report_block_refuses_a_folio_a_page_holds() {
     let mut e = engine(mini_model());
     assert_eq!(
         reason(e.execute(&block(Some(101)))),
-        "folio 101 already exists in this section; choose a free folio"
+        "folio 101 already exists in this section. Choose a free folio."
     );
     e.execute(&labelled(Some(SEC1), 150, "150.2")).unwrap();
     assert_eq!(
         reason(e.execute(&block(Some(150)))),
-        "folio 150.2 already exists in this section; choose a free folio"
+        "folio 150.2 already exists in this section. Choose a free folio."
     );
     let mut next = block(Some(150));
     next.continuation = ContinuationPolicy::NextFolio;
     e.execute(&next).expect("a next-folio block has no sub-pages");
     assert_eq!(
         reason(e.execute(&next)),
-        "folio 150 already exists in this section; choose a free folio"
+        "folio 150 already exists in this section. Choose a free folio."
     );
     let mut elsewhere = block(Some(101));
     elsewhere.section = None;
@@ -1043,18 +1046,18 @@ fn set_fields_refuses_a_report_block_folio_a_page_holds() {
     let before = e.model().table::<ReportBlock>().get(&moved).unwrap().clone();
     assert_eq!(
         reason(e.execute(&set_block(moved, "first_folio", serde_json::json!(190)))),
-        "folio 190 already exists in this section; choose a free folio"
+        "folio 190 already exists in this section. Choose a free folio."
     );
     e.execute(&labelled(Some(SEC1), 189, "189.1"))
         .expect("a page that prints 189.1");
     assert_eq!(
         reason(e.execute(&set_block(moved, "continuation", serde_json::json!("sub_page")))),
-        "folio 189.1 already exists in this section; choose a free folio"
+        "folio 189.1 already exists in this section. Choose a free folio."
     );
     bulk(&mut e, &block(Some(185))).expect("another block at 185");
     assert_eq!(
         reason(e.execute(&set_block(moved, "first_folio", serde_json::json!(185)))),
-        "folio 185 already exists in this section; choose a free folio"
+        "folio 185 already exists in this section. Choose a free folio."
     );
     assert_eq!(*e.model().table::<ReportBlock>().get(&moved).unwrap(), before);
     e.execute(&set_block(moved, "first_folio", serde_json::json!(189)))
@@ -1080,7 +1083,7 @@ fn every_folio_path_refuses_the_divider_folio() {
     on_divider.section = Some(sec2);
     assert_eq!(
         reason(e.execute(&on_divider)),
-        "folio 200 already exists in this section; choose a free folio"
+        "folio 200 already exists in this section. Choose a free folio."
     );
     let mut next = block(Some(201));
     next.section = Some(sec2);
@@ -1088,7 +1091,7 @@ fn every_folio_path_refuses_the_divider_folio() {
     let before = e.model().table::<ReportBlock>().get(&moved).unwrap().clone();
     assert_eq!(
         reason(e.execute(&set_block(moved, "first_folio", serde_json::json!(200)))),
-        "folio 200 already exists in this section; choose a free folio"
+        "folio 200 already exists in this section. Choose a free folio."
     );
     assert_eq!(*e.model().table::<ReportBlock>().get(&moved).unwrap(), before);
     let page: Id<Page> = typed(
@@ -1103,12 +1106,12 @@ fn every_folio_path_refuses_the_divider_folio() {
             &mut e,
             &renumber(PageScope::Pages(vec![page]), 200, 1, false)
         )),
-        "folio 200 is the divider page of section 2; choose another folio"
+        "folio 200 is the divider page of section 2. Choose another folio."
     );
     assert_eq!(folio_of(&e, page), (Some(sec2), 250, None));
     assert_eq!(
         reason(e.execute(&CreatePage::at(Some(sec2), 200))),
-        "folio 200 is the divider page of section 2; choose another folio"
+        "folio 200 is the divider page of section 2. Choose another folio."
     );
     bulk(&mut e, &renumber(PageScope::Pages(vec![page]), 260, 1, false)).expect("a free folio");
 }
@@ -1126,7 +1129,7 @@ fn renumber_refuses_a_folio_a_report_block_generates() {
             &mut e,
             &renumber(PageScope::Pages(vec![PAGE_101]), 190, 1, false)
         )),
-        "folio 190 is a page the report block at folio 190 generates; choose another folio"
+        "folio 190 is used by a page of the report block at folio 190. Choose another folio."
     );
     assert_eq!(lines(e.model()), before);
     let lettered: Id<Page> = typed(
@@ -1144,7 +1147,7 @@ fn renumber_refuses_a_folio_a_report_block_generates() {
             &mut e,
             &renumber(PageScope::Pages(vec![lettered]), 190, 1, false)
         )),
-        "folio 190.1 is a page the report block at folio 190 generates; choose another folio"
+        "folio 190.1 is used by a page of the report block at folio 190. Choose another folio."
     );
     assert_eq!(lines(e.model()), with_pages);
     bulk(&mut e, &renumber(PageScope::Pages(vec![PAGE_101]), 170, 1, false)).expect("a free folio");
@@ -1161,7 +1164,7 @@ fn renumber_refuses_a_folio_outside_its_section() {
             &mut e,
             &renumber(PageScope::Pages(vec![PAGE_101, PAGE_102]), 199, 1, false)
         )),
-        "folio 200 lies outside section 1's folios 100 to 199; choose another `start` or `step`"
+        "folio 200 is outside the folios 100 to 199 of section 1. Choose another `start` or `step`."
     );
     assert_eq!(lines(e.model()), before);
     bulk(
@@ -1183,7 +1186,7 @@ fn set_fields_refuses_a_divider_onto_a_held_folio() {
     let before = lines(e.model());
     assert_eq!(
         reason(e.execute(&set("divider", serde_json::json!(true)))),
-        "folio 101 is held by a page; choose another folio for section 1's divider"
+        "folio 101 is already used by a page. Choose another folio for the divider of section 1."
     );
     assert_eq!(lines(e.model()), before);
     e.execute(&set("folio_range", serde_json::json!([100, 199])))
@@ -1194,7 +1197,7 @@ fn set_fields_refuses_a_divider_onto_a_held_folio() {
     let before = lines(e.model());
     assert_eq!(
         reason(e.execute(&set("folio_range", serde_json::json!([150, 199])))),
-        "folio 150 is held by a report block; choose another folio for section 1's divider"
+        "folio 150 is already used by a report block. Choose another folio for the divider of section 1."
     );
     assert_eq!(lines(e.model()), before);
 }
@@ -1210,11 +1213,11 @@ fn set_fields_refuses_a_section_range_that_overlaps_or_leaves_a_page_out() {
     let before = lines(e.model());
     assert_eq!(
         reason(e.execute(&set(serde_json::json!([100, 250])))),
-        "folio range 100-250 overlaps section 2 (200-299); choose a free range"
+        "folio range 100-250 overlaps section 2 (200-299). Choose a free range."
     );
     assert_eq!(
         reason(e.execute(&set(serde_json::json!([100, 101])))),
-        "folio range 100-101 leaves page 102 of section 1 outside it; choose a range that holds the section's pages"
+        "page 102 of section 1 would be outside folio range 100-101. Choose a range that includes all pages of the section."
     );
     assert!(reason(e.execute(&set(serde_json::json!([199, 100])))).contains("folio_range"));
     assert_eq!(lines(e.model()), before);
@@ -1227,7 +1230,7 @@ fn set_fields_refuses_a_section_range_that_overlaps_or_leaves_a_page_out() {
     let before = lines(e.model());
     assert_eq!(
         reason(e.execute(&set(serde_json::json!([100, 120])))),
-        "folio range 100-120 leaves page 150 of section 1 outside it; choose a range that holds the section's pages"
+        "page 150 of section 1 would be outside folio range 100-120. Choose a range that includes all pages of the section."
     );
     assert_eq!(lines(e.model()), before);
 }

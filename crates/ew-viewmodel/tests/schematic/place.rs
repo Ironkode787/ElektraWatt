@@ -1122,7 +1122,7 @@ fn the_wire_buttons_disabled_reason_names_the_page_kind() {
         ),
         (
             "panel_layout",
-            "Symbols and wires cannot be drawn on a panel layout page. Drag a device from Unplaced devices on the left rail onto the plate, or choose Auto-fill rail.",
+            "A panel layout page has no symbols or wires. Drag a device from Unplaced devices on the left rail onto the plate, or choose Auto-fill rail.",
         ),
     ];
     let rows: Vec<(String, String)> = s

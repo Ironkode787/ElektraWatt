@@ -593,7 +593,7 @@ pub struct Placement {
 pub struct IpCommit {
     /// The pin the point connects to, as its ghost named it (a point dropped on a pin).
     pub pin: Option<String>,
-    /// Why the point was renamed ("0V is already in use. This point is named 0V-1.").
+    /// Why the point was renamed ("0V is in use, so this point is 0V-1.").
     pub taken: Option<String>,
     /// A point placed beside a pin without joining it says so.
     pub beside: Option<String>,
@@ -707,7 +707,7 @@ pub trait Tool {
     }
 
     /// A sentence about what the tool proposes, said in the HUD and in the toast of the commit it makes (the
-    /// IP tool's "0V is already in use. This point is named 0V-1."; the Place tool's terminal moved off its click point, at
+    /// IP tool's "0V is in use, so this point is 0V-1."; the Place tool's terminal moved off its click point, at
     /// the end of its toast only); `None` for most tools.
     fn proposal_note(&self) -> Option<String> {
         None

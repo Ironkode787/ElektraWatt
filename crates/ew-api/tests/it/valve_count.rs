@@ -246,11 +246,14 @@ fn a_terminal_made_in_a_range_is_placed_with_the_count_asked() {
     );
     let e = place(&mut s, &doc, Some(20), (40_000_000, 200_000_000)).expect_err("20 is outside");
     assert!(
-        e.contains("OWN-VTM-4 takes 4 to 16 positions: type a whole number in that range"),
+        e.contains("OWN-VTM-4 can have 4 to 16 positions. Enter a whole number in that range."),
         "{e}"
     );
     let e = place(&mut s, &doc, Some(16), (40_000_000, 200_000_000)).expect_err("16 do not fit");
-    assert!(e.contains("16 positions do not fit on 201: "), "{e}");
+    assert!(
+        e.contains("16 positions do not fit on 201. There is room for "),
+        "{e}"
+    );
 }
 
 /// Rules 3 to 6: raised, the terminal gets the new positions' outputs in one step; raised past its page, it is refused
@@ -273,14 +276,14 @@ fn the_count_is_raised_and_lowered_in_its_station_view() {
     assert_eq!(outputs(&s, t).len(), 12);
     let name = tag(&s, t);
     assert!(
-        notices(&r).contains(&format!("positions 5 to 6 of {name} are added, empty")),
+        notices(&r).contains(&format!("empty positions 5 to 6 of {name} are added")),
         "{:?}",
         notices(&r)
     );
     let e = set_count(&mut s, t, 16).expect_err("no room for 16");
     assert!(
         e.contains(&format!(
-            "16 positions of {name} do not fit on 201 where its box stands: "
+            "16 positions of {name} do not fit at the location of the box on 201. There is room for "
         )),
         "{e}"
     );
@@ -288,10 +291,10 @@ fn the_count_is_raised_and_lowered_in_its_station_view() {
     set_positions(&mut s, t, &[(5, v), (6, json!({"blank": {}}))]).expect("filled");
     let e = set_count(&mut s, t, 4).expect_err("5 and 6 are held");
     assert!(
-        e.contains(&format!("positions above 4 are not empty ({name}-")),
+        e.contains(&format!("positions above 4 are not empty: {name}-")),
         "{e}"
     );
-    assert!(e.contains(", a blanking plate at 6): empty them first"), "{e}");
+    assert!(e.contains(", a blanking plate at 6. Empty them first"), "{e}");
     set_positions(&mut s, t, &[(5, json!("empty")), (6, json!("empty"))]).expect("emptied");
     let six = outputs(&s, t);
     let r = set_count(&mut s, t, 4).expect("lowered");
@@ -300,7 +303,7 @@ fn the_count_is_raised_and_lowered_in_its_station_view() {
     let said = notices(&r);
     assert!(
         said.contains(&format!(
-            "position 6 of {name} goes, with its outputs {}, {}",
+            "position 6 of {name} is removed, with outputs {}, {}",
             six[10], six[11]
         )),
         "{said:?}"
@@ -372,7 +375,7 @@ fn lowering_names_all_a_channel_held() {
     let said = notices(&r).join("\n");
     assert!(said.contains("symbol Y6_14"), "{said}");
     assert!(said.contains("the function text “Spare air”"), "{said}");
-    assert!(said.contains("chosen by hand"), "{said}");
+    assert!(said.contains("manually selected"), "{said}");
 }
 
 /// Rule 1: a terminal of a project made before, without a count of its own, has its part's: the sample's -201K1 four.
@@ -434,7 +437,7 @@ fn replacing_the_part_grows_the_box_only_where_it_fits() {
     let name = tag(&s, t);
     assert!(
         e.contains(&format!(
-            "16 positions of {name} do not fit on 201 where its box stands: "
+            "16 positions of {name} do not fit at the location of the box on 201. There is room for "
         )),
         "{e}"
     );
@@ -473,7 +476,7 @@ fn several_positions_are_set_in_one_step() {
     assert_eq!(held(&s), 0, "one undo step");
     let e = set_positions(&mut s, t, &[(1, v.clone()), (7, v)]).expect_err("there is no 7");
     assert!(
-        e.contains(&format!("{name} has 6 positions: there is no position 7")),
+        e.contains(&format!("position 7 does not exist. {name} has 6 positions.")),
         "{e}"
     );
     assert_eq!(held(&s), 0, "refused whole");
@@ -487,7 +490,7 @@ fn several_positions_are_set_in_one_step() {
     )
     .expect_err("a relay is no valve");
     assert!(
-        e.contains("EW-GEN-RLY-1 is no valve for a valve terminal: such a valve names its solenoids and has no PLC data"),
+        e.contains("EW-GEN-RLY-1 is not a valve for a valve terminal. Choose a valve part that has solenoids and no PLC data."),
         "{e}"
     );
 }
@@ -525,9 +528,7 @@ fn a_position_takes_no_valve_with_a_coil_to_wire() {
     ] {
         let e = run(&mut s, command, params).expect_err(command);
         assert!(
-            e.contains(
-                "EW-GEN-VLV-1 has a coil with pins of its own, and a valve on a valve terminal has none"
-            ),
+            e.contains("EW-GEN-VLV-1 has a coil with its own pins and cannot be placed on a valve terminal"),
             "{command}: {e}"
         );
     }
@@ -538,7 +539,7 @@ fn a_position_takes_no_valve_with_a_coil_to_wire() {
 /// wire, and a device it is attached to is not made a terminal above it.
 #[test]
 fn no_way_leaves_a_coil_to_wire_on_a_position() {
-    const SAID: &str = "EW-GEN-VLV-1 has a coil with pins of its own";
+    const SAID: &str = "EW-GEN-VLV-1 has a coil with its own";
     let mut s = project(2109);
     let (_, doc) = own_terminal(&s, "OWN-VTM-4", Some((4, 16)), 4);
     let t = place(&mut s, &doc, None, (40_000_000, 40_000_000)).expect("placed");
@@ -609,7 +610,7 @@ fn a_valve_row_sets_the_state_or_the_part_in_place() {
     let said = notices(&r);
     assert!(
         said.contains(&format!(
-            "position 2 of {} holds no valve: it stays empty",
+            "position 2 of {} has no valve and stays empty",
             tag(&s, t)
         )),
         "{said:?}"
@@ -645,8 +646,7 @@ fn a_valve_without_a_symbol_for_its_cell_is_put_undrawn_and_named() {
         notices(r).iter().any(|n| {
             n.starts_with(&format!("{name}-"))
                 && n.ends_with(
-                    " is not drawn in its cell: the project holds no symbol for it. Draw its valves in the valve \
-                     terminal draws it",
+                    " is not drawn in its cell because the project has no symbol for it, so use Draw its valves in the valve terminal to draw it",
                 )
         })
     };
@@ -687,7 +687,7 @@ fn a_valve_without_a_symbol_for_its_cell_is_put_undrawn_and_named() {
     )
     .expect_err("a relay is no valve");
     assert!(
-        e.contains("EW-GEN-RLY-1 is no valve for a valve terminal: such a valve names its solenoids and has no PLC data"),
+        e.contains("EW-GEN-RLY-1 is not a valve for a valve terminal. Choose a valve part that has solenoids and no PLC data."),
         "{e}"
     );
 }

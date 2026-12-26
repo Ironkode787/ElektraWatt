@@ -382,7 +382,7 @@ fn item_place_image_rejections() {
     assert_eq!(
         message,
         &format!(
-            "the project holds no asset {unknown}; an image places an asset the project already holds, or gives its file as `data`"
+            "asset {unknown} is not in the project. Use an asset that is already in the project, or supply the image file as `data`."
         )
     );
     for (a, b) in [
@@ -507,7 +507,7 @@ fn item_place_data_rejections() {
         assert_eq!(path, "/kind/image");
         assert_eq!(
             message,
-            "give exactly one of `asset` (a hash the project holds) and `data` (the image file in base64), not both and not neither"
+            "specify either `asset` (the hash of an asset in the project) or `data` (the image file in base64), not both"
         );
     }
     let hostile: &[u8] =
@@ -981,8 +981,7 @@ fn rep_move_refuses_an_unknown_variant() {
     // ends with what the user can do
     assert_eq!(
         reason,
-        "a page item on page 101 is of a kind this build keeps as it is, so it cannot be moved; leave it out of the \
-         selection"
+        "a page item on page 101 cannot be moved because its kind is unknown in this version. Leave it out of the selection."
     );
 }
 

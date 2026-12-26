@@ -387,7 +387,7 @@ fn edit_section_shows_its_number_and_refuses_a_range_that_loses_a_page() {
     let number = f.fields.iter().find(|x| x.name == "number").expect("the number");
     assert_eq!(number.fixed(), Some("7"), "a fact");
     for (last, said) in [
-        ("701", "leaves page 702 of section 7 outside it"),
+        ("701", "page 702 of section 7 would be outside folio"),
         ("850", "overlaps section 8 (800-899)"),
     ] {
         let params = json!({"number": "7", "title": "Pump 1", "first": "700", "last": last, "function": "", "location": ""});
@@ -488,7 +488,7 @@ fn edit_section_refuses_a_range_that_leaves_a_list_out() {
     let params = json!({"number": "9", "title": "Nomenclature", "first": "900", "last": "910", "function": "", "location": ""});
     let message = common::failed(&mut s, "section.edit", params);
     assert!(
-        message.contains("leaves page 911 of section 9 outside it"),
+        message.contains("page 911 of section 9 would be outside folio"),
         "{message}"
     );
     s.shutdown();

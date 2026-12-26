@@ -147,14 +147,14 @@ mod tests {
         );
         assert_eq!(
             t.english(),
-            "the wire's start is drawn on page 2, not on page 3; start the wire on page 3"
+            "the start of the wire is drawn on page 2, not on page 3. Start the wire on page 3."
         );
         assert!(TEXTS.windows(2).all(|w| w[0].0 < w[1].0), "sorted, no key twice");
         assert!(TEXTS.iter().all(|(k, t)| text_english(k) == Some(*t)));
         // A literal brace of the text file is a brace here.
         assert_eq!(
             text_english("refusal-fields-master-cp"),
-            Some("a master is a CP: {\"cp\": [function, index]}")
+            Some("a master must be a connection point: {\"cp\": [function, index]}")
         );
     }
 }

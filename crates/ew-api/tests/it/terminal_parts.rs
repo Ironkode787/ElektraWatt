@@ -183,7 +183,7 @@ fn parts_that_break_the_rules_are_refused_in_words() {
         let e = draw_parts(&mut s, t, &bad).expect_err("not rising");
         assert!(
             e.contains(&format!(
-                "the parts of {name} begin at position 1, each after the one before, within its 16 positions"
+                "the parts of {name} must start at position 1, follow each other in order and stay within the 16 positions"
             )),
             "{e}"
         );
@@ -196,16 +196,13 @@ fn parts_that_break_the_rules_are_refused_in_words() {
     .expect("page 105");
     let p105 = page_of(&s, "105");
     let e = draw_parts(&mut s, t, &[(1, Some(p201)), (9, Some(p105))]).expect_err("not fluid");
-    assert!(e.contains("page 105 is no fluid page"), "{e}");
+    assert!(e.contains("page 105 is not a fluid page"), "{e}");
     let e = draw_parts(&mut s, t, &[(1, Some(p201)), (9, Some(p201))]).expect_err("one page");
-    assert!(
-        e.contains(&format!("two parts of {name} would stand on 201")),
-        "{e}"
-    );
+    assert!(e.contains(&format!("two parts of {name} would be on 201")), "{e}");
     let e = draw_parts(&mut s, t, &[(1, Some(p201)), (16, None)]).expect_err("1 to 15 do not fit");
     assert!(
         e.contains(&format!(
-            "positions 1–15 of {name} do not fit on 201 where the part stands: 8 do"
+            "positions 1–15 of {name} do not fit at the location of the part on 201. There is room for 8"
         )),
         "{e}"
     );
@@ -442,7 +439,7 @@ fn a_cut_moved_by_one_keeps_the_valves_tubes_through_pairs() {
     // The tube has one number, that of its line on 202, which the line that stays on 201 prints too.
     for (was, now) in before.iter().zip(&numbers(&s)) {
         assert!(now.starts_with("202."), "{now}");
-        let words = (format!("tube {was} to "), format!("is numbered {now} now"));
+        let words = (format!("tube {was} to "), format!("is now numbered {now}"));
         assert!(
             kept.iter().any(|n| n.contains(&words.0) && n.contains(&words.1)),
             "{words:?}: {kept:?}"
@@ -468,7 +465,7 @@ fn a_cut_moved_by_one_keeps_the_valves_tubes_through_pairs() {
     assert_eq!(
         notices(&r)
             .iter()
-            .filter(|n| n.contains("is drawn whole on 201 again"))
+            .filter(|n| n.contains("is drawn in one piece on 201 again"))
             .count(),
         2,
         "{:?}",
@@ -635,7 +632,7 @@ fn a_pair_that_feeds_another_place_stays_when_the_valve_goes_back() {
     };
     assert!(
         said.contains(&format!(
-            "the tube at {port} keeps the pair {name}: its source has another target too"
+            "the tube at {port} keeps the pair {name} because its source also has another target"
         )),
         "{said:?}"
     );
@@ -760,7 +757,10 @@ fn a_raised_count_flows_onto_a_new_page_and_a_lowered_one_takes_it_back() {
         json!({"terminal": t.to_string(), "count": 12}),
     )
     .expect_err("a script without new pages");
-    assert!(e.contains("do not fit on 201 where its box stands"), "{e}");
+    assert!(
+        e.contains("do not fit at the location of the box on 201. There is room for"),
+        "{e}"
+    );
     let r = run(
         &mut s,
         "valve_terminal.set_count",
@@ -789,7 +789,7 @@ fn a_raised_count_flows_onto_a_new_page_and_a_lowered_one_takes_it_back() {
     assert!(
         notices(&r)
             .iter()
-            .any(|n| n == "page 202 holds nothing after the move and goes with it"),
+            .any(|n| n == "page 202 is empty after the move and is deleted"),
         "{:?}",
         notices(&r)
     );
@@ -1381,7 +1381,7 @@ fn each_entry_of_the_station_view_draws_the_parts_or_says_why_not() {
     );
     let e = change(&s, t, &PartsChange::ToNext(4..12)).expect_err("5–16 do not fit on 203");
     assert!(
-        e.contains(&format!("positions 5–16 of {name} do not fit on 203")),
+        e.contains(&format!("positions 5–16 of {name} do not fit at the")),
         "{e}"
     );
     assert_eq!(
@@ -1395,7 +1395,9 @@ fn each_entry_of_the_station_view_draws_the_parts_or_says_why_not() {
     );
     let e = change(&s, t, &PartsChange::Join).expect_err("1–16 do not fit on 201");
     assert!(
-        e.contains(&format!("positions 1–16 of {name} do not fit on 201")),
+        e.contains(&format!(
+            "positions 1–16 of {name} do not fit at the location of the part on 201"
+        )),
         "{e}"
     );
     run(&mut s, "page.create", json!({"kind": "fluid", "number": 210})).expect("page 210");
@@ -1662,7 +1664,7 @@ fn a_deleted_part_is_redrawn_and_its_tubes_say_what_they_lose() {
             run(&mut c.s, "edit.delete", json!({"targets": [target]}))
         };
         let said = notices(&r.expect("the part goes"));
-        let off = said.iter().filter(|n| n.contains("0.4 m, holds no longer"));
+        let off = said.iter().filter(|n| n.contains("0.4 m, is no longer valid"));
         assert_eq!(off.count(), usize::from(with_page), "{said:?}");
         let (frame, cells) = frame_and_cells(&c.s, t, "201");
         assert_eq!(frame, cells, "with its page: {with_page}");

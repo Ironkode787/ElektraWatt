@@ -45,29 +45,29 @@ fn a_refused_command_shows_its_reason_in_the_window_language() {
     assert!(strings::set_locale("nl"));
     assert_eq!(
         refused(&mut shell, "potential.define", twice.clone()),
-        "dit punt definieert de potentiaal FT1241 al; wijzig in plaats daarvan die definitie"
+        "dit punt heeft al een definitie van de potentiaal FT1241. Wijzig in plaats daarvan die definitie."
     );
     assert_eq!(
         refused(&mut shell, "page.surface_view.set", view.clone()),
-        "folio 101 is geen paneellayoutpagina; een paneelaanzicht hoort op een paneellayoutpagina"
+        "folio 101 is geen paneellayoutpagina. Een paneelaanzicht kan alleen op een paneellayoutpagina worden geplaatst."
     );
     assert_eq!(
         refused(&mut shell, "rep.move", far.clone()),
-        "de verplaatsing brengt het symbool van -102F1 buiten het tekenbereik; verplaats minder rasterstappen"
+        "de verplaatsing zou het symbool van -102F1 te ver van de oorsprong van de pagina plaatsen. Verplaats minder rasterstappen."
     );
 
     assert!(strings::set_locale("en"));
     assert_eq!(
         refused(&mut shell, "potential.define", twice),
-        "this point already defines the potential FT1241; change that definition instead"
+        "this point already has a definition of the potential FT1241. Change that definition instead."
     );
     assert_eq!(
         refused(&mut shell, "page.surface_view.set", view),
-        "folio 101 is not a panel-layout page; a surface view goes on a panel-layout page"
+        "folio 101 is not a panel-layout page. A surface view can only be placed on a panel-layout page."
     );
     assert_eq!(
         refused(&mut shell, "rep.move", far),
-        "the move takes the symbol of -102F1 outside the drawable range; move it fewer grid steps"
+        "the move would place the symbol of -102F1 too far from the page origin. Move it by fewer grid steps."
     );
     shell.shutdown();
 }
@@ -131,14 +131,12 @@ fn a_route_off_its_junction_is_refused_with_the_aftakking() {
     assert!(strings::set_locale("nl"));
     assert_eq!(
         refused(&mut shell, "connection.route", route.clone()),
-        "het einde van de draad op x 85.5, y 77.6 mm op pagina 102 sluit niet aan op de aftakking op x 85.5, y \
-         80.2 mm; laat de draad op de aftakking eindigen"
+        "het einde van de draad op x 85.5, y 77.6 mm op pagina 102 sluit niet aan op de aftakking op x 85.5, y 80.2 mm. Laat de draad op de aftakking eindigen."
     );
     assert!(strings::set_locale("en"));
     assert_eq!(
         refused(&mut shell, "connection.route", route),
-        "the wire's end at x 85.5, y 77.6 mm on page 102 does not meet the junction at x 85.5, y 80.2 mm; end the \
-         wire at its junction"
+        "the wire's end at x 85.5, y 77.6 mm on page 102 does not meet the junction at x 85.5, y 80.2 mm. End the wire at the junction."
     );
     shell.shutdown();
 }

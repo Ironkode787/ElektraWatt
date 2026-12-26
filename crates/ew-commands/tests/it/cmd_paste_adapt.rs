@@ -102,7 +102,7 @@ fn adapt_reuses_the_held_copy_of_another_version_in_one_step() {
     // The whole refusal, the held item named in words.
     assert_eq!(
         message,
-        "the project holds another version of FX-MCB-1PN; update from library first"
+        "the project has another version of FX-MCB-1PN. Update it from the library first."
     );
     // With adapt: the held copy serves the pasted device; the held version stays.
     e.execute(&paste(&pasted, &[held.id.cast()])).expect("adapted");
@@ -128,8 +128,7 @@ fn adapt_refuses_a_major_change_twice_listed_and_unrelated_copies() {
     // The whole refusal, one sentence with single spaces.
     assert_eq!(
         message,
-        "the project's version of FX-MCB-1PN differs from the pasted one in a major way (CP 2 (N) disappears, \
-         CP 3 (N) disappears); update instead"
+        "the version of FX-MCB-1PN in the project has major differences from the pasted one (connection point 2 (N) is removed, connection point 3 (N) is removed). Update it instead."
     );
     // A copy listed twice.
     let ok = version("1.1.0", &["1", "2", "N", "N"], "new");
@@ -140,7 +139,7 @@ fn adapt_refuses_a_major_change_twice_listed_and_unrelated_copies() {
     let other: Id<()> = Id::from_uuid(uuid(0xdead));
     let (path, message) = refusal(&mut e, &paste(&pasted, &[ok.id.cast(), other]));
     assert_eq!(path, "/adapt/1");
-    assert!(message.contains("names no copy"), "{message}");
+    assert!(message.contains("does not refer to a copy"), "{message}");
     // A held copy of the same hash is not "another version".
     let mut same = engine(model(&pasted));
     let (path, _) = refusal(&mut same, &paste(&pasted, &[pasted.id.cast()]));

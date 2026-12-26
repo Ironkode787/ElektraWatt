@@ -116,8 +116,8 @@ hint-wire-bend = Bend placed. Click a connection point to end the wire.
 hint-wire-bend-beside = The bend was placed next to a connection point, not on it. Click the point itself to end the wire there. { $p0 } removes the bend.
 hint-wire-start-beside = You clicked next to a connection point, not on it. Click the ring of the point to start a wire.
 hint-wire-ended-beside = The new wire bends next to a connection point but is not connected to it. { $p0 } removes the wire.
-hint-wire-click-tee = Click to connect to the line under the pointer with a bevel. { $p0 } changes the bevel to a dot. Alt+Click places a bend instead.
-hint-wire-click-dot = Click to connect to the line under the pointer with a dot. { $p0 } changes the dot to a bevel. Alt+Click places a bend instead.
+hint-wire-click-tee = Click to connect to the line under the pointer with a bevel. Press { $p0 } for a dot. Alt+Click places a bend instead.
+hint-wire-click-dot = Click to connect to the line under the pointer with a dot. Press { $p0 } for a bevel. Alt+Click places a bend instead.
 hint-wire-click-start = This is the start point. Click further away to place a bend.
 hint-wire-over-text = The route crosses a text. A route around the text is much longer.
 hint-wire-round = The wire goes around an object between these two points. Click free points to route it differently.
@@ -284,7 +284,7 @@ hud-ip-connects = connects to { $p0 }
 hud-supply-connects = { $p0 } connects to { $p1 }
 
 # The proposal's base is taken; the HUD and the placement toast say the name it gets.
-hud-ip-taken = { $p0 } is already in use. This point is named { $p1 }.
+hud-ip-taken = { $p0 } is in use, so this point is { $p1 }.
 
 # The IP tool's role in words, so "target" and "star source" explain themselves.
 hud-ip-source = source: the potential goes from here to the targets. One source per name

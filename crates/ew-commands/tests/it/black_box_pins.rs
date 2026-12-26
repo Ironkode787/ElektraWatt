@@ -504,7 +504,7 @@ fn a_box_the_grid_change_left_off_the_grid_takes_no_new_pin_off_it() {
     let rev = e.model().rev();
     assert_eq!(
         rejection(e.execute(&with_pin(o[1].x))),
-        "the box's connection point at x 97.2, y 120 mm on page 101 is not on the drawing grid; move it onto the grid"
+        "the box's connection point at x 97.2, y 120 mm on page 101 is not on the drawing grid. Move it onto the grid."
     );
     assert_eq!(e.model().rev(), rev, "nothing changed");
     let after = reshaped(&mut e, &with_pin(line(k - 1)))
@@ -924,7 +924,7 @@ fn an_off_grid_wire_corner_is_refused_in_words() {
     }));
     assert_eq!(
         reason,
-        "the wire's corner at x 15.9, y 7.9 mm on page 102 is not on the drawing grid; move the corner onto the grid"
+        "the wire's corner at x 15.9, y 7.9 mm on page 102 is not on the drawing grid. Move the corner onto the grid."
     );
 }
 
@@ -950,7 +950,7 @@ fn an_off_grid_position_is_refused_in_words() {
     }));
     assert_eq!(
         reason,
-        "the position at x 8.4, y 15.9 mm on page 102 is not on the drawing grid; move it onto the grid"
+        "the position at x 8.4, y 15.9 mm on page 102 is not on the drawing grid. Move it onto the grid."
     );
 }
 
@@ -997,7 +997,7 @@ fn an_off_grid_paste_point_is_refused_in_words() {
             assert_eq!(path, "/at");
             assert_eq!(
                 text.english(),
-                "the paste point at x 8.4, y 15.9 mm on page 101 is not on the drawing grid; paste at a point on the grid"
+                "the paste point at x 8.4, y 15.9 mm on page 101 is not on the drawing grid. Paste at a point on the grid."
             );
         }
         other => panic!("{other:?}"),

@@ -597,7 +597,11 @@ fn a_copied_segment_and_a_copy_of_another_project_take_a_new_strip() {
         let on = s.strips_to_go_on(&terminal, page).expect("its strip");
         (on.here, on.words)
     };
-    assert_eq!(on(pages[0]), (true, "-X1031:1".to_owned()), "U is taken there");
+    assert_eq!(
+        on(pages[0]),
+        (true, "-X1031:1".to_owned()),
+        "U is already in use there"
+    );
     assert!(!on(pages[1]).0, "none of its terminals is drawn on 104");
     let both = copied(&[alone[0], segments[0]]);
     assert_eq!(s.strips_to_go_on(&both, pages[0]), None);

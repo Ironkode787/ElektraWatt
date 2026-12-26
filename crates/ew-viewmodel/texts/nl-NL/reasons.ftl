@@ -33,7 +33,7 @@ error-join-device = Kan niet bij { $p0 } voegen: { $p1 }
 error-join-not-device = { $p0 } is geen apparaat
 error-join-no-slot = { $p0 } heeft geen ongeplaatste functie { $p1 }. Gebruik device={ $p0 } om er een toe te voegen als hulpfunctie.
 error-join-slots = { $p0 } heeft { $p1 } ongeplaatste functies { $p2 }. Geef een van { $p3 } op.
-error-join-unknown-slot = { $p0 } heeft geen ongeplaatste functie { $p2 } op positie { $p1 }. Ongeplaatste posities: { $p3 }
+error-join-unknown-slot = { $p0 } heeft geen ongeplaatste functie { $p2 } op positie { $p1 }. Ongeplaatste posities: { $p3 }.
 error-join-none = geen
 reason-rep-type-not-allowed = Dit symbool kan niet op dit type pagina worden geplaatst
 reason-rep-type-pages = Hoort op een pagina van het type { $p0 }
@@ -55,7 +55,7 @@ reason-no-grid-mismatch = Het gekozen symbool is getekend op het raster van deze
 reason-not-editable = Symbolen kunnen alleen op een getekende pagina worden geplaatst, in een project dat niet alleen-lezen is
 reason-page-type-no-symbols = Op { $p0 } kunnen geen symbolen of draden worden getekend. Teken op een schemapagina.
 reason-page-type-no-devices = Op { $p0 } kunnen geen apparaten worden geplaatst. Plaats ze op een schemapagina. Om een artikel te bekijken of te maken, opent u Project ▸ Artikelen.
-reason-page-type-no-symbols-panel = Op een paneellayoutpagina kunnen geen symbolen of draden worden getekend. Sleep een apparaat uit Ongeplaatste apparaten in de linkerbalk op de plaat, of kies Rail automatisch vullen.
+reason-page-type-no-symbols-panel = Een paneellayoutpagina heeft geen symbolen of draden. Sleep een apparaat uit Ongeplaatste apparaten in de linkerbalk op de plaat, of kies Rail automatisch vullen.
 reason-route-handle = Selecteer één draad om de grepen te doorlopen
 reason-route-handle-move = Kies eerst een greep van de geselecteerde draad
 reason-wire-dot = De punt is voor een aftakking tussen twee draden. Teken eerst een draad.

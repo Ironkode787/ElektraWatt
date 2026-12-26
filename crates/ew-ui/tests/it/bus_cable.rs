@@ -71,7 +71,7 @@ fn a_guide_link_names_its_page_in_a_visual_run() {
     d.input(&key("F1"));
     d.settle();
     let toast = d.shell_mut().toast().map(|t| t.text.clone()).unwrap_or_default();
-    assert!(toast.starts_with("The guide's page: book/"), "{toast}");
+    assert!(toast.starts_with("Page in the guide: book/"), "{toast}");
     assert!(toast.contains(".html#"), "{toast}");
 }
 
@@ -157,7 +157,7 @@ fn a_bus_line_takes_a_dp_cable_and_a_plug_at_each_end() {
         assert!(
             part.options
                 .iter()
-                .any(|(_, w)| w.contains("not made for PROFIBUS DP")),
+                .any(|(_, w)| w.contains("not suitable for PROFIBUS DP")),
             "another cable says it is not made for the bus: {:?}",
             part.options
         );

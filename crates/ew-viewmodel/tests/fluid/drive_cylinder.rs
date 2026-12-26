@@ -150,7 +150,7 @@ fn the_location_chosen_on_the_card_is_the_columns() {
 fn drive_is_greyed_in_words_where_a_valve_drives_already() {
     let tmp = Tmp::new("drive-menus");
     let mut s = tmp.sample_in(Mode::Headless, true, PAGE);
-    let why = format!("{DRIVING} drives {DRIVEN} already: choose a position that drives nothing");
+    let why = format!("{DRIVING} already drives {DRIVEN}. Choose a position that does not drive anything.");
     // The symbol of `device` on the page selected alone: the terminal's box drawn as its positions, a valve's symbol.
     let symbol = |s: &mut ShellModel, device: &str| {
         let rep = tables(s)
@@ -257,8 +257,9 @@ fn a_stand_alone_valve_that_cannot_take_a_column_is_refused_in_words() {
     let words = failed(&mut s, "preview.apply", json!({}));
     assert!(
         words.starts_with("the column of -")
-            && words
-                .contains(" grid steps above the valve and the drawing area leaves 2: move the valve down"),
+            && words.contains(
+                " grid steps above the valve, but the drawing area has only 2. Move the valve down"
+            ),
         "{words}"
     );
     done(&mut s, "preview.cancel", json!({}));
@@ -266,7 +267,7 @@ fn a_stand_alone_valve_that_cannot_take_a_column_is_refused_in_words() {
     done(&mut s, "fluid.drive", json!({}));
     let words = failed(&mut s, "preview.apply", json!({}));
     assert!(
-        words.ends_with(" point right: turn the valve so that they point up"),
+        words.ends_with(" point right. Turn the valve so that they point up."),
         "{words}"
     );
     done(&mut s, "preview.cancel", json!({}));
@@ -275,7 +276,7 @@ fn a_stand_alone_valve_that_cannot_take_a_column_is_refused_in_words() {
     // The actuator the card offers first: the sample's own cylinder part where it has one.
     assert!(
         words.contains(" has one working port and EW-GEN-CYL-")
-            && words.ends_with(" needs two: choose a single-acting actuator or a 5/2 or 5/3 valve"),
+            && words.ends_with(" needs two. Choose a single-acting actuator or a 5/2 or 5/3 valve."),
         "{words}"
     );
 }

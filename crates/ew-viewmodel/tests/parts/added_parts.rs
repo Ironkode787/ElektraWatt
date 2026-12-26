@@ -709,7 +709,7 @@ fn replace_part_on_a_row_changes_that_use_alone_on_every_kind_of_device() {
         }
         match s.dispatch("part.pick", &json!({"part": copy(&own)})) {
             Outcome::Failed { message } => assert!(
-                message.contains("as its own part already") && !message.contains("item"),
+                message.contains("as its own part") && !message.contains("item"),
                 "{reference}: {message}"
             ),
             other => panic!("{reference}: P twice as its own: {other:?}"),

@@ -338,7 +338,7 @@ fn fields_set_embeds_its_copies() {
         CmdError::InvalidParams { path, text, .. } => {
             assert_eq!(path, "/copies/0");
             assert!(
-                text.english().contains("update from library"),
+                text.english().contains("it from the library"),
                 "{text}",
                 text = text.english()
             );

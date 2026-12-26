@@ -398,7 +398,7 @@ fn insert_delete_and_move_rows() {
     match shell.dispatch("strip.move", &json!({"before": "end"})) {
         Outcome::Failed { message } => assert!(
             message.contains(
-                "the move would split bridge group 1 (terminals 1, 3, 2, 4); remove terminal 2 from the group first"
+                "the move would split bridge group 1 (terminals 1, 3, 2, 4). Instead, delete the bridges of terminal 2 first to remove it from the group, or move the whole group."
             ),
             "{message}"
         ),

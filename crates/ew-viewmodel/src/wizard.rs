@@ -707,7 +707,7 @@ impl Refusal {
             Refusal::Reason(key) => strings::text(*key).to_owned(),
             Refusal::Logo(why) => strings::format(
                 key!("wizard-error-logo-refused"),
-                &[&crate::shell::tools::rejected_words(why)],
+                &[strings::without_stop(&crate::shell::tools::rejected_words(why))],
             ),
             Refusal::Said(why) => strings::render(why),
         }

@@ -294,7 +294,7 @@ fn a_block_moved_replaced_or_removed_keeps_its_placement_apart() {
         assert_eq!(
             said,
             [format!(
-                "EW-GEN-MCB-1 (added part {n2}) is taken off -102F1, and its placement out of the cabinet layout with it"
+                "EW-GEN-MCB-1 (added part {n2}) is removed from -102F1 and from the cabinet layout"
             )]
         );
         assert!(
@@ -322,7 +322,7 @@ fn a_removed_block_takes_its_placement_and_a_part_added_after_waits() {
         assert_eq!(
             b.remove(n1),
             [format!(
-                "{number} (added part {n1}) is taken off -102F1, and its placement out of the cabinet layout with it"
+                "{number} (added part {n1}) is removed from -102F1 and from the cabinet layout"
             )]
         );
         assert!(b.placement(first).is_none(), "block 1's placement went with it");
@@ -1046,7 +1046,7 @@ fn further_uses_without_a_number_follow_by_their_part() {
     let said = set(&mut b.s, &[mcb4]);
     assert_eq!(
         said,
-        ["EW-GEN-MCB-1 is taken off -102F1, and its placement out of the cabinet layout with it"]
+        ["EW-GEN-MCB-1 is removed from -102F1 and from the cabinet layout"]
     );
     assert!(
         b.placement(own).is_none(),
@@ -1111,9 +1111,7 @@ fn replace_all_and_a_paste_put_no_block_where_it_was_never_placed() {
             .map(ew_api::Text::english)
             .collect();
         for n in [n1, n2] {
-            let gone = format!(
-                "(added part {n}) is taken off -102F1, and its placement out of the cabinet layout with it"
-            );
+            let gone = format!("(added part {n}) is removed from -102F1 and from the cabinet layout");
             assert!(said.iter().any(|s| s.ends_with(&gone)), "{gone}: {said:?}");
         }
         assert!(b.placement(first).is_none() && b.placement(second).is_none());
@@ -1546,8 +1544,7 @@ fn replace_part_on_a_row_names_its_use_and_the_others_stand_with_their_placement
     match s.execute(&cmd) {
         Err(CmdError::Rejected { text, .. }) => assert_eq!(
             text.english(),
-            "-102F1 has EW-GEN-MCB-1 as its own part already, and a device has a part as its own only once: choose another \
-             part, or replace one of its added parts instead"
+            "-102F1 already has EW-GEN-MCB-1 as its own part. Choose another part, or replace one of the added parts instead."
         ),
         other => panic!("two own P: {other:?}"),
     }

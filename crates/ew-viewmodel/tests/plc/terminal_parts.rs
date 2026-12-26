@@ -148,7 +148,7 @@ fn the_station_view_changes_the_parts() {
     assert!(
         next.2
             .as_deref()
-            .is_some_and(|why| why.contains("do not fit on 103")),
+            .is_some_and(|why| why.contains("do not fit at the")),
         "{next:?}"
     );
     for label in ["Start a part here", "Move part to page"] {

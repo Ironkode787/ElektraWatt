@@ -354,7 +354,7 @@ fn swap_on_rail_1_and_rail_2() {
     );
     assert_eq!(
         refusal(across),
-        "Swap works within one rail; use push or free to place it there."
+        "Swap only works within one rail. Use push or free to place it there."
     );
     assert_eq!(
         refusal(mv(&mut s, f1, 100, "swap")),

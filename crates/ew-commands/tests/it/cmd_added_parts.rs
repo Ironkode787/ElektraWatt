@@ -420,15 +420,15 @@ fn a_contact_without_a_part_joins_any_device_but_a_terminal_a_strip_or_a_cable()
     let rev = e.model().rev();
     refused_with(
         e.execute(&join(REP_S3, DEV_T1)),
-        "is a terminal: it takes no further function",
+        "is a terminal and cannot have more functions",
     );
     refused_with(
         e.execute(&join(REP_S3, DEV_X1031)),
-        "is a terminal strip: it takes no further function",
+        "is a terminal strip and cannot have more functions",
     );
     refused_with(
         e.execute(&join(REP_S3, DEV_3W1)),
-        "is a cable: it takes no further function",
+        "is a cable and cannot have more functions",
     );
     assert_eq!(e.model().rev(), rev, "nothing written");
 }
@@ -489,12 +489,12 @@ fn a_spare_contact_joins_alone_and_is_refused_while_its_coil_is_drawn() {
     assert!(get::<Device>(&e, DEV_K3).is_none(), "the second contactor goes");
     assert!(get::<Function>(&e, FN_K3_COIL).is_none(), "its coil goes with it");
     let said = notices(&r);
-    assert!(said.contains("K13 went with its part MY-K"), "{said}");
+    assert!(said.contains("K13 was removed with its part MY-K"), "{said}");
     let f = get::<Function>(&e, FN_K3_NO).expect("the contact");
     assert_eq!((f.device, f.added, f.template_entry), (Some(DEV_Q1), None, None));
     refused_with(
         e.execute(&join(REP_K2_NO, DEV_Q1)),
-        "has other symbols or wires. Join it by its main symbol",
+        "has other symbols or wires. Join it by the main symbol",
     );
 }
 
@@ -836,7 +836,7 @@ fn take_off_is_refused_in_words_at_its_place() {
                 let said = text.english();
                 assert_eq!((path.as_str(), text.key()), (at, key), "{said}");
                 assert!(
-                    key != "refusal-assign-take-off-device" || said.contains("only from a device"),
+                    key != "refusal-assign-take-off-device" || said.contains("only be removed from a device"),
                     "{said}"
                 );
             }
@@ -1035,7 +1035,10 @@ fn an_accessory_choice_the_join_drops_is_named() {
         "the device keeps its own choice"
     );
     let said = notices(&r);
-    assert!(said.contains("choice for the accessory MY-ACC went"), "{said}");
+    assert!(
+        said.contains(" for the accessory MY-ACC was removed, and"),
+        "{said}"
+    );
 }
 
 /// A kept accessory is one part with My parts' own copy of it: a device that chose about both keeps its choice about My
@@ -1273,7 +1276,7 @@ fn a_second_use_of_a_part_takes_the_next_free_number_on_every_kind_of_device() {
                 assert_eq!(id, ew_model::PART_USES_APART);
                 let words = text.english();
                 assert!(
-                    words.contains("each added part of a device has a number of its own"),
+                    words.contains("each added part of a device has its own"),
                     "{words}"
                 );
             }
@@ -1326,7 +1329,7 @@ fn a_replace_names_one_use_by_its_part_and_its_number_on_every_kind_of_device() 
             CmdError::Rejected { text, .. } => {
                 assert_eq!(text.key(), "refusal-assign-own-twice");
                 assert!(
-                    text.english().contains("as its own part already"),
+                    text.english().contains("as its own part"),
                     "{text}",
                     text = text.english()
                 );

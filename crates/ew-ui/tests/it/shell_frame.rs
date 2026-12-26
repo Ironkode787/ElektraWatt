@@ -115,7 +115,7 @@ fn the_quick_switches_and_the_privacy_link_change_settings() {
     settle(&mut h);
     assert!(h.state().shell().first_run().is_some());
     let _ = h.get_by_label(
-        "ElektraWatt makes no network connection by itself. This version has no update check and sends no crash \
+        "ElektraWatt does not connect to the network automatically. This version has no update check and sends no crash \
          reports.",
     );
     assert!(h.query_by_role(egui::Role::CheckBox).is_none());

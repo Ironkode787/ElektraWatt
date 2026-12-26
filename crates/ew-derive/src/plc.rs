@@ -240,8 +240,8 @@ pub fn default_profile() -> String {
 /// An address text in the notation of the profile `profile` (`id@version`) at hand (`at_hand`), in the stored form
 /// of a channel's `Manual` address: `"I4.0"` under the TIA profile is input byte 4, bit 0. The error
 /// is the message a refusal shows: an example address of the channel's own area `area` in the profile's notation
-/// (`type one such as I0.1`) for a text that does not parse, or that the profile is not one at hand ("not an address
-/// profile of this build or of the project").
+/// (`Enter an address such as I0.1`) for a text that does not parse, or that the profile is not one at hand ("not an
+/// address profile in this version or in the project").
 pub fn parse_plc_address(
     at_hand: &[Arc<AddressProfile>],
     profile: &str,
@@ -250,8 +250,8 @@ pub fn parse_plc_address(
 ) -> Result<ew_schema::PlcAddress, String> {
     let Some(p) = pinned_profile(at_hand, profile) else {
         return Err(format!(
-            "`{profile}` is not an address profile of this build or of the project, so an address text cannot be \
-             read; give auto, excluded or tbd"
+            "`{profile}` is not an address profile in this version or in the project. Enter auto, excluded or tbd \
+             instead."
         ));
     };
     if !p.absolute {
@@ -259,7 +259,7 @@ pub fn parse_plc_address(
     }
     let Some(a) = p.parse(text) else {
         return Err(format!(
-            "`{text}` is not an address: type one such as {}",
+            "`{text}` is not a valid address. Enter an address such as {}.",
             address_example(&p, area)
         ));
     };
@@ -286,8 +286,8 @@ pub fn channel_area(kind: &ChannelKind) -> Area {
 /// Why a tag-based profile reads no address text (FR-PLC-009).
 fn tag_based(profile: &str) -> String {
     format!(
-        "profile {profile} renders its addresses from the station and the slot, so none is typed; give auto, \
-         excluded or tbd"
+        "profile {profile} derives the addresses from the station and the slot. An address cannot be typed. Use \
+         auto, excluded or tbd."
     )
 }
 
@@ -313,7 +313,7 @@ pub fn stored(a: ew_plcaddr::PlcAddress) -> ew_schema::PlcAddress {
 /// form of a `Manual` start (`plc.set_start`): the area and the byte, no size and no bit (`"Q10"`,
 /// `"Q10.0"` and `"QB10"` under the TIA profile are output byte 10; see [`AddressProfile::parse_start`]); a byte
 /// number alone (`"10"`) is that byte in the area `area` of the field it is typed into. The error is the message a
-/// refusal shows, naming an example start of `area` in the profile's notation (`type its byte, such as 10, or its
+/// refusal shows, naming an example start of `area` in the profile's notation (`Enter the byte, such as 10, or the
 /// address, such as I10.0`).
 pub fn parse_plc_start(
     at_hand: &[Arc<AddressProfile>],
@@ -323,8 +323,8 @@ pub fn parse_plc_start(
 ) -> Result<ew_schema::PlcAddress, String> {
     let Some(p) = pinned_profile(at_hand, profile) else {
         return Err(format!(
-            "`{profile}` is not an address profile of this build or of the project, so a start text cannot be read; \
-             give auto, excluded or tbd"
+            "`{profile}` is not an address profile in this version or in the project. Enter auto, excluded or tbd \
+             instead."
         ));
     };
     if !p.absolute {
@@ -336,7 +336,7 @@ pub fn parse_plc_start(
         .flatten();
     let Some((area, byte)) = byte_alone.or_else(|| p.parse_start(text)) else {
         return Err(format!(
-            "`{text}` is not a start: type its byte, such as 10, or its address, such as {}",
+            "`{text}` is not a valid start. Enter the byte, such as 10, or the address, such as {}.",
             start_address_example(&p, area)
         ));
     };

@@ -99,7 +99,7 @@ fn an_injected_device_loss_moves_the_canvas_to_the_cpu_for_the_session() {
     assert_eq!(backend(&h), "CPU");
     let text = banner(&h).expect("a banner");
     assert!(
-        text.contains("rest of this session") && text.contains("reset"),
+        text.contains("until you restart the program") && text.contains("reset"),
         "{text}"
     );
     assert!(h.state().shell().status_fields(false).contains(&"CPU".to_owned()));

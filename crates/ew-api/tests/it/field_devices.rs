@@ -355,7 +355,7 @@ fn a_mounted_sensor_takes_its_actuator_s_location() {
     );
     assert!(
         refused.ends_with(&format!(
-            "{sensor} is mounted on {cylinder} and takes its location from it: change it on {cylinder}"
+            "{sensor} is mounted on {cylinder} and has the same location. Change it on {cylinder}."
         )),
         "{refused}"
     );
@@ -561,7 +561,7 @@ fn a_mount_that_goes_round_is_refused_in_words() {
         .to_string();
     assert!(
         refused.ends_with(&format!(
-            "{WIRED} cannot be mounted on {CYLINDER}: {CYLINDER} takes its structure from {WIRED}"
+            "{WIRED} cannot be mounted on {CYLINDER} because {CYLINDER} gets its structure from {WIRED}"
         )),
         "{refused}"
     );

@@ -204,7 +204,7 @@ fn a_frozen_tag_keeps_in_a_node_of_its_own_and_is_cleared_without_one() {
     assert_eq!(
         said,
         [format!(
-            "copies that take the scheme's tag on their new page, as the rename left their frozen tags as they were: {tag}"
+            "copies that get a new tag from the scheme on their new page, because the rename did not change their frozen tags: {tag}"
         )]
     );
     assert_ne!(tag, "-X5", "the copy's own tag, not its original's");

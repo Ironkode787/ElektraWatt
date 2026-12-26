@@ -540,7 +540,7 @@ fn a_rejection_points_at_the_culprit() {
             "connection.draw",
             json!({"a": cp(json!("one")), "b": junction}),
             "/a/cp/idx",
-            "where a whole number from 0 to 65535 belongs",
+            "must be a whole number from 0 to 65535",
         ),
         (
             "connection.draw",
@@ -584,7 +584,7 @@ fn a_rejection_points_at_the_culprit() {
             "",
         ),
         // Parameters of the wrong shape are rejected at the root.
-        ("page.create", json!([1, 2]), "", "where an object belongs"),
+        ("page.create", json!([1, 2]), "", "must be an object"),
     ];
     for (name, params, pointer, word) in cases {
         let (command, path, message) = invalid(name, params.clone());

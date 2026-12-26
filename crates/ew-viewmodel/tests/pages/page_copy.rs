@@ -274,7 +274,7 @@ fn the_form_takes_the_rule_and_the_card_names_what_stays_on_other_pages() {
     let notices = s.preview_pane().notice_words().join("\n");
     let row = notices
         .lines()
-        .find(|l| l.starts_with("Copies that draw only what stood on the copied pages"))
+        .find(|l| l.starts_with("Copies that show only what was on the copied pages"))
         .unwrap_or_else(|| panic!("the card names the relay's and the strip's copies: {notices}"))
         .to_owned();
     assert!(

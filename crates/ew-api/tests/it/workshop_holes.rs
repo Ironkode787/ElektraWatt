@@ -94,16 +94,17 @@ fn the_shops_hole_settings_are_rows_a_person_sets() {
         (ew_schema::Screw::M5, 200 * MM, 25 * MM)
     );
     assert_eq!(row(&s, "rail_fixing.pitch").0, "200 mm");
-    assert!(refusal(&mut s, &set("min_web", json!(0))).contains("0 mm is no web between holes"));
+    assert!(refusal(&mut s, &set("min_web", json!(0))).contains("0 mm is not a valid web between holes"));
     assert!(
-        refusal(&mut s, &set("rail_fixing.pitch", json!(0))).contains("is no distance between fixing holes")
+        refusal(&mut s, &set("rail_fixing.pitch", json!(0)))
+            .contains("is not a valid distance between fixing holes")
     );
     assert!(
         refusal(&mut s, &set("rail_fixing.pitch", json!(5_000 * MM)))
             .contains("is longer than the longest rail"),
         "a pitch no rail of the project holds"
     );
-    assert!(refusal(&mut s, &set("duct_fixing.from_end", json!(-MM))).contains("less than nothing"));
+    assert!(refusal(&mut s, &set("duct_fixing.from_end", json!(-MM))).contains("less than zero"));
     for (member, value) in [("rail_fixing.screw", json!("m7")), ("datum", json!("middle"))] {
         assert!(!refusal(&mut s, &set(member, value)).is_empty(), "{member}");
     }
@@ -180,7 +181,7 @@ fn a_changed_fixing_resets_the_holes_moved_on_its_rails_and_says_so() {
     assert!(
         notices
             .iter()
-            .any(|n| n.starts_with("1 hole moved or left out on rail ") && n.contains(" is reset")),
+            .any(|n| n.starts_with("1 moved or omitted hole on rail ") && n.contains(" is reset")),
         "{notices:?}"
     );
     let before = s.history().cursor();
@@ -226,8 +227,8 @@ fn a_duct_cut_by_another_says_its_cut_length_and_resets_the_holes_that_moved() {
     assert!(
         notices
             .iter()
-            .any(|n| n.starts_with("2 holes moved or left out on duct ")
-                && n.ends_with(" are reset: the fixing holes stand elsewhere now")),
+            .any(|n| n.starts_with("2 moved or omitted holes on duct ")
+                && n.ends_with(" are reset because the positions of the fixing holes have changed")),
         "{notices:?}"
     );
     s.commit(preview).expect("applied");

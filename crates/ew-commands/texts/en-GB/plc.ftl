@@ -6,8 +6,8 @@
 # `{ $p1 }`, ... are the arguments, always strings. The source language and the fallback of every other.
 
 plc-import-state-apply = applied
-plc-import-state-rejected = rejected: the project owns it
-plc-import-state-kept = kept: the project changed it
+plc-import-state-rejected = rejected because the project owns it
+plc-import-state-kept = kept because it was changed in the project
 plc-import-state-pending = pending
 plc-import-state-conflict = in conflict
 plc-object-station = station

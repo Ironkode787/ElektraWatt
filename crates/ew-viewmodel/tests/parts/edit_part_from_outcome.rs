@@ -494,14 +494,20 @@ fn a_duct_and_a_rail_take_the_size_of_their_new_part() {
     ];
     let toast = own(&mut s, "EW-GEN-DUCT-1", &size);
     assert_eq!(sizes(&s), ["Ts35x7_5", "Ts35x7_5", "60 × 80"]);
-    assert!(toast.ends_with("took the size of the new part: 1."), "{toast}");
+    assert!(
+        toast.ends_with("changed to the size of the new part: 1."),
+        "{toast}"
+    );
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(sizes(&s), before, "one step");
     done(&mut s, "edit.redo", json!({}));
     let deep = [("part_number", "OWN-RAIL"), ("sections.rail.profile", "ts35x15")];
     let toast = own(&mut s, "EW-GEN-RAIL-1", &deep);
     assert_eq!(sizes(&s), ["Ts35x15", "Ts35x15", "60 × 80"]);
-    assert!(toast.ends_with("took the size of the new part: 2."), "{toast}");
+    assert!(
+        toast.ends_with("changed to the size of the new part: 2."),
+        "{toast}"
+    );
     // The Part row gives the duct the starter part again.
     let duct = s.panel_tables().expect("the plate").carriers[2].id.to_string();
     done(&mut s, "select.set", json!({"ids": [duct]}));
@@ -512,7 +518,10 @@ fn a_duct_and_a_rail_take_the_size_of_their_new_part() {
     );
     assert_eq!(sizes(&s)[2], "40 × 60");
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
-    assert!(toast.ends_with("took the size of the new part: 1."), "{toast}");
+    assert!(
+        toast.ends_with("changed to the size of the new part: 1."),
+        "{toast}"
+    );
     // A width set by hand stays on another part of the same size.
     done(
         &mut s,
@@ -587,7 +596,10 @@ fn a_use_keeps_its_variant_on_his_own_part_or_the_message_names_it() {
     done(&mut s, "part.replace", json!({}));
     done(&mut s, "part.pick", json!({"part": "EW-GEN-TRM-2"}));
     let said = s.toast().map(|t| t.text.clone()).unwrap_or_default();
-    assert!(said.contains("The variant BU went from -X1011:N"), "{said}");
+    assert!(
+        said.contains("The variant BU was removed from -X1011:N"),
+        "{said}"
+    );
 }
 
 /// His own copy of a shielded cable's part takes the cable with a wire on its shield: a shield is no core on either

@@ -399,7 +399,7 @@ fn a_block_lands_in_member_order() {
     f.e.execute(&assembly(DEV_A1, f.rail1, Some(20), None)).unwrap();
     assert_eq!(
         reason(f.e.execute(&assembly(DEV_M1, f.rail1, Some(20), None))),
-        "Every member of -?A1 that mounts is already placed."
+        "All members of -?A1 that can be mounted are already placed."
     );
 }
 
@@ -462,11 +462,11 @@ fn place_assembly_refusals() {
     let before = lines(f.e.model());
     assert_eq!(
         reason(f.e.execute(&assembly(DEV_A1, f.rail1, Some(20), Some(PlaceMode::Swap)))),
-        "Swap works with one placement; place an assembly in free or push mode."
+        "Swap only works with one placement. Place an assembly in free or push mode."
     );
     assert_eq!(
         reason(f.e.execute(&assembly(DEV_A1, f.duct, Some(20), None))),
-        "An assembly is placed on a rail."
+        "An assembly can only be placed on a rail."
     );
     let on_surface = PlaceAssembly {
         carrier: PlaceOnParam::Surface(f.surface),
@@ -474,18 +474,18 @@ fn place_assembly_refusals() {
     };
     assert_eq!(
         reason(f.e.execute(&on_surface)),
-        "An assembly is placed on a rail."
+        "An assembly can only be placed on a rail."
     );
     assert_eq!(
         invalid(f.e.execute(&assembly(DEV_A1, f.rail1, None, None))),
         (
             "/s".to_owned(),
-            "no member of -?A1 is on rail 1 yet; give the position s".to_owned()
+            "no member of -?A1 is on rail 1 yet. Specify the position s.".to_owned()
         )
     );
     assert_eq!(
         reason(f.e.execute(&assembly(k(1), f.rail1, Some(20), None))),
-        "-?K1 is not part of an assembly; place it on its own."
+        "-?K1 is not part of an assembly. Place it separately."
     );
     assert_eq!(
         reason(f.e.execute(&assembly(DEV_B2, f.rail1, Some(20), None))),
@@ -640,7 +640,7 @@ fn auto_fill_refusals() {
     );
     assert_eq!(
         reason(f.e.execute(&fill(f.duct, None, FillOrder::Dt))),
-        "Auto-fill works on a rail."
+        "Auto-fill only works on a rail."
     );
     assert_eq!(
         invalid(f.e.execute(&fill(f.rail1, Some(vec![k(2), k(2)]), FillOrder::Dt))),
@@ -893,8 +893,7 @@ fn an_enclosure_from_its_part() {
     );
     assert_eq!(
         reason(e.execute(&from_part(vec![]))),
-        "location +J-E-2416 already has enclosure -UC1; a location has one enclosure. \
-         Choose another location, or edit -UC1"
+        "location +J-E-2416 already has enclosure -UC1 and can have only one. Choose another location, or edit -UC1."
     );
     e.undo(&Origin::Gui).unwrap();
     assert_eq!(lines(e.model()), before, "all gone, the copies included");
@@ -917,11 +916,11 @@ fn create_from_part_refusals_and_reuse() {
     };
     assert_eq!(
         reason(e.execute(&no_section)),
-        "MCB has no enclosure section; choose an enclosure part."
+        "MCB has no enclosure section. Choose an enclosure part."
     );
     assert_eq!(
         reason(e.execute(&from_part(vec![copy_json(enclosure_copy())]))),
-        "the enclosure part names a plate part that the project does not hold; add it to copies"
+        "the plate part of the enclosure part is not in the project. Add it to copies."
     );
     assert_eq!(invalid(e.execute(&from_part(vec![]))).0, "/part");
     let wrong_function = CreateEnclosureFromPart {
@@ -941,7 +940,7 @@ fn create_from_part_refusals_and_reuse() {
     };
     assert_eq!(
         reason(e.execute(&not_location)),
-        "node P01 is not a location; a layout space lays out a location"
+        "node P01 is not a location. Only a location can have a layout space."
     );
     let space: Id<LayoutSpace> = made(
         e.execute(&CreateLayoutSpace {
@@ -989,7 +988,7 @@ fn the_edits_change_one_member() {
         })),
         (
             "/name".to_owned(),
-            "give the name, or null to clear it".to_owned()
+            "enter the name, or null to clear it".to_owned()
         )
     );
     assert_eq!(
@@ -1026,7 +1025,7 @@ fn the_edits_change_one_member() {
             enclosure: f.enclosure,
             pose: turned
         })),
-        "an enclosure's pose is a translation at this version; give it without a turn"
+        "an enclosure cannot be turned in this version. Specify the pose without a turn."
     );
     assert_eq!(
         invalid(f.e.execute(&EditEnclosure {
@@ -1115,19 +1114,19 @@ fn edit_delete_on_layout_kinds() {
     let rail1 = (KindName::Carrier, f.rail1.cast());
     assert_eq!(
         reason(f.e.execute(&delete(&[rail1]))),
-        "Rail 1 holds 2 placements; use Delete carrier… to remove or rehome them."
+        "Rail 1 contains 2 placements. Use Delete carrier… to remove or move them."
     );
     assert_eq!(
         reason(f.e.execute(&delete(&[rail1, (KindName::Placement, p1.cast())]))),
-        "Rail 1 holds 1 placement; use Delete carrier… to remove or rehome them."
+        "Rail 1 contains 1 placement. Use Delete carrier… to remove or move them."
     );
     assert_eq!(
         reason(f.e.execute(&delete(&[(KindName::Enclosure, f.enclosure.cast())]))),
-        "Rail 1 holds 2 placements; use Delete carrier… to remove or rehome them."
+        "Rail 1 contains 2 placements. Use Delete carrier… to remove or move them."
     );
     assert_eq!(
         reason(f.e.execute(&delete(&[(KindName::LayoutSpace, f.space.cast())]))),
-        "Rail 1 holds 2 placements; use Delete carrier… to remove or rehome them."
+        "Rail 1 contains 2 placements. Use Delete carrier… to remove or move them."
     );
     assert_eq!(
         reason(f.e.execute(&delete(&[
@@ -1135,22 +1134,22 @@ fn edit_delete_on_layout_kinds() {
             (KindName::Placement, p1.cast()),
             (KindName::Placement, p2.cast()),
         ]))),
-        "The plate of -UC1 holds 1 placement; remove them first."
+        "The plate of -UC1 contains 1 placement. Remove them first."
     );
     assert_eq!(
         reason(f.e.execute(&delete(&[(KindName::Device, DEV_UC1.cast())]))),
-        "-UC1 carries an enclosure; delete the enclosure first."
+        "-UC1 has an enclosure on it. Delete the enclosure first."
     );
     assert_eq!(
         reason(f.e.execute(&delete(&[
             (KindName::Device, DEV_UC1.cast()),
             (KindName::Enclosure, f.enclosure.cast()),
         ]))),
-        "-UC1 carries an enclosure; delete the enclosure first."
+        "-UC1 has an enclosure on it. Delete the enclosure first."
     );
     assert_eq!(
         reason(f.e.execute(&delete(&[(KindName::MountingSurface, f.surface.cast())]))),
-        "The plate goes with its enclosure; delete the enclosure of -UC1."
+        "The plate belongs to its enclosure. Delete the enclosure of -UC1."
     );
     // A placement; an empty carrier; a carrier with all its placements.
     f.e.execute(&delete(&[(KindName::Placement, p3.cast())])).unwrap();
@@ -1219,7 +1218,7 @@ fn move_realises_another_part() {
     f.e.execute(&second).unwrap();
     assert_eq!(
         reason(f.e.execute(&mv(pl, 30, Some(ITEM_MCB), None))),
-        "-?KM1 is already placed with this part and function; move its placement instead"
+        "-?KM1 is already placed with this part and function. Move the existing placement instead."
     );
 }
 
@@ -1343,21 +1342,20 @@ fn a_surface_is_made_from_the_part_and_refused_in_words() {
     assert_eq!(d.frame.t[2], Nm(420 * MM), "at the front");
     assert_eq!(
         reason(f.e.execute(&face(f.enclosure, FaceParam::Plate, None))),
-        "-UC1's mounting plate is made with the enclosure; open its page with Door or other surface\u{2026} instead"
+        "the mounting plate of -UC1 already exists. Open its page with Door or other surface…"
     );
     assert_eq!(
         reason(f.e.execute(&face(f.enclosure, FaceParam::Door, None))),
-        "-UC1 door is made already"
+        "-UC1 door already exists"
     );
     assert_eq!(
         reason(f.e.execute(&face(f.enclosure, FaceParam::Door, Some(1)))),
-        "-UC1 has 1 door(s); choose one of them"
+        "-UC1 has 1 door(s). Choose one of them."
     );
     let mut flat = fx_with(&Spec { depth: false, ..FULL });
     assert_eq!(
         reason(flat.e.execute(&face(flat.enclosure, FaceParam::Bottom, None))),
-        "-UC1 was set without a size for its Bottom: type its width and height, or give its part the size and Change \
-         its cabinet\u{2026}"
+        "-UC1 has no size for the Bottom. Enter the width and height, or enter the size in the part and use Change its cabinet…"
     );
     // The refusal comes from the part's missing depth, where the window's Edit part… opens it (doc 07 §5.7).
     let refused = flat
@@ -1407,7 +1405,7 @@ fn of_two_doors_each_is_made_once() {
     assert_eq!(get(&f.e, left).unwrap().hinge, Some(ew_schema::Hinge::Left));
     assert_eq!(
         reason(f.e.execute(&face(f.enclosure, FaceParam::Door, Some(0)))),
-        "-UC1 left door is made already"
+        "-UC1 left door already exists"
     );
     let right: Id<MountingSurface> = made(f.e.execute(&face(f.enclosure, FaceParam::Door, Some(1))).unwrap());
     let r = get(&f.e, right).unwrap();
@@ -1415,7 +1413,7 @@ fn of_two_doors_each_is_made_once() {
     assert_eq!(r.hinge, Some(ew_schema::Hinge::Right));
     assert_eq!(
         reason(f.e.execute(&face(f.enclosure, FaceParam::Door, Some(1)))),
-        "-UC1 right door is made already"
+        "-UC1 right door already exists"
     );
 }
 

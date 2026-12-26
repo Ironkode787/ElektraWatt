@@ -728,7 +728,7 @@ save-part-pins-xrefs = { $p0 ->
     }
 save-part-other-projects = other projects with this part keep their copy until you open them and choose Update
 save-part-lists-none = the parts list does not change
-save-part-replaces = This project has other values than the sheet. Save replaces these: { $p0 }
+save-part-replaces = This project has other values than the sheet. Save replaces these: { $p0 }.
 reason-parts-save-asks = Save changes what is drawn or connected in this project. { $p0 } Save with confirm to make the change.
 reason-parts-save-replaces = Save replaces values that the sheet does not show. { $p0 } Save with confirm to replace them.
 parts-save-part = Save part

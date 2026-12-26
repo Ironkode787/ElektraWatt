@@ -175,7 +175,7 @@ fn a_part_that_is_no_module_is_refused_in_words() {
                 "part": {"part": {"copy": cpu.to_string()}, "qty": "1"}, "copies": copies}),
         })
         .expect_err("a CPU is no module");
-    assert!(format!("{err}").contains("is no PLC module"), "{err}");
+    assert!(format!("{err}").contains("is not a PLC module"), "{err}");
 }
 
 /// `valve_terminal.generate_overview` (FR-FLU-033, doc 11 §5.5) of the CPU station in a band two overview modules

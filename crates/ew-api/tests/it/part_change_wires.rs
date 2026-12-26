@@ -50,10 +50,7 @@ fn a_breaker_of_another_rating_names_the_wires_it_resizes() {
         "{notices:#?}"
     );
     assert!(resized[0].contains(" on wires 102."), "{notices:#?}");
-    assert!(
-        resized[0].ends_with(": the part's rating and pins decide them"),
-        "{notices:#?}"
-    );
+    assert!(resized[0].ends_with(" and 1 more"), "{notices:#?}");
 }
 
 /// A device's own rated current, typed in its Rated current row in Properties, sizes the wires as a part's does: the
@@ -178,7 +175,7 @@ fn a_library_update_of_a_ducts_part_resizes_the_duct() {
     let notices: Vec<String> = (preview.outcome().notices.iter())
         .map(ew_api::Text::english)
         .collect();
-    let said = "Rails and ducts that took the size of the new part: 1";
+    let said = "Rails and ducts changed to the size of the new part: 1";
     assert!(notices.iter().any(|n| n == said), "{notices:#?}");
     s.commit(preview).expect("the update commits");
     assert_eq!(size(&s), (45, 80));

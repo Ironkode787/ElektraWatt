@@ -235,7 +235,7 @@ fn bond_create_refuses_a_wire_between_other_points() {
     let wrong = bond(cp_param(FN_102F2, 1), cp_param(FN_102G1, 1), CON_W27);
     let words = reason(e.execute(&wrong));
     assert!(
-        words.contains("does not run between the bond's two ends") && words.contains("the junction at "),
+        words.contains("does not run between the two ends") && words.contains("the junction at "),
         "{words}"
     );
     // One end right is not enough.

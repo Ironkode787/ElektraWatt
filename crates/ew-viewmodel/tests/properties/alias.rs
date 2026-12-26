@@ -317,7 +317,7 @@ fn a_refused_command_shows_its_reason_alone() {
     assert_eq!(failed["outcome"], "failed", "{failed}");
     assert_eq!(
         failed["message"],
-        "folio 101 is not a panel-layout page; a surface view goes on a panel-layout page"
+        "folio 101 is not a panel-layout page. A surface view can only be placed on a panel-layout page."
     );
     shell.shutdown();
 }

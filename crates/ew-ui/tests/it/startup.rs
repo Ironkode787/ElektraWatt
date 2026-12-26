@@ -42,7 +42,7 @@ fn the_start_up_dialog_offers_the_crash_log() {
     assert!(h.query_by_label("ElektraWatt stopped unexpectedly").is_some());
     assert!(
         h.query_by_label(&format!(
-            "ElektraWatt stopped unexpectedly on 2026-11-04 10:15 UTC; no project had unsaved changes. Its log is in \
+            "ElektraWatt stopped unexpectedly on 2026-11-04 10:15 UTC. No project had unsaved changes. The log is in \
              {folder}."
         ))
         .is_some()

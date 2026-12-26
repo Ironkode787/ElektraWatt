@@ -321,7 +321,7 @@ fn the_refusals_name_the_way_out_and_change_nothing() {
     );
     assert_eq!(
         taken,
-        "+CAB3 has a layout of its own. Choose a location without one, or merge +CAB into +CAB3."
+        "+CAB3 already has a layout. Choose a location without one, or merge +CAB into +CAB3."
     );
     let function = failed(
         &mut s,
@@ -383,7 +383,7 @@ fn merge_shows_its_card_before_it_deletes() {
         notices.iter().any(|n| n.starts_with("Devices moved: ")),
         "{notices:?}"
     );
-    let estimates = (notices.iter()).position(|n| n.starts_with("Estimated lengths moved: "));
+    let estimates = (notices.iter()).position(|n| n.starts_with("The estimated lengths of "));
     assert!(
         estimates.is_some_and(|i| i + 1 < notices.len()),
         "the estimates' line before the last: {notices:?}"

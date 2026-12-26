@@ -1359,7 +1359,7 @@ fn the_selected_things_move_together_and_a_held_key_is_one_undo_step() {
     );
     assert_eq!(
         shell.tool_announcement(),
-        Some("Nothing moved: -101F1 stands on rail 1 and moves along it only, and 1 more.")
+        Some("Nothing moved: -101F1 is on rail 1 and can only move along it, and 1 more.")
     );
     assert_eq!(
         key(&mut shell, "tool.mirror_x"),

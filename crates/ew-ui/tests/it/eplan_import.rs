@@ -70,7 +70,7 @@ fn an_edz_asks_the_terms_once_then_its_set_updates_the_part_copy_and_fills_my_pa
             ..
         })
     ));
-    h.get_by_label_contains("terms restrict");
+    h.get_by_label_contains("restrict the data");
     support::assert_accessible(&h);
     h.get_by_label("Continue").click();
     support::finish_jobs(&mut h);
@@ -82,7 +82,7 @@ fn an_edz_asks_the_terms_once_then_its_set_updates_the_part_copy_and_fills_my_pa
         h.state().shell().import_set().and_then(|s| s.copies),
         Some((1, 1))
     );
-    h.get_by_label_contains("This project holds copies of 1 of these parts");
+    h.get_by_label_contains("This project has copies of 1 of these parts");
     support::assert_accessible(&h);
     h.get_by_label("Update them…").click();
     settle(&mut h);
@@ -92,7 +92,7 @@ fn an_edz_asks_the_terms_once_then_its_set_updates_the_part_copy_and_fills_my_pa
     );
     support::dispatch(&mut h, "preview.cancel", json!({}));
     // The part is only in this project: its row is refused with the way, which makes it his, so that it stays one part.
-    h.get_by_label_contains("Row 2 is refused: only in this project: keep it in My parts first");
+    h.get_by_label_contains("Row 2 cannot be imported: only in this project. Keep it in My parts first");
     support::dispatch(&mut h, "parts.open", json!({"part": "2904602"}));
     support::dispatch(&mut h, "parts.keep", json!({}));
     settle(&mut h);

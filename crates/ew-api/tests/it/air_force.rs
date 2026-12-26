@@ -207,7 +207,7 @@ fn the_samples_cylinders_read_force_and_air_once_a_medium_reaches_them_and_their
     assert_eq!(typed.value, json!("400"));
     let below = s.parse_field_input("device", "duty.load", "-5");
     assert!(
-        matches!(&below, Err(ew_api::output::InputError::Invalid(t)) if t.english() == "A load is a force of 0 N or more, such as 400."),
+        matches!(&below, Err(ew_api::output::InputError::Invalid(t)) if t.english() == "The load must be 0 N or more, such as 400."),
         "{below:?}"
     );
     let supply = device(&s, "-201X1");
@@ -217,7 +217,7 @@ fn the_samples_cylinders_read_force_and_air_once_a_medium_reaches_them_and_their
             "fields.set",
             json!({"kind": "device", "targets": [supply.to_string()], "path": "duty.cycles", "value": "12"})
         ),
-        "fields.set: -201X1 is no actuator: cycles, load and speed belong to a cylinder, a gripper or a drive"
+        "fields.set: -201X1 is not an actuator. Cycles, load and speed can only be entered for a cylinder, a gripper or a drive."
     );
     assert_eq!(
         sheet_text(&s.property_sheet(&[supply.as_uuid()]), "device/duty.cycles"),

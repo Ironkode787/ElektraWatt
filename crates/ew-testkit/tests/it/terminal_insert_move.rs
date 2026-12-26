@@ -207,8 +207,7 @@ fn insert_before_5_on_the_sample() {
     assert!(
         err.message.contains("inserting before terminal 3 would split bridge group")
             && err.message.contains(
-                "(terminals 1, 2, 3, 4); insert before terminal 1 or after terminal 4, or delete the group's bridge \
-                 there first"
+                "(terminals 1, 2, 3, 4). Insert before terminal 1 or after terminal 4, or delete the bridge there first"
             ),
         "{err:?}"
     );
@@ -239,7 +238,7 @@ fn move_3_before_2_on_the_sample() {
         err.message.contains("the move would split bridge group")
             && err
                 .message
-                .contains("(terminals 1, 2, 3, 4); remove terminal 1 from the group first"),
+                .contains("(terminals 1, 2, 3, 4). Instead, delete the bridges of terminal 1 first to remove it from the group"),
         "{err:?}"
     );
     assert_eq!(lines(&s), before);

@@ -234,7 +234,7 @@ fn undo_and_redo_under_the_open_view_leave_no_step_without_its_records() {
     assert!(
         d.shell_mut()
             .tool_notice()
-            .is_some_and(|n| n.starts_with("Undo put away what was on the pointer")),
+            .is_some_and(|n| n.starts_with("Undo only cleared what was on the pointer")),
         "{:?}",
         d.shell_mut().tool_notice()
     );

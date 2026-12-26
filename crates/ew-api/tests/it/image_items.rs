@@ -170,7 +170,10 @@ fn an_unknown_hash_is_refused() {
     let before = s.query().page_items().ids().count();
     let unknown = ew_api::Sha256([0x5a; 32]).to_string();
     let err = place(&mut s, &page, &unknown).unwrap_err().to_string();
-    assert!(err.contains(&unknown) && err.contains("holds no asset"), "{err}");
+    assert!(
+        err.contains(&unknown) && err.contains("is not in the project"),
+        "{err}"
+    );
     assert_eq!(s.query().page_items().ids().count(), before, "nothing was placed");
 }
 

@@ -423,7 +423,7 @@ impl Area<State> {
             // The gate's refusal in the window's language.
             Err(e) => {
                 let why = crate::shell::tools::rejected_words(&ew_api::asset_error_text(&e));
-                return failed(key!("error-image-refused"), &[&name, &why]);
+                return failed(key!("error-image-refused"), &[&name, strings::without_stop(&why)]);
             }
         };
         let project = or_return!(crate::shell::gated(&self.project));
@@ -484,11 +484,15 @@ impl Area<State> {
                 .into_iter()
                 .find(|i| i.sha256 == sha256);
             return match shown {
-                Some(i) if i.logo => failed(key!("error-image-held-refused-logo"), &[&why]),
-                Some(i) if !i.folios.is_empty() => {
-                    failed(key!("error-image-held-refused-on"), &[&i.folios[0], &why])
-                }
-                _ => failed(key!("error-image-held-refused"), &[&why]),
+                Some(i) if i.logo => failed(
+                    key!("error-image-held-refused-logo"),
+                    &[strings::without_stop(&why)],
+                ),
+                Some(i) if !i.folios.is_empty() => failed(
+                    key!("error-image-held-refused-on"),
+                    &[&i.folios[0], strings::without_stop(&why)],
+                ),
+                _ => failed(key!("error-image-held-refused"), &[strings::without_stop(&why)]),
             };
         }
         let asset = ImageAsset {

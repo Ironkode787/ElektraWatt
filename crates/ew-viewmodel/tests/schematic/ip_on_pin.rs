@@ -225,7 +225,7 @@ fn a_point_dropped_on_a_free_pin_connects_to_it() {
     // The pin says where it stands; the words fit a toast at 1920 × 1080 whole.
     assert_eq!(
         toast(&s),
-        "Placed 5V on -102S3:14. Alt+Click or Ctrl+Enter places it without connecting. 5V has no target yet. Place one."
+        "Placed 5V on -102S3:14. Alt+Click or Ctrl+Enter places it free. 5V has no target yet. Place one."
     );
     // The control pin stays reported; -102S3:14 is connected now.
     assert_eq!(pot009(&tmp, &mut s), subjects(&[("warning", "-102S3:13")]));
@@ -496,9 +496,7 @@ fn an_external_point_on_a_pin_connects_to_it() {
     // The toast names the external point so, by the pin it stands on; both sentences end with a full stop.
     assert_eq!(
         toast(&s),
-        format!(
-            "Placed the external point {name} on -102S3:13. Alt+Click or Ctrl+Enter places it without connecting."
-        )
+        format!("Placed the external point {name} on -102S3:13. Alt+Click or Ctrl+Enter places it free.")
     );
     let function = added(&before, &s).0[0].functions[0];
     // The saved point is external, to the upstream supply -Q0, the sample's external reference.

@@ -622,7 +622,8 @@ fn a_move_refused_for_the_upper_decks_bridge_says_its_numbers() {
     );
     let away = refused(json!({"terminals": [first]}));
     assert!(
-        away.contains("(terminals 2, 4)") && away.contains("remove terminal 2 from the group"),
+        away.contains("(terminals 2, 4)")
+            && away.contains("delete the bridges of terminal 2 first to remove it from the group"),
         "{away}"
     );
     let other = refused(json!({"terminals": [first], "new_strip": true}));

@@ -165,7 +165,7 @@ fn a_medium_is_made_changed_and_deleted_with_its_definitions() {
             medium: None,
             set: Some(nameless)
         })),
-        "a medium needs a name"
+        "enter a name for the medium"
     );
     let mut electrical = air();
     electrical.discipline = Discipline::Electrical;
@@ -175,7 +175,7 @@ fn a_medium_is_made_changed_and_deleted_with_its_definitions() {
             medium: None,
             set: Some(electrical)
         })),
-        "a medium is pneumatic, vacuum or hydraulic"
+        "a medium must be pneumatic, vacuum or hydraulic"
     );
 }
 
@@ -290,7 +290,7 @@ fn tube_overrides_are_set_reset_and_checked() {
             },
             vec![]
         ))),
-        "the outer diameter 8 mm is not larger than the inner diameter 9 mm"
+        "the outer diameter 8 mm must be larger than the inner diameter 9 mm"
     );
     let wire = e
         .model()
@@ -306,7 +306,7 @@ fn tube_overrides_are_set_reset_and_checked() {
         fitting_b: None,
         reset: vec![],
     });
-    assert!(refusal(r).ends_with("is no tube"));
+    assert!(refusal(r).ends_with("is not a tube"));
 }
 
 /// `fluid.length.set` sets a manual length or clears it; zero is refused in words.
@@ -330,7 +330,7 @@ fn a_tube_length_is_manual_or_missing() {
             lines: vec![LINE],
             length: Some(Nm(0))
         })),
-        "a tube length is longer than zero, not 0 mm"
+        "a tube length must be larger than zero, not 0 mm"
     );
 }
 
@@ -390,7 +390,7 @@ fn the_line_tag_scheme_numbers_new_fluid_lines_per_page() {
             &mut e,
             &settings(json!({"default_tube": {"od": 4000000, "id": 6000000}}))
         )),
-        "the outer diameter 4 mm is not larger than the inner diameter 6 mm"
+        "the outer diameter 4 mm must be larger than the inner diameter 6 mm"
     );
     bulk(
         &mut e,
@@ -451,14 +451,14 @@ fn the_fluid_settings_refuse_a_negative_allowance_an_empty_estimate_and_a_pair_t
         settings_refusal(bulk(&mut e, &set(json!({"cut_allowance": -1})))),
         (
             "/value/cut_allowance".to_owned(),
-            "The cut allowance is a length of 0 mm or more, such as 15.".to_owned()
+            "The cut allowance must be 0 mm or more, such as 15.".to_owned()
         )
     );
     assert_eq!(
         settings_refusal(bulk(&mut e, &set(json!({"estimates": [estimate(LOC, FLD, 0)]})))),
         (
             "/value/estimates/0/length".to_owned(),
-            "An estimate is a length larger than 0 mm, such as 500.".to_owned()
+            "The estimate must be greater than 0 mm, such as 500.".to_owned()
         )
     );
     let twice =
@@ -467,7 +467,7 @@ fn the_fluid_settings_refuse_a_negative_allowance_an_empty_estimate_and_a_pair_t
         settings_refusal(bulk(&mut e, &set(twice))),
         (
             "/value/estimates/2".to_owned(),
-            "+FLD and +J-E-2416 have an estimate already, in row 1: change that one.".to_owned()
+            "+FLD and +J-E-2416 already have an estimate in row 1. Change that one.".to_owned()
         )
     );
     let removed: Id<ew_schema::StructureNode> = id(0x7a71);
@@ -524,8 +524,8 @@ fn merging_locations_moves_the_estimates_and_keeps_a_pair_once() {
     assert_eq!(
         said,
         [
-            "estimated lengths moved: those of +FLD now name +CAB",
-            "estimated length row 3 is deleted: it now names the pair of row 2"
+            "the estimated lengths of +FLD now apply to +CAB",
+            "estimated length row 3 is deleted because it now has the same pair as row 2"
         ]
     );
     e.undo(&ew_commands::Origin::Gui).expect("undo");
@@ -635,7 +635,7 @@ fn valve_add_refuses_a_plc_module_part() {
     });
     assert_eq!(
         refusal(r),
-        "part MODULE-4 is a PLC station or module, not a valve; add it as a module of the valve terminal"
+        "part MODULE-4 is a PLC station or module, not a valve. Add it as a module of the valve terminal."
     );
 }
 
@@ -673,7 +673,7 @@ fn valve_set_occupancy_refuses_a_plc_module_part() {
     });
     assert_eq!(
         refusal(r),
-        "part MODULE-4 is a PLC station or module, not a valve; add it as a module of the valve terminal"
+        "part MODULE-4 is a PLC station or module, not a valve. Add it as a module of the valve terminal."
     );
     assert_eq!(e.model().table::<Device>().len(), devices, "no valve is made");
 }

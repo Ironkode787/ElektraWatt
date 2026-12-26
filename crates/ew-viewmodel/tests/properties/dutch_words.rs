@@ -958,7 +958,7 @@ fn the_w51_dutch_texts_read_word_for_word() {
             "Kabel -1W1 gemaakt met 5 aders.",
             "Kabel -1W1 gemaakt met 1 ader.",
             "Duwen",
-            "een knooppunt op hetzelfde niveau met code “K1” bestaat al in dit aspect; kies een andere code",
+            "er bestaat al een knooppunt met code “K1” op dit niveau. Kies een andere code.",
             "Herimport van a.qet: 0 toegevoegd, 1 gewijzigd in de bron, 0 behouden met uw wijzigingen, 0 aan beide \
              kanten gewijzigd en behouden, 0 verwijderd in de bron en behouden, 0 ongewijzigd.",
         ]

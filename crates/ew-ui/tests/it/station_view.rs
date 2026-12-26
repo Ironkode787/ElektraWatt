@@ -397,7 +397,7 @@ fn what_is_wrong_is_said_at_the_place_with_its_fix() {
         shown
             .todo
             .iter()
-            .any(|t| t.text.starts_with("On no electrical page yet")),
+            .any(|t| t.text.starts_with("Not on an electrical page yet")),
         "{:?}",
         shown.todo
     );
@@ -450,7 +450,9 @@ fn a_station_view_beside_the_focused_page_shows_its_lists() {
     h.get_by_label(&format!("Channels of {}", module.tag));
     h.get_by_label("To do");
     assert!(
-        h.query_all_by_label_contains("On no electrical page yet").count() >= 1,
+        h.query_all_by_label_contains("Not on an electrical page yet")
+            .count()
+            >= 1,
         "its To do list"
     );
     h.input_mut().events.push(egui::Event::PointerMoved(row));
@@ -738,7 +740,7 @@ fn the_plcs_name_is_changed_in_the_station_view() {
         .and_then(|t| t.error.clone().and_then(|(at, e)| Some((at, e.words()?))))
         .expect("refused under the rack");
     assert!(
-        why.starts_with(&format!("{taken} is the name of another PLC")),
+        why.starts_with(&format!("Another PLC in the project is already named {taken}")),
         "{why}"
     );
     h.get_by_label(&why);

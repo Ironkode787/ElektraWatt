@@ -282,7 +282,7 @@ fn strip_terminals(tx: &TxBuilder<'_>, keys: &[AnyKey]) -> Result<Vec<AnyKey>, C
     Ok(out)
 }
 
-/// "-UC1 carries an enclosure; delete the enclosure first."
+/// "-UC1 has an enclosure on it. Delete the enclosure first."
 fn carries_enclosure(tx: &TxBuilder<'_>, device: Id<Device>) -> Result<(), CmdError> {
     tx.reject(text!(
         "refusal-edit-delete-carries-enclosure",

@@ -2614,7 +2614,7 @@ mod ft779 {
         );
         assert_eq!(
             message(command_failed(&e, &Value::Null)),
-            "Delete wire: Connections: give at least one connection"
+            "Delete wire: Connections: specify at least one connection"
         );
         // A record of a copy the program built is no field: the refusal alone names what it is about (FT-2554 read
         // "Copy pages: Records, item 73: …").
@@ -2628,7 +2628,7 @@ mod ft779 {
         );
         assert_eq!(
             message(command_failed(&e, &Value::Null)),
-            "Copy pages: -104A1 needs -201Y1, which is not in the copy: select -201Y1 with it and copy again"
+            "Copy pages: -104A1 needs -201Y1, which is not in the copy. Select -201Y1 too and copy again."
         );
     }
 
@@ -2644,19 +2644,19 @@ mod ft779 {
         );
         assert_eq!(
             e.to_string(),
-            "fields.set: invalid parameters at `/path`: function -Q1 has no bus port; set `bus_port` first"
+            "fields.set: invalid parameters at `/path`: function -Q1 has no bus port. Set `bus_port` first."
         );
         let reason = || reason_args(&e);
         assert_eq!(
             reason(),
-            vec!["function -Q1 has no bus port; set `bus_port` first".to_owned()]
+            vec!["function -Q1 has no bus port. Set `bus_port` first.".to_owned()]
         );
         assert!(strings::set_locale("nl"));
         let nl = reason();
         assert!(strings::set_locale("en"));
         assert_eq!(
             nl,
-            vec!["functie -Q1 heeft geen buspoort; stel eerst `bus_port` in".to_owned()]
+            vec!["functie -Q1 heeft geen buspoort. Stel eerst `bus_port` in.".to_owned()]
         );
     }
 
@@ -2681,8 +2681,9 @@ mod ft779 {
         let shown = message(command_failed(&e, &Value::Null));
         assert!(!shown.contains("/ports"), "{shown}");
         assert!(
-            shown.contains("an element stands out of order (sets and keyed lists are sorted), in “Ports”")
-                && !shown.contains("item"),
+            shown.contains(
+                "an element is out of order because sets and keyed lists must be sorted, in “Ports”"
+            ) && !shown.contains("item"),
             "{shown}"
         );
     }
@@ -2702,15 +2703,17 @@ mod ft779 {
         );
         assert_eq!(
             e.to_string(),
-            "fields.set: invalid parameters at `/value`: the text “x” stands where a whole number from 0 to 4294967295 \
-             belongs"
+            "fields.set: invalid parameters at `/value`: this must be a whole number from 0 to 4294967295, not the text “x”"
         );
         assert!(strings::set_locale("nl"));
         let nl = reason_args(&e);
         assert!(strings::set_locale("en"));
         assert_eq!(
             nl,
-            vec!["de tekst “x” staat waar een geheel getal van 0 tot en met 4294967295 hoort".to_owned()]
+            vec![
+                "hier wordt een geheel getal van 0 tot en met 4294967295 verwacht, niet de tekst “x”"
+                    .to_owned()
+            ]
         );
     }
 
@@ -2883,7 +2886,10 @@ mod ft779 {
     #[test]
     fn a_refused_previews_card_reads_in_a_dutch_window() {
         let e = CmdError::rejected("edit.paste", keyed("refusal-paste-generated-page", vec![]));
-        assert_eq!(e.to_string(), "edit.paste: a generated page takes no paste");
+        assert_eq!(
+            e.to_string(),
+            "edit.paste: nothing can be pasted on a generated page"
+        );
         assert!(strings::set_locale("nl"));
         let nl = command_error_message(&e, &Value::Null);
         assert!(strings::set_locale("en"));

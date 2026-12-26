@@ -315,12 +315,12 @@ fn a_page_a_move_leaves_worse_is_said_in_the_preview_and_after_apply() {
         (
             "en",
             "Page 102 gets ",
-            " in what it draws; Check project names them",
+            " in the drawing, which Check project shows",
         ),
         (
             "nl",
             "Pagina 102 krijgt ",
-            " in wat erop getekend is; Project controleren noemt ze",
+            " in de tekening, die Project controleren toont",
         ),
     ] {
         done(&mut shell, "view.language", json!({"value": language}));

@@ -598,7 +598,7 @@ mod tests {
         out.textures_delta.clear();
         let (greedy, room, balanced, after, one_row_kept) = seen.expect("a pass ran");
         assert_eq!(greedy.len(), 2, "{greedy:?}");
-        assert_eq!(greedy[1], "star", "egui's greedy wrap: {greedy:?}");
+        assert_eq!(greedy[1], "star.", "egui's greedy wrap: {greedy:?}");
         assert!(balanced < room, "{balanced} < {room}");
         assert_eq!(after.len(), 2, "{after:?}");
         assert!(

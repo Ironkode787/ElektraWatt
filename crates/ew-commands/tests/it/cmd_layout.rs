@@ -223,7 +223,7 @@ fn a_location_has_one_layout_space() {
     }));
     assert_eq!(
         second,
-        "location J-E-206 already has layout space “Cabinet 206”; a location has one layout space"
+        "location J-E-206 already has layout space “Cabinet 206”. A location can have only one layout space."
     );
     let not_location = reason(e.execute(&CreateLayoutSpace {
         location: FUNC_P01,
@@ -231,7 +231,7 @@ fn a_location_has_one_layout_space() {
     }));
     assert_eq!(
         not_location,
-        "node P01 is not a location; a layout space lays out a location"
+        "node P01 is not a location. Only a location can have a layout space."
     );
     // An unnamed space is named by its location (no ID in a refusal).
     let unnamed_space: Id<LayoutSpace> = made(
@@ -247,7 +247,7 @@ fn a_location_has_one_layout_space() {
     }));
     assert_eq!(
         unnamed,
-        "the layout space of location J-E-2416 already exists; a location has one layout space"
+        "the layout space of location J-E-2416 already exists. A location can have only one layout space."
     );
     e.execute(&DeleteLayoutSpace { space: unnamed_space }).unwrap();
     assert_eq!(
@@ -288,7 +288,7 @@ fn an_enclosure_brings_its_plate() {
         pose: None,
         pe_bond: None,
     }));
-    assert_eq!(none, "-?K1: the device has no enclosure part");
+    assert_eq!(none, "device -?K1 has no enclosure part");
     let enclosure: Id<Enclosure> = made(
         e.execute(&CreateEnclosure {
             space,
@@ -326,8 +326,7 @@ fn an_enclosure_brings_its_plate() {
     }));
     assert_eq!(
         second,
-        "the layout space already has enclosure -UC1; a layout space has one enclosure. \
-         Choose another layout space, or edit -UC1"
+        "the layout space already has enclosure -UC1 and can have only one. Choose another layout space, or edit -UC1."
     );
     assert_eq!(e.history().cursor(), 2, "one step each");
 }
@@ -391,7 +390,7 @@ fn an_occupied_rail_goes_only_with_then() {
     }));
     assert_eq!(
         refused,
-        "the carrier holds 1 placement(s); give `then`: `remove_placements` or `rehome_to_surface`"
+        "the carrier has 1 placement(s). Set `then` to `remove_placements` or `rehome_to_surface`."
     );
     let cursor = e.history().cursor();
     let remove = DeleteCarrier {
@@ -532,7 +531,7 @@ fn lm5_placement_refusals() {
     let mut lifted = at(10);
     lifted.t[1] = Nm(5 * MM);
     let axis = reason(e.execute(&place(DEV_K1, PlaceOnParam::Carrier(rail), lifted)));
-    assert_eq!(axis, "a pose on a rail lies on its axis: t = (s, 0, 0)");
+    assert_eq!(axis, "a pose on a rail must be on the rail's axis: t = (s, 0, 0)");
     let mut quarter = at(10);
     quarter.q = Quat9::new(707_106_781, 0, 0, 707_106_781).unwrap();
     reason(e.execute(&place(DEV_K1, PlaceOnParam::Carrier(rail), quarter)));
@@ -545,7 +544,7 @@ fn lm5_placement_refusals() {
     let twice = reason(e.execute(&place(DEV_K1, PlaceOnParam::Surface(surface), Pose3::IDENTITY)));
     assert_eq!(
         twice,
-        "-?K1 is already placed with this part and function; move its placement instead"
+        "-?K1 is already placed with this part and function. Move the existing placement instead."
     );
     let mut not_used = place(DEV_K1, PlaceOnParam::Carrier(rail), at(100));
     not_used.part = Some(copy_id(ITEM_G_RAIL));
@@ -579,7 +578,7 @@ fn lm5_placement_refusals() {
 
 /// "a part whose mount kind is `none` or `on_parent` is refused on a surface by `layout.place`,
 /// `layout.move` and `layout.place_assembly`, \"Part {part number} does not mount on a surface; choose a part that
-/// mounts on it.\"". `layout.place_assembly` takes a rail only ("An assembly is placed on a rail.", pinned in
+/// mounts on it.\"". `layout.place_assembly` takes a rail only ("An assembly can only be placed on a rail.", pinned in
 /// `cmd_layout_assembly`), so a surface never reaches its fit. A mounting part still fits the surface.
 #[test]
 fn a_part_that_does_not_mount_is_refused_on_a_surface() {
@@ -595,7 +594,7 @@ fn a_part_that_does_not_mount_is_refused_on_a_surface() {
         cmd.part = Some(copy_id(item));
         assert_eq!(
             reason(e.execute(&cmd)),
-            format!("Part {number} does not mount on a surface; choose a part that mounts on it.")
+            format!("Part {number} cannot be mounted on a surface. Choose a part for surface mounting.")
         );
     }
     // without a part, the placement realises the first use that mounts: the MCB
@@ -616,7 +615,7 @@ fn a_part_that_does_not_mount_is_refused_on_a_surface() {
         }));
         assert_eq!(
             moved,
-            format!("Part {number} does not mount on a surface; choose a part that mounts on it.")
+            format!("Part {number} cannot be mounted on a surface. Choose a part for surface mounting.")
         );
     }
     let mut mcb = place(DEV_K1, PlaceOnParam::Surface(surface), on_plate);
@@ -672,7 +671,7 @@ fn a_placement_never_outlives_its_device() {
     // edit.delete refuses a plan that removes an enclosure's device before the model's forbid
     assert_eq!(
         reason(e.execute(&delete(DEV_UC1))),
-        "-UC1 carries an enclosure; delete the enclosure first."
+        "-UC1 has an enclosure on it. Delete the enclosure first."
     );
     let preview = e.preview(&delete(DEV_K1)).unwrap();
     assert!(
@@ -695,10 +694,7 @@ fn a_placement_never_outlives_its_device() {
 /// How many of `notices` say that a placement went with its part use.
 fn taken_along(notices: &[ew_l10n::Text]) -> usize {
     (notices.iter())
-        .filter(|n| {
-            n.english()
-                .ends_with("and its placement out of the cabinet layout with it")
-        })
+        .filter(|n| n.english().ends_with("and from the cabinet layout"))
         .count()
 }
 

@@ -200,7 +200,7 @@ fn rail_stop(
 /// or none. A placement on the surface itself, a hole or a gland moves by `by`; a rail or a duct moves its path and
 /// everything on it goes with it; a placement on a rail that is not among the things moves along its rail by the
 /// component of `by` along the rail. Refused in words, naming the first thing that cannot make the move and counting
-/// the others ("Nothing moved: -101F1 stands on rail 1 and moves along it only, and 2 more"): things of more than one
+/// the others ("Nothing moved: -101F1 is on rail 1 and can only move along it, and 2 more"): things of more than one
 /// surface, a move across a rail of a device on it, a neighbour that does not move or the rail's end in the way, a hole
 /// or a gland that would leave its sheet. Interactive. Outcome: none.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]

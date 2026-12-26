@@ -2271,7 +2271,7 @@ pub struct PlaceBlackBox {
     pub copies: Vec<Value>,
     /// The count of positions of a valve terminal placed from a part made in a range (doc 11 §3.2 rule 2), stored on
     /// the new terminal in the same step: refused outside the part's range, and where its box drawn as its positions
-    /// does not fit the page ("12 positions do not fit on 202: 8 do"). Absent: the part's count.
+    /// does not fit the page ("12 positions do not fit on 202. There is room for 8"). Absent: the part's count.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub positions: Option<u16>,
 }

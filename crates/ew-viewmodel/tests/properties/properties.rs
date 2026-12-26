@@ -1632,7 +1632,7 @@ fn the_projects_control_voltage_takes_a_voltage() {
     };
     assert_eq!(
         message(&mut shell, "20 A"),
-        "a control voltage is in volts: type it as 24 V"
+        "a control voltage is in volts. Enter it as 24 V."
     );
     // As a panel builder writes it: the DC is no part of the value, and the refusal says so.
     assert!(
@@ -1738,7 +1738,7 @@ fn a_changed_fixing_lists_the_reset_holes_on_its_card_before_apply() {
     assert!(
         notices
             .iter()
-            .any(|n| n.starts_with("1 hole moved or left out on rail 1 is reset")),
+            .any(|n| n.starts_with("1 moved or omitted hole on rail 1 is reset")),
         "{notices:?}"
     );
     assert_eq!(steps(&shell), steps_before, "nothing applied yet");
@@ -1768,7 +1768,7 @@ fn a_fixing_pitch_below_one_millimetre_is_refused() {
             };
             assert_eq!(
                 message,
-                format!("{bad} mm is no distance between fixing holes: give at least 1 mm"),
+                format!("{bad} mm is not a valid distance between fixing holes. Enter at least 1 mm."),
                 "{row}: unexpected English refusal"
             );
         }
@@ -1779,7 +1779,7 @@ fn a_fixing_pitch_below_one_millimetre_is_refused() {
         };
         assert_eq!(
             message,
-            "0.5 mm is geen afstand tussen bevestigingsgaten: geef minstens 1 mm"
+            "0.5 mm is geen geldige afstand tussen bevestigingsgaten. Voer minstens 1 mm in."
         );
         done(&mut shell, "view.language", json!({"value": "en"}));
         done(&mut shell, "props.set", json!({"row": row, "value": "1"}));

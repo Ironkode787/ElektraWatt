@@ -454,7 +454,7 @@ fn a_narrow_sheet_wraps_no_value_by_the_character_and_overlaps_nothing() {
             );
         }
         let rect = |label: &str| h.get_by_label_contains(label).rect();
-        let note = rect("A starter part. It comes with the program");
+        let note = rect("A starter part. It cannot be changed here");
         // The bar has the command too: the strip's is the last.
         let own = h.get_all_by_label("Make my own from it").last();
         let own = own.expect("the strip's button").rect();

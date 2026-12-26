@@ -23,10 +23,10 @@ const STAR: &str = "function/kind.ip.star_source";
 
 /// The refusal of a star on the external point "IP", as the pane shows it: a capital first.
 const EXTERNAL: &str =
-    "Interruption point IP: an external point never pairs, so it takes no star; clear the star";
+    "Interruption point IP: an external point cannot be paired, so it cannot have a star. Clear the star.";
 
 /// The refusal of a star on the target point "W464", as the pane shows it.
-const TARGET: &str = "Interruption point W464: a star source is a source point; set the direction to source, or clear the star";
+const TARGET: &str = "Interruption point W464: a star source must be a source point. Set the direction to source, or clear the star.";
 
 /// The sample on 102 at 1920 × 1080 with Properties shown, an external interruption point (of the supply -Q0) and a
 /// target point W464 placed.
@@ -268,7 +268,7 @@ fn a_toast_with_a_cut_line_shows_its_whole_text_in_the_inverse_tooltip() {
 }
 
 /// A toast's line stands under its title with a capital, as the window draws it: "Not placed" over
-/// "The interruption point W464 is already here; ...". The toast's own text (its tooltip, the log) keeps the
+/// "The interruption point W464 is already here. ...". The toast's own text (its tooltip, the log) keeps the
 /// command's lowercase.
 #[test]
 fn a_toasts_line_is_drawn_with_a_capital() {
@@ -286,7 +286,8 @@ fn a_toasts_line_is_drawn_with_a_capital() {
     settle(&mut h);
     let texts: Vec<String> = painted_texts(&h).into_iter().map(|(t, _, _)| t).collect();
     assert!(texts.contains(&"Not placed".to_owned()), "{texts:?}");
-    let line = "The interruption point W464 is already here; place it on a pin or a free grid point";
+    let line =
+        "The interruption point W464 is already here. Place the new one on a pin or a free grid point.";
     assert!(texts.contains(&line.to_owned()), "{texts:?}");
     let whole = "Not placed: the interruption point W464 is already here. Place the new one on a pin or a free grid point.";
     assert!(

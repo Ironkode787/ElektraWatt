@@ -304,8 +304,9 @@ fn the_banner_over_the_drawing_never_starts_with_a_lowercase_refusal() {
     d.settle();
     let texts = d.texts();
     assert!(
-        texts.iter().any(|l| l
-            .starts_with("twice.json cannot be read as a symbol: text arrangement “tag” lists slot 0 twice")),
+        texts.iter().any(|l| l.starts_with(
+            "twice.json cannot be read as a symbol: slot 0 appears twice in text arrangement “tag”"
+        )),
         "{texts:?}"
     );
     assert!(
@@ -413,7 +414,7 @@ fn a_right_click_on_the_drawing_opens_its_menu() {
         2,
         "the corner's button and the menu's row"
     );
-    let nothing = "Nothing was copied yet.";
+    let nothing = "Nothing has been copied yet.";
     let says = |d: &Driver| d.texts().iter().any(|t| t.starts_with(nothing));
     assert!(says(&d), "Paste says why it is greyed: {:?}", d.texts());
     // The tools are in the Draw submenu.

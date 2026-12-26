@@ -205,7 +205,10 @@ fn a_second_station_joins_plc1() {
     assert!(
         has_notice(
             &r,
-            &format!("station {} joins configuration project PLC1", tag(&e, second))
+            &format!(
+                "station {} is added to configuration project PLC1",
+                tag(&e, second)
+            )
         ),
         "{:?}",
         notices(&r)
@@ -237,7 +240,10 @@ fn with_several_configuration_projects_a_station_joins_the_first_by_name() {
         Some(ids[1])
     );
     assert!(
-        has_notice(&r, "joins configuration project PLC1, the first of 2 by name"),
+        has_notice(
+            &r,
+            "is added to configuration project PLC1, the first of 2 by name"
+        ),
         "{:?}",
         notices(&r)
     );
@@ -298,7 +304,7 @@ fn a_module_without_one_station_stays_unattached() {
     assert!(
         notices(&r)
             .iter()
-            .any(|n| n == "no PLC station: place a CPU first"),
+            .any(|n| n == "there is no PLC station, so place a CPU first"),
         "{:?}",
         notices(&r)
     );
@@ -540,7 +546,7 @@ fn channel_values_outside_the_profile_and_this_build_are_refused() {
     let (mut e, _, c0) = station_with_card();
     let (path, message) = invalid(e.execute(&set(KindName::Channel, c0.cast(), "address", json!("I4.9"))));
     assert_eq!(path, "/value");
-    assert!(message.contains("type one such as I0.1"), "{message}");
+    assert!(message.contains(" such as I0.1"), "{message}");
     for (p, v) in [
         ("state", json!("broken")),
         ("address", json!({"later": {"x": 1}})),
@@ -585,8 +591,7 @@ fn channel_values_outside_the_profile_and_this_build_are_refused() {
     // A project's copy is a profile at hand too, so the text names both.
     assert_eq!(
         message,
-        "“vendor-x@1” is not an address profile of this build or of the project, so an address text cannot be read; \
-         give auto, excluded or tbd"
+        "“vendor-x@1” is not an address profile in this version or in the project. Enter auto, excluded or tbd instead."
     );
     e.execute(&set(KindName::Channel, c0.cast(), "address", json!("tbd")))
         .expect("a word needs no profile");

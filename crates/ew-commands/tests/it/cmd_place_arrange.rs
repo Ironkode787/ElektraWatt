@@ -565,7 +565,7 @@ fn from_part_rejections_write_nothing() {
     // The symbol draws another FnDef than the entry's.
     rejected_with(
         e.execute(&place_with(SYM_TWO, PAGE_101, at, from_part(PART_WRONG, 0, "K"))),
-        "another function definition",
+        "is not the one of",
     );
     // The symbol's own FnDef is not embedded.
     rejected_with(
@@ -776,7 +776,7 @@ fn new_terminal_with_a_part_carries_the_part_use() {
     let rev = e.model().rev();
     rejected_with(
         e.execute(&place_with(SYM_TWO, PAGE_101, gp(6, 6), with_part(PART_WRONG))),
-        "is no terminal of the symbol's function definition",
+        "is not a terminal with the function definition of the symbol. Select",
     );
     not_found(e.execute(&place_with(SYM_TWO, PAGE_101, gp(6, 6), with_part(id(0x1fe)))));
     assert_eq!(e.model().rev(), rev);
@@ -972,8 +972,7 @@ fn move_routes_replace_the_followed_route_in_the_same_step() {
         rejection(engine(steps_model()).execute(&move_with(json!({
             "reps": [REP_102G1], "steps": [1, 0], "routes": [{"connection": CON_C, "route": [g1, gp(20, 20)]}]
         })))),
-        "entry 0: the wire's start at x 10.6, y 31.8 mm on page 102 does not meet connection point -102G1:N at x \
-         10.6, y 41.8 mm; end the wire at its connection point"
+        "entry 0: the wire's start at x 10.6, y 31.8 mm on page 102 does not meet connection point -102G1:N at x 10.6, y 41.8 mm. End the wire at the connection point."
     );
     // Without `routes` the route follows, as a script's move always did.
     let mut plain = engine(steps_model());
@@ -1012,7 +1011,7 @@ fn move_hints_make_their_wires_and_refuse_a_cp_in_words() {
             .iter()
             .map(ew_l10n::Text::english)
             .collect::<Vec<_>>(),
-        ["autoconnect hint 2 dropped: the junction it connects to no longer exists"]
+        ["autoconnect hint 2 is removed because the junction it connects to no longer exists"]
     );
     let model = e.model();
     let made: Vec<&std::sync::Arc<ew_schema::Connection>> = model
@@ -1028,8 +1027,7 @@ fn move_hints_make_their_wires_and_refuse_a_cp_in_words() {
             "reps": [REP_102G1], "steps": [0, 0],
             "connect": [{"rep": REP_102G1, "cp": {"function": FN_102G1, "idx": 7}, "to": {"cp": {"function": FN_T1, "idx": 1}}}]
         })))),
-        "the symbol of -102G1 does not draw connection point -102G1:7; connect on the move from one of its own \
-         connection points"
+        "connection point -102G1:7 is not drawn on the symbol of -102G1. When moving, connect from one of its own connection points."
     );
 }
 
@@ -1046,7 +1044,7 @@ fn a_move_refuses_a_hint_that_would_split_a_wire() {
             "connect": [{"rep": REP_102G1, "cp": {"function": FN_102G1, "idx": 0},
                          "to": {"on_connection": {"connection": CON_C, "at": at}}}]
         })))),
-        "A move connects only to connection points; it never splits an existing wire."
+        "A move can only connect to connection points. It cannot split an existing wire."
     );
     assert_eq!(e.model().rev(), rev, "nothing committed");
 }
@@ -1182,7 +1180,7 @@ fn a_nm_delta_of_one_step_moves_as_one_step_does() {
     match e.execute(&delta_cmd(reps.clone(), p(one_step + Nm(2), Nm(0)), None)) {
         Err(CmdError::Rejected { text, .. }) => assert_eq!(
             text.english(),
-            "the position at x 10.6, y 31.8 mm on page 102 is not on the drawing grid; move it onto the grid"
+            "the position at x 10.6, y 31.8 mm on page 102 is not on the drawing grid. Move it onto the grid."
         ),
         other => panic!("expected a rejection, got {other:?}"),
     }
@@ -1224,13 +1222,13 @@ fn move_by_steps_rejections() {
     let mut edge = engine(steps_model_at(Nm(ew_units::MAX_SAFE_INTEGER - 1)));
     assert_eq!(
         rejection(edge.execute(&steps_cmd(vec![REP_102F2, REP_T1], [0, 1]))),
-        "the move takes the route of wire 102.1 outside the drawable range; move it less far"
+        "the move would place the route of wire 102.1 too far from the page origin. Move it a shorter distance."
     );
     // A move to another page that leaves one end of a wire behind names the wire.
     let mut split = engine(arrange_model(|_| {}));
     assert_eq!(
         rejection(split.execute(&delta_cmd(vec![REP_102F2], pt(0, 0), Some(PAGE_101)))),
-        "the move would keep one end of a wire on page 102 behind on the old page; move both ends together"
+        "the move would leave one end of a wire on page 102 on the old page. Move both ends together."
     );
     // An empty list, an unknown representation.
     rejected_with(e.execute(&steps_cmd(vec![], [1, 0])), "at least one");
@@ -1239,7 +1237,7 @@ fn move_by_steps_rejections() {
     match e.execute(&steps_cmd(vec![REP_102F2], [i64::MAX / 2, 0])) {
         Err(CmdError::Rejected { text, .. }) => assert_eq!(
             text.english(),
-            "the move takes the symbol of -102F2 outside the drawable range; move it fewer grid steps"
+            "the move would place the symbol of -102F2 too far from the page origin. Move it by fewer grid steps."
         ),
         other => panic!("expected a rejection, got {other:?}"),
     }
@@ -1565,7 +1563,7 @@ fn exchange_refuses_a_connected_function_cp_that_the_new_symbol_does_not_draw() 
     // `SYM_ONE` has the same FnDef but draws CP 0 only; CP 1 has wires on this page.
     rejected_with(
         e.execute(&exchange(REP_L, SYM_ONE)),
-        "function CP 1 is connected on this page",
+        "connection point 1 of the function is connected on this page",
     );
     assert_eq!(e.model().rev(), rev);
     // Without wires at CP 1 the exchange goes through and says so.
@@ -1574,10 +1572,9 @@ fn exchange_refuses_a_connected_function_cp_that_the_new_symbol_does_not_draw() 
     }));
     let r = e.execute(&exchange(REP_L, SYM_ONE)).expect("rep.exchange_symbol");
     assert!(
-        r.outcome
-            .notices
-            .iter()
-            .any(|n| n.english().contains("function CP 1 is no longer drawn")),
+        r.outcome.notices.iter().any(|n| n
+            .english()
+            .contains("connection point 1 of the function is no longer drawn")),
         "{:?}",
         r.outcome.notices
     );
@@ -1598,7 +1595,7 @@ fn exchange_refuses_an_unmatched_symbol_cp_that_names_a_function_cp() {
     // function CP 1.
     rejected_with(
         e.execute(&exchange(REP_L, SYM_LACK)),
-        "draws connection point “3”, and the device has 1, 2.",
+        "has connection point “3”, but the device has 1, 2.",
     );
     assert_eq!(e.model().rev(), rev);
     // An explicit map settles it.
@@ -2256,8 +2253,7 @@ fn held_copies_are_skipped_and_another_hash_is_refused_by_item() {
             assert_eq!(
                 reason,
                 format!(
-                    "the project holds {} at version {} with another hash; update from library first \
-                     (library.update)",
+                    "the project has a different copy of {} at version {}. Update it from the library first (library.update).",
                     copies[1]["part_number"].as_str().unwrap(),
                     copies[1]["version"].as_str().unwrap()
                 )

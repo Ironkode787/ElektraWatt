@@ -187,7 +187,7 @@ fn a_placeholder_without_words_is_refused() {
         ew_api::CmdError::InvalidParams { path, text, .. } => {
             assert_eq!(path, "/description");
             assert!(
-                text.english().contains("what the part is"),
+                text.english().contains("short description of the part for"),
                 "{text}",
                 text = text.english()
             );

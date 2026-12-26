@@ -218,7 +218,7 @@ fn every_selected_wire_becomes_a_core_or_the_form_says_which_cannot() {
         _ => String::new(),
     };
     assert!(
-        said.contains("gets no core") && said.contains("green-yellow"),
+        said.contains("No core is free for") && said.contains("green-yellow"),
         "{said}"
     );
     d.input(&click(d.find("Apply").unwrap()));
@@ -232,7 +232,7 @@ fn every_selected_wire_becomes_a_core_or_the_form_says_which_cannot() {
     d.settle();
     assert!(d.shell_mut().dialog().is_none(), "{}", banner(&mut d));
     let toast = state(&mut d)["toast"].to_string();
-    assert!(toast.contains("made from 3 wires"), "{toast}");
+    assert!(toast.contains("from 3 wires"), "{toast}");
     d.input(&key("escape"));
     d.settle();
     // The cable's Part row: a two-core cable for three wires is refused in a sentence.
@@ -272,7 +272,10 @@ fn a_wire_of_a_cable_says_its_cross_section_is_changed_at_the_cable() {
     let out = d.shell_mut().dispatch("props.input", &json!({"text": "2"}));
     match out {
         Outcome::Failed { message } => {
-            assert!(message.starts_with("The cable -1W1 sets this"), "{message}");
+            assert!(
+                message.starts_with("This is set by the part or type of cable -1W1"),
+                "{message}"
+            );
         }
         other => panic!("{other:?}"),
     }

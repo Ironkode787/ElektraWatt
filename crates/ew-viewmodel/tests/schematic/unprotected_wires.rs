@@ -129,7 +129,7 @@ fn the_wires_before_the_first_breaker_answer_to_the_supply() {
         .collect();
     assert!(
         told.iter()
-            .any(|t| t.contains(&format!("the 63 A of {breaker}")) && t.contains(&number)),
+            .any(|t| t.contains(&format!("before {breaker} are too thin for 63 A")) && t.contains(&number)),
         "{told:?}"
     );
 
@@ -304,8 +304,10 @@ fn the_wires_from_a_battery_answer_to_its_output_current() {
     );
     let log = s.notifications();
     assert!(
-        (log.entries().take(log.len() - from))
-            .any(|n| n.text.contains(&format!("the 63 A of {breaker}")) && n.text.contains(&wire_number)),
+        (log.entries().take(log.len() - from)).any(|n| n
+            .text
+            .contains(&format!("before {breaker} are too thin for 63 A"))
+            && n.text.contains(&wire_number)),
         "the wire before it is named"
     );
 

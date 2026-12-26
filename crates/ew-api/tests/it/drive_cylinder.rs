@@ -265,15 +265,17 @@ fn a_column_that_cannot_be_made_is_refused_in_words() {
     let before = tubes(&s.query());
     assert_eq!(
         refused(&mut s, drive(q1, Some(own.cylinder))),
-        format!("valve.drive: {DRIVING} drives {DRIVEN} already: choose a position that drives nothing")
+        format!(
+            "valve.drive: {DRIVING} already drives {DRIVEN}. Choose a position that does not drive anything."
+        )
     );
     assert_eq!(
         refused(&mut s, drive(q3, None)),
-        "valve.drive: choose the actuator, a cylinder, a gripper or a swivel unit; where its list holds none, make one with New part… at its foot"
+        "valve.drive: choose an actuator: a cylinder, a gripper or a swivel unit. If the list is empty, create one with New part… at the bottom of the list."
     );
     assert_eq!(
         refused(&mut s, drive(q3, Some(own.flow_control))),
-        "valve.drive: OWN-FCV-1 is no actuator: choose a cylinder, a gripper or a swivel unit"
+        "valve.drive: OWN-FCV-1 is not an actuator. Choose a cylinder, a gripper or a swivel unit."
     );
     let speed = |speed, part| DriveValve {
         speed,
@@ -286,7 +288,7 @@ fn a_column_that_cannot_be_made_is_refused_in_words() {
     );
     assert_eq!(
         refused(&mut s, speed(SpeedParam::FlowControls, Some(own.cylinder))),
-        "valve.drive: OWN-CYL-1 is no one-way flow control: choose one from the list"
+        "valve.drive: OWN-CYL-1 is not a one-way flow control. Choose one from the list."
     );
     assert_eq!(
         refused(
@@ -294,7 +296,7 @@ fn a_column_that_cannot_be_made_is_refused_in_words() {
             speed(SpeedParam::ExhaustThrottles, Some(own.flow_control))
         ),
         format!(
-            "valve.drive: {SPARE} exhausts through the galleries of {TERMINAL}: throttle its working lines instead"
+            "valve.drive: {SPARE} exhausts through the galleries of {TERMINAL}. Throttle the working lines instead."
         )
     );
     let sensors = DriveValve {
@@ -339,7 +341,7 @@ fn a_refusal_on_an_empty_position_names_its_valve_as_the_terminal_does() {
             on_empty(SpeedParam::ExhaustThrottles, Some(own.flow_control))
         ),
         format!(
-            "valve.drive: {TERMINAL}-Q4 exhausts through the galleries of {TERMINAL}: throttle its working lines instead"
+            "valve.drive: {TERMINAL}-Q4 exhausts through the galleries of {TERMINAL}. Throttle the working lines instead."
         )
     );
     // An air supply drawn on a bend of the column's first tube.

@@ -267,16 +267,16 @@ toast-more-pins-on-one-point = { $p0 ->
        *[other] Nog { $p0 } pinnen liggen op dezelfde manier op andere pinnen
     }.
 toast-placed-and-moved = { $p0 }, { $p1 }.
-toast-ip-connected = { $p0 } geplaatst op { $p1 }. Alt+klik of { $p2 } plaatst het zonder te verbinden.
-toast-ip-external-connected = Extern punt { $p0 } geplaatst op { $p1 }. Alt+klik of { $p2 } plaatst het zonder te verbinden.
+toast-ip-connected = { $p0 } geplaatst op { $p1 }. Alt+klik of { $p2 } plaatst het los.
+toast-ip-external-connected = Extern punt { $p0 } geplaatst op { $p1 }. Alt+klik of { $p2 } plaatst het los.
 toast-ip-placed-source = { $p0 } op { $p1 } gaat verder op { $p2 }.
 toast-ip-placed-source-no-cell = { $p0 } gaat verder op { $p2 }.
 toast-ip-placed-source-lone = { $p0 } op { $p1 } heeft nog geen doel. Plaats er een waar de potentiaal aankomt.
 toast-ip-placed-source-lone-no-cell = { $p0 } heeft nog geen doel. Plaats er een.
 toast-ip-placed-target = { $p0 } op { $p1 } loopt door vanaf { $p2 }.
 toast-ip-placed-target-no-cell = { $p0 } loopt door vanaf { $p2 }.
-toast-ip-placed-target-lone = { $p0 } op { $p1 } heeft nog geen bron. Klik er met rechts op en kies Voeding komt hier binnen…, of plaats een bron waar de potentiaal vertrekt.
-toast-ip-placed-target-lone-no-cell = { $p0 } heeft nog geen bron. Klik er met rechts op en kies Voeding komt hier binnen…, of plaats een bron.
+toast-ip-placed-target-lone = { $p0 } op { $p1 } heeft nog geen bron. Rechtsklik erop voor Voeding komt hier binnen…, of plaats er een waar de potentiaal vertrekt.
+toast-ip-placed-target-lone-no-cell = { $p0 } heeft nog geen bron. Rechtsklik voor Voeding komt hier binnen…, of plaats er een.
 toast-undo = Ongedaan maken
 toast-close = Sluiten
 # Een toast die opnieuw zegt wat de zichtbare toast van zijn sleutel zegt, met het aantal keren op rij.

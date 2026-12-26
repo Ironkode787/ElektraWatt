@@ -141,7 +141,7 @@ fn a_label_a_section_and_the_refusals_of_page_new() {
     let m = failed(&mut shell, "page.new", json!({"folio": "104", "section": "9"}));
     assert!(m.contains("no section 9"), "{m}");
     let m = failed(&mut shell, "page.new", json!({"folio": "101"}));
-    assert!(m.contains("has folio 101 already"), "{m}");
+    assert!(m.contains("has folio 101. Choose"), "{m}");
     let m = failed(&mut shell, "page.new", json!({"folio": "A1"}));
     assert_eq!(
         m,
@@ -262,7 +262,10 @@ fn page_new_from_a_rows_right_click_proposes_the_folio_after_it() {
         .as_ref()
         .and_then(ew_viewmodel::strings::Kept::words)
         .unwrap_or_default();
-    assert!(error.contains("page 102 Motors has folio 102 already"), "{error}");
+    assert!(
+        error.contains("page 102 Motors already has folio 102. Choose"),
+        "{error}"
+    );
     done(&mut shell, "ui.dismiss", json!({}));
     // On the section: after its last page.
     let item = new_page(&shell, "s:1");
@@ -477,7 +480,7 @@ fn page_new_takes_a_connection_grid_and_properties_changes_an_empty_pages() {
             "props.set",
             json!({"row": "page/grid", "value": "4 mm"})
         ),
-        "page 203 holds items; change its Connection grid in the page's Properties, which fits them to the new grid"
+        "page 203 is not empty. Change the Connection grid in the page's Properties. The items are then moved to the new grid."
     );
     assert_eq!(grid(&headless), qet);
     headless.shutdown();
@@ -926,7 +929,7 @@ fn the_window_asks_for_the_fields_and_keeps_a_refusal_in_the_dialog() {
     let Outcome::Failed { message } = shell.submit_form() else {
         panic!()
     };
-    assert!(message.contains("has folio 101 already"), "{message}");
+    assert!(message.contains("has folio 101. Choose"), "{message}");
     let form = common::form(&shell);
     assert_eq!(
         form.error
@@ -1163,7 +1166,7 @@ fn an_invalid_parameter_names_its_field_in_words_on_every_path() {
     );
     assert_eq!(
         message,
-        "Create page: Number: the text “x” stands where a whole number from 0 to 4294967295 belongs"
+        "Create page: Number: this must be a whole number from 0 to 4294967295, not the text “x”"
     );
     shell.shutdown();
 

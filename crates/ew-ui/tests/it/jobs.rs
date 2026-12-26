@@ -102,7 +102,9 @@ fn the_save_dialogs_answer_replaces_an_existing_file_through_a_job() {
     settle(&mut h);
     let banner = h.state().shell().banner().unwrap_or_default().to_owned();
     assert!(
-        banner.starts_with("out.pdf was not opened: no program on this computer opens a file of its kind."),
+        banner.starts_with(
+            "out.pdf was not opened. No program on this computer is set to open files of this type."
+        ),
         "{banner}"
     );
     *platform.open_fails.borrow_mut() = None;

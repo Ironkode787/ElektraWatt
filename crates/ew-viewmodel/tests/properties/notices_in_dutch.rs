@@ -53,7 +53,7 @@ fn a_join_toast_names_what_went_with_the_device_in_dutch() {
     assert_eq!(s.recorded_commands().last().unwrap().cmd, "rep.join_device");
     let toast = state(&s)["toast"]["text"].as_str().unwrap_or_default().to_owned();
     assert!(
-        toast.contains("functietekst van het samengevoegde apparaat is ermee vervallen"),
+        toast.contains("functietekst van het samengevoegde apparaat is vervallen"),
         "{toast}"
     );
     assert!(!toast.contains("dropped"), "{toast}");

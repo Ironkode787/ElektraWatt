@@ -122,7 +122,7 @@ fn waive_checks_its_parameters_and_refuses_a_second_waiver_of_one_finding() {
         CmdError::Rejected { text, .. } => {
             assert_eq!(
                 text.english(),
-                "a waiver of EW-CORE-041 covers this finding already"
+                "a waiver of EW-CORE-041 already covers this finding"
             );
         }
         other => panic!("{other:?}"),
@@ -134,7 +134,7 @@ fn waive_checks_its_parameters_and_refuses_a_second_waiver_of_one_finding() {
         CmdError::Rejected { text, .. } => {
             assert_eq!(
                 text.english(),
-                "a waiver of EW-CORE-041 for -102G1 covers this finding already"
+                "a waiver of EW-CORE-041 for -102G1 already covers this finding"
             );
         }
         other => panic!("{other:?}"),

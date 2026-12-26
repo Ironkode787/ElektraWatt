@@ -269,7 +269,7 @@ fn delete_part_refuses_a_part_another_part_names_as_its_accessory() {
     };
     assert_eq!(
         refused,
-        "part OWN-EP cannot be removed: part OWN-TRM still names it"
+        "part OWN-EP cannot be removed because part OWN-TRM still refers to it"
     );
     assert!(s.query().parts().iter().any(|(id, _)| id.as_uuid() == plate));
     let terminal = copy_of(&s, "OWN-TRM");

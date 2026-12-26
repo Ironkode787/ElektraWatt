@@ -242,7 +242,7 @@ fn a_paste_says_what_it_left_unbound_first_in_the_warning_tone() {
     assert_eq!(lost.tone(), NoteTone::Warning, "{lost:?}");
     assert_eq!(
         lost.lines().0,
-        "Left unbound, because what they were bound to was not copied",
+        "Left unbound because the items they were bound to were not copied",
         "the first line"
     );
     assert!(lost.text.contains("(bound to -201K1-Q1)"), "{}", lost.text);

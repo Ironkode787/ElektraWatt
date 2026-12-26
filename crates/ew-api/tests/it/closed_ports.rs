@@ -219,8 +219,8 @@ fn a_tube_drawn_to_a_closed_port_opens_it() {
         .map(ew_api::Text::english)
         .collect();
     for sentence in [
-        "The plug in port 2 of -201K1-Q3 goes: a tube starts there now",
-        "The silencer in port 4 of -201K1-Q4 goes: a tube starts there now",
+        "The plug in port 2 of -201K1-Q3 is removed because a tube now starts there",
+        "The silencer in port 4 of -201K1-Q4 is removed because a tube now starts there",
     ] {
         assert!(
             said.iter().any(|t| t.trim_end_matches('.') == sentence),

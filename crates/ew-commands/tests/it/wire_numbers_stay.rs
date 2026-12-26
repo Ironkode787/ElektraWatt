@@ -152,7 +152,7 @@ fn a_typed_number_is_a_counter_a_number_of_its_own_or_refused() {
     let set = |e: &mut Engine, value| e.execute(&set_fields(KindName::Connection, a.cast(), "number", value));
     set(&mut e, json!({"frozen": "102.40"})).expect("a free counter in the page's form");
     assert_eq!(row(&e, a).number, NumberSpec::Assigned(AssignedNumber::new(40)));
-    set(&mut e, json!({"frozen": "6A03"})).expect("a number of its own");
+    set(&mut e, json!({"frozen": "6A03"})).expect("its own");
     assert_eq!(row(&e, a).number, NumberSpec::Frozen("6A03".parse().unwrap()));
     set(&mut e, serde_json::Value::Null).expect("empty");
     let next = counter(&e, b) + 1;
@@ -162,8 +162,7 @@ fn a_typed_number_is_a_counter_a_number_of_its_own_or_refused() {
         Err(CmdError::Rejected { text, .. }) => assert_eq!(
             text.english(),
             format!(
-                "{held} is the number of another wire; type 102.{}, the next free number of its page, or leave \
-                 the field empty",
+                "{held} is the number of another wire. Enter 102.{}, the next free number on the page, or leave the field empty.",
                 next
             )
         ),
@@ -218,7 +217,7 @@ fn renumber_wires_closes_the_gaps_and_leaves_a_number_of_ones_own() {
         "number",
         json!({"frozen": "6A03"}),
     ))
-    .expect("a number of its own");
+    .expect("its own");
     // Only `b`: the lowest counter no other wire of the page holds, the gap `a` left.
     let gap = counter(&e, b) - 1;
     renumber(&mut e, WireScope::Selection(vec![b]), false);

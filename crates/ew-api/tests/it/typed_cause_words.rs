@@ -86,7 +86,7 @@ fn a_page_title_refused_by_its_type_is_refused_in_the_words_of_its_error() {
     // Each reason of a text is worded alike: a language that is no tag, one that is no canonical tag, a language without
     // text, a text without a language.
     for (title, nl) in [
-        (json!({"!": "x"}), "geen goed gevormde BCP 47-taalcode"),
+        (json!({"!": "x"}), "geen geldige BCP 47-taalcode"),
         (json!({"nl_NL": "x"}), "de taalcode is niet canoniek"),
         (json!({"nl": ""}), "de taaltekst is leeg"),
         (json!({}), "de meertalige tekst heeft geen taal"),
@@ -113,7 +113,7 @@ fn an_id_that_is_no_id_is_refused_in_the_words_of_its_error() {
     let (path, nl) = refusal("nl-NL");
     assert_eq!(path, "/section");
     assert!(
-        nl.contains("geen UUID in de vaste vorm") && !nl.contains("lezer"),
+        nl.contains("geen UUID in kleine letters") && !nl.contains("lezer"),
         "{nl}"
     );
     let (_, en) = refusal("en-GB");
@@ -175,7 +175,7 @@ fn a_setting_refused_by_its_type_is_worded_by_its_error() {
         &mut s,
         "project.settings.set",
         set("nl\tNL"),
-        "geen goed gevormde BCP 47-taalcode",
+        "geen geldige BCP 47-taalcode",
         "not a well-formed BCP 47 language tag",
     );
 }
@@ -196,7 +196,7 @@ fn a_supply_refused_by_its_type_is_worded_by_its_error() {
         &mut s,
         "project.settings.set",
         json!({"member": "supply.origin.source", "value": "not-an-id"}),
-        "geen UUID in de vaste vorm",
+        "geen UUID in kleine letters",
         "not a canonical lower-case hyphenated UUID",
     );
 }
@@ -280,7 +280,7 @@ fn serde_error_text_names_the_type_and_frames_a_foreign_message() {
     assert_eq!(foreign.key(), "refusal-serde-invalid-value");
     assert_eq!(
         said(&foreign, "nl-NL"),
-        "het gehele getal “300” kan hier niet staan: hier hoort een geheel getal van 0 tot en met 255"
+        "hier wordt een geheel getal van 0 tot en met 255 verwacht, niet het gehele getal “300”"
     );
     // A type's own message that no type of ours owns falls to the one honest sentence, never the reader's words.
     let custom = <serde_json::Error as serde::de::Error>::custom(CONTROL.1);

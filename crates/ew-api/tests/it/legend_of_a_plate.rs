@@ -96,7 +96,7 @@ fn a_second_legend_list_of_one_plate_is_refused_from_its_other_page() {
         .expect_err("a second legend of one plate");
     let words = refused.to_string();
     assert!(
-        words.contains("the plate of layout 901 has its legend list already"),
+        words.contains("the plate of layout 901 already has a legend list. A"),
         "{words}"
     );
 }

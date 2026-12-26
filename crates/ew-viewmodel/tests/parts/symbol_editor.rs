@@ -528,7 +528,7 @@ fn a_failed_import_with_the_drawing_out_of_sight_says_why_in_the_banner() {
     assert_eq!(
         shell.banner(),
         Some(
-            "This file cannot be read as a symbol: this is no readable JSON text (line 1, column 12). It may be damaged, \
+            "This file cannot be read as a symbol: this is not valid JSON text (line 1, column 12). It may be damaged, \
              or not a symbol file."
         )
     );
@@ -1002,7 +1002,7 @@ fn a_bad_symbol_file_and_a_failed_export_are_said_in_words() {
     std::fs::write(&bad, "{ \"format\": ").unwrap();
     assert_eq!(
         failed(&mut shell, "parts.import", json!({ "path": bad })),
-        "This file cannot be read as a symbol: this is no readable JSON text (line 1, column 12). It may be damaged, \
+        "This file cannot be read as a symbol: this is not valid JSON text (line 1, column 12). It may be damaged, \
          or not a symbol file."
     );
     drawn(&mut shell, "Words");

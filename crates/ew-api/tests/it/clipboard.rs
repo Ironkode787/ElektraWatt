@@ -617,8 +617,7 @@ fn every_rejection_at_its_pointer() {
             assert_eq!(path, "/fragment/records/3");
             assert_eq!(
                 text.english(),
-                "a record of kind section is not pasted (only devices, functions, representations, connections, \
-                 junctions, channels, potential definitions, medium definitions, media, device links, page items and structure boxes)"
+                "a record of kind section cannot be pasted (only devices, functions, representations, connections, junctions, channels, potential definitions, medium definitions, media, device links, page items and structure boxes)"
             );
         }
         other => panic!("expected InvalidParams, got {other:?}"),
@@ -632,7 +631,7 @@ fn every_rejection_at_its_pointer() {
             assert_eq!(path, "/fragment/records/1", "the representation, now second");
             assert_eq!(
                 text.english(),
-                "the symbol of -102F1 needs -102F1, which is not in the copy: select -102F1 with it and copy again"
+                "the symbol of -102F1 needs -102F1, which is not in the copy. Select -102F1 too and copy again."
             );
         }
         other => panic!("expected InvalidParams, got {other:?}"),
@@ -709,11 +708,11 @@ fn a_child_whose_parent_is_not_copied() {
     assert_eq!(d.tag.scheme, TagScheme::Default);
     assert!(d.tag.counter.is_some(), "numbered by the target's scheme");
     assert!(
-        receipt
-            .outcome
-            .notices
-            .iter()
-            .any(|n| n.english() == format!("{} is unbound: -201K1 was not copied", short_tag(&s, new[0]))),
+        receipt.outcome.notices.iter().any(|n| n.english()
+            == format!(
+                "{} is unbound because -201K1 was not copied",
+                short_tag(&s, new[0])
+            )),
         "{:?}",
         receipt.outcome.notices
     );
@@ -933,7 +932,9 @@ fn structure_rebinds_by_path_and_alias_or_clears() {
     let copy_tag = short_tag(&w, copy);
     assert!(
         receipt.outcome.notices.iter().any(|n| n.english()
-            == format!("{copy_tag} takes its page's structure: structure +FLD is not in this project")),
+            == format!(
+                "{copy_tag} now has the structure of the page because structure +FLD is not in this project"
+            )),
         "{:?}",
         receipt.outcome.notices
     );
@@ -1290,7 +1291,8 @@ fn cb_items_an_unknown_page_item_is_skipped_on_copy_and_on_paste() {
             .outcome
             .notices
             .iter()
-            .any(|n| n.english() == "an item on page 102 of a kind this version does not know was left out"),
+            .any(|n| n.english()
+                == "an item on page 102 was left out because its kind is unknown in this version"),
         "{:?}",
         receipt.outcome.notices
     );
@@ -1353,7 +1355,7 @@ fn cb_items_a_structure_box_keeps_its_external_in_its_own_project_only() {
     assert_eq!(pasted.assigns.location, None);
     assert!(
         receipt.outcome.notices.iter().any(|n| n.english()
-            == "a structure box takes its page's structure: structure +UP is not in this project"),
+            == "a structure box now has the structure of the page because structure +UP is not in this project"),
         "{:?}",
         receipt.outcome.notices
     );
@@ -1362,7 +1364,7 @@ fn cb_items_a_structure_box_keeps_its_external_in_its_own_project_only() {
             .outcome
             .notices
             .iter()
-            .any(|n| n.english() == "a structure box is unbound: an external reference was not copied"),
+            .any(|n| n.english() == "a structure box is unbound because an external reference was not copied"),
         "{:?}",
         receipt.outcome.notices
     );
@@ -1855,7 +1857,7 @@ fn a_clipboards_carried_names_are_words_and_an_older_clipboard_without_them_past
     assert!(nl.contains(&format!("{valve} is niet gekoppeld")), "{nl:#?}");
     for t in en.iter().chain(&nl) {
         assert!(
-            !t.contains("what it was bound to") && !t.contains("waaraan het gekoppeld was"),
+            !t.contains("the item it was bound to") && !t.contains("het element waaraan het gekoppeld was"),
             "{t}"
         );
     }

@@ -802,7 +802,7 @@ fn the_chips_keep_off_the_hud_and_the_zoom_control() {
         let preferred = egui::Rect::from_center_size(to_screen(map, target) + offset, label(&mut h).size());
         assert!(
             preferred.intersects(frame),
-            "{preferred:?} would stand on the {name} {frame:?}"
+            "{preferred:?} would be on top of the {name} {frame:?}"
         );
         let chips = h.state_mut().canvas_host().canvas_chips(0).to_vec();
         for c in &chips {

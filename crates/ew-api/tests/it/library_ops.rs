@@ -314,12 +314,12 @@ fn every_rejection_of_part_assign_names_its_pointer() {
         (
             json!({"devices": [f55], "part": lib_part}),
             "/part",
-            "neither held",
+            "is not in the project and not in",
         ),
         (
             json!({"devices": [f55], "part": held_part, "from": held_part}),
             "/from",
-            "goes with mode `replace` or `replace_everywhere` only",
+            "can only be used with mode `replace` or `replace_everywhere`",
         ),
         (
             json!({"devices": [f55], "part": held_part, "mode": "replace", "from": held_part}),
@@ -353,7 +353,7 @@ fn every_rejection_of_part_assign_names_its_pointer() {
         json!({"devices": [f1], "part": lib_part, "copies": [other]}),
     );
     assert_eq!(p, "/copies/0");
-    assert!(m.contains("update from library first"), "{m}");
+    assert!(m.contains("it from the library first"), "{m}");
     assert_eq!(
         s.history().entries().len(),
         1,
@@ -579,8 +579,7 @@ fn an_update_embeds_the_new_versions_missing_closure_or_is_refused() {
     match s.preview(&bare).unwrap_err() {
         CmdError::Rejected { text, .. } => assert_eq!(
             text.english(),
-            "no library holds what the new versions name: a manufacturer, named by EW-GEN-PSU-1 at version 1.1.0; make \
-             it in Parts (New part… or New symbol), then try again"
+            "a manufacturer, used by EW-GEN-PSU-1 at version 1.1.0 is needed by the new versions but is not in any library. Create it in Parts (New part… or New symbol), then try again."
         ),
         other => panic!("expected the missing closure refused, got {other:?}"),
     }
@@ -660,7 +659,7 @@ fn a_symbol_update_is_minor_with_a_moved_anchor_and_refused_without_a_connected_
     // (1L1, 1L2, 1L3, PE, 0V and 24V), each with its wire.
     // Each pin by its interruption point's name and printed designation, never by a raw member.
     let list = reason
-        .strip_prefix("the update takes away pins that something is connected to; keep those pins in the part, or remove what is connected first: ")
+        .strip_prefix("the update would remove pins that are connected. Keep those pins in the part, or remove the connections first: ")
         .unwrap_or_else(|| panic!("{reason}"));
     let pieces: Vec<&str> = list.split("; ").collect();
     assert_eq!(pieces.len(), 6, "{reason}");
@@ -697,7 +696,7 @@ fn a_declared_patch_that_removes_a_cp_is_major() {
     );
     assert_eq!(diff.class, ChangeClass::Major);
     let reasons: Vec<String> = diff.major_reasons.iter().map(ew_api::Text::english).collect();
-    assert_eq!(reasons, ["CP 6 (-2) disappears"]);
+    assert_eq!(reasons, ["connection point 6 (-2) is removed"]);
 }
 
 /// The CP-map path of `library.update`: a part whose CP index changes designation is major, the connected CP needs a
@@ -851,12 +850,7 @@ fn an_update_takes_a_renamed_pin_by_its_place_and_keeps_its_wires() {
         .map(ew_api::Text::english)
         .collect();
     assert_eq!(notices.len(), 2, "{notices:?}");
-    for said in [
-        "-101G1: ",
-        "+ is now +1",
-        "- is now -1",
-        "(matched by their place among the pins)",
-    ] {
+    for said in ["-101G1: ", "+ is now +1", "- is now -1", "(matched by pin order)"] {
         assert!(notices[0].contains(said), "{said}: {notices:?}");
     }
     // That what is connected stays connected is said once, after the devices.
@@ -870,7 +864,7 @@ fn an_update_takes_a_renamed_pin_by_its_place_and_keeps_its_wires() {
 
 /// Update library's preview says each thing that changes once, in its part's lines, a pin by the name a person gave it:
 /// the supply's renamed pins read "Pin + is named +1", never by their index, and not a second time as why the change
-/// is major ("CP 3 changes its designation from + to +1").
+/// is major ("the designation of connection point 3 changes from + to +1").
 #[test]
 fn the_update_plan_names_each_pin_change_once_by_its_name() {
     let (s, current) = sample_with_the_old_supply();
@@ -1072,7 +1066,7 @@ fn library_update_refuses_what_it_cannot_update() {
     assert_eq!(
         m,
         format!(
-            "the project holds no copy of {} at version {}; embed it first (library.embed or part.assign)",
+            "there is no copy of {} at version {} in the project. Embed it first (library.embed or part.assign).",
             not_held["part_number"].as_str().unwrap(),
             not_held["version"].as_str().unwrap()
         )
@@ -1089,8 +1083,7 @@ fn library_update_refuses_what_it_cannot_update() {
     assert_eq!(p, "/copies/0");
     assert_eq!(
         m,
-        "the project holds no copy of manufacturer PowerCo (PWC) at version 1.0.0; embed it first (library.embed \
-         or part.assign)"
+        "there is no copy of manufacturer PowerCo (PWC) at version 1.0.0 in the project. Embed it first (library.embed or part.assign)."
     );
     // A symbol by its name, a PLC profile by its label.
     let symbol_item = Uuid::from_u128(0x0190_0000_0000_7000_8000_0000_0000_1525);
@@ -1115,13 +1108,11 @@ fn library_update_refuses_what_it_cannot_update() {
     for (doc, want) in [
         (
             symbol,
-            "the project holds no copy of symbol Cabinet light at version 1.0.0; embed it first (library.embed or \
-             part.assign)",
+            "there is no copy of symbol Cabinet light at version 1.0.0 in the project. Embed it first (library.embed or part.assign).",
         ),
         (
             profile,
-            "the project holds no copy of PLC profile IEC 61131-3 at version 0.1.0; embed it first (library.embed \
-             or part.assign)",
+            "there is no copy of PLC profile IEC 61131-3 at version 0.1.0 in the project. Embed it first (library.embed or part.assign).",
         ),
     ] {
         let (p, m) = run(&mut s, json!({"copies": [doc]}));
@@ -1134,7 +1125,7 @@ fn library_update_refuses_what_it_cannot_update() {
     let lower = with_hash(lower);
     let (p, m) = run(&mut s, json!({"copies": [lower]}));
     assert_eq!(p, "/copies/0/version");
-    assert!(m.contains("downgrade"), "{m}");
+    assert!(m.contains("is older than"), "{m}");
     let (p, _) = run(
         &mut s,
         json!({"copies": [rehashed(sample_part("EW-GEN-PSU-1"))], "cp_maps": [{"copy": Uuid::from_u128(1).to_string(), "map": []}]}),
@@ -1472,12 +1463,12 @@ fn update_refusal_for_removed_pin_speaks_window_words_and_names_each_wire_once()
     assert!(!nl.contains("cp_maps"), "{nl}");
     let en_list = en
         .strip_prefix(
-            "the update takes away pins that something is connected to; keep those pins in the part, or remove what is connected first: ",
+            "the update would remove pins that are connected. Keep those pins in the part, or remove the connections first: ",
         )
         .unwrap_or_else(|| panic!("{en}"));
     assert!(
         nl.starts_with(
-            "de bijwerking neemt pennen weg waarop iets is aangesloten; houd die pennen in het artikel, of verwijder eerst wat erop is aangesloten: "
+            "de bijwerking zou pennen verwijderen die zijn aangesloten. Houd die pennen in het artikel, of verwijder eerst de verbindingen: "
         ),
         "{nl}"
     );

@@ -140,7 +140,8 @@ fn a_move_out_of_the_drawable_range_is_refused_and_changes_nothing() {
         let before = lines(e.model());
         let reason = rejection(e.execute(&move_reps(vec![REP_102F2_AUX], pt(second, 0))));
         assert_eq!(
-            reason, "the move takes the symbol of -102F2 outside the drawable range; move it less far",
+            reason,
+            "the move would place the symbol of -102F2 too far from the page origin. Move it a shorter distance.",
             "{first} then {second}"
         );
         assert_eq!(lines(e.model()), before, "{first} then {second}");
@@ -177,8 +178,7 @@ fn a_step_move_that_takes_a_connection_point_out_of_range_is_refused_in_words() 
     }));
     assert_eq!(
         reason,
-        "the move takes a connection point of the symbol of -102K7 outside the drawable range; move it fewer grid \
-         steps"
+        "the move would place a connection point of the symbol of -102K7 too far from the page origin. Move it by fewer grid steps."
     );
     assert_eq!(lines(e.model()), before);
 }
@@ -190,14 +190,13 @@ fn a_position_outside_the_drawable_range_is_refused_in_words() {
     let mut e = engine(mini_model());
     assert_eq!(
         rejection(e.execute(&place_k("K", PAGE_102, pt(MAX_SAFE_INTEGER + 1, 0)))),
-        "the position at x 9007199254.7, y 0 mm lies outside the drawable range; move it nearer the page origin"
+        "the position at x 9007199254.7, y 0 mm is too far from the page origin. Move it closer."
     );
     // A position in range whose connection point (10 mm below it) is not.
     let top = largest_on_grid(Grid::QET_10PX);
     assert_eq!(
         rejection(e.execute(&place_k("K", PAGE_102, pt(0, top - G)))),
-        "the position puts a connection point of the symbol outside the drawable range; place it nearer the page \
-         origin"
+        "at this position a connection point of the symbol is too far from the page origin. Place the symbol closer to the origin."
     );
 }
 
@@ -495,11 +494,11 @@ fn off_grid_positions_are_rejected() {
     // device.place
     let mut e = engine(mini_model());
     let off = |what: &str, at: &str| {
-        format!("{what} at {at} on page 102 is not on the drawing grid; move it onto the grid")
+        format!("{what} at {at} on page 102 is not on the drawing grid. Move it onto the grid.")
     };
     let corner_off = |at: &str| {
         format!(
-            "the wire's corner at {at} on page 102 is not on the drawing grid; move the corner onto the grid"
+            "the wire's corner at {at} on page 102 is not on the drawing grid. Move the corner onto the grid."
         )
     };
     assert_eq!(
@@ -591,13 +590,11 @@ fn off_grid_positions_are_rejected() {
     // A refusal text is words, with no JSON pointer, UUID, requirement ID or nanometres
     assert_eq!(
         rejection(e.execute(&route(vec![pt(2 * G, G), last]))),
-        "the wire's start at x 15.9, y 7.9 mm on page 102 does not meet connection point -102K1:1 at x 7.9, y 7.9 mm; \
-         end the wire at its connection point"
+        "the wire's start at x 15.9, y 7.9 mm on page 102 does not meet connection point -102K1:1 at x 7.9, y 7.9 mm. End the wire at the connection point."
     );
     assert_eq!(
         rejection(e.execute(&route(vec![pt(G, G), pt(G, i64::MAX), last]))),
-        "the wire's corner at x 7.9, y 9223372036854.8 mm on page 102 lies outside the drawable range; draw the wire \
-         nearer the page origin"
+        "the wire's corner at x 7.9, y 9223372036854.8 mm on page 102 is too far from the page origin. Draw the wire closer to it."
     );
     e.execute(&route(vec![pt(G, G), pt(G, 2 * G), pt(last.x.0, 2 * G), last]))
         .expect("on-grid route that starts at its CP");
@@ -704,7 +701,7 @@ fn a_repeated_vertex_is_refused_by_draw_and_route() {
     let (mut e, fa, fb) = two_devices();
     let dup = vec![pt(G, G), pt(2 * G, G), pt(2 * G, G), pt(4 * G, G)];
     // A refusal text is words, with no JSON pointer, UUID, requirement ID or nanometres
-    let expected = "the wire's corner at x 15.9, y 7.9 mm on page 102 repeats the corner before it; remove the duplicate corner";
+    let expected = "the wire's corner at x 15.9, y 7.9 mm on page 102 is the same as the previous corner. Remove the duplicate corner.";
     assert_eq!(rejection(e.execute(&draw_between(fa, fb, dup.clone()))), expected);
     let r = e
         .execute(&draw_between(fa, fb, vec![pt(G, G), pt(4 * G, G)]))
@@ -731,8 +728,7 @@ fn a_route_that_doubles_back_is_refused() {
     ];
     assert_eq!(
         rejection(e.execute(&draw_between(fa, fb, back))),
-        "the wire runs back over itself on page 102: its stretch from x 23.8, y 7.9 mm to x 15.9, y 7.9 mm lies on its \
-         stretch from x 7.9, y 7.9 mm to x 23.8, y 7.9 mm; remove the stretch it runs back over"
+        "the wire overlaps itself on page 102. The segment from x 23.8, y 7.9 mm to x 15.9, y 7.9 mm lies on the segment from x 7.9, y 7.9 mm to x 23.8, y 7.9 mm. Remove the overlapping segment."
     );
     // A loop whose last stretch runs over its first, three segments later.
     let lap = vec![
@@ -745,8 +741,7 @@ fn a_route_that_doubles_back_is_refused() {
     ];
     assert_eq!(
         rejection(e.execute(&draw_between(fa, fb, lap))),
-        "the wire runs back over itself on page 102: its stretch from x 15.9, y 7.9 mm to x 31.8, y 7.9 mm lies on its \
-         stretch from x 7.9, y 7.9 mm to x 23.8, y 7.9 mm; remove the stretch it runs back over"
+        "the wire overlaps itself on page 102. The segment from x 15.9, y 7.9 mm to x 31.8, y 7.9 mm lies on the segment from x 7.9, y 7.9 mm to x 23.8, y 7.9 mm. Remove the overlapping segment."
     );
     // Running straight on through a collinear vertex is no defect.
     e.execute(&draw_between(fa, fb, vec![pt(G, G), pt(2 * G, G), pt(4 * G, G)]))

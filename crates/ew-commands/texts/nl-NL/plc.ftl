@@ -7,8 +7,8 @@
 # command names, key caps, identifiers and units are not translated.
 
 plc-import-state-apply = toegepast
-plc-import-state-rejected = geweigerd: het project is eigenaar
-plc-import-state-kept = behouden: het project heeft het gewijzigd
+plc-import-state-rejected = geweigerd omdat het project de eigenaar is
+plc-import-state-kept = behouden omdat het in het project is gewijzigd
 plc-import-state-pending = in afwachting
 plc-import-state-conflict = in conflict
 plc-object-station = station

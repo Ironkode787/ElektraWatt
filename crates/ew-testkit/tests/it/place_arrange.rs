@@ -354,7 +354,7 @@ fn rep_move_by_steps_or_a_steps_rounded_delta_lands_each_symbol_on_the_grid() {
             assert_eq!(
                 text.english(),
                 format!(
-                    "the position at x {:.1}, y {:.1} mm on page 101 is not on the drawing grid; move it onto the grid",
+                    "the position at x {:.1}, y {:.1} mm on page 101 is not on the drawing grid. Move it onto the grid.",
                     mm(off.x),
                     mm(off.y)
                 )
@@ -547,7 +547,8 @@ fn exchange_symbol_on_a_lamp_keeps_its_connections_and_follows_the_new_cps() {
     ) {
         Err(CmdError::Rejected { text, .. }) => {
             assert!(
-                text.english().contains("function CP 1 is connected on this page"),
+                text.english()
+                    .contains("connection point 1 of the function is connected on this page"),
                 "{text}",
                 text = text.english()
             );

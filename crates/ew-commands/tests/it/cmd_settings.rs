@@ -79,7 +79,9 @@ fn settings_set_unknown_member_lists_the_settable_ones() {
     let (path, message) = invalid(&mut e, &set("identifier_set", json!({})));
     assert_eq!(path, "/member");
     assert!(
-        message.contains("settable: numbering, colour_profile, size_profile, xref_format"),
+        message.contains(
+            "that can be changed. Available settings: numbering, colour_profile, size_profile, xref_format"
+        ),
         "{message}"
     );
 }
@@ -101,12 +103,12 @@ fn settings_set_refuses_invalid_values() {
         (
             "numbering",
             json!({"default": "other", "schemes": [scheme]}),
-            "names no scheme",
+            "is not in",
         ),
         (
             "numbering",
             json!({"default": "page-based", "schemes": []}),
-            "names no scheme",
+            "is not in",
         ),
         (
             "numbering",
@@ -132,8 +134,7 @@ fn settings_set_refuses_invalid_values() {
         (
             "numbering",
             json!({"default": "plain", "schemes": [{"key": "plain", "format": "{counter}", "rules": []}]}),
-            "(its format has no {page} token); a scheme needs counter scope \"page\" and formats with {page}, \
-             {letter} and {counter}",
+            "(its format has no {page} token). A scheme needs counter scope \"page\" and formats with {page}, {letter} and {counter}",
         ),
     ];
     for (member, value, needle) in cases {
@@ -221,22 +222,22 @@ fn settings_set_text_styles_refuses_at_the_member_path() {
         (
             json!({"tag.main": {"size": 100}}),
             "/text_styles/tag.main/size",
-            "lies outside",
+            "is outside",
         ),
         (
             json!({"tag.main": {"size": 50_000_001}}),
             "/text_styles/tag.main/size",
-            "lies outside",
+            "is outside",
         ),
         (
             json!({"tag.main": {"size": "4000000"}}),
             "/text_styles/tag.main/size",
-            "integer size",
+            "a size",
         ),
         (
             json!({"tag.main": {"weight": "bold"}}),
             "/text_styles/tag.main/size",
-            "integer size",
+            "a size",
         ),
         (
             json!({"tag.main": {"size": 4_000_000, "weight": "black"}}),

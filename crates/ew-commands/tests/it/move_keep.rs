@@ -320,7 +320,7 @@ fn a_wire_whose_symbol_says_no_point_is_refused_in_words() {
     };
     assert!(cmd.keep.is_some());
     let why = e.execute(&cmd).expect_err("nowhere to cut").to_string();
-    assert!(why.contains("on the old page; move both ends together"), "{why}");
+    assert!(why.contains("on the old page. Move both ends together"), "{why}");
 }
 
 /// A junction with more wires to symbols that stay stays; the wire from it to the moved symbol becomes the pair.
@@ -605,7 +605,10 @@ fn a_wire_without_a_free_grid_point_on_its_path_is_refused_in_words() {
     ));
     let rev = e.model().rev();
     let why = reason(e.execute(&move_to_101(&[0])));
-    assert!(why.contains("has no free grid point left on its path"), "{why}");
+    assert!(
+        why.contains("there is no free grid point left on the path"),
+        "{why}"
+    );
     assert_eq!(e.model().rev(), rev, "nothing is written");
 }
 
@@ -703,7 +706,7 @@ fn a_judge_of_the_drawn_pages_sets_the_points_in_the_moves_own_step() {
         );
     }
     let said: Vec<String> = r.outcome.notices.iter().map(|n| n.english()).collect();
-    let line = "page 102 gets 2 new faults in what it draws; Check project names them";
+    let line = "page 102 gets 2 new faults in the drawing, which Check project shows";
     assert!(said.iter().any(|n| n == line), "{line}: {said:?}");
     e.undo(&Origin::Gui).expect("one step");
     assert!(ips(&e).is_empty());

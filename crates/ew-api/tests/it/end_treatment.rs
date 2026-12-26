@@ -635,7 +635,7 @@ fn the_part_of_an_end_set_by_hand_is_a_link() {
     };
     assert_eq!(
         refused,
-        "part EW-GEN-FER-2.5 cannot be removed: wire 101.4 still names it"
+        "part EW-GEN-FER-2.5 cannot be removed because wire 101.4 still refers to it"
     );
 }
 

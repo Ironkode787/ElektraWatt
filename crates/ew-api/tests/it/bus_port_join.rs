@@ -251,7 +251,7 @@ fn a_port_symbol_joins_a_device_with_a_free_bus_port() {
         })
         .expect_err("no free port is left");
     assert!(
-        format!("{err}").contains("no port that a function of it does not carry yet"),
+        format!("{err}").contains("are already used by other functions"),
         "{err}"
     );
 }

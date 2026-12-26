@@ -599,7 +599,7 @@ fn a_long_station_stays_usable_and_a_taken_slot_is_refused() {
     );
     settle(&mut h);
     assert_eq!(modules(&h), 22, "a taken slot adds nothing");
-    h.get_by_label_contains("Slot 3 holds");
+    h.get_by_label_contains("Slot 3 is already occupied by");
     h.state_mut().shell_mut().shutdown();
 }
 
@@ -1308,7 +1308,7 @@ fn the_plc_export_form_refuses_a_bad_date_before_the_file() {
                 f.error
                     .as_ref()
                     .and_then(ew_viewmodel::strings::Kept::words)
-                    .is_some_and(|e| e.contains("is no date")),
+                    .is_some_and(|e| e.contains("is not a date")),
                 "{:?}",
                 f.error
             );
@@ -1465,7 +1465,9 @@ fn a_configuration_projects_row_unlocks_and_imports_an_instrument_list() {
     support::off_chrome(&h, "Apply").expect("Apply").click();
     settle(&mut h);
     assert!(
-        h.query_all_by_label_contains("is no address or time").count() >= 1,
+        h.query_all_by_label_contains("is not an address or a time")
+            .count()
+            >= 1,
         "a refusal in words"
     );
     h.get_by_label("F-destination address").click();

@@ -140,17 +140,17 @@ fn resolve_refuses_no_choice_an_unknown_conflict_and_a_repeated_one() {
         (
             json!({"choices": []}),
             "/choices",
-            "no conflict chosen; name at least one",
+            "no conflict selected. Select at least one.",
         ),
         (
             json!({"choices": [{"conflict": unknown, "take": "ours"}]}),
             "/choices/0/conflict",
-            "names no conflict record of the project",
+            "is not a conflict record in the project",
         ),
         (
             json!({"choices": [{"conflict": w29, "take": "ours"}, {"conflict": w29, "take": "theirs"}]}),
             "/choices/1/conflict",
-            "an earlier choice names this conflict already",
+            "this conflict is already in an earlier choice",
         ),
     ];
     for (params, path, message) in cases {
@@ -254,8 +254,7 @@ fn a_file_level_conflict_whose_line_does_not_read_is_refused() {
     );
     assert_eq!(
         e.execute(&take).unwrap_err().to_string(),
-        "merge.resolve: line 1 of the file the merge could not read is not a record this version reads; take the \
-         other side, or fix the file"
+        "merge.resolve: line 1 of the unmerged file is not a record that this version can read. Take the other side, or repair the file."
     );
     assert_eq!(lines(e.model()), before);
 }

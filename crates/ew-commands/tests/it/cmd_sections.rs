@@ -152,8 +152,7 @@ fn a_page_past_the_new_range_refuses_the_move() {
     let before = lines(e.model());
     assert_eq!(
         reason(bulk(&mut e, &reorder(&[control], Some(supply)))),
-        "Section “Control” cannot take the range 200–249: its page 380 is 80 folios after its first, and that range \
-         holds 50. Renumber its pages first (Page ▸ Renumber pages…)."
+        "Section “Control” cannot have the range 200–249. Page 380 is 80 folios after the first page, and the range has 50 folios. Use Page ▸ Renumber pages… first."
     );
     assert_eq!(lines(e.model()), before);
     let lists = section(&mut e, 4, (400, 409), "Lists");
@@ -162,7 +161,7 @@ fn a_page_past_the_new_range_refuses_the_move() {
     let before_lists = lines(e.model());
     assert!(
         reason(bulk(&mut e, &reorder(&[short], Some(lists))))
-            .contains("its page 408 is 8 folios after its first"),
+            .contains("Page 408 is 8 folios after the first page"),
         "a list's first folio is the section's"
     );
     assert_eq!(lines(e.model()), before_lists);
@@ -182,8 +181,7 @@ fn a_section_with_a_page_below_its_range_does_not_move() {
     let before = lines(e.model());
     assert_eq!(
         reason(bulk(&mut e, &reorder(&[SEC2_BELOW], Some(SEC1)))),
-        "Section “Control” cannot take the range 100–199: its page 150 lies before its range's first folio 200. \
-         Renumber its pages first (Page ▸ Renumber pages…)."
+        "Section “Control” cannot have the range 100–199. Page 150 is before the first folio 200 of the present range. Use Page ▸ Renumber pages… first."
     );
     assert_eq!(lines(e.model()), before);
 }
@@ -203,8 +201,7 @@ fn a_range_out_of_the_number_order_is_refused() {
     };
     assert_eq!(
         reason(e.execute(&create(5, 10, 20))),
-        "section 5's folio range 10-20 lies before the range of section 2 (200-299), which comes before it; ranges \
-         stand in the sections' order: choose a range after 299, or move the section in Pages"
+        "the folio range 10-20 of section 5 is before the range 200-299 of the earlier section 2. Choose a range after 299, or move the section in Pages."
     );
     let lists = made::<Section>(e.execute(&create(9, 900, 999)).expect("in order"));
     let set = |s: Id<Section>, range: serde_json::Value| -> SetFields {
@@ -213,8 +210,7 @@ fn a_range_out_of_the_number_order_is_refused() {
     let before = lines(e.model());
     assert_eq!(
         reason(e.execute(&set(pneumatics, serde_json::json!([1000, 1010])))),
-        "section 2's folio range 1000-1010 lies after the range of section 9 (900-999), which comes after it; ranges \
-         stand in the sections' order: choose a range before 900, or move the section in Pages"
+        "the folio range 1000-1010 of section 2 is after the range 900-999 of the later section 9. Choose a range before 900, or move the section in Pages."
     );
     assert_eq!(lines(e.model()), before);
     e.execute(&set(lists, serde_json::json!([300, 999])))

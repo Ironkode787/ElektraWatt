@@ -72,7 +72,7 @@ fn text_in(h: &Harness<'_, App>, text: &str, inside: egui::Rect) -> egui::Rect {
 
 /// "Properties' Device row is a link in the accent colour that a click or F ... follows to the
 /// device on its main page, its tooltip the canvas link's hint". The row is a link node; hovered, its tooltip is
-/// "Click or F: go to -102F1"; a click shows 102 with -102F1 selected.
+/// "Click or press F to go to -102F1"; a click shows 102 with -102F1 selected.
 #[test]
 fn the_device_row_is_a_link_that_a_click_follows() {
     let tmp = Tmp::new();
@@ -82,7 +82,7 @@ fn the_device_row_is_a_link_that_a_click_follows() {
     link.hover();
     h.run_steps(40);
     assert!(
-        h.query_by_label("Click or F: go to -102F1").is_some(),
+        h.query_by_label("Click or press F to go to -102F1").is_some(),
         "the link's tooltip"
     );
     h.get_by_role_and_label(egui::Role::Link, "-102F1").click();

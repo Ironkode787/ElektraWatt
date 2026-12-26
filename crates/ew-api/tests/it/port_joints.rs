@@ -314,7 +314,7 @@ fn fittings_set_before_the_part_said_it_hide_nothing_and_go_with_the_command() {
     s.undo(&ew_api::Origin::Gui).expect("undone");
     assert_eq!(fittings(&s), set);
 
-    let off = "Fitting taken off, as none goes there now: ";
+    let off = "Fitting removed because it is no longer needed there: ";
     let mut took: Vec<usize> = Vec::new();
     for (_, fix) in &round {
         let fix = fix.clone().expect("a fix");
@@ -465,7 +465,10 @@ fn a_gauge_of_ones_own_is_screwed_in_as_it_is_drawn() {
         })
     };
     let why = turn(&mut s, gauge).expect_err("one port").to_string();
-    assert!(why.contains("only a device with two ports turns round"), "{why}");
+    assert!(
+        why.contains("Only a device with two ports can be turned round"),
+        "{why}"
+    );
 
     let flow = flow_control(&mut s, 1, screws_in());
     let flow = placed(&mut s, flow, ("R", "ew.iso.flow-control-one-way@qet10"), [8, 4]);

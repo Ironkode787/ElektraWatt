@@ -194,8 +194,7 @@ fn a_batch_judges_the_final_kind() {
         .unwrap_err();
     assert_eq!(
         refused.to_string(),
-        "fields.set_many: invalid parameters at `/edits/1/targets/0`: an earlier entry already sets “kind” on this \
-         target; give each (target, path) once"
+        "fields.set_many: invalid parameters at `/edits/1/targets/0`: an earlier entry already sets “kind” on this target. Specify each (target, path) once."
     );
     assert_eq!(lines(e.model()), before, "away and back keeps the view");
 
@@ -255,8 +254,7 @@ fn a_move_of_a_selection_with_the_surface_view_names_it() {
     match r {
         Err(ew_commands::CmdError::Rejected { text, .. }) => assert_eq!(
             text.english(),
-            "the surface view on page 902 does not move with a selection; leave it out of the selection, or change \
-             it with Set panel view"
+            "the surface view on page 902 cannot be moved with a selection. Leave it out of the selection, or change it with Set panel view."
         ),
         other => panic!("expected a rejection, got {other:?}"),
     }
@@ -352,7 +350,7 @@ fn a_scale_of_one_to_zero_is_refused() {
         .unwrap_err();
     assert_eq!(
         refused.to_string(),
-        "page.surface_view.set: invalid parameters at `/scale`: a scale is 1:n with n at least 1"
+        "page.surface_view.set: invalid parameters at `/scale`: a scale must be 1:n, with n at least 1"
     );
     assert_eq!(lines(e.model()), before);
 }
@@ -373,7 +371,7 @@ fn a_scale_of_one_to_zero_is_refused_by_the_command_and_by_fields_set() {
         .expect_err("refused by the command");
     assert_eq!(
         refused.to_string(),
-        "page.surface_view.set: invalid parameters at `/scale`: a scale is 1:n with n at least 1"
+        "page.surface_view.set: invalid parameters at `/scale`: a scale must be 1:n, with n at least 1"
     );
     let set_scale = || SetFields {
         path: "scale".into(),
@@ -382,7 +380,7 @@ fn a_scale_of_one_to_zero_is_refused_by_the_command_and_by_fields_set() {
     };
     assert_eq!(
         e.execute(&set_scale()).unwrap_err().to_string(),
-        "fields.set: invalid parameters at `/value`: a scale is 1:n with n at least 1"
+        "fields.set: invalid parameters at `/value`: a scale must be 1:n, with n at least 1"
     );
     let many = SetManyFields {
         edits: vec![set_title(PAGE_902), set_scale()],
@@ -390,7 +388,7 @@ fn a_scale_of_one_to_zero_is_refused_by_the_command_and_by_fields_set() {
     };
     assert_eq!(
         e.execute(&many).unwrap_err().to_string(),
-        "fields.set_many: invalid parameters at `/edits/1/value`: a scale is 1:n with n at least 1"
+        "fields.set_many: invalid parameters at `/edits/1/value`: a scale must be 1:n, with n at least 1"
     );
     assert_eq!(lines(e.model()), before);
 }

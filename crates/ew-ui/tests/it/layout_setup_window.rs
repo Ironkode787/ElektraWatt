@@ -176,7 +176,7 @@ fn a_panel_layout_page_from_new_page_to_an_enabled_rail() {
             .is_some_and(|n| n
                 .accesskit_node()
                 .label()
-                .is_some_and(|l| l.ends_with("at +K1; the page shows its mounting plate."))),
+                .is_some_and(|l| l.ends_with("at +K1. The mounting plate is shown on the page."))),
         "the enclosure's toast"
     );
     assert!(

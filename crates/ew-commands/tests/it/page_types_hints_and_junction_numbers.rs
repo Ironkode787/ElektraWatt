@@ -103,7 +103,7 @@ fn place_refuses_a_rep_type_the_page_does_not_allow() {
     // A generated page takes no representations.
     let mut e = engine(with_page_type(PageType::TableOfContents));
     let reason = rejection_reason(e.execute(&place(PAGE_101, None)));
-    assert!(reason.contains("no representations"), "{reason}");
+    assert!(reason.contains("cannot have representations)"), "{reason}");
 }
 
 /// Graphic representations (cable markers) on multi-line and
@@ -245,7 +245,7 @@ fn a_hint_onto_a_wire_off_the_grid_is_rejected() {
     let reason = rejection_reason(e.execute(&cmd));
     assert_eq!(
         reason,
-        "the branch point at x 15.9, y 0 mm on page 102 is not on the drawing grid; move it onto the grid"
+        "the branch point at x 15.9, y 0 mm on page 102 is not on the drawing grid. Move it onto the grid."
     );
 }
 

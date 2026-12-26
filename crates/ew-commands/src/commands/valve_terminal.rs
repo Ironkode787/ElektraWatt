@@ -231,7 +231,7 @@ impl Command for SetCount {
 /// widens its cell and moves its neighbours; where its part then leaves its page, EW-FL-021 says so with its fix
 /// Continue the drawing. Only a count raised in this step to `raised` (rule 4; a part of more positions, rule 8) is
 /// refused where a box drawn as its positions grew out of its page's drawing area or onto another box, saying how many
-/// fit there: "10 positions of -202K1 do not fit on 202 where its box stands: 8 do".
+/// fit there: "10 positions of -202K1 do not fit at the location of the box on 202. There is room for 8".
 pub(crate) fn seat_with_room(
     tx: &mut TxBuilder<'_>,
     parent: Id<Device>,
@@ -342,7 +342,7 @@ fn drop_empty_parts(tx: &mut TxBuilder<'_>, terminal: Id<Device>) -> Result<Vec<
 }
 
 /// Refuses a count of `terminal` below a position its valves or blanking plates hold (doc 11 §3.2 rules 5 and 8),
-/// naming each: "positions above 6 are not empty (-202K1-Q7, a blanking plate at 8): empty them first".
+/// naming each: "positions above 6 are not empty: -202K1-Q7, a blanking plate at 8. Empty them first.".
 pub(crate) fn refuse_held_above(
     tx: &mut TxBuilder<'_>,
     terminal: Id<Device>,
@@ -374,7 +374,7 @@ pub(crate) fn refuse_held_above(
 }
 
 /// Refuses a terminal of `count` positions that a placement just drew as its positions where the box does not fit
-/// its page (doc 11 §3.2 rule 2): "12 positions do not fit on 202: 8 do." `box.black` and `device.place` with
+/// its page (doc 11 §3.2 rule 2): "12 positions do not fit on 202. There is room for 8." `box.black` and `device.place` with
 /// `positions` call it once the box is seated.
 pub(crate) fn refuse_unfit_placement(
     tx: &mut TxBuilder<'_>,
@@ -458,8 +458,8 @@ pub struct PositionRow {
 /// One notice per position that changes, what it held → what it holds ("position 3: empty → -202K1-Q3 · EW-GEN-VLV-3 ·
 /// 14 Q2.4": tag, the part number its variant is ordered by and outputs; a module's position names its module). Refused
 /// whole: a device that is no valve terminal; no rows; a module that is not the terminal's; a position named twice or
-/// outside its module's count ("-202K1 has 8 positions: there is no position 9"); a valve part that is no valve for a
-/// terminal ("EW-GEN-K-1 is no valve for a valve terminal: such a valve names its solenoids and has no PLC data"), as
+/// outside its module's count ("position 9 does not exist. -202K1 has 8 positions."); a valve part that is no valve for a
+/// terminal ("EW-GEN-K-1 is not a valve for a valve terminal. Choose a valve part that has solenoids and no PLC data."), as
 /// [`refuse_row`] refuses it for `valve.set_occupancy` too. On a terminal drawn as its positions, a valve for whose
 /// valve function neither the project nor `copies` holds a symbol to draw it in its cell is put undrawn, which a notice
 /// says; a wider valve is seated, its neighbours moved, whether its part has room or not ([`seat_with_room`]). Bulk:

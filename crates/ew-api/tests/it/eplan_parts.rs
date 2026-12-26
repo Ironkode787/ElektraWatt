@@ -1636,7 +1636,7 @@ fn no_change_of_a_seated_valve_s_part_leaves_a_coil_to_wire_on_a_terminal() {
     );
     let correct = json!({"copy": id(part).to_string(), "part": item});
     let e = vt::run(&mut s, "part.edit_copy", correct).expect_err("corrected");
-    assert!(e.contains("V1 has a coil with pins of its own"), "{e}");
+    assert!(e.contains("V1 has a coil with its own"), "{e}");
     // The file's data laid over it.
     let import = s.eplan_parts(&input, &fndefs, None).unwrap();
     let plan =

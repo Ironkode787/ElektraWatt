@@ -181,7 +181,7 @@ fn company_set_refuses_what_it_cannot_do() {
         &mut e,
         &any("project.company.set", json!({"personal_data": false})),
     );
-    assert!(reason.contains("no panel-builder party"), "{reason}");
+    assert!(reason.contains("no panel builder. Specify"), "{reason}");
     // An empty name without a party changes nothing (an empty transaction).
     let rev = e.model().rev();
     commit(&mut e, &any("project.company.set", json!({"name": ""})));
@@ -254,7 +254,7 @@ fn company_set_stores_the_logo_as_an_asset_and_undoes() {
         ))
         .unwrap();
     assert_eq!(p.outcome().notices.len(), 1);
-    assert!(p.outcome().notices[0].english().contains("rasterised"));
+    assert!(p.outcome().notices[0].english().contains("printed as pixels"));
     e.commit(p).unwrap();
     assert_eq!(
         ew_schema::company_logo(&e.model().project().extra, |_| None).map(|r| (r.format, r.size)),
@@ -828,7 +828,7 @@ fn company_set_refuses_a_logo_that_is_no_image_or_a_hostile_svg() {
             ),
         );
         assert_eq!(path, "/logo");
-        assert!(message.contains("the SVG file is refused"), "{message}");
+        assert!(message.contains("the SVG file cannot be used"), "{message}");
     }
     assert_eq!(e.model().assets().count(), before);
 }
@@ -882,7 +882,10 @@ fn fields_set_on_the_project_refuses_other_members_targets_and_values() {
         ),
     );
     assert_eq!(path, "/path");
-    assert!(message.contains("settable: “master.description”"), "{message}");
+    assert!(
+        message.contains("Settable fields: “master.description”"),
+        "{message}"
+    );
     // The master data a title block prints and the parties are settable.
     for (member, value) in [
         ("master.drawing_id", json!("D-0001")),

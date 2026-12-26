@@ -186,7 +186,7 @@ fn a_valve_attached_elsewhere_unbinds_its_coil_and_undo_restores_it() {
             .map(ew_l10n::Text::english)
             .collect::<Vec<_>>(),
         [format!(
-            "channel 0 of {module_tag} is unbound: {valve_tag} left the module"
+            "channel 0 of {module_tag} is unbound because {valve_tag} is no longer in the module"
         )]
     );
     e.undo(&Origin::Gui).expect("undo");
@@ -222,7 +222,7 @@ fn a_valve_moved_to_another_module_rebinds_there() {
             .map(ew_l10n::Text::english)
             .collect::<Vec<_>>(),
         [format!(
-            "channel 0 of {module_tag} is unbound: {valve_tag} left the module"
+            "channel 0 of {module_tag} is unbound because {valve_tag} is no longer in the module"
         )]
     );
 }
@@ -247,8 +247,8 @@ fn a_move_within_the_module_keeps_the_binding() {
             .map(ew_l10n::Text::english)
             .collect::<Vec<_>>(),
         [format!(
-            "solenoid 14 of valve {valve_tag} stays on its channel: the position map of module {module_tag} assigns \
-             channel 2 at position 2 (EW-PLC-012); binding the channel again moves it"
+            "solenoid 14 of valve {valve_tag} stays on its channel, but the position map of module {module_tag} assigns \
+             channel 2 at position 2 (EW-PLC-012), so bind the channel again to move it"
         )]
     );
 }
@@ -309,7 +309,7 @@ fn a_moved_sub_assembly_unbinds_the_coils_of_its_descendants() {
             .map(ew_l10n::Text::english)
             .collect::<Vec<_>>(),
         [format!(
-            "channel 0 of {module_tag} is unbound: {valve_tag} left the module with {sub_tag}"
+            "channel 0 of {module_tag} is unbound because {valve_tag} was removed from the module with {sub_tag}"
         )]
     );
     e.undo(&Origin::Gui).expect("undo");
@@ -434,7 +434,7 @@ fn a_part_without_pins_unbinds_the_channels() {
     let r = e.execute(&replace(CARD_N, CARD_NONE)).expect("re-part");
     assert_eq!(pins(&e), [None, None, None, None]);
     let want: Vec<String> = (0..4)
-        .map(|n| format!("channel {n} of {module} is unbound: part DI-4-INT gives it no pin"))
+        .map(|n| format!("channel {n} of {module} is unbound because part DI-4-INT has no pin for it"))
         .collect();
     assert_eq!(
         r.outcome
@@ -471,7 +471,7 @@ fn shifted_pins_re_pin_and_a_held_pin_unbinds() {
             .map(ew_l10n::Text::english)
             .collect::<Vec<_>>(),
         [format!(
-            "channel 3 of {module} is unbound: another channel binds its pin 5"
+            "channel 3 of {module} is unbound because another channel is bound to its pin 5"
         )]
     );
 }
@@ -500,7 +500,7 @@ fn notices_name_the_records_in_words() {
             .map(ew_l10n::Text::english)
             .collect::<Vec<_>>(),
         [format!(
-            "solenoid 14 of valve {} stays unbound: the position map of module {module} gives no channel below 4 at \
+            "solenoid 14 of valve {} stays unbound because the position map of module {module} has no channel below 4 at \
              position 3",
             tag(&e, valve)
         )]
@@ -518,7 +518,7 @@ fn notices_name_the_records_in_words() {
             .map(ew_l10n::Text::english)
             .collect::<Vec<_>>(),
         [format!(
-            "solenoid 14 of valve {} stays unbound: channel 4 of module {module}, which the position map assigns, is \
+            "solenoid 14 of valve {} stays unbound because channel 4 of module {module}, which the position map assigns, is \
              bound to {module}:24VDC (EW-FL-002)",
             tag(&e, valve)
         )]
@@ -562,9 +562,13 @@ fn n3_notices_name_the_records_in_words() {
             .map(ew_l10n::Text::english)
             .collect::<Vec<_>>(),
         [
-            format!("channel 1 of {module} stays unbound: another channel binds its pin Out4"),
-            format!("channel 2 of {module} stays unbound: no CP of its main function is named Out5"),
-            format!("channel 3 of {module} stays unbound: no CP of its main function is named Out6"),
+            format!("channel 1 of {module} stays unbound because another channel is bound to its pin Out4"),
+            format!(
+                "channel 2 of {module} stays unbound because its main function has no connection point named Out5"
+            ),
+            format!(
+                "channel 3 of {module} stays unbound because its main function has no connection point named Out6"
+            ),
         ]
     );
 
@@ -573,7 +577,7 @@ fn n3_notices_name_the_records_in_words() {
     let why = ew_derive::pin_pattern_error(&ew_schema::PinMap::Pattern("Out{n".into()), 0).expect("an error");
     let want: Vec<String> = (0..4)
         .map(|n| {
-            format!("channel {n} of {module} stays unbound: its part's pin map gives no pin for it ({why})")
+            format!("channel {n} of {module} stays unbound because the pin map of the part has no pin for it ({why})")
         })
         .collect();
     assert_eq!(
@@ -590,7 +594,7 @@ fn n3_notices_name_the_records_in_words() {
     let r = make_module_on(&mut e, DEV_3W1, PINNED);
     let cable = tag(&e, DEV_3W1);
     let want = [format!(
-        "4 channels of {cable} stay unbound: the module has no main function to carry their pins"
+        "4 channels of {cable} stay unbound because the module has no main function for their pins"
     )];
     assert_eq!(
         r.outcome

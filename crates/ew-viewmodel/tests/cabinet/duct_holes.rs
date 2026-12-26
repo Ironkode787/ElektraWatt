@@ -63,7 +63,7 @@ impl Plate {
     fn said(&self) -> Vec<(String, bool)> {
         let notes = self.shell.notifications().visible();
         (notes.iter())
-            .filter(|n| n.text.contains("moved or left out"))
+            .filter(|n| n.text.contains("moved or omitted"))
             .map(|n| (n.text.clone(), !n.label("undo").is_empty()))
             .collect()
     }
@@ -185,8 +185,8 @@ fn holes_moved_by_hand_are_reset_with_a_word_where_the_duct_is_cut_anew() {
     let mut wrong = outcomes("vm-duct-holes-reset", &cases);
     wrong.retain(|(_, said, left)| {
         !(*left == 0
-            && matches!(&said[..], [(t, true)] if t.starts_with("2 holes moved or left out on duct ")
-                && t.ends_with(" are reset: the fixing holes stand elsewhere now.")))
+            && matches!(&said[..], [(t, true)] if t.starts_with("2 moved or omitted holes on duct ")
+                && t.ends_with(" are reset because the positions of the fixing holes have changed.")))
     });
     assert!(wrong.is_empty(), "{wrong:#?}");
 }

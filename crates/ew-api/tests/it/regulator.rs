@@ -180,11 +180,14 @@ fn a_regulator_s_typed_set_pressure_is_the_pressure_behind_it() {
     // What it does not take is refused in words, and so is a set pressure of a cylinder.
     let none = s.parse_field_input("device", "duty.set_pressure", "0");
     assert!(
-        matches!(&none, Err(ew_api::output::InputError::Invalid(t)) if t.english() == "A set pressure is larger than 0 bar, such as 4."),
+        matches!(&none, Err(ew_api::output::InputError::Invalid(t)) if t.english() == "The set pressure must be greater than 0 bar, such as 4."),
         "{none:?}"
     );
     let refused = set_pressure(&mut s, cylinder, &json!("4")).expect_err("a cylinder");
-    assert!(refused.contains("-201M2 is no pressure regulator"), "{refused}");
+    assert!(
+        refused.contains("-201M2 is not a pressure regulator"),
+        "{refused}"
+    );
 }
 
 /// A medium given to the regulator's outlet replaces what the regulator makes there: one medium behind it, not a mix of

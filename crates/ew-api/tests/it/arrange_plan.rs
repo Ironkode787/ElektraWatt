@@ -97,7 +97,7 @@ fn layout_apply_refuses_a_kept_symbol_a_symbol_without_its_routes_and_one_out_of
     let words = |e: ew_api::CmdError| e.to_string();
     let no_routes = words(s.execute(&one([1, 0])).expect_err("its wires get no routes"));
     assert!(
-        no_routes.contains("give every routed wire of a moved symbol its route"),
+        no_routes.contains("is missing. Specify a route for every routed wire of a moved symbol"),
         "{no_routes}"
     );
     let outside = words(s.execute(&one([-1000, 0])).expect_err("off the drawing area"));

@@ -389,7 +389,7 @@ fn a_terminal_of_another_strip_is_refused() {
         .expect_err("another strip");
     let text = err.to_string();
     assert!(
-        text.contains("is no terminal of") && text.contains(STRIP),
+        text.contains("is not a terminal of") && text.contains(STRIP),
         "{text}"
     );
 }

@@ -86,7 +86,7 @@ fn a_file_that_is_no_font_is_refused_in_words() {
     std::fs::write(&not_a_font, b"just some text").unwrap();
     let gone = tmp.0.join("gone.ttf");
     let cases = [
-        (not_a_font, "no font of one typeface"),
+        (not_a_font, "not a single font"),
         (
             gone,
             "Cannot read the font file gone.ttf: the file does not exist.",

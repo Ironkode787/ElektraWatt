@@ -248,7 +248,7 @@ fn a_terminal_is_drawn_as_its_positions_and_filled_where_its_cells_are() {
         vt,
     );
     let message = refused.expect_err("held");
-    assert!(message.contains("already holds"), "{message}");
+    assert!(message.contains("already has"), "{message}");
     assert!(!message.contains("push insert"), "{message}");
 
     // A stand-alone valve (a coil of its own to wire) stays a valve of its own.
@@ -388,11 +388,7 @@ fn a_free_box_is_redrawn_as_its_positions_with_its_valves_and_tubes() {
         "valve_terminal.draw_slots",
         json!({"rep": free.id.to_string()}),
     );
-    assert!(
-        again
-            .expect_err("refused")
-            .contains("drawn as its positions already")
-    );
+    assert!(again.expect_err("refused").contains("drawn as its positions"));
 }
 
 /// Places starter terminal part `number` drawn as its positions near `at`; its ID.
@@ -1420,7 +1416,7 @@ fn a_wider_valve_chosen_on_its_device_is_seated_and_its_neighbours_move() {
 
 /// N-FL-1 (d) on a stand-alone valve: a 5/2 valve with a tube at every port, given a 3/2 valve on its device (Choose
 /// part…), keeps its tubes at ports 1, 2 and 3, which end at the new symbol's ports; the tubes at 4 and 5, ports the new
-/// valve lacks, are deleted, each said in words: "the line at port 4 of -201Q1 went: the new valve has no port 4".
+/// valve lacks, are deleted, each said in words: "the line at port 4 of -201Q1 was removed because the new valve has no port 4".
 #[test]
 fn a_valve_given_fewer_ports_says_which_tubes_went() {
     let mut s = project(198);
@@ -1460,7 +1456,8 @@ fn a_valve_given_fewer_ports_says_which_tubes_went() {
     let name = ew_derive::short_tag(&s.query(), Id::from_uuid(valve));
     let said: Vec<String> = r.outcome.notices.iter().map(ew_api::Text::english).collect();
     for port in ["4", "5"] {
-        let line = format!("the line at port {port} of {name} went: the new valve has no port {port}");
+        let line =
+            format!("the line at port {port} of {name} was removed because the new valve has no port {port}");
         assert!(said.contains(&line), "{line}: {said:?}");
     }
     assert_eq!(tube_ends(&s).len(), 6, "the tubes at 1, 2 and 3 stay");

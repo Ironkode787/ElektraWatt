@@ -92,7 +92,7 @@ fn type_not_known_gives_a_placeholder_that_a_real_part_replaces_on_every_device(
     done(&mut s, "select.set", json!({ "refs": refs }));
     done(&mut s, "part.choose", json!({}));
     let why = failed(&mut s, "part.placeholder", json!({"description": "  "}));
-    assert!(why.contains("what the part is"), "{why}");
+    assert!(why.contains("short description of the part for"), "{why}");
     done(
         &mut s,
         "part.placeholder",

@@ -400,7 +400,7 @@ fn a_part_no_symbol_draws_leaves_the_device_as_it_was_and_says_why() {
         .collect();
     assert!(
         said.iter()
-            .any(|n| n.starts_with("-102F1 is still drawn as before: no symbol of the project draws")),
+            .any(|n| n.starts_with("-102F1 is still drawn as before because the project has no symbol for")),
         "{said:?}"
     );
 }

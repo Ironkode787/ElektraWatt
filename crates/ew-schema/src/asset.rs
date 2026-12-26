@@ -215,7 +215,7 @@ impl fmt::Display for AssetError {
                  {MAX_RASTER_PIXELS} pixels and 65535 on a side); scale it down and add it again",
                 format.name()
             ),
-            AssetError::Damaged(format) => write!(f, "the {} header is damaged or cut short", format.name()),
+            AssetError::Damaged(format) => write!(f, "the {} header is damaged or incomplete", format.name()),
             AssetError::Base64 => f.write_str("not base64 text (standard alphabet, padded)"),
             // The words and the advice are the application's (`ew_commands::asset_error_text`); a log names the
             // hazard.

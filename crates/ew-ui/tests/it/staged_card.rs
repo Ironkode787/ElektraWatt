@@ -34,7 +34,7 @@ fn a_staged_delete_is_seen_and_applied_where_it_started() {
     dispatch(&mut h, "navigator.delete", json!({ "kind": "pages" }));
     settle(&mut h);
     let waiting = waiting_text(h.state().shell()).expect("the card waits");
-    assert!(waiting.ends_with("wait for Apply"), "{waiting}");
+    assert!(waiting.ends_with("not applied yet"), "{waiting}");
     // The Pages pane: the strip with its own Apply.
     let edge = left_column(&h);
     let strip = h

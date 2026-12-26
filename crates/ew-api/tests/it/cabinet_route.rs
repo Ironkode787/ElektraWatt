@@ -334,7 +334,7 @@ fn route_and_the_shops_numbers_refuse_in_words() {
     ));
     assert_eq!(
         not,
-        "It is not a wire of the cabinet +CAB that Route lays: its ends must both be in the cabinet"
+        "Route cannot lay this wire in cabinet +CAB. Both ends of the wire must be in the cabinet."
     );
     let set = |member: &str, value: Value| json!({"member": member, "value": value});
     let below = refusal(run(
@@ -342,14 +342,14 @@ fn route_and_the_shops_numbers_refuse_in_words() {
         "project.settings.set",
         set("workshop.reserve", json!(-1)),
     ));
-    assert_eq!(below, "A length cannot be less than nothing");
+    assert_eq!(below, "A length cannot be less than zero");
     for limit in [0, 101] {
         let out = refusal(run(
             &mut s,
             "project.settings.set",
             set("workshop.fill_limit", json!(limit)),
         ));
-        assert_eq!(out, "A fill limit is a percentage from 1 to 100");
+        assert_eq!(out, "A fill limit must be a percentage from 1 to 100");
     }
     let w = wire(&s, "101.8");
     run(&mut s, "layout.route", json!({"space": space, "wires": [w]})).expect("Route 101.8");

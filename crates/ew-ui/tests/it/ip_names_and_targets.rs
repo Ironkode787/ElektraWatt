@@ -160,7 +160,7 @@ fn the_hud_says_before_the_click_that_the_next_point_is_where_the_name_arrives()
     assert_eq!(ghost_at(&mut d, (930, 520)), pair("24V", "target"));
     assert_eq!(
         ew_viewmodel::command_bar::hud(d.shell_mut()).prompt,
-        "24V \u{b7} next: a target for 24V. The source is already drawn. \u{b7} D: source"
+        "24V · next: a target for 24V. The source is already drawn · D: source"
     );
     d.shell_mut().shutdown();
 }
@@ -243,7 +243,7 @@ fn a_mark_dropped_on_a_pin_joins_it_and_one_left_beside_it_is_told_and_joined_by
     assert_eq!(wires_at(&mut d, "-102E2:X1"), 0);
     let said = toast(&mut d);
     assert!(
-        said.contains("+24V stands beside -102E2") && said.contains("without joining it"),
+        said.contains("+24V is next to -102E2") && said.contains("but not connected to it"),
         "{said}"
     );
     d.input(&key("escape"));

@@ -546,7 +546,7 @@ fn a_move_onto_a_grid_the_symbol_does_not_fit_is_refused_in_words() {
     match s.dispatch("canvas.press", &at) {
         Outcome::Failed { message } => {
             assert!(
-                message.contains("would not stand on the grid of page 150"),
+                message.contains("would not be on the grid of page 150"),
                 "{message}"
             );
         }

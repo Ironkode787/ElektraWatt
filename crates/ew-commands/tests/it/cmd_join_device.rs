@@ -338,14 +338,22 @@ fn each_refusal_names_its_pointer_and_writes_nothing() {
     // `free_other_functions_go_with_the_join`.) A terminal joins only a terminal of its own strip, as its next level
     // (doc 08 §6.3): another device is refused at `/device`.
     invalid_at(e.execute(&join(REP_IP_101, DEV_K1)), "/rep", "interruption point");
-    invalid_at(e.execute(&join(REP_T1, DEV_K1)), "/device", "is no terminal of");
+    invalid_at(
+        e.execute(&join(REP_T1, DEV_K1)),
+        "/device",
+        "is not a terminal of",
+    );
     // `/device`: the representation's own device; a terminal, which takes no further function (any other device
     // takes one); a part whose template draws other CPs than the connected ones.
-    invalid_at(e.execute(&join(REP_K2, DEV_K2)), "/device", "name another device");
+    invalid_at(
+        e.execute(&join(REP_K2, DEV_K2)),
+        "/device",
+        "Choose another device",
+    );
     invalid_at(
         e.execute(&join(REP_H1, DEV_T1)),
         "/device",
-        "takes no further function",
+        "and cannot have more functions",
     );
     invalid_at(
         e.execute(&join(REP_K2, DEV_K5)),
@@ -424,7 +432,7 @@ fn a_source_device_in_a_device_link_is_refused_and_nothing_is_written() {
     invalid_at(
         e.execute(&join(REP_K2, DEV_K1)),
         "/rep",
-        "lose; remove the link first",
+        "link. Remove the link first",
     );
     invalid_at(e.execute(&join(REP_K2, DEV_K3)), "/rep", "device link");
     assert_eq!(e.model().rev(), rev, "the refused join wrote nothing");
@@ -448,7 +456,7 @@ fn a_join_names_what_the_source_carries_with_it() {
             .iter()
             .map(ew_l10n::Text::english)
             .collect::<Vec<_>>(),
-        vec!["the joined device's function text and process tag were dropped with it".to_owned()]
+        vec!["the function text and process tag of the joined device were removed".to_owned()]
     );
 
     for (target, way) in [(DEV_K1, "auxiliary"), (DEV_K3, "slot")] {
@@ -476,8 +484,8 @@ fn a_join_names_what_the_source_carries_with_it() {
             .map(ew_l10n::Text::english)
             .collect::<Vec<_>>(),
         vec![
-            "the joined device's kind was dropped with it".to_owned(),
-            "the old function's unknown members were dropped with it".to_owned(),
+            "the kind of the joined device was removed".to_owned(),
+            "the unknown members of the old function were removed".to_owned(),
         ]
     );
 }

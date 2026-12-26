@@ -322,7 +322,7 @@ fn the_small_words_say_what_slots_and_a_bus_page_are_and_the_search_finds_the_ne
     assert!(
         texts
             .iter()
-            .any(|t| t.starts_with("The slots the module may stand in") && t.contains("1-8, 10")),
+            .any(|t| t.starts_with("The slots the module can be placed in") && t.contains("1-8, 10")),
         "Allowed slots says what it takes: {texts:?}"
     );
     d.input(&key("Escape"));
@@ -339,7 +339,7 @@ fn the_small_words_say_what_slots_and_a_bus_page_are_and_the_search_finds_the_ne
     assert!(
         texts
             .iter()
-            .any(|t| t.starts_with("The network: each device as its bus symbol")),
+            .any(|t| t.starts_with("The network, with the bus symbol")),
         "the line under Type: {texts:?}"
     );
     assert!(

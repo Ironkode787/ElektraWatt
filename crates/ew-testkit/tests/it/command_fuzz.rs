@@ -1441,16 +1441,16 @@ fn the_star_and_scale_arms_reach_their_refusals() {
     );
     for (text, refuse) in [
         (
-            "connection.draw_to_ip: a star source is a source point; set the direction to source, or clear \
-             the star",
+            "connection.draw_to_ip: a star source must be a source point. Set the direction to source, or clear \
+             the star.",
             false,
         ),
         (
-            "connection.draw_to_ip: an external point never pairs, so it takes no star; clear the star",
+            "connection.draw_to_ip: an external point cannot be paired, so it cannot have a star. Clear the star.",
             false,
         ),
         (
-            "page.surface_view.set: invalid parameters at `/scale`: a scale is 1:n with n at least 1",
+            "page.surface_view.set: invalid parameters at `/scale`: a scale must be 1:n, with n at least 1",
             true,
         ),
     ] {

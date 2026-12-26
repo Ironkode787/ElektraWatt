@@ -225,7 +225,7 @@ fn a_bus_device_is_given_to_a_plc_from_its_properties() {
         .toast()
         .map(|t| t.text.clone())
         .unwrap_or_default();
-    assert!(toast.ends_with("belongs to PLC1 now."), "{toast}");
+    assert!(toast.ends_with("now belongs to PLC1."), "{toast}");
     assert_eq!(
         plc_row(&h).as_deref(),
         Some("PLC1"),
@@ -1077,7 +1077,7 @@ fn a_station_row_dropped_on_the_bus_page_puts_it_there() {
     drop_row(&mut h);
     let banner = h.state().shell().banner().unwrap_or_default().to_owned();
     assert!(
-        banner.starts_with("Every bus interface of") && banner.ends_with("is drawn on page 900 already"),
+        banner.starts_with("Every bus interface of") && banner.ends_with("is already drawn on page 900"),
         "{banner}"
     );
     dispatch(&mut h, "ui.dismiss", json!({}));
@@ -1087,8 +1087,8 @@ fn a_station_row_dropped_on_the_bus_page_puts_it_there() {
     assert_eq!(
         h.state().shell().banner(),
         Some(
-            "A PLC station or a bus device goes on a bus page, which shows what the bus connects: open one, or make \
-             one with PLC ▸ New bus page"
+            "A PLC station or a bus device is placed on a bus page, which shows what the bus connects. Open one, or create \
+             one with PLC ▸ New bus page."
         )
     );
     h.state_mut().shell_mut().shutdown();
@@ -1178,7 +1178,7 @@ fn a_new_stations_tag_says_where_its_number_comes_from() {
         h.step();
         tip |= h.get_all_by_role(egui::Role::Label).any(|n| {
             n.accesskit_node().value().is_some_and(|v| {
-                v.contains("gets its number when it is drawn on a page: its line under To do draws it")
+                v.contains("gets its number when it is drawn on a page. Use its line under To do to draw it.")
             })
         });
     }

@@ -1094,7 +1094,7 @@ fn what_of(field: &str) -> Text {
 /// JSON Pointer of the parameter (`/pos`), from which both refusals name the point in words: the range
 /// refusal by its position in mm ("the position at x 9007199254.7, y 0 mm lies outside the drawable range; move it
 /// nearer the page origin"), the grid refusal by its position and page ("the position at x 8.4, y 15.9 mm on page
-/// 102 is not on the drawing grid; move it onto the grid").
+/// 102 is not on the drawing grid. Move it onto the grid.").
 pub fn require_on_grid(tx: &TxBuilder<'_>, page: Id<Page>, pos: Pt2, field: &str) -> Result<(), CmdError> {
     let grid = tx.require::<Page>(page)?.grid;
     if !point_in_range(pos) {

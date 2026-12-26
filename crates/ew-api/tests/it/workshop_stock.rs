@@ -168,7 +168,7 @@ fn a_wire_takes_its_stock_part_and_a_part_of_another_size_is_reported() {
     assert!(
         refused
             .to_string()
-            .contains("is no wire, ferrule, marker or cable gland"),
+            .contains("is not a wire, ferrule, marker or cable gland"),
         "{refused}"
     );
     // The wire given the 16 mm² part.

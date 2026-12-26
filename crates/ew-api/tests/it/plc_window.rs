@@ -183,7 +183,7 @@ fn a_second_cpu_joins_plc1() {
 }
 
 /// A card placed without a station has no parent, its channels exist and its addresses are not derived; the
-/// notice reads "no PLC station: place a CPU first". With two stations a card placed on their page goes to the one
+/// notice reads "there is no PLC station, so place a CPU first". With two stations a card placed on their page goes to the one
 /// drawn beside it, the nearer.
 #[test]
 fn a_card_without_one_station_stays_unattached() {
@@ -207,7 +207,7 @@ fn a_card_without_one_station_stays_unattached() {
         r.outcome
             .notices
             .iter()
-            .any(|n| n.english() == "no PLC station: place a CPU first"),
+            .any(|n| n.english() == "there is no PLC station, so place a CPU first"),
         "{:?}",
         r.outcome.notices
     );
@@ -368,7 +368,7 @@ fn the_channel_members_through_fields_set_and_the_property_sheet() {
     set_channel(&mut s, c0, "address", json!("I4.0")).unwrap();
     assert_eq!(addresses(&s, di)[0], "I4.0");
     let refused = set_channel(&mut s, c0, "address", json!("I4.9")).unwrap_err();
-    assert!(refused.contains("type one such as I0.1"), "{refused}");
+    assert!(refused.contains(" such as I0.1"), "{refused}");
     set_channel(&mut s, c0, "address", json!("excluded")).unwrap();
     assert!(matches!(plc_row(&s, cpu, c0).address, ChannelAddr::Excluded));
     set_channel(&mut s, c0, "address", json!("tbd")).unwrap();

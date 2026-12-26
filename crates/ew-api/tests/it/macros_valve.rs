@@ -707,8 +707,7 @@ fn a_window_macro_with_interruption_points_is_refused_turned() {
         .unwrap();
     assert_eq!(
         s.preview(&cmd).expect_err("turned").to_string(),
-        "macro.insert: invalid parameters at `/orient`: A macro with interruption points cannot be inserted turned: \
-         interruption points always point right."
+        "macro.insert: invalid parameters at `/orient`: A macro with interruption points cannot be inserted turned. Interruption points always point right."
     );
 }
 

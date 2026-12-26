@@ -281,7 +281,7 @@ fn a_larger_text_style_says_the_bus_symbol_and_the_line_that_follow_it() {
     );
     assert_eq!(
         crate::common::toast(&s),
-        "Bus symbols drawn in the new text sizes: 1, on page 102; bus lines that follow their sockets: 1"
+        "Bus symbols drawn in the new text sizes: 1, on page 102, and bus lines that follow their sockets: 1"
     );
     done(&mut s, "ui.dismiss", json!({}));
     done(&mut s, "page.goto", json!({"folio": "102"}));

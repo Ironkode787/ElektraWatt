@@ -109,17 +109,17 @@ fn the_fluid_refusals_t1_to_t3_are_in_words() {
         (
             "T1",
             draw(cp_param(FN_Q1, 1), cp_param(FN_102G1, 0), fluid()),
-            "a tube joins fluid ports only; -102G1:L is not a fluid port",
+            "a tube can only connect fluid ports: -102G1:L is not a fluid port",
         ),
         (
             "T2",
             draw(cp_param(FN_102G1, 0), cp_param(FN_Q1, 1), ConnectionKind::Wire),
-            "-?Q71:2 is a fluid port; only a tube joins it",
+            "-?Q71:2 is a fluid port. Only a tube can be connected to it.",
         ),
         (
             "T3",
             draw(cp_param(FN_Q1, 0), cp_param(FN_Q3, 0), fluid()),
-            "a tube does not join a hydraulic port to a pneumatic or vacuum port: -?Q71:1, -?Q73:1",
+            "a tube cannot connect a hydraulic port to a pneumatic or vacuum port: -?Q71:1, -?Q73:1",
         ),
     ];
     for (case, cmd, words) in cases {
@@ -206,15 +206,15 @@ fn the_fluid_refusals_name_junction_and_connection_ends_in_words() {
     assert_eq!(
         texts,
         [
-            "a tube joins fluid ports only; the junction at x 0, y 0 mm on page 102 joins wires",
-            "a tube joins fluid ports only; a wire on page 102 is no tube",
-            "the junction at x 0, y 0 mm on page 102 joins tubes; only a tube joins it",
-            "only a tube branches from the tube on page 102"
+            "a tube can only connect fluid ports: the junction at x 0, y 0 mm on page 102 connects wires",
+            "a tube can only connect fluid ports: a wire on page 102 is not a tube",
+            "the junction at x 0, y 0 mm on page 102 connects tubes. Only a tube can be connected to it.",
+            "only a tube can branch from the tube on page 102"
         ]
     );
     assert_eq!(
         refusal(&mut e, &draw(cp_param(FN_Q3, 1), pipes, fluid())),
-        "a tube does not join a hydraulic port to a pneumatic or vacuum port: -?Q73:2, -?Q71:1"
+        "a tube cannot connect a hydraulic port to a pneumatic or vacuum port: -?Q73:2, -?Q71:1"
     );
 }
 
@@ -241,7 +241,7 @@ fn walks_a_ring_of_three_junctions_to_its_end() {
     let ring = EndpointParam::Junction { junction: j[1] };
     assert_eq!(
         refusal(&mut e, &draw(cp_param(FN_Q3, 1), ring.clone(), fluid())),
-        "a tube does not join a hydraulic port to a pneumatic or vacuum port: -?Q73:2, -?Q71:1"
+        "a tube cannot connect a hydraulic port to a pneumatic or vacuum port: -?Q73:2, -?Q71:1"
     );
     e.execute(&draw(cp_param(FN_Q2, 1), ring, fluid()))
         .expect("a pneumatic line to the ring");
@@ -332,11 +332,11 @@ fn occupancy_refusals_name_the_module_and_the_position() {
     assert_eq!(on(not_module), "-102G1 has no valve positions");
     assert_eq!(
         on(occupy(5, OccupancyParam::Empty)),
-        "-?U91 has 4 positions: there is no position 5"
+        "position 5 does not exist. -?U91 has 4 positions."
     );
     assert_eq!(
         on(occupy(2, valve(ValveStateParam::Used, None))),
-        "position 2 of -?U91 holds no valve; name the valve part"
+        "position 2 of -?U91 is empty. Choose a valve part."
     );
     let mut e = engine(module_model());
     e.execute(&occupy(2, valve(ValveStateParam::Used, Some(PART_VALVE))))
@@ -347,7 +347,7 @@ fn occupancy_refusals_name_the_module_and_the_position() {
     };
     assert_eq!(
         name,
-        "position 2 of -?U91 holds -?U91-Q2; assign the new part to -?U91-Q2 instead"
+        "position 2 of -?U91 already has -?U91-Q2. Assign the new part to -?U91-Q2 instead."
     );
 }
 
@@ -503,7 +503,7 @@ fn closing_a_fluid_port_sets_its_closure_and_opening_drops_it() {
         .expect("a line");
     assert_eq!(
         refusal_of(&mut e, &close(FN_Q1, 0, Some(ClosureKindParam::Plug))),
-        "-?Q71:1 has a tube; delete the tube before closing the port"
+        "-?Q71:1 has a tube. Delete the tube before you close the port."
     );
 }
 
@@ -655,7 +655,7 @@ fn a_working_line_to_two_cylinders_links_nothing() {
             .iter()
             .map(ew_l10n::Text::english)
             .collect::<Vec<_>>(),
-        ["the working-port lines of -?Q61 reach -?Q62 and -?Q63; link the driven device by hand"]
+        ["the working port lines of -?Q61 lead to -?Q62 and -?Q63, so link the driven device manually"]
     );
 }
 
@@ -724,7 +724,7 @@ fn a_valve_cannot_drive_its_terminal() {
     };
     assert_eq!(
         refusal_of(&mut e, &cmd),
-        "-?Q61 cannot drive -?U61, which holds it"
+        "-?Q61 belongs to -?U61 and cannot drive it"
     );
 }
 

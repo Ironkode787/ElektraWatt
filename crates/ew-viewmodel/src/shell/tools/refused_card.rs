@@ -84,9 +84,9 @@ fn a_refused_card_follows_a_language_switch() {
         english,
         [
             (
-                "The macro cannot be inserted here: give at least one target".to_owned(),
+                "The macro cannot be inserted here: specify at least one target".to_owned(),
                 rule.clone(),
-                some("EW-CORE-052: give at least one target"),
+                some("EW-CORE-052: specify at least one target"),
             ),
             (
                 "failed: on target 2: the target is listed twice".to_owned(),
@@ -99,9 +99,9 @@ fn a_refused_card_follows_a_language_switch() {
         dutch,
         [
             (
-                "De macro kan hier niet worden ingevoegd: geef ten minste één doel".to_owned(),
+                "De macro kan hier niet worden ingevoegd: geef ten minste één doel op".to_owned(),
                 rule,
-                some("EW-CORE-052: geef ten minste één doel"),
+                some("EW-CORE-052: geef ten minste één doel op"),
             ),
             (
                 "mislukt: op doel 2: het doel staat twee keer in de lijst".to_owned(),

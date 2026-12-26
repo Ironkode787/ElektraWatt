@@ -276,7 +276,7 @@ pub(crate) fn pins_double(q: &ew_derive::Q, device: Id<Device>, group: &[Id<Func
 ///   several tens takes as many free tens, in order);
 /// - otherwise the lowest free `n ≥ 1` goes in front (1, 2 become 1.1, 1.2; a second block 2.1, 2.2).
 ///
-/// The notice that says so ("pins 1 and 2 are named 1.1 and 1.2 on -Q1: 1 and 2 are taken there"); `None` where
+/// The notice that says so ("pins 1 and 2 are named 1.1 and 1.2 on -Q1: 1 and 2 are already in use there"); `None` where
 /// nothing collides.
 pub(crate) fn name_pins(
     tx: &mut TxBuilder<'_>,
@@ -355,7 +355,7 @@ pub(crate) fn name_pins(
     let mut colliding = colliding;
     colliding.sort();
     colliding.dedup();
-    // "1 is taken there", "1 and 2 are taken there": the clause agrees with the names it lists.
+    // "1 is already in use there", "1 and 2 are already in use there": the clause agrees with the names it lists.
     let taken = if colliding.len() == 1 {
         text!("notice-pins-taken-one", words(&colliding))
     } else {

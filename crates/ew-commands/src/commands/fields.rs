@@ -83,7 +83,7 @@ use ew_l10n::{Text, TextArg};
 /// channel's `address` takes `auto`, `excluded`, `tbd` or an address text in the notation of the channel's
 /// configuration project's profile (the shipped default profile while the module has no station), stored as a
 /// `manual` address: `"I4.0"`; a text that does not parse is refused at `/value` with the profile's example
-/// in the channel's own area (`type one such as I0.1`). The stored JSON form is accepted as well. A value of a newer format
+/// in the channel's own area (`Enter an address such as I0.1`). The stored JSON form is accepted as well. A value of a newer format
 /// (an unknown state, area, size or link kind) is refused at `/value`: an edit writes only what this build knows.
 ///
 /// The bus model: a function's `bus_port` is set as a whole (a JSON object adds or replaces the

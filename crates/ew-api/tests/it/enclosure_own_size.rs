@@ -245,13 +245,11 @@ fn a_cabinet_without_a_part_opens_without_a_size() {
     );
     assert_eq!(
         refused.english(),
-        "-UC1 was set without a size for its Left side: type its width and height, or give its part the size and \
-         Change its cabinet…"
+        "-UC1 has no size for the Left side. Enter the width and height, or enter the size in the part and use Change its cabinet…"
     );
     assert_eq!(
         dutch(&refused),
-        "-UC1 is ingesteld zonder maat voor de Linkerzijwand: typ de breedte en hoogte, of geef zijn artikel de maat \
-         en kies Kast wijzigen…"
+        "-UC1 heeft geen maat voor de Linkerzijwand. Voer de breedte en hoogte in, of vul de maat in bij het artikel en kies Kast wijzigen…"
     );
 }
 
@@ -381,8 +379,8 @@ fn change_its_cabinet_frames_each_door_by_the_door_it_is() {
     );
     let params = json!({"enclosure": enclosure(&s).to_string(), "kind": "door", "door": 2});
     let refused = refusal(&mut s, "layout.surface.add", params);
-    assert_eq!(refused.english(), "-UC1 has 2 door(s); choose one of them");
-    assert_eq!(dutch(&refused), "-UC1 heeft 2 deur(en); kies daaruit");
+    assert_eq!(refused.english(), "-UC1 has 2 door(s). Choose one of them.");
+    assert_eq!(dutch(&refused), "-UC1 heeft 2 deur(en). Kies er een.");
 
     let mut sheet = s.part_draft(two).expect("its sheet");
     for (field, value) in [

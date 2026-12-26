@@ -117,15 +117,12 @@ fn a_refusal_stays_in_the_dialog_and_the_type_is_a_choice() {
             f.error
                 .as_ref()
                 .and_then(ew_viewmodel::strings::Kept::words)
-                .is_some_and(|e| e.contains("already; choose a free folio")),
+                .is_some_and(|e| e.contains("Choose a free folio")),
             "{f:?}"
         ),
         other => panic!("{other:?}"),
     }
-    assert!(
-        h.query_by_label_contains("already; choose a free folio")
-            .is_some()
-    );
+    assert!(h.query_by_label_contains("Choose a free folio").is_some());
     assert!(
         h.state().shell().banner().is_none(),
         "the refusal is not made a banner as well"

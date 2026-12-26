@@ -586,7 +586,7 @@ fn sensor_lead_offers_sensor_cable_reopens_on_second_sensor_and_refuses_too_few_
                 .and_then(ew_viewmodel::strings::Kept::words)
                 .unwrap_or_default();
             assert!(
-                err.contains("gets no core") && err.contains("green-yellow"),
+                err.contains("No core is free for") && err.contains("green-yellow"),
                 "Apply must refuse with rule 7's sentence naming the wire: {err}"
             );
         }
@@ -627,7 +627,7 @@ fn sensor_lead_offers_sensor_cable_reopens_on_second_sensor_and_refuses_too_few_
                 .and_then(ew_viewmodel::strings::Kept::words)
                 .unwrap_or_default();
             assert!(
-                err.contains("gets no core") && err.contains("2 cores are all taken"),
+                err.contains("No core is free for") && err.contains("All 2 cores of this type are in use"),
                 "typing must show rule 7's sentence: {err}"
             );
         }
@@ -643,7 +643,7 @@ fn sensor_lead_offers_sensor_cable_reopens_on_second_sensor_and_refuses_too_few_
                 .and_then(ew_viewmodel::strings::Kept::words)
                 .unwrap_or_default();
             assert!(
-                err.contains("gets no core") && err.contains("2 cores are all taken"),
+                err.contains("No core is free for") && err.contains("All 2 cores of this type are in use"),
                 "Apply must refuse with rule 7's sentence: {err}"
             );
         }

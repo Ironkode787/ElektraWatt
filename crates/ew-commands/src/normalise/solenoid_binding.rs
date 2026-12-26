@@ -26,10 +26,10 @@
 //!   every device of the transaction whose parent changed (by `assembly.attach`, a paste or any other path) is
 //!   checked: each channel bound to a CP of one of its functions whose module it is no longer on
 //!   (`commands::is_on_module`: the module itself or one of its descendants) is unbound in the same transaction, with
-//!   the notice "channel N of M is unbound: D left the module" (N the channel number, M the module, D the device). A
+//!   the notice "channel N of M is unbound because D is no longer in the module" (N the channel number, M the module, D the device). A
 //!   move within the module keeps the binding. The check scans the device's bound channels, not its old module,
 //!   because the pairs are keyed by the new parent. The descendants of a moved device (a sub-assembly) are checked
-//!   alike, through the parent index: "channel N of M is unbound: V left the module with D" (V the descendant,
+//!   alike, through the parent index: "channel N of M is unbound because V was removed from the module with D" (V the descendant,
 //!   D the moved device).
 //! - **Children**: a module's children are recorded as read (`commands::assembly::views_of`), not the device
 //!   table, so a prepared transaction re-runs when a child is added meanwhile.

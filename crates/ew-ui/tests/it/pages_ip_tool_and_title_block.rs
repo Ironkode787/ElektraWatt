@@ -209,7 +209,10 @@ fn a_panel_layout_in_a_new_project_by_the_pointer() {
     assert!(d.shell_mut().dialog().is_none(), "{:?}", d.shell_mut().dialog());
     assert!(d.shell_mut().panel_tables().is_some(), "the page shows the plate");
     let said = toast(&mut d);
-    assert!(said.ends_with("the page shows its mounting plate."), "{said:?}");
+    assert!(
+        said.ends_with("The mounting plate is shown on the page."),
+        "{said:?}"
+    );
     let at = d.find("Notification").expect("the toast");
     d.input(&Input::Hover { at });
     d.input(&Input::Wait { ms: 1500 });
@@ -272,7 +275,7 @@ fn after_a_lone_target_the_tool_offers_its_source_and_the_toast_says_the_directi
     let said = toast(&mut d);
     assert!(
         said.starts_with("L1 at 101-")
-            && said.contains("has no source yet: place one where the potential leaves"),
+            && said.contains("has no source yet. Right-click it for Supply comes in here…, or place one where the potential leaves"),
         "{said:?}"
     );
     // Source on the card: the next point is L1's source, in the same quarter too.
@@ -299,7 +302,7 @@ fn after_a_lone_target_the_tool_offers_its_source_and_the_toast_says_the_directi
     );
     let said = toast(&mut d);
     assert!(
-        said.starts_with("L1 at 101-") && said.contains(" goes on at "),
+        said.starts_with("L1 at 101-") && said.contains(" continues at "),
         "{said:?}"
     );
     // The pair is whole; the name stays in the field for further targets of its source.
@@ -425,7 +428,7 @@ fn the_bar_names_d_only_while_the_tool_has_the_keys() {
         .type_text("+24V");
     settle(&mut h);
     let typing = hud_value(&h);
-    assert!(typing.contains("Enter ends the name, then D:"), "{typing:?}");
+    assert!(typing.contains("Enter confirms the name, then D:"), "{typing:?}");
     assert!(!typing.contains("\u{b7} D:"), "{typing:?}");
     h.key_press(egui::Key::Tab);
     settle(&mut h);
@@ -484,7 +487,7 @@ fn title_block_fields_say_the_revision_rule_first_and_apply_stays_put() {
             .rect()
     };
     let hint = h
-        .query_all_by_label_contains("The label takes the project's form, such as ")
+        .query_all_by_label_contains("The label follows the format of the project. The next free label is ")
         .next()
         .expect("the Revision field's rule")
         .rect();
@@ -495,7 +498,7 @@ fn title_block_fields_say_the_revision_rule_first_and_apply_stays_put() {
         .map(|n| n.rect())
         .collect();
     let checked = h
-        .query_all_by_label_contains("Checked prints the checker")
+        .query_all_by_label_contains("Checked shows the person who approves the current revision")
         .next()
         .expect("the word on Checked")
         .rect();

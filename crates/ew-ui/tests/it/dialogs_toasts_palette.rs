@@ -665,7 +665,7 @@ fn a_toast_under_a_still_pointer_fades_on_time() {
 /// stands whole on one row (its text runs as drawn), never cut with an ellipsis.
 #[test]
 fn a_greyed_commands_toast_title_stands_whole() {
-    const TITLE: &str = "A panel layout page takes no symbols or wires";
+    const TITLE: &str = "A panel layout page has no symbols or wires";
     let tmp = Tmp::new();
     let dir = tmp.sample("s.ew");
     let mut h = support::harness(&tmp, Scripted::default(), Some(dir));
@@ -681,7 +681,7 @@ fn a_greyed_commands_toast_title_stands_whole() {
     // The title's label carries the toast's whole text as its live value; its galley's rows are the rows as drawn
     // (the toast's labels are not selectable, so they hold no text runs).
     let whole = format!(
-        "{TITLE}: drag a device from Unplaced devices on the left rail onto the plate, or choose Auto-fill rail"
+        "{TITLE}. Drag a device from Unplaced devices on the left rail onto the plate, or choose Auto-fill rail."
     );
     assert!(
         h.get_all_by_role(egui::Role::Label)
@@ -830,7 +830,7 @@ fn the_package_dialog_shows_a_finding_whole() {
         .expect("the finding's words")
         .rect();
     let note = h
-        .get_by_label_contains("The release check, which the release runs too")
+        .get_by_label_contains("The same check runs at the release")
         .rect();
     assert!(finding.bottom() < note.top(), "{finding:?} over {note:?}");
 }

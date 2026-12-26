@@ -571,7 +571,7 @@ fn a_typed_pin_name_stays_and_the_step_says_what_the_part_prints_there() {
         own_relay(&mut s, "K-2NO", &[(NO, ["13", "14"]), (NO, ["43", "44"])]);
         assert_eq!(stands(&s, k, "K-2NO"), Ok(()), "wired: {wired}");
         let tag = s.device_tag(k.as_uuid()).expect("a tag");
-        let says = format!("{tag} keeps the pin names you gave: 33 and 34, where K-2NO prints 43 and 44");
+        let says = format!("{tag} keeps the pin names you entered: 33 and 34, where K-2NO has 43 and 44");
         let said = follows(&s, k, "K-2NO");
         assert_eq!(said.iter().filter(|t| **t == says).count(), 1, "{said:?}");
         choose(&mut s, k, "K-2NO");

@@ -256,7 +256,7 @@ fn the_card_s_wire_goes_to_the_terminal_s_pin_that_faces_the_card() {
         assert!(faces(&s, terminal), "by the {target}");
         // Nothing left to change: refused in words.
         let again = run(&mut s, "terminal.face_card", params).expect_err("nothing to do");
-        assert!(again.to_string().contains("faces the card already"), "{again}");
+        assert!(again.to_string().contains("face the card"), "{again}");
         // One undo step.
         s.undo(&Origin::Gui).expect("undo");
         assert!(!faces(&s, terminal));

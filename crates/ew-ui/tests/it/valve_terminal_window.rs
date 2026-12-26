@@ -129,7 +129,7 @@ fn a_terminal_is_drawn_as_its_positions_and_filled_where_they_are() {
     let at = cell_px(&mut d, 2);
     click_at(&mut d, at);
     let toast = d.shell_mut().toast().map(|t| t.text.clone()).unwrap_or_default();
-    assert!(toast.contains("stays a device of its own"), "{toast}");
+    assert!(toast.contains("remains a separate device"), "{toast}");
     d.input(&key("escape"));
     d.settle();
     assert!(cells(&mut d)[2].holder.is_none(), "not taken as a position");
@@ -384,7 +384,9 @@ fn a_terminal_made_as_a_station_is_drawn_on_the_fluid_page() {
     click_at(&mut d, (760, 300));
     let toast = d.shell_mut().toast().map(|t| t.text.clone()).unwrap_or_default();
     assert!(
-        toast.contains(&format!("valve terminal {tag} is drawn on no fluid page yet")),
+        toast.contains(&format!(
+            "valve terminal {tag} in this project is not drawn on a fluid page yet"
+        )),
         "{toast}"
     );
     d.input(&key("escape"));
@@ -873,7 +875,7 @@ fn a_valve_dropped_on_a_multipin_position_is_said_to_sit_there() {
     click_at(&mut d, at);
     let toast = d.shell_mut().toast().map(|t| t.text.clone()).unwrap_or_default();
     assert!(
-        toast.ends_with(&format!(" is the valve at position 1 of {terminal} now.")),
+        toast.ends_with(&format!(" is now the valve at position 1 of {terminal}.")),
         "{toast}"
     );
     d.input(&key("escape"));
@@ -1426,7 +1428,7 @@ fn the_headers_count_is_taken_by_a_click_elsewhere() {
     assert!(
         error
             .and_then(|(_, e)| e.words())
-            .is_some_and(|e| e.starts_with("EW-GEN-VTM-2 takes 4 to 24 positions")),
+            .is_some_and(|e| e.starts_with("EW-GEN-VTM-2 can have 4 to 24 positions")),
         "the range's sentence"
     );
     d.input(&key("end"));

@@ -395,7 +395,7 @@ fn a_port_is_never_rewritten() {
     assert_eq!(port(&e, f), Some(set_port.clone()), "kept");
     assert_eq!(
         bus_notices(&r),
-        ["-102A13:DP keeps its bus port; part CPU-PN declares profinet controller"]
+        ["-102A13:DP keeps its bus port, but part CPU-PN has profinet controller"]
     );
 
     let r = e

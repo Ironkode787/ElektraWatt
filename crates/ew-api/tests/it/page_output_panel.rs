@@ -338,7 +338,7 @@ fn the_surface_view_round_trips_and_is_refused_elsewhere() {
     let on_101 = json!({"page": id_json(p101), "surface": id_json(surface), "datum_at": [0, 0]});
     assert_eq!(
         refused(&mut s, on_101),
-        "page.surface_view.set: folio 101 is not a panel-layout page; a surface view goes on a panel-layout page"
+        "page.surface_view.set: folio 101 is not a panel-layout page. A surface view can only be placed on a panel-layout page."
     );
     let missing = json!({"page": id_json(p902), "surface": id_json(Id::<MountingSurface>::from_uuid(
         Uuid::from_u128(0x5a))), "datum_at": [0, 0]});
@@ -836,7 +836,7 @@ fn the_title_block_reads_the_scale_and_a_new_scale_writes_no_layout_record() {
     );
     assert_eq!(
         s.execute(&zero).unwrap_err().to_string(),
-        "fields.set: invalid parameters at `/value`: a scale is 1:n with n at least 1"
+        "fields.set: invalid parameters at `/value`: a scale must be 1:n, with n at least 1"
     );
     assert!(
         texts(&layer(&s.query(), "902", Layer::Frame)).contains(&"Panel layout · Scale 1:10".to_owned()),

@@ -90,8 +90,7 @@ fn an_image_over_the_pixel_limit_is_kept_at_open_and_refused_at_insertion() {
     assert_eq!(
         place(&mut s, &big),
         Outcome::Failed {
-            message: "Place item: Data: the PNG image is 65\u{a0}536 × 32\u{a0}768 pixels, more than a drawing can show (at most \
-                      16\u{a0}777\u{a0}216 pixels and 65\u{a0}535 on a side); scale it down and add it again"
+            message: "Place item: Data: the PNG image is 65 536 × 32 768 pixels. The limit is 16 777 216 pixels in total and 65 535 on a side. Scale it down and add it again."
                 .to_owned()
         }
     );
@@ -156,8 +155,7 @@ fn a_held_image_over_the_limit_is_refused_by_its_hash_and_named_after_a_template
         ),
         Outcome::Failed {
             message:
-                "Place item: Asset: the PNG image is 65\u{a0}536 × 32\u{a0}768 pixels, more than a drawing can show (at \
-                      most 16\u{a0}777\u{a0}216 pixels and 65\u{a0}535 on a side); scale it down and add it again"
+                "Place item: Asset: the PNG image is 65 536 × 32 768 pixels. The limit is 16 777 216 pixels in total and 65 535 on a side. Scale it down and add it again."
                     .to_owned()
         }
     );
@@ -166,8 +164,7 @@ fn a_held_image_over_the_limit_is_refused_by_its_hash_and_named_after_a_template
     assert_eq!(
         s.dispatch("image.pick", &json!({ "asset": hash })),
         Outcome::Failed {
-            message: "The image on folio 101 is not accepted: the PNG image is 65\u{a0}536 × 32\u{a0}768 pixels, more than a \
-                      drawing can show (at most 16\u{a0}777\u{a0}216 pixels and 65\u{a0}535 on a side); scale it down and add it again."
+            message: "The image on folio 101 is not accepted: the PNG image is 65 536 × 32 768 pixels. The limit is 16 777 216 pixels in total and 65 535 on a side. Scale it down and add it again."
                 .to_owned()
         }
     );
@@ -181,9 +178,7 @@ fn a_held_image_over_the_limit_is_refused_by_its_hash_and_named_after_a_template
                 "kind": {"image": {"asset": hash, "rect": [[0, 0], [2_000_000, 1_000_000]]}}}}),
         ),
         Outcome::Failed {
-            message: "Item plaatsen: Bestand: de PNG-afbeelding is 65\u{a0}536 × 32\u{a0}768 pixels, meer dan \
-                      een tekening kan tonen (ten hoogste 16\u{a0}777\u{a0}216 pixels en 65\u{a0}535 per zijde); verklein haar en voeg \
-                      haar opnieuw toe"
+            message: "Item plaatsen: Bestand: de PNG-afbeelding is 65 536 × 32 768 pixels. De grens is 16 777 216 pixels in totaal en 65 535 per zijde. Verklein de afbeelding en voeg deze opnieuw toe."
                 .to_owned()
         }
     );
@@ -191,7 +186,7 @@ fn a_held_image_over_the_limit_is_refused_by_its_hash_and_named_after_a_template
     assert_eq!(
         s.dispatch("image.pick", &json!({ "asset": hash })),
         Outcome::Failed {
-            message: "De afbeelding op folio 101 wordt niet geaccepteerd: de PNG-afbeelding is 65 536 × 32 768 pixels, meer dan een tekening kan tonen (ten hoogste 16 777 216 pixels en 65 535 per zijde); verklein haar en voeg haar opnieuw toe."
+            message: "De afbeelding op folio 101 wordt niet geaccepteerd: de PNG-afbeelding is 65 536 × 32 768 pixels. De grens is 16 777 216 pixels in totaal en 65 535 per zijde. Verklein de afbeelding en voeg deze opnieuw toe."
                 .to_owned()
         }
     );

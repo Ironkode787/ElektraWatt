@@ -811,8 +811,8 @@ mod tests {
     #[test]
     fn the_title_wraps_up_to_two_rows() {
         let reason = strings::text(key!("reason-page-type-no-symbols-panel"));
-        let (title, _) = reason.split_once(": ").expect("a title and a line");
-        assert_eq!(title, "A panel layout page takes no symbols or wires");
+        let (title, _) = reason.split_once(". ").expect("a title and a line");
+        assert_eq!(title, "A panel layout page has no symbols or wires");
         let longer = "A panel layout page takes no symbols, no wires, no terminals, no cables and no black boxes of any \
                       kind at all";
         // The window's fonts, as the toast lays out with them (they take effect with the next pass).

@@ -142,7 +142,10 @@ fn a_device_placed_on_a_bus_page_is_one_symbol_inside_the_page_and_off_another_d
     cursor(&mut s, over);
     // The command's words: the window refuses what a script is refused.
     let words = crate::common::failed(&mut s, "canvas.activate", json!({}));
-    assert!(words.contains("another device stands where"), "{words}");
+    assert!(
+        words.contains("another device is already at the position of"),
+        "{words}"
+    );
     assert_eq!(symbols(&s).len(), before.len(), "nothing placed");
     done(&mut s, "ui.dismiss", json!({}));
     // Near the right edge, in the empty foot of the page: one click.

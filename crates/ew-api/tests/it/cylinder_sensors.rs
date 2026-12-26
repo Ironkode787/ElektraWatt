@@ -226,8 +226,8 @@ fn sensors_of_ones_own_stand_beside_their_cylinder_and_follow_it() {
     assert_eq!(
         notices(&r),
         [format!(
-            "Added {} (retracted) and {} (extended). Connect each to an input: Draw on an electrical page… to wire it, \
-             or Plug into an input… where it plugs into a terminal or a hub.",
+            "Added {} (retracted) and {} (extended). Connect each to an input. Use Draw on an electrical page… to wire it, \
+             or Plug into an input… to plug it into a terminal or a hub.",
             tags[0], tags[1]
         )]
     );
@@ -273,7 +273,7 @@ fn sensors_of_ones_own_stand_beside_their_cylinder_and_follow_it() {
     assert_eq!(now[1].0, SensorPosition::Intermediate(1));
     let english = notices(&r);
     assert!(
-        english.contains(&format!("{} has {} at retracted already", tag(&q, m1), tags[0])),
+        english.contains(&format!("{} already has {} at retracted", tag(&q, m1), tags[0])),
         "{english:?}"
     );
     assert_beside(&q, m1, &now);
@@ -286,7 +286,7 @@ fn sensors_of_ones_own_stand_beside_their_cylinder_and_follow_it() {
             "sensor.add",
             json!({"actuators": [m1.to_string()], "at": ["extended"], "part": part, "copies": copies})
         ),
-        "sensor.add: -201M1 holds a sensor at every position asked for"
+        "sensor.add: -201M1 already has a sensor at every selected position"
     );
 }
 
@@ -358,7 +358,7 @@ fn a_plugged_sensor_prints_its_input_and_is_unplugged_in_words() {
     // Taken by the other sensor: refused in words.
     assert_eq!(
         refusal(&mut s, "sensor.connect", plug(extended)),
-        format!("sensor.connect: {address} of {station} is not free: {held} is plugged into it")
+        format!("sensor.connect: {held} is already plugged into {address} of {station}")
     );
     // Unplugged: the input is free again, and the toast says so.
     let r = run(
@@ -545,7 +545,7 @@ fn a_wired_sensor_reaches_its_input_through_its_wires() {
             json!({"sensors": [{"sensor": b1.to_string(), "input": free.to_string()}]})
         ),
         format!(
-            "sensor.connect: {b1_tag} is drawn on page {folio}: choose Plug in instead… to remove its drawing"
+            "sensor.connect: {b1_tag} is drawn on page {folio}. Choose Plug in instead… to remove the drawing."
         )
     );
 }
@@ -561,7 +561,7 @@ fn the_sensor_refusals_are_in_words() {
     let sensor_add = |actuator: Id<Device>, at: Value| json!({"actuators": [actuator.to_string()], "at": at, "part": part, "copies": copies});
     assert_eq!(
         refusal(&mut s, "sensor.add", sensor_add(valve, json!(["retracted"]))),
-        "sensor.add: -201K1-Q1 is no actuator: a sensor is mounted on a cylinder, a gripper or a drive"
+        "sensor.add: -201K1-Q1 is not an actuator. A sensor can only be mounted on a cylinder, a gripper or a drive."
     );
     let intermediate_zero = refusal(&mut s, "sensor.add", sensor_add(m1, json!([{"intermediate": 0}])));
     assert!(
@@ -580,8 +580,7 @@ fn the_sensor_refusals_are_in_words() {
             "sensor.add",
             json!({"actuators": [m1.to_string()], "at": ["retracted"], "part": cylinder_part.to_string()})
         ),
-        "sensor.add: EW-GEN-CYL-3 has no cylinder sensor mark: choose a part whose Drawn as starts with the mark, \
-         or add it in Parts"
+        "sensor.add: EW-GEN-CYL-3 has no cylinder sensor mark. Choose a part whose Drawn as starts with the mark, or add the mark in Parts."
     );
     run(&mut s, "sensor.add", sensor_add(m1, json!(["retracted"])));
     let q = s.query();
@@ -597,7 +596,7 @@ fn the_sensor_refusals_are_in_words() {
     };
     assert_eq!(
         refusal(&mut s, "device.link", link(b1, m2, "senses", None)),
-        "device.link: a senses link names the position the sensor is mounted at: retracted, extended or intermediate n"
+        "device.link: a senses link needs the position of the sensor: retracted, extended or intermediate n"
     );
     assert_eq!(
         refusal(
@@ -605,7 +604,7 @@ fn the_sensor_refusals_are_in_words() {
             "device.link",
             link(valve, m2, "drives", Some(json!("retracted")))
         ),
-        "device.link: a position belongs to a senses link only"
+        "device.link: only a senses link can have a position"
     );
     assert_eq!(
         refusal(
@@ -613,7 +612,7 @@ fn the_sensor_refusals_are_in_words() {
             "device.link",
             link(b1, m2, "senses", Some(json!("extended")))
         ),
-        format!("device.link: {b1_tag} is mounted on -201M1 already")
+        format!("device.link: {b1_tag} is already mounted on -201M1")
     );
     assert_eq!(
         refusal(
@@ -621,8 +620,7 @@ fn the_sensor_refusals_are_in_words() {
             "device.link",
             link(valve, m1, "senses", Some(json!("extended")))
         ),
-        "device.link: -201K1-Q1 is no cylinder sensor: only a device whose main function is the cylinder sensor mark \
-         is mounted on an actuator"
+        "device.link: -201K1-Q1 is not a cylinder sensor. Only a device whose main function is the cylinder sensor mark can be mounted on an actuator."
     );
     assert_eq!(
         refusal(
@@ -630,7 +628,7 @@ fn the_sensor_refusals_are_in_words() {
             "sensor.connect",
             json!({"sensors": [{"sensor": m1.to_string()}]})
         ),
-        "sensor.connect: -201M1 is no cylinder sensor: only a sensor with the cylinder sensor mark is plugged here"
+        "sensor.connect: -201M1 is not a cylinder sensor. Only a sensor with the cylinder sensor mark can be plugged in here."
     );
 }
 
@@ -1075,8 +1073,8 @@ fn the_window_shows_a_cylinder_s_sensors_and_sets_their_part() {
         .get(m1)
         .and_then(|d| d.parts.first().map(|u| u.part.copy))
         .expect("the cylinder's part");
-    let not_mountable = "EW-GEN-CYL-3 has no cylinder sensor mark: choose a part whose Drawn as starts with the mark, \
-                         or add it in Parts";
+    let not_mountable = "EW-GEN-CYL-3 has no cylinder sensor mark. Choose a part whose Drawn as starts with the mark, \
+                         or add the mark in Parts.";
     assert_eq!(
         refusal(
             &mut s,

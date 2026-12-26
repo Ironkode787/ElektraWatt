@@ -1192,7 +1192,7 @@ fn end_words(tx: &TxBuilder<'_>, end: &End) -> Option<ew_l10n::TextArg> {
 }
 
 /// The notice of what a copy left unbound (`unbound`: the copy's record by kind and new ID, and the end it was bound to):
-/// one thing as a sentence of its own (`channel 2 of -106A1 is unbound: -201K1-Q2 was not copied`), several as one list
+/// one thing as a sentence of its own (`channel 2 of -106A1 is unbound because -201K1-Q2 was not copied`), several as one list
 /// the log shows whole and a toast cuts to its first few (`ew_l10n::Text::with_lists_cut`). An end without words
 /// ([`end_words`]) is not spoken of: `channel 2 of -201K2 is not bound`, an item of the list by the copy alone.
 fn unbound_notice(tx: &TxBuilder<'_>, unbound: &[(Kind, Uuid, End)]) -> Text {

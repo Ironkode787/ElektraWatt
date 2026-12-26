@@ -404,13 +404,12 @@ fn the_pixel_refusal_reads_in_a_dutch_window() {
     // The file by its name, the counts as counts.
     assert_eq!(
         message,
-        "De afbeelding wide.png wordt niet geaccepteerd: de PNG-afbeelding is 70 000 × 2 pixels, meer dan een tekening kan tonen (ten hoogste 16 777 216 pixels en 65 535 per zijde); verklein haar en voeg haar opnieuw toe."
+        "De afbeelding wide.png wordt niet geaccepteerd: de PNG-afbeelding is 70 000 × 2 pixels. De grens is 16 777 216 pixels in totaal en 65 535 per zijde. Verklein de afbeelding en voeg deze opnieuw toe."
     );
     let message = failed_message(&mut s, "image.file", json!({ "path": file }));
     assert_eq!(
         message,
-        "The image wide.png is not accepted: the PNG image is 70\u{a0}000 × 2 pixels, more than a drawing can show (at \
-         most 16\u{a0}777\u{a0}216 pixels and 65\u{a0}535 on a side); scale it down and add it again."
+        "The image wide.png is not accepted: the PNG image is 70 000 × 2 pixels. The limit is 16 777 216 pixels in total and 65 535 on a side. Scale it down and add it again."
     );
 }
 

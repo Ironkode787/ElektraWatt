@@ -105,7 +105,7 @@ fn a_start_of_the_wrong_area_is_refused() {
         ("I10", "is not an output start"),
         (
             "Q10.3",
-            "is not a start: type its byte, such as 10, or its address, such as Q10.0",
+            "is not a valid start. Enter the byte, such as 10, or the address, such as Q10.0",
         ),
     ] {
         let err = s
@@ -408,7 +408,7 @@ fn the_rockwell_profile_renders_from_the_station_and_the_slot() {
         })
         .expect_err("a tag-based profile reads no start");
     assert!(
-        format!("{err}").contains("renders its addresses from the station and the slot"),
+        format!("{err}").contains("derives the addresses from the station and the slot"),
         "{err}"
     );
 }
@@ -604,7 +604,7 @@ fn a_tag_based_profile_freezes_nothing_and_prints_an_inherited_manual_address_in
     }) else {
         panic!("a tag-based profile has nothing to freeze");
     };
-    assert!(format!("{err}").contains("there is none to freeze"), "{err}");
+    assert!(format!("{err}").contains("addresses to freeze"), "{err}");
     run(
         &mut s,
         "fields.set",
@@ -654,8 +654,7 @@ fn converting_a_start_that_would_move_another_module_keeps_it() {
             .map(ew_api::Text::english)
             .collect::<Vec<_>>(),
         [
-            "module -201K1 keeps its manual output start Q1: as an automatic start it would move the addresses of other \
-          modules"
+            "module -201K1 keeps its manual output start Q1 because an automatic start would move the addresses of other modules"
         ]
     );
 }

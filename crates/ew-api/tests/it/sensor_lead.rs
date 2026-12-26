@@ -478,8 +478,8 @@ fn no_gland_is_asked_for_a_lead_unless_one_is_chosen() {
     assert_eq!(
         s.execute(&place).expect_err("refused").to_string(),
         format!(
-            "layout.glands_place: {name} is pre-assembled, so no gland is asked for it: choose its gland in its \
-             Properties where it takes its own, then place it."
+            "layout.glands_place: {name} is pre-assembled and normally needs no gland. If it does need one, choose the gland in the \
+             Properties of the cable and then place it."
         )
     );
     // One chosen: it waits, is counted, and the check asks its place.

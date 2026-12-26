@@ -242,8 +242,9 @@ fn a_forms_field_keeps_the_keys_when_the_line_above_it_changes() {
         .expect("another kind");
     h.state_mut().shell_mut().set_form_field("kind", &other.0);
     settle(&mut h);
-    let note =
-        |h: &Harness<'_, App>| (texts(h).iter()).any(|t| t.galley.text().contains("Part now proposes"));
+    let note = |h: &Harness<'_, App>| {
+        (texts(h).iter()).any(|t| t.galley.text().contains("is now proposed under Part"))
+    };
     assert!(
         note(&h),
         "the part was replaced, which its line says: {:?}",

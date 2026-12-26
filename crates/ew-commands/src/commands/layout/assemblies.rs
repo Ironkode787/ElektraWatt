@@ -589,7 +589,7 @@ fn fill_list(q: &Q, carrier: Id<Carrier>) -> Vec<Id<Device>> {
 /// space", "-UC1: not mountable", "-X5: TS 32 does not fit a TS 35×7.5 rail", "E55: screw-mounted, not on a rail",
 /// "-201U9: no room left on rail 3".
 ///
-/// Rejected: a carrier that does not exist (`/carrier`); a duct ("Auto-fill works on a rail."); a listed device that
+/// Rejected: a carrier that does not exist (`/carrier`); a duct ("Auto-fill only works on a rail."); a listed device that
 /// does not exist or is listed twice (`/devices/i`); nothing placed at all ("Nothing was placed on rail 1: " and the
 /// notices). Interactive; `Bulk` above 200 devices in the list. Outcome: the carrier, with the notices.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]

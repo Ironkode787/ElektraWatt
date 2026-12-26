@@ -389,7 +389,7 @@ fn swap_exchanges_within_one_rail() {
         part: None,
         added: None,
     };
-    let swap_text = "Swap works within one rail; use push or free to place it there.";
+    let swap_text = "Swap only works within one rail. Use push or free to place it there.";
     assert_eq!(reason(f.e.execute(&across)), swap_text);
     let new = place(
         k(6),
@@ -418,7 +418,7 @@ fn modes_on_a_surface() {
     };
     for mode in [PlaceMode::Push, PlaceMode::Swap] {
         let refused = reason(f.e.execute(&place(k(1), PlaceOnParam::Surface(f.surface), pose, Some(mode))));
-        assert_eq!(refused, "Push and swap work on a rail.");
+        assert_eq!(refused, "Push and swap only work on a rail.");
     }
     let pl: Id<Placement> = made(
         f.e.execute(&place(

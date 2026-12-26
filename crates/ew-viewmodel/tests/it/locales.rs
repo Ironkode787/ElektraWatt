@@ -899,7 +899,11 @@ fn the_terminology_table_is_followed() {
     assert!(nl_has("draadartikel overschreven", "artikel") && nl_has("proceskenmerk", "kenmerk"));
     assert!(nl_has("git-kenmerk", "kenmerk") && !nl_has("een onderdeel", "artikel"));
     // A term whole, by its plural or at a compound part's edge, never by letters it shares.
-    assert!(!nl_has("de kleur", "klem") && !nl_has("de klep", "klem") && !nl_has("het kader", "ader"));
+    assert!(
+        !nl_has("buitenlandse kleurcode", "klem")
+            && !nl_has("de klep", "klem")
+            && !nl_has("het kader", "ader")
+    );
     assert!(
         nl_has("twee klemmen", "klem") && nl_has("de klemmenstrook", "klem") && nl_has("de draden", "draad")
     );
@@ -1225,7 +1229,7 @@ fn the_reworded_texts_in_both_languages() {
         texts(),
         [
             "an item of an unknown kind (X)",
-            "a normaliser removed an item the import brought: X",
+            "an imported item was removed: X",
             "Tutorials",
             "Tutorials",
             "Tutorials and guides",
@@ -1240,7 +1244,7 @@ fn the_reworded_texts_in_both_languages() {
         dutch,
         [
             "een element van een onbekende soort (X)",
-            "een normalisator heeft een element verwijderd dat de import meebracht: X",
+            "een geïmporteerd element is verwijderd: X",
             "Zelfstudies",
             "Zelfstudies",
             "Zelfstudies en handleidingen",

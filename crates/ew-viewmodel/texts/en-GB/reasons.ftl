@@ -35,7 +35,7 @@ error-join-device = Cannot join { $p0 }: { $p1 }
 error-join-not-device = { $p0 } is not a device
 error-join-no-slot = { $p0 } has no unplaced { $p1 } function. Use device={ $p0 } to add one as an auxiliary function.
 error-join-slots = { $p0 } has { $p1 } unplaced { $p2 } functions. Specify one of { $p3 }.
-error-join-unknown-slot = { $p0 } has no unplaced { $p2 } function in slot { $p1 }. Unplaced slots: { $p3 }
+error-join-unknown-slot = { $p0 } has no unplaced { $p2 } function in slot { $p1 }. Unplaced slots: { $p3 }.
 error-join-none = none
 reason-rep-type-not-allowed = This symbol cannot be placed on this type of page
 reason-rep-type-pages = Goes on a page of type { $p0 }
@@ -62,7 +62,7 @@ reason-page-type-no-symbols = Symbols and wires cannot be drawn on { $p0 }. Draw
 reason-page-type-no-devices = Devices cannot be placed on { $p0 }. Place them on a schematic page. To see or create a part, open Project ▸ Parts.
 
 # A panel layout page, saying where its devices come from.
-reason-page-type-no-symbols-panel = Symbols and wires cannot be drawn on a panel layout page. Drag a device from Unplaced devices on the left rail onto the plate, or choose Auto-fill rail.
+reason-page-type-no-symbols-panel = A panel layout page has no symbols or wires. Drag a device from Unplaced devices on the left rail onto the plate, or choose Auto-fill rail.
 reason-route-handle = Select one wire to step through its handles
 reason-route-handle-move = Choose a handle of the selected wire first
 reason-wire-dot = The dot is for a joint between two wires. Draw a wire first.

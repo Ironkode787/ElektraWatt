@@ -777,8 +777,7 @@ fn ruling1_the_revision_refusals_read_in_words() {
     assert_eq!(
         refusal,
         // A refusal text is words, with no JSON pointer, UUID, requirement ID or nanometres
-        "Set revision author: Role: the author is the checker's party; four eyes need another party: choose another \
-         author"
+        "Set revision author: Role: the author and the checker are the same party. Four eyes need two parties. Choose another author."
     );
     assert_eq!(
         form(&s).2.as_deref(),

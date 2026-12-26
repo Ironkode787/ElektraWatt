@@ -86,10 +86,10 @@ pub(crate) fn says_its_new_faults(
             |(folio, now)| match now.saturating_sub(before.get(&folio).copied().unwrap_or(0)) {
                 0 => None,
                 1 => Some(format!(
-                    "page {folio} gets 1 new fault in what it draws; Check project names it"
+                    "page {folio} gets 1 new fault in the drawing, which Check project shows"
                 )),
                 n => Some(format!(
-                    "page {folio} gets {n} new faults in what it draws; Check project names them"
+                    "page {folio} gets {n} new faults in the drawing, which Check project shows"
                 )),
             },
         )
@@ -153,7 +153,7 @@ fn every_symbol_of_104_moves_clean(hold_texts: bool) {
     let last = said.last().expect("a move without a clear place");
     let dutch = ew_api::catalogue().text_or_english(last, "nl-NL");
     assert!(
-        dutch.starts_with("pagina 102 krijgt ") && dutch.contains("Project controleren noemt"),
+        dutch.starts_with("pagina 102 krijgt ") && dutch.contains("Project controleren toont"),
         "{dutch}"
     );
 }
@@ -641,8 +641,8 @@ fn a_core_with_no_place_for_a_mark_is_said_and_named() {
     assert_eq!(
         said,
         [
-            "2 wires on page 104.1 no longer cross a mark that names them: lead them across their mark, or draw a mark across them",
-            "2 draden op pagina 104.1 kruisen geen markering meer die ze noemt: leid ze over hun markering, of teken er een markering overheen",
+            "2 wires on page 104.1 no longer cross their mark, so route them across the mark or draw a new mark across them",
+            "2 draden op pagina 104.1 kruisen hun markering niet meer, dus leid ze over de markering of teken er een nieuwe markering overheen",
         ]
     );
     assert_eq!(lost.len(), 3);
@@ -857,8 +857,8 @@ fn a_wire_annotation_follows_its_wires_and_says_when_some_leave() {
     assert_eq!(
         said,
         [
-            "2 wires on page 2 no longer cross a mark that names them: lead them across their mark, or draw a mark across them",
-            "2 draden op pagina 2 kruisen geen markering meer die ze noemt: leid ze over hun markering, of teken er een markering overheen",
+            "2 wires on page 2 no longer cross their mark, so route them across the mark or draw a new mark across them",
+            "2 draden op pagina 2 kruisen hun markering niet meer, dus leid ze over de markering of teken er een nieuwe markering overheen",
         ]
     );
     c.s.undo(&Origin::Gui).expect("one Undo");
@@ -1019,8 +1019,8 @@ fn same_page_partial_move_of_annotated_wires_moves_or_says_lost() {
     assert_eq!(
         said,
         [
-            "2 wires on page 1 no longer cross a mark that names them: lead them across their mark, or draw a mark across them",
-            "2 draden op pagina 1 kruisen geen markering meer die ze noemt: leid ze over hun markering, of teken er een markering overheen",
+            "2 wires on page 1 no longer cross their mark, so route them across the mark or draw a new mark across them",
+            "2 draden op pagina 1 kruisen hun markering niet meer, dus leid ze over de markering of teken er een nieuwe markering overheen",
         ]
     );
     c.s.undo(&Origin::Gui).expect("undo");

@@ -80,7 +80,7 @@ fn rep_of(e: &ew_commands::Engine, f: Id<Function>) -> Representation {
 }
 
 const TURNED: &str =
-    "an interruption point's arrow points the way its signal flows: change its direction instead";
+    "the arrow of an interruption point follows the direction of the signal. Change the direction instead.";
 
 #[test]
 fn a_point_takes_its_direction_s_form_unturned() {
@@ -185,8 +185,7 @@ fn without_the_twin_a_direction_change_is_refused_in_words() {
     let f: Id<Function> = typed(r.outcome.primary.unwrap());
     assert_eq!(
         rejection(e.execute(&direction(f, "target"))),
-        "the project does not hold the incoming arrow of symbol Interruption point: place one interruption point of \
-         that direction first"
+        "the project does not contain the incoming arrow of symbol Interruption point. Place an interruption point of that direction first."
     );
     assert_eq!(rep_of(&e, f).symbol, copy_of("ew.gen.ip@qet10"));
 }

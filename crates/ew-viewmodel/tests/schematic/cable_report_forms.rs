@@ -385,9 +385,9 @@ fn report_block_refuses_a_folio_a_page_holds_in_both_languages() {
     for (language, refusal) in [
         (
             "en",
-            "folio 102 already exists in this section; choose a free folio",
+            "folio 102 already exists in this section. Choose a free folio.",
         ),
-        ("nl", "folio 102 bestaat al in deze sectie; kies een vrij folio"),
+        ("nl", "folio 102 bestaat al in deze sectie. Kies een vrij folio."),
     ] {
         done(&mut s, "view.language", json!({ "value": language }));
         done(&mut s, "report_block.new", json!({}));
@@ -576,12 +576,11 @@ fn cables_on_no_page_or_placed_by_a_core_keep_their_scope_in_edits_and_renumberi
     for (language, refusal) in [
         (
             "en",
-            "counter 1 with letter W is already used by another cable without a page; use 2, the next free counter",
+            "counter 1 with letter W is already used by another cable without a page, so use 2, the next free counter",
         ),
         (
             "nl",
-            "teller 1 met letter W wordt al gebruikt door een andere kabel zonder pagina; gebruik 2, de volgende vrije \
-             teller",
+            "teller 1 met letter W wordt al gebruikt door een andere kabel zonder pagina, dus gebruik 2, de volgende vrije teller",
         ),
     ] {
         done(&mut s, "view.language", json!({ "value": language }));

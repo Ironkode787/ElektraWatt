@@ -717,7 +717,7 @@ fn cable_gives_n_the_blue_core_and_proposes_the_tag_it_takes() {
     );
     let said = state(&mut d)["toast"].to_string();
     assert!(
-        said.contains(&format!("Cable {proposed} made from 2 wires.")),
+        said.contains(&format!("Created cable {proposed} from 2 wires.")),
         "{said}"
     );
     // The first wire, clicked: its cable is the one the form proposed.

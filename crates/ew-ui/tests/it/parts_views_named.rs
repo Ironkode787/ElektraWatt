@@ -63,8 +63,8 @@ fn an_empty_stock_offers_the_generic_stock_with_its_wire_sizes() {
         dispatch(&mut h, "parts.stock", json!({"op": "remove", "part": part}));
     }
     settle(&mut h);
-    let empty = "The stock is empty: the lists name no wire, ferrule, marker or gland. Add your own under a kind, or \
-                 add the generic stock. It adds the starter's wires of 0.75, 1.5 and 2.5 mm²";
+    let empty = "The stock is empty. The lists contain no wires, ferrules, markers or glands. Add your own under a kind, or \
+                 add the generic stock. It adds the starter parts after your own: wires of 0.75, 1.5 and 2.5 mm²";
     assert!(h.query_by_label_contains(empty).is_some());
     (h.get_all_by_label("Add the generic stock").next())
         .expect("the button over the list")

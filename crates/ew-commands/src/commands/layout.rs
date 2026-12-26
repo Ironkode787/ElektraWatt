@@ -306,8 +306,8 @@ fn target(tx: &TxBuilder<'_>, name: &'static str, at: &str, on: CarrierRef) -> R
 
 /// Refuses a part whose mount kind does not fit the target rail's profile (doc 12 §3.3: "-102F1 (TS 35) does not fit a
 /// TS 32 rail"), on a surface a part that mounts on its parent or not at all, a part in a cut-out on the plate or a
-/// rail ("-102S1 goes in a cut-out of a door or a wall: place it on the door's page") and a rail part on a door, a wall,
-/// the top or the bottom itself ("-101F1 mounts on a TS 35×7.5 rail: drop it on a rail"); a rail part on the plate is
+/// rail ("-102S1 goes in a cut-out of a door or a wall. Place it on the page of the door.") and a rail part on a door, a wall,
+/// the top or the bottom itself ("-101F1 is mounted on a TS 35×7.5 rail. Drop it on a rail."); a rail part on the plate is
 /// EW-LAY-010's, since `rehome_to_surface` makes it. A part without a mount kind, a strip and a partless device are not
 /// judged here.
 fn check_fit(

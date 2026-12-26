@@ -1178,7 +1178,7 @@ fn a_station_address_of_the_plc_is_applied_and_protected() {
         .expect_err("no station address")
         .to_string();
     assert!(
-        e.contains("the file's value “three” for address of -201K1 DP cannot be written"),
+        e.contains("the value “three” from the file cannot be used for address of -201K1 DP"),
         "{e}"
     );
 }
@@ -1286,7 +1286,7 @@ fn the_owner_of_a_group_decides_its_merge() {
         }),
     );
     assert!(
-        refusal.contains("is not an owner; give ecad, plc or shared"),
+        refusal.contains("is not an owner. Use ecad, plc or shared"),
         "{refusal}"
     );
 
@@ -1800,7 +1800,7 @@ fn a_comment_in_one_language_never_replaces_the_others() {
         .preview(&s.plc_import("plc.aml", &neutral, &taken).unwrap().apply)
         .expect_err("a comment without a language over languages")
         .to_string();
-    assert!(e.contains("do not replace each other"), "{e}");
+    assert!(e.contains("or the other"), "{e}");
     bulk(&mut s, &back.apply);
     assert_eq!(comment(&s).get(&"en-GB".parse().unwrap()), Some("Feed"));
 

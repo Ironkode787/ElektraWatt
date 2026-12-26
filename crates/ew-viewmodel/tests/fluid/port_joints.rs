@@ -156,8 +156,8 @@ fn screw_it_in_names_the_fittings_it_takes_off() {
     done(&mut s, "fluid.propose_fittings", json!({}));
     done(&mut s, "fluid.propose_fittings", json!({ "apply": true }));
     for (language, words) in [
-        ("en", " Fitting taken off, as none goes there now: "),
-        ("nl", " Koppeling weggehaald, omdat er daar geen meer op komt: "),
+        ("en", " Fitting removed because it is no longer needed there: "),
+        ("nl", " Koppeling verwijderd omdat die daar niet meer nodig is: "),
     ] {
         done(&mut s, "view.language", json!({ "value": language }));
         done(&mut s, "select.set", json!({ "refs": [format!("id:{joint}")] }));

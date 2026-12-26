@@ -187,11 +187,12 @@ fn a_tube_drawn_to_a_closed_port_says_that_its_plug_goes() {
     let said = (s.notifications().visible().into_iter())
         .find(|n| {
             n.text
-                .contains("The plug in port 2 of -201K1-Q3 goes: a tube starts there now.")
+                .contains("The plug in port 2 of -201K1-Q3 is removed because a tube now starts there.")
         })
         .expect("the toast");
     assert!(
-        said.text.contains("The plug in port 4 of -201K1-Q4 goes"),
+        said.text
+            .contains("The plug in port 4 of -201K1-Q4 is removed because"),
         "{}",
         said.text
     );

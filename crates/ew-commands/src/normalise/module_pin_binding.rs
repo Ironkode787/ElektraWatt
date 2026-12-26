@@ -23,9 +23,9 @@
 //! below the new part's channel count, before the new channels are bound: a channel whose binding is
 //! `Cp(main, i)`, where `i` is the pin that the **old** part's `pin_of` gives its number (resolved by designation in
 //! the old part's CP pattern, else the main function's FnDef, as above), moves to the pin the new part gives it. It
-//! is unbound, with the notice "channel N of M is unbound: part P gives it no pin" (N the channel number, M the
+//! is unbound, with the notice "channel N of M is unbound because part P has no pin for it" (N the channel number, M the
 //! module, P the part number), when the new part has no `pin_of` entry for it or no CP of that designation, and with
-//! "channel N of M is unbound: another channel binds its pin X (FR-PLC-005)" (X the pin) when a channel that is not
+//! "channel N of M is unbound because another channel is bound to its pin X (FR-PLC-005)" (X the pin) when a channel that is not
 //! re-pinned binds the new pin.
 //! The re-pinned channels release their old pins first, so pins that shift between them never collide. A channel
 //! bound to anything else (another CP, a coil, a junction) is left as it is, and so are surplus channels (removed

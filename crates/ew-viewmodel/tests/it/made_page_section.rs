@@ -225,7 +225,7 @@ fn copy_pages_at_an_offset_makes_the_section_it_needs_and_its_card_says_so() {
         + 1;
     done(&mut s, "pages.copy", json!({"pages": ["101"], "offset": 200}));
     let notices = s.preview_pane().notice_words().join("\n");
-    let said = format!("Section {n} Wiring Definition (folios 300 to 399) is made for it");
+    let said = format!("Section {n} Wiring Definition (folios 300 to 399) is created for it");
     assert!(notices.contains(&said), "{said}: {notices}");
     done(&mut s, "preview.apply", json!({}));
     let copy = s

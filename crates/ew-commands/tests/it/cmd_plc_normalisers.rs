@@ -420,7 +420,7 @@ fn n_fl_1_makes_the_valve_and_coil_functions_from_the_part() {
             .iter()
             .map(ew_l10n::Text::english)
             .collect::<Vec<_>>(),
-        ["solenoid 12 of -102F2-Q2 went with the old part; channel 3 of -102F2 is unbound"]
+        ["solenoid 12 of -102F2-Q2 was removed with the old part, and channel 3 of -102F2 is unbound"]
     );
     assert_eq!(functions_of(&e, v).len(), 2);
     assert_eq!(binding(&e, 3), None);
@@ -514,8 +514,7 @@ fn n_fl_1_refuses_in_words_when_no_derived_function_id_is_free() {
     let err = e.execute(&replace_part(v, GENERIC, VALVE)).unwrap_err();
     assert_eq!(
         err.to_string(),
-        "valve_functions: -102F2-Q2 cannot take the functions of part 571334: no free function ID is left; replace \
-         the device"
+        "valve_functions: -102F2-Q2 cannot get the functions of part 571334 because no function ID is free. Replace the device."
     );
     assert_eq!(functions_of(&e, v), before);
 }
@@ -583,7 +582,7 @@ fn emptying_a_valve_position_names_its_fluid_lines_and_the_unbound_channel() {
             .collect::<Vec<_>>(),
         [
             "removed -102F2-Q2 from position 2 of -102F2 with 2 fluid lines",
-            "channel 2 of -102F2 is unbound: its coil went with -102F2-Q2"
+            "channel 2 of -102F2 is unbound because its coil was removed with -102F2-Q2"
         ]
     );
     assert_eq!(binding(&e, 2), None);
@@ -756,9 +755,9 @@ fn n_fl_1_carries_lines_closures_and_media_to_the_new_valve_and_names_what_goes(
     assert_eq!(
         notices,
         [
-            "the closure at port 4 of -102F2-Q1 went: the new valve has no port 4",
-            "the second medium definition at port 2 of -102F2-Q1 went: the new valve has one port 2",
-            "the settings of the second port 2 of -102F2-Q1 went: the new valve has one port 2",
+            "the closure at port 4 of -102F2-Q1 was removed because the new valve has no port 4",
+            "the second medium definition at port 2 of -102F2-Q1 was removed because the new valve has only one port 2",
+            "the settings of the second port 2 of -102F2-Q1 were removed because the new valve has only one port 2",
         ]
     );
     let m = e.model();
@@ -919,16 +918,20 @@ fn reports_missing_held_and_unexpandable_pins() {
             .map(ew_l10n::Text::english)
             .collect::<Vec<_>>(),
         [
-            "channel 1 of -102F2 stays unbound: another channel binds its pin Out4",
-            "channel 2 of -102F2 stays unbound: no CP of its main function is named Out5",
-            "channel 3 of -102F2 stays unbound: no CP of its main function is named Out6",
+            "channel 1 of -102F2 stays unbound because another channel is bound to its pin Out4",
+            "channel 2 of -102F2 stays unbound because its main function has no connection point named Out5",
+            "channel 3 of -102F2 stays unbound because its main function has no connection point named Out6",
         ]
     );
 
     let mut e = engine(model_with(vec![pinned(BROKEN, json!("Out{n"))]));
     let r = make_module(&mut e, BROKEN);
     assert!((0..4u16).all(|n| binding(&e, n).is_none()));
-    assert!(has_notice(&r, "gives no pin"), "{:?}", r.outcome.notices);
+    assert!(
+        has_notice(&r, "of the part has no pin"),
+        "{:?}",
+        r.outcome.notices
+    );
     // the notice names the reason the shared expander gives
     assert!(has_notice(&r, "a `{` is not closed"), "{:?}", r.outcome.notices);
 }
@@ -988,7 +991,9 @@ fn applies_the_new_kind_to_existing_channels() {
     let want: Vec<String> = (0..8)
         .map(|n| {
             let stays = if n == 3 { "bound to -102F2:GND" } else { "unbound" };
-            format!("channel {n} of module -102F2 changes from do to di after its part; it stays {stays}")
+            format!(
+                "channel {n} of module -102F2 changes from do to di to match the part, and it stays {stays}"
+            )
         })
         .collect();
     assert_eq!(
@@ -1090,7 +1095,7 @@ fn a_part_change_removes_surplus_channels_only_through_the_preview() {
     let want: Vec<String> = (4..8)
         .map(|n| {
             let was = if n == 5 { "bound to -102F2:GND" } else { "unbound" };
-            format!("channel {n} of module -102F2 is removed: beyond its part's 4 channels; it was {was}, no symbol")
+            format!("channel {n} of module -102F2, which was {was}, no symbol, is removed because the part has only 4 channels")
         })
         .collect();
     assert_eq!(
@@ -1164,8 +1169,7 @@ fn surplus_left_by_fields_set_is_removed_by_the_bulk_command_without_parts() {
             .map(ew_l10n::Text::english)
             .collect::<Vec<_>>(),
         [
-            "module -102F2 keeps 4 surplus channels beyond its part's 4: channel 4 (unbound), channel 5 (unbound), \
-             channel 6 (unbound), channel 7 (unbound); Set PLC module part removes them after its preview"
+            "module -102F2 keeps 4 channels more than the 4 of its part: channel 4 (unbound), channel 5 (unbound), channel 6 (unbound), channel 7 (unbound), which Set PLC module part removes"
         ]
     );
     let preview = e.preview(&set_part(None)).expect("preview");

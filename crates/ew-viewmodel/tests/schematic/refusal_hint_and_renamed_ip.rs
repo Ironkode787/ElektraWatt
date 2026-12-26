@@ -34,7 +34,7 @@ fn key_of(s: &ShellModel, id: &str) -> String {
 }
 
 /// "when the tool proposes a name other than the potential's, the HUD and the placement toast read
-/// '{base} is already in use. This point is named {name}.'" A second source point after 0V is proposed as 0V-1: the HUD says so
+/// '{base} is in use, so this point is {name}.'" A second source point after 0V is proposed as 0V-1: the HUD says so
 /// in the name's place, and so does the toast of its placement.
 #[test]
 fn a_renamed_point_says_its_base_is_taken_in_the_hud_and_the_toast() {
@@ -66,15 +66,14 @@ fn a_renamed_point_says_its_base_is_taken_in_the_hud_and_the_toast() {
     assert_eq!(
         hud(&s),
         format!(
-            "0V is already in use. This point is named 0V-1. \u{b7} source: the potential goes from here to the targets. One source per name \u{b7} {d}: target"
+            "0V is in use, so this point is 0V-1. \u{b7} source: the potential goes from here to the targets. One source per name \u{b7} {d}: target"
         )
     );
     done(&mut s, "canvas.activate", json!({}));
     // Then what the click placed (a free point has no result line of its own).
     let said = toast(&s);
     assert!(
-        said.starts_with("0V is already in use. This point is named 0V-1. 0V-1 ")
-            && said.contains(" has no target yet"),
+        said.starts_with("0V is in use, so this point is 0V-1. 0V-1 ") && said.contains(" has no target yet"),
         "{said}"
     );
 }

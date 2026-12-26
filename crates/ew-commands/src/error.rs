@@ -873,7 +873,7 @@ mod tests {
         assert_eq!(
             words,
             [
-                Some("a device cannot be removed: a device still names it"),
+                Some("a device cannot be removed because a device still refers to it"),
                 Some("this would break the rule that revision labels are unique (a revision)"),
                 None,
             ]
@@ -962,19 +962,19 @@ mod tests {
         let e = serde_json::from_value::<S>(serde_json::json!(12)).unwrap_err();
         assert_eq!(
             serde_error_text(&e).english(),
-            "the whole number “12” stands where an object belongs"
+            "this must be an object, not the whole number “12”"
         );
         let e = serde_json::from_value::<S>(serde_json::json!({"n": -1, "b": true, "s": "", "l": []}))
             .unwrap_err();
         assert_eq!(
             serde_error_text(&e).english(),
-            "the whole number “-1” cannot stand here: it takes a whole number from 0 to 4294967295"
+            "this must be a whole number from 0 to 4294967295, not the whole number “-1”"
         );
         // Text that is no JSON, and a message no key knows.
         let e = serde_json::from_str::<serde_json::Value>("{} x").unwrap_err();
         assert_eq!(
             serde_error_text(&e).english(),
-            "this is no readable JSON text (line 1, column 4)"
+            "this is not valid JSON text (line 1, column 4)"
         );
         let e = serde_json::from_str::<serde_json::Value>("").unwrap_err();
         assert_eq!(
@@ -1096,7 +1096,7 @@ mod tests {
         let e = ew_schema::parse_value("abc").unwrap_err();
         assert_eq!(
             schema_error_text(&e).english(),
-            "this is no readable JSON text (line 1, column 1)"
+            "this is not valid JSON text (line 1, column 1)"
         );
         use ew_mltext::TextError as T;
         for e in [
@@ -1136,11 +1136,14 @@ mod tests {
     fn a_type_of_ours_is_named_by_what_its_reader_expects() {
         let decimal = serde_json::from_str::<ew_units::Dec3>("0.5").unwrap_err();
         let words = serde_error_text(&decimal).english();
-        assert!(words.contains("a decimal number written as a text"), "{words}");
+        assert!(words.contains("a decimal number written as text"), "{words}");
         assert!(!words.contains(ew_units::DEC3_EXPECTED), "{words}");
         let id = serde_json::from_str::<ew_ids::Id<()>>("1").unwrap_err();
         let words = serde_error_text(&id).english();
-        assert!(words.contains("an ID: a UUID in lower case"), "{words}");
+        assert!(
+            words.contains("an ID in the form of a lower-case UUID"),
+            "{words}"
+        );
     }
 
     /// A value the strict reader refused carries serde's sentence; it is worded as any serde error is, with its place

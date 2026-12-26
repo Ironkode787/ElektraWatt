@@ -229,7 +229,7 @@ fn a_device_is_drawn_as_one_bus_symbol_of_its_port_functions() {
     assert_ne!(socket(&e, X1, 0), socket(&e, X1, 1));
     assert!(socket(&e, X2, 0).x > socket(&e, X1, 0).x);
     // Drawn once: a second symbol of the device on the page is refused in words.
-    assert!(reason(e.execute(&place(Vec::new()))).contains("drawn on this page already"));
+    assert!(reason(e.execute(&place(Vec::new()))).contains("drawn on this page"));
 }
 
 /// Draw as one symbol: the boxes an earlier version drew go in the same step, and the bus line at X2's socket keeps
@@ -255,7 +255,7 @@ fn the_symbol_replaces_the_boxes_and_a_bus_line_follows_its_socket() {
     assert_eq!(line.route.last(), Some(&at(22, 10)), "its other end stays");
     // A representation of another device is not the symbol's to replace.
     let mut e = engine(model(true));
-    assert!(reason(e.execute(&place(vec![BOX_X1, BOX_PEER]))).contains("no drawing of"));
+    assert!(reason(e.execute(&place(vec![BOX_X1, BOX_PEER]))).contains("not a drawing of"));
 }
 
 /// The part's Save that gives X1 a third port: its symbol is drawn anew from the part, P2 moves from the bottom edge
@@ -471,7 +471,10 @@ fn place_ports_refuses_off_the_grid_and_over_another_device() {
     let mut over = place(vec![BOX_X1, BOX_X2]);
     over.pos = at(16, 2);
     let why = reason(e.execute(&over));
-    assert!(why.contains("another device stands where"), "{why}");
+    assert!(
+        why.contains("another device is already at the position of"),
+        "{why}"
+    );
     assert!(symbols(&e).is_empty(), "nothing placed");
 }
 
@@ -512,7 +515,7 @@ fn place_symbols_is_all_or_nothing() {
     };
     let why = reason(e.execute(&both));
     assert!(
-        why.contains("another device stands where") && why.contains("A21"),
+        why.contains("another device is already at the position of") && why.contains("A21"),
         "{why}"
     );
     assert!(symbols(&e).is_empty(), "neither is drawn");

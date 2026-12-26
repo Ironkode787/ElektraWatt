@@ -20,7 +20,7 @@ fn a_copied_bus_device_is_said_to_need_its_bus_line_and_address() {
         json!({"pages": ["201"], "offset": 10, "rename": {"-201": "-211"}}),
     );
     let notices = s.preview_pane().notice_words().join("\n");
-    let bus = "copies on no bus and without an address until their bus line is drawn on a bus page: -211K1";
+    let bus = "copies without a bus or an address until their bus line is drawn on a bus page: -211K1";
     assert!(notices.contains(&format!("C{}", &bus[1..])), "{notices}");
     assert!(!notices.contains("-201K1"), "no tag of the original: {notices}");
     done(&mut s, "preview.apply", json!({}));

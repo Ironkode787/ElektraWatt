@@ -197,7 +197,7 @@ fn a_terminal_whose_part_gains_levels_has_them_numbered_on_and_its_neighbours_ke
     let follows = replace(&mut s, "-X1021:4", three).expect("replaced");
     assert!(
         follows.contains(
-            &"-X1021:4 has 3 levels now, numbered 4, 9 and 10: the terminals after it keep their numbers"
+            &"-X1021:4 now has 3 levels, numbered 4, 9 and 10, and the terminals after it keep their numbers"
                 .to_owned()
         ),
         "{follows:?}"
@@ -347,8 +347,8 @@ fn fewer_levels_free_their_numbers_and_a_wired_level_refuses_naming_its_wire() {
     assert_eq!(
         message.english(),
         format!(
-            "level -X1021:9 goes with the part and has wire {number} on it. Take that off first, then choose a part \
-             with fewer levels"
+            "level -X1021:9 would be removed with the part, but it is in use by wire {number}. Remove that first, then choose a part \
+             with fewer levels."
         )
     );
     assert_eq!(
@@ -362,7 +362,10 @@ fn fewer_levels_free_their_numbers_and_a_wired_level_refuses_naming_its_wire() {
     run_cmd(&mut s, "connection.delete", json!({"connections": [wire_id]}));
     let follows = replace(&mut s, "-X1021:4", one).expect("one level");
     assert!(
-        follows.contains(&"-X1021:4 loses its levels numbered 9 and 10: those numbers are free".to_owned()),
+        follows.contains(
+            &"the levels numbered 9 and 10 are removed from -X1021:4, so those numbers are now free"
+                .to_owned()
+        ),
         "{follows:?}"
     );
     let numbers =

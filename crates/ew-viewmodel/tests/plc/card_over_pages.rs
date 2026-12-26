@@ -486,7 +486,7 @@ fn a_full_section_names_the_same_thing_on_every_path() {
 /// The lines of the preview card that name a page going with a move.
 fn pages_going(s: &ShellModel) -> Vec<String> {
     (s.preview_pane().notice_words().into_iter())
-        .filter(|n| n.contains("holds nothing after the move and goes with it"))
+        .filter(|n| n.contains("is empty after the move and is deleted"))
         .collect()
 }
 

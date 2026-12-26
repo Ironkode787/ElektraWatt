@@ -355,7 +355,7 @@ fn a_second_legend_list_of_one_layout_page_is_refused() {
         .expect_err("a second legend of one layout");
     let words = refused.to_string();
     assert!(
-        words.contains(&format!("layout {layout_folio} has its legend list already")),
+        words.contains(&format!("layout {layout_folio} already has a legend list. A")),
         "{words}"
     );
     let after: BTreeSet<Id<ReportBlock>> = s.query().report_blocks().ids().collect();
@@ -454,7 +454,7 @@ fn a_legend_list_holds_no_first_folio_and_no_section() {
         .or_else(|| q.table::<ew_schema::Section>().ids().next())
         .expect("a section");
     drop(q);
-    let refusal = "give the list no first folio and no section";
+    let refusal = "Do not specify a first folio or a section for the list";
     for (name, params) in [
         (
             "report_block.create",

@@ -45,7 +45,7 @@ fn a_refused_command_shows_its_reason_in_dutch_in_the_window() {
     );
     assert_eq!(
         refused_in_window(&mut h, "potential.define", json!({"at": at, "name": "FT1241-B"})),
-        "Dit punt definieert de potentiaal FT1241 al; wijzig in plaats daarvan die definitie"
+        "Dit punt heeft al een definitie van de potentiaal FT1241. Wijzig in plaats daarvan die definitie."
     );
     h.state_mut().shell_mut().shutdown();
 }

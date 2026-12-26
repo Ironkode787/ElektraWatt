@@ -507,20 +507,15 @@ fn svg_assets() {
         &[
             (
                 "external-href.svg",
-                "the SVG file is refused: it references something outside the document; remove linked or \
-                 embedded images and fonts (convert text to outlines) and export it again as a plain SVG; add a \
-                 raster picture as its own PNG or JPEG file",
+                "the SVG file cannot be used: it references something outside the document. Remove linked or embedded images and fonts (convert text to outlines) and export it again as a plain SVG. Add a raster image as a separate PNG or JPEG file.",
             ),
             (
                 "internal-subset.svg",
-                "the SVG file is refused: it declares an entity; this is the editing data Illustrator writes \
-                 with \"Preserve Illustrator Editing Capabilities\": save the SVG again with that option off \
-                 (File > Save As, SVG Options), or save it from Inkscape as \"Plain SVG\"",
+                "the SVG file cannot be used: it declares an entity. Save the SVG again from Illustrator with \"Preserve Illustrator Editing Capabilities\" off (File > Save As, SVG Options), or save it from Inkscape as \"Plain SVG\".",
             ),
             (
                 "script.svg",
-                "the SVG file is refused: it has a script; a drawing's image never runs code: remove the \
-                 scripts and interactivity, then export it again as a plain SVG",
+                "the SVG file cannot be used: it has a script. Remove the scripts and interactivity, then export it again as a plain SVG.",
             ),
         ],
         |_, bytes| match ew_api::asset_ref_of(bytes) {

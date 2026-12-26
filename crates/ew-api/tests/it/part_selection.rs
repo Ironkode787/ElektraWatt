@@ -819,7 +819,7 @@ fn the_paste_choice_below_the_shell() {
     let cmd = paste_cmd(&p2, &from_p1, &[]);
     let refused = p2.preview(&cmd);
     assert!(
-        refused.is_err_and(|e| e.to_string().contains("update from library first")),
+        refused.is_err_and(|e| e.to_string().contains("Update it from the library first")),
         "the plain paste is refused"
     );
     let before = lines(&p2);

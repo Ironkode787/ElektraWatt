@@ -527,7 +527,7 @@ mod tests {
         };
         assert_eq!(
             text.english(),
-            "not a technical value: the whole number “5” stands where an object belongs"
+            "not a technical value: this must be an object, not the whole number “5”"
         );
         match text.args() {
             [ew_l10n::TextArg::Text(t)] => assert_eq!(t.key(), "refusal-serde-invalid-type"),

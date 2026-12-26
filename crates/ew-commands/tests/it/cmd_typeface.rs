@@ -96,22 +96,26 @@ fn what_is_no_usable_typeface_is_refused_in_words() {
     let mut e = engine(mini_model());
     let before = lines(e.model());
     let cases: Vec<(AnyCommand, &str, &str)> = vec![
-        (
-            set(b"%PDF-1.7 not a font", "a.ttf"),
-            "/file",
-            "no font of one typeface",
-        ),
+        (set(b"%PDF-1.7 not a font", "a.ttf"), "/file", "not a single font"),
         (
             set(&[b"ttcf", &FONT[4..]].concat(), "a.ttc"),
             "/file",
             "collection",
         ),
         (set(&FONT[..64], "a.ttf"), "/file", "cannot be read"),
-        (set(&with_fs_type(0x0002), "a.ttf"), "/file", "forbids embedding"),
-        (set(&with_fs_type(0x0200), "a.ttf"), "/file", "bitmaps only"),
-        (set(&with_fs_type(0x0100), "a.ttf"), "/file", "only whole"),
+        (
+            set(&with_fs_type(0x0002), "a.ttf"),
+            "/file",
+            "font cannot be embedded",
+        ),
+        (
+            set(&with_fs_type(0x0200), "a.ttf"),
+            "/file",
+            "bitmaps to be embedded",
+        ),
+        (set(&with_fs_type(0x0100), "a.ttf"), "/file", "only the whole"),
         (set(FONT, ""), "/name", "name"),
-        (set(FONT, "C:/fonts/a.ttf"), "/name", "without its folder"),
+        (set(FONT, "C:/fonts/a.ttf"), "/name", "without the folder"),
         (
             AnyCommand {
                 name: "project.typeface.set".to_owned(),

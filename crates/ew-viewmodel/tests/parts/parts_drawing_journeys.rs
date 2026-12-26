@@ -771,8 +771,9 @@ fn a_part_drawn_with_a_symbol_of_his_own_is_placed_on_a_page_of_another_grid() {
         "the drawing stays"
     );
     assert!(
-        crate::common::toast(&s)
-            .contains("is still drawn as before: no symbol of the project draws its new part on page 102"),
+        crate::common::toast(&s).contains(
+            "is still drawn as before because the project has no symbol for its new part on page 102"
+        ),
         "{}",
         crate::common::toast(&s)
     );

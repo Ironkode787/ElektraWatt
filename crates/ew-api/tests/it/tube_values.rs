@@ -439,7 +439,7 @@ fn half_a_tube_deleted_leaves_what_was_set_to_the_other_half() {
 
 /// Whether the step said that the typed length of a tube (`A1, 7 m`) is taken off.
 fn taken_off(said: &[String], tube: &str) -> bool {
-    let words = format!("the typed length of tube {tube}, holds no longer");
+    let words = format!("the entered length of tube {tube}, is no longer valid");
     said.iter().any(|n| n.contains(&words))
 }
 
@@ -542,7 +542,9 @@ fn a_half_left_is_no_measure_of_the_tube_it_joins() {
     let row = k.row(&k.label(ends[0], 0));
     assert_eq!((row.lines, row.typed), (2, None), "{row:?}");
     assert!(
-        notices(&r).iter().any(|n| n.contains(", 3 m, holds no longer")),
+        notices(&r)
+            .iter()
+            .any(|n| n.contains(", 3 m, is no longer valid")),
         "{:?}",
         notices(&r)
     );
@@ -636,11 +638,11 @@ fn tubes_joined_by_a_pair_add_their_typed_lengths_or_say_that_one_goes() {
         let said = notices(&r);
         let named = |part: &str| said.iter().any(|n| n.contains(part));
         assert_eq!(
-            named("the typed length of tube 201.1, 2 m,"),
+            named("the entered length of tube 201.1, 2 m,"),
             joined.is_none(),
             "{said:?}"
         );
-        assert!(named("on one of its lines goes"), "{said:?}");
+        assert!(named("on one of its lines is removed"), "{said:?}");
     }
 }
 
@@ -655,7 +657,7 @@ fn tubes_joined_by_a_pair_have_one_line_kind_or_say_that_one_goes() {
             "exhaust",
             "pilot",
             "pilot",
-            Some("exhaust on one of its lines goes"),
+            Some("exhaust on one of its lines is removed"),
         ),
     ] {
         let mut k = Kit::new(2615);
@@ -736,7 +738,7 @@ fn a_tee_drawn_into_a_tube_leaves_each_end_its_fitting_and_no_part_the_whole_len
     let said = notices(&r);
     assert!(
         said.iter()
-            .any(|n| n.contains("the typed length of tube 201.1, 4 m,")),
+            .any(|n| n.contains("the entered length of tube 201.1, 4 m,")),
         "{said:?}"
     );
     let (la, lb) = (k.label(m1, 0), k.label(m2, 0));
@@ -868,7 +870,7 @@ fn a_tee_takes_the_t_that_fits_its_three_tubes() {
     )
     .expect_err("no tee");
     assert!(
-        format!("{why:?}").contains("only a tee of tubes has a fitting"),
+        format!("{why:?}").contains("Only a tee of tubes has a fitting"),
         "{why:?}"
     );
 }

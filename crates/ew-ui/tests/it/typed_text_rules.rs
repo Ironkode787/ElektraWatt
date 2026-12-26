@@ -164,7 +164,7 @@ fn a_refused_name_is_said_once_and_stops_quit_once() {
     let at = scroll_away(&mut h);
     save(&mut h);
     assert_eq!(held(&h), Some(("-102S2".to_owned(), true)), "still held");
-    assert!(toast(&h).contains("“-102S2” was not taken."), "{}", toast(&h));
+    assert!(toast(&h).contains("“-102S2” was not accepted."), "{}", toast(&h));
     assert_eq!(h.state().shell().banner(), None, "said once");
     assert!(!h.state().shell().is_dirty());
     scroll_back(&mut h, at);

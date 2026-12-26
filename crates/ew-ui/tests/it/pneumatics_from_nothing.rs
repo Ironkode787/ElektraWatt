@@ -807,7 +807,7 @@ fn a_valve_placed_inside_a_valve_terminals_box_is_its_valve() {
     let at = [cell_px(&mut d, 0), cell_px(&mut d, 1)];
     place_from_browser(&mut d, "valve-5-2-sol-spring", &at);
     let toast = d.shell_mut().toast().map(|t| t.text.clone()).unwrap_or_default();
-    assert!(toast.contains("is the valve at position 2 of"), "{toast}");
+    assert!(toast.contains("is now the valve at position 2 of"), "{toast}");
     let valves = devices_drawn(&mut d, "ew.iso.valve-5-2");
     assert_eq!(valves.len(), 2);
     assert_eq!(seat(&mut d, valves[0]), ("1".to_owned(), true));
@@ -874,7 +874,7 @@ fn a_valve_placed_inside_a_valve_terminals_box_is_its_valve() {
     });
     d.settle();
     let toast = d.shell_mut().toast().map(|t| t.text.clone()).unwrap_or_default();
-    assert!(toast.contains("is the valve at position 2 of"), "{toast}");
+    assert!(toast.contains("is now the valve at position 2 of"), "{toast}");
     assert_eq!(seat(&mut d, loose), ("2".to_owned(), true));
     d.shell_mut().shutdown();
 }
@@ -1263,7 +1263,7 @@ fn the_supply_plate_has_its_ports_and_feeds_the_valves() {
     d.input(&key("escape"));
     d.settle();
     let toast = d.shell_mut().toast().map(|t| t.text.clone()).unwrap_or_default();
-    assert!(toast.contains("is a supply plate of"), "{toast}");
+    assert!(toast.contains("is now a supply plate of"), "{toast}");
     let plate = device_drawn(&mut d, "ew.iso.valve-supply-plate");
     let ports: Vec<String> = {
         let tables = std::sync::Arc::clone(&d.shell_mut().canvas().unwrap().page().tables);
@@ -1483,8 +1483,7 @@ fn the_hint_says_what_a_click_will_do_while_a_tube_is_drawn() {
     assert_eq!(
         hint_at(&mut d, on_line),
         json!(
-            "A click here joins the line under the pointer with a bevel; . makes the joint a dot; Alt+Click places a bend \
-             instead."
+            "Click to connect to the line under the pointer with a bevel. Press . for a dot. Alt+Click places a bend instead."
         )
     );
     assert_eq!(
@@ -1494,7 +1493,7 @@ fn the_hint_says_what_a_click_will_do_while_a_tube_is_drawn() {
     let free = hint_at(&mut d, (start.0 + 200, start.1 + 150));
     assert!(
         free.as_str()
-            .is_some_and(|h| h.contains("a free point for a bend")),
+            .is_some_and(|h| h.contains("a free point to place a bend")),
         "{free}"
     );
     d.shell_mut().shutdown();

@@ -93,9 +93,9 @@ fn says_the_length_off(s: &ShellModel, metres: i64, after: &str) {
     let visible = s.notifications().visible();
     let lost = visible.last().unwrap_or_else(|| panic!("a toast {after}"));
     assert_eq!(lost.tone(), NoteTone::Warning, "{after}: {lost:?}");
-    let words = format!(", {metres} m, holds no longer and is taken off");
+    let words = format!(", {metres} m, is no longer valid and is removed");
     assert!(
-        lost.text.starts_with("The typed length of tube 201.") && lost.text.contains(&words),
+        lost.text.starts_with("The entered length of tube 201.") && lost.text.contains(&words),
         "{after}: {}",
         lost.text
     );
@@ -297,7 +297,7 @@ fn fluid_settings_number_the_tubes_and_keep_estimates() {
     assert_eq!(toast(&s), "1 estimate: not used for any tube.");
     assert_eq!(
         failed(&mut s, "fluid.settings", json!({"estimates": [row("FLD", "0")]})),
-        "An estimate is a length larger than 0 mm, such as 500."
+        "The estimate must be greater than 0 mm, such as 500."
     );
     let twice = failed(
         &mut s,
@@ -306,7 +306,7 @@ fn fluid_settings_number_the_tubes_and_keep_estimates() {
     );
     assert_eq!(
         twice,
-        "+CAB and +FLD have an estimate already, in row 1: change that one."
+        "+CAB and +FLD already have an estimate in row 1. Change that one."
     );
 }
 

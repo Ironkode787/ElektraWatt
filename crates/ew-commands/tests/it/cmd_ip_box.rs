@@ -317,7 +317,7 @@ fn draw_to_ip_rejections_write_nothing() {
     cmd.kind = Some(ew_schema::ConnectionKind::Fluid(Box::default()));
     assert_eq!(
         rejection(e.execute(&cmd)),
-        "a tube joins fluid ports only; an interruption point is not a fluid port"
+        "a tube can only connect fluid ports. An interruption point is not a fluid port."
     );
     // A missing page.
     let mut cmd = good();
@@ -339,7 +339,7 @@ fn draw_to_ip_rejections_write_nothing() {
     cmd.ip.pos = pt(5 * G + 1, 0);
     assert_eq!(
         rejection(e.execute(&cmd)),
-        "the position at x 39.7, y 0 mm on page 102 is not on the drawing grid; move it onto the grid"
+        "the position at x 39.7, y 0 mm on page 102 is not on the drawing grid. Move it onto the grid."
     );
     // A FnDef with two CPs.
     let mut cmd = good();
@@ -348,7 +348,7 @@ fn draw_to_ip_rejections_write_nothing() {
     // A symbol that does not draw the FnDef's CP.
     let mut cmd = good();
     cmd.ip.symbol = SYM_IP_BARE;
-    rejected_with(e.execute(&cmd), "does not draw");
+    rejected_with(e.execute(&cmd), "does not show");
     // A route that does not end at the IP's CP (6 G).
     let mut cmd = good();
     cmd.route = vec![pt(0, 0), pt(5 * G, 0)];
@@ -356,15 +356,14 @@ fn draw_to_ip_rejections_write_nothing() {
     assert_eq!(
         rejection(e.execute(&cmd)),
         "the wire's end at x 39.7, y 0 mm on page 102 does not meet the connection point of interruption point \
-         24VDC-2 at x 47.6, y 0 mm; end the wire at its connection point"
+         24VDC-2 at x 47.6, y 0 mm. End the wire at the connection point."
     );
     // A route vertex off the grid.
     let mut cmd = good();
     cmd.route = vec![pt(1, 0), pt(6 * G, 0)];
     assert_eq!(
         rejection(e.execute(&cmd)),
-        "the wire's start at x 0, y 0 mm on page 102 misses connection point -102G1:N by less than 0.1 mm; end the \
-         wire at its connection point"
+        "the wire's start at x 0, y 0 mm on page 102 misses connection point -102G1:N by less than 0.1 mm. End the wire at the connection point."
     );
     // A missing `a` record: a function, a junction, a connection.
     let mut cmd = good();
@@ -437,7 +436,7 @@ fn draw_to_ip_refuses_a_start_on_another_page() {
     let good = || draw_to_ip(cp_param(FN_102G1, 1), pt(5 * G, 0), vec![pt(0, 0), pt(6 * G, 0)]);
     // The pages by their folios, never their IDs
     let refusal = |other: &str| {
-        format!("the wire's start is drawn on page {other}, not on page 102; start the wire on page 102")
+        format!("the start of the wire is drawn on page {other}, not on page 102. Start the wire on page 102")
     };
     // A CP of a function whose only representation is on the other page.
     let mut cmd = good();
@@ -602,7 +601,7 @@ fn arrange_ips_rejections_write_nothing() {
     match e.execute(&arrange(&[IP_A, FN_102F2], false)) {
         Err(CmdError::Rejected { text, .. }) => assert_eq!(
             text.english(),
-            "-102F2 is not an interruption point; arrange interruption points only"
+            "-102F2 is not an interruption point. Only interruption points can be arranged."
         ),
         other => panic!("expected a rejection, got {other:?}"),
     }
@@ -832,8 +831,7 @@ fn a_shorter_side_closes_up_its_pins_and_stops_at_one_step_apart() {
     let rev = e.model().rev();
     assert_eq!(
         rejection(e.execute(&reshape(rect(3, 12), None))),
-        "the symbol of -102F2 is too small for its pins: a side with 3 pins needs at least 4 grid steps; make the box \
-         larger"
+        "the symbol of -102F2 is too small for the pins. A side with 3 pins needs at least 4 grid steps. Make the box larger."
     );
     assert_eq!(e.model().rev(), rev);
 }
@@ -920,7 +918,7 @@ fn reshape_to_a_triangle_moves_the_cp_of_the_vanished_edge_to_the_nearest_edge_w
             .iter()
             .map(ew_l10n::Text::english)
             .collect::<Vec<_>>(),
-        vec!["connection point 8 moved to edge 0: its edge 3 no longer exists".to_owned()]
+        vec!["connection point 8 moved to edge 0 because edge 3 no longer exists".to_owned()]
     );
 }
 
@@ -960,7 +958,7 @@ fn a_drifted_box_reshapes_with_its_untouched_vertices_kept() {
     ];
     assert_eq!(
         rejection(e.execute(&reshape(touched_off_grid, None))),
-        "the outline's corner at x 62.1, y 7.9 mm on page 102 is not on the drawing grid; move it onto the grid"
+        "the outline's corner at x 62.1, y 7.9 mm on page 102 is not on the drawing grid. Move it onto the grid."
     );
 }
 
@@ -984,7 +982,7 @@ fn reshape_rejections_write_nothing() {
     outline[2] = pt(outline[2].x.0, outline[2].y.0 + 2);
     assert_eq!(
         rejection(e.execute(&reshape(outline, None))),
-        "the outline's corner at x 60.9, y 39.7 mm on page 102 is not on the drawing grid; move it onto the grid"
+        "the outline's corner at x 60.9, y 39.7 mm on page 102 is not on the drawing grid. Move it onto the grid."
     );
     // Two CPs with one index.
     invalid_at(
@@ -1017,12 +1015,12 @@ fn reshape_rejections_write_nothing() {
                 box_cp(2, pt(2 * G + 2, 0), Dir4::Up),
             ]),
         ))),
-        "the box's connection point at x 23.8, y 7.9 mm on page 102 is not on the drawing grid; move it onto the grid"
+        "the box's connection point at x 23.8, y 7.9 mm on page 102 is not on the drawing grid. Move it onto the grid."
     );
     // `cps` that leave out CP 6, at which a connection on the page ends.
     rejected_with(
         e.execute(&reshape(good(), Some(vec![box_cp(2, pt(2 * G, 0), Dir4::Up)]))),
-        "keep it in `cps`",
+        "Keep it in `cps`",
     );
     assert_eq!(e.model().rev(), rev);
     assert_eq!(lines(e.model()), before);
@@ -1107,7 +1105,8 @@ fn fields_set_refuses_ip_members_on_other_functions_and_bad_values() {
                 text = text.english()
             );
             assert!(
-                text.english().contains(" is not an interruption point;"),
+                text.english()
+                    .contains(" is not an interruption point. It has no field"),
                 "{text}",
                 text = text.english()
             );
@@ -1208,9 +1207,10 @@ fn ip_place_embeds_its_copies_in_the_same_undo_step() {
 // point at the end of a wire
 
 /// The refusal of a starred point with another direction.
-const NOT_SOURCE: &str = "a star source is a source point; set the direction to source, or clear the star";
+const NOT_SOURCE: &str =
+    "a star source must be a source point. Set the direction to source, or clear the star.";
 /// The refusal of a starred external point.
-const EXTERNAL: &str = "an external point never pairs, so it takes no star; clear the star";
+const EXTERNAL: &str = "an external point cannot be paired, so it cannot have a star. Clear the star.";
 
 /// An external reference for the external points.
 const XREF: Id<ew_schema::ExternalRef> = id(0x4e46);

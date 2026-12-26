@@ -27,13 +27,10 @@ pub enum PathError {
 impl fmt::Display for PathError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            PathError::RailPoints(n) => write!(f, "a rail is two points, not {n}"),
-            PathError::DuctPoints(n) => write!(f, "a duct is at least two points, not {n}"),
+            PathError::RailPoints(n) => write!(f, "a rail must have two points, not {n}"),
+            PathError::DuctPoints(n) => write!(f, "a duct must have at least two points, not {n}"),
             PathError::ZeroLength(i) => write!(f, "segment {i} has no length"),
-            PathError::Diagonal(i) => write!(
-                f,
-                "segment {i} is neither horizontal nor vertical; carriers are axis-parallel"
-            ),
+            PathError::Diagonal(i) => write!(f, "segment {i} must be horizontal or vertical"),
         }
     }
 }

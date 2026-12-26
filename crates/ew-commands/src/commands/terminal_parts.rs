@@ -381,7 +381,7 @@ impl Command for DrawParts {
 }
 
 /// Rule 8's sentence for a part holding the cells `held` of terminal `name` that does not fit on page `folio` where it
-/// stands, with how many of them do ("Positions 9–16 of -201K1 do not fit on 202 where the part stands: 7 do."): the
+/// stands, with how many of them do ("Positions 9–16 of -201K1 do not fit at the location of the part on 202. There is room for 7."): the
 /// command's refusal, and the reason a window entry that would draw such a part is greyed with.
 pub fn no_room(held: &Range<usize>, name: impl Into<TextArg>, folio: String, fit: usize) -> Text {
     if held.len() == 1 {

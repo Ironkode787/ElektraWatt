@@ -97,7 +97,7 @@ fn the_templates_list_chooses_renames_and_edits() {
     h.key_press(Key::Enter);
     settle(&mut h);
     assert!(
-        h.query_by_label_contains("Another company standard is called “First job” already")
+        h.query_by_label_contains("Another company standard is already called “First job”")
             .is_some()
     );
     let names: Vec<String> = h
@@ -223,7 +223,7 @@ fn new_project_says_why_create_waits_and_keeps_what_was_typed() {
     };
     // No folder: Create waits and says why; the rows did not move for the line.
     set(&mut h, json!({"folder": ""}));
-    assert!(reason(&h, "Choose the folder for the new project"));
+    assert!(reason(&h, "Choose a folder for the project with Browse…"));
     assert!(h.get_by_label("Create").accesskit_node().is_disabled());
     assert_eq!(h.get_by_label("Browse…").rect(), browse, "the rows stay put");
     // No name.
@@ -253,7 +253,7 @@ fn new_project_says_why_create_waits_and_keeps_what_was_typed() {
     std::fs::create_dir_all(&projects).unwrap();
     std::fs::write(projects.join("pumpstation"), b"").unwrap();
     set(&mut h, json!({"name": "Pump station"}));
-    assert!(reason(&h, "A file of that name is in the folder's way"));
+    assert!(reason(&h, "There is already a file with the name of this folder"));
     assert!(h.get_by_label("Create").accesskit_node().is_disabled());
     std::fs::remove_file(projects.join("pumpstation")).unwrap();
     let folder = format!("pumpstation{}stage 1", std::path::MAIN_SEPARATOR);
@@ -278,7 +278,7 @@ fn new_project_says_why_create_waits_and_keeps_what_was_typed() {
     crate::support::dispatch(&mut h, "file.new", json!({"discard": true}));
     settle(&mut h);
     set(&mut h, json!({"folder": folder, "name": "Pump station"}));
-    assert!(reason(&h, "A folder of that name is there already"));
+    assert!(reason(&h, "A folder with that name already exists"));
     h.state_mut().shell_mut().shutdown();
 }
 

@@ -318,7 +318,7 @@ fn insert_rejections_name_their_pointer() {
     with_seq.terminals[1].seq = Some(7);
     let (path, message) = invalid(e.execute(&with_seq));
     assert_eq!(path, "/terminals/1/seq");
-    assert_eq!(message, "the position follows from `before`; leave out `seq`");
+    assert_eq!(message, "the position is set by `before`. Leave out `seq`.");
     // A designation the strip has, and one given twice.
     assert_eq!(
         invalid(e.execute(&insert(Some(t5), &["21", "7"]))).0,

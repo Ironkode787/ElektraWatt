@@ -743,17 +743,9 @@ fn a_copy_of_104_names_the_channels_it_leaves_unbound_and_what_they_drove() {
     };
     let (en, nl) = (said("en-GB"), said("nl-NL"));
     // The copy's channels by the copy's tag (-1041K1 on the new page), the coils they drove by the tags they keep on 201.
-    let channels = "left unbound, because what they were bound to was not copied: -1041K1 (bound to physical bus network \
-                    PROFIBUS DP), -1041K1 (bound to logical bus network PROFIBUS DP), -1041A1 (bound to physical bus \
-                    network PROFIBUS DP), -1041A1 (bound to logical bus network PROFIBUS DP), channel 2 of -1041K1 \
-                    (bound to -201K1-Q2), channel 4 of -1041K1 (bound to -201K1-Q3), channel 0 of -1041K1 (bound to \
-                    -201K1-Q1) and channel 6 of -1041K1 (bound to -201K1-Q4)";
+    let channels = "left unbound because the items they were bound to were not copied: -1041K1 (bound to physical bus network PROFIBUS DP), -1041K1 (bound to logical bus network PROFIBUS DP), -1041A1 (bound to physical bus network PROFIBUS DP), -1041A1 (bound to logical bus network PROFIBUS DP), channel 2 of -1041K1 (bound to -201K1-Q2), channel 4 of -1041K1 (bound to -201K1-Q3), channel 0 of -1041K1 (bound to -201K1-Q1) and channel 6 of -1041K1 (bound to -201K1-Q4)";
     assert_eq!(en, [channels]);
-    let kanalen = "ontkoppeld, omdat waaraan ze gekoppeld waren niet is gekopieerd: -1041K1 (gekoppeld aan fysiek \
-                   busnetwerk PROFIBUS DP), -1041K1 (gekoppeld aan logisch busnetwerk PROFIBUS DP), -1041A1 (gekoppeld \
-                   aan fysiek busnetwerk PROFIBUS DP), -1041A1 (gekoppeld aan logisch busnetwerk PROFIBUS DP), kanaal 2 \
-                   van -1041K1 (gekoppeld aan -201K1-Q2), kanaal 4 van -1041K1 (gekoppeld aan -201K1-Q3), kanaal 0 van \
-                   -1041K1 (gekoppeld aan -201K1-Q1) en kanaal 6 van -1041K1 (gekoppeld aan -201K1-Q4)";
+    let kanalen = "losgekoppeld omdat de gekoppelde elementen niet zijn gekopieerd: -1041K1 (gekoppeld aan fysiek busnetwerk PROFIBUS DP), -1041K1 (gekoppeld aan logisch busnetwerk PROFIBUS DP), -1041A1 (gekoppeld aan fysiek busnetwerk PROFIBUS DP), -1041A1 (gekoppeld aan logisch busnetwerk PROFIBUS DP), kanaal 2 van -1041K1 (gekoppeld aan -201K1-Q2), kanaal 4 van -1041K1 (gekoppeld aan -201K1-Q3), kanaal 0 van -1041K1 (gekoppeld aan -201K1-Q1) en kanaal 6 van -1041K1 (gekoppeld aan -201K1-Q4)";
     assert_eq!(nl, [kanalen]);
     // No channel of the original is the subject.
     assert!(!en[0].contains("of -201K1"), "{en:#?}");

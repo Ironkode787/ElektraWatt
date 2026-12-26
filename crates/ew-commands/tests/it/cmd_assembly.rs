@@ -196,8 +196,8 @@ fn valve_add_checks_positions_and_undo_removes_the_valve() {
             reason(e.execute(&valve(DEV_102G1, Some(5), None)))
         ],
         [
-            "position 1 of -102G1 already holds -101F1: choose an empty position, or empty this one first",
-            "position 5 of -102G1 already holds -102G1-Q5: choose an empty position, or empty this one first"
+            "position 1 of -102G1 is already occupied by -101F1. Choose an empty position, or empty this one first.",
+            "position 5 of -102G1 is already occupied by -102G1-Q5. Choose an empty position, or empty this one first."
         ]
     );
     assert_eq!(
@@ -237,7 +237,7 @@ fn device_link_creates_and_validates() {
         Err(CmdError::Rejected { text, .. }) => {
             assert_eq!(
                 text.english(),
-                "device -102F2 already links to -101F1 with this kind"
+                "device -102F2 already has a link of this kind to -101F1"
             );
         }
         other => panic!("expected a rejection, got {other:?}"),
@@ -273,7 +273,7 @@ fn config_project_create_validates_name_profile_and_cpu() {
         Err(CmdError::Rejected { text, .. }) => {
             assert_eq!(
                 text.english(),
-                "configuration project PLC1 exists already; names are unique"
+                "configuration project PLC1 already exists. Choose another name."
             );
         }
         other => panic!("expected a rejection, got {other:?}"),
@@ -600,8 +600,7 @@ fn a_part_change_adds_channels_keeps_surplus_and_keeps_authored_data() {
             .map(ew_l10n::Text::english)
             .collect::<Vec<_>>(),
         [format!(
-            "module -102F2 keeps 12 surplus channels beyond its part's 4: {}; Set PLC module part removes them after \
-             its preview",
+            "module -102F2 keeps 12 channels more than the 4 of its part: {}, which Set PLC module part removes",
             list.join(", ")
         )]
     );

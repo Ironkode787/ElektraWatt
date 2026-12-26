@@ -18,7 +18,7 @@
 //!   with a PLC section, which is the one N0 read). Then D4, for a device without a station ancestor: with exactly
 //!   one station in the project, the device becomes that station's last child (`parent` = the station, `position`
 //!   = its highest child position + 1, `assembly.attach`'s members) with the notice "attached to {tag} as module
-//!   {n}"; with none, the notice "no PLC station: place a CPU first"; with several, the station drawn beside it (a
+//!   {n}"; with none, the notice "there is no PLC station, so place a CPU first"; with several, the station drawn beside it (a
 //!   representation on the page of the module's first representation, the nearest by insertion point, ties by ID),
 //!   else "attach the module to a station". A station that lies below the module (a part change on an assembly) is never chosen: that parent
 //!   would close a cycle (EW-INV-009).
@@ -36,7 +36,7 @@
 //!
 //! **A station's arrival**. When this run gives a device `plc_station` and the project then holds exactly one
 //! station, every module without a station ancestor (a card drawn before the CPU: N0 gave it `plc_module` with the
-//! notice "no PLC station: place a CPU first") becomes that station's child by D4, in the order of the modules' main
+//! notice "there is no PLC station, so place a CPU first") becomes that station's child by D4, in the order of the modules' main
 //! representations' anchor cells, in the same transaction as the station. An integrated module is the station itself
 //! and is left alone, as is a module the station lies below.
 //!

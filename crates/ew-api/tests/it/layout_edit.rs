@@ -1334,7 +1334,7 @@ fn a_hole_by_hand_is_refused_in_words_or_made() {
         "{m7}"
     );
     let off = refused(&mut s, add([-1_000_000, 100_000_000], "M6"));
-    assert!(off.contains("lies off the surface"), "{off}");
+    assert!(off.contains("of the hole is outside the surface"), "{off}");
     let before = plate_holes(&s).len();
     run(&mut s, &add([100_000_000, 100_000_000], "M6"));
     assert_eq!(plate_holes(&s).len(), before + 1);
@@ -1492,7 +1492,7 @@ fn the_sample_glands_stand_in_a_row_and_a_second_place_or_the_door_is_refused() 
         params: json!({"surface": on.to_string(), "at": [200_000_000, 125_000_000], "cables": [cable.to_string()]}),
     };
     let again = s.execute(&place(bottom)).unwrap_err().to_string();
-    assert!(again.contains("The gland of -101W1 is placed already"), "{again}");
+    assert!(again.contains("The gland of -101W1 is already placed"), "{again}");
     let in_door = s.execute(&place(door)).unwrap_err().to_string();
     assert!(
         in_door.contains("not in a door or the mounting plate"),

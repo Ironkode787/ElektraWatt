@@ -381,7 +381,7 @@ fn draw_many_cost_and_entry_limit() {
     let r = e.preview(&many(10_001));
     assert!(
         matches!(&r, Err(CmdError::InvalidParams { path, text, .. })
-            if path == "/connections" && text.english().contains("10001 connections are more than the 10000")),
+            if path == "/connections" && text.english().contains("at most 10000 connections, not 10001")),
         "{r:?}"
     );
     assert_eq!(lines(e.model()), before);
@@ -992,7 +992,7 @@ fn define_potential_twice_at_one_point_is_refused_naming_the_first() {
     match e.execute(&define(cp_param(FN_102G1, 4), "L2")) {
         Err(CmdError::Rejected { text, .. }) => assert_eq!(
             text.english(),
-            "this point already defines the potential L1; change that definition instead"
+            "this point already has a definition of the potential L1. Change that definition instead."
         ),
         other => panic!("expected a rejection, got {other:?}"),
     }
@@ -1547,7 +1547,7 @@ fn bond_on_w(e: &mut Engine) -> Id<Bond> {
 fn says_bond_is_gone(notices: &[ew_l10n::Text]) -> bool {
     notices
         .iter()
-        .any(|n| n.english().contains("so the bond is gone"))
+        .any(|n| n.english().contains("so the bond is removed"))
 }
 
 /// A bond's wire runs between the bond's two ends (`bond.create` refuses another). A wire drawn onto that wire after

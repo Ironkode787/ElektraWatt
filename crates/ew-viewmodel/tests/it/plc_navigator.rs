@@ -565,7 +565,7 @@ fn a_valve_is_attached_to_a_valve_terminal_and_bound() {
     let bind = drop_on(&s, &ch0, &coil);
     let refused = format!("{:?}", s.dispatch("navigator.bind", &bind));
     assert!(
-        refused.contains("EW-GEN-VLV-1 has a coil with pins of its own")
+        refused.contains("EW-GEN-VLV-1 has a coil with its own")
             && refused.contains("Solenoid of a valve, internal coil"),
         "{refused}"
     );
@@ -614,10 +614,7 @@ fn a_valve_is_attached_to_a_valve_terminal_and_bound() {
     let before = (s.revision(), mine(&tmp));
     for params in [json!({}), json!({"confirm": true})] {
         let words = common::failed(&mut s, "parts.save", params);
-        assert!(
-            words.contains("OWN-VLV has a coil with pins of its own"),
-            "{words}"
-        );
+        assert!(words.contains("OWN-VLV has a coil with its own pins"), "{words}");
     }
     assert_eq!((s.revision(), mine(&tmp)), before, "nothing is written");
 }
@@ -991,7 +988,7 @@ fn the_start_address_and_the_address_rows_print_and_read_addresses() {
     assert_eq!(start.provenance, Provenance::Authored);
     let why = common::failed(&mut s, "props.set", json!({"row": key, "value": "X9"}));
     assert!(
-        why.contains("type its byte, such as 10, or its address, such as I10.0"),
+        why.contains("Enter the byte, such as 10, or the address, such as I10.0"),
         "{why}"
     );
     assert!(!why.contains('@'), "no profile name: {why}");
@@ -1012,7 +1009,7 @@ fn the_start_address_and_the_address_rows_print_and_read_addresses() {
         json!({"row": "channel/address", "value": "X9"}),
     );
     assert!(
-        why.contains("type one such as I0.1"),
+        why.contains("Enter an address such as I0.1"),
         "the example of an input: {why}"
     );
 }

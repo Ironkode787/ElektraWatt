@@ -173,10 +173,7 @@ fn the_cut_allowance_takes_the_projects_decimal_separator() {
     let Outcome::Failed { message } = s.submit_form() else {
         panic!("-1 is no cut allowance");
     };
-    assert_eq!(
-        message,
-        "The cut allowance is a length of 0 mm or more, such as 15."
-    );
+    assert_eq!(message, "The cut allowance must be 0 mm or more, such as 15.");
 }
 
 /// A leakage allowance or a load share warned above outside its range (doc 11 §5.7 rule 17) is refused in the form in
@@ -190,12 +187,12 @@ fn a_share_outside_its_range_is_refused_in_the_rules_words() {
         (
             "leakage",
             "101",
-            "The leakage allowance is a share from 0 to 100 %, such as 10.",
+            "The leakage allowance must be from 0 to 100 %, such as 10.",
         ),
         (
             "load_warning",
             "0 %",
-            "The warning share is above 0 and at most 100 %, such as 70.",
+            "The warning share must be above 0 and at most 100 %, such as 70.",
         ),
     ] {
         // The form stays open after a refusal; the share refused before is emptied, the program's value again.

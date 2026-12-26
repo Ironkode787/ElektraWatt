@@ -305,16 +305,16 @@ toast-more-pins-on-one-point = { $p0 ->
 toast-placed-and-moved = { $p0 }, { $p1 }.
 
 # FIXPT41: an interruption point dropped on a pin ({3} the key of `canvas.activate_alt`).
-toast-ip-connected = Placed { $p0 } on { $p1 }. Alt+Click or { $p2 } places it without connecting.
-toast-ip-external-connected = Placed the external point { $p0 } on { $p1 }. Alt+Click or { $p2 } places it without connecting.
+toast-ip-connected = Placed { $p0 } on { $p1 }. Alt+Click or { $p2 } places it free.
+toast-ip-external-connected = Placed the external point { $p0 } on { $p1 }. Alt+Click or { $p2 } places it free.
 toast-ip-placed-source = { $p0 } at { $p1 } continues at { $p2 }.
 toast-ip-placed-source-no-cell = { $p0 } continues at { $p2 }.
 toast-ip-placed-source-lone = { $p0 } at { $p1 } has no target yet. Place one where the potential arrives.
 toast-ip-placed-source-lone-no-cell = { $p0 } has no target yet. Place one.
 toast-ip-placed-target = { $p0 } at { $p1 } continues from { $p2 }.
 toast-ip-placed-target-no-cell = { $p0 } continues from { $p2 }.
-toast-ip-placed-target-lone = { $p0 } at { $p1 } has no source yet. Right-click it and choose Supply comes in here…, or place a source where the potential leaves.
-toast-ip-placed-target-lone-no-cell = { $p0 } has no source yet. Right-click it and choose Supply comes in here…, or place a source.
+toast-ip-placed-target-lone = { $p0 } at { $p1 } has no source yet. Right-click it for Supply comes in here…, or place one where the potential leaves.
+toast-ip-placed-target-lone-no-cell = { $p0 } has no source yet. Right-click it for Supply comes in here…, or place one.
 toast-undo = Undo
 toast-close = Close
 # A toast that says again what the visible toast of its key says, with the times in a row (it ran again).
