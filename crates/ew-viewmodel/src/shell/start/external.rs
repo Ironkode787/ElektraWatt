@@ -124,6 +124,7 @@ impl Area<State> {
         let poll = project.session.poll_disk();
         let settling = matches!(poll, DiskPoll::Settling | DiskPoll::Unreadable { retrying: true });
         self.disk_changed(poll);
+        self.sync_frame_tool();
         self.refresh_state_banner();
         settling
     }

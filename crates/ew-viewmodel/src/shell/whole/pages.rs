@@ -154,6 +154,10 @@ impl Whole {
     pub fn structure_show_all_aspects(&self) -> bool {
         self.lens::<pages::State>().structure_show_all_aspects()
     }
+    /// pages' `sync_frame_tool`.
+    pub(in crate::shell) fn sync_frame_tool(&mut self) {
+        self.lens_mut::<pages::State>().sync_frame_tool()
+    }
     /// pages' `text_style_link`.
     pub fn text_style_link(&self) -> Option<crate::actions::ActionItem> {
         self.lens::<pages::State>().text_style_link()

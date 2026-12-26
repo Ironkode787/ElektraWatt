@@ -203,9 +203,7 @@ impl Whole {
     }
     /// start's `poll_disk`.
     pub fn poll_disk(&mut self) -> bool {
-        let settling = self.lens_mut::<start::State>().poll_disk();
-        self.lens_mut::<crate::shell::pages::State>().sync_frame_tool();
-        settling
+        self.lens_mut::<start::State>().poll_disk()
     }
     /// start's `wizard_prepare_preview`.
     pub fn wizard_prepare_preview(&mut self) {
