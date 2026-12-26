@@ -1853,9 +1853,17 @@ impl Whole {
                 let value = match self.cell_route(&view, *i, col) {
                     Err(reason) => CellValue::Invalid(reason),
                     Ok((k, path)) if k == STRIP_ROUTE => self.strip_cell_value(&view, *i, &path, ""),
-                    // A potential's cell empties as typing nothing in it does: a voltage takes its AC or DC with it.
-                    Ok((k, _)) if k == "potential_def" => return self.text_cell(&view, *i, col, ""),
                     Ok((k, path)) => match cleared(route_type(&k, &path).as_ref()) {
+                        // A potential's cell empties as typing nothing in it does: a voltage takes its AC or DC with it. What
+                        // typing nothing refuses, its name, cannot be cleared.
+                        Some(_) if k == "potential_def" => {
+                            let mut cell = self.text_cell(&view, *i, col, "");
+                            if matches!(cell.value, CellValue::Invalid(_)) {
+                                let why = strings::keyed(key!("table-not-clearable"), Vec::new());
+                                cell.value = CellValue::Invalid(why);
+                            }
+                            return cell;
+                        }
                         Some(v) => CellValue::Valid(v),
                         None => CellValue::Invalid(strings::keyed(key!("table-not-clearable"), Vec::new())),
                     },

@@ -154,5 +154,16 @@ fn an_emptied_voltage_takes_ac_or_dc_with_it_however_the_cell_was_emptied() {
     );
     done(&mut s, "table.clear", json!({}));
     assert_eq!(definitions(&tmp, &mut s), empty, "Delete");
+    // A name is not emptied, and Delete says that in the table's words.
+    let (row, col) = cell(&s, "CTRL", "Potential");
+    done(
+        &mut s,
+        "table.cell",
+        json!({"kind": "potentials", "row": row, "column": col}),
+    );
+    done(&mut s, "table.clear", json!({}));
+    let said = s.describe();
+    assert!(said.contains("cannot be cleared"), "{said}");
+    assert_eq!(definitions(&tmp, &mut s), empty, "the name stays");
     s.shutdown();
 }

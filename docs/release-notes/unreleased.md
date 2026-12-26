@@ -67,7 +67,7 @@ change here.
 - behaviour-change: Delete on a page in the Pages list names on its card the devices drawn on no other page, with a tick that deletes them too. The tick starts off, and the devices then stay in the project as before.
 - behaviour-change: Delete on a page in the Pages list names on its card the devices left on no other schematic page, cables and PLCs among them, and marks those that stand in a cabinet. A tick deletes them too. The tick starts off, and the devices then stay in the project as before.
 - behaviour-change: `page.delete` with `delete_devices` also removes the cables and PLCs that the pages leave without a drawing, and says which device stays because something still needs it. Before, cables and PLCs stayed without a word.
-- behaviour-change: A potential changed in the Potentials list, with F2, in its table or by a table file is changed on every page it is defined on. So are its colour, size and circuit class typed in Properties. Only one of its definitions changed.
-- behaviour-change: Renaming a potential that is defined in two places, with one of its wires selected, renames it at once. A preview asked first.
-- behaviour-change: A voltage emptied with Delete in the Potentials table, or in a table file, loses its AC or DC too. It kept them.
+- behaviour-change: A potential changed in the Potentials list, with F2, in its table or by a table file is changed on every page it is defined on. So are its colour, size and circuit class typed in Properties. Before, only one of its definitions changed.
+- behaviour-change: Renaming a potential that is defined in two places, with one of its wires selected, renames it at once. Before, a preview asked first.
+- behaviour-change: A voltage emptied with Delete in the Potentials table, or in a table file, loses its AC or DC too. Before, it kept them.
 - api-add: `navigator.delete` takes `delete_devices?:bool`, the tick on the card of a delete of pages.
