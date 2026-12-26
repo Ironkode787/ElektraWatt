@@ -5,6 +5,8 @@
 //! headings do (doc 09 §4.7); a value of the project's data (a tag, a part number, a colour code) stays as
 //! it is. Over copies of the sample, whose language is English, once as they are and once made Dutch.
 
+use std::collections::BTreeSet;
+
 use crate::common;
 
 use ew_api::Session;
@@ -249,6 +251,140 @@ fn a_dutch_projects_lists_print_the_programs_own_words_in_dutch() {
         "{nl_for:?}"
     );
     assert!(nl_for.iter().any(|c| c.contains(" op ")), "{nl_for:?}");
+}
+
+/// The cells of every row of the list `kind`, a row apiece, as a Dutch project's page prints them.
+fn rows_of(s: &Session, kind: &str) -> Vec<Vec<String>> {
+    let q = s.query();
+    let opts = RenderOptions {
+        lang: ew_derive::print_language(&q),
+        ..RenderOptions::default()
+    };
+    let def = ew_reports::Registry::builtin()
+        .by_name(kind)
+        .unwrap_or_else(|| panic!("the kind {kind}"));
+    // A terminal diagram is of one strip: every strip's.
+    let strips: Vec<_> = if kind == "terminal_diagram" {
+        (q.devices().iter())
+            .filter(|(_, d)| d.aspects.strip.is_some())
+            .map(|(id, _)| Some(id.as_uuid()))
+            .collect()
+    } else {
+        vec![None]
+    };
+    (strips.into_iter())
+        .flat_map(|strip| {
+            ew_reports::project_rows(&q, &def.kind(), strip)
+                .unwrap_or_else(|| panic!("the kind {kind}"))
+                .rows
+        })
+        .map(|r| r.cells.iter().map(|c| render(&q, c, &opts)).collect())
+        .collect()
+}
+
+/// No list and no box of the Dutch project `s` writes a part number that is not known yet as `TBD`. The open items are
+/// left out: their messages name the number as it is stored.
+fn no_list_says_tbd(s: &Session) {
+    for kind in ew_reports::Registry::builtin().names() {
+        if kind == "open_items" {
+            continue;
+        }
+        let said: Vec<Vec<String>> = (rows_of(s, kind).into_iter())
+            .filter(|r| r.iter().any(|c| c.contains("TBD")))
+            .collect();
+        assert!(said.is_empty(), "{kind}: {said:?}");
+    }
+    let boxes = box_texts(s, "902");
+    assert!(!boxes.iter().any(|t| t.contains("TBD")), "{boxes:?}");
+}
+
+/// A part whose number is not known yet (doc 07 §3.3) prints "n.t.b." wherever a Dutch project's list names it, also
+/// within a longer text (a cable's heading, the device list's parts, a strip's parts); a device without a part stays
+/// blank.
+#[test]
+fn a_dutch_projects_lists_say_ntb_of_a_part_not_known_yet() {
+    let (mut s, _) = sample(true);
+    let stand_in = |s: &mut Session, tags: &[&str], words: &str, mode: &str| {
+        let devices: Vec<String> = (tags.iter())
+            .map(|t| s.resolve_reference(t).expect("the device").to_string())
+            .collect();
+        common::run_cmd(
+            s,
+            "part.placeholder",
+            json!({"devices": devices, "description": words, "mode": mode}),
+        );
+    };
+    stand_in(&mut s, &["-103W1"], "Motor cable", "replace_all");
+    stand_in(&mut s, &["tag:-X1021:1", "tag:-X1021:2"], "Grey terminal", "replace_all");
+    stand_in(&mut s, &["-102Q1"], "Relay", "replace_all");
+    stand_in(&mut s, &["-101Q1"], "Cover", "append");
+    stand_in(&mut s, &["-201M1"], "Cylinder", "replace_all");
+    stand_in(&mut s, &["-201K1"], "Valve terminal", "replace_all");
+    no_list_says_tbd(&s);
+    for (kind, cell) in [
+        ("cable_overview_diagrams", "n.t.b."),
+        ("cable_overview_diagrams", "-103W1 n.t.b."),
+        ("device_list", "EW-GEN-SW-3, EW-GEN-HDL-1, n.t.b."),
+        ("structure_overview", "n.t.b."),
+        ("actuator_list", "n.t.b."),
+        ("air_consumption", "n.t.b."),
+        ("network_address_list", "n.t.b."),
+    ] {
+        let all = cells(&s, kind);
+        assert!(all.iter().any(|c| c == cell), "{kind}: {cell} in {all:?}");
+    }
+    for (kind, part) in [
+        ("terminal_overview", "2 × n.t.b."),
+        ("air_consumption", "in n.t.b."),
+    ] {
+        let all = cells(&s, kind);
+        assert!(all.iter().any(|c| c.contains(part)), "{kind}: {part} in {all:?}");
+    }
+
+    // Every part a device of the sample has made one whose number is not known yet, so that every list that names one
+    // meets one; and a lamp left without a part. A part with a PLC section keeps its number: a stand-in has none.
+    let lamp = s.resolve_reference("-102E1").expect("-102E1");
+    let (project, mut records, mut lib, _) = records();
+    let of_devices: BTreeSet<_> = (records.iter())
+        .filter_map(|r| match r {
+            Record::Device(d) => Some(d.parts.iter().map(|u| u.part.copy)),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    for doc in &mut lib {
+        if let ew_schema::LibDocument::Part(p) = doc
+            && of_devices.contains(&p.id)
+            && p.item.sections.plc.is_none()
+        {
+            p.item.part_number = ew_schema::PLACEHOLDER_PART_NUMBER.parse().expect("a number");
+        }
+    }
+    for r in &mut records {
+        if let Record::Device(d) = r
+            && d.id.as_uuid() == lamp
+        {
+            d.parts = Default::default();
+        }
+    }
+    let mut s = common::session_of(project, records, lib);
+    common::run_cmd(
+        &mut s,
+        "project.settings.set",
+        json!({ "member": "languages", "value": {"source": "nl-NL", "date": "dd_mm_yyyy", "decimal_separator": "comma"} }),
+    );
+    no_list_says_tbd(&s);
+    for kind in ["valve_terminal_config", "bus_cable_list", "parts_list"] {
+        let all = cells(&s, kind);
+        assert!(all.iter().any(|c| c == "n.t.b."), "{kind}: {all:?}");
+    }
+    for (kind, column) in [("device_list", 2), ("structure_overview", 3)] {
+        let rows = rows_of(&s, kind);
+        let lamp = (rows.iter())
+            .find(|r| r[0].ends_with("102E1"))
+            .unwrap_or_else(|| panic!("{kind}: {rows:?}"));
+        assert_eq!(lamp[column], "", "{kind}: {lamp:?}");
+    }
 }
 
 /// A panel page prints the derivation's words of its surface in the project's language: the caption under a door and

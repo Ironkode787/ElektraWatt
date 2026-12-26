@@ -17,6 +17,7 @@ use ew_derive::{
 };
 use ew_ids::Id;
 use ew_l10n::{Text, TextArg};
+use ew_mltext::MlText;
 use ew_schema::{
     AccessoryKind, Device, DeviceState, LayoutSpace, MountingSurface, Part, PartRef, ReportBlock, ReportKind,
     TechVal,
@@ -24,11 +25,11 @@ use ew_schema::{
 use ew_units::Dec3;
 
 use super::conn::{
-    Bridge, Wires, bridge_span_from_to, bridges, measured_cell, put, terminal_designation, terminal_wired,
+    Bridge, Wires, bridge_span_from_to, bridges, joined, measured_cell, put, terminal_designation, terminal_wired,
     wires_by_cp, words_cell,
 };
 use super::hole_table::surfaces_in_page_order;
-use super::parts::part_number_cell;
+use super::parts::{part_number_cell, part_number_words};
 use super::terminal_diagram::strips_of;
 use super::terminal_overview::first_segment_position;
 use crate::kind::ReportKindDef;
@@ -874,11 +875,11 @@ fn heading_words(q: &Q, a: &StripAssembly, name: &ew_derive::Naming) -> Text {
 
 /// "with EW-GEN-TRM-1, EW-GEN-TRM-2": the parts an accessory comes with, by number; `None` for none.
 fn with_words(q: &Q, with: &[Id<Part>]) -> Option<Text> {
-    let numbers: Vec<String> = with
+    let numbers: Vec<MlText> = with
         .iter()
-        .filter_map(|p| q.parts().get(*p).map(|c| c.item.part_number.as_str().to_owned()))
+        .filter_map(|p| q.parts().get(*p).map(|c| part_number_words(c.item.part_number.as_str())))
         .collect();
-    (!numbers.is_empty()).then(|| text!("cell-with", numbers.join(", ")))
+    (!numbers.is_empty()).then(|| text!("cell-with", TextArg::Ml(joined(&numbers))))
 }
 
 /// The terminal markers' texts by terminal and the strip markers' by strip (`label_rows`, doc 13 §5.3), their lines

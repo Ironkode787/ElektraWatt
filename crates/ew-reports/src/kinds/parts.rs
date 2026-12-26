@@ -490,7 +490,7 @@ fn counted_phrase(q: &Q, fact: &CountedFrom, names: &Names) -> ew_l10n::Text {
         let names: Vec<ew_l10n::TextArg> = ids
             .iter()
             .filter_map(|p| parts.get(*p))
-            .map(|c| ew_l10n::TextArg::Plain(c.item.part_number.as_str().to_owned()))
+            .map(|c| ew_l10n::TextArg::Ml(part_number_words(c.item.part_number.as_str())))
             .collect();
         ew_l10n::Text::bare(ew_l10n::List::new(
             names,

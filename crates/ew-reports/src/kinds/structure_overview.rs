@@ -80,7 +80,7 @@ impl ReportKindDef for StructureOverview {
                 None => (q.get::<DevicePartLines>(id).iter())
                     .find(|l| l.is_own())
                     .and_then(|l| l.part_number(q))
-                    .map_or(Cell::Empty, Cell::Ident),
+                    .map_or(Cell::Empty, |n| super::parts::part_number_cell(&n)),
             };
             let location = q
                 .get::<StructureOf>(id)

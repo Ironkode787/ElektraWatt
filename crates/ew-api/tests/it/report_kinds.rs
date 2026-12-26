@@ -27,7 +27,7 @@ use ew_api::output::{RowExport, RowsError, page_layer, report_kinds, row_export}
 use ew_api::{AnyCommand, CmdError, Session};
 use ew_derive::{PageOrder, PageRef, Q};
 use ew_dl::{Item, ItemKind, Layer};
-use ew_ids::Id;
+use ew_ids::{Id, Uuid};
 use ew_reports::csv::row_texts;
 use ew_reports::{BlockRows, Registry, project_rows};
 use ew_scene::page::PageFinding;
@@ -642,6 +642,15 @@ fn core_of(values: &[Value], cable: &str, core: &str) -> (Value, Option<usize>) 
     (conductor, drawn)
 }
 
+/// The cells From and To of the core `core` of `cable` in the cable overview.
+fn core_ends(s: &Session, cable: &str, core: &str) -> (String, String) {
+    let out = export(&s.query(), "cable_overview_diagrams");
+    let row = (data(&out.csv).into_iter())
+        .find(|r| r[1] == cable && r[2].is_empty() && r[3] == core)
+        .unwrap_or_else(|| panic!("{cable} {core}: {}", out.csv));
+    (row[6].clone(), row[7].clone())
+}
+
 /// The No. column of the wire list.
 fn wire_numbers(s: &Session) -> Vec<String> {
     let out = export(&s.query(), "wire_list");
@@ -656,6 +665,33 @@ fn messages(s: &Session, rule: &str) -> Vec<String> {
         .filter(|f| f.rule == rule)
         .map(|f| f.message())
         .collect()
+}
+
+/// A core that closes a ring is no wire, and no spare core either: the cable overview prints the two ends it is drawn
+/// between, the end at the cable's From device first, and the warning of the ring names the core. Here the grey core of
+/// -104W1 is drawn beside the brown one, the other way round.
+#[test]
+fn a_core_that_closes_a_ring_has_its_ends_and_is_named() {
+    let s = changed_sample(|values| {
+        let (_, brown) = core_of(values, "-104W1", "BN");
+        let (grey, _) = core_of(values, "-104W1", "GY");
+        let mut drawn = values[brown.expect("the brown core is drawn")].clone();
+        let id: Uuid = drawn["id"].as_str().and_then(|i| i.parse().ok()).expect("its ID");
+        drawn["id"] = json!(Uuid::from_u128(id.as_u128() + 1).to_string());
+        drawn["kind"] = json!({ "core": grey });
+        let (a, b) = (drawn["a"].clone(), drawn["b"].clone());
+        drawn["a"] = b;
+        drawn["b"] = a;
+        values.push(drawn);
+    });
+    let brown = core_ends(&s, "-104W1", "BN");
+    assert_eq!(core_ends(&s, "-104W1", "GY"), brown);
+    assert_eq!(core_ends(&s, "-104W1", "GNYE").0, "spare");
+    let ring = messages(&s, "EW-POT-012");
+    assert!(
+        ring.iter().any(|m| m.contains("-104W1 GY")),
+        "{ring:?}"
+    );
 }
 
 /// A core is named the same in Messages as in the wire list: its cable, a space and the core.

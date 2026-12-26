@@ -6,12 +6,16 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ew_derive::{DevicePartLines, Q, WireRecord, short_tag};
+use ew_derive::{CpRef, DevicePartLines, Q, WireRecord, short_tag};
 use ew_ids::Id;
 use ew_mltext::{MlText, NaturalKey, natural_key};
-use ew_schema::{Channel, Conductor, Csa, Device, Function, LengthSource, ReportBlock, ReportKind};
+use ew_schema::{
+    Channel, Conductor, Connection, ConnectionKind, Csa, Device, Endpoint, Function, LengthSource, ReportBlock,
+    ReportKind,
+};
 
-use super::conn::{Wires, colour_cell, csa_cell, end_mltext, joined, tag_key, words_cell};
+use super::conn::{Wires, around, colour_cell, csa_cell, end_mltext, joined, tag_key, words_cell};
+use super::parts::{part_number_cell, part_number_words};
 use crate::kind::ReportKindDef;
 use crate::names::Names;
 use crate::rowset::{Cell, CellType, ColumnDef, MissingReason, Row, RowId, RowKey, RowKind, RowSet};
@@ -65,6 +69,7 @@ impl ReportKindDef for CableOverview {
         let columns = self.columns();
         let wires = Wires::of(q);
         let by_core = wires_by_core(&wires.wires);
+        let drawn = drawn_cores(q);
 
         let mut cables: Vec<(NaturalKey, Id<Device>)> = q
             .devices()
@@ -91,16 +96,15 @@ impl ReportKindDef for CableOverview {
             set.rows.push(cable_row(q, *cable, ends, &by_core));
         }
         set.rows.extend(plugged);
-        for (_, cable) in &cables {
+        for ((_, cable), ends) in cables.iter().zip(&ends) {
             let names = Names::new(q);
             let tag = names.device(*cable);
             let part = part_number(q, *cable);
-            let title = match part_words(q, *cable, &|d, level| names.name(d, level)) {
-                Some(words) => MlText::from_langs(
-                    (words.languages()).map(|l| (l.clone(), format!("{tag} {}", words.text_in(Some(l))))),
-                ),
-                None if part.is_empty() => MlText::neutral(&tag),
-                None => MlText::neutral(&format!("{tag} {part}")),
+            let words = part_words(q, *cable, &|d, level| names.name(d, level))
+                .or_else(|| (!part.is_empty()).then(|| part_number_words(&part)));
+            let title = match words {
+                Some(words) => around(&words, |w| format!("{tag} {w}")),
+                None => MlText::neutral(&tag),
             };
             set.rows.push(heading(
                 set.columns.len(),
@@ -120,7 +124,7 @@ impl ReportKindDef for CableOverview {
                 .collect();
             cores.sort();
             for (_, id) in cores {
-                set.rows.extend(core_rows(q, *cable, id, &by_core));
+                set.rows.extend(core_rows(q, *cable, id, &by_core, drawn.get(&id).map(|c| ends.drawn(q, c))));
             }
         }
         set
@@ -136,6 +140,27 @@ fn wires_by_core(wires: &[WireRecord]) -> BTreeMap<Id<Conductor>, Vec<&WireRecor
         }
     }
     by_core
+}
+
+/// The connection drawn on each core, the first by ID. A core that forms no wire, because it closes a ring
+/// (EW-POT-012), still has the two ends it is drawn between.
+fn drawn_cores(q: &Q) -> BTreeMap<Id<Conductor>, &Connection> {
+    let mut drawn: BTreeMap<Id<Conductor>, &Connection> = BTreeMap::new();
+    for (_, c) in q.connections().iter() {
+        if let ConnectionKind::Core(core) = c.kind {
+            drawn.entry(core).or_insert(c);
+        }
+    }
+    drawn
+}
+
+/// The device a cable's end at the function `f` is on: a terminal end is its strip.
+fn end_device(q: &Q, f: Id<Function>) -> Option<Id<Device>> {
+    super::conn::device_of(q, f).map(|d| {
+        (q.devices().get(d))
+            .and_then(|x| x.aspects.terminal.as_ref().map(|t| t.strip))
+            .unwrap_or(d)
+    })
 }
 
 /// The From and To cells of every cable, as its overview row prints them, for a list that names a cable.
@@ -316,17 +341,9 @@ impl CableEnds {
             }),
         };
         for w in (q.idx().conductors_of_cable(cable)).flat_map(|c| by_core.get(&c).into_iter().flatten()) {
-            // A terminal end is its strip: end A of -106W1 is `-X1031, -X1032`, not the single terminals.
-            let dev = |i: usize| {
-                super::conn::device_of(q, w.wire.ends[i].cp.function).map(|d| {
-                    q.devices()
-                        .get(d)
-                        .and_then(|x| x.aspects.terminal.as_ref().map(|t| t.strip))
-                        .unwrap_or(d)
-                })
-            };
             for (i, end) in w.wire.ends.iter().enumerate() {
-                out.devices[i].extend(dev(i));
+                // A terminal end is its strip: end A of -106W1 is `-X1031, -X1032`, not the single terminals.
+                out.devices[i].extend(end_device(q, end.cp.function));
                 if super::conn::device_of(q, end.cp.function).is_none() {
                     let point = super::conn::external_of(q, end.cp.function).map_or_else(
                         || end_mltext(q, end, &Names::new(q)),
@@ -339,6 +356,19 @@ impl CableEnds {
             }
         }
         out
+    }
+
+    /// The two ends of the connection `c` drawn on a core of the cable, the end on a device of the cable's From first.
+    fn drawn<'c>(&self, q: &Q, c: &'c Connection) -> [&'c Endpoint; 2] {
+        let from = |e: &Endpoint| match e {
+            Endpoint::Cp(f, _) => end_device(q, *f).is_some_and(|d| self.devices[0].contains(&d)),
+            _ => false,
+        };
+        if from(&c.b) && !from(&c.a) {
+            [&c.b, &c.a]
+        } else {
+            [&c.a, &c.b]
+        }
     }
 
     /// The From and To cells: the devices of an end, then what is no device.
@@ -421,9 +451,13 @@ fn cable_row(
                 )
             })))
         }
-        (None, false) => Cell::ident(&part),
+        (None, false) if part.is_empty() => Cell::Empty,
+        (None, false) => part_number_cell(&part),
         (None, true) if part.is_empty() => words_cell(&text!("cell-cable-no-csa")),
-        (None, true) => words_cell(&text!("cell-cable-type-no-csa", part)),
+        (None, true) => words_cell(&text!(
+            "cell-cable-type-no-csa",
+            ew_l10n::TextArg::Ml(part_number_words(&part))
+        )),
     };
     let mut r = Row::data(
         RowId::entity(cable),
@@ -451,18 +485,19 @@ fn core_rows(
     cable: Id<Device>,
     core: Id<Conductor>,
     by_core: &BTreeMap<Id<Conductor>, Vec<&WireRecord>>,
+    drawn: Option<[&Endpoint; 2]>,
 ) -> Vec<Row> {
     let Some(c) = q.conductors().get(core) else {
         return Vec::new();
     };
     let wires = by_core.get(&core).map(Vec::as_slice).unwrap_or(&[]);
     if wires.is_empty() {
-        return vec![one_core_row(q, cable, c, None, 0)];
+        return vec![one_core_row(q, cable, c, None, drawn, 0)];
     }
     wires
         .iter()
         .enumerate()
-        .map(|(idx, wire)| one_core_row(q, cable, c, Some(*wire), idx))
+        .map(|(idx, wire)| one_core_row(q, cable, c, Some(*wire), None, idx))
         .collect()
 }
 
@@ -471,16 +506,17 @@ fn one_core_row(
     cable: Id<Device>,
     c: &Conductor,
     wire: Option<&WireRecord>,
+    drawn: Option<[&Endpoint; 2]>,
     branch_index: usize,
 ) -> Row {
     let colour = wire
         .and_then(|w| w.colour.as_ref().map(|p| p.value.clone()))
         .or_else(|| c.colour.clone());
     let csa = core_csa(c, wire);
-    // a core no wire runs over: the pins a bus line's signal maps give it (FR-BUS-023), else the line's port: the bus
-    // line uses every core of its cable
+    // a core no wire runs over and nothing is drawn on: the pins a bus line's signal maps give it (FR-BUS-023), else
+    // the line's port: the bus line uses every core of its cable
     let names = [Names::new(q), Names::new(q)];
-    let bus = if wire.is_none() {
+    let bus = if wire.is_none() && drawn.is_none() {
         ew_derive::bus_core_ends(q, cable, c.core.as_str(), c.shield, &|d, level| {
             // Both ends' cells know both ends' devices.
             names[1].name(d, level);
@@ -489,13 +525,18 @@ fn one_core_row(
     } else {
         [None, None]
     };
-    // A core that no wire and no bus line uses is a spare core of the cable: its From cell says so.
-    let spare = wire.is_none() && bus.iter().all(Option::is_none);
+    // A core that no wire and no bus line uses and nothing is drawn on is a spare core of the cable: its From cell
+    // says so.
+    let spare = wire.is_none() && drawn.is_none() && bus.iter().all(Option::is_none);
     let [from, to] = names;
     let end = |i: usize, names: Names| {
-        let text = match wire {
-            Some(w) => end_mltext(q, &w.wire.ends[i], &names),
-            None => MlText::neutral(bus[i].as_deref().unwrap_or_default()),
+        let text = match (wire, drawn) {
+            (Some(w), _) => end_mltext(q, &w.wire.ends[i], &names),
+            (None, Some(ends)) => match ends[i] {
+                Endpoint::Cp(f, idx) => MlText::neutral(&names.cp(CpRef::new(*f, *idx))),
+                _ => crate::words::in_languages(&ew_derive::text::record_name(ew_schema::Kind::Junction)),
+            },
+            (None, None) => MlText::neutral(bus[i].as_deref().unwrap_or_default()),
         };
         names.cell(text)
     };

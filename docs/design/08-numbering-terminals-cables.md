@@ -599,8 +599,9 @@ unverified (IEC 60364-5-52 informative), so the table ships with `verified = fal
 The cable diagram (FR-REP-012) and the cable overview (FR-REP-013) on folio 906 are one report kind,
 `cable_overview_diagrams` of `crates/ew-reports/src/kinds/cable_overview.rs`, whose head names its rows and columns:
 one row per cable (type, ends A and B, an end outside the project by where it comes from, how many cores and their cross-section, length), then per cable a heading and
-one row per core (colour, cross-section, the ends of its wire; a core that no wire and no bus line uses says "spare" in
-its From cell). A cable has one direction, its overview row's: every core prints that end under From, whichever way its
+one row per core (colour, cross-section, the ends of its wire, or, of a core that closes a ring and so forms none
+(EW-POT-012), the ends it is drawn between; a core that nothing is drawn on and no bus line uses says "spare" in its
+From cell). A cable has one direction, its overview row's: every core prints that end under From, whichever way its
 signal runs, and the cores come in the order of the clamps they land on there. A memo
 `cable_rows(cable)` shared
 with other consumers is specified; not built.
