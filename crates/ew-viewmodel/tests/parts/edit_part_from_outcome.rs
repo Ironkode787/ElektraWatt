@@ -291,7 +291,7 @@ fn a_thicker_cable_says_which_cores_change() {
     let said: Vec<&str> = wires.lines.iter().map(|l| l.text.as_str()).collect();
     assert_eq!(
         said,
-        ["With the new part, 2.5 mm² becomes 6 mm² on cores BK, BN, BU, GNYE and GY of -101W1"]
+        ["-101W1 takes the cores of its part, so cores BK, BN, BU, GNYE and GY change from 2.5 mm² to 6 mm²"]
     );
     s.shutdown();
 }

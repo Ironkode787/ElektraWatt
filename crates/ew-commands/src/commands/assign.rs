@@ -562,8 +562,6 @@ impl Command for AssignPart {
                 let dev = tx.require::<Device>(*d)?;
                 crate::normalise::part_functions::take_entries(tx, &dev)?;
             }
-            // A cable takes its cores from its own part (`Device::own_part`): only where that use changed, never from an
-            // added part.
             let own_after = tx.require::<Device>(*d)?.own_part().map(|u| u.part.copy);
             if let Some(own) = own_after.filter(|_| own_after != own_before) {
                 // A cabinet, its plate and a cable are what their records make them: each takes a part of that kind.
@@ -572,7 +570,6 @@ impl Command for AssignPart {
                 {
                     return Err(CmdError::rejected(name, why));
                 }
-                crate::commands::terminal::cores_from_part(tx, *d, own)?;
             }
             if self.on_rail == OnRail::Unplace {
                 for p in tx.placements_of_device(*d) {
@@ -626,9 +623,24 @@ impl Command for AssignPart {
     }
 }
 
-/// How many wires a notice of [`restyled_wires`] names, and how many devices one of a variant lost; the rest are
-/// counted.
+/// How many wires a notice of [`restyled_wires`] names, how many cores one of a cable, and how many devices one of a
+/// variant lost; the rest are counted.
 const NAMED_WIRES: usize = 6;
+
+/// `names` in their natural order as a sentence lists them, the ones past [`NAMED_WIRES`] counted.
+pub(crate) fn named_list(mut names: Vec<String>) -> ew_l10n::TextArg {
+    names.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
+    let more = names.len().saturating_sub(NAMED_WIRES);
+    let mut named: Vec<ew_l10n::TextArg> = names
+        .into_iter()
+        .take(NAMED_WIRES)
+        .map(ew_l10n::TextArg::Plain)
+        .collect();
+    if more > 0 {
+        named.push(text!("notice-part-wires-more", more.to_string()).into());
+    }
+    crate::words::and_list(named)
+}
 
 /// The wires whose derived size or colour the transaction changed, one notice per change ("With the new part, 2.5 mm²
 /// DBU becomes 1 mm² DBU on wires 102.1, 102.2 and 102.3"), in the order of the change's words. A part's rating sizes
@@ -636,9 +648,8 @@ const NAMED_WIRES: usize = 6;
 /// does not touch, and the lists' wire rows and ferrules with them: said where the part changes (`part.assign`, a
 /// device's parts set in Properties, `part.edit_copy`, `library.update`) with `by_part`, and where a device's own
 /// technical value changes (its Rated current typed in Properties) without. A protective device whose rating rose says
-/// too which wires before it are now too thin for it, where nothing protects them. A wire is named by its wire number. With
-/// `by_part`, the cores of a cable that take another size from its part ([`crate::commands::terminal::cores_from_part`])
-/// are said too, a notice per cable and change, each core by its designation.
+/// too which wires before it are now too thin for it, where nothing protects them. A wire is named by its wire number. A
+/// cable's cores are said by the normaliser `cable_cores`, which changes them.
 pub(crate) fn restyled_wires(tx: &mut TxBuilder<'_>, by_part: bool) -> Result<Vec<ew_l10n::Text>, CmdError> {
     use std::collections::BTreeMap;
     let looks = |q: &ew_derive::Q| -> BTreeMap<Id<ew_schema::Connection>, String> {
@@ -680,19 +691,6 @@ pub(crate) fn restyled_wires(tx: &mut TxBuilder<'_>, by_part: bool) -> Result<Ve
             _ => {}
         }
     }
-    let named = |mut names: Vec<String>| {
-        names.sort_by(|a, b| ew_mltext::natural_cmp(a, b));
-        let more = names.len().saturating_sub(NAMED_WIRES);
-        let mut named: Vec<ew_l10n::TextArg> = names
-            .into_iter()
-            .take(NAMED_WIRES)
-            .map(ew_l10n::TextArg::Plain)
-            .collect();
-        if more > 0 {
-            named.push(text!("notice-part-wires-more", more.to_string()).into());
-        }
-        crate::words::and_list(named)
-    };
     let mut thin = Vec::new();
     for r in raised {
         let wires: Vec<String> = (r.wires.iter())
@@ -701,44 +699,24 @@ pub(crate) fn restyled_wires(tx: &mut TxBuilder<'_>, by_part: bool) -> Result<Ve
         if !wires.is_empty() {
             let device = crate::words::device(tx, r.device);
             let current = r.current.to_string();
-            thin.push(text!("notice-wires-before-thin", named(wires), device, current));
+            thin.push(text!(
+                "notice-wires-before-thin",
+                named_list(wires),
+                device,
+                current
+            ));
         }
     }
     let mut out: Vec<ew_l10n::Text> = changes
         .into_iter()
         .map(|((was, now), wires)| {
             if by_part {
-                text!("notice-part-wires", named(wires), was, now)
+                text!("notice-part-wires", named_list(wires), was, now)
             } else {
-                text!("notice-rating-wires", named(wires), was, now)
+                text!("notice-rating-wires", named_list(wires), was, now)
             }
         })
         .collect();
-    if by_part {
-        let mut cores: BTreeMap<(Id<Device>, String, String), Vec<String>> = BTreeMap::new();
-        for core in tx.iter::<ew_schema::Conductor>() {
-            let size = |c: &ew_schema::Conductor| c.csa.as_ref().and_then(ew_derive::text::csa_with_unit);
-            let Some(was) = base
-                .table::<ew_schema::Conductor>()
-                .get(core.id)
-                .and_then(|c| size(c))
-            else {
-                continue;
-            };
-            if let Some(now) = size(&core).filter(|now| *now != was) {
-                (cores.entry((core.cable, was, now)).or_default()).push(core.core.as_str().to_owned());
-            }
-        }
-        out.extend(cores.into_iter().map(|((cable, was, now), cores)| {
-            text!(
-                "notice-part-cores",
-                named(cores),
-                was,
-                now,
-                crate::words::device(tx, cable)
-            )
-        }));
-    }
     out.extend(thin);
     Ok(out)
 }

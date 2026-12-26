@@ -1262,7 +1262,7 @@ impl Command for AddConductors {
 /// [`ew_derive::core_needs`], [`ew_derive::cable_room`]); the conductors left without a core of the part and without
 /// wires go, and the part's cores no conductor took are added. Nothing happens for a device without a cable aspect or
 /// a part that is no cable part with cores. Rejected when any wired conductor has no place in the part (`room.short`),
-/// with the same reason as the part dialog.
+/// with the same reason as the part dialog. The one rule, with one caller: the normaliser `cable_cores`.
 pub(crate) fn cores_from_part(
     tx: &mut TxBuilder<'_>,
     cable: Id<Device>,

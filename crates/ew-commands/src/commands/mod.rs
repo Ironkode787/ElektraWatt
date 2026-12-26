@@ -20,7 +20,7 @@
 pub(crate) mod added_part;
 pub(crate) mod assembly;
 mod assets;
-mod assign;
+pub(crate) mod assign;
 pub(crate) mod box_follow;
 mod box_reshape;
 mod bus;
@@ -80,7 +80,7 @@ pub(crate) mod structure_box;
 mod supply;
 mod swap_sides;
 mod symbol_function;
-mod terminal;
+pub(crate) mod terminal;
 mod terminal_parts;
 mod typeface;
 mod user_prop;

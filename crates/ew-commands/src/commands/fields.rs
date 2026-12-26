@@ -446,7 +446,6 @@ impl Command for SetFields {
             drop_left_surface_views(tx, &self.targets)?;
         }
         follow_cable_marks(tx, std::slice::from_ref(self))?;
-        cores_follow_parts(tx, std::slice::from_ref(self))?;
         let mut out = Outcome::default();
         if let Some(by_part) = restyles(std::slice::from_ref(self)) {
             out.notices = crate::commands::assign::restyled_wires(tx, by_part)?;
@@ -1379,7 +1378,6 @@ impl Command for SetManyFields {
             .collect();
         drop_left_surface_views(tx, &pages.into_iter().collect::<Vec<_>>())?;
         follow_cable_marks(tx, &self.edits)?;
-        cores_follow_parts(tx, &self.edits)?;
         let mut out = Outcome::default();
         if let Some(by_part) = restyles(&self.edits) {
             out.notices = crate::commands::assign::restyled_wires(tx, by_part)?;
@@ -1400,33 +1398,6 @@ fn follow_cable_marks(tx: &mut TxBuilder<'_>, edits: &[SetFields]) -> Result<(),
         return Ok(());
     }
     crate::commands::cable_mark::follow_kinds(tx, &connections)
-}
-
-/// A cable whose own part `edits` changed (its part uses, or the part of one) takes its cores from that part
-/// (`Device::own_part`), as `part.assign` gives them (a part swapped at the Part row would leave the old cores, and the
-/// cable's mark would read both types): [`crate::commands::terminal::cores_from_part`], which refuses a part with fewer
-/// cores than the cable has wires. An added part never gives a cable its cores.
-fn cores_follow_parts(tx: &mut TxBuilder<'_>, edits: &[SetFields]) -> Result<(), CmdError> {
-    let cables: BTreeSet<ew_ids::Id<Device>> = edits
-        .iter()
-        .filter(|e| sets_parts(e))
-        .flat_map(|e| e.targets.iter().map(|t| t.cast()))
-        .collect();
-    let base = ew_derive::Q::new(tx.base_model());
-    for cable in cables {
-        let Some(device) = tx.get::<Device>(cable) else {
-            continue;
-        };
-        let own = device.own_part().map(|u| u.part.copy);
-        let before = base
-            .devices()
-            .get(cable)
-            .and_then(|d| d.own_part().map(|u| u.part.copy));
-        if let Some(part) = own.filter(|p| Some(*p) != before) {
-            crate::commands::terminal::cores_from_part(tx, cable, part)?;
-        }
-    }
-    Ok(())
 }
 
 /// Doc 03 §7: an assembly configuration covers the assembly device itself or its descendants, each named

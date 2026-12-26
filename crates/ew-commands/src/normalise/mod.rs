@@ -31,6 +31,7 @@
 //! | 14a''' | `part_placements` | Doc 07 §3.3, §5.11, FR-LAY-007: a device whose parts changed has its placements follow them, whichever command changed them: where one copy left and one joined, a placement that named the one names the other; on a rail a part the rail no longer takes is unplaced, a changed footprint keeps its edge towards the rail's start, and a wider one pushes the items after it as a growing strip does (several changed on one rail in the rail's order, an item between two pushed by the first and pushing the second), with a notice where the rail cannot make room (by how much it grew, and what the rail has free after it or the locked item in the way, judged in rail order on the rail as it stood) |
 //! | 14a''''' | `terminal_levels` | Doc 08 §6.3: a terminal that was there before and whose parts' levels changed (another part, or its copy changed) has its levels follow them: more levels are numbered on above every number its strip uses (`number_levels`, the rule `terminal.insert` numbers a block by), fewer drop those above, refused where one that goes has a wire on it; a notice says it |
 //! | 14a'''' | `part_functions` | Doc 07 §5.11: a device whose part is replaced by one drawn otherwise is drawn as its new part draws it, whichever command replaced it: a function the old part drew takes the new part's FnDef, what is attached at a pin of the same name stays there, and its symbols are exchanged for those that draw the new FnDef; a wired pin the new part lacks, or no symbol to draw it with, keeps it as it was, with a notice; a replacement of the same FnDef, or a changed copy, that would leave something on no pin is refused |
+//! | 14a''''' | `cable_cores` | Doc 08 §7.2: a cable that was there before and whose own part is another, or whose part's cores changed, takes that part's cores (a renamed core keeps its wires at its place), whichever command made the change; refused where a part has too few cores for the cable's wires; a notice per cable says it |
 //! | 14a'' | `stale_hole_choices` | Doc 12 §2.2: a placement whose realised part has other holes (its placement, its device or its part's copy changed) drops its hole choices that answer its pattern by index, a carrier whose path's pieces have other lengths drops its choices; a placement's choice that names its part's hole stays |
 //! | 14b | `bus_nets` | N6: a new or changed `Bus` line between two ports of one bus system puts them in one logical net: the net one of them names, else a new net named for the bus system with the master or controller port as its master; it never changes a net a port names |
 //! | 16 | `drives_link` | N-FL-4: a new fluid line whose fluid net holds a valve's working port and the consumer port of exactly one other device outside the valve's parent chain links the valve to that device (`drives`), unless the valve has a `drives` link |
@@ -51,6 +52,7 @@ pub(crate) mod bond_wires;
 mod bound_texts;
 mod bus_nets;
 pub(crate) mod bus_ports;
+mod cable_cores;
 pub(crate) mod channel_instantiation;
 mod connection_split;
 
@@ -84,6 +86,7 @@ pub use bond_wires::BondWires;
 pub use bound_texts::BoundTexts;
 pub use bus_nets::BusNets;
 pub use bus_ports::BusPorts;
+pub use cable_cores::CableCores;
 pub use channel_instantiation::ChannelInstantiation;
 pub(crate) use connection_split::branch_split_plan;
 pub use connection_split::{ConnectionSplit, split_connection};
@@ -161,6 +164,7 @@ pub fn registry() -> Vec<Box<dyn Normaliser>> {
         Box::new(PartPlacements),
         Box::new(TerminalLevels),
         Box::new(PartFunctions),
+        Box::new(CableCores),
         Box::new(StaleHoleChoices),
         Box::new(BusNets),
         Box::new(DrivesLink),

@@ -102,9 +102,11 @@ fn odd_cores() -> Value {
 #[test]
 fn a_cable_parts_cores_show_and_keep_what_they_hold() {
     let mut s = common::colleague_sample();
-    let copy = own_part(&mut s, "EW-GEN-CBL-6", |v| {
+    // A part no cable takes: a cable takes its part's cores, and none may have a colour outside the project's table.
+    let copy = crate::drive_cylinder::own_part_with(&mut s, "EW-GEN-CBL-6", "OWN-ODD", 40, |v| {
         v["sections"]["cable_cores"] = odd_cores();
-    });
+    })
+    .as_uuid();
     // The editor shows the held code and the cross-section with its unit.
     let d = s.part_draft(copy).expect("its draft");
     let colours: Vec<&str> = d.cable.table.iter().map(|r| r.colour.as_str()).collect();

@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::command::{Command, Outcome};
-use crate::commands::assign::embed_closure;
+use crate::commands::assign::{AssignModeParam, AssignPart, embed_closure};
 use crate::commands::terminal::CreateCable;
 use crate::error::CmdError;
 use crate::meta::CommandMeta;
@@ -161,8 +161,8 @@ pub enum BusLineField {
 /// lines left that no bus line, core or drawing uses any more is removed in the same step. Refused: no
 /// line; a connection that is no bus line, a device that is no cable, a length of zero or less, a termination on a plug
 /// without a termination switch (in words); both `cable` and `create`; a part the project does not hold (`NotFound`).
-/// `part` changes the existing cable's part, its cores following (a part with fewer cores than the cable has
-/// wires is refused in words). One undo step. Outcome: the cable, else the first line.
+/// `part` gives the existing cable another part, as `part.assign` does (a part of another kind, or one with fewer
+/// cores than the cable has wires, is refused in words). One undo step. Outcome: the cable, else the first line.
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SetBusCable {
@@ -176,8 +176,7 @@ pub struct SetBusCable {
     /// A new cable device, as `cable.create` takes it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub create: Option<CreateCable>,
-    /// Another cable part for the existing cable `cable`: its first part use becomes it and its cores follow, as
-    /// a wiring page's cable's do.
+    /// Another cable part for the existing cable `cable`: its own part use becomes it, as `part.assign` does it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<UuidS>")]
     pub part: Option<Id<Part>>,
@@ -265,21 +264,24 @@ impl Command for SetBusCable {
             (None, Some(create)) => create.run(tx)?.primary.map(|(_, id)| id.cast::<Device>()),
             (None, None) => None,
         };
+        let mut notices = Vec::new();
         if let (Some(c), Some(p), None) = (cable, self.part, &self.create) {
             tx.require::<LibCopy<Part>>(p)?;
-            let held = tx.require::<Device>(c)?;
-            // The cable's own use (`Device::own_part`, the first without a number) takes the part; its added parts stay.
-            if held.own_part().map(|u| u.part.copy) != Some(p) {
-                tx.update::<Device>(c, |d| match d.parts.iter_mut().find(|u| u.added.is_none()) {
-                    Some(u) => u.part = PartRef::new(p),
-                    None => d.parts.push(ew_schema::PartUse {
-                        part: PartRef::new(p),
-                        qty: ew_units::Dec3::ONE,
-                        added: None,
-                        extra: Extra::new(),
-                    }),
-                })?;
-                crate::commands::terminal::cores_from_part(tx, c, p)?;
+            // The cable's own use (`Device::own_part`) takes the part as `part.assign` gives it; its added parts stay.
+            if tx.require::<Device>(c)?.own_part().map(|u| u.part.copy) != Some(p) {
+                let assign = AssignPart {
+                    devices: vec![c],
+                    part: p,
+                    copies: Vec::new(),
+                    mode: AssignModeParam::Replace,
+                    from: None,
+                    added: None,
+                    qty: None,
+                    variant: None,
+                    on_rail: Default::default(),
+                    take_off: Vec::new(),
+                };
+                notices = assign.run(tx)?.notices;
             }
         }
         if let (Some(c), Some(n)) = (cable, self.length) {
@@ -336,10 +338,12 @@ impl Command for SetBusCable {
         if !unused.is_empty() {
             tx.delete_many(&unused)?;
         }
-        Ok(match cable {
+        let mut out = match cable {
             Some(c) => Outcome::primary((Kind::Device, c.cast())),
             None => Outcome::primary((Kind::Connection, lines[0].cast())),
-        })
+        };
+        out.notices = notices;
+        Ok(out)
     }
 }
 

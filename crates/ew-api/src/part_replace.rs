@@ -1013,9 +1013,9 @@ fn lead_counts(plan: &ReplacePlan, devices: usize) -> Vec<(LeadKind, usize, bool
     out
 }
 
-/// How many wires a line of another size or colour names (`notice-part-wires`, `notice-rating-wires`, and
-/// `notice-part-cores` of the cores of a cable): each wire
-/// number of its list and the number of its "and 3 more"; `None` for another line.
+/// How many wires a line of another size or colour names (`notice-part-wires`, `notice-rating-wires`, and the cores
+/// `notice-part-cores` says change theirs): each wire number of its list and the number of its "and 3 more"; `None` for
+/// another line.
 pub fn wires_named(t: &crate::Text) -> Option<usize> {
     fn count(arg: &crate::TextArg) -> usize {
         match arg {
@@ -1030,11 +1030,21 @@ pub fn wires_named(t: &crate::Text) -> Option<usize> {
             _ => 0,
         }
     }
-    matches!(
-        t.key(),
-        "notice-part-wires" | "notice-rating-wires" | "notice-part-cores"
-    )
-    .then(|| t.args().first().map_or(0, count))
+    /// The cores of the clauses that say another size or colour, among the joined clauses of a cable's line.
+    fn resized(arg: &crate::TextArg) -> usize {
+        match arg {
+            crate::TextArg::Text(t) if t.key().starts_with("notice-part-cores-changed") => {
+                t.args().first().map_or(0, count)
+            }
+            crate::TextArg::Text(t) => t.args().iter().map(resized).sum(),
+            _ => 0,
+        }
+    }
+    match t.key() {
+        "notice-part-wires" | "notice-rating-wires" => Some(t.args().first().map_or(0, count)),
+        "notice-part-cores" => t.args().get(1).map(resized).filter(|n| *n > 0),
+        _ => None,
+    }
 }
 
 /// The lead of `plan` ([`lead_counts`]) in words, a line per clause, the count first ("-190K1 gets RLY-24", "1 added
