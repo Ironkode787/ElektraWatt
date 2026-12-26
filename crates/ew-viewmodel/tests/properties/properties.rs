@@ -1386,7 +1386,7 @@ fn select_set_takes_a_bare_tag() {
 }
 
 /// A wire's Key rows hold "Wire annotation" (`overrides.show_marker`) right after the cross-section and the
-/// colour; switching the marker mode to explicit reports how many wires carry an annotation.
+/// colour; switching the marker mode to explicit reports how many wires have an annotation.
 #[test]
 fn wire_marker_beside_colour_and_the_mode_switch_counts_markers() {
     let tmp = Tmp::new("props-ft554");
@@ -1407,7 +1407,7 @@ fn wire_marker_beside_colour_and_the_mode_switch_counts_markers() {
     done(&mut shell, "project.marker_mode", json!({"mode": "explicit"}));
     let explicit = shell.toast().unwrap().text.clone();
     assert!(
-        explicit.ends_with(" wires carry an annotation.") || explicit == "1 wire carries an annotation.",
+        explicit.ends_with(" wires have an annotation.") || explicit == "1 wire has an annotation.",
         "{explicit}"
     );
     // The same mode again commits nothing and still reports the count.
@@ -1417,12 +1417,12 @@ fn wire_marker_beside_colour_and_the_mode_switch_counts_markers() {
     assert_eq!(shell.toast().unwrap().text, explicit);
     // No markers: says so, in the plural.
     done(&mut shell, "project.marker_mode", json!({"mode": "none"}));
-    assert_eq!(shell.toast().unwrap().text, "0 wires carry an annotation.");
+    assert_eq!(shell.toast().unwrap().text, "0 wires have an annotation.");
     // Every wire: a count above one, in the plural.
     done(&mut shell, "project.marker_mode", json!({"mode": "all"}));
     let all = shell.toast().unwrap().text.clone();
     assert!(
-        all.ends_with(" wires carry an annotation.") && !all.starts_with("0 "),
+        all.ends_with(" wires have an annotation.") && !all.starts_with("0 "),
         "{all}"
     );
 }
@@ -1469,7 +1469,7 @@ fn a_refused_row_action_names_why_the_row_refuses_it() {
     );
     assert_eq!(
         ew_viewmodel::strings::text(key!("reason-reset-no-override")),
-        "This value has no override to take back"
+        "This value has no override to reset"
     );
     assert_eq!(
         action(&mut shell, "device/function_text", "override"),
@@ -1488,7 +1488,7 @@ fn a_refused_row_action_names_why_the_row_refuses_it() {
     );
     assert_eq!(
         ew_viewmodel::strings::text(key!("reason-row-computed")),
-        "This value is computed from the drawing; it cannot be edited here"
+        "This value is computed from the drawing. It cannot be edited here."
     );
     // A row a command of its own changes reads that reason.
     assert_eq!(
@@ -1847,7 +1847,7 @@ fn a_card_left_without_apply_says_nothing_was_changed() {
         shell
             .notifications()
             .entries()
-            .any(|e| e.text.ends_with("was left without Apply: nothing was changed.")),
+            .any(|e| e.text.ends_with("was closed without Apply. Nothing was changed.")),
         "the toast says so"
     );
     shell.shutdown();

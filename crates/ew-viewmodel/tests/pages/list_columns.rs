@@ -83,7 +83,7 @@ fn list_columns_and_rows_of_your_own_write_the_list_on_show() {
     bad["columns"] = param(&wrong);
     let refusal = common::failed(&mut s, "report_block.columns", bad);
     assert!(
-        refusal.starts_with("The width of Terminal is a whole number"),
+        refusal.starts_with("“0” is not a valid width for Terminal"),
         "{refusal}"
     );
     // A row belongs to the column of its name, wherever it stands; a name the list does not know is refused with the
@@ -92,7 +92,7 @@ fn list_columns_and_rows_of_your_own_write_the_list_on_show() {
     unknown["columns"][0]["name"] = json!("Terminals");
     let refusal = common::failed(&mut s, "report_block.columns", unknown);
     assert!(
-        refusal.starts_with("“Terminals” is no column of this list")
+        refusal.starts_with("“Terminals” is not a column of this list")
             && refusal.contains(", Side 1 (clamp a), "),
         "{refusal}"
     );

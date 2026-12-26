@@ -89,7 +89,7 @@ fn the_new_strip_form_holds_the_example_tag_and_leaves_it_derived() {
     assert_eq!(s.revision(), rev.map(|r| r + 1), "one commit");
     assert_eq!(
         toast(&s),
-        "New terminal strip; its first terminal tags it, such as -101X1: Draw ▸ Terminal… places its terminals."
+        "New terminal strip. It gets its tag when you place the first terminal, for example -101X1. Use Draw ▸ Terminal… to place terminals."
     );
     let tags = strip_tags(&mut s);
     assert_eq!(tags.len(), 1);
@@ -108,7 +108,7 @@ fn a_tag_typed_in_the_form_is_frozen_in_the_creating_commit() {
     assert_eq!(s.revision(), rev.map(|r| r + 1), "one commit");
     assert_eq!(
         toast(&s),
-        "New terminal strip -X5: Draw ▸ Terminal… places its terminals."
+        "New terminal strip -X5. Use Draw ▸ Terminal… to place terminals."
     );
     assert_eq!(strip_tags(&mut s), ["-X5"]);
     // One Undo step takes the strip and its tag away.
@@ -132,7 +132,7 @@ fn escape_cancels_the_form_and_a_refused_tag_stays_in_it() {
     assert_eq!(fields, vec![("Tag", "-".to_owned())]);
     assert_eq!(
         error.as_deref(),
-        Some("“-” is not a tag. Type the tag as the page is to print it, such as -101X1.")
+        Some("“-” is not a tag. Enter the tag as it must be printed on the page, such as -101X1.")
     );
     assert_eq!(s.revision(), rev);
     // Escape closes the form and makes no strip.

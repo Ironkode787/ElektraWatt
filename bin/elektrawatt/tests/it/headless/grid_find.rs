@@ -160,7 +160,7 @@ pub(crate) fn fr3_to_fr6_find_and_replace_headless_twice_and_replayed_case(twice
     );
     assert_eq!(t[9]["state"]["card"]["origin"], "find");
     assert!(
-        d(12).contains("find status \"Replaced 2; run again to refresh\""),
+        d(12).contains("find status \"Replaced 2. Search again to refresh.\""),
         "{}",
         d(12)
     );

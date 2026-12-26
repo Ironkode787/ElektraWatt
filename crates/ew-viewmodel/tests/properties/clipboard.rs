@@ -194,7 +194,7 @@ fn a_device_selected_by_tag_is_copied_as_its_representation() {
     // A copy changes nothing on the page: its toast says what was copied and how it is put down.
     assert_eq!(
         shell.toast().map(|t| t.text.clone()).as_deref(),
-        Some("Copied 1 symbol. Ctrl+V hangs the copy on the pointer; a click puts it down.")
+        Some("Copied 1 symbol. Use Ctrl+V to paste it, then click to place the copy.")
     );
     let reps = shell.canvas().unwrap().page().tables.reps.len();
     done(&mut shell, "edit.cut", json!({}));
@@ -318,7 +318,7 @@ fn a_paste_onto_another_grid_and_a_grid_change_fit_the_items_and_say_so() {
     );
     let text = common::toast(&shell);
     assert!(
-        text.starts_with("The paste was fitted to this page's 4 mm grid:"),
+        text.starts_with("The pasted items were aligned to the 4 mm grid of this page."),
         "{text}"
     );
     // One undo step takes the paste and its routes back.
@@ -339,14 +339,14 @@ fn a_paste_onto_another_grid_and_a_grid_change_fit_the_items_and_say_so() {
     let form = common::form(&shell);
     assert_eq!(form.action, "page.fit_grid");
     let foot = shell.form_foot(&form).expect("what will happen");
-    assert!(foot.starts_with("Page 150 holds 2 items and "), "{foot}");
+    assert!(foot.starts_with("Page 150 has 2 items and "), "{foot}");
     assert!(foot.contains("On the 2.65 mm grid"), "{foot}");
     assert_eq!(shell.submit_form(), Outcome::Done);
     assert_eq!(shell.canvas().unwrap().page().snapper.grid(), (7_937_500, 3));
     let t = tables(&shell);
     assert!(t.connections.iter().all(|c| c.stored_route), "routed anew");
     let text = common::toast(&shell);
-    assert!(text.starts_with("Page 150 now has the 2.65 mm grid:"), "{text}");
+    assert!(text.starts_with("Page 150 now has the 2.65 mm grid."), "{text}");
     // The message counts what the question counted.
     let moved = foot
         .split("grid, ")
@@ -355,7 +355,7 @@ fn a_paste_onto_another_grid_and_a_grid_change_fit_the_items_and_say_so() {
         .unwrap()
         .to_owned();
     assert!(
-        text.contains(&format!(": {moved} items moved")),
+        text.contains(&format!(". {moved} items were moved")),
         "{foot} / {text}"
     );
     done(&mut shell, "edit.undo", json!({}));
@@ -571,11 +571,11 @@ fn a_page_with_a_free_text_alone_asks_before_its_grid_changes() {
     let form = common::form(&shell);
     assert_eq!(form.action, "page.fit_grid");
     let foot = shell.form_foot(&form).expect("what will happen");
-    assert!(foot.starts_with("Page 150 holds 1 items and 0 wires."), "{foot}");
+    assert!(foot.starts_with("Page 150 has 1 items and 0 wires."), "{foot}");
     assert_eq!(shell.submit_form(), Outcome::Done);
     assert_eq!(shell.canvas().unwrap().page().snapper.grid(), (7_937_500, 3));
     let text = common::toast(&shell);
-    assert!(text.contains("every item stood on it already"), "{text}");
+    assert!(text.contains("All items were already on the grid"), "{text}");
     shell.shutdown();
 }
 
@@ -602,7 +602,7 @@ fn the_page_tab_changes_the_grid_and_a_filter_clears_with_the_kind() {
     assert!(
         shell
             .form_foot(&form)
-            .is_some_and(|f| f.starts_with("Page 102 holds"))
+            .is_some_and(|f| f.starts_with("Page 102 has"))
     );
     let recorded = ew_viewmodel::script::record_log(&shell);
     assert_eq!(shell.submit_form(), Outcome::Done);

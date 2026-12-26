@@ -2124,7 +2124,7 @@ mod tests {
         assert_eq!(full, "(no key)");
         assert_eq!(
             strings::format(key!("hint-layout-place"), &[&full]),
-            "Click or release to place; (no key) ends"
+            "Click or release to place. (no key) ends."
         );
         assert_eq!(
             strings::format(

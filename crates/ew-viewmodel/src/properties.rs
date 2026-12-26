@@ -2279,7 +2279,7 @@ mod tests {
         let mixed = sheet(vec![("representation", 2), ("page_item", 1)]);
         assert_eq!(
             empty_sheet_text(&mixed),
-            "No common fields: the selection holds 2 symbols, 1 page item"
+            "No common fields. The selection contains 2 symbols, 1 page item."
         );
         assert!(strings::set_locale("nl"));
         let words = empty_sheet_text(&mixed);

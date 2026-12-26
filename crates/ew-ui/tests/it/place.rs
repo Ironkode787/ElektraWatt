@@ -273,13 +273,13 @@ fn two_quick_clicks_with_the_place_tool_place_once_and_refuse_the_stacked_twin()
     assert_eq!(reps(&h), before + 1, "the stacked twin is refused");
     assert_eq!(
         h.state().shell().tool_notice().as_deref(),
-        Some("An identical symbol already stands here; move the pointer to place another"),
+        Some("An identical symbol is already here. Move the pointer to place another."),
         "{sent:?}"
     );
     // The HUD says it over the Place ghost.
     assert_eq!(
         ew_viewmodel::command_bar::hud(h.state().shell()).prompt,
-        "An identical symbol already stands here; move the pointer to place another"
+        "An identical symbol is already here. Move the pointer to place another."
     );
     assert_eq!(h.state().shell().tool().name(), "place");
     // Two grid steps to the right is not a twin.
@@ -534,7 +534,7 @@ fn the_symbol_chooser_of_a_part_says_why_takes_the_keys_and_holds_the_page() {
         .expect("the filter field")
         .type_text("A9F78116");
     settle(&mut h);
-    let note = "This part has no symbol of its own: choose the symbol to place it with.";
+    let note = "This part has no symbol. Choose the symbol to place it with.";
     assert!(
         h.query_by_label(note).is_none(),
         "no line before the part is chosen"

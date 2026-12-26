@@ -284,7 +284,7 @@ impl Area<State> {
     }
 
     /// The reasoned potential the window offers at the selected wire: its title ("Potential 0VDC?") and why,
-    /// in words ("-1K1:A2 returns a coil fed from 24VDC"); `None` when there is none to offer or the project is
+    /// in words ("-1K1:A2 is the return of a coil fed from 24VDC"); `None` when there is none to offer or the project is
     /// read-only.
     pub fn potential_offer(&self) -> Option<(String, String)> {
         if self.read_only_reason().is_some() {

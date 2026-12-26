@@ -180,10 +180,11 @@ pub struct CanvasNodeText {
 pub fn canvas_node(model: &Whole, group: usize) -> Option<CanvasNodeText> {
     let c = model.canvas_of(group)?;
     let page = c.page();
+    // The hint is a sentence of its own in the status bar; here the zoom follows it in one.
     let mut description = strings::format(
         key!("canvas-description"),
         &[
-            &hint_of(model, c),
+            strings::without_stop(&hint_of(model, c)),
             &strings::format(key!("status-zoom"), &[&zoom_percent_text(c.zoom())]),
         ],
     );
@@ -254,7 +255,7 @@ fn hint_of(model: &Whole, c: &crate::canvas::CanvasModel) -> String {
     }
 }
 
-/// The hint field: the active tool's status hint (`Click to select; drag for a rubber band`), or the hovered link's
+/// The hint field: the active tool's status hint (`Click to select. Drag to select with a rectangle.`), or the hovered link's
 /// `Click or F: go to <label>`.
 pub fn hint(model: &Whole) -> String {
     match model.canvas() {
@@ -333,7 +334,7 @@ pub enum StatusKind {
     Revision,
     /// What F1 opens for what the pointer rests on ("F1: Wires"), while it rests on something.
     Help,
-    /// A card in the Preview tab that waits for Apply: "1 change waits for Apply"; a click brings the Preview forward.
+    /// A card in the Preview tab that waits for Apply: "1 change not applied yet"; a click brings the Preview forward.
     Waiting,
     /// The findings of the open Messages pane, when any count is not zero; a click opens Messages.
     Findings,
@@ -805,7 +806,7 @@ mod tests {
             [
                 "-K1, Coil A1-A2, folio 102, 1 connection point, 1 wire",
                 "-K2, Device",
-                "Unnumbered wire, a connection point to an end of a newer format",
+                "Unnumbered wire, a connection point to an end from a newer file format",
                 "7, L1, -K1:A1 to a junction",
                 "Junction, 1 wire",
                 "Interruption point L-1",
@@ -819,7 +820,7 @@ mod tests {
             [
                 "-K1, Coil A1-A2, folio 102, 1 aansluitpunt, 1 draad",
                 "-K2, Apparaat",
-                "Ongenummerde draad, een aansluitpunt naar een uiteinde van een nieuwere indeling",
+                "Ongenummerde draad, een aansluitpunt naar een uiteinde uit een nieuwere bestandsindeling",
                 "7, L1, -K1:A1 naar een aftakking",
                 "Aftakking, 1 draad",
                 "Onderbrekingspunt L-1",

@@ -424,7 +424,7 @@ fn an_invalid_cell_is_refused_naming_the_set_and_the_variable() {
     assert_eq!(
         refused,
         Outcome::Failed {
-            message: "De macro is niet opgeslagen: de identificatie bevat een stuurteken".to_owned()
+            message: "De macro kon niet worden opgeslagen: de identificatie bevat een stuurteken".to_owned()
         }
     );
     // Nothing was written; a valid cell saves.

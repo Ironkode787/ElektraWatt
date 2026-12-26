@@ -706,7 +706,7 @@ fn freeze_addresses_is_in_the_plc_panels_addresses_menu_and_marks_what_it_froze(
         .unwrap_or_default();
     assert_eq!(
         toast,
-        "Froze 1 channel address of PLC1; spare channels keep their automatic addresses."
+        "Froze 1 channel address of PLC1. Spare channels keep their automatic addresses."
     );
     let manual = |h: &egui_kittest::Harness<'_, ew_ui::app::App>| -> Vec<String> {
         h.state()

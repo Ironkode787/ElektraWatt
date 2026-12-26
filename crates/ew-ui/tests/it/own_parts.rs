@@ -160,7 +160,7 @@ fn a_new_part_with_a_bus_interface_is_made_in_the_window_and_kept_in_my_parts() 
     let toast = d.shell_mut().toast().map(|t| t.text.clone());
     assert_eq!(
         toast.as_deref(),
-        Some("Part SW-5 is in the project and in My parts.")
+        Some("Added part SW-5 to the project and to My parts.")
     );
     let mine = tmp.0.join("data").join("libraries").join("user-parts.ewlib");
     assert!(

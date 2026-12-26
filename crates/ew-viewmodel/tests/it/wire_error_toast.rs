@@ -29,7 +29,7 @@ fn a_wire_that_makes_an_error_says_so() {
     click_at(&mut s, n);
     let toast = s.toast().cloned().expect("a toast");
     assert!(
-        toast.text.starts_with("The wire makes an error: ") && !toast.text.ends_with(".."),
+        toast.text.starts_with("The wire causes an error: ") && !toast.text.ends_with(".."),
         "{}",
         toast.text
     );

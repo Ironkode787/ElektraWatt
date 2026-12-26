@@ -24,8 +24,7 @@ use serde_json::{Value, json};
 /// The date the window would pass (the shell never reads a clock).
 const DATE: &str = "2026-10-30";
 /// The refusal of every confirm that no person at the window made, as a whole text.
-const PERSON: &str = "This needs a person at the window: a revision is approved, released, withdrawn or given its \
-                      author only by a confirmation made there, never by a script, a replay or a plugin.";
+const PERSON: &str = "Only a person can approve, release or withdraw a revision or set its author. Confirm this in the window.";
 
 /// A copy of the release fixture in `tmp`.
 fn fixture_copy(tmp: &Tmp) -> PathBuf {
@@ -100,9 +99,7 @@ fn the_revision_dialogs_open_fill_validate_and_cancel_headless() {
     done(&mut s, "revision.approve", json!({}));
     assert_eq!(
         dialog_text(&mut s),
-        "dialog \"Approve revision V1.0\"\n  label \"The checker signs off the saved content of V1.0, written by the \
-         author. The release gate runs on the saved project first; the sign-off is saved.\"\n  field \"Checker's role\": \
-         \"checker\"\n  field \"Type the label to confirm\": \"\"\n  button \"Approve\"\n  button \"Cancel\""
+        "dialog \"Approve revision V1.0\"\n  label \"The checker signs off the saved content of V1.0, written by the author. The release gate is run on the saved project first. The sign-off is then saved.\"\n  field \"Checker's role\": \"checker\"\n  field \"Type the label to confirm\": \"\"\n  button \"Approve\"\n  button \"Cancel\""
     );
     done(&mut s, "revision.approve", json!({ "typed": "V0.9" }));
     assert_eq!(
@@ -118,11 +115,11 @@ fn the_revision_dialogs_open_fill_validate_and_cancel_headless() {
             "revision.approve",
             json!({ "confirm": true, "date": DATE })
         ),
-        "Type the revision label V1.0 to confirm."
+        "Enter the revision label V1.0 to confirm."
     );
     assert_eq!(
         form(&s).2.as_deref(),
-        Some("Type the revision label V1.0 to confirm.")
+        Some("Enter the revision label V1.0 to confirm.")
     );
     assert_eq!(
         failed(
@@ -150,9 +147,7 @@ fn the_revision_dialogs_open_fill_validate_and_cancel_headless() {
     done(&mut s, "revision.set_author", json!({ "role": "engineer" }));
     assert_eq!(
         dialog_text(&mut s),
-        "dialog \"Set the author of V1.0\"\n  label \"The party with this role is the author of V1.0; the checker who \
-         approves it must have another role.\"\n  field \"Author's role\": \"engineer\"\n  button \"Set author\"\n  \
-         button \"Cancel\""
+        "dialog \"Set the author of V1.0\"\n  label \"The party with this role is the author of V1.0. The checker who approves it must have another role.\"\n  field \"Author's role\": \"engineer\"\n  button \"Set author\"\n  button \"Cancel\""
     );
     done(&mut s, "revision.set_author", json!({ "cancel": true }));
 
@@ -252,7 +247,7 @@ fn a_person_at_the_window_approves_releases_and_withdraws() {
         s.notifications()
             .visible()
             .iter()
-            .any(|n| n.text == "Approved revision V1.0; saved."),
+            .any(|n| n.text == "Approved and saved revision V1.0."),
         "the toast"
     );
 
@@ -308,7 +303,7 @@ fn a_person_at_the_window_approves_releases_and_withdraws() {
     );
     assert_eq!(
         failed(&mut s, "revision.withdraw", json!({ "confirm": true })),
-        "Give the reason for the withdrawal."
+        "Enter the reason for the withdrawal."
     );
     assert_eq!(
         failed(
@@ -390,12 +385,10 @@ fn the_incomplete_release_is_offered_at_open_and_completed_by_a_person() {
         (
             "Settle the incomplete release of V1.0?".to_owned(),
             vec![
-                "A release of V1.0 stopped before its stamp and left the archive V1.0.ewarchive.".to_owned(),
-                "Complete release stamps the revision released with it, committing and tagging it when the project \
-                 folder is in a git repository."
+                "A release of V1.0 was not completed and left the archive V1.0.ewarchive.".to_owned(),
+                "Complete release marks the revision as released with this archive. If the project folder is in a git repository, it is also committed and tagged."
                     .to_owned(),
-                "It is not provably this folder's own leftover, so it is not offered for discarding; remove the file \
-                 by hand if you know it is one."
+                "It cannot be confirmed that this archive is a leftover of a release from this folder, so it cannot be discarded here. Delete the file manually if you are sure that it is one."
                     .to_owned(),
             ],
             vec![("Not now".to_owned(), DialogAnswer::Dismiss)],
@@ -409,15 +402,13 @@ fn the_incomplete_release_is_offered_at_open_and_completed_by_a_person() {
     // Not this folder's own: no discard confirmation either.
     assert_eq!(
         failed(&mut h, "revision.incomplete", json!({ "how": "discard" })),
-        "It is not provably this folder's own leftover, so it is not offered for discarding; remove the file by hand \
-         if you know it is one."
+        "It cannot be confirmed that this archive is a leftover of a release from this folder, so it cannot be discarded here. Delete the file manually if you are sure that it is one."
     );
     done(&mut h, "revision.incomplete", json!({ "how": "complete" }));
     let confirmation = (
         "Complete the release of V1.0?".to_owned(),
         vec![
-            "Completing stamps V1.0 released with the archive V1.0.ewarchive and saves the project. It cannot be \
-             undone."
+            "Completing marks V1.0 as released with the archive V1.0.ewarchive and saves the project. This cannot be undone."
                 .to_owned(),
         ],
         vec![("Cancel".to_owned(), DialogAnswer::Dismiss)],
@@ -510,10 +501,9 @@ fn ruling2_completing_in_a_git_repository_passes_the_toggle_as_consent() {
     assert_eq!(
         body,
         vec![
-            "Completing stamps V1.0 released with the archive V1.0.ewarchive and saves the project. It cannot be \
-             undone."
+            "Completing marks V1.0 as released with the archive V1.0.ewarchive and saves the project. This cannot be undone."
                 .to_owned(),
-            "The project folder is in a git repository: completing commits it and creates the tag ew/rev/V1.0."
+            "The project folder is in a git repository. Completing also commits the folder and creates the tag ew/rev/V1.0."
                 .to_owned(),
         ]
     );
@@ -528,8 +518,7 @@ fn ruling2_completing_in_a_git_repository_passes_the_toggle_as_consent() {
             "revision.incomplete",
             json!({ "how": "complete", "confirm": true })
         ),
-        "Tick \u{201c}Commit and tag in git\u{201d}: the project folder is in a git repository, and the release \
-         commits it and creates the tag ew/rev/V1.0."
+        "Tick “Commit and tag in git”. The project folder is in a git repository. The release commits the folder and creates the tag ew/rev/V1.0."
     );
     assert_eq!(git_in(&repo, &["rev-parse", "HEAD"]), head, "nothing committed");
     assert_eq!(git_in(&repo, &["tag", "--list"]).as_deref(), Some(""), "no tag");
@@ -626,8 +615,7 @@ fn ruling2_a_discard_cancelled_at_its_confirmation_keeps_the_archive() {
         (
             "Discard the archive of V1.0?".to_owned(),
             vec![
-                "Discarding deletes the archive V1.0.ewarchive, and the git tag this release created, if any; V1.0 \
-                 stays open. It cannot be undone."
+                "Discarding deletes the archive V1.0.ewarchive. If this release created a git tag, it is also deleted. V1.0 stays open. This cannot be undone."
                     .to_owned()
             ],
             vec![("Cancel".to_owned(), DialogAnswer::Dismiss)],
@@ -673,7 +661,7 @@ fn the_release_warnings_show_once_in_messages() {
         s.notifications()
             .visible()
             .iter()
-            .all(|n| !n.text.contains("see Messages"))
+            .all(|n| !n.text.contains("See Messages"))
     );
     s.shutdown();
     // The folder of the release records is a file: the records cannot be read when the project opens.
@@ -714,12 +702,12 @@ fn the_release_warnings_show_once_in_messages() {
         .notifications()
         .visible()
         .iter()
-        .filter(|n| n.text.contains("see Messages"))
+        .filter(|n| n.text.contains("See Messages"))
         .map(|n| n.text.clone())
         .collect();
     assert_eq!(
         toasts,
-        vec!["The release left housekeeping warnings (1): see Messages.".to_owned()]
+        vec!["The release was completed with warnings (1). See Messages.".to_owned()]
     );
     // Shown once: another fetch of the table keeps the one entry and adds no toast.
     done(&mut s, "messages.show", json!({ "on": false }));
@@ -736,7 +724,7 @@ fn the_release_warnings_show_once_in_messages() {
         s.notifications()
             .visible()
             .iter()
-            .filter(|n| n.text.contains("see Messages"))
+            .filter(|n| n.text.contains("See Messages"))
             .count(),
         1
     );
@@ -761,8 +749,7 @@ fn ruling1_the_revision_refusals_read_in_words() {
     done(&mut s, "revision.approve", json!({}));
     assert_eq!(
         dialog_text(&mut s),
-        "dialog \"Approve revision V1.0\"\n  label \"The release gate cannot run: the project has unsaved changes; \
-         save it first.\"\n  button \"Save and go on\"\n  button \"Close\""
+        "dialog \"Approve revision V1.0\"\n  label \"The release gate cannot run: the project has unsaved changes and must be saved first.\"\n  button \"Save and go on\"\n  button \"Close\""
     );
     done(&mut s, "revision.approve", json!({ "cancel": true }));
     done(&mut s, "file.save", json!({}));
@@ -773,8 +760,7 @@ fn ruling1_the_revision_refusals_read_in_words() {
             "revision.approve",
             json!({ "role": "engineer", "typed": "V1.0", "date": DATE, "confirm": true })
         ),
-        "The approval was refused: the engineer is the author's party; the four-eyes rule needs a checker of another \
-         party."
+        "The revision cannot be approved: the engineer is the same party as the author, and the four-eyes rule requires a checker from another party."
     );
     done(&mut s, "revision.approve", json!({ "cancel": true }));
     // Approved by the checker; the author may not then take the checker's role.
@@ -899,7 +885,7 @@ fn ruling1_ruling4_the_errors_are_counted_in_words() {
         (body.to_vec(), label, confirmable),
         (
             vec![format!(
-                "The release gate has {errors} errors besides the four-eyes rule; correct or waive them first:"
+                "The release gate has {errors} errors besides the four-eyes rule. Correct or waive them first:"
             )],
             "V1.0",
             false
@@ -983,7 +969,7 @@ fn the_rework_list_compares_with_the_release() {
     let text = dialog_text(&mut s);
     assert!(
         text.contains("  field \"Compare with\": \"V1.0, released ")
-            && text.contains("  label \"The list has no work: ")
+            && text.contains("  label \"There is no rework. ")
             // What it does not compare is said without work too.
             && text.contains("  label \"Not on this list, so see the drawings: "),
         "{text}"
@@ -1146,7 +1132,7 @@ fn the_window_says_where_the_revision_stands_and_offers_its_steps() {
         revision_field(&s)
     );
 
-    let opened = "This change opens revision V2.0: V1.0 stays as released.";
+    let opened = "This change opens revision V2.0. V1.0 stays as released.";
     let said = |s: &ShellModel| s.notifications().entries().filter(|n| n.text == opened).count();
     assert_eq!(said(&s), 0);
     done(&mut s, "navigator.show", json!({"kind": "connections"}));

@@ -1132,8 +1132,8 @@ fn the_wizard_shows_each_steps_result_by_clicks_and_keys_and_creates_the_standar
             "6. Structure and sections",
             "Section 1, Wiring Definition: pages 100 to 199",
         ),
-        ("7. Revisions", "The title block's revision cell reads V1.0."),
-        ("8. Languages and formats", "A date prints as 14-03-2026."),
+        ("7. Revisions", "The revision cell of the title block shows V1.0."),
+        ("8. Languages and formats", "Dates are printed as 14-03-2026."),
         (
             "9. Reports and checks",
             "Page 901, parts list: every part with its quantity",

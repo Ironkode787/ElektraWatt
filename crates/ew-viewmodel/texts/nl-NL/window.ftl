@@ -10,9 +10,9 @@
 scale = { $p0 } %
 min-font-off = Uit
 min-font-pt = { $p0 } pt
-status-handle-moves-up-down = Deze greep gaat alleen omhoog en omlaag: druk op ↑ of ↓.
-status-handle-moves-sideways = Deze greep gaat alleen naar links en rechts: druk op ← of →.
-status-handle-cannot-move = De greep kan die kant niet op: de uiteinden van de draad blijven op hun aansluitpunten en zijn hoeken blijven haaks.
+status-handle-moves-up-down = Deze greep gaat alleen omhoog en omlaag. Druk op ↑ of ↓.
+status-handle-moves-sideways = Deze greep gaat alleen naar links en rechts. Druk op ← of →.
+status-handle-cannot-move = De greep kan niet in die richting bewegen. De uiteinden van de draad blijven op hun aansluitpunten en de hoeken blijven haaks.
 status-drawing = { $p0 } · { $p1 }
 status-box = { $p0 } · { $p1 } · de kast: { $p2 ->
     [one] { $p2 } aansluiting
@@ -64,11 +64,11 @@ commandbar-search-key = Ctrl K
 commandbar-more = Meer
 commandbar-variants = Varianten
 zoom-control = Zoom
-message-no-snapshot = De momentopname vraagt om de paginarenderer, die deze uitvoerder niet heeft.
-message-expected-refusal = een weigering verwacht; de stap is aanvaard
-message-expect-refused-inner = script.expect_refused vraagt om `action`, een actie-ID, en `params` als object
-message-expected-failure = een mislukking verwacht; de stap is niet mislukt
-message-expect-failed-inner = script.expect_failed vraagt om `action`, een actie-ID anders dan script.expect_refused en script.expect_failed, en `params` als object
+message-no-snapshot = De momentopname heeft de paginarenderer nodig, maar deze uitvoerder heeft die niet.
+message-expected-refusal = een weigering verwacht, maar de stap is geaccepteerd
+message-expect-refused-inner = script.expect_refused heeft `action` nodig, een actie-ID, en `params` als object
+message-expected-failure = een mislukking verwacht, maar de stap is niet mislukt
+message-expect-failed-inner = script.expect_failed heeft `action` nodig, een actie-ID anders dan script.expect_refused en script.expect_failed, en `params` als object
 window-title = { $p0 } - ElektraWatt
 window-title-start = ElektraWatt
 status-hint-start = Geen project open
@@ -114,8 +114,8 @@ status-job = { $p0 } { $p1 } %
 status-job-phase = { $p0 }: { $p1 }
 filter-clear = Het filter wissen
 pane-find = Zoeken en vervangen
-status-tip-zoom = Het wiel zoomt rond de aanwijzer; Shift+wiel schuift opzij; sleep met de middelste knop, of met Spatie ingedrukt, om te schuiven; { $p0 } past de pagina in. Met Beeld ▸ Muiswiel schuift het tekenvlak schuift het wiel.
-status-tip-zoom-scrolls = Het wiel schuift; Ctrl+wiel zoomt rond de aanwijzer; sleep met de middelste knop, of met Spatie ingedrukt, om te schuiven; { $p0 } past de pagina in.
+status-tip-zoom = Het wiel zoomt rond de aanwijzer. Shift+wiel schuift opzij. Sleep met de middelste knop, of met Spatie ingedrukt, om te schuiven. { $p0 } toont de hele pagina. Gebruik Beeld ▸ Muiswiel schuift het tekenvlak om met het wiel te schuiven.
+status-tip-zoom-scrolls = Het wiel schuift. Ctrl+wiel zoomt rond de aanwijzer. Sleep met de middelste knop, of met Spatie ingedrukt, om te schuiven. { $p0 } toont de hele pagina.
 bar-draw-plug = Stekker tekenen
 bar-plug-ports = Poorten afdoppen
 bar-add-sensors = Sensoren
@@ -128,14 +128,14 @@ tab-title = { $p0 } { $p1 }
 tab-close-name = { $p0 } sluiten
 status-cursor-cell = { $p0 } · x { $p1 } y { $p2 } mm
 status-hint-link = Klik om naar { $p0 } te gaan
-status-hint-follow = Klik of { $p1 }: naar { $p0 }
+status-hint-follow = Klik of druk op { $p1 } om naar { $p0 } te gaan
 status-hint-draw = Klik of { $p0 }: tekenen
-status-hint-follow-none = Klik of gebruik Pagina ▸ Kruisverwijzing volgen: naar { $p0 }
+status-hint-follow-none = Klik of gebruik Pagina ▸ Kruisverwijzing volgen om naar { $p0 } te gaan
 status-hint-link-external = Koppeling naar een ander project
 pane-preview = Voorbeeld
 pane-history = Geschiedenis
-status-put-away-undo = Ongedaan maken legde weg wat aan de aanwijzer hing en maakte niets ongedaan; nog eens neemt de laatste stap terug.
-status-put-away-redo = Opnieuw legde weg wat aan de aanwijzer hing en deed niets opnieuw; nog eens doet de volgende stap opnieuw.
+status-put-away-undo = Ongedaan maken heeft alleen verwijderd wat aan de aanwijzer hing. Gebruik nogmaals Ongedaan maken om de laatste stap ongedaan te maken.
+status-put-away-redo = Opnieuw heeft alleen verwijderd wat aan de aanwijzer hing. Gebruik nogmaals Opnieuw om de volgende stap opnieuw uit te voeren.
 rail-project = Project
 rail-symbols = Symboolkiezer
 rail-parts = Apparaatkiezer
@@ -166,7 +166,7 @@ status-findings-pending = { $p0 ->
         [one] 1 nog niet geteld op deze pagina
        *[other] { $p0 } nog niet geteld op deze pagina
     }
-status-renderer-why = Het tekenvlak tekent op de CPU
+status-renderer-why = Het tekenvlak wordt door de CPU getekend
 status-bar-saved = Opgeslagen
 status-bar-unsaved = Niet-opgeslagen wijzigingen
 status-bar-not-taken = { $p0 ->
@@ -177,13 +177,13 @@ status-revision-released = { $p0 } vrijgegeven { $p1 }
 status-revision-released-undated = { $p0 } vrijgegeven
 status-revision-open = { $p0 } open
 status-revision-approved = { $p0 } goedgekeurd
-status-revision-unknown = { $p0 } · een status van een nieuwere versie
+status-revision-unknown = { $p0 } · een status uit een nieuwere versie
 status-revision-unchanged = { $p0 } · geen pagina gewijzigd sinds { $p1 }
 status-revision-changed = { $p0 ->
         [one] { $p1 } · 1 pagina gewijzigd sinds { $p2 }
        *[other] { $p1 } · { $p0 } pagina's gewijzigd sinds { $p2 }
     }
-status-revision-tip = De revisie van het project: klik voor elke revisie met haar datum en wat er veranderde
+status-revision-tip = De projectrevisie. Klik om alle revisies met datum en wijzigingen te tonen.
 splitter-name = { $p0 } en { $p1 } van grootte veranderen
 bar-rail = Rail
 bar-duct = Kabelgoot
@@ -193,7 +193,7 @@ bar-enclosure = Kast
 language-name = Nederlands
 pane-glossary = Woordenlijst
 status-driver-missing = Samenvoegdriver niet ingesteld
-status-driver-tip = Samenvoegdriver instellen: git voegt de bestanden van dit project dan per record samen
+status-driver-tip = Stel de samenvoegdriver in, zodat git de projectbestanden per record samenvoegt
 bar-cable = Kabel
 bar-wire-numbers = Draadnummers
 bar-report = Rapport
@@ -203,11 +203,11 @@ bar-revision-release = Vrijgeven
 
 # A card that waits for Apply, in the status bar and on the Preview tab.
 status-waiting = { $p0 ->
-        [one] 1 wijziging wacht op Toepassen
-       *[other] { $p0 } wijzigingen wachten op Toepassen
+        [one] 1 wijziging nog niet toegepast
+       *[other] { $p0 } wijzigingen nog niet toegepast
     }
 status-waiting-open = Er staat een voorbeeld open
-status-waiting-tip = Toon het voorbeeld, waar Toepassen de wijzigingen doorvoert
+status-waiting-tip = Toon het voorbeeld om de wijzigingen toe te passen
 bar-new-station = Nieuw station
 bar-rack = Rek
 bar-attach-cards = Modules bevestigen
@@ -222,7 +222,7 @@ bar-fluid-symbol = Fluïdumsymbool
 bar-fluid-part-new = Nieuw artikel
 bar-guide = Handleiding
 commandbar-workspaces = Werkruimte
-status-panel-front = Het paneel { $p0 } stond al open: het staat nu vooraan.
+status-panel-front = Het paneel { $p0 } stond al open. Het staat nu vooraan.
 bar-plc-module-replace = Vervangen
 bar-plc-module-remove = Verwijderen
 bar-plc-module-draw = Op pagina tekenen

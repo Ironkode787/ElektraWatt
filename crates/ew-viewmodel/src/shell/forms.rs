@@ -1164,7 +1164,7 @@ mod tests {
         assert_eq!(
             texts(),
             [
-                "The project is open read-only. File ▸ Save as… makes a copy that can be changed.",
+                "The project is open read-only. Use File ▸ Save as… to make a copy that can be changed.",
                 "No page is shown. Open a page, or choose another scope.",
             ]
         );
@@ -1172,7 +1172,7 @@ mod tests {
         assert_eq!(
             texts(),
             [
-                "Het project is alleen-lezen geopend. Bestand ▸ Opslaan als… maakt een kopie die u kunt wijzigen.",
+                "Het project is alleen-lezen geopend. Gebruik Bestand ▸ Opslaan als… om een kopie te maken die u kunt wijzigen.",
                 "Er wordt geen pagina getoond. Open een pagina, of kies een ander bereik.",
             ]
         );

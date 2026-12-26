@@ -9,8 +9,8 @@ prompt-open-image-title = Insert an image
 prompt-export-dxf-title = Export DXF: choose a folder for the set
 confirm-export-dxf-replace-title = Replace the DXF set in { $p0 }?
 confirm-export-dxf-replace-text = { $p0 ->
-        [one] The 1 file of the earlier DXF export goes, with every change made to it since; undo does not bring it back
-       *[other] The { $p0 } files of the earlier DXF export go, with every change made to them since; undo does not bring them back
+        [one] The 1 file of the earlier DXF export will be deleted, including any changes made to it since. This cannot be undone
+       *[other] The { $p0 } files of the earlier DXF export will be deleted, including any changes made to them since. This cannot be undone
     }.
 dialog-replace = Replace
 dialog-close = Close
@@ -28,8 +28,8 @@ prompt-export-title = Export PDF
 prompt-pdf-name = project.pdf
 dialog-apply = Apply
 # $p0 the file's (or the folder's) name.
-open-failed = The system could not open { $p0 }. Show in folder finds it.
-open-failed-no-program = { $p0 } was not opened: no program on this computer opens a file of its kind. Show in folder finds it, for the program that reads it.
+open-failed = { $p0 } could not be opened. Use Show in folder to find it.
+open-failed-no-program = { $p0 } was not opened. No program on this computer is set to open files of this type. Use Show in folder to find it and open it with another program.
 dialog-save-workspace = Save layout
 save-workspace-title = Save layout as
 save-workspace-hint = Workspace name
@@ -61,7 +61,7 @@ new-strip-title = New terminal strip
 dialog-renumber = Renumber
 dialog-page-copy = Copy
 confirm-purge-title = Purge unused images?
-confirm-purge-text = These files are deleted and do not come back by undo.
+confirm-purge-text = These files will be deleted. This cannot be undone.
 confirm-purge-more = and { $p0 } more
 dialog-purge = Purge
 save-macro-title = Save as macro
@@ -77,14 +77,14 @@ dialog-part-add-button = Add
 dialog-part-choose-button = Choose
 dialog-part-replace-button = Replace
 confirm-part-remove-title = Remove { $p0 } from your parts library?
-confirm-part-remove-text = The next projects no longer offer it, and undo does not bring it back; a project that uses it keeps its copy.
+confirm-part-remove-text = It will no longer be available for new projects, and this cannot be undone. Projects that use it keep their copy.
 confirm-part-leave-title = Save the changes to { $p0 }?
-confirm-part-leave-text = The part has changes that are not saved. Leaving without saving drops them.
+confirm-part-leave-text = The part has unsaved changes. They are lost if you leave without saving.
 confirm-set-leave-title = Save the parts of { $p0 } to My parts?
-confirm-set-leave-text = The parts read from the file are not saved yet. Leaving without saving drops them, with the columns you mapped.
-confirm-set-leave-text-read = The parts read from the file are not saved yet. Leaving without saving drops them.
+confirm-set-leave-text = The parts read from the file are not saved yet. If you leave without saving, the parts and the column mapping are lost.
+confirm-set-leave-text-read = The parts read from the file are not saved yet. They are lost if you leave without saving.
 box-confirm-title = Save the box of { $p0 }?
-box-confirm-text = The box has changes that are not saved. Leaving without saving drops them.
+box-confirm-text = The box has unsaved changes. They are lost if you leave without saving.
 dialog-stay = Stay
 dialog-remove = Remove
 prompt-open-keymap-title = Import keymap
@@ -110,52 +110,52 @@ prompt-symbol-filter = Symbol files
 prompt-image-filter = Images
 prompt-converter-title = Choose the ODA File Converter
 dialog-put-station = Put here
-prompt-folder-title = Choose the folder the project is made in
+prompt-folder-title = Choose the folder for the new project
 new-project-title = New project
 new-project-name = Name
 new-project-folder = Folder
 new-project-browse = Browse…
-new-project-made-in = The project is made in { $p0 }
+new-project-made-in = The project is created in { $p0 }
 new-project-job = The job
-new-project-job-what = These print in the title block of every page and on the cover. Project properties changes them later.
+new-project-job-what = These are printed in the title block of every page and on the cover. You can change them later in Project properties.
 new-project-as-job-number = as the job number
 new-project-as-customer = as the customer
-new-project-job-number-line = A job number is one line.
-new-project-drawing-number-line = A drawing number is one line.
-new-project-object-line = A name on the drawings is one line.
+new-project-job-number-line = A job number must be a single line.
+new-project-drawing-number-line = A drawing number must be a single line.
+new-project-object-line = A name on the drawings must be a single line.
 new-project-start-from = Start from
 new-project-empty = Empty project
-new-project-empty-what = One empty page, with the program's frame and title block and its settings.
+new-project-empty-what = One empty page, with the default frame, title block and settings.
 new-project-other = Another project…
-new-project-other-what = Choose a project to start from: its settings, and its pages only if you tick the box.
+new-project-other-what = Start with the settings of another project. The pages are only copied if you tick the box.
 new-project-for-new = used for new projects
 new-project-copy-pages = { $p0 ->
         [one] Also copy its page and the devices on it
        *[other] Also copy its { $p0 } pages and the devices on them
     }
-new-project-pages-note = Without it, the project starts with one empty page.
+new-project-pages-note = If the box is not ticked, the project starts with one empty page.
 new-project-on-pages = On the pages
 new-project-wire-numbers = Wire numbers
 new-project-wire-numbers-what = Show every wire's number on the pages, in the PDF and on paper. You can switch this on or off at any time under View ▸ Wire numbers.
 new-project-default-name = New project
 new-project-need-name = Type a name for the project.
-new-project-bad-name = A name cannot hold \ / : * ? " < > | and cannot end in a point or a space.
-new-project-need-folder = Choose the folder the project is made in: Browse….
-new-project-folder-whole = Type the folder's whole path, or choose it with Browse….
-new-project-need-other = Choose the project to start from: click Another project… again.
-new-project-taken = A folder of that name is there already: choose another name.
+new-project-bad-name = A name cannot contain \ / : * ? " < > | and cannot end in a point or a space.
+new-project-need-folder = Choose a folder for the project with Browse….
+new-project-folder-whole = Enter the full path of the folder, or choose it with Browse….
+new-project-need-other = Choose the project to start from. Click Another project… again.
+new-project-taken = A folder with that name already exists. Choose another name.
 save-template-title = Save as company standard
 save-template-ok = Save as company standard
-save-template-text = The company standard keeps this project's settings, frames and title blocks, text styles, sections and structure. Its pages and their devices go in only when you tick the box.
+save-template-text = The company standard contains the settings, frames and title blocks, text styles, sections and structure of this project. The pages and their devices are only included if you tick the box.
 save-template-default-name = { $p0 } standard
 save-template-failed = The company standard could not be written: { $p0 }
 new-project-other-change = Choose another…
 # New cable type… (a cable part's small form) and the cable section of a cable part.
 prompt-open-font-title = Choose a font file for the Standard typeface
 prompt-open-outline-title = Choose a DXF drawing of the part's front
-new-project-folder-new = This folder is not there yet: Create makes it.
-new-project-folder-file = A file of that name is in the folder's way: type another folder, or choose one with Browse….
-new-project-folder-no-drive = That drive is not there: type a folder on a drive this computer has, or choose one with Browse….
+new-project-folder-new = This folder does not exist yet. It is created when you click Create.
+new-project-folder-file = There is already a file with the name of this folder. Enter another folder, or choose one with Browse….
+new-project-folder-no-drive = This computer does not have that drive. Enter a folder on another drive, or choose one with Browse….
 edit-section-title = Edit section
 dialog-structure-merge-title = Merge structure nodes
 dialog-structure-merge-ok = Merge
@@ -185,11 +185,11 @@ form-field-value = Value now
 rework-title = Rework list
 rework-compare-with = Compare with
 rework-archive-file = Archive file…
-rework-against = the project as it is now against the archive of { $p0 }
+rework-against = the current project compared with the archive of { $p0 }
 rework-release = { $p0 }, released { $p1 }
 rework-export = Export…
 rework-step-nothing = nothing
-rework-nothing = The list has no work: what it compares is as it is in the archive.
+rework-nothing = There is no rework. The compared items are the same as in the archive.
 rework-because-line = Because: { $p0 }
 rework-count-make-holes = { $p0 ->
         [one] holes to make for 1 item
@@ -352,7 +352,7 @@ labels-which = Labels
 labels-all = Every label
 labels-since = Changed since { $p0 }
 labels-archive = Changed since the archive { $p0 }
-labels-no-release = Changed since a release: none yet, the project has no released revision
+labels-no-release = Changed since a release: the project has no released revision yet
 labels-since-unavailable = Changed since a release: { $p0 }
 labels-profile = Label file
 labels-change = Change…
@@ -377,10 +377,10 @@ package-text = One file for the shop: the drawings, the workshop lists, the labe
 package-text-rework = One file for the shop: the drawings, the workshop lists, the label files, the drawings for drilling and the rework list since the release.
 package-goes-in = What goes in
 package-before = Before it goes to the workshop
-package-ready = Ready: nothing stands in the way.
+package-ready = Ready. There are no open items.
 package-stood = { $p0 ->
-        [one] 1 thing: { $p1 }.
-       *[other] { $p0 } things: { $p1 }.
+        [one] 1 open item: { $p1 }.
+       *[other] { $p0 } open items: { $p1 }.
     }
 package-stood-errors = { $p0 ->
         [one] 1 stops a release
@@ -402,7 +402,7 @@ package-stood-raised = { $p0 ->
         [one] Check project shows 1 of them as less serious
        *[other] Check project shows { $p0 } of them as less serious
     }.
-package-check-note = The release check, which the release runs too. An error stops a release package; a warning or an info is shown and stops nothing.
+package-check-note = The same check runs at the release. An error stops a release package. Warnings and infos are only shown.
 package-stops = stops a release
 package-not-in-project = not in Check project
 package-less-in-project = less serious in Check project
@@ -412,13 +412,13 @@ package-chip-released = Released
 package-revision-open = { $p0 } is open, not released.
 package-revision-none = The project has no revision.
 package-revision-released = { $p0 }, released on { $p1 }.
-package-revision-released-undated = { $p0 }, released; the revision records no release day.
-package-revision-draft-note = The package is a draft: every page of the drawings says “{ $p0 }”, and so do its manifest and Contents.
-package-revision-released-note = The package is the release's: no page carries a mark, and a second package of { $p0 } is the same file.
+package-revision-released-undated = { $p0 }, released without a release date.
+package-revision-draft-note = The package is a draft. “{ $p0 }” is printed on every page of the drawings and is also in the manifest and Contents.
+package-revision-released-note = This is the package of the release. The pages have no draft mark, and a second package of { $p0 } is the same file.
 package-mark-none = Draft: no revision
 package-personal = Personal data
 package-personal-check = Without personal data
-package-personal-note = Leaves out the name and the address of { $p0 }, marked as personal data. Companies stay.
+package-personal-note = Leaves out the name and address of { $p0 }, which are marked as personal data. Companies are kept.
 package-personal-none = No party of this project is marked as personal data (Project properties ▸ Parties)
 package-file = File
 package-choose = Choose…
@@ -432,8 +432,8 @@ package-write = Write package
 package-replace = Replace
 package-exists = { $p0 } exists. Replace it?
 package-refused = { $p0 ->
-        [one] { $p1 } is released, and 1 error stands now: mend it, which opens a new revision, and write its draft.
-       *[other] { $p1 } is released, and { $p0 } errors stand now: mend them, which opens a new revision, and write its draft.
+        [one] { $p1 } is released, but there is now 1 error. Correct it, which opens a new revision, and write a draft package of that revision.
+       *[other] { $p1 } is released, but there are now { $p0 } errors. Correct them, which opens a new revision, and write a draft package of that revision.
     }
 propose-fittings-title = Propose fittings
 propose-fittings-sentence = { $p0 ->
@@ -448,36 +448,36 @@ propose-fittings-plugs = { $p0 ->
 propose-fittings-plug-thread = { $p0 } × plug for port thread { $p1 }
 propose-fittings-plug-push-in = { $p0 } × plug for a { $p1 } mm push-in port
 propose-fittings-plug-other = { $p0 } × plug for { $p1 }
-propose-fittings-marked = Only the { $p0 } marked tubes: clear the marks for every tube and every closed port.
-propose-fittings-none = Every tube end has its fitting, or its port takes the tube itself, and every closed port has its plug.
+propose-fittings-marked = Only the { $p0 } marked tubes are included. Clear the marks to include every tube and every closed port.
+propose-fittings-none = Every tube end has a fitting or fits directly in the port, and every closed port has a plug.
 propose-fittings-none-open = No tube end gets a fitting.
 propose-fittings-not-proposed = Not proposed
 propose-fittings-no-thread = { $p1 }: { $p0 ->
-        [one] its part names no thread for this port; give it one in Parts.
-       *[other] their parts name no thread for these ports; give them one in Parts.
+        [one] the part has no thread for this port. Enter one in Parts.
+       *[other] the parts have no thread for these ports. Enter one in Parts.
     }
 propose-fittings-no-part = { $p1 }: { $p0 ->
-        [one] its device has no part; Edit ▸ Choose part… gives it one.
-       *[other] their devices have no part; Edit ▸ Choose part… gives them one.
+        [one] the device has no part. Use Edit ▸ Choose part… to choose one.
+       *[other] the devices have no part. Use Edit ▸ Choose part… to choose one.
     }
 propose-fittings-no-size = { $p1 }: { $p0 ->
-        [one] its tube has no size; give it a tube part in the Tube table.
-       *[other] their tubes have no size; give them a tube part in the Tube table.
+        [one] the tube has no size. Choose a tube part in the Tube table.
+       *[other] the tubes have no size. Choose a tube part in the Tube table.
     }
 propose-fittings-screws-in = { $p1 }: { $p0 ->
-        [one] it screws into a port itself; draw it on that port, or choose its fitting in the Tube table.
-       *[other] they screw into a port themselves; draw each on its port, or choose their fittings in the Tube table.
+        [one] it screws directly into a port. Draw it on that port, or choose a fitting in the Tube table.
+       *[other] they screw directly into a port. Draw each on its port, or choose the fittings in the Tube table.
     }
 propose-fittings-tee-no-size = { $p1 }: { $p0 ->
-        [one] this tube has no size, so its tee gets no fitting; give it a tube part in the Tube table.
-       *[other] these tubes have no size, so their tees get no fitting; give them a tube part in the Tube table.
+        [one] this tube has no size, so the tee gets no fitting. Choose a tube part in the Tube table.
+       *[other] these tubes have no size, so the tees get no fitting. Choose a tube part in the Tube table.
     }
 propose-fittings-plug-no-size = { $p1 }: { $p0 ->
-        [one] its part names no thread or push-in size for this closed port; give it one in Parts.
-       *[other] their parts name no thread or push-in size for these closed ports; give them one in Parts.
+        [one] the part has no thread or push-in size for this closed port. Enter one in Parts.
+       *[other] the parts have no thread or push-in size for these closed ports. Enter one in Parts.
     }
-propose-fittings-no-fit = no fitting part fits: make one in Parts
-propose-fittings-no-plug = no plug part fits: make one in Parts
+propose-fittings-no-fit = no fitting part fits. Create one in Parts.
+propose-fittings-no-plug = no plug part fits. Create one in Parts.
 propose-fittings-push-in = push-in { $p0 } mm
 propose-fittings-plug = plug
 propose-fittings-port = Port

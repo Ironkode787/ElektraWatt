@@ -51,11 +51,12 @@ fn the_import_card_names_a_missing_library_and_groups_its_findings() {
     );
     let dialog = shell.dialog().expect("the import card").clone();
     let spec = ew_viewmodel::dialogs::spec(&dialog, &shell);
-    let missing = "The starter library was not found; symbols the project refers to may be missing.";
+    let missing = "The starter library was not found. Symbols used in the project may be missing.";
     assert!(spec.body.iter().any(|l| l == missing), "{:?}", spec.body);
     assert!(
-        spec.body[0]
-            .starts_with("Create project makes a new project in the folder imported.ew, with 1 page, "),
+        spec.body[0].starts_with(
+            "Choose Create project to create a new project in the folder imported.ew, with 1 page, "
+        ),
         "{:?}",
         spec.body
     );
@@ -105,9 +106,9 @@ fn the_import_card_names_a_missing_library_and_groups_its_findings() {
     let dutch = ew_viewmodel::dialogs::spec(shell.dialog().expect("the import card"), &shell).body;
     done(&mut shell, "view.language", json!({"value": "en"}));
     let missing =
-        "De starterbibliotheek is niet gevonden; symbolen waarnaar het project verwijst, kunnen ontbreken.";
+        "De starterbibliotheek is niet gevonden. Symbolen die het project gebruikt, kunnen ontbreken.";
     assert!(dutch.iter().any(|l| l == missing), "{dutch:?}");
-    assert!(dutch[0].starts_with("Project maken "), "{dutch:?}");
+    assert!(dutch[0].starts_with("Kies Project maken "), "{dutch:?}");
     assert!(dutch[1].starts_with("Het bestand is geïmporteerd"), "{dutch:?}");
     shell.shutdown();
 }
@@ -130,7 +131,7 @@ fn a_qelectrotech_project_is_imported_into_a_new_directory() {
     assert_eq!(
         spec.body,
         [
-            "Create project makes a new project in the folder imported.ew, with 1 page, 0 devices and 0 connections.",
+            "Choose Create project to create a new project in the folder imported.ew, with 1 page, 0 devices and 0 connections.",
             "Everything in the file was imported."
         ]
     );
@@ -500,13 +501,13 @@ fn an_identical_re_import_says_there_is_nothing_to_re_import() {
     for (locale, body, reason) in [
         (
             "en",
-            "Nothing to re-import: the file has not changed since its last import.",
-            "The file changes nothing in the project",
+            "Nothing to re-import. The file has not changed since the last import.",
+            "There are no changes for the project in the file",
         ),
         (
             "nl",
-            "Niets opnieuw te importeren: het bestand is niet gewijzigd sinds de laatste import.",
-            "Het bestand wijzigt niets in het project",
+            "Niets opnieuw te importeren. Het bestand is niet gewijzigd sinds de laatste import.",
+            "Het bestand bevat geen wijzigingen voor het project",
         ),
     ] {
         assert!(ew_viewmodel::strings::set_locale(locale));
@@ -558,12 +559,11 @@ fn an_unchanged_re_import_counts_the_records_kept_with_your_changes() {
     for (locale, body) in [
         (
             "en",
-            "Nothing to re-import: the file has not changed since its last import; 1 kept with your changes.",
+            "Nothing to re-import. The file has not changed since the last import. 1 kept with your changes.",
         ),
         (
             "nl",
-            "Niets opnieuw te importeren: het bestand is niet gewijzigd sinds de laatste import; 1 behouden met uw \
-             wijzigingen.",
+            "Niets opnieuw te importeren. Het bestand is niet gewijzigd sinds de laatste import. 1 behouden met uw wijzigingen.",
         ),
     ] {
         assert!(ew_viewmodel::strings::set_locale(locale));

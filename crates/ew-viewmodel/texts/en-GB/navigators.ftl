@@ -7,8 +7,8 @@
 
 nav-badge-unplaced = not drawn
 # What a badge word means, its hover text.
-nav-badge-unplaced-tip = No page draws it yet: no symbol or box pin carries it.
-nav-badge-spare-tip = A spare: kept free, nothing is wired to it. Wire it, or set its state in Properties.
+nav-badge-unplaced-tip = Not drawn on a page yet. There is no symbol or box pin for it.
+nav-badge-spare-tip = A spare. No wire is connected to it. Connect a wire, or change the state in Properties.
 nav-badge-frozen = frozen
 nav-badge-spare = spare
 nav-badge-main = main
@@ -45,19 +45,19 @@ badge-done = Done
 badge-cancelled = Cancelled
 empty-jobs = No jobs yet
 empty-jobs-text = Exports you start appear here with their progress.
-empty-preview-text = Renumbering, a quick fix or an import shows its changes here before you apply them.
-empty-history-text = Your changes appear here; Undo steps back through them.
+empty-preview-text = The changes of a renumbering, a quick fix or an import are shown here before you apply them.
+empty-history-text = Your changes appear here. Use Undo to step back through them.
 empty-find-text = Try other words, or search more fields and folios.
 empty-find-start = Find in the project
-empty-find-start-text = Type what to find; the matches appear here.
-empty-notifications-text = Exports, recoveries and edits of many objects report here.
+empty-find-start-text = Type what to find. The matches appear here.
+empty-notifications-text = Messages about exports, recoveries and edits of many objects appear here.
 empty-messages = No findings
 empty-messages-text = Check project lists the errors and warnings of the project here.
 
 # The navigators' empty states (doc 16a §6.17), the Messages severity words and
 # the row badges of Messages and History (doc 16a §6.24).
 empty-nav-text = What you draw on the pages is listed here.
-empty-nav-pages-text = New page adds the first page of the project.
+empty-nav-pages-text = Use New page to add the first page of the project.
 empty-nav-filter = Nothing matches “{ $p0 }”
 empty-nav-filter-text = Change the filter or clear it to see every row.
 empty-nav-clear = Clear filter
@@ -70,14 +70,14 @@ empty-nav-cables = No cables yet
 empty-nav-cables-text = Select the wires on a page, then choose Cable.
 # PLC cards drawn before a CPU (a card is listed under its CPU, which gives it its addresses).
 empty-nav-plc-no-cpu = No CPU yet
-empty-nav-plc-no-cpu-text = { $p0 } waits for a CPU: a PLC module is listed here under its station and gets its addresses from it. Make a station with New station…, or place a CPU with Draw ▸ Device (search for CPU); the modules join it.
+empty-nav-plc-no-cpu-text = There is no CPU for { $p0 }. A PLC module is listed here under its station, which also sets the addresses. Create a station with New station…, or place a CPU with Draw ▸ Device (search for CPU). The modules are then added to it.
 empty-nav-plc = No PLC stations or modules yet
 empty-nav-bus = No bus ports yet
 empty-nav-fluid = No tubes yet
 empty-nav-tubes = No tubes yet
 empty-nav-media = No media yet
 empty-nav-air = No cylinders, grippers or drives yet
-empty-nav-air-text = It waits for an air supply drawn on a fluid page and the cylinders it feeds.
+empty-nav-air-text = Draw an air supply on a fluid page and the cylinders it feeds.
 empty-nav-actuators = No cylinders, grippers or drives yet
 empty-nav-potentials = No potentials yet
 empty-nav-ips = No interruption points yet
@@ -104,9 +104,9 @@ find-results = { $p0 ->
        *[other] { $p0 } results
     }
 find-no-results = No results
-find-truncated = More than 10,000 results: refine the search
+find-truncated = More than 10,000 results. Refine the search.
 find-stale = stale
-find-replaced = Replaced { $p0 }; run again to refresh
+find-replaced = Replaced { $p0 }. Search again to refresh.
 find-updated-fewer = { $p0 ->
         [one] Preview updated: 1 fewer result
        *[other] Preview updated: { $p0 } fewer results
@@ -168,10 +168,10 @@ table-nothing = No cell can be applied.
 table-no-row = no row
 table-no-column = no column
 table-not-clearable = cannot be cleared
-table-paste-too-large = too large: a paste takes at most { $p0 } cells of at most { $p1 } characters
+table-paste-too-large = too large. Paste at most { $p0 } cells of at most { $p1 } characters.
 table-paste-unclosed-quote = unclosed quote in row { $p0 }
 table-pattern-unclosed = unclosed brace: a `{"{"}` has no `{"}"}` (write `{"{{"}` for a literal brace)
-table-pattern-stray-close = a `{"}"}` closes nothing (write `{"}}"}` for a literal brace)
+table-pattern-stray-close = a `{"}"}` has no opening brace (write `{"}}"}` for a literal brace)
 table-pattern-unknown = unknown expression {"{"}{ $p0 }{"}"}: use {"{"}n{"}"}, {"{"}n*2+1{"}"}, {"{"}n:02{"}"}, {"{"}col:<column>{"}"} or {"{"}prev{"}"}
 table-pattern-number = the number in {"{"}{ $p0 }{"}"} is too large
 table-pattern-column = unknown column { $p0 } in {"{"}col:{ $p0 }{"}"}
@@ -196,8 +196,8 @@ table-import-kept = { $p0 ->
        *[other] { $p0 } cells kept
     }
 table-import-refused = { $p0 ->
-        [one] 1 cell refused
-       *[other] { $p0 } cells refused
+        [one] 1 cell not accepted
+       *[other] { $p0 } cells not accepted
     }
 table-import-unknown = { $p0 ->
         [one] 1 unknown row
@@ -210,15 +210,15 @@ table-import-missing = { $p0 ->
 table-import-conflicts = { $p0 } conflicts
 table-import-conflict-kept = 1 conflict: the project's value is kept
 table-import-conflicts-kept = { $p0 } conflicts: the project's values are kept
-table-import-conflict-taken = 1 conflict: the file's value is taken
-table-import-conflicts-taken = { $p0 } conflicts: the file's values are taken
+table-import-conflict-taken = 1 conflict: the value from the file is used
+table-import-conflicts-taken = { $p0 } conflicts: the values from the file are used
 table-import-cell = { $p0 } · { $p1 } · “{ $p2 }” → “{ $p3 }” · { $p4 }
-table-import-cell-applied = Apply takes the file's value
+table-import-cell-applied = Apply uses the value from the file
 table-import-cell-kept = kept: changed in the project only
 table-import-cell-conflict = conflict: the project's value is kept
-table-import-cell-conflict-taken = conflict: Apply takes the file's value
+table-import-cell-conflict-taken = conflict: Apply uses the value from the file
 table-import-cell-read-only = read-only
-table-import-cell-refused = refused
+table-import-cell-refused = not accepted
 table-import-cells = Cells
 table-import-missing-rows = Rows not in the file
 
@@ -230,12 +230,12 @@ table-name = { $p0 } table
 table-columns = Columns
 table-move-left-name = Move { $p0 } left
 table-move-right-name = Move { $p0 } right
-table-column-first = The column stands first already
-table-column-last = The column stands last already
+table-column-first = The column is already first
+table-column-last = The column is already last
 table-sort-by = Sort by { $p0 }
 
 # Doc 16a §6.21: the tooltip of a derived column's header icon.
-table-derived = Computed; read-only
+table-derived = Computed, read-only
 table-cell-row = , row { $p0 } of { $p1 }
 table-cell-read-only = , read-only
 table-pattern-title = Pattern fill
@@ -297,18 +297,18 @@ table-sorted-descending = { $p0 }, sorted descending
 nav-title-macros = Macros
 nav-title-libraries = Libraries
 empty-nav-macros = No macros yet
-empty-nav-macros-text = Save as macro… in the Edit menu stores a selection in a library; its macros are listed here.
+empty-nav-macros-text = Use Save as macro… in the Edit menu to store a selection in a library. The macros in the library are listed here.
 empty-nav-libraries = No libraries yet
 # The line at the head of the Parts and the Libraries panels: where parts are made, with the way there.
-nav-parts-lead = The parts this project uses. Parts are made, changed and kept in the Parts place.
-nav-libraries-lead = The libraries and the copies this project holds. Parts are made, changed and kept in the Parts place.
+nav-parts-lead = The parts this project uses. Open Parts to create, change and manage parts.
+nav-libraries-lead = The libraries and the copies in this project. Open Parts to create, change and manage parts.
 nav-open-parts = Open Parts
 badge-update-available = Update available
 badge-index-failed = Index failed
 badge-profile-unreadable = PLC profile unreadable
 badge-fits-function = Fits { $p0 }'s function
 badge-same-category = Same category
-badge-clamps-unsized = clamp sizes not given
+badge-clamps-unsized = clamp sizes not specified
 nav-badge-inherited = inherited
 nav-badge-override = override
 pages-mode-section = Sections
@@ -325,27 +325,27 @@ empty-nav-unplaced-text = Devices are listed here once the location has an enclo
 empty-nav-unplaced-done = All devices placed
 empty-nav-unplaced-done-text = Every device of { $p0 } is placed.
 list-continues-row = The list continues on page { $p0 } ›
-divider-place-note = Prints once section { $p0 } holds a page that prints.
+divider-place-note = Printed once section { $p0 } contains a page that is printed.
 # A section among the choices of a page's Section row: $p0 its number, $p1 its title.
 section-choice = { $p0 } – { $p1 }
 # The toast after a move in Pages is applied: $p0 the pages or sections moved, $p1 the pages whose folio changed.
 toast-moved-pages = Moved { $p0 } { $p0 ->
         [one] page
        *[other] pages
-    }; { $p1 } { $p1 ->
+    }. { $p1 } { $p1 ->
         [one] page has a new number
        *[other] pages have new numbers
     }.
 toast-moved-sections = Moved { $p0 } { $p0 ->
         [one] section
        *[other] sections
-    }; { $p1 } { $p1 ->
+    }. { $p1 } { $p1 ->
         [one] page has a new number
        *[other] pages have new numbers
     }.
 # Ruling 6: the count texts' singular.
 empty-nav-terminals = No terminals yet
-empty-nav-terminals-text = Place a terminal with Draw ▸ Terminal…; it goes into the strip you choose there.
+empty-nav-terminals-text = Use Draw ▸ Terminal… to place a terminal. It is added to the strip you choose there.
 
 # The strip editor's scope in the filter row.
 nav-scope-strip = Strip: { $p0 }
@@ -353,7 +353,7 @@ nav-scope-clear = Show every strip
 nav-plc-addresses = Addresses
 nav-badge-manual = manual
 nav-station-view = Station view
-nav-badge-not-drawn-tip = Not drawn on any page yet, so its tag shows ? where the page number belongs. Draw it to give it its place.
+nav-badge-not-drawn-tip = Not drawn on a page yet, so the tag shows ? instead of the page number. Draw it on a page to complete the tag.
 nav-guide = Open the guide
 nav-badge-in-no-plc = in no PLC
 nav-badge-fix-all = Fix all
@@ -368,7 +368,7 @@ list-columns-print = Print
 list-columns-heading = Heading
 list-columns-width = Width
 list-columns-order = Order
-list-columns-kept = The choice is kept with this list, and Export list… writes the same columns; the lists of a company standard give every new project theirs.
-list-rows-table = Rows the model does not hold, listed with the list's own rows; empty rows are left out
+list-columns-kept = The choice is saved with this list, and Export list… uses the same columns. New projects get the lists of their company standard.
+list-rows-table = Rows that are not in the project data, added to the rows of the list. Empty rows are left out.
 list-rows-row = Row
 nav-badge-estimate = estimate

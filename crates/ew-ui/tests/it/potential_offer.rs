@@ -3,7 +3,7 @@
 
 //! A wire whose potential can be reasoned is offered it on a card at the wire, with Accept and Decline, by the
 //! pointer on a new project: relay -1K1's coil fed from L1 (a potential of type L1) and relay -1K2's from N (type N),
-//! and a wire drawn between their A2 pins. Selected, that wire offers N ("-1K1:A2 returns a coil fed from L1"); Accept
+//! and a wire drawn between their A2 pins. Selected, that wire offers N ("-1K1:A2 is the return of a coil fed from L1"); Accept
 //! defines it in one step, Decline keeps it from coming back for that wire.
 
 use crate::support::Tmp;
@@ -98,7 +98,7 @@ fn a_reasoned_potential_is_offered_at_the_wire_and_accept_defines_it() {
         card(&mut d),
         Some((
             "Potential N?".to_owned(),
-            "-1K1:A2 returns a coil fed from L1".to_owned()
+            "-1K1:A2 is the return of a coil fed from L1".to_owned()
         ))
     );
     let steps = d.shell_mut().recorded_commands().len();
@@ -152,7 +152,7 @@ fn without_a_named_potential_of_the_type_a_new_one_is_offered() {
     d.settle();
     let (title, why) = card(&mut d).expect("the card");
     assert!(title.starts_with("New potential N"), "{title}");
-    assert_eq!(why, "-1K1:A2 returns a coil fed from L1");
+    assert_eq!(why, "-1K1:A2 is the return of a coil fed from L1");
     d.input(&click(d.find("Accept").expect("Accept")));
     d.settle();
     let shell = d.shell_mut();
@@ -176,7 +176,7 @@ fn a_feed_named_by_a_types_word_gives_the_offer_and_its_own_type() {
         card(&mut d),
         Some((
             "Potential N?".to_owned(),
-            "-1K1:A2 returns a coil fed from L1".to_owned()
+            "-1K1:A2 is the return of a coil fed from L1".to_owned()
         ))
     );
     d.input(&key("escape"));

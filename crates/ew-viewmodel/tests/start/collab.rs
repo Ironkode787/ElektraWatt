@@ -184,7 +184,7 @@ fn the_collision_dialog_holds_saves_until_a_side_is_chosen() {
         .collect();
     assert_eq!(dialog[0], "dialog \"Keep your changes or the ones on disk?\"");
     assert!(dialog.contains(
-        &"  label \"Changed here and on disk: 1 field. Choose yours or theirs; saving waits until you do.\""
+        &"  label \"Changed here and on disk: 1 field. Before you can save, choose your version or the version on disk.\""
     ));
     assert!(dialog.contains(
         &"  row 1 \"Connection 101.1 · Colour override\" base \"(none)\" mine \"BU\" theirs \"WH\" chosen mine"
@@ -197,8 +197,7 @@ fn the_collision_dialog_holds_saves_until_a_side_is_chosen() {
     ));
     // Decide later: the banner says why, and saves wait; the next poll does not bring the dialog back.
     done(&mut s, "ui.dismiss", json!({}));
-    let held = "The project changed on disk, and the change collides with your edits. Saving waits until you choose \
-                yours or theirs for each field.";
+    let held = "The project was changed on disk, and the change conflicts with your edits. Before you can save, choose your version or the version on disk for each field.";
     assert_eq!(s.banner(), Some(held));
     done(&mut s, "project.check_disk", json!({}));
     assert_eq!(s.dialog(), None, "Decide later holds");
@@ -309,8 +308,7 @@ fn a_cloud_synced_folder_shows_its_banner() {
     let mut s = shell(&tmp);
     s.set_cloud_env_for_tests(Some(vec![("OneDrive".to_owned(), cloud.into_os_string())]));
     open(&mut s, &inside, true);
-    let cloud_banner = "This project is in a cloud-synced folder (OneDrive). Two people can open it within the sync \
-                        delay; use git or a network share for teams.";
+    let cloud_banner = "This project is in a cloud-synced folder (OneDrive). Two people can open it at the same time before the folder is synced. Use git or a network share for teams.";
     assert_eq!(s.banner(), Some(cloud_banner));
     // A state banner stays through ordinary actions; Dismiss takes it away until the next open.
     done(&mut s, "page.goto", json!({"folio": "102"}));
@@ -334,8 +332,7 @@ fn the_held_banner_stays_until_the_choice() {
     colleague(&tmp, &dir, &[colour(&wire, json!(["WH"]))]);
     done(&mut s, "project.check_disk", json!({}));
     done(&mut s, "ui.dismiss", json!({}));
-    let held = "The project changed on disk, and the change collides with your edits. Saving waits until you choose \
-                yours or theirs for each field.";
+    let held = "The project was changed on disk, and the change conflicts with your edits. Before you can save, choose your version or the version on disk for each field.";
     assert_eq!(s.banner(), Some(held));
     done(&mut s, "page.goto", json!({"folio": "102"}));
     let _ = s.dispatch("page.next", &json!({}));
@@ -407,8 +404,7 @@ fn export_and_open_ewz_and_the_upgrade_dialog() {
     };
     assert_eq!(
         message,
-        "sample.ewz could not be extracted: the folder “sample.ew” stands beside it, and an .ewz is extracted into a \
-         new folder only; nothing was written."
+        "sample.ewz could not be extracted: the folder “sample.ew” stands beside it, and an .ewz is extracted into a new folder only. No files were written."
     );
     // An entry that leads out of the archive: the extract names the entry and why, in either language.
     let bad = tmp.0.join("parent-entry.ewz");
@@ -429,17 +425,15 @@ fn export_and_open_ewz_and_the_upgrade_dialog() {
     };
     assert_eq!(
         said(&mut s),
-        "parent-entry.ewz could not be extracted: the archive entry name leads out of the archive (“..”): \
-         “../ject.jsonl”; nothing was written."
+        "parent-entry.ewz could not be extracted: the archive entry name leads out of the archive (“..”): “../ject.jsonl”. No files were written."
     );
     done(&mut s, "view.language", json!({"value": "nl"}));
     assert_eq!(
         said(&mut s),
-        "parent-entry.ewz kon niet worden uitgepakt: de naam van het archiefonderdeel leidt uit het archief (“..”): \
-         “../ject.jsonl”; er is niets geschreven."
+        "parent-entry.ewz kon niet worden uitgepakt: de naam van het archiefonderdeel leidt uit het archief (“..”): “../ject.jsonl”. Er zijn geen bestanden geschreven."
     );
     done(&mut s, "view.language", json!({"value": "en"}));
-    assert!(!tmp.0.join("parent-entry.ew").exists(), "nothing was written");
+    assert!(!tmp.0.join("parent-entry.ew").exists(), "No files were written");
 
     // An older format: the banner, then the save asks once and writes the backup first.
     let manifest = std::fs::read_to_string(dir.join("manifest.json")).unwrap();
@@ -453,7 +447,7 @@ fn export_and_open_ewz_and_the_upgrade_dialog() {
     open(&mut s, &dir, false);
     assert_eq!(
         s.banner(),
-        Some("This project is in an older format; saving converts it.")
+        Some("This project is in an older format. It is converted when you save it.")
     );
     done(&mut s, "file.save", json!({}));
     assert!(matches!(s.dialog(), Some(Dialog::Start(StartDialog::ConfirmUpgrade { from })) if from == "0.0"));
@@ -528,13 +522,13 @@ fn every_window_writer_of_an_unreleased_format_says_so() {
             done(&mut s, action, json!({ "dir": dir.to_string_lossy() }));
             // The last sentence of the action's toast (the company standard's first says where it was written).
             if marked {
-                let toast = s.toast().map(|n| n.lines().0.to_owned()).unwrap_or_default();
+                let toast = s.toast().map(|n| n.text.clone()).unwrap_or_default();
                 assert!(toast.ends_with(s1), "{action}: {toast}");
             }
             let shown = s
                 .notifications()
                 .entries()
-                .filter(|n| n.lines().0.ends_with(s1))
+                .filter(|n| n.text.ends_with(s1))
                 .count();
             assert_eq!(shown, if marked { n + 1 } else { 0 }, "{action} {released:?}");
             let manifest = std::fs::read_to_string(dir.join("manifest.json")).unwrap();
@@ -827,7 +821,9 @@ fn the_dialog_reads_in_words_and_all_mine_says_it_kept_yours() {
     done(&mut s, "project.check_disk", json!({}));
     assert_eq!(
         lines(&s, "  label "),
-        ["  label \"Changed here and on disk: 1 item. Choose yours or theirs; saving waits until you do.\""]
+        [
+            "  label \"Changed here and on disk: 1 item. Before you can save, choose your version or the version on disk.\""
+        ]
     );
 }
 
@@ -872,8 +868,7 @@ fn a_mixed_choice_counts_what_came_from_disk() {
     assert_eq!(
         s.banner(),
         Some(
-            "The project changed on disk, and the change collides with your edits. Saving waits until you choose \
-             yours or theirs for each field."
+            "The project was changed on disk, and the change conflicts with your edits. Before you can save, choose your version or the version on disk for each field."
         )
     );
     // N3: theirs for one record, mine for the other: one record came from disk.
@@ -901,12 +896,12 @@ fn the_same_edit_on_both_sides_takes_nothing() {
     assert!(s.dialog().is_none(), "no collision: nothing to choose");
     assert_eq!(
         toasts(&s),
-        ["toast \"De wijziging op schijf is gelijk aan uw versie: er is niets over te nemen.\""]
+        ["toast \"De wijziging op schijf is gelijk aan uw versie. Er is niets over te nemen.\""]
     );
     done(&mut s, "view.language", json!({"value": "en"}));
     assert_eq!(
         ew_viewmodel::strings::text(ew_viewmodel::key!("toast-external-same")),
-        "The change on disk equals your version: nothing to take."
+        "The change on disk is the same as your version. There is nothing to apply."
     );
 }
 
@@ -934,13 +929,13 @@ fn a_project_for_a_newer_reader_says_which_format_it_needs() {
     };
     let english = said(&mut s);
     assert!(
-        english.contains("it needs a version of ElektraWatt that reads the format 9.0 or newer"),
+        english.contains("it needs a version of ElektraWatt for format 9.0 or newer"),
         "{english}"
     );
     done(&mut s, "view.language", json!({"value": "nl"}));
     let dutch = said(&mut s);
     assert!(
-        dutch.contains("het heeft een versie van ElektraWatt nodig die het formaat 9.0 of nieuwer leest"),
+        dutch.contains("het vereist een versie van ElektraWatt voor formaat 9.0 of nieuwer"),
         "{dutch}"
     );
     done(&mut s, "view.language", json!({"value": "en"}));

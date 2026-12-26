@@ -216,7 +216,7 @@ fn approve_words(e: &ApproveError, report: Option<&CheckReport>, params: &Value)
         ApproveError::Command(c) => return refusal_text(command_failed(c, params)),
         ApproveError::Gate(g) => return strings::format(key!("revision-gate-error"), &[&gate_words(g)]),
         ApproveError::NoAuthor { label } => return strings::format(key!("revision-no-author"), &[label]),
-        // Reasons the sentence "The approval was refused: …." takes.
+        // Reasons the sentence "The revision cannot be approved: …." takes.
         ApproveError::ReadOnly => strings::text(key!("approve-read-only")).to_owned(),
         ApproveError::FourEyes { role } => strings::format(key!("approve-four-eyes"), &[&role_words(role)]),
         ApproveError::Blocked(list) => {
@@ -1467,49 +1467,46 @@ mod tests {
             (
                 ApproveError::ReadOnly,
                 None,
-                "The approval was refused: the project is open read-only.",
+                "The revision cannot be approved: the project is open read-only.",
             ),
             (
                 ApproveError::NoAuthor {
                     label: "V1.0".to_owned(),
                 },
                 None,
-                "V1.0 has no author yet: set it first (Set revision author…), then save.",
+                "V1.0 has no author yet. Set one with Set revision author…, then save.",
             ),
             (
                 ApproveError::FourEyes {
                     role: ew_api::PartyRole::PanelBuilder,
                 },
                 None,
-                "The approval was refused: the panel builder is the author's party; the four-eyes rule needs a checker \
-                 of another party.",
+                "The revision cannot be approved: the panel builder is the same party as the author, and the four-eyes rule requires a checker from another party.",
             ),
             (
                 ApproveError::Blocked(vec![finding("device -K1")]),
                 None,
-                "The approval was refused: the release gate has 1 error besides the four-eyes rule.",
+                "The revision cannot be approved: the release gate has 1 error besides the four-eyes rule.",
             ),
             (
                 ApproveError::Blocked(vec![finding("device -K1"), finding("device -K2")]),
                 None,
-                "The approval was refused: the release gate has 2 errors besides the four-eyes rule.",
+                "The revision cannot be approved: the release gate has 2 errors besides the four-eyes rule.",
             ),
             (
                 unacknowledged.clone(),
                 Some(waived("device -K1", WAIVER)),
-                "The approval was refused: the sign-off does not acknowledge the safety waivers in force: Four eyes \
-                 on device -K1.",
+                "The revision cannot be approved: the safety waivers in force are not acknowledged in the sign-off: Four eyes on device -K1.",
             ),
             (
                 unacknowledged,
                 None,
-                "The approval was refused: the sign-off does not acknowledge the safety waivers in force: a waiver \
-                 whose finding the check no longer reports.",
+                "The revision cannot be approved: the safety waivers in force are not acknowledged in the sign-off: a waiver for a finding that the check no longer reports.",
             ),
             (
                 ApproveError::Gate(GateError::Unsaved),
                 None,
-                "The release gate cannot run: the project has unsaved changes; save it first.",
+                "The release gate cannot run: the project has unsaved changes and must be saved first.",
             ),
             (
                 ApproveError::Command(CmdError::invalid_params(
@@ -1538,8 +1535,7 @@ mod tests {
         assert!(strings::set_locale("en"));
         assert_eq!(
             words,
-            "De goedkeuring is geweigerd: de goedkeuring erkent de geldende veiligheidsvrijstellingen niet: \
-             Vier-ogenprincipe op -K1."
+            "De revisie kan niet worden goedgekeurd: de geldende veiligheidsvrijstellingen zijn niet erkend in de goedkeuring: Vier-ogenprincipe op -K1."
         );
     }
 
@@ -1553,15 +1549,15 @@ mod tests {
             ),
             (
                 GateError::Unsaved,
-                "the project has unsaved changes; save it first",
+                "the project has unsaved changes and must be saved first",
             ),
             (
                 GateError::IncompleteSave,
-                "a save is incomplete; wait for it to finish",
+                "the project is still being saved, so wait until this is finished",
             ),
             (
                 GateError::NoManifest,
-                "the project has not been saved yet; save it first",
+                "the project has not been saved yet and must be saved first",
             ),
             (
                 GateError::NoOpenRevision {
@@ -1574,7 +1570,7 @@ mod tests {
                     label: "V1.0".to_owned(),
                     open: "V2.0".to_owned(),
                 },
-                "V1.0 is not the open revision; the open revision is V2.0",
+                "V1.0 is not the open revision, but V2.0 is",
             ),
         ];
         for (e, text) in cases {
@@ -1604,28 +1600,27 @@ mod tests {
                         file: "x.ewcmd".to_owned(),
                     },
                 },
-                "a release needs a person at the window, never a script, a replay or a plugin".to_owned(),
+                "a release must be started by a person in the program window".to_owned(),
             ),
             (
                 ReleaseError::Gate(GateError::Unsaved),
-                "the project has unsaved changes; save it first".to_owned(),
+                "the project has unsaved changes and must be saved first".to_owned(),
             ),
             (ReleaseError::ReadOnly, "the project is open read-only".to_owned()),
             (
                 ReleaseError::Blocked(vec![finding("device -K1")]),
-                "the release gate has 1 finding that blocks it".to_owned(),
+                "the release gate has 1 finding that blocks the release".to_owned(),
             ),
             (
                 ReleaseError::Blocked(vec![finding("device -K1"), finding("device -K2")]),
-                "the release gate has 2 findings that block it".to_owned(),
+                "the release gate has 2 findings that block the release".to_owned(),
             ),
             (
                 ReleaseError::ArchiveRoot {
                     root: PathBuf::from("projects").join("archives"),
                     why: ArchiveRootWhy::InsideProject,
                 },
-                "the archive folder archives cannot be used: it lies inside the project folder, and an archive is \
-                 kept outside the project"
+                "the archive folder archives cannot be used: it is inside the project folder, but the archive must be stored outside the project"
                     .to_owned(),
             ),
             (
@@ -1633,16 +1628,14 @@ mod tests {
                     root: PathBuf::from("projects"),
                     why: ArchiveRootWhy::NoParent,
                 },
-                "the archive folder projects cannot be used: the project folder has no folder above it, so there is \
-                 no archive folder beside it"
+                "the archive folder projects cannot be used: the project folder has no parent folder in which the archive folder can be placed"
                     .to_owned(),
             ),
             (
                 ReleaseError::Incomplete {
                     archive: archive.clone(),
                 },
-                "the archive V1.0.ewarchive exists already: an earlier release stopped before its stamp; settle it \
-                 first (Settle the incomplete release…)"
+                "the archive V1.0.ewarchive already exists because an earlier release was not completed, so use Settle the incomplete release… first"
                     .to_owned(),
             ),
             (
@@ -1650,15 +1643,14 @@ mod tests {
                     worktree: dir.clone(),
                     tag: "ew/rev/V1.0".to_owned(),
                 },
-                "the project folder is in a git repository; tick \u{201c}Commit and tag in git\u{201d} to agree to the \
-                 commit and the tag ew/rev/V1.0"
+                "the project folder is in a git repository, so “Commit and tag in git” must be ticked to agree to the commit and the tag ew/rev/V1.0"
                     .to_owned(),
             ),
             (
                 ReleaseError::TagExists {
                     tag: "ew/rev/V1.0".to_owned(),
                 },
-                "the git tag ew/rev/V1.0 exists already, and a release never moves a tag".to_owned(),
+                "the git tag ew/rev/V1.0 already exists and cannot be moved by a release".to_owned(),
             ),
             (
                 ReleaseError::Io {
@@ -1684,16 +1676,16 @@ mod tests {
             ),
             (
                 ReleaseError::Foreign(reason(IncompleteWhy::OtherProject)),
-                "the archive V1.0.ewarchive in that folder is another project's; it is kept".to_owned(),
+                "the archive V1.0.ewarchive in that folder is from another project, and the archive is kept".to_owned(),
             ),
             (
                 ReleaseError::Unproven {
                     why: reason(IncompleteWhy::NoRecord),
                     completable: true,
                 },
-                "no release from this project folder recorded writing the archive V1.0.ewarchive, so it is not \
-                 provably this folder's leftover; it is kept: complete the release with it, or remove the file by \
-                 hand if you know it is a leftover"
+                "there is no record of a release from this project folder that wrote the archive V1.0.ewarchive, so it cannot \
+                 be confirmed that it is a leftover from this folder, and the archive is kept until you complete the release \
+                 with it or delete the file manually as a leftover"
                     .to_owned(),
             ),
             (
@@ -1701,8 +1693,8 @@ mod tests {
                     why: reason(IncompleteWhy::OtherRecord),
                     completable: false,
                 },
-                "the release from this project folder recorded another file under the name V1.0.ewarchive, so it is \
-                 not provably this folder's leftover; it is kept: remove the file by hand if you know it is a leftover"
+                "the release from this project folder wrote a different file with the name V1.0.ewarchive, so it cannot be \
+                 confirmed that this one is a leftover from this folder, and the archive is kept until you delete the file manually as a leftover"
                     .to_owned(),
             ),
         ];
@@ -1719,8 +1711,8 @@ mod tests {
         assert!(strings::set_locale("en"));
         assert_eq!(
             words,
-            "de archiefmap archives kan niet worden gebruikt: ze ligt in de projectmap, en een archief wordt buiten \
-             het project bewaard"
+            "de archiefmap archives kan niet worden gebruikt: deze map staat in de projectmap, maar het archief moet \
+             buiten het project worden bewaard"
         );
     }
 
@@ -1748,11 +1740,11 @@ mod tests {
         let release = crate::count_key!("revision-release-blocked");
         assert_eq!(
             text(1, approve),
-            "The release gate has 1 error besides the four-eyes rule; correct or waive it first:"
+            "The release gate has 1 error besides the four-eyes rule. Correct or waive it first:"
         );
         assert_eq!(
             text(2, approve),
-            "The release gate has 2 errors besides the four-eyes rule; correct or waive them first:"
+            "The release gate has 2 errors besides the four-eyes rule. Correct or waive them first:"
         );
         assert_eq!(
             text(1, release),
@@ -1870,8 +1862,7 @@ mod tests {
             (
                 TroubleKind::RecordNotUpdated,
                 std::io::ErrorKind::NotFound,
-                "The release record of releases could not be updated with the archive's time: the file does not \
-                 exist, so a discard after a crash keeps the archive.",
+                "The release record of releases could not be updated with the time of the archive: the file does not exist. If the release is discarded after a crash, the archive is kept.",
             ),
         ];
         for (what, kind, text) in cases {

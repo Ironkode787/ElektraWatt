@@ -47,7 +47,7 @@ fn the_stand_in_part_and_an_own_part_are_found_where_a_person_looks() {
         .position(|i| matches!(i, RowMenuItem::ChoosePart { .. }))
         .expect("Choose part…");
     assert_eq!(menu.get(choose + 1), Some(&RowMenuItem::Placeholder), "{menu:?}");
-    assert!(menu_tip(RowMenuItem::MakeVariable).is_some_and(|t| t.contains("not a stand-in part")));
+    assert!(menu_tip(RowMenuItem::MakeVariable).is_some_and(|t| t.contains("For a stand-in part")));
 
     // Type not known yet… opens the part dialog of the selection with its field open.
     done(&mut s, "part.placeholder", json!({}));

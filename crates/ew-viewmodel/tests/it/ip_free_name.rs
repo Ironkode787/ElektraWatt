@@ -179,7 +179,7 @@ fn a_pasted_point_keeps_its_name_and_says_which_point_it_continues() {
     assert_eq!(
         s.toast().map(|n| n.lines().0.to_owned()),
         Some(format!(
-            "The pasted interruption point IP keeps its name, so it continues IP at {continuation}."
+            "The pasted interruption point IP keeps its name and continues IP at {continuation}."
         ))
     );
     s.shutdown();
@@ -210,11 +210,7 @@ fn two_pasted_points_that_continue_are_two_sentences() {
     cursor_k(&mut s, (60, 60));
     done(&mut s, "canvas.activate", json!({}));
     let text = s.toast().map(|n| n.text.clone()).unwrap_or_default();
-    assert_eq!(
-        text.matches("keeps its name, so it continues").count(),
-        2,
-        "{text}"
-    );
+    assert_eq!(text.matches("keeps its name and continues").count(), 2, "{text}");
     assert!(!text.contains(".;"), "{text}");
     s.shutdown();
 }
@@ -265,7 +261,7 @@ fn a_paste_says_what_it_left_unbound_first_in_the_warning_tone() {
     assert!(
         pasted
             .text
-            .contains(&format!("keeps its name, so it continues {name} at")),
+            .contains(&format!("keeps its name and continues {name} at")),
         "{}",
         pasted.text
     );

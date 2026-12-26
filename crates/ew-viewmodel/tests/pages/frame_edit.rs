@@ -166,7 +166,7 @@ fn columns_and_rows_are_set_in_properties_and_applied_from_their_card() {
         "props.set",
         json!({"row": "frame/rows.first", "value": "7"}),
     );
-    assert_eq!(refused, "Type a letter, such as A.");
+    assert_eq!(refused, "Enter a letter, such as A.");
     done(&mut s, "preview.apply", json!({}));
     let facts = s.frame_facts().expect("the frame");
     let columns = facts.columns.clone().expect("columns");

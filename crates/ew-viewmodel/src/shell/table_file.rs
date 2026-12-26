@@ -495,16 +495,14 @@ mod tests {
         assert_eq!(
             english,
             [
-                "The workbook holds a table of the format “ew-table 9”, which this version does not read; export the \
-                 table again.",
-                "The file holds the table of the terminal strip “-X9”, which this project does not have."
+                "The table in the workbook has the format “ew-table 9”, which this version cannot read. Export the table again.",
+                "The file contains the table of the terminal strip “-X9”, which this project does not have."
             ]
         );
         assert_eq!(
             dutch,
             [
-                "De werkmap bevat een tabel in het formaat “ew-table 9”, dat deze versie niet leest; exporteer de tabel \
-                 opnieuw.",
+                "De tabel in de werkmap heeft het formaat “ew-table 9”, dat deze versie niet kan lezen. Exporteer de tabel opnieuw.",
                 "Het bestand bevat de tabel van klemmenstrook “-X9”, die dit project niet heeft."
             ]
         );

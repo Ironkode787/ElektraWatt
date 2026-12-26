@@ -56,7 +56,7 @@ fn wire_list_without_a_wire_list_is_refused_in_words_headless() {
     };
     assert_eq!(
         ew_viewmodel::strings::render(&reason),
-        "The project has no cut list yet: Report… on the Output tab makes one"
+        "The project has no cut list yet. Use Report… on the Output tab to create one."
     );
 }
 

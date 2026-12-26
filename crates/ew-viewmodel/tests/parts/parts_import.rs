@@ -107,15 +107,9 @@ fn a_maker_s_table_comes_into_parts_as_a_set_and_save_writes_my_parts() {
     assert_eq!(
         sentences,
         [
-            "\"Row 2, ENC-8-10-3, comes in without what a list or a check needs of it: Without a mounting plate named, \
-             the cabinet's plate has no area to place devices on. Without depth behind the door the closed-door check \
-             does not judge what stands in the cabinet. Give it in the file, or on its sheet once it is saved.\"",
-            "\"Row 3, FT-4, comes in without what a list or a check needs of it: Without a clamp type the wire list \
-             leaves the treatment of the wire ends at these pins open. Without a clamp range the check that a wire \
-             fits its clamp skips these pins. Without a number of wires the check that a clamp takes the wires landed \
-             on it skips these pins. Without how it mounts, the layout cannot say whether it fits a rail. Give it in \
-             the file, or on its sheet once it is saved.\"",
-            "\"Row 4 is refused: it has no part number. Give it one in the file and read it again, or leave it out.\"",
+            "\"Row 2, ENC-8-10-3, is imported without data that a list or a check needs: Without a mounting plate named, the cabinet's plate has no area to place devices on. Without depth behind the door the closed-door check does not judge what stands in the cabinet. Enter it in the file, or on the part's sheet after saving.\"",
+            "\"Row 3, FT-4, is imported without data that a list or a check needs: Without a clamp type the wire list leaves the treatment of the wire ends at these pins open. Without a clamp range the check that a wire fits its clamp skips these pins. Without a number of wires the check that a clamp takes the wires landed on it skips these pins. Without how it mounts, the layout cannot say whether it fits a rail. Enter it in the file, or on the part's sheet after saving.\"",
+            "\"Row 4 cannot be imported: it has no part number. Enter one in the file and read it again, or leave the row out.\"",
         ]
     );
     // The cabinet's row shows its outer size as it will be.
@@ -241,7 +235,7 @@ fn a_bad_table_is_refused_with_its_pointer_and_opens_no_set() {
     let Outcome::Failed { message } = out else {
         panic!("{out:?}");
     };
-    assert!(message.starts_with("The table is not read:"), "{message}");
+    assert!(message.starts_with("The table cannot be read:"), "{message}");
     assert!(message.contains("header row"), "{message}");
     assert!(shell.import_set().is_none(), "no set");
     shell.shutdown();
@@ -416,16 +410,17 @@ fn a_refused_row_reads_in_dutch_with_its_column_named_once() {
         .split_first()
         .unwrap_or_else(|| panic!("the refused rows in {described}"));
     assert!(
-        first.starts_with("\"Rij 2 is geweigerd: in kolom In: “10 Qx” heeft geen eenheid; eenheden: "),
+        first.starts_with(
+            "\"Rij 2 kan niet worden geïmporteerd: in kolom In: “10 Qx” heeft geen eenheid; eenheden: "
+        ),
         "{first}"
     );
     assert_eq!(
         rest,
         [
-            "\"Rij 3 is geweigerd: in kolom In: “99999999999999999999 A” ligt buiten het bereik\"",
-            "\"Rij 4 is geweigerd: in kolom Article: de identificatie bevat een stuurteken\"",
-            "\"Rij 5 is geweigerd: in kolom In: “24 VDC”: typ alleen het getal en de eenheid, zoals 24 V; DC of AC is \
-             het type van een potentiaal, in te stellen bij haar definitie\"",
+            "\"Rij 3 kan niet worden geïmporteerd: in kolom In: “99999999999999999999 A” ligt buiten het bereik\"",
+            "\"Rij 4 kan niet worden geïmporteerd: in kolom Article: de identificatie bevat een stuurteken\"",
+            "\"Rij 5 kan niet worden geïmporteerd: in kolom In: “24 VDC”: typ alleen het getal en de eenheid, zoals 24 V; DC of AC is het type van een potentiaal, in te stellen bij haar definitie\"",
         ]
     );
 }
@@ -457,8 +452,7 @@ fn a_row_the_reader_refuses_says_why_in_dutch() {
     assert_eq!(
         refused,
         [
-            "\"Rij 2 is geweigerd: de fabrikant “\u{2}Example” kan niet worden vastgelegd: de identificatie bevat een \
-          stuurteken\""
+            "\"Rij 2 kan niet worden geïmporteerd: de fabrikant “Example” kan niet worden vastgelegd: de identificatie bevat een stuurteken\""
         ]
     );
 }
@@ -594,7 +588,7 @@ fn a_map_that_cannot_be_kept_after_the_parts_were_saved_is_said_beside_them() {
         .to_owned();
     assert!(
         toast.starts_with(
-            "example-parts.csv saved to My parts: 2 new, 0 changed. Its map of the columns was not kept"
+            "example-parts.csv saved to My parts: 2 new, 0 changed. The column mapping was not saved"
         ),
         "{toast}"
     );
@@ -675,7 +669,7 @@ fn an_older_saved_map_naming_a_field_no_column_fills_is_read_without_it() {
         .unwrap_or_default()
         .to_owned();
     assert!(
-        toast.starts_with("The map saved for example-parts leaves a column out: ")
+        toast.starts_with("The column mapping saved for example-parts leaves out a column: ")
             && toast.ends_with(", so no column can fill it.")
             && !toast.contains("mech.rail_offset"),
         "{toast}"
@@ -720,16 +714,14 @@ fn a_like_cell_names_a_part_of_any_maker_by_its_number() {
     let refused = |shell: &ShellModel| -> Vec<String> {
         let mut rows = lines_with(shell, "\"Row ");
         rows.extend(lines_with(shell, "\"Rij "));
-        rows.retain(|r| r.contains("refused") || r.contains("geweigerd"));
+        rows.retain(|r| r.contains("cannot be imported") || r.contains("kan niet worden geïmporteerd"));
         rows
     };
     assert_eq!(
         refused(&shell),
         [
-            "\"Row 3 is refused: its Like column names FT-9, a number that several makers have: Other, Walk. Write the \
-             maker before the number: Other FT-9.\"",
-            "\"Row 5 is refused: its Like column names NONE-1, which is no part of My parts, of this project or of a \
-             library.\"",
+            "\"Row 3 cannot be imported: the Like column contains FT-9, a number that several makers use: Other, Walk. Enter the maker before the number: Other FT-9.\"",
+            "\"Row 5 cannot be imported: the Like column contains NONE-1, which is not a part in My parts, in this project or in a library.\"",
         ]
     );
     let rows = &shell
@@ -751,8 +743,7 @@ fn a_like_cell_names_a_part_of_any_maker_by_its_number() {
     assert!(ew_viewmodel::strings::set_locale("en"));
     assert_eq!(
         dutch[0],
-        "\"Rij 3 is geweigerd: zijn kolom Zoals noemt FT-9, een nummer dat meer fabrikanten hebben: Other, Walk. Schrijf \
-         de fabrikant voor het nummer: Other FT-9.\""
+        "\"Rij 3 kan niet worden geïmporteerd: de kolom Zoals bevat FT-9, een nummer dat meerdere fabrikanten gebruiken: Other, Walk. Zet de fabrikant voor het nummer: Other FT-9.\""
     );
     done(&mut shell, "parts.save", json!({}));
     shell.shutdown();

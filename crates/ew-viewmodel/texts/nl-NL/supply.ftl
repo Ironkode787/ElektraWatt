@@ -8,7 +8,7 @@
 supply-in-remove = Voedingsmarkering verwijderen
 supply-in-location = Komt van (locatie)
 supply-in-device = Apparaat daar
-supply-varies-new = { $p0 }; nieuw: { $p1 }
+supply-varies-new = { $p0 }, nieuw: { $p1 }
 supply-in-location-proposal = Voeding
 supply-place-ok = Plaatsen
 supply-place-system = Wat binnenkomt
@@ -18,20 +18,20 @@ supply-names-hint = Scheid de namen met komma's: L1, N, PE.
 supply-no-names = Typ eerst de namen, gescheiden door komma's: L1, N, PE.
 supply-voltage-phases = Tussen de fasen, zoals 400 V AC.
 supply-voltage-hint = Zoals 230 V AC of 24 V DC.
-supply-voltage-untaken = Geen geleider hieronder neemt deze spanning over. Typ hem in de rij van de geleider zelf.
+supply-voltage-untaken = Deze spanning geldt voor geen van de geleiders hieronder. Vul de spanning in de rij van de geleider in.
 supply-conductors = Geleiders
 supply-column-at = Staat bij
 supply-column-name = Naam
 supply-column-conductor = Geleider
 supply-column-voltage = Spanning
 supply-not-placed = niet geplaatst
-supply-foot-floating = Plaatsen zet de markeringen op de aanwijzer: klik waar ze binnenkomen. Esc brengt u daar terug naar dit formulier.
-supply-foot-at = Plaatsen zet bij elke klem een markering met haar potentiaal, in één stap ongedaan te maken.
-supply-foot-change = Toepassen wijzigt de markeringen die hier staan en hun potentialen, in één stap ongedaan te maken.
-supply-unnamed = Geef de geleider bij { $p0 } een naam, zoals L1 of 24V.
+supply-foot-floating = Na Plaatsen hangen de markeringen aan de aanwijzer. Klik waar ze binnenkomen. Met Esc keert u terug naar dit formulier.
+supply-foot-at = Plaatsen zet bij elke klem een markering met de potentiaal. Dit is één stap in Ongedaan maken.
+supply-foot-change = Toepassen wijzigt de markeringen die hier staan en hun potentialen. Dit is één stap in Ongedaan maken.
+supply-unnamed = Voer een naam in voor de geleider bij { $p0 }, zoals L1 of 24V.
 toast-supply-left = { $p0 ->
-    [one] { $p1 } is niet geplaatst: er is geen vrije klem voor
-   *[other] { $p1 } zijn niet geplaatst: er zijn geen vrije klemmen voor
+    [one] { $p1 } is niet geplaatst. Er is geen vrije klem voor
+   *[other] { $p1 } zijn niet geplaatst. Er zijn geen vrije klemmen voor
     }.
 toast-supply-again = { $p0 ->
     [one] { $p1 } komt elders al binnen en komt nu ook hier binnen, met een eigen herkomst. De potentiaal is niet gewijzigd
@@ -50,22 +50,22 @@ supply-in-elsewhere = { $p1 } komt al binnen{ $p2 ->
     [0] {""}
     [one] {" "}en op nog 1 plek
    *[other] {" "}en op nog { $p0 } plekken
-    }. Plaatsen laat hem ook hier binnenkomen, met de herkomst hieronder; de potentiaal blijft zoals hij is.
+    }. Gebruik Plaatsen om die ook hier te laten binnenkomen, met de herkomst hieronder. De potentiaal verandert niet.
 supply-name-borne = { $p0 ->
     [one] Een andere potentiaal heet al { $p1 } (bij { $p2 }{ $p3 ->
         [none] {""}
        *[other] , pagina { $p3 }
-        }) en niets verbindt hem met deze plek: zoals getekend zijn het twee potentialen met één naam. Is het één geleider, verbind ze dan met een onderbrekingspunt op elke pagina; zo niet, geef deze dan een eigen naam.
+        }) en is niet met deze plek verbonden. In de tekening zijn het twee potentialen met dezelfde naam. Is het één geleider, verbind ze dan met een onderbrekingspunt op elke pagina. Zo niet, geef deze dan een andere naam.
    *[other] Andere potentialen heten al { $p1 } (de eerste bij { $p2 }{ $p3 ->
         [none] {""}
        *[other] , pagina { $p3 }
-        }) en niets verbindt ze met deze plekken: zoals getekend heeft elke naam twee potentialen. Zijn het dezelfde geleiders, verbind ze dan met onderbrekingspunten op elke pagina; zo niet, geef deze dan eigen namen.
+        }) en zijn niet met deze plekken verbonden. In de tekening heeft elke naam twee potentialen. Zijn het dezelfde geleiders, verbind ze dan met onderbrekingspunten op elke pagina. Zo niet, geef deze dan andere namen.
     }
 supply-row-refused = { $p0 }: { $p1 }
-supply-notice = Nog geen voeding bereikt { $p0 }: de draden ervan krijgen standaarddoorsneden.
+supply-notice = { $p0 } is nog niet op een voeding aangesloten. De draden krijgen standaarddoorsneden.
 supply-notice-more = { $p0 ->
-        [one] Nog geen voeding bereikt { $p1 } en nog 1: de draden ervan krijgen standaarddoorsneden.
-       *[other] Nog geen voeding bereikt { $p1 } en nog { $p0 }: de draden ervan krijgen standaarddoorsneden.
+        [one] { $p1 } en nog 1 zijn nog niet op een voeding aangesloten. De draden krijgen standaarddoorsneden.
+       *[other] { $p1 } en nog { $p0 } zijn nog niet op een voeding aangesloten. De draden krijgen standaarddoorsneden.
     }
 supply-notice-hide = Verbergen tot het programma sluit
 potential-offer-title = Potentiaal { $p0 }?
@@ -73,7 +73,7 @@ potential-offer-title-new = Nieuwe potentiaal { $p0 }?
 potential-offer-role = { $p0 } heeft de rol { $p1 }
 potential-offer-coil = { $p0 } is de terugleiding van een spoel gevoed uit { $p1 }
 potential-offer-title-type = Type { $p0 }?
-potential-offer-type = De naam { $p0 } noemt het type; het type geeft de draad zijn kleur en doorsnede
+potential-offer-type = De naam { $p0 } geeft het type aan. Het type bepaalt de kleur en doorsnede van de draad.
 potential-offer-accept = Accepteren
 potential-offer-decline = Afwijzen
 medium-new-title = Nieuw medium

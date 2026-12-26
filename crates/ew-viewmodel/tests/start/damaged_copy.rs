@@ -94,21 +94,13 @@ fn save_as_is_refused_and_the_banner_names_the_device_and_the_copy() {
     for (locale, banner, save_as) in [
         (
             "en",
-            "This project is open read-only: the device -201K1-Q1 uses the library copy of part EW-GEN-VLV-3 from \
-             ElektraWatt starter parts, which is damaged. Update the copy from its library first. 1 integrity \
-             finding was found when the project was opened.",
-            "Save as is refused: the device -201K1-Q1 uses the library copy of part EW-GEN-VLV-3 from ElektraWatt \
-             starter parts, which is damaged, and a copy of the project without it would not open. Update the copy \
-             from its library first.",
+            "This project is open read-only. The device -201K1-Q1 uses a damaged library copy of part EW-GEN-VLV-3 from ElektraWatt starter parts. Update the copy from its library first. 1 integrity finding was found when the project was opened.",
+            "The project cannot be saved as a copy. The device -201K1-Q1 uses the library copy of part EW-GEN-VLV-3 from ElektraWatt starter parts, and that copy is damaged. Update the copy from its library first.",
         ),
         (
             "nl",
-            "Dit project is alleen-lezen geopend: het apparaat -201K1-Q1 gebruikt de bibliotheekkopie van artikel \
-             EW-GEN-VLV-3 uit ElektraWatt starter parts, die beschadigd is. Werk de kopie eerst bij vanuit de \
-             bibliotheek. Bij het openen van het project is 1 integriteitsbevinding gevonden.",
-            "Opslaan als is geweigerd: het apparaat -201K1-Q1 gebruikt de bibliotheekkopie van artikel EW-GEN-VLV-3 \
-             uit ElektraWatt starter parts, die beschadigd is, en een projectkopie zonder deze bibliotheekkopie zou \
-             niet openen. Werk de kopie eerst bij vanuit de bibliotheek.",
+            "Dit project is alleen-lezen geopend. Het apparaat -201K1-Q1 gebruikt een beschadigde bibliotheekkopie van artikel EW-GEN-VLV-3 uit ElektraWatt starter parts. Werk de kopie eerst bij vanuit de bibliotheek. Bij het openen van het project is 1 integriteitsbevinding gevonden.",
+            "Het project kan niet als kopie worden opgeslagen. Het apparaat -201K1-Q1 gebruikt de bibliotheekkopie van artikel EW-GEN-VLV-3 uit ElektraWatt starter parts, en die kopie is beschadigd. Werk de kopie eerst bij vanuit de bibliotheek.",
         ),
     ] {
         let mut s = open_in(&tmp, locale, &dir);
@@ -144,8 +136,7 @@ fn the_damaged_copy_banner_stays_while_its_state_holds() {
     assert_eq!(
         s.banner(),
         Some(
-            "This project is open read-only: the device -201K1-Q1 uses the library copy of part EW-GEN-VLV-3 from \
-             ElektraWatt starter parts, which is damaged. Update the copy from its library first."
+            "This project is open read-only. The device -201K1-Q1 uses a damaged library copy of part EW-GEN-VLV-3 from ElektraWatt starter parts. Update the copy from its library first."
         )
     );
     assert!(!s.banner_dismissable());
@@ -153,9 +144,7 @@ fn the_damaged_copy_banner_stays_while_its_state_holds() {
     assert_eq!(
         s.banner(),
         Some(
-            "Dit project is alleen-lezen geopend: het apparaat -201K1-Q1 gebruikt de bibliotheekkopie van artikel \
-             EW-GEN-VLV-3 uit ElektraWatt starter parts, die beschadigd is. Werk de kopie eerst bij vanuit de \
-             bibliotheek."
+            "Dit project is alleen-lezen geopend. Het apparaat -201K1-Q1 gebruikt een beschadigde bibliotheekkopie van artikel EW-GEN-VLV-3 uit ElektraWatt starter parts. Werk de kopie eerst bij vanuit de bibliotheek."
         )
     );
     done(&mut s, "view.language", json!({"value": "en"}));
@@ -202,20 +191,13 @@ fn a_damaged_copy_a_record_names_is_named_with_that_record() {
     for (locale, banner, save_as) in [
         (
             "en",
-            "This project is open read-only: the library copy of a form named by a report block is damaged. No library on \
-             this computer holds it, so the copy cannot be updated from one. 1 integrity finding was found when the \
-             project was opened.",
-            "Save as is refused: the library copy of a form named by a report block is damaged, and a copy of the project \
-             without it would not open. Update the copy from its library first.",
+            "This project is open read-only because the library copy of a form named by a report block is damaged. The copy cannot be updated because no library on this computer contains the original. 1 integrity finding was found when the project was opened.",
+            "The project cannot be saved as a copy, because the library copy of a form named by a report block is damaged. Update the copy from its library first.",
         ),
         (
             "nl",
-            "Dit project is alleen-lezen geopend: de bibliotheekkopie van een formulier waarnaar een rapportblok verwijst \
-             is beschadigd. Geen bibliotheek op deze computer bevat het, dus de kopie kan niet vanuit een \
-             bibliotheek worden bijgewerkt. Bij het openen van het project is 1 integriteitsbevinding gevonden.",
-            "Opslaan als is geweigerd: de bibliotheekkopie van een formulier waarnaar een rapportblok verwijst is \
-             beschadigd, en een projectkopie zonder deze bibliotheekkopie zou niet openen. Werk de kopie eerst bij \
-             vanuit de bibliotheek.",
+            "Dit project is alleen-lezen geopend omdat de bibliotheekkopie van een formulier waarnaar een rapportblok verwijst beschadigd is. De kopie kan niet worden bijgewerkt omdat geen bibliotheek op deze computer het origineel bevat. Bij het openen van het project is 1 integriteitsbevinding gevonden.",
+            "Het project kan niet als kopie worden opgeslagen, omdat de bibliotheekkopie van een formulier waarnaar een rapportblok verwijst beschadigd is. Werk de kopie eerst bij vanuit de bibliotheek.",
         ),
     ] {
         let mut s = open_in(&tmp, locale, &dir);
@@ -245,16 +227,12 @@ fn save_as_leaves_out_a_damaged_copy_no_record_names() {
     for (locale, banner, toast) in [
         (
             "en",
-            "This project is open read-only: the library copy of a form is damaged. No library on this \
-             computer holds it; use Save as for a copy of the project without it. 1 integrity finding was found when \
-             the project was opened.",
+            "This project is open read-only because the library copy of a form is damaged. No library on this computer contains the original. Use Save as to make a copy of the project without it. 1 integrity finding was found when the project was opened.",
             "Saved as save-as-en without the library copy of a form, which is damaged.",
         ),
         (
             "nl",
-            "Dit project is alleen-lezen geopend: de bibliotheekkopie van een formulier is beschadigd. Geen \
-             bibliotheek op deze computer bevat het; maak met Opslaan als een projectkopie zonder deze \
-             bibliotheekkopie. Bij het openen van het project is 1 integriteitsbevinding gevonden.",
+            "Dit project is alleen-lezen geopend omdat de bibliotheekkopie van een formulier beschadigd is. Geen bibliotheek op deze computer bevat het origineel. Maak met Opslaan als een projectkopie zonder deze bibliotheekkopie. Bij het openen van het project is 1 integriteitsbevinding gevonden.",
             "Opgeslagen als save-as-nl zonder de bibliotheekkopie van een formulier, die beschadigd is.",
         ),
     ] {
@@ -297,18 +275,13 @@ fn every_damaged_copy_a_save_as_leaves_out_is_named() {
     for (locale, banner, toast) in [
         (
             "en",
-            "This project is open read-only: the library copy of a form, the library copy of a form \
-             are damaged. No library on this computer holds them; use Save as for a copy of the project without \
-             them. 2 integrity findings were found when the project was opened.",
+            "This project is open read-only because the library copy of a form, the library copy of a form are damaged. No library on this computer contains the originals. Use Save as to make a copy of the project without them. 2 integrity findings were found when the project was opened.",
             "Saved as save-as-en without the library copy of a form, the library copy of a form, \
              which are damaged.",
         ),
         (
             "nl",
-            "Dit project is alleen-lezen geopend: de bibliotheekkopie van een formulier, de bibliotheekkopie van een \
-             formulier zijn beschadigd. Geen bibliotheek op deze computer bevat ze; maak met Opslaan als een \
-             projectkopie zonder deze bibliotheekkopieën. Bij het openen van het project zijn 2 \
-             integriteitsbevindingen gevonden.",
+            "Dit project is alleen-lezen geopend omdat de bibliotheekkopie van een formulier, de bibliotheekkopie van een formulier beschadigd zijn. Geen bibliotheek op deze computer bevat de originelen. Maak met Opslaan als een projectkopie zonder deze bibliotheekkopieën. Bij het openen van het project zijn 2 integriteitsbevindingen gevonden.",
             "Opgeslagen als save-as-nl zonder de bibliotheekkopie van een formulier, de bibliotheekkopie van een \
              formulier, die beschadigd zijn.",
         ),
@@ -336,20 +309,13 @@ fn a_damaged_definition_copy_with_fluid_lines_opens_read_only() {
     for (locale, banner, save_as) in [
         (
             "en",
-            "This project is open read-only: the device -201M1 uses the library copy of its part, which is \
-             damaged. Update the copy from its library first. 1 integrity finding was found when the project was \
-             opened.",
-            "Save as is refused: the device -201M1 uses the library copy of its part, which is damaged, and a copy \
-             of the project without it would not open. Update the copy from its library first.",
+            "This project is open read-only. The device -201M1 uses a damaged library copy of its part. Update the copy from the library first. 1 integrity finding was found when the project was opened.",
+            "The project cannot be saved as a copy. The device -201M1 uses a library copy of its part, and that copy is damaged. Update the copy from its library first.",
         ),
         (
             "nl",
-            "Dit project is alleen-lezen geopend: het apparaat -201M1 gebruikt de bibliotheekkopie van zijn \
-             artikel, die beschadigd is. Werk de kopie eerst bij vanuit de bibliotheek. Bij het openen van het \
-             project is 1 integriteitsbevinding gevonden.",
-            "Opslaan als is geweigerd: het apparaat -201M1 gebruikt de bibliotheekkopie van zijn artikel, die \
-             beschadigd is, en een projectkopie zonder deze bibliotheekkopie zou niet openen. Werk de kopie eerst \
-             bij vanuit de bibliotheek.",
+            "Dit project is alleen-lezen geopend. Het apparaat -201M1 gebruikt een beschadigde bibliotheekkopie van het artikel. Werk de kopie eerst bij vanuit de bibliotheek. Bij het openen van het project is 1 integriteitsbevinding gevonden.",
+            "Het project kan niet als kopie worden opgeslagen. Het apparaat -201M1 gebruikt een bibliotheekkopie van het artikel, en die kopie is beschadigd. Werk de kopie eerst bij vanuit de bibliotheek.",
         ),
     ] {
         let mut s = open_in(&tmp, locale, &dir);
@@ -403,21 +369,13 @@ fn a_damaged_copy_of_an_installed_part_is_named_whole() {
     for (locale, banner, save_as) in [
         (
             "en",
-            "This project is open read-only: the device -101F1 uses the library copy of part EW-GEN-MCB-2 from \
-             ElektraWatt starter parts, which is damaged. Update the copy from its library first. 1 integrity \
-             finding was found when the project was opened.",
-            "Save as is refused: the device -101F1 uses the library copy of part EW-GEN-MCB-2 from ElektraWatt \
-             starter parts, which is damaged, and a copy of the project without it would not open. Update the copy \
-             from its library first.",
+            "This project is open read-only. The device -101F1 uses a damaged library copy of part EW-GEN-MCB-2 from ElektraWatt starter parts. Update the copy from its library first. 1 integrity finding was found when the project was opened.",
+            "The project cannot be saved as a copy. The device -101F1 uses the library copy of part EW-GEN-MCB-2 from ElektraWatt starter parts, and that copy is damaged. Update the copy from its library first.",
         ),
         (
             "nl",
-            "Dit project is alleen-lezen geopend: het apparaat -101F1 gebruikt de bibliotheekkopie van artikel \
-             EW-GEN-MCB-2 uit ElektraWatt starter parts, die beschadigd is. Werk de kopie eerst bij vanuit de \
-             bibliotheek. Bij het openen van het project is 1 integriteitsbevinding gevonden.",
-            "Opslaan als is geweigerd: het apparaat -101F1 gebruikt de bibliotheekkopie van artikel EW-GEN-MCB-2 uit \
-             ElektraWatt starter parts, die beschadigd is, en een projectkopie zonder deze bibliotheekkopie zou \
-             niet openen. Werk de kopie eerst bij vanuit de bibliotheek.",
+            "Dit project is alleen-lezen geopend. Het apparaat -101F1 gebruikt een beschadigde bibliotheekkopie van artikel EW-GEN-MCB-2 uit ElektraWatt starter parts. Werk de kopie eerst bij vanuit de bibliotheek. Bij het openen van het project is 1 integriteitsbevinding gevonden.",
+            "Het project kan niet als kopie worden opgeslagen. Het apparaat -101F1 gebruikt de bibliotheekkopie van artikel EW-GEN-MCB-2 uit ElektraWatt starter parts, en die kopie is beschadigd. Werk de kopie eerst bij vanuit de bibliotheek.",
         ),
     ] {
         let mut s = open_in(&tmp, locale, &dir);

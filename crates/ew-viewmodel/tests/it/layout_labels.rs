@@ -179,7 +179,7 @@ fn a_selected_placements_balloon_drags_alone_and_the_pages_menu_puts_labels_back
         reset(&shell),
         Some((
             false,
-            Some("The label stands where the label rules put it".to_owned())
+            Some("The label is already at its default position".to_owned())
         ))
     );
     // The label's frame and its handle stand off its text, and the handle grabs the label as the text does.
@@ -459,7 +459,7 @@ fn the_pages_menu_chooses_the_labels_and_a_legend_beside_tags_offers_numbers() {
     let toast = shell.notifications().newest_visible().expect("the toast").clone();
     assert_eq!(
         toast.text,
-        "Legend added. The devices show their tags, not the numbers it lists."
+        "Legend added. The devices show their tags, not the numbers in the legend."
     );
     done(
         &mut shell,

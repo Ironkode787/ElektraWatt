@@ -38,8 +38,8 @@ print-preview = Voorbeeld
 print-page-of = { $p0 } van { $p1 }
 print-previous = Vorige
 print-next = Volgende
-print-first-page = Dit is de eerste pagina; Volgende gaat verder
-print-last-page = Dit is de laatste pagina; Vorige gaat terug
+print-first-page = Dit is de eerste pagina. Gebruik Volgende om verder te gaan.
+print-last-page = Dit is de laatste pagina. Gebruik Vorige om terug te gaan.
 print-button = Afdrukken…
 print-viewer-button = In PDF-viewer openen
 print-empty-title = Geen pagina's om af te drukken
@@ -48,8 +48,8 @@ print-building = Afdrukset wordt opgebouwd… { $p0 } %
 print-writing = Afdrukset wordt geschreven…
 print-failed = De afdrukset kon niet worden opgebouwd: { $p0 }
 print-pages-error = De pagina's konden niet worden gelezen. Typ folio's of bereiken, gescheiden door komma's.
-print-pages-place = { $p0 } wordt niet afgedrukt: het rapport heeft nog geen rijen.
-print-pages-divider-place = { $p0 } wordt niet gedrukt: sectie { $p1 } bevat nog geen pagina die gedrukt wordt.
+print-pages-place = { $p0 } wordt niet afgedrukt omdat het rapport nog geen rijen heeft.
+print-pages-divider-place = { $p0 } wordt niet afgedrukt omdat sectie { $p1 } nog geen pagina's heeft die worden afgedrukt.
 print-unavailable = Afdrukken is in dit venster niet beschikbaar. Exporteer een PDF en druk die af vanuit uw PDF-viewer.
 plc-export-title = Naar PLC-software exporteren
 plc-count-stations = { $p0 ->
@@ -104,8 +104,8 @@ external-changed = gewijzigd
 external-present = aanwezig
 external-title = Uw wijzigingen of die op schijf behouden?
 external-text = { $p0 ->
-        [one] Hier en op schijf gewijzigd: { $p1 }. Kies uw versie of die op schijf; opslaan wacht tot u kiest
-       *[other] Hier en op schijf gewijzigd: { $p1 }. Kies voor elk uw versie of die op schijf; opslaan wacht tot u kiest
+        [one] Hier en op schijf gewijzigd: { $p1 }. Kies uw versie of die op schijf voordat u kunt opslaan
+       *[other] Hier en op schijf gewijzigd: { $p1 }. Kies voor elk uw versie of die op schijf voordat u kunt opslaan
     }.
 external-fields = { $p0 ->
         [one] 1 veld
@@ -123,11 +123,11 @@ external-side = { $p0 }: { $p1 }
 
 # The QElectroTech import card, its checkpoint confirmation and the front door's refusals.
 import-card-title = { $p0 } importeren
-import-card-does = Project maken maakt een nieuw project in de map { $p0 }, met { $p1 }, { $p2 } en { $p3 }.
+import-card-does = Kies Project maken om een nieuw project te maken in de map { $p0 }, met { $p1 }, { $p2 } en { $p3 }.
 import-card-verdict-clean = Alles in het bestand is geïmporteerd.
 import-card-verdict-warnings = { $p0 ->
-        [one] Het bestand is geïmporteerd. 1 punt is het bekijken waard; het houdt u niet op.
-       *[other] Het bestand is geïmporteerd. { $p0 } punten zijn het bekijken waard; geen ervan houdt u op.
+        [one] Het bestand is geïmporteerd. Controleer 1 punt. U kunt intussen doorwerken.
+       *[other] Het bestand is geïmporteerd. Controleer { $p0 } punten. U kunt intussen doorwerken.
     }
 import-card-verdict-errors = { $p0 ->
         [one] Het bestand is geïmporteerd, maar 1 punt moet worden hersteld voordat de tekeningen kloppen.
@@ -141,7 +141,7 @@ import-card-more-kinds = { $p0 ->
         [one] en nog 1 soort
        *[other] en nog { $p0 } soorten
     }
-import-card-where = Het nieuwe project opent op deze lijst, punt voor punt, in Controle ▸ Meldingen onder Migratierapport.
+import-card-where = Als het nieuwe project wordt geopend, staat deze lijst in Controle ▸ Meldingen onder Migratierapport.
 import-card-pages = { $p0 ->
         [one] 1 pagina
        *[other] { $p0 } pagina's
@@ -169,8 +169,8 @@ reimport-match-text = { $p0 } komt overeen met de eerdere import van { $p1 } ({ 
 reimport-match-accept = Opnieuw importeren
 reimport-card-title = { $p0 } opnieuw importeren
 reimport-card-summary = Herimport van { $p0 }: { $p1 } toegevoegd, { $p2 } gewijzigd in de bron, { $p3 } behouden met uw wijzigingen, { $p4 } aan beide kanten gewijzigd en behouden, { $p5 } verwijderd in de bron en behouden, { $p6 } ongewijzigd.
-reimport-card-nothing = Niets opnieuw te importeren: het bestand is niet gewijzigd sinds de laatste import.
-reimport-card-nothing-kept = Niets opnieuw te importeren: het bestand is niet gewijzigd sinds de laatste import; { $p0 } behouden met uw wijzigingen.
+reimport-card-nothing = Niets opnieuw te importeren. Het bestand is niet gewijzigd sinds de laatste import.
+reimport-card-nothing-kept = Niets opnieuw te importeren. Het bestand is niet gewijzigd sinds de laatste import. { $p0 } behouden met uw wijzigingen.
 reimport-card-more = en nog { $p0 } wijzigingen
 reimport-card-apply = Toepassen
 reimport-row-added = Toegevoegd: { $p0 }
@@ -180,26 +180,26 @@ reimport-row-removed = Verwijderd in de bron, behouden: { $p0 }
 reimport-row-member = { $p0 }: hier “{ $p1 }”, in { $p2 } “{ $p3 }”
 report-block-new-title = Nieuw rapportblok
 eplan-macro-incomplete = Sommige macrorecords konden niet worden geconverteerd. Controleer de geometrie en wijs elke verbindingsrichting toe.
-eplan-styles-review = Lijn- en tekststijlen moeten worden vergeleken met de oorspronkelijke macro.
+eplan-styles-review = Vergelijk de lijn- en tekststijlen met de oorspronkelijke macro.
 eplan-generated-body = Deze omtrek is gegenereerd uit artikelverbindingen. Het is niet de oorspronkelijke EPLAN-tekening.
 eplan-function-review = Controleer de gegenereerde functiedefinitie en aansluittoewijzing vóór gebruik.
-eplan-archive-skipped = Sommige bestanden van het archief bevatten geen ondersteunde symbooltekening en zijn niet geïmporteerd.
+eplan-archive-skipped = Sommige bestanden in het archief bevatten geen ondersteunde symbooltekening en zijn niet geïmporteerd.
 eplan-slk-subset = Variant A is uit een SLK-bibliotheek geïmporteerd. ElektraWatt genereert de andere oriëntaties. Controleer de tekening voor gebruik.
-eplan-slk-pins-review = De aansluitpuntrecords konden niet worden gelezen. Voeg alle elektrische verbindingen toe en controleer ze voor gebruik.
+eplan-slk-pins-review = De aansluitpunten konden niet worden gelezen. Voeg alle elektrische verbindingen toe en controleer ze voor gebruik.
 eplan-style-review = Tekenstijlen zijn naar de standaardlijnstijl omgezet. Controleer lijndiktes, vullingen en tekst.
 
 eplan-slk-graphics-incomplete = Sommige bibliotheekelementen konden niet worden omgezet. Vergelijk de tekening voor gebruik met de bron.
 eplan-title = { $p0 } importeren
 eplan-terms-title = Voorwaarden van het EPLAN Data Portal
-eplan-terms-text = De voorwaarden van het EPLAN Data Portal beperken de gegevens die je daar downloadt tot EPLAN-producten. Zorg dat jouw voorwaarden dit gebruik toestaan; de download van de fabrikant zelf is de betere bron.
-eplan-terms-local = ElektraWatt leest het bestand alleen van je schijf. Het downloadt of deelt nooit artikelgegevens, en legt van elk artikel het bestand en de SHA-256 ervan vast.
+eplan-terms-text = De voorwaarden van het EPLAN Data Portal beperken het gebruik van daar gedownloade gegevens tot EPLAN-producten. Controleer of uw voorwaarden dit gebruik toestaan. De download van de fabrikant zelf is de betere bron.
+eplan-terms-local = ElektraWatt leest het bestand alleen van uw schijf. Het downloadt of deelt nooit artikelgegevens. Bij elk artikel worden het bestand en de SHA-256 ervan vastgelegd.
 eplan-continue = Doorgaan
-eplan-report-text = { $p0 } is een EPLAN-rapport. Het wordt een nieuw project zonder tekeningen.
+eplan-report-text = { $p0 } is een EPLAN-rapport. Het wordt geïmporteerd als een nieuw project zonder tekeningen.
 eplan-report-none = Geen koppeling past bij de kolommen van dit bestand. Koppel de kolommen zelf, of importeer het bestand als artikeltabel.
 eplan-report-devices = Importeren als apparatenlijst
 eplan-report-terminals = Importeren als klemmenplan
 eplan-report-connections = Importeren als verbindingenlijst
-eplan-report-saved = { $p0 }, met je opgeslagen koppeling
+eplan-report-saved = { $p0 }, met uw opgeslagen koppeling
 eplan-report-map = De kolommen koppelen…
 eplan-report-parts = Importeren als artikeltabel
 eplan-map-intro = Kies wat elke kolom van { $p0 } in het EPLAN-rapport is. De koppeling wordt bewaard voor het volgende bestand van dit rapport.

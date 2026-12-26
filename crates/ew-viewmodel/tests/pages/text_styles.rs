@@ -165,7 +165,7 @@ fn a_height_that_is_no_height_is_refused_in_words() {
             panic!("{typed}: {out:?}");
         };
         assert!(
-            message.contains("is not a height") || message.contains("A height lies between"),
+            message.contains("is not a height") || message.contains("The height must be between"),
             "{message}"
         );
     }

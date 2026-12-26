@@ -143,10 +143,13 @@ fn a_label_a_section_and_the_refusals_of_page_new() {
     let m = failed(&mut shell, "page.new", json!({"folio": "101"}));
     assert!(m.contains("has folio 101 already"), "{m}");
     let m = failed(&mut shell, "page.new", json!({"folio": "A1"}));
-    assert_eq!(m, "A page number starts with a digit: “A1” does not.");
+    assert_eq!(
+        m,
+        "“A1” is not a valid page number. A page number must start with a digit."
+    );
     let m = failed(&mut shell, "page.new", json!({"folio": "105", "type": "report"}));
     assert!(
-        m.starts_with("“report” is not a page type; use one of: title_page"),
+        m.starts_with("“report” is not a page type. Use one of: title_page"),
         "{m}"
     );
     assert_eq!(
@@ -245,11 +248,14 @@ fn page_new_from_a_rows_right_click_proposes_the_folio_after_it() {
     done(&mut shell, "page.new", item.params);
     assert_eq!(folio(&shell), "103");
     let note = shell.form_note(&common::form(&shell), "folio").unwrap();
-    assert_eq!(note, "Stands after 102 Motors, before 105 Controls");
+    assert_eq!(note, "Placed after 102 Motors, before 105 Controls");
     // A folio in use: the line and the refusal name its page.
     shell.set_form_field("folio", "102");
     let note = shell.form_note(&common::form(&shell), "folio").unwrap();
-    assert_eq!(note, "Page 102 Motors has this number already; choose a free one");
+    assert_eq!(
+        note,
+        "Page 102 Motors already has this number. Choose a free one."
+    );
     assert_ne!(shell.submit_form(), Outcome::Done);
     let error = common::form(&shell)
         .error
@@ -315,14 +321,14 @@ fn page_new_follows_the_kind_and_offers_the_end_of_the_section() {
     assert_eq!(words, ["After 102", "At the end of section 1 Wiring Definition"]);
     assert_eq!(
         shell.form_note(&form, "folio").unwrap(),
-        "Stands after 102, before 105"
+        "Placed after 102, before 105"
     );
     shell.set_form_field("place", "end");
     assert_eq!(field(&shell, "folio"), "106");
     let form = common::form(&shell);
     assert_eq!(
         shell.form_note(&form, "folio").unwrap(),
-        "Stands after 105, the last page of its section"
+        "Placed after 105, as the last page of the section"
     );
     // A number typed stays when the kind changes; the Place choice names the page it stands after, as the line does.
     shell.set_form_field("place", "after");
@@ -332,7 +338,7 @@ fn page_new_follows_the_kind_and_offers_the_end_of_the_section() {
     assert_eq!(place.options[0].1, "After 105");
     assert_eq!(
         shell.form_note(&form, "folio").unwrap(),
-        "Stands after 105, the last page of its section"
+        "Placed after 105, as the last page of the section"
     );
     shell.set_form_field("type", "fluid");
     assert_eq!(field(&shell, "folio"), "150");
@@ -430,7 +436,7 @@ fn page_new_takes_a_connection_grid_and_properties_changes_an_empty_pages() {
     assert_eq!(grid(&headless), qet);
     assert_eq!(
         failed(&mut headless, "page.new", json!({"folio": "204", "grid": "5mm"})),
-        "“5mm” is not a connection grid; use one of: mm4, qet_10px."
+        "“5mm” is not a connection grid. Use one of: mm4, qet_10px."
     );
     // Properties: the empty page 203's Connection grid row is on show without Advanced and takes "4 mm".
     done(&mut headless, "select.set", json!({"ids": []}));
@@ -746,7 +752,7 @@ fn structure_designations_are_refused_when_unknown_wrong_or_ambiguous() {
         json!({"kind": "product", "designation": "Y"}),
     );
     assert!(
-        m.starts_with("“product” is not a structure kind; use one of: functional_assignment"),
+        m.starts_with("“product” is not a structure kind. Use one of: functional_assignment"),
         "{m}"
     );
     // The command's own refusals reach the step: a repeated sibling code.
@@ -824,7 +830,7 @@ fn a_second_aspect_sign_is_refused_and_one_sign_still_creates() {
                 "structure.new",
                 json!({"kind": "location", "designation": text}),
             ),
-            format!("“{text}” contains a second aspect sign {sign}; give one designation")
+            format!("“{text}” contains a second aspect sign {sign}. Enter one designation.")
         );
     }
     // A parent and a location name a node there is: `+K1+K2` is K2 below K1, which this project does not have.
@@ -905,7 +911,7 @@ fn the_window_asks_for_the_fields_and_keeps_a_refusal_in_the_dialog() {
             .as_ref()
             .and_then(ew_viewmodel::strings::Kept::words)
             .as_deref(),
-        Some("Page number is empty: fill it in.")
+        Some("Page number is empty. Fill it in.")
     );
     shell.set_form_field("folio", "101");
     shell.set_form_field("type", "single_line");
@@ -964,12 +970,12 @@ fn a_form_names_the_missing_field_and_the_next_step() {
     for (language, missing, refusal) in [
         (
             "en",
-            "Start is empty: fill it in.",
+            "Start is empty. Fill it in.",
             "No device is selected. Select the devices first, or choose another scope.",
         ),
         (
             "nl",
-            "Begin is leeg: vul het veld in.",
+            "Begin is leeg. Vul het veld in.",
             "Er is geen apparaat geselecteerd. Selecteer eerst de apparaten, of kies een ander bereik.",
         ),
     ] {
@@ -1028,7 +1034,7 @@ fn the_dialog_describes_itself() {
             "  field \"Connection grid\": \"qet_10px\"",
             "  field \"Function (=)\": \"(None)\"",
             "  field \"Location (+)\": \"(None)\"",
-            "  error: A page number starts with a digit: “A1” does not.",
+            "  error: “A1” is not a valid page number. A page number must start with a digit.",
             "  button \"Create\"",
             "  button \"Cancel\"",
         ]
@@ -1212,7 +1218,7 @@ fn new_page_makes_a_list_chosen_as_its_type() {
     assert!(!form.shows("section") && !form.shows("place") && form.shows("folio"));
     assert_eq!(
         shell.form_note(&form, "type").unwrap(),
-        "Lists every device instance that carries a part, with its tag, manufacturer, and order number."
+        "Lists every device that has a part, with its tag, manufacturer, and order number."
     );
     let folio = form
         .fields

@@ -174,7 +174,7 @@ fn a_part_only_in_the_project_is_saved_there_and_kept_as_saved() {
     done(&mut s, "parts.keep", json!({}));
     assert_eq!(mine(&here.0), Some(both("O-1", "A word of mine")));
     assert_eq!(used(&mut s, &tmp), both("O-1", "A word of mine"));
-    assert!(toast(&s).ends_with("is kept in My parts."), "{}", toast(&s));
+    assert!(toast(&s).ends_with("in My parts."), "{}", toast(&s));
     s.shutdown();
 }
 
@@ -201,7 +201,7 @@ fn a_keep_of_a_part_my_parts_has_already_says_what_differs() {
     assert_eq!(used(&mut s, &tmp), both("", "First"));
     assert_eq!(
         toast(&s),
-        "WALK-RL was in My parts already, and this project now uses it as it is there: Description: Second → First."
+        "WALK-RL was already in My parts. This project now uses that version: Description: Second → First."
     );
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(
@@ -259,7 +259,7 @@ fn a_keep_writes_the_projects_copy_where_that_is_the_newer_one() {
     done(&mut s, "parts.keep", json!({}));
     assert_eq!(mine(&here.0), Some(both("O-2", "")));
     assert_eq!(used(&mut s, &tmp), both("O-2", ""));
-    assert!(toast(&s).ends_with("is kept in My parts."), "{}", toast(&s));
+    assert!(toast(&s).ends_with("in My parts."), "{}", toast(&s));
     s.shutdown();
 }
 
@@ -370,8 +370,7 @@ fn a_save_of_two_copies_of_one_version_asks_before_it_replaces() {
     saved(&mut s);
     closed(s);
     raised(&second, "O-B");
-    let line =
-        "This project has this otherwise than the sheet, and Save replaces it: Order number: O-A → O-B";
+    let line = "This project has other values than the sheet. Save replaces these: Order number: O-A → O-B";
     let mut s = opened(&tmp, &second.0, Mode::Headless);
     typed(&mut s, "description", "A word of mine");
     let Outcome::Refused { reason } = s.dispatch("parts.save", &json!({})) else {

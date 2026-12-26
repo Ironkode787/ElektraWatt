@@ -69,8 +69,7 @@ fn the_dxf_set_goes_into_its_folder_and_a_folder_of_other_files_is_refused() {
     };
     assert_eq!(
         message,
-        "The folder holds an earlier DXF set, which the export replaces and undo does not bring back: the step needs \
-         \"confirm\": true."
+        "The folder contains an earlier DXF set. The export replaces it and this cannot be undone. The step needs \"confirm\": true."
     );
     assert_eq!(std::fs::read(&page).unwrap(), b"edited in a CAD program");
     // Confirmed: the set replaces itself, and the toast says so.
@@ -100,16 +99,14 @@ fn the_dxf_set_goes_into_its_folder_and_a_folder_of_other_files_is_refused() {
     assert_eq!(std::fs::read(mine.join("shot.png")).unwrap(), b"mine");
     assert_eq!(
         strings::render(&reason),
-        "The folder holds “shot.png”, which no earlier DXF export wrote there; choose an empty folder or one an \
-         earlier DXF export wrote"
+        "The folder contains “shot.png”, which is not from an earlier DXF export. Choose an empty folder or the folder of an earlier DXF export."
     );
     assert!(strings::set_locale("nl"));
     let dutch = strings::render(&reason);
     assert!(strings::set_locale("en"));
     assert_eq!(
         dutch,
-        "De map bevat “shot.png”, dat geen eerdere DXF-export daar schreef; kies een lege map of een map die een \
-         eerdere DXF-export schreef"
+        "De map bevat “shot.png”, dat niet van een eerdere DXF-export is. Kies een lege map of de map van een eerdere DXF-export."
     );
     s.shutdown();
 }

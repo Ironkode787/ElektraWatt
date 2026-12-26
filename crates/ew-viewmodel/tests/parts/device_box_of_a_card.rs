@@ -174,7 +174,7 @@ fn a_card_whose_own_box_is_wider_than_the_page_is_drawn_in_shares() {
         .and_then(|b| b.too_wide())
         .unwrap_or_default();
     assert!(
-        wide.contains("a page draws the card as 4 boxes of 8") && wide.contains("It stays as arranged on"),
+        wide.contains("drawn as 4 boxes of 8") && wide.contains("it is drawn as arranged"),
         "{wide}"
     );
     done(&mut s, "parts.save", json!({}));
@@ -198,8 +198,9 @@ fn a_card_whose_own_box_is_wider_than_the_page_is_drawn_in_shares() {
     cursor(&mut s, at);
     let hint = ew_viewmodel::command_bar::hud(&s).prompt;
     assert!(
-        hint.contains("Its own box is wider than this page's drawing area: drawn as 4 boxes of 8.")
-            && hint.contains("on 3 new pages after"),
+        hint.contains(
+            "The box of the part is wider than the drawing area of this page. It is drawn as 4 boxes of 8."
+        ) && hint.contains("on 3 new pages after"),
         "{hint}"
     );
     done(&mut s, "canvas.activate", json!({}));

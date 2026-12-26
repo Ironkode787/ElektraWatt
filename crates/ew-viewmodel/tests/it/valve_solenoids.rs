@@ -187,7 +187,7 @@ fn typing_a_valves_tag_into_a_coil_makes_it_that_valves_solenoid_or_says_why_not
     done(&mut s, "select.set", json!({"ids": [coil.id.to_string()]}));
     let message = set_tag(&mut s, &tag);
     assert!(
-        message.starts_with(&format!("{tag} has an undrawn ")) && message.contains("make this symbol that?"),
+        message.starts_with(&format!("{tag} has an undrawn ")) && message.contains("Use this symbol for it?"),
         "{message}"
     );
     done(&mut s, "props.accept_tag_proposal", json!({}));
@@ -214,7 +214,7 @@ fn typing_a_valves_tag_into_a_coil_makes_it_that_valves_solenoid_or_says_why_not
     );
     let toast = s.toast().map(|n| n.lines().0.to_owned()).unwrap_or_default();
     assert!(
-        toast.starts_with(&format!("{tag} has no free function this symbol can be.")),
+        toast.starts_with(&format!("{tag} has no free function that fits this symbol.")),
         "{toast}"
     );
 }

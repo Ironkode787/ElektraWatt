@@ -47,7 +47,7 @@ fn the_shell_starts_on_the_start_page_and_opens_a_project() {
     assert_eq!(shell.page_index(), 0);
     let status = shell.status_fields(false);
     // The hint is the active tool's (Select's).
-    assert_eq!(status[0], "Click to select; drag for a rubber band");
+    assert_eq!(status[0], "Click to select. Drag to select with a rectangle.");
     assert_eq!(
         status[1],
         format!("{} (1 of {})", shell.page_labels()[0], shell.page_count())
@@ -784,5 +784,5 @@ fn a_damaged_project_record_is_named_by_its_file_and_line() {
     );
     // A folder with no project in it.
     std::fs::remove_file(&file).unwrap();
-    assert!(open(&mut shell, &dir).ends_with(": it holds no project."));
+    assert!(open(&mut shell, &dir).ends_with(": it does not contain a project."));
 }

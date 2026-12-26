@@ -92,7 +92,7 @@ fn a_person_who_looks_for_parts_finds_the_parts_place() {
     };
     assert_eq!(
         reason,
-        "No devices go on a title page: place them on a schematic page. To see or make a part, open Project ▸ Parts"
+        "Devices cannot be placed on a title page. Place them on a schematic page. To see or create a part, open Project ▸ Parts."
     );
 }
 
@@ -707,8 +707,7 @@ fn a_row_refused_at_a_field_without_a_column_names_the_field_by_its_word() {
     assert_eq!(
         ew_viewmodel::shell::parts::row_sentence(&set.rows[0]).as_deref(),
         Some(
-            "Row 2 is refused: Cross-section: Give cross-section too: the part cannot be saved with the other values \
-             and without it."
+            "Row 2 cannot be imported: Cross-section: Give cross-section too: the part cannot be saved with the other values and without it."
         )
     );
     s.shutdown();

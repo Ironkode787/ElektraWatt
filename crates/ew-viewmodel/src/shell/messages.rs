@@ -1441,20 +1441,20 @@ mod tests {
         // After an earlier check, what changed leads, then the project's totals.
         assert_eq!(
             check_summary(c(32, 4, 0, 0, 0), Some((c(33, 3, 1, 0, 0), 1))),
-            "Check: \u{2212}1 error, +1 warning, \u{2212}1 info since the last check; project: 32 errors, 4 warnings."
+            "Check: \u{2212}1 error, +1 warning, \u{2212}1 info since the last check. Project: 32 errors, 4 warnings."
         );
         assert_eq!(
             check_summary(c(33, 3, 0, 1, 0), Some((c(33, 3, 0, 0, 0), 0))),
-            "Check · 1 waived: no change since the last check; project: 33 errors, 3 warnings."
+            "Check · 1 waived: no change since the last check. Project: 33 errors, 3 warnings."
         );
         // The same counts of other findings are a change, counted by the new findings.
         assert_eq!(
             check_summary(c(33, 3, 0, 0, 0), Some((c(33, 3, 0, 0, 0), 2))),
-            "Check: 2 findings changed since the last check; project: 33 errors, 3 warnings."
+            "Check: 2 findings changed since the last check. Project: 33 errors, 3 warnings."
         );
         assert_eq!(
             check_summary(c(33, 3, 0, 0, 0), Some((c(33, 3, 0, 0, 0), 1))),
-            "Check: 1 finding changed since the last check; project: 33 errors, 3 warnings."
+            "Check: 1 finding changed since the last check. Project: 33 errors, 3 warnings."
         );
         assert!(strings::set_locale("nl"));
         let dutch = check_summary(c(32, 3, 0, 0, 0), Some((c(33, 3, 0, 0, 0), 0)));
@@ -1462,11 +1462,11 @@ mod tests {
         assert!(strings::set_locale("en"));
         assert_eq!(
             dutch_changed,
-            "Controle: 2 bevindingen gewijzigd sinds de vorige controle; project: 33 fouten, 3 waarschuwingen."
+            "Controle: 2 bevindingen gewijzigd sinds de vorige controle. Project: 33 fouten, 3 waarschuwingen."
         );
         assert_eq!(
             dutch,
-            "Controle: \u{2212}1 fout sinds de vorige controle; project: 32 fouten, 3 waarschuwingen."
+            "Controle: \u{2212}1 fout sinds de vorige controle. Project: 32 fouten, 3 waarschuwingen."
         );
     }
 

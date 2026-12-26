@@ -143,7 +143,7 @@ pub(super) fn pieces_section(
                             events,
                         );
                         super::focus_added_row(&response, "pieces", i);
-                        // The row Its electrical piece: choose… added opens its list at once (doc 07 §5.14.5 rule 1).
+                        // The row Electrical piece: choose… added opens its list at once (doc 07 §5.14.5 rule 1).
                         if ui.ctx().data(|m| m.get_temp::<usize>(open_piece())) == Some(i) {
                             ui.ctx().data_mut(|m| m.remove::<usize>(open_piece()));
                             egui::Popup::open_id(ui.ctx(), response.id.with("popup"));
@@ -242,7 +242,7 @@ pub(super) fn pieces_section(
     super::kinds::pins_say_section(ui, shell, d, editable, events);
 }
 
-/// The memory key of the piece Its electrical piece: choose… added, whose What it is list opens as it is drawn.
+/// The memory key of the piece Electrical piece: choose… added, whose What it is list opens as it is drawn.
 fn open_piece() -> egui::Id {
     egui::Id::unique("parts-piece-open")
 }

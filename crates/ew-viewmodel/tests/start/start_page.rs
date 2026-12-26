@@ -78,7 +78,7 @@ fn a_recent_project_whose_folder_is_gone_is_not_listed_and_comes_back_with_it() 
     done(&mut s, "file.recent_forget", json!({}));
     assert_eq!(
         common::toast(&s),
-        "Taken out of the list: b.ew. Open… brings a project back."
+        "Removed from the list: b.ew. Use Open… to add a project again."
     );
     assert!(s.start_page().missing.is_empty());
     assert_eq!(names(&s), ["a.ew", "c.ew"]);
@@ -145,7 +145,7 @@ fn removing_a_recent_project_leaves_its_folder_on_the_disk() {
     );
     assert_eq!(
         common::toast(&s),
-        "keep.ew is no longer in the list. Its folder stays on the disk; Open… brings it back."
+        "keep.ew is no longer in the list. The folder stays on the disk. Use Open… to add it again."
     );
     assert!(matches!(
         s.dispatch("file.recent_remove", &json!({"index": 0})),

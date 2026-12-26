@@ -7,7 +7,7 @@
 //!
 //! **Replace**: `find.replace_all` re-runs the search first when the results are stale or were made for
 //! another query, then previews the results' `fields.set_many` through the host and always shows the card. Apply on a
-//! fresh card commits one transaction (one undo step) and leaves the note "Replaced 20; run again to refresh"; the
+//! fresh card commits one transaction (one undo step) and leaves the note "Replaced 20. Search again to refresh."; the
 //! results are not re-run. **A stale replace card** is never applied with its old parameters: Apply runs the search
 //! again with the card's query (one `find` call), rebuilds the command from the new hits and shows a fresh card that
 //! needs a second Apply, with the note "Preview updated: 2 fewer results".

@@ -313,6 +313,6 @@ fn fluid_settings_take_the_tube_chosen_not_another_of_its_number() {
         done(&mut s, "fluid.settings", json!({"tube": choice}));
         let size = words.split(" \u{b7} ").next().unwrap_or_default();
         let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
-        assert!(toast.contains(&format!(" {size} ")), "{words}: {toast}");
+        assert!(toast.contains(&format!(" {size}.")), "{words}: {toast}");
     }
 }

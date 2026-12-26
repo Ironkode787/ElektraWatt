@@ -487,7 +487,7 @@ fn bond_between_two_points_without_a_wire_is_refused_in_words() {
     let (mut shell, bond) = with_the_bond(&tmp);
     let m = failed(&mut shell, "bond.draw", json!({"a": "-X1021:1/b", "b": "PE"}));
     assert!(
-        m.contains("A bond is a wire: draw one wire between -X1021:1/b and PE and choose Bond on it"),
+        m.contains("A bond is a wire. Draw one wire between -X1021:1/b and PE, then choose Bond on it."),
         "{m}"
     );
     assert!(shell.property_grid().card().is_none());

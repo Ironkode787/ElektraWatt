@@ -228,7 +228,7 @@ fn a_tube_offers_screw_it_in_and_a_device_with_two_ports_turn_it_round() {
     assert!(offers(&s, "fluid.turn_round"));
     done(&mut s, "fluid.turn_round", json!({}));
     assert!(
-        toast(&s).ends_with(" turned round: its ports changed places and no line moved."),
+        toast(&s).ends_with(" was turned round. The ports were swapped and no lines were moved."),
         "{}",
         toast(&s)
     );
@@ -278,8 +278,8 @@ fn a_flow_control_dropped_on_a_tube_says_tube() {
         (sn.page_of_index(x_idx), sn.page_of_index((y0 + y1) / 2 - 2))
     };
     for (lang, ending) in [
-        ("en", ", connected into the tube it was dropped on."),
-        ("nl", ", verbonden in de slang waarop het is neergezet."),
+        ("en", " and inserted into the tube at that point."),
+        ("nl", " en daar in de slang opgenomen."),
     ] {
         done(&mut s, "view.language", json!({ "value": lang }));
         done(

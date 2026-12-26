@@ -52,7 +52,7 @@ fn an_edz_is_read_as_a_job_with_cancel_and_its_dialog_opens_at_its_end() {
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
     assert_eq!(
         toast,
-        "The import of synthetic-psu-7z.edz was cancelled; nothing was imported."
+        "The import of synthetic-psu-7z.edz was cancelled. Nothing was imported."
     );
     // Read to its end: the EDZ's terms notice opens.
     s.set_job_gate_for_tests(None);
@@ -126,8 +126,7 @@ fn an_edit_made_while_a_report_is_read_is_asked_about_and_kept() {
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
     assert_eq!(
         toast,
-        "The report was not imported: the project changed while it was read and stays open; import the report again to \
-         make its project."
+        "The report was not imported because the project was changed during the import. The project stays open. Import the report again to create a project from it."
     );
     s.shutdown();
 }
@@ -201,8 +200,7 @@ fn a_read_dropped_because_another_project_opened_says_so_in_the_banner() {
     assert_eq!(
         s.banner(),
         Some(
-            "The import of synthetic-psu-7z.edz was dropped: a project was opened or closed while the file was read; \
-             nothing was imported."
+            "The import of synthetic-psu-7z.edz was cancelled, because a project was opened or closed while the file was read. Nothing was imported."
         )
     );
     s.shutdown();

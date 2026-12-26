@@ -261,7 +261,7 @@ impl Second {
         done(&mut self.s, "parts.open", json!({ "part": number }));
         done(&mut self.s, "parts.keep", json!({}));
         assert!(
-            toast(&self.s).starts_with(&format!("{number} is kept in My parts")),
+            toast(&self.s).starts_with(&format!("Saved {number} in My parts")),
             "{}",
             toast(&self.s)
         );

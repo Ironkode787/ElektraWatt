@@ -183,7 +183,10 @@ fn a_bridge_on_the_second_deck_is_named_by_that_deck() {
     drop(before);
     done(&mut s, "select.set", json!({"ids": [two[0], two[2]]}));
     done(&mut s, "strip.bridge", json!({}));
-    assert_eq!(common::toast(&s), "Bridged 2 and 6 of -1X1; the bridge passes 4.");
+    assert_eq!(
+        common::toast(&s),
+        "Bridged 2 and 6 of -1X1. The bridge passes over 4."
+    );
     done(&mut s, "file.save", json!({}));
     let (session, _) = Session::open_read_only(&file, "test").expect("the project");
     let list = |kind: &str| {
@@ -388,41 +391,41 @@ fn taking_one_deck_out_of_its_bridge_leaves_the_other_decks_bridge() {
             "select.set",
             json!({"ids": deck(&symbols, 1)}),
             one,
-            "2 terminals out of BR1",
+            "2 terminals from BR1",
         ),
         (
             "deck 2",
             "select.set",
             json!({"ids": deck(&symbols, 2)}),
             two,
-            "2 terminals out of BR2",
+            "2 terminals from BR2",
         ),
         (
             "a band",
             "select.set",
             json!({"ids": band}),
             none(),
-            "2 terminals out of BR1 and BR2",
+            "2 terminals from BR1 and BR2",
         ),
         (
             "the rows",
             "navigator.select",
             marked,
             none(),
-            "2 terminals out of BR1 and BR2",
+            "2 terminals from BR1 and BR2",
         ),
         (
             "a block",
             "select.set",
             json!({"refs": ["tag:-1X1:1"]}),
             none(),
-            "1 terminal out of BR1 and BR2",
+            "1 terminal from BR1 and BR2",
         ),
     ] {
         done(&mut s, action, params);
         done(&mut s, "strip.unbridge", json!({}));
         assert_eq!(bridged(&s), left, "{what}");
-        assert_eq!(common::toast(&s), format!("Took {said}."), "{what}");
+        assert_eq!(common::toast(&s), format!("Removed {said}."), "{what}");
         done(&mut s, "edit.undo", json!({}));
         assert_eq!(bridged(&s), as_made, "{what}, one undo");
     }
@@ -471,7 +474,10 @@ fn both_decks_selected_are_bridged_deck_by_deck() {
     done(&mut s, "select.set", json!({"ids": ends}));
     assert_eq!(label(&s).as_deref(), Some("Bridge terminals 2 and 6 (passes 4)"));
     done(&mut s, "strip.bridge", json!({}));
-    assert_eq!(common::toast(&s), "Bridged 2 and 6 of -1X1; the bridge passes 4.");
+    assert_eq!(
+        common::toast(&s),
+        "Bridged 2 and 6 of -1X1. The bridge passes over 4."
+    );
     done(&mut s, "edit.undo", json!({}));
     done(&mut s, "edit.undo", json!({}));
     own_bridge_parts(&mut s);
@@ -483,7 +489,7 @@ fn both_decks_selected_are_bridged_deck_by_deck() {
     done(&mut s, "strip.bridge", json!({}));
     assert_eq!(
         common::toast(&s),
-        "Bridged 1 and 5 of -1X1; the bridge passes 3. Bridged 2 and 6 of -1X1; the bridge passes 4."
+        "Bridged 1 and 5 of -1X1. The bridge passes over 3. Bridged 2 and 6 of -1X1. The bridge passes over 4."
     );
     choose_offered(&mut s, LOWER);
     assert_eq!(bridged(&s), both(["BR1", LOWER], ["BR2", LOWER]), "the part");
@@ -537,7 +543,7 @@ fn every_place_names_the_bridge_of_the_deck_selected() {
         done(&mut s, "strip.bridge", json!({}));
         assert_eq!(
             common::toast(&s),
-            format!("Bridged {joined} of -1X1; the bridge passes {over}.")
+            format!("Bridged {joined} of -1X1. The bridge passes over {over}.")
         );
     }
     let ew_viewmodel::shell::Outcome::Refused { reason } = s.dispatch("strip.bridge", &json!({})) else {
@@ -545,7 +551,7 @@ fn every_place_names_the_bridge_of_the_deck_selected() {
     };
     let again = reason.english();
     assert!(
-        again.starts_with("Bridge BR2 joins -1X1:2 and -1X1:6 already"),
+        again.starts_with("Bridge BR2 already joins -1X1:2 and -1X1:6"),
         "{again}"
     );
     done(&mut s, "props.show", json!({"on": true}));
@@ -848,7 +854,7 @@ fn an_undrawn_level_row_acts_on_its_level() {
         json!({"kind": "strips", "keys": undrawn_l2}),
     );
     done(&mut s, "strip.unbridge", json!({}));
-    assert_eq!(common::toast(&s), "Took 3 terminals out of BR2.");
+    assert_eq!(common::toast(&s), "Removed 3 terminals from BR2.");
     assert_eq!(
         tail_cells(&s),
         ["BR1", "", "BR1", "", "BR1", ""],
@@ -868,7 +874,7 @@ fn an_undrawn_level_row_acts_on_its_level() {
         json!({"kind": "strips", "keys": undrawn_both}),
     );
     done(&mut s, "strip.unbridge", json!({}));
-    assert_eq!(common::toast(&s), "Took 3 terminals out of BR1 and BR2.");
+    assert_eq!(common::toast(&s), "Removed 3 terminals from BR1 and BR2.");
     assert_eq!(tail_cells(&s), [""; 6], "both levels taken out");
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(

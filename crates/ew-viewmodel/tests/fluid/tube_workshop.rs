@@ -209,7 +209,7 @@ fn the_first_tube_asks_for_the_projects_default() {
     );
     assert_eq!(
         toast(&s),
-        "The project's default tube is EW-GEN-TUB-6 now, 6/4 mm PU: every tube without one of its own takes it."
+        "The default tube of the project is now EW-GEN-TUB-6, 6/4 mm PU. It is used for every tube without its own tube part."
     );
     assert_eq!(s.recorded_commands().len(), steps + 1, "one undo step");
     let card = s.tube_card().unwrap();
@@ -294,7 +294,7 @@ fn fluid_settings_number_the_tubes_and_keep_estimates() {
         "fluid.settings",
         json!({"estimates": [row("FLD", "3000")]}),
     );
-    assert_eq!(toast(&s), "1 estimate: no tube takes one.");
+    assert_eq!(toast(&s), "1 estimate: not used for any tube.");
     assert_eq!(
         failed(&mut s, "fluid.settings", json!({"estimates": [row("FLD", "0")]})),
         "An estimate is a length larger than 0 mm, such as 500."
@@ -511,7 +511,7 @@ fn propose_fittings_sets_every_open_end_in_one_step() {
     };
     assert_eq!(
         card.sentence,
-        "Every tube end has its fitting, or its port takes the tube itself, and every closed port has its plug."
+        "Every tube end has a fitting or fits directly in the port, and every closed port has a plug."
     );
     // Nothing to apply, so nothing to cancel.
     let spec = ew_viewmodel::dialogs::spec(s.dialog().expect("the preview"), &s);

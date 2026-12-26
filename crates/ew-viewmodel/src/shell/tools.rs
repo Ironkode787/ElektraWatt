@@ -2734,7 +2734,9 @@ mod ft779 {
             ),
         };
         let checkpoint = CmdError::History {
-            reason: "`revision.release` is a non-undoable checkpoint; nothing before it can be undone".into(),
+            reason:
+                "`revision.release` is a non-undoable checkpoint; nothing before it can be undone either."
+                    .into(),
             block: ew_api::HistoryBlock::Checkpoint {
                 label: "revision.release".into(),
             },
@@ -2755,8 +2757,8 @@ mod ft779 {
         assert_eq!(
             en[1],
             format!(
-                "Undo or redo cannot apply: {release} is a checkpoint that cannot be undone; nothing before it can be \
-                 undone"
+                "Undo or redo is not possible: {release} is a checkpoint and cannot be undone. The steps before it cannot be \
+                 undone either."
             )
         );
         assert_eq!(en[2], "Nothing to undo");
@@ -2828,15 +2830,14 @@ mod ft779 {
         };
         assert_eq!(
             message(command_failed(&e, &Value::Null)),
-            "Only a person can run Waive finding, in the window; a script or a plugin cannot"
+            "Only a person can run Waive finding, in the window"
         );
         assert!(strings::set_locale("nl"));
         let nl = message(command_failed(&e, &Value::Null));
         assert!(strings::set_locale("en"));
         assert_eq!(
             nl,
-            "Alleen een persoon kan Bevinding vrijstellen uitvoeren, in het venster; een script of een plug-in kan dat \
-             niet"
+            "Alleen een persoon kan Bevinding vrijstellen uitvoeren, in het venster"
         );
     }
 
@@ -2859,9 +2860,8 @@ mod ft779 {
         assert_eq!(
             texts(),
             (
-                "Assign part changes many items: it is previewed first, then applied".to_owned(),
-                "No longer in the project: the device this step works on. It was deleted or undone meanwhile; try \
-                 again on what the window shows now"
+                "Assign part changes many items. Preview it first, then apply it.".to_owned(),
+                "No longer in the project: the device for this step. It was deleted or undone in the meantime. Try again with what is shown now."
                     .to_owned()
             )
         );
@@ -2871,9 +2871,8 @@ mod ft779 {
         assert_eq!(
             nl,
             (
-                "Artikel toewijzen wijzigt veel elementen: eerst volgt een voorbeeld, daarna toepassen".to_owned(),
-                "Niet meer in het project: het apparaat waarmee deze stap werkt. Het is intussen verwijderd of \
-                 ongedaan gemaakt; probeer het opnieuw op wat het venster nu toont"
+                "Artikel toewijzen wijzigt veel items. Bekijk eerst het voorbeeld en pas het daarna toe.".to_owned(),
+                "Niet meer in het project: het apparaat voor deze stap. Het is intussen verwijderd of ongedaan gemaakt. Probeer het opnieuw met wat nu wordt getoond."
                     .to_owned()
             )
         );

@@ -832,7 +832,7 @@ impl IpTool {
     }
 
     /// The sentence the HUD and the placement toast say when the proposal is not its base's name:
-    /// "0V is taken, so this point is 0V-1."; `None` when the point takes its base's name or a typed one.
+    /// "0V is already in use. This point is named 0V-1."; `None` when the point takes its base's name or a typed one.
     pub fn taken_note(&self) -> Option<String> {
         self.shown_taken
             .as_ref()
@@ -1171,7 +1171,7 @@ impl Tool for IpTool {
                     Some(super::Ghost::Ip { connects, .. }) if name == DrawToIp::NAME => connects,
                     _ => None,
                 },
-                // "0V is taken, so this point is 0V-1.", said again by the placement's toast.
+                // "0V is already in use. This point is named 0V-1.", said again by the placement's toast.
                 taken: matches!(name, PlaceIp::NAME | DrawToIp::NAME)
                     .then(|| self.proposal_note())
                     .flatten(),

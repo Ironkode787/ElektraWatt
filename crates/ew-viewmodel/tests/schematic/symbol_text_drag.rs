@@ -158,7 +158,7 @@ fn a_tag_drags_alone_without_its_symbol_selected_and_its_menu_puts_it_back() {
     assert!(!back.enabled);
     assert_eq!(
         back.reason.as_deref(),
-        Some("The program places this symbol's texts; none has a place of its own to give back")
+        Some("The texts of this symbol are already at their default positions")
     );
     // Nothing selected: a drag at the tag moves the tag alone.
     done(&mut shell, "select.set", json!({"ids": []}));

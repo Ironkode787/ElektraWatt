@@ -49,7 +49,7 @@ fn a_drawing_import_runs_as_a_job_with_cancel() {
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
     assert_eq!(
         toast,
-        "The import of plan.dxf was cancelled; nothing was imported."
+        "The import of plan.dxf was cancelled. Nothing was imported."
     );
     s.shutdown();
 }

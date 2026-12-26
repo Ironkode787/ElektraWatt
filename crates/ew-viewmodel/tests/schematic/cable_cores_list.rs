@@ -83,5 +83,5 @@ fn the_form_says_where_the_proposed_size_comes_from() {
     let said = note(&s);
     assert!(said.contains(" mm² is the size of "), "{said}");
     s.set_form_field("type", "7X6");
-    assert!(note(&s).starts_with("As 3G1.5"), "{}", note(&s));
+    assert!(note(&s).starts_with("Such as 3G1.5"), "{}", note(&s));
 }

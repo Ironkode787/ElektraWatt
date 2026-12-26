@@ -29,7 +29,10 @@ fn a_list_the_set_has_is_named_with_its_page() {
         "{note}"
     );
     // The way to that page is one the form has: Cancel, then the page in Pages (it named a Go to page the form has not).
-    assert!(note.contains("Cancel, then click page 906 in Pages."), "{note}");
+    assert!(
+        note.contains("choose Cancel and click page 906 in Pages."),
+        "{note}"
+    );
     let _ = s.dispatch("ui.dismiss", &json!({}));
     done(
         &mut s,
@@ -62,7 +65,10 @@ fn open_a_list_the_set_has_not_says_so_in_the_form() {
         panic!("the Report form: {:?}", s.dialog())
     };
     let note = s.form_note(&form, "kind").unwrap_or_default();
-    assert_eq!(note, "The set has no consumables yet: Create adds its pages.");
+    assert_eq!(
+        note,
+        "The set has no consumables yet. Use Create to add the pages."
+    );
 }
 
 /// The parts list is a list of two kinds, the list device by device and the summary (the BOM): a set that has either has

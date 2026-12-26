@@ -79,7 +79,7 @@ fn a_moved_terminals_toast_orders_its_parts_by_the_languages_pattern() {
     assert!(ew_viewmodel::strings::set_locale("en"));
     assert_eq!(
         text,
-        "3 grid steps right: -X1031 has a terminal on the click point. Placed -X1031 terminal 71 at 103-D10."
+        "3 grid steps to the right because -X1031 already has a terminal at the click point. Placed -X1031 terminal 71 at 103-D10."
     );
     s.shutdown();
 }
@@ -106,7 +106,7 @@ fn a_terminal_moved_off_its_strip_s_terminal_shows_where_it_lands_and_says_why()
     );
     assert_eq!(
         toast(&s),
-        "Placed -X1031 terminal 71 at 103-D10, 3 grid steps right: -X1031 has a terminal on the click point."
+        "Placed -X1031 terminal 71 at 103-D10, 3 grid steps to the right because -X1031 already has a terminal at the click point."
     );
 
     // Two terminals stand on the way: six steps, in Dutch.
@@ -114,7 +114,7 @@ fn a_terminal_moved_off_its_strip_s_terminal_shows_where_it_lands_and_says_why()
     placed(&mut s, "72", (60, 28));
     assert_eq!(
         toast(&s),
-        "-X1031 klem 72 geplaatst op 103-D10, 6 rasterstappen naar rechts: -X1031 heeft een klem op het klikpunt."
+        "-X1031 klem 72 geplaatst op 103-D10, 6 rasterstappen naar rechts omdat -X1031 al een klem op het klikpunt heeft."
     );
     language(&mut s, "en");
 

@@ -346,7 +346,7 @@ fn plug_all_names_a_wired_sensor_it_leaves_out_and_says_the_pairs() {
     );
     let notices: Vec<String> = s.preview_pane().notices().iter().map(|n| n.text()).collect();
     assert!(
-        notices.iter().any(|n| n == "Not plugged, wired already: -201B1"),
+        notices.iter().any(|n| n == "Not plugged, already wired: -201B1"),
         "{notices:?}"
     );
     done(&mut s, "preview.apply", json!({}));

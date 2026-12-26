@@ -31,7 +31,7 @@ fn page_point(s: &ShellModel, k: (i64, i64)) -> (i64, i64) {
 fn firsts(s: &ShellModel) -> usize {
     s.notifications()
         .entries()
-        .filter(|n| n.shown().contains("is this project's first"))
+        .filter(|n| n.shown().contains("is the first wire in this project. The"))
         .count()
 }
 
@@ -71,7 +71,7 @@ fn the_first_wire_says_once_that_its_number_is_not_shown() {
     let note = s
         .notifications()
         .entries()
-        .find(|n| n.shown().contains("is this project's first"))
+        .find(|n| n.shown().contains("is the first wire in this project. The"))
         .expect("the note");
     assert!(
         note.actions().contains(&"show_wire_numbers"),

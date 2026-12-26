@@ -216,7 +216,7 @@ fn add_part_says_what_follows_and_place_contact_arms_the_added_blocks_contact() 
     done(&mut s, "part.search", json!({"text": "MY-AUX", "fits": false}));
     let idx = offer(&s, "MY-AUX");
     done(&mut s, "part.search", json!({"row": idx + 1}));
-    let words = s.part_replace_words(idx).expect("what follows");
+    let words = s.part_replace_words(idx).expect("preview the changes");
     assert_eq!(words.add_instead, Some(format!("Add it to {tag} instead")));
     done(&mut s, "ui.dismiss", json!({}));
     // Add part…: a part made from there is added too, and its button says so.
@@ -238,7 +238,7 @@ fn add_part_says_what_follows_and_place_contact_arms_the_added_blocks_contact() 
     done(&mut s, "part.search", json!({"row": idx + 1}));
     let adds = s.part_replace_words(idx).expect("what adding does").stands.1;
     assert!(
-        adds.starts_with(&format!("{tag} keeps MY-K. MY-AUX is added;")),
+        adds.starts_with(&format!("{tag} keeps MY-K. MY-AUX is added.")),
         "{adds}"
     );
     done(&mut s, "part.pick", json!({"index": idx + 1}));
@@ -381,7 +381,7 @@ fn replace_part_asks_about_the_block_and_takes_it_off_in_one_step() {
     done(&mut s, "part.search", json!({"text": "MY-K2", "fits": false}));
     let idx = offer(&s, "MY-K2");
     done(&mut s, "part.search", json!({"row": idx + 1}));
-    let words = s.part_replace_words(idx).expect("what follows");
+    let words = s.part_replace_words(idx).expect("preview the changes");
     let [row] = words.added.as_slice() else {
         panic!("the block's row: {:?}", words.added)
     };
@@ -399,7 +399,7 @@ fn replace_part_asks_about_the_block_and_takes_it_off_in_one_step() {
         "part.search",
         json!({"take_off": "MY-AUX/MY-K", "off": false}),
     );
-    let words = s.part_replace_words(idx).expect("what follows");
+    let words = s.part_replace_words(idx).expect("preview the changes");
     assert!(!words.added[0].off, "cleared");
     assert!(
         words.added[0]
@@ -414,13 +414,13 @@ fn replace_part_asks_about_the_block_and_takes_it_off_in_one_step() {
         panic!("refused: {refused:?}")
     };
     let said = ew_viewmodel::strings::render(reason);
-    assert!(said.contains("“MY-K” has no row under Added parts"), "{said}");
+    assert!(said.contains("“MY-K” is not listed under Added parts"), "{said}");
     let part = words.added[0].part.to_string();
     done(&mut s, "part.search", json!({"take_off": part, "off": true}));
     done(&mut s, "part.pick", json!({"index": idx + 1}));
     let said = s.describe();
     assert!(
-        said.contains(&format!("{tag} has MY-K2 now.")) && said.contains("MY-AUX is taken off."),
+        said.contains(&format!("{tag} now has MY-K2.")) && said.contains("Removed MY-AUX."),
         "{said}"
     );
     let after = uses_of(&mut s, &coil);
@@ -446,7 +446,7 @@ fn the_replace_card_is_planned_anew_and_applies_what_it_says() {
         done(s, "part.search", json!({"text": "MY-K2", "fits": false}));
         let idx = offer(s, "MY-K2");
         done(s, "part.search", json!({"row": idx + 1}));
-        let lead = s.part_replace_words(idx).expect("what follows").lead;
+        let lead = s.part_replace_words(idx).expect("preview the changes").lead;
         lead.map(|l| {
             let lines: Vec<String> = l.lines.into_iter().map(|(words, _)| words).collect();
             lines.join("\n")

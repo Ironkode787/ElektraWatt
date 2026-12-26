@@ -191,9 +191,7 @@ fn a_held_image_over_the_limit_is_refused_by_its_hash_and_named_after_a_template
     assert_eq!(
         s.dispatch("image.pick", &json!({ "asset": hash })),
         Outcome::Failed {
-            message: "De afbeelding op folio 101 wordt niet aanvaard: de PNG-afbeelding is 65\u{a0}536 × 32\u{a0}768 pixels, meer \
-                      dan een tekening kan tonen (ten hoogste 16\u{a0}777\u{a0}216 pixels en 65\u{a0}535 per zijde); verklein haar en \
-                      voeg haar opnieuw toe."
+            message: "De afbeelding op folio 101 wordt niet geaccepteerd: de PNG-afbeelding is 65 536 × 32 768 pixels, meer dan een tekening kan tonen (ten hoogste 16 777 216 pixels en 65 535 per zijde); verklein haar en voeg haar opnieuw toe."
                 .to_owned()
         }
     );

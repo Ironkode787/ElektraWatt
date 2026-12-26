@@ -561,7 +561,7 @@ pub enum CardOrigin {
     /// Route (`layout.route`) over routes a person drew: the card in the Preview tab with the plan's
     /// lead line and one row per connection left unrouted; Apply commits the plan's `layout.apply`.
     Route {
-        /// "Route: folio 101. 5 wires get a new route, 2 of them drawn by you and broken. Nothing has changed yet."
+        /// "Route: folio 101. 5 wires get a new route. This includes 2 broken wires that you drew. Nothing has changed yet."
         lead: ew_api::Text,
         /// One row per connection left unrouted, with its reason.
         rows: Vec<ew_api::Text>,

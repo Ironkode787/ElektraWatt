@@ -111,9 +111,9 @@ fn hud_head(s: &ShellModel, name: &str) -> String {
     let dir = IpDir::from_word(&direction).unwrap();
     // The role in words.
     let role = match dir {
-        IpDir::Source => "source: the potential leaves here for its targets; one per name",
-        IpDir::Target => "target: the potential arrives here from its source",
-        IpDir::Undirected => "undirected: pairs either way",
+        IpDir::Source => "source: the potential goes from here to the targets. One source per name",
+        IpDir::Target => "target: the potential arrives here from the source",
+        IpDir::Undirected => "undirected: connects in both directions",
     };
     let next = dir.next().word();
     format!("{name} \u{b7} {role} \u{b7} D: {next}")
@@ -225,7 +225,7 @@ fn a_point_dropped_on_a_free_pin_connects_to_it() {
     // The pin says where it stands; the words fit a toast at 1920 × 1080 whole.
     assert_eq!(
         toast(&s),
-        "Placed 5V on -102S3:14. Alt+Click or Ctrl+Enter places it free. 5V has no target yet: place one."
+        "Placed 5V on -102S3:14. Alt+Click or Ctrl+Enter places it without connecting. 5V has no target yet. Place one."
     );
     // The control pin stays reported; -102S3:14 is connected now.
     assert_eq!(pot009(&tmp, &mut s), subjects(&[("warning", "-102S3:13")]));
@@ -316,8 +316,7 @@ fn a_point_on_another_point_is_refused() {
         refused(&mut s, "canvas.activate", json!({})),
         "reason-ip-not-placed"
     );
-    let words =
-        "Not placed: the interruption point 5V is already here; place it on a pin or a free grid point";
+    let words = "Not placed: the interruption point 5V is already here. Place the new one on a pin or a free grid point.";
     assert_eq!(s.revision(), rev, "nothing committed");
     assert_eq!(*tables(&s), *before);
     assert_eq!(s.tool().name(), "ip");
@@ -347,7 +346,7 @@ fn ghost_cp(s: &ShellModel) -> (i64, i64) {
 /// without joining it: refused in words, nothing committed, the ghost kept; the HUD offers no connection there.
 #[test]
 fn a_point_on_a_junction_or_inside_a_wire_is_refused() {
-    const WORDS: &str = "Not placed: the point would sit on a wire without joining it; place it on a pin or a free grid point";
+    const WORDS: &str = "Not placed: the point would be on a wire without a connection to it. Place it on a pin or a free grid point.";
     let tmp = Tmp::new("ip-on-wire");
     let mut s = shell(&tmp, "102");
     let t = tables(&s);
@@ -468,7 +467,7 @@ fn a_point_inside_an_older_drawing_s_wire_is_on_it() {
     assert_eq!(
         s.tool_notice().as_deref(),
         Some(
-            "Not placed: the point would sit on a wire without joining it; place it on a pin or a free grid point"
+            "Not placed: the point would be on a wire without a connection to it. Place it on a pin or a free grid point."
         )
     );
 }
@@ -497,7 +496,9 @@ fn an_external_point_on_a_pin_connects_to_it() {
     // The toast names the external point so, by the pin it stands on; both sentences end with a full stop.
     assert_eq!(
         toast(&s),
-        format!("Placed the external point {name} on -102S3:13. Alt+Click or Ctrl+Enter places it free.")
+        format!(
+            "Placed the external point {name} on -102S3:13. Alt+Click or Ctrl+Enter places it without connecting."
+        )
     );
     let function = added(&before, &s).0[0].functions[0];
     // The saved point is external, to the upstream supply -Q0, the sample's external reference.
@@ -556,7 +557,7 @@ fn a_second_source_on_a_pin_keeps_ft822s_refusal() {
         "reason-ip-not-placed"
     );
     let words = format!(
-        "Not placed: {source} already has a source on page 101; press D for a target, or mark one source as the star"
+        "Not placed: {source} already has a source on page 101. Press D for a target, or mark one source as the star."
     );
     assert_eq!(*tables(&s), *before, "nothing committed");
     assert_eq!(s.tool_overlay().items.len(), items, "the ghost stays");
@@ -885,8 +886,7 @@ fn a_supply_mark_on_a_mark_is_refused_as_the_ip_tool_refuses_it() {
         refused(&mut s, "canvas.press", at(on, json!({}))),
         "reason-ip-not-placed"
     );
-    let words = "Not placed: the interruption point L is already here; place it on a pin or a free grid point (mark \
-                 L of the supply marks, which stand one under the other)";
+    let words = "Not placed: the interruption point L is already here. Place the new one on a pin or a free grid point. (supply mark L, counted from the top)";
     assert_eq!(s.revision(), rev, "nothing committed");
     assert_eq!(*tables(&s), *before);
     assert_eq!(s.tool().name(), "supply");
@@ -931,8 +931,7 @@ fn a_lower_supply_mark_on_a_mark_is_named() {
     assert_eq!(
         s.tool_notice().as_deref(),
         Some(
-            "Not placed: the interruption point L is already here; place it on a pin or a free grid point (mark N \
-             of the supply marks, which stand one under the other)"
+            "Not placed: the interruption point L is already here. Place the new one on a pin or a free grid point. (supply mark N, counted from the top)"
         )
     );
 }
@@ -981,7 +980,7 @@ fn the_tool_goes_on_on_another_page_and_one_that_ends_says_so() {
     assert_eq!(s.tool().name(), "select");
     assert_eq!(
         toast(&s),
-        "Wire ended as another page showed; choose it again to go on there."
+        "Wire ended because another page was opened. Choose it again to continue there."
     );
     done(&mut s, "tool.ip", json!({}));
     done(&mut s, "page.goto", json!({"folio": "902"}));

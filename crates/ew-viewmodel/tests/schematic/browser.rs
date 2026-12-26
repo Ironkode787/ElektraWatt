@@ -258,6 +258,6 @@ fn the_browser_chooses_a_variant_and_says_what_no_symbol_draws() {
         .find(|r| matches!(r, PickerRow::Part(i) if p.catalogue.parts[*i].part_number == "EW-GEN-CYL-1"))
         .expect("the cylinder's row");
     let words = p.disabled_words(cyl).expect("greyed");
-    assert!(words.starts_with("No symbol draws a "), "{words}");
+    assert!(words.starts_with("There is no symbol for a "), "{words}");
     s.shutdown();
 }

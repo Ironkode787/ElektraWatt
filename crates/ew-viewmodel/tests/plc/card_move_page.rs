@@ -98,7 +98,7 @@ fn move_to_a_new_page_makes_the_page_and_moves_the_card_in_one_step() {
     let module = slot_one(&s).0;
     done(&mut s, "plc.module_move", json!({"folio": "new"}));
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
-    assert!(toast.contains("stands on the new page"), "{toast}");
+    assert!(toast.contains("is on the new page"), "{toast}");
     assert_eq!(s.page_rows().len(), pages + 1, "a page is made");
     done(&mut s, "plc.rack_editor", json!({"station": station}));
     done(&mut s, "plc.rack_select", json!({"slot": 1}));

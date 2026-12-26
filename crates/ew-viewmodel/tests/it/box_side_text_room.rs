@@ -93,7 +93,7 @@ fn a_box_goes_no_narrower_than_the_texts_of_its_left_and_right_pins_need() {
     done(&mut s, "canvas.press", at(from, json!({})));
     done(&mut s, "canvas.pointer", at(to, json!({})));
     assert!(
-        s.tool_hint().starts_with("The box goes no smaller"),
+        s.tool_hint().starts_with("The box cannot be made smaller"),
         "{}",
         s.tool_hint()
     );

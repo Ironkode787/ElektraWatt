@@ -175,7 +175,10 @@ fn a_part_not_known_to_mount_on_a_rail_is_listed_with_the_reason() {
     let Outcome::Failed { message } = s.submit_form() else {
         panic!("nothing can be ticked")
     };
-    assert!(message.contains("no device that waits"), "{message}");
+    assert!(
+        message.contains("no unplaced device with a part that"),
+        "{message}"
+    );
     done(&mut s, "ui.dismiss", json!({}));
     let params = json!({"rail": rail, "order": "dt", "devices": ["-102F1"]});
     let Outcome::Failed { message } = s.dispatch("layout.auto_fill_rail", &params) else {
@@ -206,7 +209,7 @@ fn a_script_names_the_devices_or_takes_the_guess() {
         panic!("a placed device is refused")
     };
     assert!(
-        message.starts_with("-103F1 is not a device Auto-fill rail can place here"),
+        message.starts_with("Auto-fill rail cannot place -103F1 here"),
         "{message}"
     );
     // The guess: -102F1, and not the field devices.
@@ -231,7 +234,7 @@ fn with_nothing_to_offer_the_fill_says_so_and_cannot_be_pressed() {
     let dialog = s.dialog().cloned().expect("the dialog");
     let spec = ew_viewmodel::dialogs::spec(&dialog, &s);
     let why = spec.primary.disabled.clone().expect("Fill cannot be pressed");
-    assert!(why.ends_with(" is placed already."), "{why}");
+    assert!(why.ends_with(" is already placed."), "{why}");
     assert_eq!(spec.body, std::slice::from_ref(&why));
     done(&mut s, "ui.dismiss", json!({}));
     let Outcome::Failed { message } = s.dispatch("layout.auto_fill_rail", &json!({"order": "dt"})) else {

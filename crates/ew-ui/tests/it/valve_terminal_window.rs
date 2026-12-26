@@ -37,7 +37,7 @@ fn one_click_places_one_terminal_and_says_so() {
     d.input(&Input::Hover { at: (760, 300) });
     d.settle();
     let hint = crate::relays_paste_and_ip_wires::state(&mut d)["status"][0].clone();
-    assert_eq!(hint, json!("Click to place; Esc ends"));
+    assert_eq!(hint, json!("Click to place. Esc ends."));
     click_at(&mut d, (760, 300));
     assert_eq!(d.shell_mut().tool().name(), "select", "one click, one terminal");
     let toast = d.shell_mut().toast().map(|t| t.text.clone()).unwrap_or_default();
@@ -59,7 +59,10 @@ fn one_click_places_one_terminal_and_says_so() {
     d.settle();
     click_at(&mut d, (780, 320));
     let status = crate::relays_paste_and_ip_wires::state(&mut d)["status"][0].clone();
-    assert_eq!(status, json!("Another box stands here: click on a free place"));
+    assert_eq!(
+        status,
+        json!("There is already a box here. Click on a free place.")
+    );
     assert_eq!(cells(&mut d).len(), 4, "one terminal only");
     d.shell_mut().shutdown();
 }
@@ -1200,7 +1203,7 @@ fn the_tube_tool_draws_at_once_and_its_card_says_its_kind_and_size() {
     let texts = d.texts();
     for line in [
         "Line kind",
-        "This project has no default tube: choose the size its tubes take.",
+        "This project has no default tube. Choose the tube size for this project.",
         "Make this the project's default",
     ] {
         assert!(texts.iter().any(|t| t == line), "{line}: {texts:?}");
@@ -1293,7 +1296,7 @@ fn a_count_refused_places_nothing_and_keeps_the_field() {
     assert_eq!(banner, serde_json::Value::Null, "said under the field alone");
     assert_eq!(
         d.shell_mut().refused_in(&Field::Positions),
-        Some("EW-GEN-VTM-2 takes 4 to 24 positions: type a whole number in that range.")
+        Some("EW-GEN-VTM-2 can have 4 to 24 positions. Type a whole number in that range.")
     );
     assert_eq!(card(&mut d), (4, Some("40".to_owned())));
     let field = "Positions of the valve terminal";

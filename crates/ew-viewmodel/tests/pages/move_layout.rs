@@ -156,21 +156,21 @@ fn the_cabinet_offers_its_move_and_a_new_location_is_one_undo_step() {
         .expect("the section");
     let prints = &notices[at + 1..];
     assert!(
-        prints
-            .iter()
-            .any(|n| n.starts_with("Pages ") && n.ends_with(" print +CAB2 in the title block's location.")),
+        prints.iter().any(
+            |n| n.starts_with("Pages ") && n.ends_with(" show +CAB2 as the location in the title block.")
+        ),
         "{notices:?}"
     );
     assert!(
         prints
             .iter()
-            .any(|n| n.ends_with(" print +CAB2 where their tag prints its location.")),
+            .any(|n| n.ends_with(" show +CAB2 where the tag includes the location.")),
         "{notices:?}"
     );
     // Every page and device of +CAB goes along: it is left empty, and may go.
     assert_eq!(
         prints.last().map(String::as_str),
-        Some("+CAB is left without devices or pages; delete it on its row when you like.")
+        Some("+CAB no longer has devices or pages. You can delete it on its row.")
     );
 
     done(&mut s, "preview.apply", json!({}));
@@ -264,13 +264,11 @@ fn his_own_enclosure_moves_whole() {
     );
     let notices = s.preview_pane().notice_words();
     assert!(
-        notices.contains(&"Page 950 prints +CAB8 in the title block's location.".to_owned()),
+        notices.contains(&"Page 950 shows +CAB8 as the location in the title block.".to_owned()),
         "{notices:?}"
     );
     assert!(
-        notices.contains(
-            &"+CAB7 is left without devices or pages; delete it on its row when you like.".to_owned()
-        ),
+        notices.contains(&"+CAB7 no longer has devices or pages. You can delete it on its row.".to_owned()),
         "{notices:?}"
     );
     done(&mut s, "preview.apply", json!({}));

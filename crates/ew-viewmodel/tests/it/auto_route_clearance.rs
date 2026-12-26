@@ -289,8 +289,7 @@ fn friction_7_the_l_wire_goes_round_the_box_and_over_no_text() {
     assert!(last[0].0 == p.l.at.0 && last[0].1 < p.l.at.1, "{:?}", l.polyline);
     assert_eq!(
         p.s.tool_hint(),
-        "Click or Enter on a connection point, a junction or a wire to start, then on free points to lead the wire \
-         through them"
+        "Click or Enter on a connection point, a junction or a wire to start. Then click free points to route the wire."
     );
 }
 
@@ -356,11 +355,10 @@ fn without_a_clear_route_the_wire_stays_unrouted_and_the_tool_says_so() {
     click(&mut p.s, p.bottom[0].at, false);
     assert_eq!(
         p.s.tool_hint(),
-        "Click a connection point to end, a free point for a bend; Backspace removes the last bend; Esc cancels"
+        "Click a connection point to end, or a free point to place a bend. Backspace removes the last bend. Esc cancels."
     );
     hover(&mut p.s, p.l.at);
-    let unrouted = "No clear route: the wire stays a dashed line without a route. Click free points to lead it, or \
-                    route it later with Route.";
+    let unrouted = "No free route was found. The wire stays a dashed line. Click free points to route it, or use Route later.";
     assert_eq!(p.s.tool_hint(), unrouted);
     let (from, to) = (p.bottom[0].at, p.l.at);
     let ghost = p.s.wire_ghost_route().expect("the unrouted line");
@@ -386,7 +384,7 @@ fn without_a_clear_route_the_wire_stays_unrouted_and_the_tool_says_so() {
     // The project's first wire: the same toast says that wire numbers are off (doc 03 5.1).
     assert!(
         toast.text.starts_with(
-            "One wire found no way and is drawn as a thin dashed line: move the items apart and choose Route."
+            "No route was found for one wire. It is drawn as a thin dashed line. Move the items apart and choose Route."
         ),
         "{}",
         toast.text
@@ -400,7 +398,7 @@ fn without_a_clear_route_the_wire_stays_unrouted_and_the_tool_says_so() {
     click(&mut p.s, p.bottom[1].at, false);
     assert_eq!(
         p.s.tool_hint(),
-        "Click a connection point to end, a free point for a bend; Backspace removes the last bend; Esc cancels"
+        "Click a connection point to end, or a free point to place a bend. Backspace removes the last bend. Esc cancels."
     );
     done(&mut p.s, "ui.dismiss", json!({}));
     // A fixed bend in the box, then the same end: no clear way from the start either, so the wire is stored unrouted.
@@ -422,7 +420,7 @@ fn without_a_clear_route_the_wire_stays_unrouted_and_the_tool_says_so() {
 }
 
 /// A click that places a bend instead of ending on a connection point (a miss snaps to the grid) is told
-/// in the hint and the HUD's prompt: "Bend placed: click a connection point to end the wire."; the wire then ends on a
+/// in the hint and the HUD's prompt: "Bend placed. Click a connection point to end the wire."; the wire then ends on a
 /// connection point as before, and the next wire starts with the routing hint.
 #[test]
 fn a_click_that_places_a_bend_says_so() {
@@ -433,7 +431,7 @@ fn a_click_that_places_a_bend_says_so() {
     let k = index_of(&p.s, p.bottom[0].at);
     let bend_at = page_point(&p.s, (k.0 + 4, k.1 + 4));
     click(&mut p.s, bend_at, false);
-    let bend = "Bend placed: click a connection point to end the wire.";
+    let bend = "Bend placed. Click a connection point to end the wire.";
     assert_eq!(p.s.tool_hint(), bend);
     assert_eq!(ew_viewmodel::command_bar::hud(&p.s).prompt, bend);
     let rev = p.s.revision();
@@ -446,7 +444,7 @@ fn a_click_that_places_a_bend_says_so() {
     click(&mut p.s, p.bottom[1].at, false);
     assert_eq!(
         p.s.tool_hint(),
-        "Click a connection point to end, a free point for a bend; Backspace removes the last bend; Esc cancels"
+        "Click a connection point to end, or a free point to place a bend. Backspace removes the last bend. Esc cancels."
     );
 }
 

@@ -95,7 +95,7 @@ fn the_start_pages_bar_is_its_tab_row_and_project_shows_its_commands_as_a_popove
     assert_eq!(s.command_tab(), Tab::Project, "a greyed tab is not chosen");
     assert_eq!(
         s.toast().map(|t| t.text.as_str()),
-        Some("Start a new project or open one first: New project or Open… on the start page")
+        Some("Start a new project or open one first. Use New project or Open… on the start page.")
     );
     // With a project the bar is whole, and Draw is the tab that opens with it.
     dispatch(

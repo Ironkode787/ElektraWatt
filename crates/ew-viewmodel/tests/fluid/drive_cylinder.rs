@@ -89,7 +89,7 @@ fn next_position_places_the_column_and_counts_the_function_on() {
     let why = c.next.clone().expect_err("every other position drives");
     assert_eq!(
         strings::render(&why),
-        format!("Every position of {TERMINAL} drives an actuator or holds a blanking plate.")
+        format!("Every position of {TERMINAL} drives an actuator or has a blanking plate.")
     );
     assert_eq!(refused(&mut s, "fluid.drive_next", json!({})), "drive-next-none");
 
@@ -130,7 +130,7 @@ fn the_location_chosen_on_the_card_is_the_columns() {
         s.preview_pane()
             .notices()
             .iter()
-            .any(|n| n.words().contains(" stand in +FLD"))
+            .any(|n| n.words().contains(" placed in +FLD"))
     };
     done(&mut s, "fluid.drive_set", json!({ "speed": "flow_controls" }));
     assert!(stands(&s));
@@ -430,7 +430,7 @@ fn the_details_say_what_the_column_adds_and_what_the_spare_valve_loses() {
     );
     // Where the pieces stand (rule 20), the page's own location being another; a sensor stands where its cylinder does.
     assert!(
-        en[1].ends_with(&format!(" stand in +FLD. {SPARE} becomes used"))
+        en[1].ends_with(&format!(" are placed in +FLD. {SPARE} is set as used"))
             && en[1].contains(" and -")
             && !en[1].contains("-201B"),
         "{en:?}"
@@ -454,9 +454,9 @@ fn the_details_say_what_the_column_adds_and_what_the_spare_valve_loses() {
     let q4 = select(&mut s, SPARE_2);
     done(&mut s, "fluid.drive", json!({ "valve": q4 }));
     assert!(
-        details(&s)
-            .iter()
-            .any(|d| d.ends_with(&format!(". {SPARE_2} becomes used; its function text Spare goes"))),
+        details(&s).iter().any(|d| d.ends_with(&format!(
+            ". {SPARE_2} is set as used and its function text Spare is removed"
+        ))),
         "{:?}",
         details(&s)
     );

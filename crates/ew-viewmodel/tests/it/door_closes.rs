@@ -16,7 +16,7 @@ use serde_json::json;
 fn unjudged(s: &ShellModel) -> usize {
     let prompt = hud(s).prompt;
     let rest = prompt
-        .strip_prefix("The closed door is not judged for ")
+        .strip_prefix("The closed door is not checked for ")
         .unwrap_or_else(|| panic!("{prompt}"));
     rest.split(' ')
         .next()
@@ -33,9 +33,9 @@ fn the_door_says_whether_it_closes() {
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
     // A pass that cannot be read as a fault, with the least room the check found.
     let (_, clear) = toast
-        .split_once("The door of -UC1 closes clear: what stands behind it keeps at least ")
+        .split_once("The door of -UC1 closes freely. The clearance behind the closed door is at least ")
         .unwrap_or_else(|| panic!("{toast}"));
-    assert!(clear.ends_with(" mm from the closed door."), "{toast}");
+    assert!(clear.ends_with(" mm."), "{toast}");
 
     // His own pilot lamp, made without a depth, on a new device of the cabinet placed in its door.
     own_of(&mut s, "EW-GEN-LMP-1", "PL-NO-DEPTH");
@@ -101,7 +101,7 @@ fn the_door_says_whether_it_closes() {
     done(&mut s, "messages.check", json!({}));
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
     assert!(
-        toast.ends_with("closes clear: nothing behind it reaches the closed door."),
+        toast.ends_with("closes freely. Nothing behind it touches the closed door."),
         "{toast}"
     );
     s.shutdown();
@@ -140,8 +140,7 @@ fn a_cabinet_set_without_its_door_depth_says_so_and_change_its_cabinet_mends_it(
     let (said, ways, _) = door(&mut s);
     assert_eq!(
         said,
-        "The closed door of -UC1 is not judged: neither the cabinet nor its part has a depth between the plate and the \
-         door. Give the part that depth, then Change its cabinet\u{2026}"
+        "The closed door of -UC1 is not checked. The cabinet and its part have no depth between the plate and the door. Enter that depth for the part, then use Change its cabinet…"
     );
     assert_eq!(
         ways,
@@ -166,7 +165,7 @@ fn a_cabinet_set_without_its_door_depth_says_so_and_change_its_cabinet_mends_it(
     let (said, ways, buttons) = door(&mut s);
     assert_eq!(
         said,
-        "The closed door of -UC1 is not judged: the cabinet was set without a depth between the plate and the door"
+        "The closed door of -UC1 is not checked. The cabinet was set without a depth between the plate and the door"
     );
     assert_eq!(
         ways,
@@ -182,9 +181,9 @@ fn a_cabinet_set_without_its_door_depth_says_so_and_change_its_cabinet_mends_it(
     done(&mut s, "part.pick", json!({"part": "CAB-NO-ROOM"}));
     done(&mut s, "preview.apply", json!({}));
     let (said, ..) = door(&mut s);
-    assert!(!said.contains("is not judged"), "{said}");
+    assert!(!said.contains("is not checked"), "{said}");
     done(&mut s, "messages.check", json!({}));
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
-    assert!(toast.contains("The door of -UC1 closes clear"), "{toast}");
+    assert!(toast.contains("The door of -UC1 closes freely"), "{toast}");
     s.shutdown();
 }

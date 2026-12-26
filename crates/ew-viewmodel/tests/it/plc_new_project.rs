@@ -99,7 +99,7 @@ fn the_bus_panel_comes_to_the_front() {
     );
     assert_eq!(
         s.status_note().as_deref(),
-        Some("The Bus panel was open already: it is in front now.")
+        Some("The Bus panel was already open. It is now in front.")
     );
     s.shutdown();
 }

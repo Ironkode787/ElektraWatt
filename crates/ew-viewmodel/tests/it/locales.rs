@@ -24,7 +24,7 @@ fn arguments_are_strings() {
     );
     assert_eq!(
         strings::text(key!("wizard-error-format")),
-        "A numbering format has {page}, {letter} and {counter}, in any order, with capital letters, digits or - between them; braces must pair."
+        "A numbering format contains {page}, {letter} and {counter}, in any order. Only capital letters, digits and - are allowed between them, and every opening brace needs a closing brace."
     );
 }
 

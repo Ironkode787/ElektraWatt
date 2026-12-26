@@ -155,7 +155,7 @@ fn the_fluid_buttons_find_or_make_their_fluid_page() {
     );
     assert!(s.picker().is_some(), "the device browser is open");
     let toast = s.toast().map(|t| t.text.clone()).unwrap_or_default();
-    assert!(toast.starts_with("Fluid page"), "{toast}");
+    assert!(toast.starts_with("Created fluid page"), "{toast}");
     assert!(button(&s, Tab::Fluid, "tool.fluid_line").enabled);
     // From another page Fluid symbol goes back to it, making no second one.
     done(&mut s, "ui.dismiss", json!({}));
@@ -251,7 +251,7 @@ fn every_greyed_button_says_why() {
     assert_eq!(
         attach.reason.as_deref(),
         Some(
-            "No PLC module waits for a station: a module is added to a station in its rack, with Rack on the PLC tab"
+            "All PLC modules are already in a station. To add a module to a station, use Rack on the PLC tab."
         )
     );
     s.shutdown();

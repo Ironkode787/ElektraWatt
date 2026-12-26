@@ -151,9 +151,12 @@ fn a_running_export_is_a_named_progress_indicator_with_cancel_and_the_job_field(
     gate.release();
     run_until_jobs_end(&mut h, &wakes);
     assert!(!pdf.exists());
-    assert!(h.query_by_label("Export cancelled; no file written.").is_some());
     assert!(
-        h.query_by_label("cancelled; no file written").is_some(),
+        h.query_by_label("Export cancelled. No file was written.")
+            .is_some()
+    );
+    assert!(
+        h.query_by_label("cancelled. No file was written.").is_some(),
         "the pane's entry"
     );
     h.state_mut().shell_mut().shutdown();
@@ -251,7 +254,7 @@ fn the_recovery_dialog_offers_recover_open_read_only_and_discard() {
     assert_eq!(shell.access(), Some(AccessMode::Edit));
     assert!(shell.is_dirty());
     assert!(shell.page_labels().iter().any(|l| l == "996"));
-    assert!(h.query_by_label("Recovered 1 change; save to keep it.").is_some());
+    assert!(h.query_by_label("Recovered 1 change. Save to keep it.").is_some());
     h.state_mut()
         .shell_mut()
         .dispatch("file.close", &json!({"discard": true}));

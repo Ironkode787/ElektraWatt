@@ -399,18 +399,22 @@ impl Notification {
     }
 
     /// The title and the optional line of the toast (doc 16a §6.10): a toned result's text ([`Self::shown`]) splits at
-    /// its first `": "` into the title ("Check") and the line of counts ("4 errors, 25 warnings"); any other text is the
-    /// title alone. The line stands on its own, so it starts with a capital ([`strings::sentence_start`]); the title is
-    /// as it was written ([`Self::alone`] words it as the toast draws it).
+    /// its first `": "` or at the end of its first sentence into the title ("Check") and the line ("4 errors, 25
+    /// warnings"); any other text is the title alone. The line stands on its own, so it starts with a capital
+    /// ([`strings::sentence_start`]); the title is as it was written ([`Self::alone`] words it as the toast draws it).
     pub fn lines(&self) -> (&str, Option<Cow<'_, str>>) {
         let shown = self.shown();
         // A name in quotes stays whole ("“Preview: Drive a cylinder” is not finished").
         let quoted = |at: usize| shown[..at].matches('“').count() > shown[..at].matches('”').count();
+        // A full stop ends a sentence where a capital or a quote follows, not in "e.g. 24 V".
+        let sentence = |at: &usize| shown[at + 2..].starts_with(|c: char| c.is_uppercase() || c == '“');
         if self.tone.is_some()
-            && let Some((at, colon)) = shown.match_indices(": ").find(|(at, _)| !quoted(*at))
+            && let Some(at) = (shown.match_indices(": ").map(|(at, _)| at))
+                .chain(shown.match_indices(". ").map(|(at, _)| at).filter(sentence))
+                .filter(|at| !quoted(*at))
+                .min()
         {
-            let line = &shown[at + colon.len()..];
-            return (&shown[..at], Some(strings::sentence_start(line)));
+            return (&shown[..at], Some(strings::sentence_start(&shown[at + 2..])));
         }
         (shown, None)
     }
@@ -709,7 +713,7 @@ mod tests {
     #[test]
     fn a_quoted_name_stays_whole_in_a_toasts_title() {
         let mut log = NotificationLog::default();
-        let words = "“Preview: Drive a cylinder” is not finished: finish it or cancel it.";
+        let words = "“Preview: Drive a cylinder” is not finished. Finish it or cancel it.";
         log.push(Note::new("typed", words.into()).toned(NoteTone::Warning));
         let (title, line) = log.newest_visible().unwrap().lines();
         assert_eq!(title, "“Preview: Drive a cylinder” is not finished");
@@ -791,7 +795,7 @@ mod tests {
         );
         log.push(Note::new(
             "edit",
-            "New terminal strip -X1: Draw ▸ Terminal… places its terminals.".into(),
+            "New terminal strip -X1. Use Draw ▸ Terminal… to place terminals.".into(),
         ));
         log.push(Note::new(
             "edit",

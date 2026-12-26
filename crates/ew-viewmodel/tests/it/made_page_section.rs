@@ -109,7 +109,7 @@ fn a_page_of_a_kind_no_section_is_for_makes_its_section_and_says_so() {
         "{:?}",
         s.project_sections()
     );
-    let said = format!("Page {first} is made: section {n} Graphic (folios {first} to {last})");
+    let said = format!("Created page {first}: section {n} Graphic (folios {first} to {last})");
     assert!(
         s.notifications().entries().any(|e| e.text.starts_with(&said)),
         "the toast says so: {said}"
@@ -138,7 +138,7 @@ fn the_layout_page_of_create_enclosure_goes_to_its_section() {
     let (folio, section) = shown(&s);
     assert_eq!(section, Some(9), "{:?}", shown(&s));
     // The dialog named the page it makes and its section.
-    let said = format!("on a new panel layout page, page {folio} in section 9;");
+    let said = format!("on a new panel layout page, page {folio} in section 9.");
     assert!(
         dialog.body.iter().any(|l| l.contains(&said)),
         "{said}: {:?}",

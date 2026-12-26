@@ -1714,7 +1714,7 @@ mod tests {
     fn a_cancelled_import_job_shows_the_cancel_text() {
         let dir = ew_testdir::Tmp::new("ew-vm-import-cancelled");
         let mut shell = ShellModel::new(Mode::Gui, ShellConfig::in_dir(&dir, "0.0.0-test"));
-        let text = "The import of example.qet was cancelled; nothing was imported.";
+        let text = "The import of example.qet was cancelled. Nothing was imported.";
         assert_eq!(
             shell.finish_import(
                 JobEnd::Cancelled,

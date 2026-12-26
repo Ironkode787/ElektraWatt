@@ -102,7 +102,7 @@ fn alt_up_and_down_cross_a_sections_edge_card_first() {
         [page_key(&shell, &now)],
         "the moved row stays marked under its new place"
     );
-    assert_eq!(toast(&shell), "Moved 1 page; 1 page has a new number.");
+    assert_eq!(toast(&shell), "Moved 1 page. 1 page has a new number.");
     done(&mut shell, "edit.undo", json!({}));
     assert_eq!(folios(&shell), before, "one undo restores every folio");
 
@@ -154,7 +154,7 @@ fn a_section_header_moves_its_section_one_place() {
         "the moved section's header stays marked under its new number"
     );
     assert!(
-        toast(&shell).starts_with("Moved 1 section; "),
+        toast(&shell).starts_with("Moved 1 section. "),
         "{}",
         toast(&shell)
     );

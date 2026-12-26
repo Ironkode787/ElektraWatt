@@ -200,8 +200,8 @@ fn a_log_alone_is_offered_and_deleted() {
         [
             "startup \"ElektraWatt stopped unexpectedly\"".to_owned(),
             format!(
-                "  label \"ElektraWatt stopped unexpectedly on 2026-11-04 10:15 UTC; no project had unsaved changes. \
-                 Its log is in {}.\"",
+                "  label \"ElektraWatt stopped unexpectedly on 2026-11-04 10:15 UTC. No project had unsaved changes. \
+                 The log is in {}.\"",
                 crashes(&tmp).to_string_lossy()
             ),
             "  button \"Not now\"".to_owned(),
@@ -304,7 +304,7 @@ fn the_offer_speaks_dutch() {
         [
             "startup \"ElektraWatt is onverwacht gestopt\"".to_owned(),
             format!(
-                "  label \"ElektraWatt is op 2026-11-04 10:15 UTC onverwacht gestopt; in geen enkel project waren \
+                "  label \"ElektraWatt is op 2026-11-04 10:15 UTC onverwacht gestopt. Geen enkel project had \
                  niet-opgeslagen wijzigingen. Het logbestand staat in {}.\"",
                 crashes(&tmp).to_string_lossy()
             ),
@@ -379,7 +379,7 @@ fn open_log_folder_asks_for_the_folder_and_names_it_when_it_fails() {
     assert_eq!(url, expected);
     shell.log_folder_failed(&folder);
     let message = format!(
-        "The log folder could not be opened; it is at {}.",
+        "The log folder could not be opened. It is at {}.",
         folder.to_string_lossy()
     );
     assert_eq!(

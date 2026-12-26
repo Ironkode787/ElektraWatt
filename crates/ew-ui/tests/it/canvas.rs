@@ -248,7 +248,7 @@ fn the_canvas_is_one_named_canvas_node() {
         .map(|d| d.to_string())
         .unwrap_or_default();
     assert!(
-        description.starts_with("Click to select; drag for a rubber band, zoom "),
+        description.starts_with("Click to select. Drag to select with a rectangle, zoom "),
         "{description}"
     );
     assert!(description.ends_with(" %"), "{description}");

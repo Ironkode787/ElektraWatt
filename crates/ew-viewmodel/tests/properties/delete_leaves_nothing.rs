@@ -88,8 +88,8 @@ fn a_deleted_terminal_takes_its_wire_and_the_toast_offers_to_remove_it() {
     let toast = s.toast().cloned().expect("the delete's toast");
     assert_eq!(
         toast.text,
-        "1 wire that ended at the deleted symbols was deleted with them. \
-         1 terminal is no longer drawn; it stays in the project and its lists."
+        "1 wire connected to the deleted symbols was also deleted. \
+         1 terminal is no longer drawn. It is still in the project and the lists."
     );
     assert_eq!(toast.actions(), ["undo", "remove_undrawn"]);
     // One terminal is "it" (the label said "them" for one).
@@ -138,8 +138,7 @@ fn delete_in_the_strips_table_deletes_whole_rows() {
     assert_eq!(
         s.toast().map(|t| t.text.as_str()),
         Some(
-            "-1X1:2 is removed from its strip and the project. The part EW-GEN-TRM-1 went with it. 1 wire that \
-             ended at the deleted symbols was deleted with them."
+            "-1X1:2 is removed from its strip and the project. The part EW-GEN-TRM-1 went with it. 1 wire connected to the deleted symbols was also deleted."
         )
     );
     assert_eq!(
@@ -187,8 +186,8 @@ fn a_cable_left_connecting_nothing_is_named_and_offered_for_removal() {
     let toast = s.toast().cloned().expect("the delete's toast");
     assert_eq!(
         toast.text,
-        "2 wires that ended at the deleted symbols were deleted with them. \
-         -104W1 (now -W1) connects nothing now; it stays in the project and its lists."
+        "2 wires connected to the deleted symbols were also deleted. \
+         -104W1 (now -W1) is no longer connected to anything. It is still in the project and the lists."
     );
     assert_eq!(toast.actions(), ["undo", "remove_undrawn"]);
     assert_eq!(toast.label("remove_undrawn"), "Remove it from the project");
@@ -243,7 +242,7 @@ fn a_cable_is_named_when_its_last_core_is_deleted() {
     let toast = s.toast().cloned().expect("the delete's toast");
     assert_eq!(
         toast.text,
-        "-104W1 (now -W1) connects nothing now; it stays in the project and its lists."
+        "-104W1 (now -W1) is no longer connected to anything. It is still in the project and the lists."
     );
     assert_eq!(toast.actions(), ["undo", "remove_undrawn"]);
     assert_eq!(not_connected(&mut s).len(), 1);

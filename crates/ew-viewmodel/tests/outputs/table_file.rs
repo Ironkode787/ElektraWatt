@@ -246,7 +246,7 @@ fn the_export_is_the_clis_and_an_accepted_import_is_one_undo_step() {
     done(&mut shell, "navigator.import_table", json!({"path": text(&file)}));
     assert_eq!(
         card_summary(&shell).unwrap(),
-        "Import y.xlsx · 5 cells changed, 0 cells kept, 0 conflicts, 0 cells refused, 0 unknown rows, 0 rows not in \
+        "Import y.xlsx · 5 cells changed, 0 cells kept, 0 conflicts, 0 cells not accepted, 0 unknown rows, 0 rows not in \
          the file"
     );
     // A cell line says what Apply will do, never "applied" before it.
@@ -258,7 +258,7 @@ fn the_export_is_the_clis_and_an_accepted_import_is_one_undo_step() {
     assert_eq!(
         c.cell_line(first),
         format!(
-            "-X1021:1 · Function text · “{}” → “Valve 1” · Apply takes the file's value",
+            "-X1021:1 · Function text · “{}” → “Valve 1” · Apply uses the value from the file",
             first.ew
         )
     );
@@ -338,7 +338,7 @@ fn a_conflict_keeps_the_projects_value_until_the_switch_takes_the_files() {
     done(&mut shell, "navigator.import_table", json!({"path": text(&file)}));
     assert_eq!(
         card_summary(&shell).unwrap(),
-        "Import y.xlsx · 0 cells changed, 0 cells kept, 1 conflict: the project's value is kept, 0 cells refused, 0 \
+        "Import y.xlsx · 0 cells changed, 0 cells kept, 1 conflict: the project's value is kept, 0 cells not accepted, 0 \
          unknown rows, 0 rows not in the file"
     );
     let d = shell.describe();
@@ -349,7 +349,7 @@ fn a_conflict_keeps_the_projects_value_until_the_switch_takes_the_files() {
     );
     assert_eq!(
         ew_viewmodel::strings::text(ew_viewmodel::key!("reason-table-import-nothing")),
-        "The file changes nothing in the project"
+        "There are no changes for the project in the file"
     );
     assert!(shell.property_grid().card().is_some(), "the card stays");
     assert_eq!(steps(&shell), before, "nothing is committed");
@@ -357,7 +357,7 @@ fn a_conflict_keeps_the_projects_value_until_the_switch_takes_the_files() {
     done(&mut shell, "preview.take_file", json!({"on": true}));
     assert_eq!(
         card_summary(&shell).unwrap(),
-        "Import y.xlsx · 1 cell changed, 0 cells kept, 1 conflict: the file's value is taken, 0 cells refused, 0 \
+        "Import y.xlsx · 1 cell changed, 0 cells kept, 1 conflict: the value from the file is used, 0 cells not accepted, 0 \
          unknown rows, 0 rows not in the file"
     );
     done(&mut shell, "preview.apply", json!({}));
@@ -451,7 +451,7 @@ fn the_refusals_in_words_and_a_csv() {
     );
     assert_eq!(
         failed(&mut shell, "navigator.export_table", json!({"path": text(&out)})),
-        "The messages pane has no table mode; its rows are findings."
+        "The messages pane has no table view, because its rows are findings."
     );
     let mut shell = strips(&tmp);
     assert_eq!(
@@ -460,7 +460,7 @@ fn the_refusals_in_words_and_a_csv() {
             "navigator.export_table",
             json!({"path": text(&out), "preset": "excel-nl"})
         ),
-        "A preset applies to CSV only; drop it, or choose the format csv."
+        "A preset is only for CSV. Remove the preset, or choose the format csv."
     );
     assert_eq!(
         failed(
@@ -468,7 +468,7 @@ fn the_refusals_in_words_and_a_csv() {
             "navigator.export_table",
             json!({"path": text(&out), "format": "csv", "preset": "excel"})
         ),
-        "There is no CSV preset excel; the presets are ew, excel-nl, excel-en and rfc4180."
+        "There is no CSV preset excel. The presets are ew, excel-nl, excel-en and rfc4180."
     );
     let csv = tmp.0.join("x.csv");
     done(
@@ -536,7 +536,7 @@ fn a_csv_export_keeps_its_id_column_and_ew_is_refused() {
     );
     assert_eq!(
         ew_viewmodel::strings::text(ew_viewmodel::key!("reason-table-preset-ew")),
-        "The preset ew writes no id column, so the file cannot be imported again; choose excel-nl or excel-en"
+        "A file with the preset ew cannot be imported again, because it has no id column. Choose excel-nl or excel-en."
     );
     assert!(!other.exists(), "no file");
     shell.shutdown();
@@ -773,7 +773,7 @@ fn the_table_shown_decides_without_the_focus() {
     }
     assert_eq!(
         ew_viewmodel::strings::text(ew_viewmodel::key!("reason-table-which")),
-        "Several tables are shown; click in the one to export or import"
+        "Several tables are shown. Click in the one to export or import."
     );
     done(
         &mut shell,
@@ -921,7 +921,7 @@ fn a_table_without_an_editable_column_exports_and_refuses_an_import() {
     let reason = refused(&mut shell, "navigator.import_table", json!({}));
     assert_eq!(
         ew_viewmodel::strings::text(ew_viewmodel::strings::Key::run_time(reason)),
-        "No column of this table can be changed by a file; Export table… writes it out"
+        "The columns of this table cannot be changed by importing a file. Use Export table… to export it."
     );
     shell.shutdown();
 }
@@ -948,7 +948,7 @@ fn a_file_of_another_project_is_refused() {
     );
     assert_eq!(
         failed(&mut other, "navigator.import_table", json!({"path": text(&out)})),
-        "The file was exported from another project; export the table from this project again."
+        "The file was exported from another project. Export the table again from this project."
     );
     other.shutdown();
 }

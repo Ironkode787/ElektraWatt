@@ -459,7 +459,7 @@ fn the_black_box_tool_with_a_card_part_gives_its_cps_that_report_its_device() {
     assert_eq!(
         s.dispatch("tool.black_box", &json!({"symbol": "ew.iec.mcb-1p@qet10"})),
         Outcome::Failed {
-            message: format!("This is not a black box: place it with Draw \u{25b8} Symbol\u{2026} ({key})")
+            message: format!("This is not a black box. Place it with Draw \u{25b8} Symbol\u{2026} ({key}).")
         }
     );
     done(
@@ -547,11 +547,11 @@ fn the_black_box_shows_its_first_corner_and_escape_leaves_in_two_steps() {
     // The armed hint names both corners, and the HUD's prompt is that hint with the box's pin count.
     assert_eq!(
         s.tool_hint(),
-        "Click the box's first corner, then its opposite corner; Esc ends"
+        "Click the first corner of the box, then the opposite corner. Esc ends."
     );
     assert_eq!(
         ew_viewmodel::command_bar::hud(&s).prompt,
-        "Click the box's first corner, then its opposite corner; Esc ends \u{b7} 2 connection points"
+        "Click the first corner of the box, then the opposite corner. Esc ends. \u{b7} 2 connection points"
     );
     cursor_k(&mut s, (30, 30));
     // A chip at the pointer says how the box is drawn, not only the bottom bar.
@@ -571,7 +571,7 @@ fn the_black_box_shows_its_first_corner_and_escape_leaves_in_two_steps() {
     );
     assert_eq!(
         s.tool_hint(),
-        "Click or Enter at the opposite corner; Esc starts again"
+        "Click or Enter at the opposite corner. Esc starts again."
     );
     // The pointer is the opposite corner: the rectangle (one outline, two CPs, the label) and no corner marker.
     cursor_k(&mut s, (32, 36));
@@ -584,7 +584,7 @@ fn the_black_box_shows_its_first_corner_and_escape_leaves_in_two_steps() {
     assert_eq!(s.tool().state(), "armed");
     assert_eq!(
         s.tool_hint(),
-        "Click or Enter at the first corner; Esc again leaves the tool"
+        "Click or Enter at the first corner. Press Esc again to exit the tool."
     );
     // The second leaves the tool.
     done(&mut s, "ui.dismiss", json!({}));
@@ -834,7 +834,7 @@ fn add_pin_on_a_part_s_box_opens_the_part_in_parts() {
     let tmp = Tmp::new("box-cp");
     let mut s = actual_size(&tmp, "104");
     let before = card(&tables(&s));
-    assert!(!before.black_box.as_ref().unwrap().own_pins, "a box of a part");
+    assert!(!before.black_box.as_ref().unwrap().own_pins, "A box with a part");
     select_ids(&mut s, &[before.id.to_string()]);
     done(&mut s, "box.add_cp", json!({}));
     assert!(
@@ -846,7 +846,7 @@ fn add_pin_on_a_part_s_box_opens_the_part_in_parts() {
         "a starter part's box is not arranged"
     );
     assert!(
-        crate::common::toast(&s).starts_with("The pins of this box are its part's"),
+        crate::common::toast(&s).starts_with("The pins of this box belong to"),
         "{}",
         crate::common::toast(&s)
     );
@@ -940,7 +940,7 @@ fn a_drawn_box_s_pins_as_the_re_test_used_them() {
     done(&mut s, "text.input", json!({ "text": " " }));
     done(&mut s, "tool.finish", json!({}));
     let popup = s.text_popup().expect("the field stays open");
-    assert_eq!(popup.error.as_deref(), Some("Type a name for the pin"));
+    assert_eq!(popup.error.as_deref(), Some("Enter a name for the pin"));
     done(&mut s, "text.input", json!({ "text": "PE" }));
     assert!(
         s.text_popup().is_some_and(|p| p.error.is_none()),
@@ -959,7 +959,7 @@ fn a_drawn_box_s_pins_as_the_re_test_used_them() {
     done(&mut s, "box.add_cp", json!({}));
     assert_eq!(s.tool().state(), "armed");
     assert!(
-        s.status_fields(false)[0].contains("edge nearest the pointer"),
+        s.status_fields(false)[0].contains("edge of the box nearest the pointer"),
         "{:?}",
         s.status_fields(false)
     );
@@ -990,7 +990,7 @@ fn a_drawn_box_s_pins_as_the_re_test_used_them() {
     done(&mut s, "canvas.press", at(from, json!({})));
     done(&mut s, "canvas.pointer", at(to, json!({})));
     assert!(
-        s.status_fields(false)[0].starts_with("The box goes no smaller"),
+        s.status_fields(false)[0].starts_with("The box cannot be made smaller"),
         "{:?}",
         s.status_fields(false)
     );
@@ -1065,7 +1065,7 @@ fn a_drawn_box_takes_pins_where_it_stands() {
     assert!(
         s.text_popup()
             .and_then(|p| p.error)
-            .is_some_and(|e| e.contains("no spaces"))
+            .is_some_and(|e| e.contains("pin cannot contain spaces"))
     );
     done(&mut s, "ui.dismiss", json!({}));
     assert_eq!(s.tool().name(), "select");
@@ -1094,7 +1094,7 @@ fn a_drawn_box_takes_pins_where_it_stands() {
     assert_eq!(s.tool().name(), "box_pin", "the wire asks for a pin there");
     done(&mut s, "text.input", json!({"text": "PE"}));
     done(&mut s, "tool.finish", json!({}));
-    assert_eq!(s.tool().name(), "wire", "back to the wire");
+    assert_eq!(s.tool().name(), "wire", "returns to the wire");
     assert_eq!(pin_names(&s, rep.id), ["L1", "N", "PE"]);
     let t = tables(&s);
     let pe = t
@@ -1220,7 +1220,7 @@ fn a_box_goes_no_lower_than_its_turned_pin_texts_need() {
     done(&mut s, "canvas.press", at(from, json!({})));
     done(&mut s, "canvas.pointer", at(up, json!({})));
     assert!(
-        s.tool_hint().starts_with("The box goes no smaller"),
+        s.tool_hint().starts_with("The box cannot be made smaller"),
         "{}",
         s.tool_hint()
     );
@@ -1252,7 +1252,7 @@ fn assert_armed_hint(s: &ShellModel) {
     );
     assert_eq!(
         s.tool_hint(),
-        format!("Click the box's first corner, then its opposite corner; {esc} ends")
+        format!("Click the first corner of the box, then the opposite corner. {esc} ends.")
     );
     assert_eq!(esc, "Esc", "the default keymap's key");
 }
@@ -1467,7 +1467,7 @@ fn a_refused_grip_drag_keeps_its_notice_through_dwell_and_release() {
     done(&mut s, "canvas.pointer", at(inward, json!({})));
     assert_eq!(
         s.status_fields(false)[0],
-        "Release, click or Enter to move; Esc cancels",
+        "Release, click or Enter to move. Esc cancels.",
         "the valid move clears the notice and shows the drag hint"
     );
     assert!(!s.tool_overlay().is_empty(), "the ghost is back");
@@ -1499,7 +1499,7 @@ fn a_refused_grip_drag_keeps_its_notice_through_dwell_and_release() {
     done(&mut s, "canvas.press", at(elsewhere, json!({})));
     assert_eq!(
         s.status_fields(false)[0],
-        "Click to select; drag for a rubber band"
+        "Click to select. Drag to select with a rectangle."
     );
 }
 
@@ -1616,7 +1616,7 @@ fn an_unrouted_wire_says_why_it_is_dashed() {
     assert_eq!(
         s.canvas().unwrap().hovered_line_tip().as_deref(),
         Some(
-            "This wire has no route, so it is drawn as a thin dashed line: move what is in its way and choose Route."
+            "This wire has no route and is drawn as a thin dashed line. Move what is in the way and choose Route."
         )
     );
 }

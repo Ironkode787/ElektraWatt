@@ -26,7 +26,7 @@ fn fit_is_on_the_draw_tab_and_a_scale_that_runs_over_offers_it() {
     let said = toast(&s);
     assert!(
         said.starts_with(
-            "At 1:2 the layout runs over the frame's drawing area. Fit the layout to the sheet draws it at 1:"
+            "At 1:2 the layout is larger than the drawing area of the frame. Use Fit the layout to the sheet to draw it centred at 1:"
         ),
         "{said}"
     );
@@ -40,7 +40,7 @@ fn fit_is_on_the_draw_tab_and_a_scale_that_runs_over_offers_it() {
     let fitted = said
         .rsplit("1:")
         .next()
-        .and_then(|t| t.split(',').next())
+        .and_then(|t| t.split('.').next())
         .unwrap_or_default()
         .to_owned();
     let sheet = s.property_grid().sheet().expect("the page's sheet");

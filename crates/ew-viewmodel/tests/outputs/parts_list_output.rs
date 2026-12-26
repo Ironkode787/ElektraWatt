@@ -60,7 +60,7 @@ fn parts_list_without_a_bom_block_leads_to_making_one() {
     };
     assert_eq!(
         strings::render(&reason),
-        "The project has no parts list yet: Report… on the Output tab makes one"
+        "The project has no parts list yet. Use Report… on the Output tab to create one."
     );
 }
 

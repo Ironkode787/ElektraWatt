@@ -133,7 +133,7 @@ fn a_cabinet_and_its_plate_made_in_passing_are_his() {
     assert_eq!(open(&s), ("EX-CAB-8".to_owned(), Lives::Mine));
     assert_eq!(
         dutch,
-        "Artikel EX-CAB-8 staat in het project en in Mijn artikelen."
+        "Artikel EX-CAB-8 toegevoegd aan het project en aan Mijn artikelen."
     );
     one_row_mine(&mut s, "EX-CAB-8");
     one_row_mine(&mut s, "EX-CAB-8-MP");
@@ -177,7 +177,7 @@ fn a_terminal_is_kept_with_the_end_plate_it_comes_with() {
     assert_eq!(open(&s), ("EX-TB-2L".to_owned(), Lives::Mine));
     assert_eq!(
         toast(&s),
-        "Part EX-TB-2L is in the project and in My parts, kept with Example EX-EP-1."
+        "Added part EX-TB-2L to the project, and to My parts together with Example EX-EP-1."
     );
     one_row_mine(&mut s, "EX-TB-2L");
     one_row_mine(&mut s, "EX-EP-1");
@@ -241,7 +241,10 @@ fn keep_in_my_parts_keeps_the_parts_it_names_only_here() {
         said(&s)
     );
     assert_eq!(open(&s), ("EX-TB-1".to_owned(), Lives::Mine));
-    assert_eq!(toast(&s), "EX-TB-1 is kept in My parts with Example EX-EP-1.");
+    assert_eq!(
+        toast(&s),
+        "Saved EX-TB-1 in My parts together with Example EX-EP-1."
+    );
     one_row_mine(&mut s, "EX-TB-1");
     one_row_mine(&mut s, "EX-EP-1");
     no_identifier(&said(&s));
@@ -485,7 +488,10 @@ fn create_enclosure_on_a_location_with_one_offers_no_part_it_ignores() {
         Outcome::Failed { message } => message,
         other => panic!("{other:?}"),
     };
-    assert!(words.contains("does not give it EX-CAB-8"), "{words}");
+    assert!(
+        words.contains("To use EX-CAB-8, choose Change its cabinet"),
+        "{words}"
+    );
     no_identifier(&words);
     s.shutdown();
 }
@@ -718,7 +724,7 @@ fn a_save_of_his_part_writes_my_parts_and_the_project_in_one_step() {
     assert!(s.property_grid().card().is_none(), "nothing waits");
     assert_eq!(s.recorded_commands().len(), n + 1, "one step");
     assert!(
-        toast(&s).contains("Kept in My parts with it: Example EX-EP-1"),
+        toast(&s).contains("Also saved in My parts: Example EX-EP-1"),
         "{}",
         toast(&s)
     );
@@ -1081,9 +1087,9 @@ fn a_part_naming_a_part_no_one_holds_is_offered_and_says_so() {
         .find(|l| l.trim_start().starts_with("missing "))
         .map(str::to_owned);
     assert!(
-        missing
-            .as_deref()
-            .is_some_and(|m| m.contains("Mounting plate") && m.contains("keep that part")),
+        missing.as_deref().is_some_and(
+            |m| m.contains("Mounting plate") && m.contains("Open the project that has that part")
+        ),
         "{missing:?}"
     );
     done(&mut s, "parts.back", json!({}));

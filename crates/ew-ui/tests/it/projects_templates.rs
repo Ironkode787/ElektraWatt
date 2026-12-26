@@ -223,7 +223,7 @@ fn new_project_says_why_create_waits_and_keeps_what_was_typed() {
     };
     // No folder: Create waits and says why; the rows did not move for the line.
     set(&mut h, json!({"folder": ""}));
-    assert!(reason(&h, "Choose the folder the project is made in"));
+    assert!(reason(&h, "Choose the folder for the new project"));
     assert!(h.get_by_label("Create").accesskit_node().is_disabled());
     assert_eq!(h.get_by_label("Browse…").rect(), browse, "the rows stay put");
     // No name.
@@ -244,7 +244,10 @@ fn new_project_says_why_create_waits_and_keeps_what_was_typed() {
     // A folder typed without its whole path is read from the projects folder. One that is not there yet is made by
     // Create, and the line over Create says so; a file of that name in
     // its way is refused in words.
-    assert!(reason(&h, "This folder is not there yet: Create makes it."));
+    assert!(reason(
+        &h,
+        "This folder does not exist yet. It is created when you click Create."
+    ));
     assert!(!h.get_by_label("Create").accesskit_node().is_disabled());
     let projects = tmp.0.join("config").join("projects");
     std::fs::create_dir_all(&projects).unwrap();
@@ -255,7 +258,10 @@ fn new_project_says_why_create_waits_and_keeps_what_was_typed() {
     std::fs::remove_file(projects.join("pumpstation")).unwrap();
     let folder = format!("pumpstation{}stage 1", std::path::MAIN_SEPARATOR);
     set(&mut h, json!({"folder": folder}));
-    assert!(reason(&h, "This folder is not there yet: Create makes it."));
+    assert!(reason(
+        &h,
+        "This folder does not exist yet. It is created when you click Create."
+    ));
     let target = projects.join("pumpstation").join("stage 1").join("Pump station");
     assert!(reason(&h, &target.to_string_lossy()), "the line says where");
     assert!(!h.get_by_label("Create").accesskit_node().is_disabled());

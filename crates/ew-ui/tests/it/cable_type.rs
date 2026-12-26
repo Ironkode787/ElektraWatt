@@ -279,7 +279,7 @@ fn a_cable_without_a_part_offers_its_cable_types_the_misfits_greyed() {
     for _ in 0..=misfit_row {
         d.input(&key("down"));
     }
-    let said = format!("It cannot stand there. {first_reason}");
+    let said = format!("It does not fit here. {first_reason}");
     let seen = d.texts().iter().filter(|t| t.as_str() == said).count();
     assert!(
         seen >= 2,

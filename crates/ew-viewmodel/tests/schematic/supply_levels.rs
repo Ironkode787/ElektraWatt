@@ -321,8 +321,8 @@ fn two_marks_never_stand_on_one_potential() {
     let dc = json!({"system": "supply_dc"});
     let _ = float(&mut s, dc.clone(), first);
     assert!(
-        toast(&s).starts_with("24V and 0V would stand on one potential:")
-            && toast(&s).contains("joined already"),
+        toast(&s).starts_with("24V and 0V would be on one potential because ")
+            && toast(&s).contains("already connected"),
         "{}",
         toast(&s)
     );

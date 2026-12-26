@@ -236,10 +236,10 @@ fn a_bottom_that_no_cable_leaves_leads_to_give_location() {
     };
     let (summary, cure) = words(&s);
     assert!(
-        summary.ends_with("Give the devices outside the cabinet their location."),
+        summary.ends_with("Set the location of the devices outside the cabinet."),
         "{summary}"
     );
-    let cure = cure.expect("the button");
+    let cure = cure.expect("The button");
     assert_eq!(cure.label, "Give location\u{2026}");
     done(&mut s, cure.action, cure.params);
     for i in 0..common::form(&s).table.expect("the devices").rows.len() {
@@ -308,7 +308,7 @@ fn an_enclosure_made_elsewhere_is_drawn_on_the_layout_page_and_the_cabinet_is_fi
     assert_eq!(buttons(&s)[0], "Draw -UC1 of +CAB1 on this page");
     assert_eq!(
         spec(s.dialog().unwrap(), &s).body,
-        ["+CAB1 has the enclosure -UC1 already, part EW-GEN-ENC-1: the button draws it as it is."]
+        ["+CAB1 already has the enclosure -UC1, part EW-GEN-ENC-1. The button draws it unchanged."]
     );
     assert_eq!(s.submit_form(), Outcome::Done);
     assert!(s.dialog().is_none(), "the dialog closes");
@@ -392,7 +392,7 @@ fn the_enclosure_dialog_says_on_which_page_it_draws() {
     assert_eq!(buttons(&s), ["Create", "Cancel"]);
     assert_eq!(
         spec(s.dialog().unwrap(), &s).body,
-        ["The enclosure is drawn on this page, which shows its mounting plate."]
+        ["The enclosure is drawn on this page, with its mounting plate."]
     );
     assert_eq!(s.submit_form(), Outcome::Done);
     let first = panel(&s).surface;
@@ -422,7 +422,7 @@ fn the_enclosure_dialog_says_on_which_page_it_draws() {
     );
     let d = spec(s.dialog().unwrap(), &s);
     assert!(
-        d.body[0].starts_with("This page shows ") && d.body[0].contains("-UC1"),
+        d.body[0].starts_with("This page already shows ") && d.body[0].contains("-UC1"),
         "{:?}",
         d.body
     );

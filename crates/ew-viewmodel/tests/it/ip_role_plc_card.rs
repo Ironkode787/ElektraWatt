@@ -134,7 +134,7 @@ fn the_hud_names_the_role_and_d_goes_on_from_the_offered_one() {
     let prompt = |s: &ShellModel| ew_viewmodel::command_bar::hud(s).prompt;
     assert_eq!(
         prompt(&s),
-        format!("0V \u{b7} next: a target, where 0V arrives (its source is drawn) \u{b7} {d}: source")
+        format!("0V \u{b7} next: a target for 0V. The source is already drawn \u{b7} {d}: source")
     );
     // D goes on from the offered target, not from the quarter's source: the bar names the direction D gives, and D
     // gives it.
@@ -148,7 +148,7 @@ fn the_hud_names_the_role_and_d_goes_on_from_the_offered_one() {
     assert_eq!(
         prompt(&s),
         format!(
-            "0V \u{b7} source: the potential leaves here for its targets; one per name \u{b7} {d}: target"
+            "0V \u{b7} source: the potential goes from here to the targets. One source per name \u{b7} {d}: target"
         )
     );
     // With the star on, the star's hint stands alone in the role's place.
@@ -215,25 +215,21 @@ fn a_starred_point_is_named_the_star_source_alone_in_every_direction() {
             (
                 "target".to_owned(),
                 false,
-                format!(
-                    "0V \u{b7} next: a target, where 0V arrives (its source is drawn) \u{b7} {d}: source"
-                ),
+                format!("0V \u{b7} next: a target for 0V. The source is already drawn \u{b7} {d}: source"),
                 "0V target".to_owned()
             ),
             (
                 "source".to_owned(),
                 false,
                 format!(
-                    "0V \u{b7} source: the potential leaves here for its targets; one per name \u{b7} {d}: target"
+                    "0V \u{b7} source: the potential goes from here to the targets. One source per name \u{b7} {d}: target"
                 ),
                 "0V source".to_owned()
             ),
             (
                 "target".to_owned(),
                 false,
-                format!(
-                    "0V \u{b7} next: a target, where 0V arrives (its source is drawn) \u{b7} {d}: source"
-                ),
+                format!("0V \u{b7} next: a target for 0V. The source is already drawn \u{b7} {d}: source"),
                 "0V target".to_owned()
             ),
         ]
@@ -313,7 +309,7 @@ fn a_refused_arrow_keeps_its_ghost_and_says_why() {
     );
     assert_eq!(s.tool().name(), "ip", "the tool stays armed");
     // H40 item 6: what is in the way and the way out, in words: not the rule's ID tie-break.
-    let words = "Not placed: 0V already has a source on page 101; press D for a target, or mark one source as the star";
+    let words = "Not placed: 0V already has a source on page 101. Press D for a target, or mark one source as the star.";
     let notice = s.tool_notice().expect("the reason in the HUD").to_owned();
     assert_eq!(notice, words);
     assert_eq!(

@@ -115,8 +115,8 @@ fn create_says_why_it_cannot_run() {
     };
     for (name, words) in [
         ("", "Type a name"),
-        ("a:b", "cannot hold"),
-        ("taken", "is there already"),
+        ("a:b", "cannot contain"),
+        ("taken", "already"),
     ] {
         let why = reason(&mut shell, name).unwrap_or_default();
         assert!(why.contains(words), "{name:?}: {why}");
@@ -194,7 +194,7 @@ fn templates_are_a_list_the_person_manages() {
     // "The template … is made" is a success: a toast with the success mark, not the banner's warning triangle.
     assert_eq!(shell.banner(), None);
     let toast = shell.toast().expect("the result's toast");
-    assert!(toast.text.contains("is made"), "{}", toast.text);
+    assert!(toast.text.contains("was created"), "{}", toast.text);
     assert_eq!(toast.tone(), ew_viewmodel::notifications::NoteTone::Success);
     assert_eq!(
         shell.settings().basic_project.as_deref(),
@@ -226,7 +226,7 @@ fn templates_are_a_list_the_person_manages() {
         "the folder stays on the disk"
     );
     let text = shell.describe();
-    assert!(text.contains("Its folder stays on the disk"), "{text}");
+    assert!(text.contains("The folder stays on the disk"), "{text}");
     assert!(
         text.contains("template 1 (for new projects) \"Cabinet standard\"") && !text.contains("template 2"),
         "{text}"
@@ -244,7 +244,7 @@ fn the_wizards_name_makes_the_folder_and_the_lists_name() {
     done(&mut shell, "wizard.goto", json!({"step": 9}));
     done(&mut shell, "wizard.folder", json!({"folder": path(&tmp.0)}));
     let refused = crate::common::failed(&mut shell, "wizard.set", json!({"field": "name", "value": "a:b"}));
-    assert!(refused.contains("cannot hold"), "{refused}");
+    assert!(refused.contains("cannot contain"), "{refused}");
     done(
         &mut shell,
         "wizard.set",
@@ -264,7 +264,10 @@ fn the_wizards_name_makes_the_folder_and_the_lists_name() {
         "wizard.set",
         json!({"field": "name", "value": "Food plant standard"}),
     );
-    assert!(taken.contains("Another company standard is called"), "{taken}");
+    assert!(
+        taken.contains("Another company standard is already called"),
+        "{taken}"
+    );
     shell.shutdown();
 }
 
@@ -277,7 +280,7 @@ fn the_check_level_is_set_in_the_window_in_words() {
     done(&mut shell, "project.check_level", json!({}));
     let text = shell.describe();
     assert!(
-        text.contains("Before drawings go out, the program checks them."),
+        text.contains("how strictly the drawings are checked before they are issued."),
         "the purpose: {text}"
     );
     assert!(text.contains("field \"Check level\": \"Pre-delivery\""), "{text}");
@@ -373,7 +376,7 @@ fn the_new_project_dialog_sees_a_folder_made_outside_when_the_window_asks() {
     };
     assert_eq!(
         note(&shell).as_deref(),
-        Some("This folder is not there yet: Create makes it.")
+        Some("This folder does not exist yet. It is created when you click Create.")
     );
     std::fs::create_dir_all(&folder).expect("the folder made outside");
     assert!(note(&shell).is_some(), "read once for the fields as they stand");
@@ -403,7 +406,10 @@ fn a_gone_folder_reads_as_the_card_says_and_one_without_a_project_says_so() {
         panic!("the Company standards dialog")
     };
     let what: Vec<&str> = d.rows.iter().map(|r| r.what.as_str()).collect();
-    assert_eq!(what, ["Its folder was not found", "Its folder holds no project"]);
+    assert_eq!(
+        what,
+        ["The folder was not found", "The folder contains no project"]
+    );
     done(&mut shell, "ui.dismiss", json!({}));
     done(&mut shell, "file.new", json!({}));
     done(
@@ -414,7 +420,7 @@ fn a_gone_folder_reads_as_the_card_says_and_one_without_a_project_says_so() {
     let d = shell.dialog().expect("New project").clone();
     assert_eq!(
         spec(&d, &shell).primary.disabled.as_deref(),
-        Some("Its folder was not found")
+        Some("The folder was not found")
     );
 }
 
@@ -475,10 +481,10 @@ fn edit_is_greyed_on_a_company_standard_that_cannot_be_opened() {
         (edit.disabled, d.rows[i].what.clone())
     };
     let (why, what) = edit(&gone);
-    assert_eq!(why.as_deref(), Some("Its folder was not found"));
+    assert_eq!(why.as_deref(), Some("The folder was not found"));
     assert_eq!(why, Some(what), "the row's words");
     let (why, what) = edit(&empty);
-    assert_eq!(why.as_deref(), Some("Its folder holds no project"));
+    assert_eq!(why.as_deref(), Some("The folder contains no project"));
     assert_eq!(why, Some(what), "the row's words");
     assert_eq!(edit(&kept).0, None);
 }
@@ -611,18 +617,18 @@ fn the_followers_follow_until_typed_and_a_number_is_one_line() {
     );
     assert_eq!(
         problem,
-        Some(("reference", "A job number is one line.".to_owned()))
+        Some(("reference", "A job number must be a single line.".to_owned()))
     );
     let d = shell.dialog().unwrap().clone();
     assert_eq!(
         spec(&d, &shell).primary.disabled.as_deref(),
-        Some("A job number is one line."),
+        Some("A job number must be a single line."),
         "Create waits"
     );
     let (_, _, problem) = set(&mut shell, json!({"reference": "2612", "drawing_id": "EL\t7"}));
     assert_eq!(
         problem,
-        Some(("drawing_id", "A drawing number is one line.".to_owned()))
+        Some(("drawing_id", "A drawing number must be a single line.".to_owned()))
     );
     let (_, _, problem) = set(&mut shell, json!({"drawing_id": "EL-7"}));
     assert_eq!(problem, None);

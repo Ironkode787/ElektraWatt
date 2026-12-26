@@ -24,7 +24,7 @@ fn line(shell: &ShellModel) -> String {
 fn a_font_file_prints_the_page_and_use_noto_sans_takes_it_back() {
     let tmp = Tmp::new("typeface-choice");
     let mut shell = tmp.sample_in(Mode::Headless, true, "101");
-    assert_eq!(line(&shell), "Noto Sans, which comes with the program");
+    assert_eq!(line(&shell), "Noto Sans, built-in");
     let before = page(&shell);
     let font = tmp.0.join("RoutedGothic-Regular.ttf");
     std::fs::write(&font, FONT).unwrap();
@@ -36,12 +36,12 @@ fn a_font_file_prints_the_page_and_use_noto_sans_takes_it_back() {
     );
     assert_eq!(
         line(&shell),
-        "Routed Gothic (RoutedGothic-Regular.ttf), a font file the project holds"
+        "Routed Gothic (RoutedGothic-Regular.ttf), a font file in the project"
     );
     assert!(shell.typeface_line().unwrap().own);
     assert_ne!(page(&shell), before, "the open page prints in it");
     done(&mut shell, "text_styles.typeface_clear", json!({}));
-    assert_eq!(line(&shell), "Noto Sans, which comes with the program");
+    assert_eq!(line(&shell), "Noto Sans, built-in");
     assert_eq!(page(&shell), before);
 }
 
@@ -106,5 +106,5 @@ fn a_file_that_is_no_font_is_refused_in_words() {
             "no folder in {message}"
         );
     }
-    assert_eq!(line(&shell), "Noto Sans, which comes with the program");
+    assert_eq!(line(&shell), "Noto Sans, built-in");
 }

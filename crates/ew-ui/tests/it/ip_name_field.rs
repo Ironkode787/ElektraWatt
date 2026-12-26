@@ -62,7 +62,7 @@ fn p_d_and_b_stay_with_the_ip_name_field_while_it_has_the_focus() {
     assert_eq!(h.state().shell().tool().name(), "ip", "B arms no black box tool");
     assert_eq!(direction(&h), second, "D does not reach the tool");
     assert_eq!(h.state().shell().revision(), rev);
-    // "Enter or Tab ends the name and gives the keys back to the tool." Enter sends the name, the
+    // "Enter or Tab confirms the name." Enter sends the name, the
     // field gives up the focus, and D turns the tool again.
     press(&mut h, Key::Enter);
     assert_eq!(ghost_name(&h), "X1");
@@ -80,7 +80,7 @@ fn ghost_name(h: &Harness<'_, App>) -> String {
     }
 }
 
-/// "Enter or Tab ends the name and gives the keys back to the tool." Tab does what Enter does: the
+/// "Enter or Tab confirms the name." Tab does what Enter does: the
 /// focus goes to no other widget, Tab does not reach the canvas, and D turns the tool again.
 #[test]
 fn tab_ends_the_ip_name_and_gives_the_keys_back_to_the_tool() {
@@ -108,7 +108,7 @@ fn tab_ends_the_ip_name_and_gives_the_keys_back_to_the_tool() {
 /// The field's tooltip names the keys that end it (doc 16a P8).
 #[test]
 fn the_ip_name_tooltip_names_the_keys_that_end_it() {
-    const TIP: &str = "Enter or Tab ends the name and gives the keys back to the tool";
+    const TIP: &str = "Enter or Tab confirms the name";
     assert_eq!(
         ew_viewmodel::strings::text(ew_viewmodel::key!("action-ip-name-hint")),
         TIP
@@ -677,7 +677,7 @@ fn a_direction_clicked_where_the_tool_proposed_it_holds() {
 }
 
 /// Interruption chosen on the bar while the page list had the focus; D then jumped in the page list and Ctrl+Z
-/// said "No navigator row", leaving the point. A tool chosen takes the keys to the canvas: D turns its direction, and
+/// said "There is no navigator row", leaving the point. A tool chosen takes the keys to the canvas: D turns its direction, and
 /// one Ctrl+Z takes back the point just placed.
 #[test]
 fn a_tool_chosen_while_a_navigator_has_the_focus_takes_the_keys() {

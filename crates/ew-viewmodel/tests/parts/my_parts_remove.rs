@@ -97,7 +97,11 @@ fn a_starter_part_nothing_uses_is_removed_from_the_project() {
     done(&mut s, "parts.open", json!({"part": "EW-GEN-RLY-1"}));
     done(&mut s, "parts.remove", json!({}));
     assert!(!held(&s), "taken out of the project");
-    assert!(toast(&s).contains("its library still offers it"), "{}", toast(&s));
+    assert!(
+        toast(&s).contains("its library. Undo restores it"),
+        "{}",
+        toast(&s)
+    );
     done(&mut s, "edit.undo", json!({}));
     assert!(held(&s));
     s.shutdown();
@@ -227,7 +231,7 @@ fn a_part_taken_out_of_my_parts_is_kept_again() {
     assert_eq!(lives(&s), Lives::OnlyHere);
     done(&mut s, "parts.open", json!({"part": "FT-9"}));
     done(&mut s, "parts.keep", json!({}));
-    assert_eq!(toast(&s), "FT-9 is kept in My parts with Example EP-9.");
+    assert_eq!(toast(&s), "Saved FT-9 in My parts together with Example EP-9.");
     assert_eq!(lives(&s), Lives::Mine);
     done(&mut s, "parts.open", json!({"part": "EP-9"}));
     assert_eq!(lives(&s), Lives::Mine);

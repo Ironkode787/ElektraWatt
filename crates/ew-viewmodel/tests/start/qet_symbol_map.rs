@@ -57,7 +57,7 @@ fn the_import_card_says_the_map_beside_the_file_was_read_and_its_row_binds() {
     assert!(
         spec.body
             .iter()
-            .any(|l| l.contains("symbol-map.csv beside the file was read (1 row)")),
+            .any(|l| l.contains("symbol-map.csv next to the file was read (1 row)")),
         "{:?}",
         spec.body
     );

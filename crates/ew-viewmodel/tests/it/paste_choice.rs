@@ -205,7 +205,7 @@ fn the_paste_choice_in_the_shell() {
     waits_for_the_choice(p2.dispatch("edit.paste_clip", &json!({ "text": text })));
     assert_ne!(p2.tool().name(), "paste", "no paste tool before the choice");
     // The prompt is short, since the card holds the choice; the HUD shows the same text.
-    let prompt = "Another version of FX-MCB-1PN (Fixture) is in the project; choose in the card below";
+    let prompt = "Another version of FX-MCB-1PN (Fixture) is in the project. Choose in the card below";
     assert_eq!(p2.status_fields(false)[0], prompt);
     assert_eq!(ew_viewmodel::command_bar::hud(&p2).prompt, prompt);
     let card = p2.property_grid().card().expect("the choice card");
@@ -279,7 +279,7 @@ fn the_paste_choice_in_the_shell() {
     // The HUD's prompt follows the card: the update card's own, not the choice's.
     assert_eq!(
         ew_viewmodel::command_bar::hud(&p1).prompt,
-        "Apply the update in the card below; the paste follows"
+        "Apply the update in the card below. Pasting then continues"
     );
     done(&mut p1, "preview.apply", json!({}));
     assert_eq!(held_version(&mut p1), "1.0.1");

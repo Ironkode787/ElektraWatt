@@ -135,7 +135,7 @@ fn the_pins_a_card_part_gains_wait_for_draw_the_rest() {
     let said = save_asked(&mut s);
     assert!(
         said.iter()
-            .any(|l| l.contains("the 8 pins the part gains are on no page yet")),
+            .any(|l| l.contains("the 8 new pins of the part are not on a page yet")),
         "{said:?}"
     );
     done(&mut s, "parts.back", json!({}));
@@ -210,7 +210,7 @@ fn a_card_never_goes_on_before_its_page() {
     let card = card_of(&s, station, "WIDE-32");
     let before = schematic(&s);
     let why = crate::common::failed(&mut s, "plc.module_draw", json!({"folio": "104"}));
-    assert!(why.contains("cannot be made"), "said in words: {why}");
+    assert!(why.contains("cannot be created"), "said in words: {why}");
     assert_eq!(schematic(&s), before, "no page made, none before 104");
     assert!(
         boxes_on(&mut s, "104", card).is_empty(),
@@ -451,7 +451,7 @@ fn a_full_section_refuses_the_card_whole() {
     let card = card_of(&s, station, "WIDE-32");
     let before = schematic(&s);
     let why = crate::common::failed(&mut s, "plc.module_draw", json!({"folio": "104"}));
-    assert!(why.contains("cannot be made"), "said in words: {why}");
+    assert!(why.contains("cannot be created"), "said in words: {why}");
     assert_eq!(schematic(&s), before, "no page made");
     assert!(
         boxes_on(&mut s, "104", card).is_empty(),
@@ -475,7 +475,7 @@ fn a_full_section_names_the_same_thing_on_every_path() {
     station(&mut s, &["WIDE-32"]);
     let named = |why: String| {
         let (_, rest) = why.split_once(" for ").expect("names what it draws");
-        let (what, _) = rest.split_once(" cannot be made").expect("said in words");
+        let (what, _) = rest.split_once(" cannot be created").expect("said in words");
         what.to_owned()
     };
     let own = crate::common::failed(&mut s, "plc.rack_next", json!({"step": "draw"}));
@@ -680,10 +680,10 @@ fn a_card_over_pages_deleted_in_the_navigator_takes_the_pages_it_empties() {
     done(&mut s, "navigator.row", json!({"kind": kind, "key": key}));
     let _ = s.dispatch("navigator.delete", &json!({"kind": kind}));
     let said = s.preview_pane().notice_words();
-    let going: Vec<&String> = said.iter().filter(|n| n.ends_with("goes with it")).collect();
+    let going: Vec<&String> = said.iter().filter(|n| n.ends_with("is moved with it")).collect();
     assert_eq!(going.len(), 1, "{said:?}");
     assert!(
-        going[0].starts_with(&format!("Page {}, made for ", old[1].0)),
+        going[0].starts_with(&format!("Page {}, created for ", old[1].0)),
         "{said:?}"
     );
     done(&mut s, "preview.apply", json!({}));

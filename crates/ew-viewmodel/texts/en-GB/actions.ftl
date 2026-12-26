@@ -241,14 +241,14 @@ action-nav-show = Show
 action-fluid-draw-terminal = Draw the valve terminal on a fluid page…
 
 action-tool-ip = Interruption point
-tooltip-tool-ip = Where a wire leaves this page and goes on at an arrow of the same name, here or on another page.
+tooltip-tool-ip = A wire leaves the page here and continues at an arrow with the same name, on this page or another one.
 action-tool-black-box = Black box…
 action-tool-ip-direction = Interruption point direction
 action-tool-star-source = Star source
 action-ip-name = Interruption point name
 
 # The name field's tooltip names the keys that end it.
-action-ip-name-hint = Enter or Tab ends the name and gives the keys back to the tool
+action-ip-name-hint = Enter or Tab confirms the name
 action-ip-external = External reference
 action-ip-continue-on = Continue on page…
 # The selected interruption points are where the supply comes in from another drawing set.
@@ -427,7 +427,7 @@ palette-title = Command palette
 palette-hint = Type a command…
 palette-no-match = No matching command
 palette-form-hint = Enter applies · Esc goes back
-palette-form-hint-preview = Enter shows the preview: nothing changes before Apply · Esc goes back
+palette-form-hint-preview = Enter shows the preview, and nothing changes until you choose Apply · Esc goes back
 palette-form-back = Back
 palette-form-preview = Show preview
 palette-form-apply = Apply
@@ -773,7 +773,7 @@ keymap-error-modifier = Unknown or repeated modifier { $p0 } in “{ $p1 }”.
 keymap-error-toml = It is not valid TOML.
 keymap-error-meta = The file has no [meta] table with version = 1.
 keymap-error-bind = Binding { $p0 } needs keys, action and context as texts.
-keymap-error-context = Binding { $p0 } names the unknown context “{ $p1 }”.
+keymap-error-context = Binding { $p0 } has the unknown context “{ $p1 }”.
 keymap-conflict = { $p0 } is bound twice in the { $p1 } context: { $p2 }
 keymap-shadow = { $p0 } in the { $p1 } context shadows { $p2 }
 keymap-ctrl-alt = { $p0 } uses Ctrl+Alt, which is AltGr on many layouts
@@ -790,13 +790,13 @@ keymap-preset-custom = Preset: { $p0 }, with your changes
 keymap-custom-name = { $p0 } (changed)
 keymap-record = Record
 keymap-reset = Reset
-keymap-reset-default = The action has its default keys; record a key to change them
+keymap-reset-default = The action has its default keys. Record a key to change them.
 keymap-recording = Press a shortcut…
 keymap-custom = Changed
 keymap-shadows = Shadows
 keymap-refused = { $p0 } was not set:
 keymap-unused = Unused, the action is unknown: { $p0 } ({ $p1 })
-keymap-menu-key = The Menu key cannot be bound: the window system does not report it.
+keymap-menu-key = The Menu key cannot be used for a shortcut.
 
 # W40a 5c: a refused recording says what is in the way, with the context as the editor's column names it.
 keymap-taken = { $p0 } is already { $p1 } { $p2 }.

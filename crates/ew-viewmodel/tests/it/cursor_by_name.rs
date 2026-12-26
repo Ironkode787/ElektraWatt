@@ -45,15 +45,15 @@ fn the_cursor_goes_to_a_pin_or_a_symbol_by_its_name() {
     // What the page shown does not draw, and two ways at once, in words.
     assert_eq!(
         failed(&mut s, "cursor.set", json!({"pin": "-102F1:9"})),
-        "No pin “-102F1:9” is drawn on the page shown; name one as the page text does: -102F1:2"
+        "Pin “-102F1:9” is not on the current page. Enter a pin as in the page text: -102F1:2."
     );
     assert_eq!(
         failed(&mut s, "cursor.set", json!({"tag": "-101F1"})),
-        "No symbol of -101F1 is drawn on the page shown"
+        "-101F1 has no symbol on the current page"
     );
     assert_eq!(
         failed(&mut s, "cursor.set", at(cp.at, json!({"pin": "-102F1:2"}))),
-        "Name the place one way: x_mm and y_mm, a pin or a tag"
+        "Specify the position in one way only: x_mm and y_mm, a pin or a tag"
     );
     assert_eq!(cursor(&s), by_mm, "a refused step leaves the cursor");
 }

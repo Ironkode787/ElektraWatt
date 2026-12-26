@@ -461,7 +461,10 @@ fn an_export_cancelled_in_the_window_is_cancelled_in_the_replay_and_writes_no_fi
         send(h, "select.set", json!({"refs": ["tag:-101F1"]}));
     });
     assert!(!tmp.path("window/cancelled.pdf").exists());
-    assert!(state.contains("Export cancelled; no file written."), "{state}");
+    assert!(
+        state.contains("Export cancelled. No file was written."),
+        "{state}"
+    );
     let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
     assert!(
         text.contains(
@@ -539,7 +542,10 @@ fn a_wait_line_lets_go_only_the_jobs_it_names() {
         send(h, "select.set", json!({"refs": ["tag:-101F1"]}));
     });
     assert!(!tmp.path("window/one.pdf").exists() && tmp.path("window/one.zip").exists());
-    assert!(state.contains("Export cancelled; no file written."), "{state}");
+    assert!(
+        state.contains("Export cancelled. No file was written."),
+        "{state}"
+    );
     let text = std::fs::read_to_string(tmp.path("window/session.ewui")).unwrap();
     assert_eq!(waited_for(&text), [["package"], ["pdf"]], "{text}");
     let (code, transcript, replayed) = replay(&tmp, "replay", &text);

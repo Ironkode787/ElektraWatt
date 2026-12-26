@@ -772,7 +772,7 @@ fn an_update_of_one_copy_drawn_otherwise_counts_one() {
     assert_eq!(s.preview_pane().entities().len(), 1, "one line in Changes");
     assert_eq!(
         ew_viewmodel::status::waiting_text(&s).as_deref(),
-        Some("1 change waits for Apply")
+        Some("1 change not applied yet")
     );
     let line = ew_viewmodel::script::card_summary(&s).expect("the card's line");
     assert!(line.ends_with(" \u{b7} 1 library item"), "{line}");
@@ -1130,7 +1130,7 @@ fn a_pin_renamed_on_a_placed_part_asks_first_and_saves_in_one_step() {
         spec.title
     );
     // Per device the pins that change on its page, a line of its own under On the pages, and that another project keeps
-    // its copy until it says Update.
+    // its copy until you open it and choose Update.
     let sections = ew_viewmodel::shell::parts::dialogs::save_part_sections(card);
     assert!(
         sections[0].0 == "On the pages"
@@ -1142,7 +1142,7 @@ fn a_pin_renamed_on_a_placed_part_asks_first_and_saves_in_one_step() {
         body.contains(&format!("{} on page ", card.devices[0]))
             && body.contains("pin 13 becomes 23, pin 14 becomes 24")
             && body.contains(
-                "Another project that holds it keeps its copy until it is opened there and says Update"
+                "Other projects with this part keep their copy until you open them and choose Update"
             ),
         "{body}"
     );

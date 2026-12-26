@@ -192,7 +192,7 @@ fn messages_rows_badges_and_header() {
     dispatch(&mut h, "messages.show", json!({"on": true}));
     settle(&mut h);
     // While findings are pending, one sentence under the header says what pending means.
-    let note = "Findings not counted yet are on the page you are editing: they count once you leave that page or run a check.";
+    let note = "Findings that are not counted yet are on the page you are editing. They are counted when you leave that page or run a check.";
     assert!(h.query_by_label(note).is_none(), "nothing pending yet");
     place_ip(&mut h, "K32PEND");
     settle(&mut h);

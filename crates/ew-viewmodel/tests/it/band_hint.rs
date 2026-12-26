@@ -24,10 +24,13 @@ fn a_band_says_what_its_way_takes_while_it_is_drawn() {
     done(&mut s, "canvas.press", at(from, json!({})));
     done(&mut s, "canvas.pointer", at(right, json!({})));
     let hint = s.tool_hint();
-    assert!(hint.starts_with("Drawn to the right: selects only"), "{hint}");
+    assert!(hint.starts_with("Dragged to the right: selects only"), "{hint}");
     done(&mut s, "canvas.pointer", at(left, json!({})));
     let hint = s.tool_hint();
-    assert!(hint.starts_with("Drawn to the left: selects all"), "{hint}");
+    assert!(
+        hint.starts_with("Dragged to the left: selects everything"),
+        "{hint}"
+    );
     done(&mut s, "canvas.release", at(left, json!({})));
     assert!(!s.tool_hint().starts_with("Drawn"), "{}", s.tool_hint());
 }

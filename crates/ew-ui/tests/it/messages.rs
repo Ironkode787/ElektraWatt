@@ -951,12 +951,12 @@ fn the_card_says_whether_a_fix_previews_or_opens_a_form() {
         (
             "en",
             "Previews changes before applying.",
-            "Opens the place where you finish it.",
+            "Opens the place where you can complete the fix.",
         ),
         (
             "nl",
-            "Toont eerst een voorbeeld vóór toepassen.",
-            "Opent de plek waar u het afmaakt.",
+            "Toont een voorbeeld voordat de wijzigingen worden toegepast.",
+            "Opent de plek waar u de oplossing kunt voltooien.",
         ),
     ] {
         dispatch(&mut h, "view.language", json!({ "value": lang }));

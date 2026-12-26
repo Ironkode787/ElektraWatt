@@ -195,7 +195,7 @@ fn a_cp_off_the_card_is_refused_in_words() {
     );
     // A device neither wired to the card nor attachable to it: the words say what to do.
     assert!(
-        toast.contains(&format!("wire {coil_tag} to a pin of -")),
+        toast.contains(&format!("Wire {coil_tag} to a pin of -")),
         "{toast}"
     );
     assert!(!toast.contains('@'), "no record IDs: {toast}");
@@ -475,7 +475,7 @@ fn a_device_wired_to_two_card_pins_asks_which() {
     assert_eq!(
         toast,
         format!(
-            "{switch} is wired to 2 pins of {card} ({card}:2, {card}:3): drop the channel on the module's pin you mean."
+            "{switch} is wired to 2 pins of {card} ({card}:2, {card}:3). Drop the channel on the correct pin of the module."
         )
     );
 }
@@ -938,7 +938,7 @@ fn a_channel_of_a_module_drawn_nowhere_says_how_to_draw_it() {
         );
         let said = common::toast(&s);
         assert!(
-            said.contains("stands on no schematic page yet") && said.contains("Place here"),
+            said.contains("is not on a schematic page yet") && said.contains("Place here"),
             "{said}"
         );
     }

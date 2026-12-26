@@ -64,7 +64,7 @@ fn route_that_lays_nothing_removes_the_ways_of_wires_the_cabinet_no_longer_lays(
     let lead = ew_viewmodel::strings::render(&card.lead);
     assert!(
         lead.starts_with("Route: cabinet +CAB. ")
-            && lead.contains(" of wires this cabinet no longer lays are removed. "),
+            && lead.contains(" of wires that are no longer in this cabinet are removed. "),
         "{lead}"
     );
     let before = shell.revision();
@@ -73,7 +73,7 @@ fn route_that_lays_nothing_removes_the_ways_of_wires_the_cabinet_no_longer_lays(
     assert!(
         toasts(&shell)
             .iter()
-            .any(|t| t.starts_with("Removed ") && t.ends_with(" ways of wires +CAB no longer lays.")),
+            .any(|t| t.starts_with("Removed ") && t.ends_with(" wires that are no longer laid in +CAB.")),
         "{:?}",
         toasts(&shell)
     );
@@ -81,7 +81,7 @@ fn route_that_lays_nothing_removes_the_ways_of_wires_the_cabinet_no_longer_lays(
     assert!(
         toasts(&shell)
             .iter()
-            .any(|t| t == "Every wire of +CAB has its way."),
+            .any(|t| t == "All wires of +CAB are routed."),
         "{:?}",
         toasts(&shell)
     );
@@ -112,7 +112,7 @@ fn route_on_902_opens_the_cabinets_card_and_apply_stores_the_ways() {
     assert!(
         toasts(&shell)
             .iter()
-            .any(|t| t == "Every wire of +CAB has its way."),
+            .any(|t| t == "All wires of +CAB are routed."),
         "{:?}",
         toasts(&shell)
     );
@@ -149,7 +149,7 @@ fn route_on_902_opens_the_cabinets_card_and_apply_stores_the_ways() {
         .find(|r| r.cells[0] == "103.8")
         .expect("103.8");
     assert!(
-        typed.cells[1].starts_with("keeps 800 mm; Route gives "),
+        typed.cells[1].starts_with("keeps 800 mm · Route calculates "),
         "{}",
         typed.cells[1]
     );
@@ -168,7 +168,7 @@ fn route_on_902_opens_the_cabinets_card_and_apply_stores_the_ways() {
     );
     assert_eq!(
         groups[5].tick.as_ref().map(|t| t.words.as_str()),
-        Some("Route every wire again (0 more: every wire is planned)")
+        Some("Route all wires again (all wires are already included)")
     );
     // The canvas shows the cabinet whole while the card is open; the view comes back when it closes.
     assert!(shell.canvas().unwrap().region().is_some(), "the cabinet whole");
@@ -210,7 +210,7 @@ fn route_on_902_opens_the_cabinets_card_and_apply_stores_the_ways() {
     assert!(
         toasts(&shell)
             .iter()
-            .any(|t| t.contains("The ways of ") && t.ends_with(" wires no longer hold.")),
+            .any(|t| t.contains("The routes of ") && t.ends_with(" wires are no longer valid.")),
         "{:?}",
         toasts(&shell)
     );
@@ -219,7 +219,7 @@ fn route_on_902_opens_the_cabinets_card_and_apply_stores_the_ways() {
         "drawn dashed"
     );
     let offered = shell.notifications().visible().iter().any(|n| {
-        n.text.starts_with("Turned -X1031. The ways of ")
+        n.text.starts_with("Turned -X1031. The routes of ")
             && n.label("route") == "Route"
             && !n.label("undo").is_empty()
     });
@@ -236,7 +236,7 @@ fn route_on_902_opens_the_cabinets_card_and_apply_stores_the_ways() {
     assert!(lead.starts_with("Route: cabinet +CAB. "), "{lead}");
     // The cylinder sensors' wires are the sample's only ones made on site, as the lead says.
     assert!(
-        lead.ends_with(" a way through the ducts; 6 are made on site. Nothing has changed yet."),
+        lead.ends_with(" are routed through the ducts; 6 are made on site. Nothing has changed yet."),
         "{lead}"
     );
     assert!(
@@ -367,9 +367,9 @@ fn route_names_the_ways_it_removes_also_when_it_lays_other_wires() {
     assert!(words.contains("101.8"), "{words}");
     done(&mut shell, "preview.apply", json!({}));
     assert!(
-        toasts(&shell)
-            .iter()
-            .any(|t| t.starts_with("Routed ") && t.contains(" Removed ") && t.contains(" no longer lays.")),
+        toasts(&shell).iter().any(|t| t.starts_with("Routed ")
+            && t.contains(" Removed ")
+            && t.contains(" no longer laid in ")),
         "{:?}",
         toasts(&shell)
     );
@@ -575,27 +575,26 @@ fn the_lead_names_the_wires_made_on_site_only_where_there_are_any() {
     };
     assert_eq!(
         lead(3, 0),
-        "Route: cabinet +CAB. 3 wires get a way through the ducts. Nothing has changed yet."
+        "Route: cabinet +CAB. 3 wires are routed through the ducts. Nothing has changed yet."
     );
     assert_eq!(
         lead(1, 1),
-        "Route: cabinet +CAB. 1 wire gets a way through the ducts; 1 is made on site. Nothing has changed yet."
+        "Route: cabinet +CAB. 1 wire is routed through the ducts; 1 is made on site. Nothing has changed yet."
     );
     assert_eq!(
         lead(3, 2),
-        "Route: cabinet +CAB. 3 wires get a way through the ducts; 2 are made on site. Nothing has changed yet."
+        "Route: cabinet +CAB. 3 wires are routed through the ducts; 2 are made on site. Nothing has changed yet."
     );
     assert!(strings::set_locale("nl"));
     let (none, two) = (lead(1, 0), lead(3, 2));
     assert!(strings::set_locale("en"));
     assert_eq!(
         none,
-        "Routeren: kast +CAB. 1 draad krijgt een loop door de kabelgoot. Er is nog niets veranderd."
+        "Routeren: kast +CAB. 1 draad wordt door de kabelgoot geleid. Er is nog niets veranderd."
     );
     assert_eq!(
         two,
-        "Routeren: kast +CAB. 3 draden krijgen een loop door de kabelgoot; 2 worden ter plaatse gemaakt. Er is nog niets \
-         veranderd."
+        "Routeren: kast +CAB. 3 draden worden door de kabelgoot geleid; 2 worden ter plaatse gemaakt. Er is nog niets veranderd."
     );
 }
 
@@ -603,7 +602,7 @@ fn the_lead_names_the_wires_made_on_site_only_where_there_are_any() {
 fn says_stale_ways(shell: &ShellModel, start: &str) -> bool {
     shell.notifications().visible().iter().any(|n| {
         n.text.starts_with(start)
-            && n.text.contains(" no longer hold")
+            && n.text.contains(" are no longer valid")
             && n.label("route") == "Route"
             && !n.label("undo").is_empty()
     })
@@ -644,7 +643,7 @@ fn a_move_typed_in_properties_or_dragged_says_the_ways_it_leaves() {
         "{ways:?}"
     );
     assert!(
-        says_stale_ways(&shell, "Moved -104E1. The way"),
+        says_stale_ways(&shell, "Moved -104E1. The route"),
         "{:?}",
         toasts(&shell)
     );
@@ -663,6 +662,6 @@ fn a_move_typed_in_properties_or_dragged_says_the_ways_it_leaves() {
     done(&mut shell, "canvas.pointer", common::at(to, json!({})));
     done(&mut shell, "canvas.release", common::at(to, json!({})));
     assert_ne!(lamp(&shell, "-104E2").pose, before.pose, "-104E2 is dragged");
-    assert!(says_stale_ways(&shell, "The way"), "{:?}", toasts(&shell));
+    assert!(says_stale_ways(&shell, "The route"), "{:?}", toasts(&shell));
     shell.shutdown();
 }

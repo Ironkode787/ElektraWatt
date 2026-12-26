@@ -115,7 +115,7 @@ fn properties_name_the_door_in_the_window_s_language() {
 }
 
 /// The page Surface… puts on show takes the keys: I, which its hint gives for Place next, went to the page list, which
-/// said "No navigator row".
+/// said "There is no navigator row".
 #[test]
 fn a_faces_page_takes_the_keys_from_the_list() {
     let tmp = Tmp::new("surface-page-keys");

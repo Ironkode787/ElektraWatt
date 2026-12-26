@@ -253,7 +253,7 @@ fn r2_a_place_takes_one_infeed() {
     let _ = float(&mut s, pe, free.expect("the other clamp").at);
     let said = toast(&s);
     assert!(said.starts_with("PE cannot come in at -"), "{said}");
-    assert!(said.contains("PE comes in there already"), "{said}");
+    assert!(said.contains("PE already comes in there"), "{said}");
     assert_eq!(s.revision(), rev);
     s.shutdown();
 }
@@ -498,8 +498,8 @@ fn r10_a_new_infeed_beside_two_supplies_has_an_origin() {
     select(&mut s, &all);
     done(&mut s, "ip.supply_in", json!({}));
     for (field, says) in [
-        ("location", "‹varies› (2); new: +Supply"),
-        ("device", "‹varies› (2); new: -X0"),
+        ("location", "‹varies› (2), new: +Supply"),
+        ("device", "‹varies› (2), new: -X0"),
     ] {
         assert_eq!(origin_field(&s, field).1.as_deref(), Some(says));
     }
@@ -734,7 +734,7 @@ fn r22_a_name_borne_elsewhere_is_placed_and_said() {
     assert_eq!(float(&mut s, three(), first), Outcome::Done, "{}", toast(&s));
     let said = toast(&s);
     assert!(
-        said.contains("Other potentials are named L1, N and PE already"),
+        said.contains("Other potentials are already named L1, N and PE"),
         "{said}"
     );
     assert!(said.contains("page 101"), "{said}");
@@ -745,7 +745,7 @@ fn r22_a_name_borne_elsewhere_is_placed_and_said() {
     done(&mut s, "ip.supply_in", json!({}));
     let lines = s.form_table_note(&form(&s), None).join("\n");
     assert!(
-        lines.contains("Other potentials are named L1, N and PE already"),
+        lines.contains("Other potentials are already named L1, N and PE"),
         "{lines}"
     );
     s.shutdown();

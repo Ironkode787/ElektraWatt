@@ -33,7 +33,7 @@ fn a_copied_bus_device_is_said_to_need_its_bus_line_and_address() {
         .find(|t| t.starts_with("Copied"))
         .unwrap_or_else(|| toast(&s));
     assert!(
-        said.starts_with("Copied 1 page: 211. The copy: ") && said.contains(bus),
+        said.starts_with("Copied 1 page: 211. Copy: ") && said.contains(bus),
         "{said}"
     );
 }

@@ -832,11 +832,11 @@ mod tests {
         }
         assert_eq!(
             en[2],
-            "git refused to change the repository's settings (exit code 3)"
+            "git could not change the settings of the repository (exit code 3)"
         );
         assert_eq!(
             nl[2],
-            "git weigerde de instellingen van de repository te wijzigen (afsluitcode 3)"
+            "git kon de instellingen van de repository niet wijzigen (afsluitcode 3)"
         );
     }
 }

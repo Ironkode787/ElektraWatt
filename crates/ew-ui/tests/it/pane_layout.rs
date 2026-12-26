@@ -191,7 +191,7 @@ fn the_renderer_field_says_why_in_its_tooltip() {
     settle(&mut h);
     settle(&mut h);
     assert!(
-        h.query_by_label("The canvas draws on the CPU").is_some(),
+        h.query_by_label("The canvas is drawn by the CPU").is_some(),
         "the renderer's tooltip"
     );
 }

@@ -474,7 +474,7 @@ fn terminals_a_group_joins_through_another_are_refused_naming_it() {
     match s.dispatch("strip.bridge", &json!({})) {
         ew_viewmodel::shell::Outcome::Refused { reason } => assert_eq!(
             reason.english(),
-            "Bridge BR1 joins -X1021:2 and -X1021:4 already; select terminals it does not join"
+            "Bridge BR1 already joins -X1021:2 and -X1021:4. Select terminals that are not joined by this bridge."
         ),
         other => panic!("{other:?}"),
     }
@@ -528,7 +528,7 @@ fn the_selection_must_be_terminals_of_one_strip() {
     assert!(!item.enabled);
     assert_eq!(
         item.reason.as_deref(),
-        Some("The selected terminals belong to more than one strip; select terminals of one strip")
+        Some("The selected terminals belong to more than one strip. Select terminals of one strip.")
     );
 }
 
@@ -1120,7 +1120,7 @@ fn se13_take_out_of_the_bridge() {
     assert_eq!(last(&s, 1), (vec!["edit.delete".to_owned()], br1.clone()));
     assert!(
         s.describe()
-            .contains("toast \"Took 4 terminals out of BR1.\" undo"),
+            .contains("toast \"Removed 4 terminals from BR1.\" undo"),
         "the toast"
     );
     done(&mut s, "edit.undo", json!({}));

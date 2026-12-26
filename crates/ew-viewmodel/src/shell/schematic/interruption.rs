@@ -982,12 +982,11 @@ mod tests {
     fn the_second_source_notice_names_the_key_or_the_title() {
         assert_eq!(
             second_source_text("0V", "101", "D"),
-            "Not placed: 0V already has a source on page 101; press D for a target, or mark one source as the star"
+            "Not placed: 0V already has a source on page 101. Press D for a target, or mark one source as the star."
         );
         assert_eq!(
             second_source_text("0V", "101", ""),
-            "Not placed: 0V already has a source on page 101; use Interruption point direction for a target, or mark \
-             one source as the star"
+            "Not placed: 0V already has a source on page 101. Use Interruption point direction for a target, or mark one source as the star."
         );
     }
 }

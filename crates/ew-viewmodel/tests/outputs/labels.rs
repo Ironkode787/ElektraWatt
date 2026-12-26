@@ -391,11 +391,11 @@ fn changed_since_a_release_says_why_it_cannot_be_chosen() {
             .as_ref()
             .and_then(ew_viewmodel::strings::Kept::words)
             .as_deref(),
-        Some("Changed since a release: none yet, the project has no released revision")
+        Some("Changed since a release: the project has no released revision yet")
     );
     assert!(
         s.describe()
-            .contains("  note \"Changed since a release: none yet, the project has no released revision\""),
+            .contains("  note \"Changed since a release: the project has no released revision yet\""),
         "the dialog's text says it"
     );
     s.shutdown();

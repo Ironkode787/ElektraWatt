@@ -389,7 +389,7 @@ fn the_empty_states_name_the_location_or_the_missing_layout() {
     );
     assert_eq!(
         ew_viewmodel::strings::text(key!("reason-no-panel-page")),
-        "Open a panel layout page; make one with New page… and the type Panel layout"
+        "Open a panel layout page, or create one with New page… and the type Panel layout"
     );
     shell.shutdown();
 }
@@ -411,12 +411,12 @@ fn a_device_pushed_onto_rail_1_by_a_drag() {
     assert_eq!(shell.tool().name(), "layout_place");
     assert_eq!(
         hud(&shell).prompt,
-        "Place -102F1 · type a measure or use the arrows · Enter places · Tab next waiting · Esc done"
+        "Place -102F1 · enter a dimension or use the arrows · Enter places · Tab next device · Esc done"
     );
     // With a measure field of the card holding the keys, the prompt says what they do there.
     assert_eq!(
         hud(&shell).field_prompt.as_deref(),
-        Some("Place -102F1 · Tab next measure · Enter places · Esc back to the page")
+        Some("Place -102F1 · Tab next dimension · Enter places · Esc back to the page")
     );
     let drop = on_rail(&shell, "Rail 1", 147_200_000);
     done(&mut shell, "canvas.pointer", at(drop, json!({"ctrl": true})));
@@ -479,7 +479,7 @@ fn a_device_pushed_onto_rail_1_by_a_drag() {
     shell.shutdown();
 }
 
-/// "The drop is refused; nothing changed" tells nothing. A refused drop
+/// "The device cannot be placed there. Nothing was changed." tells nothing. A refused drop
 /// names its reason and the way in the bar: -101F1 dragged by Select off its rail onto the plate moves along a rail
 /// only (the refusals of a device's drop: `refused_drops_and_a_plate_placement`).
 #[test]
@@ -499,8 +499,7 @@ fn a_refused_drop_says_why_and_the_way() {
     assert_eq!(
         shell.tool_notice().as_deref(),
         Some(
-            "-101F1 sits on rail 1 and mounts on a TS 35×7.5 rail, so it moves along a rail only: drag it along \
-             rail 1 or onto another rail."
+            "-101F1 is mounted on rail 1 and can only move along a TS 35×7.5 rail. Drag it along rail 1 or onto another rail."
         )
     );
     assert_eq!(shell.revision(), revision, "nothing committed");
@@ -610,7 +609,7 @@ fn refused_drops_and_a_plate_placement() {
     assert_eq!(g["carrier"], ts32.as_str());
     assert_eq!(
         g["refused"],
-        format!("-102F1 mounts on a TS 35×7.5 rail and does not fit {rail}: drop it on a TS 35×7.5 rail.")
+        format!("-102F1 mounts on a TS 35×7.5 rail and does not fit {rail}. Drop it on a TS 35×7.5 rail.")
     );
     assert_eq!(
         shell.tool_overlay().items.len(),
@@ -626,7 +625,7 @@ fn refused_drops_and_a_plate_placement() {
         shell.tool_notice().as_deref(),
         Some(
             format!(
-                "-102F1 mounts on a TS 35×7.5 rail and does not fit {rail}: drop it on a TS 35×7.5 rail."
+                "-102F1 mounts on a TS 35×7.5 rail and does not fit {rail}. Drop it on a TS 35×7.5 rail."
             )
             .as_str()
         )
@@ -640,7 +639,7 @@ fn refused_drops_and_a_plate_placement() {
     assert_eq!(g["carrier"], "plate");
     assert_eq!(
         g["refused"],
-        "-102F1 mounts on a TS 35×7.5 rail; drop it on a rail."
+        "-102F1 mounts on a TS 35×7.5 rail. Drop it on a rail."
     );
     assert_eq!(
         refused(&mut shell, "canvas.release", at(away, json!({}))),
@@ -648,7 +647,7 @@ fn refused_drops_and_a_plate_placement() {
     );
     assert_eq!(
         shell.tool_notice().as_deref(),
-        Some("-102F1 mounts on a TS 35×7.5 rail; drop it on a rail.")
+        Some("-102F1 mounts on a TS 35×7.5 rail. Drop it on a rail.")
     );
     assert_eq!(shell.revision(), revision);
     done(&mut shell, "ui.dismiss", json!({}));
@@ -887,7 +886,7 @@ fn nudge_turn_lock_and_delete_a_selected_placement() {
     );
     assert_eq!(
         shell.tool_announcement(),
-        Some("R turns a placement on the plate; X flips one on a rail.")
+        Some("Use R to turn a placement on the plate, and X to flip one on a rail.")
     );
     assert_eq!(key(&mut shell, "tool.mirror_x"), Outcome::Done);
     assert_eq!(panel(&shell).placement(f1).unwrap().pose.2, 2);
@@ -920,12 +919,12 @@ fn nudge_turn_lock_and_delete_a_selected_placement() {
 #[test]
 fn a_refused_turn_names_the_rebound_keys_on_every_path() {
     // The second key comes from `tool.mirror_x`, rebound here to K.
-    const TEXT: &str = "Q turns a placement on the plate; K flips one on a rail.";
+    const TEXT: &str = "Use Q to turn a placement on the plate, and K to flip one on a rail.";
     let tmp = Tmp::new("layout-turn-keys");
     let mut shell = writable(&tmp);
     assert_eq!(
         ew_viewmodel::strings::text(key!("reason-layout-turn")),
-        "Turn a placement on the plate; flip one on a rail"
+        "Rotate a device on the plate, or flip one on a rail"
     );
     done(&mut shell, "help.shortcuts", json!({}));
     done(
@@ -992,7 +991,7 @@ fn a_refused_turn_names_the_rebound_keys_on_every_path() {
 // The placing tools' polish rows
 
 /// The whole text of a refused turn with the default keymap.
-const TURN_TEXT: &str = "R turns a placement on the plate; X flips one on a rail.";
+const TURN_TEXT: &str = "Use R to turn a placement on the plate, and X to flip one on a rail.";
 
 /// Moves the pointer off every placement and rail, so the HUD names no pick stack.
 fn rest_away(shell: &mut ShellModel) {
@@ -1156,7 +1155,7 @@ fn escape_drops_the_layout_ghost_and_returns_to_select() {
     // The text after the behaviour, so a changed hint does not hide it.
     assert_eq!(
         ew_viewmodel::strings::format(key!("hint-layout-place"), &["Esc"]),
-        "Click or release to place; Esc ends"
+        "Click or release to place. Esc ends."
     );
     shell.shutdown();
 }
@@ -1336,7 +1335,7 @@ fn blocked_by_clears_on_lock_unlock_and_enter() {
     shell.shutdown();
 }
 
-/// The things selected move together (doc 12-3d §12.6): two devices of rail 1 move along it by the arrows, three
+/// The objects selected move together (doc 12-3d §12.6): two devices of rail 1 move along it by the arrows, three
 /// presses one undo step and one recorded line; across the rail nothing moves and the HUD says why; the turn keys turn
 /// one device.
 #[test]
@@ -1368,7 +1367,7 @@ fn the_selected_things_move_together_and_a_held_key_is_one_undo_step() {
     );
     assert_eq!(
         shell.tool_announcement(),
-        Some("The turn keys turn one device at a time, and 2 things are selected: select one.")
+        Some("Only one device can be turned at a time, and 2 items are selected. Select one.")
     );
     assert_eq!(rail_poses(&shell, "Rail 1"), rows_of(&R1_BEFORE));
     assert!(!shell.can_undo(), "nothing moved");
@@ -1762,7 +1761,7 @@ fn a_typed_position_that_cannot_be_says_where_it_went() {
         .expect("-101G1 on rail 1");
     assert_eq!(
         common::toast(&shell),
-        format!("Blocked by -101F1: -101G1 stands at {at} mm.")
+        format!("Blocked by -101F1: -101G1 is at {at} mm.")
     );
     done(
         &mut shell,
@@ -1797,7 +1796,7 @@ fn delete_takes_a_placement_off_its_face_and_says_where_it_waits() {
     assert_eq!(delete_label(&shell).as_deref(), Some("Take off the plate"));
     done(&mut shell, "edit.delete_selection", json!({}));
     let note = shell.notifications().visible().last().cloned().expect("a toast");
-    assert_eq!(note.text, "-101G1 is taken off; it waits in Unplaced devices.");
+    assert_eq!(note.text, "-101G1 is taken off and is now in Unplaced devices.");
     assert!(!note.label("undo").is_empty(), "with Undo");
     unplaced(&shell, "-101G1");
 
@@ -1877,9 +1876,9 @@ fn a_changed_rail_fixing_says_how_many_holes_followed() {
         .visible()
         .iter()
         .map(|n| n.text.clone())
-        .find(|t| t.contains("The fixing holes of the rails and ducts followed: "))
+        .find(|t| t.contains("The fixing holes of the rails and ducts were updated: "))
         .expect("the toast says the holes followed");
-    let (_, numbers) = said.split_once("followed: ").unwrap();
+    let (_, numbers) = said.split_once("updated: ").unwrap();
     let count = |s: &str| s.split(' ').next().and_then(|n| n.parse::<usize>().ok());
     let (now, before) = numbers.split_once(" now, ").unwrap();
     assert!(count(now) > count(before), "{said}");
@@ -1904,7 +1903,7 @@ fn a_device_is_placed_in_the_door_by_keys_alone() {
     done(&mut shell, "select.set", json!({"ids": []}));
     rest_away(&mut shell);
     let h = hud(&shell);
-    assert_eq!(h.prompt, "3 wait for this door");
+    assert_eq!(h.prompt, "3 still to place on this door");
     assert!(
         h.buttons.iter().any(|b| b.action == "layout.place_next"),
         "{:?}",
@@ -1932,7 +1931,7 @@ fn a_device_is_placed_in_the_door_by_keys_alone() {
     assert_eq!(centre, Some((370 * i128::from(MM), 300 * i128::from(MM))));
     assert_eq!(
         shell.tool_announcement(),
-        Some(format!("{first} placed on the door at X 370, Y 300 · 2 wait").as_str())
+        Some(format!("{first} placed on the door at X 370, Y 300 · 2 left to place").as_str())
     );
     assert_eq!(
         shell.status_note().as_deref(),
@@ -1965,7 +1964,7 @@ fn a_device_is_placed_in_the_door_by_keys_alone() {
     assert!(
         shell
             .tool_announcement()
-            .is_some_and(|s| s.ends_with("· nothing more waits here")),
+            .is_some_and(|s| s.ends_with("· nothing left to place here")),
         "{:?}",
         shell.tool_announcement()
     );
@@ -1981,7 +1980,7 @@ fn a_device_is_placed_in_the_door_by_keys_alone() {
     );
     assert_eq!(
         shell.tool_announcement(),
-        Some("Nothing waits for this door: every device of +CAB that goes here is placed")
+        Some("There is nothing to place on this door. Every device of +CAB that goes here is placed.")
     );
     shell.shutdown();
 }

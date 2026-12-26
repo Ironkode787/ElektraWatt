@@ -7,7 +7,7 @@
 supply-in-remove = Remove the supply mark
 supply-in-location = Comes from (location)
 supply-in-device = Device there
-supply-varies-new = { $p0 }; new: { $p1 }
+supply-varies-new = { $p0 }, new: { $p1 }
 supply-in-location-proposal = Supply
 supply-place-ok = Place
 supply-place-system = What comes in
@@ -17,20 +17,20 @@ supply-names-hint = Separate the names with commas: L1, N, PE.
 supply-no-names = Type the names first, separated by commas: L1, N, PE.
 supply-voltage-phases = Between the phases, such as 400 V AC.
 supply-voltage-hint = Such as 230 V AC or 24 V DC.
-supply-voltage-untaken = No conductor below takes this voltage. Type it in the conductor's own row.
+supply-voltage-untaken = This voltage does not apply to any conductor below. Enter it in the row of the conductor.
 supply-conductors = Conductors
 supply-column-at = Stands at
 supply-column-name = Name
 supply-column-conductor = Conductor
 supply-column-voltage = Voltage
 supply-not-placed = not placed
-supply-foot-floating = Place puts the marks on the pointer: click where they come in. Esc there comes back to this form.
-supply-foot-at = Place puts a mark at each terminal, with its potential, in one step to undo.
-supply-foot-change = Apply changes the marks that stand here and their potentials, in one step to undo.
-supply-unnamed = Give the conductor at { $p0 } a name, such as L1 or 24V.
+supply-foot-floating = After Place, the marks are on the pointer. Click where they come in. Esc returns to this form.
+supply-foot-at = Place adds a mark with its potential at each terminal. This is one undo step.
+supply-foot-change = Apply changes the marks placed here and their potentials. This is one undo step.
+supply-unnamed = Enter a name for the conductor at { $p0 }, such as L1 or 24V.
 toast-supply-left = { $p0 ->
-    [one] { $p1 } is not placed: there is no free terminal for it
-   *[other] { $p1 } are not placed: there is no free terminal for them
+    [one] { $p1 } is not placed. There is no free terminal for it
+   *[other] { $p1 } are not placed. There is no free terminal for them
     }.
 toast-supply-again = { $p0 ->
     [one] { $p1 } already comes in elsewhere and now comes in here too, with its own origin. The potential is unchanged
@@ -49,30 +49,30 @@ supply-in-elsewhere = { $p1 } already comes in{ $p2 ->
     [0] {""}
     [one] {" "}and at 1 more place
    *[other] {" "}and at { $p0 } more places
-    }. Place brings it in here as well, from the origin below; the potential stays as it is.
+    }. Use Place to add it here as well, with the origin below. The potential does not change.
 supply-name-borne = { $p0 ->
-    [one] Another potential is named { $p1 } already (at { $p2 }{ $p3 ->
+    [one] Another potential is already named { $p1 } (at { $p2 }{ $p3 ->
         [none] {""}
        *[other] , page { $p3 }
-        }) and nothing joins it to this place: as drawn they are two potentials of one name. If it is one conductor, join them with an interruption point on each page; if not, give this one its own name.
-   *[other] Other potentials are named { $p1 } already (the first at { $p2 }{ $p3 ->
+        }) and is not connected to this place. In the drawing they are two potentials with the same name. If it is one conductor, connect them with an interruption point on each page. If not, enter another name for this one.
+   *[other] Other potentials are already named { $p1 } (the first at { $p2 }{ $p3 ->
         [none] {""}
        *[other] , page { $p3 }
-        }) and nothing joins them to these places: as drawn each name has two potentials. If they are the same conductors, join them with interruption points on each page; if not, give these their own names.
+        }) and are not connected to these places. In the drawing each name has two potentials. If they are the same conductors, connect them with interruption points on each page. If not, enter other names for these.
     }
 supply-row-refused = { $p0 }: { $p1 }
-supply-notice = No supply reaches { $p0 } yet: its wires take default sizes.
+supply-notice = { $p0 } is not connected to a supply yet. The wires get default sizes.
 supply-notice-more = { $p0 ->
-        [one] No supply reaches { $p1 } and 1 more yet: their wires take default sizes.
-       *[other] No supply reaches { $p1 } and { $p0 } more yet: their wires take default sizes.
+        [one] { $p1 } and 1 more are not connected to a supply yet. The wires get default sizes.
+       *[other] { $p1 } and { $p0 } more are not connected to a supply yet. The wires get default sizes.
     }
 supply-notice-hide = Hide until the program closes
 potential-offer-title = Potential { $p0 }?
 potential-offer-title-new = New potential { $p0 }?
 potential-offer-role = { $p0 } has the role { $p1 }
-potential-offer-coil = { $p0 } returns a coil fed from { $p1 }
+potential-offer-coil = { $p0 } is the return of a coil fed from { $p1 }
 potential-offer-title-type = Type { $p0 }?
-potential-offer-type = The name { $p0 } says the type; the type gives the wire its colour and cross-section
+potential-offer-type = The name { $p0 } indicates the type. The type sets the colour and cross section of the wire.
 potential-offer-accept = Accept
 potential-offer-decline = Decline
 medium-new-title = New medium

@@ -674,7 +674,7 @@ fn an_empty_pin_name_is_said_under_the_field() {
     h.key_press(Key::Enter);
     settle(&mut h);
     settle(&mut h);
-    let why = "Type a name for the pin";
+    let why = "Enter a name for the pin";
     assert!(h.query_by_label(why).is_some(), "the line under the field");
     h.event(egui::Event::Text("PE".to_owned()));
     h.run_ok();

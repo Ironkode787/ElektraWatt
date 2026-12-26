@@ -567,7 +567,7 @@ mod tests {
     fn a_wrapped_prompt_balances_its_two_rows() {
         let t = theme::tokens(theme::Theme::Light, Density::Comfortable);
         let ctx = egui::Context::default();
-        let prompt = "Not placed: 0V already has a source on page 102; press D for a target, or mark one source as the star";
+        let prompt = "Not placed: 0V already has a source on page 102. Press D for a target, or mark one source as the star.";
         let mut seen = None;
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
             let ctx = ui.ctx();

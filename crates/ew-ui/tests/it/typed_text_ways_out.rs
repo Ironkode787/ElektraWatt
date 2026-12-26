@@ -209,7 +209,7 @@ fn a_refused_name_stays_with_its_reason_while_others_are_typed_in() {
     crate::field_gives_text::in_page_table(&mut h, "Hall 2");
     save(&mut h);
     assert_eq!(crate::field_gives_text::page_101(&h).1, "Hall 2");
-    let status = h.query_by_label_contains("1 text not taken");
+    let status = h.query_by_label_contains("1 text not applied");
     assert!(status.is_some(), "the status bar does not say Saved");
     dispatch(&mut h, "navigator.table", json!({"kind": "pages", "on": false}));
     dispatch(&mut h, "navigator.show", json!({"kind": "devices"}));

@@ -27,7 +27,7 @@ pub struct CabinetCard {
     pub route: CabinetRoute,
     /// The panel page's folio.
     pub folio: String,
-    /// "Route: cabinet +CAB. 41 wires get a way through the ducts; 3 are made on site. Nothing has changed yet."
+    /// "Route: cabinet +CAB. 41 wires are routed through the ducts; 3 are made on site. Nothing has changed yet."
     pub lead: ew_api::Text,
     /// The row picked to show its way alone.
     pub picked: Option<Uuid>,

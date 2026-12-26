@@ -299,14 +299,14 @@ fn the_bottoms_button_gives_the_field_a_new_location() {
     w.bottom();
     let note = w.s.gland_note().expect("why no gland waits");
     assert!(
-        note.summary.starts_with("No cable leaves this cabinet:")
+        note.summary.starts_with("No cable leaves this cabinet.")
             && note
                 .summary
-                .ends_with("Give the devices outside the cabinet their location."),
+                .ends_with("Set the location of the devices outside the cabinet."),
         "{}",
         note.summary
     );
-    let cure = note.cure.expect("the button");
+    let cure = note.cure.expect("The button");
     done(&mut w.s, cure.action, cure.params);
     let want = rows(&[("-101B1", true), ("-101M1", true)]);
     assert_eq!(w.form(), ("New location".to_owned(), want));
@@ -314,7 +314,7 @@ fn the_bottoms_button_gives_the_field_a_new_location() {
     let Outcome::Failed { message } = w.s.submit_form() else {
         panic!("no code typed")
     };
-    assert_eq!(message, "Type the code of the new location");
+    assert_eq!(message, "Enter the code of the new location");
     w.s.set_form_field("new_location", "=F1");
     assert!(matches!(w.s.submit_form(), Outcome::Failed { .. }), "a function");
     w.s.set_form_field("new_location", "FIELD");

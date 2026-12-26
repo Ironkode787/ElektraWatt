@@ -390,7 +390,7 @@ fn what_is_wrong_is_said_at_the_place_with_its_fix() {
         .expect("DI-12");
     assert_eq!(
         own.unfit.as_deref(),
-        Some("Not allowed in slot 3: it goes into slot 1, 2")
+        Some("Not allowed in slot 3. It goes into slot 1, 2.")
     );
     // Not drawn: said in To do, with the fix.
     assert!(
@@ -664,7 +664,10 @@ fn the_new_station_form_takes_a_tag() {
         json!({"head": "EW-GEN-CPU-1", "config": "new"}),
     );
     settle(&mut h);
-    click(&mut h, "Tag given by the page it is drawn on: click to change it");
+    click(
+        &mut h,
+        "Tag follows from the page it is drawn on: click to change it",
+    );
     h.get_by_label("Tag of the new station").type_text(&taken);
     settle(&mut h);
     h.key_press(egui::Key::Enter);

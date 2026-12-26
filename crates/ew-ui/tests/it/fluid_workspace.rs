@@ -302,7 +302,7 @@ fn a_medium_set_on_a_line_replaces_the_definition_of_its_net() {
         .toast()
         .map(|t| t.text.clone())
         .unwrap_or_default();
-    assert_eq!(toast, "The tube carries Air 4 bar now.");
+    assert_eq!(toast, "The tube now carries Air 4 bar.");
     crate::tools::right_click(&mut h, at);
     assert!(checked(&h, "Medium: Air 4 bar"), "the net carries the new medium");
     assert!(!checked(&h, "Medium: Air 6 bar"), "and not the old one");
@@ -355,7 +355,7 @@ fn a_medium_is_added_set_on_a_line_and_highlighted() {
         .toast()
         .map(|t| t.text.clone())
         .unwrap_or_default();
-    assert_eq!(toast, "The tube carries Compressed air 6 bar now.");
+    assert_eq!(toast, "The tube now carries Compressed air 6 bar.");
     crate::tools::right_click(&mut h, at);
     support::menu_node(&h, "Line kind: Pilot").click();
     settle(&mut h);

@@ -126,7 +126,7 @@ fn a_panel_layout_page_from_new_page_to_an_enabled_rail() {
     };
     assert!(
         rail_reason(&h).ends_with(
-            "disabled: Open a panel layout page; make one with New page… and the type Panel layout"
+            "disabled: Open a panel layout page, or create one with New page… and the type Panel layout"
         ),
         "{}",
         rail_reason(&h)
@@ -145,7 +145,7 @@ fn a_panel_layout_page_from_new_page_to_an_enabled_rail() {
         h.state().shell().dialog()
     );
     assert!(
-        rail_reason(&h).ends_with("disabled: Start with an enclosure: Enclosure in this group puts it on the page with its mounting plate; its Mounting plate… shows one the project has"),
+        rail_reason(&h).ends_with("disabled: Start with an enclosure. Use Enclosure in this group to place a new one with its mounting plate, or Mounting plate… in its menu to show one that the project already has."),
         "{}",
         rail_reason(&h)
     );
@@ -473,7 +473,7 @@ fn the_auto_fill_dialog_with_nothing_to_offer_says_so() {
         "the title"
     );
     assert!(
-        h.query_all_by_label("Every device of +CAB is placed already.")
+        h.query_all_by_label("Every device of +CAB is already placed.")
             .next()
             .is_some(),
         "the reason"

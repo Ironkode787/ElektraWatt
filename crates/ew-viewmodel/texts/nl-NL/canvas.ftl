@@ -8,12 +8,12 @@
 
 tool-place = Plaatsen
 tool-exchange = Symbool wisselen
-hint-place = Klik of { $p0 } om te plaatsen; { $p1 }, { $p2 }, { $p3 } en { $p4 } draaien het; { $p5 } stopt
-hint-choose-strip = Kies de klemmenstrook in de lijst; Esc annuleert
-hint-place-proposals = Klik of { $p0 } om te plaatsen en de voorgestelde draden te verbinden; Alt+klik of { $p1 } plaatst zonder; { $p2 } probeert het volgende doel; { $p3 } stopt
-hint-select-move = Laat los, klik of { $p0 } om te verplaatsen; { $p1 } annuleert
-hint-box-pins-room = Kleiner gaat de box niet: de aansluitingen en hun namen hebben de ruimte nodig, en een stap vrij bij elke hoek. Laat los, klik of { $p0 } om de maat te wijzigen; { $p1 } annuleert
-hint-exchange = Klik of { $p0 } om het symbool te wisselen; { $p1 } annuleert
+hint-place = Klik of { $p0 } om te plaatsen. { $p1 }, { $p2 }, { $p3 } en { $p4 } draaien het. { $p5 } stopt.
+hint-choose-strip = Kies de klemmenstrook in de lijst. Esc annuleert.
+hint-place-proposals = Klik of { $p0 } om te plaatsen en de voorgestelde draden te verbinden. Alt+klik of { $p1 } plaatst zonder draden. { $p2 } probeert het volgende doel. { $p3 } stopt.
+hint-select-move = Laat los, klik of { $p0 } om te verplaatsen. { $p1 } annuleert.
+hint-box-pins-room = De box kan niet kleiner. De aansluitingen en hun namen hebben deze ruimte nodig, met één stap vrij bij elke hoek. Laat los, klik of { $p0 } om de maat te wijzigen. { $p1 } annuleert.
+hint-exchange = Klik of { $p0 } om het symbool te wisselen. { $p1 } annuleert.
 move-readout = dx { $p0 } dy { $p1 } mm
 place-target-new = nieuw { $p0 }
 place-target-join = bij { $p0 }
@@ -37,7 +37,7 @@ picker-head-symbol = Een symbool is een tekening zonder artikel. Gebruik Apparaa
 picker-head-device = Een apparaat is een artikel uit de catalogus met zijn functies. Gebruik Symbool om zonder artikel te tekenen.
 picker-title-exchange = Symbool wisselen
 picker-filter-hint = Zoek op naam, artikelnummer en trefwoord
-picker-no-picture = Nog geen symbool: kies er een om dit artikel te plaatsen
+picker-no-picture = Nog geen symbool. Kies er een om dit artikel te plaatsen.
 picker-badge-embedded = ingesloten
 picker-badge-starter = starter
 picker-badge-library = bibliotheek
@@ -48,7 +48,7 @@ picker-comes-with = Komt met
 picker-accessory = Toebehoren
 picker-comes-with-line = { $p0 } { $p1 }, { $p2 } { $p3 }
 picker-places = Plaatst { $p0 }
-picker-drawn-as-box = Getekend als apparaatkast
+picker-drawn-as-box = Getekend als apparaatkader
 picker-holds = { $p0 } functies
 picker-terminal-positions-range = { $p0 }–{ $p1 } posities
 picker-terminal-positions = { $p0 ->
@@ -68,10 +68,10 @@ picker-nobody-has-it = Heeft niemand het?
 picker-new-symbol = Nieuw symbool…
 picker-open-in-parts = Openen in Artikelen
 picker-empty-parts = Nog geen artikelen in dit project
-picker-empty-parts-filter = Geen artikel voldoet aan het filter. Om een geplaatst symbool zijn artikel te geven: selecteer het en kies Bewerken ▸ Artikel kiezen…
+picker-empty-parts-filter = Geen artikel voldoet aan het filter. Om een artikel aan een geplaatst symbool toe te wijzen, selecteert u het symbool en kiest u Bewerken ▸ Artikel kiezen…
 picker-part-symbol = Een symbool kiezen…
 picker-title-part-symbol = Een symbool kiezen voor { $p0 }
-picker-part-symbol-note = Dit artikel heeft geen eigen symbool: kies het symbool waarmee u het plaatst.
+picker-part-symbol-note = Dit artikel heeft geen symbool. Kies het symbool waarmee u het plaatst.
 picker-empty-black-box = Geen black-boxsymbolen of artikelen om te plaatsen
 picker-empty-page = Op deze pagina kan niets worden geplaatst
 picker-group-project = In dit project
@@ -88,9 +88,9 @@ chooser-rep-join-question = Bij apparaat voegen
 chooser-add-part-question = Aan apparaat toevoegen
 chooser-note-whole = { $p0 } en zijn artikel { $p1 } worden deel van het apparaat dat u kiest.
 chooser-note-whole-many = { $p0 } en zijn artikelen { $p1 } worden deel van het apparaat dat u kiest.
-chooser-note-spare = Alleen deze functie ({ $p0 }) gaat mee. { $p1 } verdwijnt met zijn artikel { $p2 }.
-chooser-note-spare-many = Alleen deze functie ({ $p0 }) gaat mee. { $p1 } verdwijnt met zijn artikelen { $p2 }.
-chooser-note-function = { $p0 } gaat naar het apparaat dat u kiest.
+chooser-note-spare = Alleen deze functie ({ $p0 }) gaat mee. { $p1 } wordt samen met het artikel { $p2 } verwijderd.
+chooser-note-spare-many = Alleen deze functie ({ $p0 }) gaat mee. { $p1 } wordt samen met de artikelen { $p2 } verwijderd.
+chooser-note-function = { $p0 } wordt toegevoegd aan het apparaat dat u kiest.
 chooser-new-device = Nieuw apparaat
 chooser-kind-slot = positie { $p0 }
 chooser-kind-level = volgende etage
@@ -99,30 +99,30 @@ tool-strip-new = Nieuwe strook
 picker-title-strip = Een klemmenstrook kiezen
 picker-title-black-box = Black box invoegen
 picker-strip-next = volgende klem { $p0 }
-hint-select-wire = Sleep een ronde greep om een stuk of een hoek van de draad te verplaatsen; { $p0 } kiest een greep voor de pijltjestoetsen
-hint-select-handle-up-down = Greep { $p0 } van { $p1 }, een horizontaal stuk: ↑ en ↓ verschuiven het één rasterstap; { $p2 } gaat naar de volgende greep, { $p3 } terug naar de draad
-hint-select-handle-sideways = Greep { $p0 } van { $p1 }, een verticaal stuk: ← en → verschuiven het één rasterstap; { $p2 } gaat naar de volgende greep, { $p3 } terug naar de draad
-hint-select-handle-bend = Greep { $p0 } van { $p1 }, een hoek: de pijltjestoetsen verschuiven hem één rasterstap; { $p2 } gaat naar de volgende greep, { $p3 } terug naar de draad
+hint-select-wire = Sleep een ronde greep om een stuk of een hoek van de draad te verplaatsen. { $p0 } kiest een greep voor de pijltjestoetsen.
+hint-select-handle-up-down = Greep { $p0 } van { $p1 }, horizontaal stuk: ↑ en ↓ verschuiven het één rasterstap. { $p2 } gaat naar de volgende greep, { $p3 } terug naar de draad.
+hint-select-handle-sideways = Greep { $p0 } van { $p1 }, verticaal stuk: ← en → verschuiven het één rasterstap. { $p2 } gaat naar de volgende greep, { $p3 } terug naar de draad.
+hint-select-handle-bend = Greep { $p0 } van { $p1 }, hoek: de pijltjestoetsen verschuiven die één rasterstap. { $p2 } gaat naar de volgende greep, { $p3 } terug naar de draad.
 tool-wire = Draad
-hint-wire-armed = Klik of { $p0 } op een aansluitpunt, een aftakking of een draad om te beginnen, daarna op vrije punten om de draad erlangs te leiden
-hint-wire-routing = Klik op een aansluitpunt om te eindigen, op een vrij punt voor een knik; { $p0 } verwijdert de laatste knik; { $p1 } annuleert
-hint-wire-direct = Geen vrije route: de draad blijft een gestreepte lijn zonder route. Klik op vrije punten om hem te leiden, of routeer hem later met Routeren.
-hint-wire-full-junction = Deze aftakking verbindt al drie draden: eindig op een draad voor een nieuwe aftakking.
-hint-wire-bend = Knik geplaatst: klik op een aansluitpunt om de draad te beëindigen.
-hint-wire-bend-beside = De klik plaatste een knik naast een aansluitpunt, niet erop: klik op het punt zelf om de draad daar te beëindigen; { $p0 } haalt de knik weg.
-hint-wire-start-beside = De klik lag naast een aansluitpunt, niet erop: een draad begint op het punt zelf; klik op de ring.
-hint-wire-ended-beside = De zojuist getekende draad knikt naast een aansluitpunt zonder erop aan te sluiten; { $p0 } neemt de draad terug.
-hint-wire-click-tee = Een klik hier verbindt de lijn onder de aanwijzer met een schuine aftakking; { $p0 } maakt er een punt van; Alt+klik plaatst in plaats daarvan een knik.
-hint-wire-click-dot = Een klik hier verbindt de lijn onder de aanwijzer met een punt; { $p0 } maakt er een schuine aftakking van; Alt+klik plaatst in plaats daarvan een knik.
-hint-wire-click-start = Een klik hier is het beginpunt: klik verder ervan af om een knik te plaatsen.
-hint-wire-over-text = De route loopt door een tekst: vrij blijven van de tekst is een veel langere weg.
-hint-wire-round = Op de rechte lijn tussen deze twee punten staat iets, dus de draad gaat eromheen. Klik op vrije punten om hem anders te leiden.
-hint-tube-armed = Klik of { $p0 } op een poort, een aftakking of een slang om te beginnen, daarna op vrije punten om de slang erlangs te leiden
-hint-tube-routing = Klik op een poort om de slang te beëindigen, op een vrij punt voor een knik; { $p0 } verwijdert de laatste knik; { $p1 } annuleert
-hint-tube-bend = Knik geplaatst: klik op een poort om de slang te beëindigen.
-hint-tube-bend-beside = De klik plaatste een knik naast een poort, niet erop: klik op de poort zelf om de slang daar te beëindigen; { $p0 } haalt de knik weg.
-hint-tube-start-beside = De klik lag naast een poort, niet erop: een slang begint op de poort zelf; klik op de ring.
-hint-tube-ended-beside = De zojuist getekende slang knikt naast een poort zonder erop aan te sluiten; { $p0 } neemt de slang terug.
+hint-wire-armed = Klik of { $p0 } op een aansluitpunt, een aftakking of een draad om te beginnen. Klik daarna op vrije punten om de route te bepalen.
+hint-wire-routing = Klik op een aansluitpunt om te eindigen, of op een vrij punt voor een knik. { $p0 } verwijdert de laatste knik. { $p1 } annuleert.
+hint-wire-direct = Er is geen vrije route gevonden. De draad blijft een streepjeslijn. Klik op vrije punten om de route te bepalen, of gebruik later Routeren.
+hint-wire-full-junction = Deze aftakking heeft al drie draden. Eindig op een draad om een nieuwe aftakking te maken.
+hint-wire-bend = Knik geplaatst. Klik op een aansluitpunt om de draad te beëindigen.
+hint-wire-bend-beside = De knik is naast een aansluitpunt geplaatst, niet erop. Klik op het punt zelf om de draad daar te beëindigen. { $p0 } verwijdert de knik.
+hint-wire-start-beside = U klikte naast een aansluitpunt, niet erop. Klik op de ring van het punt om een draad te beginnen.
+hint-wire-ended-beside = De nieuwe draad heeft een knik naast een aansluitpunt, maar is er niet op aangesloten. { $p0 } verwijdert de draad.
+hint-wire-click-tee = Klik om met een schuine aftakking op de lijn onder de aanwijzer aan te sluiten. { $p0 } maakt er een punt van. Alt+klik plaatst een knik.
+hint-wire-click-dot = Klik om met een punt op de lijn onder de aanwijzer aan te sluiten. { $p0 } maakt er een schuine aftakking van. Alt+klik plaatst een knik.
+hint-wire-click-start = Dit is het beginpunt. Klik verder weg om een knik te plaatsen.
+hint-wire-over-text = De route loopt door een tekst. Een route om de tekst heen is veel langer.
+hint-wire-round = De draad loopt om een object tussen deze twee punten heen. Klik op vrije punten om een andere route te kiezen.
+hint-tube-armed = Klik of { $p0 } op een poort, een aftakking of een slang om te beginnen. Klik daarna op vrije punten om de route te bepalen.
+hint-tube-routing = Klik op een poort om de slang te beëindigen, of op een vrij punt voor een knik. { $p0 } verwijdert de laatste knik. { $p1 } annuleert.
+hint-tube-bend = Knik geplaatst. Klik op een poort om de slang te beëindigen.
+hint-tube-bend-beside = De knik is naast een poort geplaatst, niet erop. Klik op de poort zelf om de slang daar te beëindigen. { $p0 } verwijdert de knik.
+hint-tube-start-beside = U klikte naast een poort, niet erop. Klik op de ring van de poort om een slang te beginnen.
+hint-tube-ended-beside = De nieuwe slang heeft een knik naast een poort, maar is er niet op aangesloten. { $p0 } verwijdert de slang.
 wire-readout = { $p0 } mm
 junction-title = Aftakking { $p0 }
 junction-style = Stijl
@@ -138,21 +138,21 @@ junction-wire-row = { $p0 }: { $p1 } naar { $p2 }
 junction-orient = { $p0 } (R)
 ip-choice-source = Bron
 ip-choice-target = Doel
-hint-supply = Klik of { $p0 } om de voedingsmarkeringen te plaatsen; { $p1 } gaat terug naar het formulier
+hint-supply = Klik of { $p0 } om de voedingsmarkeringen te plaatsen. { $p1 } gaat terug naar het formulier.
 tool-box_pin = Naam van de aansluiting
-hint-box-pin-add = Typ de naam van de aansluiting; Enter voegt haar toe; { $p0 } voegt haar toe en de volgende aansluiting van deze zijde; Esc annuleert
-hint-box-pin-name = Typ de naam van de aansluiting; Enter neemt hem over; Esc annuleert
-hint-box-pin-armed = Aansluiting toevoegen: de aansluiting komt op de rand van de box die het dichtst bij de aanwijzer ligt; klik waar ze moet komen en typ dan haar naam; Esc annuleert
+hint-box-pin-add = Typ de naam van de aansluiting. Enter voegt de aansluiting toe. { $p0 } voegt die toe en begint de volgende aansluiting aan deze zijde. Esc annuleert.
+hint-box-pin-name = Typ de naam van de aansluiting. Enter bevestigt. Esc annuleert.
+hint-box-pin-armed = Aansluiting toevoegen: de aansluiting komt op de rand van de box die het dichtst bij de aanwijzer ligt. Klik op de gewenste plaats en typ dan de naam. Esc annuleert.
 label-box-pin-new = nieuwe aansluiting
 tool-ip = Onderbrekingspunt
 tool-supply = Voeding
 tool-black_box = Black box
-hint-ip = Klik of { $p0 } om te plaatsen; { $p1 } wijzigt de richting; typ een naam; { $p2 } stopt
-hint-ip-external = Klik of { $p0 } om het externe aansluitpunt te plaatsen; typ een naam; { $p1 } stopt
+hint-ip = Klik of { $p0 } om te plaatsen. { $p1 } wijzigt de richting. Typ om een naam in te voeren. { $p2 } stopt.
+hint-ip-external = Klik of { $p0 } om het externe aansluitpunt te plaatsen. Typ om een naam in te voeren. { $p1 } stopt.
 box-chip-armed = Black box: klik op twee hoeken
-hint-box-armed = Klik op de eerste hoek van het kader en dan op de tegenoverliggende hoek; { $p0 } stopt
-hint-box-part-armed = Dit artikel heeft geen eigen symbool en wordt als kader getekend: klik op de eerste hoek en dan op de tegenoverliggende hoek; { $p0 } stopt
-hint-box-place = Klik om te plaatsen; { $p0 } stopt
+hint-box-armed = Klik op de eerste hoek van het kader en dan op de tegenoverliggende hoek. { $p0 } stopt.
+hint-box-part-armed = Dit artikel heeft geen symbool en wordt als kader getekend. Klik op de eerste hoek en dan op de tegenoverliggende hoek. { $p0 } stopt.
+hint-box-place = Klik om te plaatsen. { $p0 } stopt.
 place-target-click = { $p0 }: klik om te plaatsen
 hint-card-plan = { $p1 }: { $p2 } hier, { $p3 } op { $p0 ->
         [one] een nieuwe pagina
@@ -169,23 +169,23 @@ hint-terminal-plan = { $p1 }: posities { $p2 } hier, { $p3 } op { $p0 ->
 hint-card-no-room = { $p1 }: geen ruimte voor { $p0 ->
         [one] een nieuwe pagina
        *[other] { $p0 } nieuwe pagina's
-    } na { $p2 } in sectie { $p3 }, dus een klik tekent niets. Sectie bewerken… op de rij van de sectie maakt het bereik groter.
-hint-card-own-box-wide = De eigen kast is breder dan het tekenvlak van deze pagina: getekend als { $p0 } kasten van { $p1 }.
-hint-box-outline = Klik of { $p0 } op de tegenoverliggende hoek; { $p1 } begint opnieuw
-hint-box-dropped = Klik of { $p0 } op de eerste hoek; nogmaals { $p1 } verlaat het gereedschap
+    } na { $p2 } in sectie { $p3 }. Gebruik Sectie bewerken… op de rij van de sectie om het bereik te vergroten.
+hint-card-own-box-wide = Het kader van het artikel is breder dan het tekengebied van deze pagina. Het wordt getekend als { $p0 } kaders van { $p1 }.
+hint-box-outline = Klik of { $p0 } op de tegenoverliggende hoek. { $p1 } begint opnieuw.
+hint-box-dropped = Klik of { $p0 } op de eerste hoek. Druk nogmaals op { $p1 } om het gereedschap te verlaten.
 tool-text = Tekst
 tool-text_edit = Tekst bewerken
 tool-graphic = Grafisch
-hint-text-armed = Klik of { $p0 } waar de tekst komt; { $p1 } stopt
-hint-text-typing = Typ de tekst; Enter plaatst hem; Esc annuleert
-hint-text-edit = Typ de nieuwe tekst; Enter wijzigt hem; Esc annuleert
-hint-graphic-armed = Klik of { $p0 } op het eerste punt; { $p1 } stopt
-hint-graphic-drawing = Klik of { $p0 } op het volgende punt; { $p1 } of dubbelklikken voltooit een polylijn of veelhoek; { $p2 } verwijdert het laatste punt
+hint-text-armed = Klik of { $p0 } om de tekst te plaatsen. { $p1 } stopt.
+hint-text-typing = Typ de tekst. Enter plaatst de tekst. Esc annuleert.
+hint-text-edit = Typ de nieuwe tekst. Enter bevestigt. Esc annuleert.
+hint-graphic-armed = Klik of { $p0 } op het eerste punt. { $p1 } stopt.
+hint-graphic-drawing = Klik of { $p0 } op het volgende punt. { $p1 } of dubbelklikken voltooit een polylijn of veelhoek. { $p2 } verwijdert het laatste punt.
 chooser-accessory-part = Het artikel kiezen
 tool-image = Afbeelding
-hint-image-picking = Kies eerst een afbeelding van het project
-hint-image-armed = Klik of { $p0 } op de eerste hoek; { $p1 } stopt
-hint-image-placing = Klik of { $p0 } op de tegenoverliggende hoek; { $p1 } of { $p2 } laat de eerste hoek los
+hint-image-picking = Kies eerst een afbeelding uit het project
+hint-image-armed = Klik of { $p0 } op de eerste hoek. { $p1 } stopt.
+hint-image-placing = Klik of { $p0 } op de tegenoverliggende hoek. { $p1 } of { $p2 } verwijdert de eerste hoek.
 marker-mode-per_wire = Zoals per draad ingesteld
 marker-mode-all = Alle draden
 marker-mode-deviations = Afwijkingen
@@ -196,20 +196,20 @@ box-style-dash_dot = Streep-punt
 tool-marker = Draadaanduiding
 tool-structure_box = Structuurkader
 marker-crossed = { $p0 } gekruist
-hint-marker-armed = Druk en sleep (of { $p0 }, verplaats, { $p0 }) over de draden om te markeren; { $p1 } stopt
-hint-marker-crossing = Laat los (of { $p0 }) om de gekruiste draden te nemen
-hint-marker-typing = Stel desgewenst de doorsnede en aderkleuren in; { $p0 } plaatst de aanduiding; { $p1 } annuleert
-hint-structure-box-armed = Klik of { $p0 } op de eerste hoek; { $p1 } stopt
-hint-structure-box-outline = Klik of { $p0 } op de volgende hoek; { $p1 } of dubbelklikken sluit het kader (twee hoeken: een rechthoek)
-hint-structure-box-typing = Stel de stijl, het bijschrift, de locatie en het externe punt in; { $p0 } plaatst het kader; { $p1 } annuleert
+hint-marker-armed = Sleep over de draden om ze te markeren, of druk op { $p0 }, verplaats de aanwijzer en druk nogmaals op { $p0 }. { $p1 } stopt.
+hint-marker-crossing = Laat los of druk op { $p0 } om de gekruiste draden te selecteren
+hint-marker-typing = Stel desgewenst de doorsnede en aderkleuren in. { $p0 } plaatst de aanduiding. { $p1 } annuleert.
+hint-structure-box-armed = Klik of { $p0 } op de eerste hoek. { $p1 } stopt.
+hint-structure-box-outline = Klik of { $p0 } op de volgende hoek. { $p1 } of dubbelklikken sluit het kader. Twee hoeken vormen een rechthoek.
+hint-structure-box-typing = Stel de stijl, het bijschrift, de locatie en het externe punt in. { $p0 } plaatst het kader. { $p1 } annuleert.
 tool-select = Selecteren
 tool-measure = Meten
-hint-select = Klik om te selecteren; sleep voor een selectierechthoek
-hint-select-band-encloses = Naar rechts getrokken: selecteert alleen wat er helemaal in ligt. Naar links selecteert hij alles wat hij raakt
-hint-select-band-touches = Naar links getrokken: selecteert alles wat hij raakt. Naar rechts selecteert hij alleen wat er helemaal in ligt
-hint-select-cp = Een draad begint op dit aansluitpunt: { $p0 }, dan een klik erop
+hint-select = Klik om te selecteren. Sleep om met een rechthoek te selecteren.
+hint-select-band-encloses = Naar rechts gesleept: selecteert alleen wat er volledig in ligt. Sleep naar links om alles te selecteren wat de rechthoek raakt.
+hint-select-band-touches = Naar links gesleept: selecteert alles wat de rechthoek raakt. Sleep naar rechts om alleen te selecteren wat er volledig in ligt.
+hint-select-cp = Druk op { $p0 } en klik op dit aansluitpunt om hier een draad te beginnen
 hint-measure-armed = Klik of { $p0 } op het eerste punt
-hint-measure-measuring = Klik of { $p0 } op het tweede punt; { $p1 } begint opnieuw
+hint-measure-measuring = Klik of { $p0 } op het tweede punt. { $p1 } begint opnieuw.
 measure-label = dx { $p0 } dy { $p1 } mm, { $p2 } mm
 preview-chip = Voorbeeld: { IN_SENTENCE($p0) }
 preview-chip-stale = Voorbeeld: { IN_SENTENCE($p0) } (verouderd)
@@ -246,7 +246,7 @@ hud-terminal-sides = { $p0 }: { $p1 ->
         [mixed] de veldzijde verschilt per klem
        *[sides] { $p2 } ({ $p3 }) is de kastzijde, { $p4 } ({ $p5 }) de veldzijde
     }{ $p6 ->
-        [open] {" · "}nog niet bedraad: de rij draait naar zijn eerste draad
+        [open] {" · "}nog niet bedraad, dus de rij draait naar de eerste draad
        *[wired] {""}
     }
 hud-side-above = boven
@@ -258,18 +258,18 @@ hud-keys-place = { $p0 } draait · { $p1 } draait of spiegelt · { $p2 } klaar
 hud-sensor-count = sensor { $p0 } van { $p1 }
 hud-connect-on-move-on = { $p0 } Verbinden bij verplaatsen: aan
 hud-connect-on-move-off = { $p0 } Verbinden bij verplaatsen: uit
-hud-place-wires = verbindt { $p0 }; Alt+klik of { $p1 } plaatst zonder
+hud-place-wires = verbindt { $p0 } · Alt+klik of { $p1 } plaatst zonder draden
 hud-ip-connects = verbindt met { $p0 }
 hud-supply-connects = { $p0 } verbindt met { $p1 }
-hud-ip-taken = { $p0 } is bezet: dit punt wordt { $p1 }.
-hud-ip-source = bron: de potentiaal vertrekt hier naar zijn doelen; één per naam
-hud-ip-target = doel: de potentiaal komt hier aan vanaf zijn bron
-hud-ip-undirected = zonder richting: koppelt in beide richtingen
+hud-ip-taken = { $p0 } is al in gebruik. Dit punt krijgt de naam { $p1 }.
+hud-ip-source = bron: de potentiaal gaat van hier naar de doelen. Eén bron per naam
+hud-ip-target = doel: de potentiaal komt hier aan vanaf de bron
+hud-ip-undirected = zonder richting: verbindt in beide richtingen
 hud-ip-star = sterbron: voedt elk punt met deze naam
-hud-ip-next-target = volgende: een doel, waar { $p0 } aankomt (de bron is getekend)
-hud-ip-next-source = volgende: de bron, waar { $p0 } vertrekt (de doelen wachten erop)
-hud-ip-next-target-lone = volgende: nog een doel van { $p0 }, dat nog geen bron heeft (D maakt dit punt de bron)
-hud-ip-field-keys = Enter beëindigt de naam, dan { $p0 }: { $p1 }
+hud-ip-next-target = volgende: een doel voor { $p0 }. De bron is al getekend
+hud-ip-next-source = volgende: de bron voor { $p0 }. De doelen zijn al getekend
+hud-ip-next-target-lone = volgende: nog een doel voor { $p0 }. Er is nog geen bron. D maakt dit punt de bron
+hud-ip-field-keys = Enter bevestigt de naam, dan { $p0 }: { $p1 }
 ghost-ip-star = { $p0 } sterbron
 ip-direction-source = bron
 ip-direction-target = doel
@@ -317,7 +317,7 @@ canvas-marking-blocks = { $p0 ->
        *[other] { $p0 } rapportblokken
     }
 canvas-go-to-none = Naar
-tip-wire-unrouted = Deze draad heeft geen route en is daarom als dunne gestreepte lijn getekend: verplaats wat in de weg staat en kies Routeren.
+tip-wire-unrouted = Deze draad heeft geen route en is als dunne streepjeslijn getekend. Verplaats wat in de weg staat en kies Routeren.
 retag-pair = { $p0 } heet nu { $p1 }
 terminal-in-sentence = { $p0 } klem { $p1 }
 pin-in-sentence = { $p0 } pin { $p1 } ({ $p2 })
@@ -350,8 +350,8 @@ label-paste-dropped = { $p0 ->
        *[other] ; { $p0 } draden weggelaten: hun andere eind was niet gekopieerd
     }
 tool-paste = Plakken
-hint-paste = Klik of { $p0 } om te plakken; { $p1 } stopt
-hint-paste-move = Klik of { $p0 } om te verplaatsen. { $p1 } stopt
+hint-paste = Klik of { $p0 } om te plakken. { $p1 } stopt.
+hint-paste-move = Klik of { $p0 } om te verplaatsen. { $p1 } stopt.
 overview-page-title = Ventieleiland { $p0 }
 canvas-solenoid-draw = Magneetspoel { $p0 } op een elektrische pagina tekenen…
 canvas-solenoid-draw-here = Magneetspoel { $p0 } op deze pagina tekenen…
@@ -407,7 +407,7 @@ canvas-port-open = Poort { $p0 } openen
 canvas-line-kind = Leidingsoort: { $p0 }
 marker-export-table = De tabel geëxporteerd naar { $p0 }
 link-preview-go-none = Klik op de koppeling of gebruik Pagina ▸ Kruisverwijzing volgen om erheen te gaan
-hint-termination = on of off, zoals de afsluitschakelaar staat; leeg voor een poort zonder
+hint-termination = on of off, zoals ingesteld op de afsluitschakelaar. Laat leeg als de poort geen schakelaar heeft.
 canvas-cursor-description = , cursor { $p0 } x { $p1 } y { $p2 } mm
 canvas-cursor-description-no-cell = , cursor x { $p0 } y { $p1 } mm
 canvas-cursor-name = Cursor van het tekenvlak
@@ -415,7 +415,7 @@ canvas-cursor-live = { $p0 }, x { $p1 } y { $p2 } mm
 canvas-cursor-live-link = , koppeling naar { $p0 }
 page-grid-fit-title = Verbindingsraster wijzigen
 page-grid-fit-ok = Wijzigen en aanpassen
-page-grid-fit-foot = Pagina { $p0 } bevat { $p1 } items en { $p2 } draden. Op het raster van { $p3 } worden er { $p4 } op het raster gezet en worden de draden opnieuw getekend; Ongedaan maken zet alles in één stap terug.
+page-grid-fit-foot = Pagina { $p0 } bevat { $p1 } items en { $p2 } draden. Op het raster van { $p3 } worden { $p4 } items verplaatst en de draden opnieuw getekend. Ongedaan maken draait dit in één stap terug.
 terminal-form-title = Klemmen plaatsen
 terminal-levels-one = 1: een klem met één etage
 terminal-levels-two = 2: een blok met twee etages, één klem en één artikel met een nummer op elke etage
@@ -456,7 +456,7 @@ preview-move-lead-new = { $p0 ->
         [one] Verplaatst 1 symbool naar de nieuwe pagina { $p1 }
        *[other] Verplaatst { $p0 } symbolen naar de nieuwe pagina { $p1 }
     }
-preview-move-no-room = Pagina { $p0 } heeft geen vrije plaats voor ze met hun teksten: kijk na waar ze komen te staan
+preview-move-no-room = Pagina { $p0 } heeft geen vrije ruimte voor de symbolen en hun teksten. Controleer waar ze worden geplaatst.
 preview-move-relocated = { $p0 }: locatie gaat van { $p1 ->
         [none] geen
        *[other] { $p1 }
@@ -478,14 +478,14 @@ preview-move-layout-devices = Verplaatste apparaten
 # location.
 preview-move-layout-prints = Wat anders wordt gedrukt
 preview-move-layout-prints-pages = { $p0 ->
-        [one] Pagina { $p1 } drukt { $p2 } als locatie in het titelblok.
-       *[other] Pagina's { $p1 } drukken { $p2 } als locatie in het titelblok.
+        [one] Pagina { $p1 } toont { $p2 } als locatie in het titelblok.
+       *[other] Pagina's { $p1 } tonen { $p2 } als locatie in het titelblok.
     }
 preview-move-layout-prints-devices = { $p0 ->
-        [one] { $p1 } drukt { $p2 } waar zijn kenmerk de locatie drukt.
-       *[other] { $p1 } drukken { $p2 } waar hun kenmerk de locatie drukt.
+        [one] { $p1 } toont { $p2 } waar het kenmerk de locatie bevat.
+       *[other] { $p1 } tonen { $p2 } waar het kenmerk de locatie bevat.
     }
-preview-move-layout-left = { $p0 } blijft zonder apparaten of pagina's; verwijder het op zijn rij als u wilt.
+preview-move-layout-left = { $p0 } heeft geen apparaten of pagina's meer. U kunt het op de rij verwijderen.
 # Merge into…'s card: {0} the node merged, {1} the node it is merged into.
 preview-merge-lead = Voegt { $p0 } samen met { $p1 }
 preview-merge-nodes = Verplaatste knooppunten
@@ -542,10 +542,10 @@ page-copy-lead = { $p0 ->
     }
 page-copy-continued = Onderbrekingspunten waarvan de kopieën de punten buiten de kopie voortzetten: { $p0 }
 page-copy-texts = { $p0 ->
-        [one] 1 tekst die een gekopieerd apparaat of onderbrekingspunt noemt, krijgt de naam van de kopie
-       *[other] { $p0 } teksten die een gekopieerd apparaat of onderbrekingspunt noemen, krijgen de naam van de kopie
+        [one] 1 tekst met de naam van een gekopieerd apparaat of onderbrekingspunt krijgt de naam van de kopie
+       *[other] { $p0 } teksten met de naam van een gekopieerd apparaat of onderbrekingspunt krijgen de naam van de kopie
     }
-page-copy-texts-left = Teksten die blijven zoals ze zijn, omdat gekopieerde apparaten het kenmerk deelden dat ze noemen: { $p0 }
+page-copy-texts-left = Teksten die niet wijzigen, omdat meerdere gekopieerde apparaten het kenmerk in de tekst hebben: { $p0 }
 page-copy-titles = Paginatitels die wijzigen: { $p0 }
 page-copy-title-renamed = { $p0 } → { $p1 }
 # The word of a structure aspect in a sentence ("Created location +K1", "as the location to replace").
@@ -560,16 +560,16 @@ structure-aspect = { $p0 ->
        *[other] knooppunt
     }
 page-copy-kept = { $p0 ->
-        [one] De kopie houdt { $p1 }; sectie { $p2 } geeft { $p3 }. Kies { $p1 } als te vervangen { $p4 } om die in een ander knooppunt te zetten.
-       *[other] De kopieën houden { $p1 }; sectie { $p2 } geeft { $p3 }. Kies { $p1 } als te vervangen { $p4 } om ze in een ander knooppunt te zetten.
+        [one] De kopie behoudt { $p1 }, maar sectie { $p2 } heeft { $p3 }. Kies { $p1 } als te vervangen { $p4 } om die in een ander knooppunt te zetten.
+       *[other] De kopieën behouden { $p1 }, maar sectie { $p2 } heeft { $p3 }. Kies { $p1 } als te vervangen { $p4 } om ze in een ander knooppunt te zetten.
     }
 page-copy-kept-no-node = { $p0 ->
-        [one] De kopie houdt { $p1 }; sectie { $p2 } geeft er geen. Kies { $p1 } als te vervangen { $p3 } om die in een ander knooppunt te zetten.
-       *[other] De kopieën houden { $p1 }; sectie { $p2 } geeft er geen. Kies { $p1 } als te vervangen { $p3 } om ze in een ander knooppunt te zetten.
+        [one] De kopie behoudt { $p1 }, maar sectie { $p2 } heeft er geen. Kies { $p1 } als te vervangen { $p3 } om die in een ander knooppunt te zetten.
+       *[other] De kopieën behouden { $p1 }, maar sectie { $p2 } heeft er geen. Kies { $p1 } als te vervangen { $p3 } om ze in een ander knooppunt te zetten.
     }
 page-copy-refused = Pagina's kopiëren: { $p0 }
 tool-macro = Macro
-hint-macro = Klik of { $p0 } om de macro in te voegen; { $p1 } stopt
+hint-macro = Klik of { $p0 } om de macro in te voegen. { $p1 } stopt.
 label-macro = { $p0 } invoegen
 macro-slots-default = zoals het symbool
 macro-slots-slot = tekstvak
@@ -577,7 +577,7 @@ macro-slots-at = op
 macro-slots-turned = gedraaid
 macro-slots-hidden = verborgen
 macro-slots-shown = zichtbaar
-macro-conflict-tag = Het kenmerk { $p0 } wordt door een ander apparaat afgedrukt
+macro-conflict-tag = Het kenmerk { $p0 } wordt al door een ander apparaat gebruikt
 macro-conflict-pairs = { $p0 ->
         [one] { $p1 } vormt een paar met een bestaand onderbrekingspunt
        *[other] { $p1 } vormt een paar met { $p0 } bestaande onderbrekingspunten
@@ -598,9 +598,9 @@ macro-preview-name = Voorbeeld van { $p0 }
 macro-devices = Apparaten
 macro-variables = Variabelen
 macro-version = Versie { $p0 } · { $p1 }
-hud-paste-versions-one = Er staat een andere versie van { $p0 } in het project; kies in de kaart hieronder
-hud-paste-versions-many = Er staan andere versies van { $p0 } in het project; kies in de kaart hieronder
-hud-paste-update = Pas de update toe in de kaart hieronder; het plakken volgt
+hud-paste-versions-one = Er staat een andere versie van { $p0 } in het project. Kies in de kaart hieronder
+hud-paste-versions-many = Er staan andere versies van { $p0 } in het project. Kies in de kaart hieronder
+hud-paste-update = Pas de update toe in de kaart hieronder. Daarna gaat het plakken verder
 preview-field-content = inhoud
 preview-change-added = Toegevoegd
 preview-change-changed = Gewijzigd
@@ -630,11 +630,11 @@ var-type-text-slots = tekstvakken
 macro-failed-value = De macro kan niet worden ingevoegd met de waarde die voor { $p0 } is getypt.
 tool-layout_place = Apparaat plaatsen
 tool-gland_place = Wartels plaatsen
-hint-layout-place = Klik of laat los om te plaatsen; { $p0 } stopt
-hint-gland-place = Laat los om de wartels te plaatsen; { $p0 } stopt
-hint-gland-place-keys = { $p0 } plaatst de wartels waar ze zweven, of typ het midden van de eerste op de kaart; { $p1 } stopt
+hint-layout-place = Klik of laat los om te plaatsen. { $p0 } stopt.
+hint-gland-place = Laat los om de wartels te plaatsen. { $p0 } stopt.
+hint-gland-place-keys = { $p0 } plaatst de wartels op de huidige positie. Of voer op de kaart het midden van de eerste wartel in. { $p1 } stopt.
 hint-layout-idle = Sleep een apparaat uit Ongeplaatste apparaten naar de pagina
-hud-layout-place = { $p0 } plaatsen · typ een maat of gebruik de pijltoetsen · Enter plaatst · { $p1 } volgende · { $p2 } klaar
+hud-layout-place = { $p0 } plaatsen · voer een maat in of gebruik de pijltoetsen · Enter plaatst · { $p1 } volgend apparaat · { $p2 } klaar
 hud-layout-place-field = { $p0 } plaatsen · Tab volgende maat · Enter plaatst · { $p1 } terug naar de pagina
 hud-layout-selected = { $p0 } geselecteerd · pijltoetsen verschuiven ze samen · { $p1 }: { $p2 }
 hud-layout-selected-plate = { $p0 } geselecteerd · pijltoetsen verschuiven het · { $p1 } draait · { $p2 }: { $p3 }
@@ -642,14 +642,14 @@ hud-layout-selected-rail = { $p0 } geselecteerd · pijltoetsen verschuiven het l
 hud-layout-delete = verwijderen
 hud-layout-selected-one = { $p0 } geselecteerd · pijltoetsen verschuiven het · { $p1 }: { $p2 }
 hud-layout-wait = { $p0 ->
-        [one] 1 wacht op { $p1 ->
+        [one] 1 nog te plaatsen op { $p1 ->
             [door] deze deur
             [plate] deze plaat
             [top] deze bovenkant
             [bottom] deze onderkant
            *[other] deze zijwand
         }
-       *[other] { $p0 } wachten op { $p1 ->
+       *[other] { $p0 } nog te plaatsen op { $p1 ->
             [door] deze deur
             [plate] deze plaat
             [top] deze bovenkant
@@ -657,25 +657,25 @@ hud-layout-wait = { $p0 ->
            *[other] deze zijwand
         }
     }
-hud-layout-route-next = Volgende stap: Routeren geeft elke draad zijn loop door de kabelgoot en zijn lengte
+hud-layout-route-next = Volgende stap: gebruik Routeren om de draden door de kabelgoot te routeren en hun lengte te berekenen
 hud-layout-ways-stale = { $p0 ->
-        [one] De loop van 1 draad klopt niet meer: Routeren geeft een nieuwe
-       *[other] De lopen van { $p0 } draden kloppen niet meer: Routeren geeft nieuwe
+        [one] De route van 1 draad is verouderd. Gebruik Routeren om die bij te werken
+       *[other] De routes van { $p0 } draden zijn verouderd. Gebruik Routeren om ze bij te werken
     }
 hud-list-page = Pagina { $p0 } van { $p1 } van deze lijst
 hud-list-next = Volgende pagina
 hud-list-previous = Vorige pagina
-hud-layout-locate-first = Volgende stap: geef de apparaten van de kast de locatie { $p0 }, sleep ze dan uit Ongeplaatste apparaten op de plaat
+hud-layout-locate-first = Volgende stap: stel de locatie van de apparaten in de kast in op { $p0 } en sleep ze dan uit Ongeplaatste apparaten op de plaat
 hud-layout-give-location = Locatie { $p0 } geven…
 locate-title = Apparaten hun locatie geven
 locate-ok = Locatie geven
-hud-layout-start = Begin met een kast: Kast op het tabblad Tekenen zet hem met zijn montageplaat op deze pagina
+hud-layout-start = Begin met een kast. Gebruik Kast op het tabblad Tekenen om een kast met montageplaat op deze pagina te plaatsen
 tool-rail_draw = Rail
 tool-duct_draw = Kabelgoot
-hint-rail-draw = Klik op het begin van de rail, dan op het einde; { $p0 } annuleert
-hint-rail-draw-end = Klik op het einde van de rail; { $p0 } laat het begin los; { $p1 } annuleert
-hint-duct-draw = Klik op het eerste punt van de kabelgoot, dan op elk volgend punt; dubbelklikken of { $p0 } voltooit; { $p1 } annuleert
-hint-duct-draw-next = Klik op het volgende punt; dubbelklikken of { $p0 } voltooit; { $p1 } verwijdert het laatste punt
+hint-rail-draw = Klik op het begin van de rail, dan op het einde. { $p0 } annuleert.
+hint-rail-draw-end = Klik op het einde van de rail. { $p0 } verwijdert het beginpunt. { $p1 } annuleert.
+hint-duct-draw = Klik op het eerste punt van de kabelgoot, dan op elk volgend punt. Dubbelklikken of { $p0 } voltooit. { $p1 } annuleert.
+hint-duct-draw-next = Klik op het volgende punt. Dubbelklikken of { $p0 } voltooit. { $p1 } verwijdert het laatste punt.
 draw-length = { $p0 } mm
 draw-duct-size = { $p0 } × { $p1 } mm
 draw-options-part = Artikel
@@ -692,7 +692,7 @@ strip-no-tag-yet = Nieuwe klemmenstrook · nog geen kenmerk
 tip-line-on-cp = Een lijn maakt geen verbinding. Teken een draad.
 tip-derived-tag = Kenmerken worden berekend uit de structuur en de teller.
 tip-generated-page = Deze pagina wordt gegenereerd uit een rapportblok.
-tip-wheel-zooms = Het muiswiel zoomt de pagina. Het kan de pagina ook schuiven, Ctrl met het wiel zoomt dan (Beeld ▸ Muiswiel schuift het tekenvlak).
+tip-wheel-zooms = Het muiswiel zoomt de pagina. Zet Beeld ▸ Muiswiel schuift het tekenvlak aan om met het wiel te schuiven en met Ctrl en het wiel te zoomen.
 cable-new-title = Nieuwe kabel
 connect-cores-title = Aders verbinden
 cable-wires-count = { $p0 ->
@@ -703,20 +703,20 @@ bus-cable-lines-count = { $p0 ->
         [one] de buslijn
        *[other] { $p0 } buslijnen
     }
-picker-symbol-other-grid = Dit symbool is getekend op het verbindingsraster { $p0 }, en deze pagina gebruikt { $p1 }. Plaatsen zet het hier neer met zijn aansluitpunten op het raster van deze pagina.
+picker-symbol-other-grid = Dit symbool is getekend op het verbindingsraster { $p0 }, en deze pagina gebruikt { $p1 }. Kies Plaatsen om het met de aansluitpunten op het raster van deze pagina te plaatsen.
 route-folio = folio { $p0 }
-route-preview-lead = Routeren: { $p0 }. { $p1 } draden krijgen een nieuwe route, { $p2 } daarvan door u getekend en onderbroken. Er is nog niets veranderd.
-route-reason-wires = Geen weg voor { $p0 }: andere draden staan in de weg.
-route-reason-symbols = Geen weg voor { $p0 }: symbolen staan in de weg.
-route-reason-points = Geen weg voor { $p0 }: aansluitpunten van andere draden staan in de weg.
-route-reason-four-way = Geen weg voor { $p0 }: het zou een vierde arm aan een aftakking zijn.
-route-reason-reach = Geen weg voor { $p0 }: de draad, of waar hij eindigt, staat te ver buiten het blad; hij blijft zoals hij is.
-route-his = U tekende deze draad en hij is onderbroken; hij krijgt een nieuwe route: { $p0 }.
-route-against-order = De draad { $p0 } en de andere van zijn potentiaal zijn in een andere volgorde bedraad dan hun symbolen staan: bedraad ze in de volgorde van de symbolen voor een rechte rail.
+route-preview-lead = Routeren: { $p0 }. { $p1 } draden krijgen een nieuwe route. Daarvan zijn er { $p2 } door u getekend en onderbroken. Er is nog niets veranderd.
+route-reason-wires = Geen route gevonden voor { $p0 }. Andere draden staan in de weg.
+route-reason-symbols = Geen route gevonden voor { $p0 }. Symbolen staan in de weg.
+route-reason-points = Geen route gevonden voor { $p0 }. Aansluitpunten van andere draden staan in de weg.
+route-reason-four-way = Geen route gevonden voor { $p0 }. Dit zou de vierde draad op een aftakking zijn.
+route-reason-reach = Geen route gevonden voor { $p0 }. De draad of het eindpunt ligt te ver buiten het blad. De draad wordt niet gewijzigd.
+route-his = U hebt deze draad getekend en hij is onderbroken. De draad krijgt een nieuwe route: { $p0 }.
+route-against-order = Draad { $p0 } en de andere draden van de potentiaal zijn niet in de volgorde van de symbolen aangesloten. Sluit ze in die volgorde aan voor een rechte rail.
 route-selection-hint = Selecteer niets om de hele pagina te routeren.
 route-kept = { $p0 ->
-        [one] 1 draad houdt de route die hij heeft.
-       *[other] { $p0 } draden houden de route die ze hebben.
+        [one] 1 draad behoudt de huidige route.
+       *[other] { $p0 } draden behouden de huidige route.
     }
 route-preview-lead-his = { $p0 ->
         [one] Routeren: { $p1 }. 1 door u getekende draad krijgt een nieuwe route. Er is nog niets veranderd
@@ -724,12 +724,12 @@ route-preview-lead-his = { $p0 ->
     }.
 route-more = nog { $p0 }
 drawing-title = { $p0 } importeren
-drawing-dxf-text = { $p0 } is een DXF-tekening. Voeg haar toe als nieuwe grafische pagina, of leg haar als onderlegger onder de getoonde pagina om over te tekenen.
-drawing-dwg-text = { $p0 } is een DWG-tekening: ze wordt gelezen via de ODA File Converter, daarna als DXF.
-drawing-pdf-text = { $p0 } is een PDF. De eerste pagina wordt als onderlegger onder de getoonde pagina gelegd om over te tekenen.
-drawing-unitless = De tekening noemt geen eenheid en wordt daarom in millimeters gelezen.
-drawing-converter = ElektraWatt levert de ODA File Converter niet mee. Installeer hem van de Open Design Alliance; zijn programma wordt eenmalig gekozen, bij het importeren.
-drawing-underlay-text = Een onderlegger blijft buiten het project, tenzij hij wordt ingesloten. Een tekening van een klant kan vertrouwelijk zijn: sluit haar alleen in als het project haar mag bevatten.
+drawing-dxf-text = { $p0 } is een DXF-tekening. Voeg de tekening toe als nieuwe grafische pagina, of leg de tekening als onderlegger onder de huidige pagina om over te tekenen.
+drawing-dwg-text = { $p0 } is een DWG-tekening. Deze wordt met de ODA File Converter naar DXF omgezet.
+drawing-pdf-text = { $p0 } is een PDF. De eerste pagina wordt als onderlegger onder de huidige pagina gelegd om over te tekenen.
+drawing-unitless = De tekening heeft geen eenheid en wordt daarom in millimeters gelezen.
+drawing-converter = De ODA File Converter wordt niet met ElektraWatt meegeleverd. Installeer het programma van de Open Design Alliance. Bij het importeren kiest u het programmabestand eenmalig.
+drawing-underlay-text = Een onderlegger blijft buiten het project, tenzij u die insluit. Een tekening van een klant kan vertrouwelijk zijn. Sluit de tekening alleen in als het project die mag bevatten.
 drawing-page = Als pagina toevoegen
 drawing-underlay = Onder pagina { $p0 } leggen
 drawing-embed = Leggen en insluiten
@@ -738,10 +738,10 @@ canvas-plc-add-to = Aan { $p0 } toevoegen
 canvas-plc-add-new = Aan een nieuwe PLC toevoegen
 canvas-plc-add = Aan PLC toevoegen
 hint-date = Een datum, zoals { $p0 }
-hint-select-legend = Hier past de legenda: klik met rechts en kies Legenda toevoegen om de apparaten naast de layout op te sommen
+hint-select-legend = De legenda past hier. Klik met rechts en kies Legenda toevoegen om de apparaten naast de layout op te sommen.
 keep-in-place-untagged = een symbool zonder kenmerk
-canvas-medium-none = Geen medium: kies er een bij de persluchtaansluiting
-hud-bus-page-steps = 1 Zet de stations hier (rechtsklik ▸ Station op deze pagina zetten…) · 2 Verbind hun poorten met Draad · 3 Geef hun adressen in het Bus-paneel
+canvas-medium-none = Geen medium. Kies er een bij de persluchtvoeding.
+hud-bus-page-steps = 1 Zet de stations hier (rechtsklik ▸ Station op deze pagina zetten…) · 2 Verbind de poorten met Draad · 3 Voer de adressen in het Bus-paneel in
 box-side-top = Boven
 box-side-bottom = Onder
 box-side-left = Links
@@ -749,21 +749,21 @@ box-side-right = Rechts
 box-side-invalid = Zet de pen op de boven-, onder-, linker- of rechterrand.
 box-new-part = Nieuw artikel
 box-what-line = Apparaatkast · { $p0 }
-box-line = Een kast met aansluitingen, zoals een apparaat van dit artikel wordt getekend
-box-pins-from-channels = De pennen van dit artikel komen van zijn kanalen en voedingspennen: hun namen en wat ze voeren wijzigt u in Artikelen onder PLC, en wat een digitale uitgang levert in de tabel van zijn pennen. Schikken… bepaalt waar elke pen op de kast staat, en de maat van de kast.
-box-pins-from-symbol = Dit artikel wordt met een symbool getekend: de aansluitpunten zijn die van het symbool. Wijzig ze in het symbool.
-box-pin-unknown = Het artikel heeft die pen niet.
-box-pin-on-step = De pen staat op { $p0 } mm: een pen staat op een stap van { $p1 } mm, vrij van de hoeken, en { $p2 } mm is er geen.
-box-size-floor-width = Smaller dan { $p0 } mm gaat de box niet: pen { $p1 } staat aan die kant een stap van de hoek. Verschuif hem langs de rand om de box smaller te maken.
-box-size-floor-height = Lager dan { $p0 } mm gaat de box niet: pen { $p1 } staat aan die kant een stap van de hoek. Verschuif hem langs de rand om de box lager te maken.
+box-line = De kast met aansluitingen die voor een apparaat van dit artikel wordt getekend
+box-pins-from-channels = De pennen van dit artikel komen van de kanalen en voedingspennen. Wijzig de namen en wat ze voeren in Artikelen onder PLC. Wijzig in de pennentabel wat een digitale uitgang levert. Gebruik Schikken… om de plaats van elke pen en de maat van de kast in te stellen.
+box-pins-from-symbol = Dit artikel wordt met een symbool getekend en gebruikt de aansluitpunten van dat symbool. Wijzig ze in het symbool.
+box-pin-unknown = Het artikel heeft deze pen niet.
+box-pin-on-step = De pen blijft op { $p0 } mm. { $p2 } mm is niet mogelijk, omdat een pen op een stap van { $p1 } mm en vrij van de hoeken moet staan.
+box-size-floor-width = De box kan niet smaller dan { $p0 } mm, omdat pen { $p1 } aan die kant één stap van de hoek staat. Verschuif de pen langs de rand om de box smaller te maken.
+box-size-floor-height = De box kan niet lager dan { $p0 } mm, omdat pen { $p1 } aan die kant één stap van de hoek staat. Verschuif de pen langs de rand om de box lager te maken.
 box-pin-name = Naam
 box-pin-side = Rand
 box-pin-at = Vanaf de hoek (mm)
-box-pin-at-help = De afstand van de pen tot de linkerbovenhoek van de kast langs de rand, in stappen van het verbindingsraster van 4 mm. Op een pagina met het raster van 2,65 mm staan pennen op 8 mm afstand onder de polen van de startersymbolen, met het raster van 4 mm op 12 mm afstand.
+box-pin-at-help = De afstand van de pen tot de linkerbovenhoek van de kast langs de rand, in stappen van het verbindingsraster van 4 mm. Zet pennen 8 mm uit elkaar voor pagina's met het raster van 2,65 mm en 12 mm uit elkaar voor pagina's met het raster van 4 mm. Ze passen dan op de polen van de startersymbolen.
 box-pin-title = Aansluiting { $p0 }
 box-pin-line = van { $p0 }
 box-pins-selected = { $p0 } pennen geselecteerd
-box-test-save-first = Sla eerst het artikel op; Apparaat invoegen plaatst het dan.
+box-test-save-first = Sla eerst het artikel op. Daarna kunt u het plaatsen met Apparaat invoegen.
 box-outline = Apparaatkast
 box-pins = Aansluitingen
 box-pin-carries = Voert
@@ -773,13 +773,13 @@ box-the-box = De kast
 box-size = Maat
 box-size-value = { $p0 } × { $p1 } mm
 box-on-page = Op een pagina met raster van 4 mm: { $p0 } × { $p1 } stappen
-box-card-too-wide = Deze kast is breder dan het tekenvlak van de pagina's van dit project ({ $p0 } mm): een pagina tekent de kaart als { $p1 } kasten van { $p2 }, elk op een eigen pagina. Op een tekenvlak van { $p3 } mm blijft hij zoals geschikt.
+box-card-too-wide = Deze kast is breder dan het tekengebied van de pagina's in dit project ({ $p0 } mm). De kaart wordt getekend als { $p1 } kasten van { $p2 }, elk op een aparte pagina. Op een tekengebied van { $p3 } mm wordt de kast getekend zoals geschikt.
 box-add-pin = Een aansluiting toevoegen
-box-add-pin-how = Voegt een pen toe na de geselecteerde, of aan de onderrand als er geen geselecteerd is; sleep hem naar zijn plaats, of naar een andere rand
-box-pins-empty = Nog geen pennen. Pen toevoegen zet de eerste op de kast.
+box-add-pin-how = Voegt een pen toe na de geselecteerde pen, of aan de onderrand als er geen is geselecteerd. Sleep de pen om die langs de rand of naar een andere rand te verplaatsen.
+box-pins-empty = Nog geen pennen. Gebruik Een aansluiting toevoegen om de eerste op de kast te zetten.
 box-canvas = Apparaatkast van { $p0 }
-box-select-how = Klik op een pen om hem te selecteren; sleep hem langs zijn rand of naar een andere; sleep de randen van de kast om hem groter of kleiner te maken; de pijltoetsen verplaatsen een pen een rasterstap, Delete verwijdert hem
-box-hint = Sleep een pen langs zijn rand of naar een andere. Sleep een rand van de kast om hem groter of kleiner te maken.
+box-select-how = Klik op een pen om die te selecteren. Sleep de pen langs de rand of naar een andere rand. Sleep de randen van de kast om de maat te wijzigen. De pijltoetsen verplaatsen een pen één rasterstap, Delete verwijdert de pen.
+box-hint = Sleep een pen langs de rand of naar een andere rand. Sleep een rand van de kast om de maat te wijzigen.
 box-ready = Klaar om op te slaan
 terminal-spacing-one = 1 rasterstap · { $p0 } mm
 terminal-spacing-steps = { $p0 } rasterstappen · { $p1 } mm
@@ -789,8 +789,8 @@ terminal-to-strip-title = Naar een andere klemmenstrook
 terminal-to-strip-ok = Verplaatsen
 tool-frame = Kader bewerken
 hint-frame = Klik een vak, een lijn of de nummers · Dubbelklik een vak om te typen · Esc stopt
-hint-frame-typing = Typ de tekst van het vak · Enter neemt hem over · Esc laat het vak zoals het was
-frame-card = Pagina { $p0 } gebruikt { $p1 }. Elke wijziging komt op elke pagina die ze gebruikt.
+hint-frame-typing = Typ de tekst van het vak · Enter bevestigt · Esc annuleert
+frame-card = Pagina { $p0 } gebruikt { $p1 }. Wijzigingen gelden voor alle pagina's die ze gebruiken.
 frame-card-project = het kader en titelblok van het project
 frame-card-own = een eigen kader en titelblok van het project
 frame-split-side = Naast elkaar splitsen
@@ -811,8 +811,8 @@ frame-row-size-mm = Breedte × hoogte
 frame-size-mm = { $p0 } × { $p1 } mm
 frame-cell-empty = Leeg vak
 frame-cell-where = { $p0 ->
-        [one] Vak van het titelblok · komt op { $p0 } pagina
-       *[other] Vak van het titelblok · komt op { $p0 } pagina's
+        [one] Vak van het titelblok · gebruikt op { $p0 } pagina
+       *[other] Vak van het titelblok · gebruikt op { $p0 } pagina's
     }
 frame-title = Kader
 frame-pages = { $p0 ->
@@ -844,8 +844,8 @@ shows-group-other = Overig
 shows-company-logo = Bedrijfslogo
 shows-picture = Een afbeelding…
 shows-text-only = Alleen tekst
-toast-frame-forked = Kader en titelblok zijn nu van dit project; die van het programma blijven zoals ze waren.
-toast-frame-join-dropped = Samenvoegen liet de tekst { $p0 } vallen.
+toast-frame-forked = Het kader en titelblok horen nu bij dit project. De ingebouwde zijn niet gewijzigd.
+toast-frame-join-dropped = De tekst { $p0 } is verwijderd bij het samenvoegen van de vakken.
 frame-section-cell = Vak
 frame-section-columns = Kolommen, langs de bovenkant
 frame-section-rows = Rijen, langs de linkerkant
@@ -868,20 +868,20 @@ frame-template = Bedrijfsstandaard
 
 # Route on a panel page: the card of a cabinet's plan (doc 12 §12.5).
 cabinet-route-lead = { $p0 ->
-        [one] Routeren: kast { $p2 }. 1 draad krijgt een loop door de kabelgoot{ $p1 ->
+        [one] Routeren: kast { $p2 }. 1 draad wordt door de kabelgoot geleid{ $p1 ->
             [0] {""}
             [one] ; 1 wordt ter plaatse gemaakt
            *[other] ; { $p1 } worden ter plaatse gemaakt
         }. Er is nog niets veranderd.
-       *[other] Routeren: kast { $p2 }. { $p0 } draden krijgen een loop door de kabelgoot{ $p1 ->
+       *[other] Routeren: kast { $p2 }. { $p0 } draden worden door de kabelgoot geleid{ $p1 ->
             [0] {""}
             [one] ; 1 wordt ter plaatse gemaakt
            *[other] ; { $p1 } worden ter plaatse gemaakt
         }. Er is nog niets veranderd.
     }
 cabinet-route-lead-gone = { $p0 ->
-        [one] Routeren: kast { $p1 }. 1 loop van een draad die deze kast niet meer legt, wordt verwijderd. Er is nog niets veranderd.
-       *[other] Routeren: kast { $p1 }. { $p0 } lopen van draden die deze kast niet meer legt, worden verwijderd. Er is nog niets veranderd.
+        [one] Routeren: kast { $p1 }. 1 route van een draad die niet meer in deze kast ligt, wordt verwijderd. Er is nog niets veranderd.
+       *[other] Routeren: kast { $p1 }. { $p0 } routes van draden die niet meer in deze kast liggen, worden verwijderd. Er is nog niets veranderd.
     }
 canvas-renumber-these-wires = Deze draden hernummeren…
 canvas-renumber-page-wires = De draden van deze pagina hernummeren…
@@ -891,8 +891,8 @@ wires-renumber-selection = De geselecteerde draden
 wires-renumber-page = Deze pagina, { $p0 }
 wires-renumber-project = Het hele project
 wires-renumber-typed = Ook de met de hand getypte nummers
-wires-renumber-released = { $p0 } is met deze nummers uitgegeven: de markeringen in een gebouwde kast dragen ze. De aanpassingslijst noemt elke draad die opnieuw gemarkeerd moet worden.
-wires-renumber-per-potential = De pagina's drukken de code van elke potentiaal af: de nummers die hier hernummerd worden, staan er weer zodra Nummeren per potentiaal uit staat.
+wires-renumber-released = { $p0 } is met deze nummers uitgegeven. De markeringen in een gebouwde kast hebben dezelfde nummers. De aanpassingslijst toont elke draad die een nieuwe markering nodig heeft.
+wires-renumber-per-potential = De pagina's tonen de code van elke potentiaal. De nummers die u hier wijzigt, zijn weer zichtbaar als Nummeren per potentiaal uit staat.
 wires-renumber-lead = { $p0 } van { $p1 } { $p1 ->
         [one] draadnummer
        *[other] draadnummers
@@ -905,7 +905,7 @@ wires-renumber-lead = { $p0 } van { $p1 } { $p1 ->
     } · daarmee { $p0 ->
         [one] 1 rij
        *[other] { $p0 } rijen
-    } van de draadlijst; { $p3 ->
+    } van de draadlijst · { $p3 ->
         [0] geen draadmerker in de kast verandert
         [one] 1 draadmerker in de kast verandert
        *[other] { $p3 } draadmerkers in de kast veranderen
@@ -922,8 +922,8 @@ cabinet-route-duct-wires = { $p0 ->
 cabinet-route-duct-limit = maximale vulgraad { $p0 } %
 way-chip = { $p0 } · { $p1 }
 way-to-door = naar { $p0 } in de deur
-cabinet-route-typed-row = houdt { $p0 }; Routeren geeft { $p1 }
-cabinet-route-typed-no-way = houdt { $p0 }; Routeren legt er geen weg voor
+cabinet-route-typed-row = houdt { $p0 } · Routeren berekent { $p1 }
+cabinet-route-typed-no-way = houdt { $p0 } · Routeren vindt geen route
 cabinet-route-to-door = { $p0 ->
         [one] 1 draad naar de deur
        *[other] { $p0 } draden naar de deur
@@ -931,13 +931,13 @@ cabinet-route-to-door = { $p0 ->
 cabinet-route-chip = { $p0 } %
 cabinet-route-chip-over = { $p0 } % · boven { $p1 } %
 cabinet-route-all = { $p0 ->
-        [one] Alle draden opnieuw routeren (1 meer, waarvan de loop klopt)
-       *[other] Alle draden opnieuw routeren ({ $p0 } meer, waarvan de lopen kloppen)
+        [one] Alle draden opnieuw routeren (1 meer, met een geldige route)
+       *[other] Alle draden opnieuw routeren ({ $p0 } meer, met een geldige route)
     }
-cabinet-route-all-on = Alle draden opnieuw routeren (0 meer: elke draad is gepland)
+cabinet-route-all-on = Alle draden opnieuw routeren (alle draden zijn al opgenomen)
 tube-card-line-kind = Soort leiding
 tube-card-tube = Slang
-tube-card-first = Dit project heeft geen standaardslang: kies de maat van zijn slangen.
+tube-card-first = Dit project heeft geen standaardslang. Kies de slangmaat voor dit project.
 tube-card-make-default = Als standaard van het project gebruiken
 tube-card-held = In dit project
 tube-card-libraries = Bibliotheken
@@ -1000,5 +1000,5 @@ drive-details-stand = { $p0 ->
 # Waar de onderdelen staan, dan wat het ventiel verliest.
 drive-details-and-then = { $p0 }. { $p1 }
 drive-details-used = { $p0 } komt in gebruik
-drive-details-used-text = { $p0 } komt in gebruik; zijn functietekst { $p1 } vervalt
+drive-details-used-text = { $p0 } komt in gebruik en de functietekst { $p1 } vervalt
 drive-details-text = De functietekst { $p1 } van { $p0 } vervalt

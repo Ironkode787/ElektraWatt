@@ -114,7 +114,7 @@ impl PackageFinding {
 pub struct PackageDialog {
     /// The members, in the package's order.
     pub rows: Vec<PackageRow>,
-    /// The check's line: "Ready: nothing stands in the way." or what stood, and what of it Check project does not show
+    /// The check's line: "Ready. There are no open items." or what stood, and what of it Check project does not show
     /// or shows as less serious.
     pub ready: String,
     /// Whether nothing stood.

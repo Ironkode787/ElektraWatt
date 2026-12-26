@@ -155,13 +155,13 @@ fn a_point_on_a_box_s_left_or_right_side_stands_on_the_pin_or_is_refused() {
             "LOUT",
             "source",
             &l2,
-            "a source's wire leaves its arrow at the tail, on the left",
+            "the arrow of a source would be inside the box at",
         ),
         (
             "RIN",
             "target",
             &r2,
-            "a target's wire leaves its arrow at the tip, on the right",
+            "the arrow of a target would be inside the box at",
         ),
     ] {
         arm_on(&mut s, name, direction, pin.at);
@@ -174,7 +174,7 @@ fn a_point_on_a_box_s_left_or_right_side_stands_on_the_pin_or_is_refused() {
         assert_eq!(s.revision(), rev, "{name}: nothing committed");
         let notice = toast(&s);
         assert!(
-            notice.starts_with(&format!("Not placed: {words}")) && notice.contains("would lie in the box"),
+            notice.starts_with(&format!("Not placed: {words}")) && notice.contains("would be inside the box"),
             "{name}: {notice}"
         );
         done(&mut s, "ui.dismiss", json!({}));

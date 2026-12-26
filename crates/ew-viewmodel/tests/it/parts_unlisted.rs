@@ -46,8 +46,8 @@ fn the_parts_list_says_which_devices_it_leaves_out() {
     assert_eq!(
         toast.text,
         format!(
-            "{} device has no part and is not in the parts list. Select it, then Edit ▸ Choose part… gives it one, or \
-             Type not known yet… lists it by a description until it is known.",
+            "{} device has no part and is not in the parts list. Select it and use Edit ▸ Choose part…. If the type is \
+             not known yet, use Type not known yet… to list it by a description.",
             named.len()
         )
     );

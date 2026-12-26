@@ -1076,18 +1076,17 @@ mod tests {
         assert_eq!(
             not_proposed(&listed),
             [
-                "-201X1:1, -201X1:2, -201X2:1, -201X3:1, -201X4:1 and 2 more: their parts name no thread for these \
-                 ports; give them one in Parts.",
-                "-201M1:A: its device has no part; Edit ▸ Choose part… gives it one.",
-                "-201X6:1: it screws into a port itself; draw it on that port, or choose its fitting in the Tube table.",
+                "-201X1:1, -201X1:2, -201X2:1, -201X3:1, -201X4:1 and 2 more: the parts have no thread for these ports. Enter one in Parts.",
+                "-201M1:A: the device has no part. Use Edit ▸ Choose part… to choose one.",
+                "-201X6:1: it screws directly into a port. Draw it on that port, or choose a fitting in the Tube table.",
             ]
         );
         assert!(strings::set_locale("nl"));
         assert_eq!(
             not_proposed(&listed[7..]),
             [
-                "-201M1:A: het apparaat heeft geen artikel; Bewerken ▸ Artikel kiezen… geeft het er een.",
-                "-201X6:1: schroeft zelf in een poort; teken het op die poort, of kies zijn koppeling in de Slangentabel.",
+                "-201M1:A: het apparaat heeft geen artikel. Kies er een met Bewerken ▸ Artikel kiezen….",
+                "-201X6:1: wordt direct in een poort geschroefd. Teken het op die poort, of kies een koppeling in de Slangentabel.",
             ]
         );
     }

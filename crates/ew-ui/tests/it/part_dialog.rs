@@ -32,7 +32,7 @@ fn a_ticks_tip_says_what_it_is_for() {
     h.set_size(egui::vec2(1920.0, 2400.0));
     dispatch(&mut h, "parts.open", json!({"part": "EW-GEN-CYS-1"}));
     settle(&mut h);
-    let locked = "The part is not yours: make your own from it.";
+    let locked = "The part is not yours. Use Make my own from it first.";
     fn tick<'h>(h: &'h Harness<'_, App>) -> egui_kittest::Node<'h> {
         h.get_all_by_role(egui::Role::CheckBox)
             .find(|n| n.accesskit_node().label().as_deref() == Some("Cable moulded on"))

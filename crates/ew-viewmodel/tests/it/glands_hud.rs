@@ -55,7 +55,7 @@ fn the_hud_counts_the_glands_that_wait_and_offers_their_page_or_their_placing() 
     assert_eq!(s.selection().items.len(), 2, "the two glands");
     done(&mut s, "edit.delete_selection", json!({}));
     let h = hud(&s);
-    assert_eq!(h.prompt, "2 wait for this bottom");
+    assert_eq!(h.prompt, "2 still to place on this bottom");
     let place: Vec<_> = h.buttons.iter().map(|b| (b.label.as_str(), b.action)).collect();
     assert_eq!(
         place,
@@ -287,7 +287,7 @@ fn glands_dragged_from_unplaced_show_their_outline_until_dropped() {
     done(&mut s, "canvas.pointer", at(to, json!({})));
     done(&mut s, "canvas.release", at(to, json!({})));
     done(&mut s, "edit.delete_selection", json!({}));
-    assert_eq!(hud(&s).prompt, "2 wait for this bottom");
+    assert_eq!(hud(&s).prompt, "2 still to place on this bottom");
     done(
         &mut s,
         "tool.place_glands",
@@ -448,7 +448,7 @@ fn the_bottom_says_why_no_gland_waits_for_cables_of_his_own_without_a_diameter()
     }
     done(&mut s, "parts.back", json!({}));
     done(&mut s, "page.goto", json!({"folio": "905"}));
-    assert_eq!(hud(&s).prompt, "2 wait for this bottom");
+    assert_eq!(hud(&s).prompt, "2 still to place on this bottom");
     assert!(s.gland_note().is_none());
     s.shutdown();
 }
@@ -499,7 +499,7 @@ fn a_cable_without_its_gland_says_why_also_while_others_wait() {
     done(&mut s, "edit.delete_selection", json!({}));
     assert_eq!(
         hud(&s).prompt,
-        "1 waits for this bottom \u{b7} 1 cable leaving this cabinet has no outer diameter on its part."
+        "1 still to place on this bottom \u{b7} 1 cable leaving this cabinet has no outer diameter on its part."
     );
     assert_eq!(s.gland_note().expect("the note").each, [lacks]);
     // A cable that leaves no cabinet says why under its empty Gland row.
@@ -577,7 +577,7 @@ fn the_hud_says_that_pre_assembled_cables_are_asked_no_gland() {
         .collect();
     done(&mut s, "select.set", json!({"ids": holes}));
     done(&mut s, "edit.delete_selection", json!({}));
-    assert!(hud(&s).prompt.ends_with("wait for this bottom"));
+    assert!(hud(&s).prompt.ends_with("still to place on this bottom"));
     for tag in ["-101W1", "-103W1", "-104W1"] {
         done(&mut s, "select.set", json!({"refs": [format!("tag:{tag}")]}));
         done(
@@ -590,8 +590,7 @@ fn the_hud_says_that_pre_assembled_cables_are_asked_no_gland() {
     let h = hud(&s);
     assert_eq!(
         h.prompt,
-        "The cables that leave +CAB are pre-assembled, so no gland is asked for them: choose one in a cable's \
-         Properties (Gland) where it takes its own."
+        "The cables that leave +CAB are pre-assembled and do not need a gland. If a cable does need one, choose it under Gland in the cable's Properties."
     );
     assert!(h.buttons.is_empty(), "{:?}", h.buttons);
     s.shutdown();

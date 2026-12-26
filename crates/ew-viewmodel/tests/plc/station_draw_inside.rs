@@ -125,6 +125,6 @@ fn a_station_drawn_on_a_page_that_is_no_schematic_page_is_refused_in_words() {
     done(&mut s, "plc.rack_create", json!({}));
     assert_eq!(
         crate::common::failed(&mut s, "plc.rack_next", json!({"step": "draw", "folio": "201"})),
-        "Page 201 is no schematic page to draw the station on: Draw on a page… lists them"
+        "Page 201 is not a schematic page, so the station cannot be drawn on it. Use Draw on a page… to see the schematic pages."
     );
 }

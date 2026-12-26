@@ -111,7 +111,7 @@ fn every_enabled_entry_of_a_page_row_runs_on_every_kind_of_row() {
                 assert_eq!(
                     delete.reason.as_deref(),
                     Some(
-                        "A divider page goes with its section: switch off Divider in the section's Properties"
+                        "A divider page belongs to its section. Switch off Divider in the section's Properties."
                     )
                 );
             }
@@ -276,7 +276,7 @@ fn the_menu_of_a_marked_row_says_what_the_marking_deletes() {
     assert!(!delete.enabled, "a marked divider page greys Delete");
     assert_eq!(
         delete.reason.as_deref(),
-        Some("A divider page goes with its section: switch off Divider in the section's Properties")
+        Some("A divider page belongs to its section. Switch off Divider in the section's Properties.")
     );
     // The place alone marked: its own name.
     let (delete, _) = menu_of_marking(&mut s, &["960"], "960");
@@ -368,9 +368,8 @@ fn a_place_prints_its_title_block_and_takes_the_list_commands() {
 fn a_page_the_program_makes_is_refused_by_what_it_is() {
     let tmp = Tmp::new("report-place-refusals");
     let mut s = sample_with_a_place(&tmp);
-    let divider = "A divider page stands at the first page of its section's range; Edit section… on the section's row moves it.";
-    let report =
-        "A report page takes its number from its report block: change First page in the block's properties.";
+    let divider = "A divider page is always the first page of its section. To move it, use Edit section… on the row of the section.";
+    let report = "The number of a report page comes from its report block. Change First page in the properties of the block.";
     let reorder = |folio: &str| json!({"pages": [folio], "section": ""});
     assert_eq!(common::failed(&mut s, "pages.reorder", reorder("100")), divider);
     assert_eq!(common::failed(&mut s, "pages.reorder", reorder("960")), report);
@@ -381,7 +380,7 @@ fn a_page_the_program_makes_is_refused_by_what_it_is() {
     for folio in ["960", "100"] {
         assert_eq!(
             common::failed(&mut s, "macros.save", json!({"kind": "page", "pages": [folio]})),
-            "Save as macro… takes drawn pages: a report page and a divider page are made by the program.",
+            "Save as macro… only works on drawn pages, not on a report page or a divider page.",
             "{folio}"
         );
     }
@@ -421,7 +420,10 @@ fn the_page_choice_says_that_a_place_does_not_print() {
                 .as_deref(),
             choice.selection()
         ),
-        (Some("960 is not printed: its report has no rows yet."), None)
+        (
+            Some("960 is not printed because the report has no rows yet."),
+            None
+        )
     );
     done(&mut s, "ui.dismiss", json!({}));
 }

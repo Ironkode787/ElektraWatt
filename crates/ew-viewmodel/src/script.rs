@@ -10,7 +10,7 @@
 //! A refused step ends the run (unless `--keep-going`). To frame a refusal's window and go on, wrap the step in
 //! `{"action":"script.expect_refused","params":{"action":"<id>","params":{...}}}`: it runs the inner step and
 //! is `done` exactly when that step is refused, with the refusal's key in `reason`; an accepted inner step makes it
-//! `failed` ("expected a refusal; the step was accepted"). The refusal's window state stays for the next step. A step
+//! `failed` ("expected a refusal, but the step was accepted"). The refusal's window state stays for the next step. A step
 //! that fails rather than being refused (a form's error) is wrapped in `script.expect_failed` the same way: it
 //! is `done` exactly when the inner step fails, with the failure's text in `message`, so the visual driver frames the
 //! failure and goes on; an inner step that is done or refused makes it `failed` ("expected a failure; the step did not
@@ -1465,7 +1465,7 @@ mod tests {
         for (inner, message) in [
             (
                 r#"{"action":"help.about"}"#,
-                "expected a refusal; the step was accepted",
+                "expected a refusal, but the step was accepted",
             ),
             (
                 r#"{"action":"no.such"}"#,
@@ -1516,12 +1516,12 @@ mod tests {
             (
                 r#"{"action":"help.about"}"#,
                 "failed",
-                Value::from("expected a failure; the step did not fail"),
+                Value::from("expected a failure, but the step did not fail"),
             ),
             (
                 r#"{"action":"file.save"}"#,
                 "failed",
-                Value::from("expected a failure; the step did not fail"),
+                Value::from("expected a failure, but the step did not fail"),
             ),
         ] {
             let text = format!(

@@ -1500,7 +1500,9 @@ mod record_tests {
         app.record_session(record);
         assert_eq!(
             app.shell().banner(),
-            Some("The session record could not be written; it stops here and holds what came before.")
+            Some(
+                "The recording of the session stopped because the file could not be written. Everything recorded before this is kept."
+            )
         );
         app.dispatch_from_window("help.about", &json!({}));
         assert_eq!(

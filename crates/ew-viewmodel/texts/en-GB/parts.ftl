@@ -22,11 +22,11 @@ card-source-unchecked = { $p0 } · not checked
 card-no-size = No size given
 card-size-beside-rail = Drawn to scale beside a 35 mm rail
 # F23: the part editor's Size and mounting.
-part-size-hint-dimensions = As seen from the front when mounted: the layout draws the part this size.
+part-size-hint-dimensions = The size seen from the front when mounted. The part is drawn at this size on the layout.
 part-size-hint-mount = How it is fixed: on a rail, screwed to the plate, in a door cut-out, or not mounted.
 parts-sheet-words = On a data sheet also: { $p0 }
-part-size-hint-mass = Its weight, for the panel's total.
-part-size-hint-clearance = The room the layout keeps free around the part, for heat or wiring; in front, the room the closed door keeps clear of it.
+part-size-hint-mass = The weight, used for the total weight of the panel.
+part-size-hint-clearance = The space kept free around the part on the layout, for heat or wiring. In front, it is the space kept free from the closed door.
 part-size-mount-none = Not given
 part-accessory-kind-none = Not said
 accessory-at-terminal = terminal { $p1 } of { $p0 }
@@ -77,50 +77,50 @@ part-choose-column-width = Width
 part-choose-column-lives = Lives
 part-choose-in-use = in use now
 part-choose-can-stand = { $p0 ->
-        [one] 1 part can stand there.
-       *[other] { $p0 } parts can stand there.
+        [one] 1 part fits here.
+       *[other] { $p0 } parts fit here.
     }
 part-choose-show-cannot = { $p0 ->
-        [one] Show the 1 that cannot, with why
-       *[other] Show the { $p0 } that cannot, each with why
+        [one] Show the 1 that does not fit, with the reason
+       *[other] Show the { $p0 } that do not fit, with the reasons
     }
-part-replace-stands-function = It can stand there: it fits { $p0 }'s function, the pins it has wired and their wires.
-part-replace-stands-category = It can stand there: of the same kind as { $p0 }, with the pins it has wired and their wires.
-part-replace-stands-any = { $p0 } has no function to fit yet: any part can stand there.
+part-replace-stands-function = It fits here. It matches the function of { $p0 }, the wired pins and their wires.
+part-replace-stands-category = It fits here. It is the same kind of part as { $p0 } and matches the wired pins and their wires.
+part-replace-stands-any = { $p0 } does not have a function yet. Any part fits here.
 part-replace-stands-port = It fits { $p0 }.
-part-replace-stands-strip = The strip takes it in place of the part it has there; its length follows the new width.
-part-replace-cannot = It cannot stand there. { $p0 }
+part-replace-stands-strip = It replaces the part that is now in the strip. The length of the strip is adjusted to the new width.
+part-replace-cannot = It does not fit here. { $p0 }
 part-replace-has = { $p0 } already has { $p1 }
 part-replace-have = { $p0 } devices already have { $p1 }
-part-replace-stands-some = It fits only some of them. Replace gives it to all of them. { $p0 }
+part-replace-stands-some = It fits only some of them. Replace applies it to all of them. { $p0 }
 part-add-instead = Add it to { $p0 } instead
 part-add-keeps = { $p0 } keeps { $p1 }.
 part-add-added = { $p0 } is added.
-part-add-added-waiting-one = { $p0 } is added; its { $p1 } waits to be placed.
-part-add-added-waiting-many = { $p0 } is added; its { $p1 } wait to be placed.
+part-add-added-waiting-one = { $p0 } is added. Its { $p1 } still has to be placed.
+part-add-added-waiting-many = { $p0 } is added. Its { $p1 } still have to be placed.
 part-replace-now = Now
 part-replace-then = Then
 part-replace-layout = On the layout
 part-replace-wires = Wires
 part-replace-lists = Lists
-part-replace-unplace = Take it off the rail instead; it waits among the unplaced devices
+part-replace-unplace = Take it off the rail instead and move it to the unplaced devices
 part-replace-push = Move the others to make room
-part-replace-wires-same = No wire changes.
-part-replace-lists-same = No line of the parts list changes.
+part-replace-wires-same = The wires do not change.
+part-replace-lists-same = The parts list does not change.
 part-replace-added = Added parts
 part-replace-take-off = Take off
 part-replace-lead-more = { $p0 ->
         [one] and 1 more change below
        *[other] and { $p0 } more changes below
     }
-part-replace-none = Move to a row to see what follows before you choose.
+part-replace-none = Move to a row to preview the changes before you choose.
 part-choose-view-all = All
 part-choose-view-project = In this project
 part-choose-view-favourites = Favourites
 part-choose-view-recent = Recent
 part-choose-inactive = Show deprecated and withdrawn
 part-choose-empty = No part matches “{ $p0 }”
-part-choose-nothing = No part to choose; change the search.
+part-choose-nothing = No parts found. Change the search.
 
 # What a part's change changes, in the Preview tab and in Save's question: the field diff, the devices and the parts
 # list rows.
@@ -129,13 +129,13 @@ part-card-field = { $p0 }: { $p1 } → { $p2 }
 part-card-field-of = { $p0 } · { $p1 }
 # The lead of Save's question for his own parts that this project holds: nothing is saved before Save and change.
 part-save-lead = { $p0 ->
-    [one] Nothing is saved yet: Save and change writes { $p1 } to My parts; Cancel writes nothing.
-   *[other] Nothing is saved yet: Save and change writes these { $p0 } parts to My parts; Cancel writes nothing: { $p1 }.
+    [one] Nothing is saved yet. Save and change saves { $p1 } in My parts. Cancel saves nothing.
+   *[other] Nothing is saved yet. Cancel saves nothing. Save and change saves these { $p0 } parts in My parts: { $p1 }.
     }
 # The same where Save asks only to say that a cabinet keeps its sizes: its yes is Save.
 part-save-lead-keeps = { $p0 ->
-    [one] Nothing is saved yet: Save writes { $p1 } to My parts; Cancel writes nothing.
-   *[other] Nothing is saved yet: Save writes these { $p0 } parts to My parts; Cancel writes nothing: { $p1 }.
+    [one] Nothing is saved yet. Save saves { $p1 } in My parts. Cancel saves nothing.
+   *[other] Nothing is saved yet. Cancel saves nothing. Save saves these { $p0 } parts in My parts: { $p1 }.
     }
 part-save-held = { $p0 ->
     [one] This project's copy of { $p1 } changes with it.
@@ -145,19 +145,19 @@ part-card-devices = Used by { $p0 }
 part-card-removed = Parts list row removed: { $p0 }
 part-card-added = Parts list row added: { $p0 }
 part-card-changed = Parts list row changed: { $p0 }
-part-card-kept = Kept in My parts with it, their uses in this project moved to them: { $p0 }.
-part-card-lost = A bus line ends at a socket the part no longer has: { $p0 }. It keeps its end there; draw it to another socket.
-part-card-box = Drawn anew: { $p0 } on page { $p1 }, its pins as the part has them now
-part-card-box-moved = Drawn anew: { $p0 } on page { $p1 }, moved back inside the drawing area
+part-card-kept = Also saved in My parts and used from there in this project: { $p0 }.
+part-card-lost = A bus line ends at a socket the part no longer has: { $p0 }. The end of the line stays there. Draw it to another socket.
+part-card-box = Redrawn: { $p0 } on page { $p1 }, with the current pins of the part
+part-card-box-moved = Redrawn: { $p0 } on page { $p1 }, moved back inside the drawing area
 part-card-undrawn = { $p0 ->
-    [one] { $p1 }: the pin the part gains is on no page yet; Draw the rest on pages of their own draws it
-   *[other] { $p1 }: the { $p0 } pins the part gains are on no page yet; Draw the rest on pages of their own draws them
-    }
-part-card-symbol = Drawn anew: { $p0 } on page { $p1 }, its bus symbol's sockets as the part's ports give them now
-part-card-symbol-added = Drawn anew: { $p0 } on page { $p1 }, its bus symbol with { $p2 } added
-part-card-own-symbol-lacks = Your bus symbol of { $p0 } does not draw { $p1 }: draw it there, or use the program's symbol again
-part-card-own-symbol-extra = Your bus symbol of { $p0 } draws { $p1 }, which the network ports no longer have
-part-card-symbol-removed = Drawn anew: { $p0 } on page { $p1 }, its bus symbol without { $p2 }
+    [one] { $p1 }: the new pin of the part is not on a page yet. Use Draw the rest on pages of their own to draw it
+   *[other] { $p1 }: the { $p0 } new pins of the part are not on a page yet. Use Draw the rest on pages of their own to draw them
+    }.
+part-card-symbol = Redrawn: { $p0 } on page { $p1 }, with the sockets of the bus symbol updated to the current ports of the part
+part-card-symbol-added = Redrawn: { $p0 } on page { $p1 }, with { $p2 } added to the bus symbol
+part-card-own-symbol-lacks = Your bus symbol of { $p0 } does not include { $p1 }. Draw it there, or use the program's symbol again.
+part-card-own-symbol-extra = Your bus symbol of { $p0 } still includes { $p1 }, which the network ports no longer have
+part-card-symbol-removed = Redrawn: { $p0 } on page { $p1 }, with { $p2 } removed from the bus symbol
 part-change-interface = Interface { $p0 }
 part-change-ports = { $p0 ->
         [one] 1 port
@@ -183,12 +183,12 @@ part-needed-for = Needed for: { $p0 }
 part-uses-default = Uses a default: { $p0 }
 part-says-line = { $p0 } · { $p1 }
 part-placeholder-description = What it is
-part-placeholder-note = The parts list names it TBD with these words; choose the real part for one of its devices later and every device that has it takes that part.
+part-placeholder-note = The parts list shows it as TBD with this text. When you later choose the real part for one of its devices, all devices with this placeholder get that part.
 part-placeholder-use = Use as placeholder
 part-placeholder-empty = Type what the part is first
-part-hint-ports = One row per interface of the data sheet. Controller or master leads the bus (a CPU); device or slave is a node with an address (a head station, a drive, a managed switch); passive has no address and passes the net through (a bus plug, an unmanaged switch). Ports: the number of sockets of one interface, such as 2 or 8; the interface keeps one address for all of them.
+part-hint-ports = One row per interface on the data sheet. Controller or master: leads the bus, such as a CPU. Device or slave: a node with an address, such as a head station, a drive or a managed switch. Passive: has no address and passes the net through, such as a bus plug or an unmanaged switch. Ports: the number of sockets of one interface, such as 2 or 8. The interface has one address for all of them.
 part-title-fluid-ports = Ports
-part-hint-fluid-ports = Its pneumatic connections, port by port, as the data sheet gives them
+part-hint-fluid-ports = The pneumatic connections, port by port, as on the data sheet
 part-help-connection = Internal thread is also called female, external thread male. Push-in is also called push-to-connect.
 part-bus-interface = Interface
 part-bus-port_label = Port label
@@ -199,7 +199,7 @@ part-bus-termination = Termination switch
 part-bus-termination-none = None
 part-bus-add = Add interface
 part-bus-remove = Remove interface { $p0 }
-part-bus-none = No bus interface yet: add one for a device on a bus.
+part-bus-none = No bus interface yet. Add one for a device on a bus.
 part-drawn-with = Drawn with
 part-terminal-kind = Kind
 part-terminal-kind-node = Bus node
@@ -208,7 +208,7 @@ part-terminal-solenoids = Solenoids per position
 part-solenoids-none = None
 stock-summary = Workshop stock: { $p0 } parts
 parts-stock-chip = Workshop stock
-parts-stock-chip-hint = Shows the workshop stock of this project in its order, and is where it is changed: Add… under a kind, the arrows of a row to move it, its cross to take it out.
+parts-stock-chip-hint = Shows the workshop stock of this project in order of preference. You can change it here: Add… under a kind adds a part, the arrows of a row move it and the cross removes it.
 parts-stock-count = { $p0 } in the stock of this project
 # A heading of the Workshop stock view: the kind's plural, then the rule by which a part of it is taken.
 parts-stock-group = { $p0 } · { $p1 }
@@ -216,40 +216,40 @@ parts-stock-rule-wire = the first of its size and colour
 parts-stock-rule-ferrule = the first that fits
 parts-stock-rule-marker = the first made for it
 parts-stock-rule-gland = the first that seals
-parts-stock-in = In this project's workshop stock: number { $p0 } of the { $p1 } of its kind, taken before those after it.
+parts-stock-in = In this project's workshop stock. It is number { $p0 } of { $p1 } of its kind.
 parts-stock-out = { $p0 ->
-    [0] Not in this project's workshop stock: Add to the stock makes it the one of its kind there.
-    [one] Not in this project's workshop stock: Add to the stock puts it first of its kind, before the { $p0 } there.
-   *[other] Not in this project's workshop stock: Add to the stock puts it first of its kind, before the { $p0 } there.
+    [0] Not in this project's workshop stock. Use Add to the stock to add it as the only part of its kind.
+    [one] Not in this project's workshop stock. Use Add to the stock to add it as the first of its kind, before the { $p0 } already there.
+   *[other] Not in this project's workshop stock. Use Add to the stock to add it as the first of its kind, before the { $p0 } already there.
     }
 parts-stock-add = Add to the stock
 parts-stock-up = Up
 parts-stock-down = Down
-parts-stock-first = It is the first of its kind already.
-parts-stock-last = It is the last of its kind already.
+parts-stock-first = It is already the first of its kind.
+parts-stock-last = It is already the last of its kind.
 parts-stock-take-out = Take out
 parts-stock-title = The workshop stock of this project
-parts-stock-text = The wire, ferrule, marker and gland parts the shop keeps, in the order it prefers them: the first that fits is taken. It is changed in the list: Add… under a kind takes one of your parts or a starter part, first of its kind; a row's arrows move it, its cross takes it out, and a row is dragged to another place.
+parts-stock-text = The wire, ferrule, marker and gland parts in stock, in order of preference. The first one that fits is used. Use Add… under a kind to add one of your parts or a starter part as the first of its kind. Move a row with its arrows or by dragging it, and remove it with its cross.
 # Under each kind of the Workshop stock: the picker of the parts that kind may add.
 parts-stock-add-one = Add…
 parts-stock-add-name = Add a part to { $p0 }
-parts-stock-add-none = Every part of this kind is in the stock already.
+parts-stock-add-none = Every part of this kind is already in the stock.
 # The middle of the Workshop stock while no part is open.
-parts-stock-none-open = The stock is changed in the list on the left: Add… under a kind, a row's arrows and its cross. A click on a row opens its part.
+parts-stock-none-open = Change the stock in the list on the left. Use Add… under a kind, and the arrows and the cross of a row. Click a row to open its part.
 # What Add the generic stock adds: $p0 is the sizes of its wires ("0.75, 1.5 and 2.5").
-parts-stock-generic = It adds the starter's wires of { $p0 } mm², its ferrules and lugs, markers and glands, after your own.
-parts-stock-empty = The stock is empty: the lists name no wire, ferrule, marker or gland. Add your own under a kind, or add the generic stock. { $p0 }
+parts-stock-generic = It adds the starter parts after your own: wires of { $p0 } mm², ferrules and lugs, markers and glands.
+parts-stock-empty = The stock is empty. The lists contain no wires, ferrules, markers or glands. Add your own under a kind, or add the generic stock. { $p0 }
 parts-stock-default = Use this stock for new projects
-parts-stock-cut = Cut to (the length a piece is rounded up to) is a setting of the project: Project properties ▸ Workshop.
+parts-stock-cut = Cut to is the length a piece is rounded up to. Set it in Project properties ▸ Workshop.
 parts-stock-kept = { $p0 ->
-    [one] This stock, { $p0 } part, is kept for new projects.
-   *[other] This stock, { $p0 } parts in its order, is kept for new projects.
+    [one] This stock of { $p0 } part is saved for new projects.
+   *[other] This stock of { $p0 } parts is saved for new projects, in this order.
     }
-part-deleted = { $p0 } deleted. Undo brings it back.
-part-removed-project = Removed { $p0 } from this project: its library still offers it. Undo brings it back.
-part-removed-own = Removed { $p0 } from your parts library: the next projects no longer offer it.
-part-removed-own-kept = Removed { $p0 } from your parts library: the next projects no longer offer it. This project keeps its copy for { $p1 }.
-part-hint-plc = What the part is in the PLC: a station (a CPU, a head station such as an IM 152, a valve terminal) has a rack; a module sits in a slot of a station's rack. A station whose bus interfaces lead the bus is a CPU; one that only answers on the bus is a head station.
+part-deleted = { $p0 } deleted. Undo restores it.
+part-removed-project = Removed { $p0 } from this project. It is still available in its library. Undo restores it.
+part-removed-own = Removed { $p0 } from your parts library. It is no longer available in new projects.
+part-removed-own-kept = Removed { $p0 } from your parts library. It is no longer available in new projects. This project keeps its copy for { $p1 }.
+part-hint-plc = The function of the part in the PLC. A station has a rack, such as a CPU, a head station or a valve terminal. A module sits in a slot of a station's rack. A station whose bus interfaces lead the bus is a CPU. A station that only answers on the bus is a head station.
 part-plc-role = PLC role
 part-plc-role-none = None
 part-plc-kind = Channel kind
@@ -260,38 +260,38 @@ part-plc-count2 = Its channels
 part-plc-data_type = Data type
 part-plc-designation = Channel name
 part-plc-pin_of = Pin pattern
-part-plc-pin_of-hint = The pin of channel n: {"{"}n+1{"}"} gives pins 1, 2, 3 …; X2:{"{"}n+1{"}"} gives X2:1, X2:2 …
+part-plc-pin_of-hint = The pin of channel n. Examples: {"{"}n+1{"}"} for pins 1, 2, 3 …, and X2:{"{"}n+1{"}"} for X2:1, X2:2 …
 part-plc-l_plus = Supply L+ pin
 part-plc-m = Supply M pin
 part-plc-slots = Allowed slots
-part-plc-slots-hint = The slots the module may stand in, as numbers and ranges, such as 1-8, 10; empty: any slot. Most modules is how many modules a station takes.
-part-plc-supply-hint = A list gives a pin of each, by commas or spaces, such as 1L+, 2L+; one M pin serves every L+ pin.
+part-plc-slots-hint = The slots the module can be placed in, as numbers and ranges, such as 1-8, 10. If empty, any slot is allowed. Most modules is the maximum number of modules in a station.
+part-plc-supply-hint = For several supplies, enter the pins separated by commas or spaces, such as 1L+, 2L+. One M pin is enough for all L+ pins.
 part-plc-supply-pins = Supply pins: { $p0 }
 part-plc-max_modules = Most modules
 part-plc-pins = Channel { $p0 } → pin { $p1 } … channel { $p2 } → pin { $p3 }
-part-plc-pins-none = Pins: once the count is given
+part-plc-pins-none = Pins: enter the number of channels first
 part-plc-io-in = Occupies { $p0 } input bits
 part-plc-io-out = Occupies { $p0 } output bits
-part-plc-io-none = Bits: once the kind and count are given
+part-plc-io-none = Bits: enter the kind and number of channels first
 card-paste-versions-title = The pasted items use other part versions
-library-state-tip-current = The project's copy is the library's version.
-library-state-tip-update_available = The library has a newer version of this item. Update… shows the changes first; Apply makes them.
-library-state-tip-deprecated = The library no longer offers this item; where it names a successor, use that instead.
-library-state-tip-source_missing = This item exists in this project only: no installed library holds it, such as an imported frame or a part made in the project. That is not a fault, but there is nothing to update it from.
-library-state-tip-local_fork = The project's copy was changed here and is kept apart from its library item; no update replaces it.
+library-state-tip-current = The project's copy is the same version as in the library.
+library-state-tip-update_available = The library has a newer version of this item. Update… shows the changes first. Apply makes them.
+library-state-tip-deprecated = This item is no longer available in the library. If the library lists a successor, use that instead.
+library-state-tip-source_missing = This item exists only in this project and not in any installed library, such as an imported frame or a part made in the project. This is not an error, but the item cannot be updated.
+library-state-tip-local_fork = The project's copy was changed here and is separate from the library item. Updates do not replace it.
 libraries-update-count = { $p0 ->
         [one] Update 1 library item…
        *[other] Update { $p0 } library items…
     }
-libraries-update-tip = Shows the changes in the Preview first; Apply makes them.
-part-pins-and-box-how = Where the pins stand on the box the device is drawn as
+libraries-update-tip = Shows the changes in the Preview first. Apply makes them.
+part-pins-and-box-how = The positions of the pins on the device's box
 part-pins = Pins
 part-pin-add = Add pin
 part-pin-name = Name of pin { $p0 }
 part-pin-role = Potential of pin { $p0 }
 part-pin-remove = Remove pin { $p0 }
 part-pin-gives = Voltage pin { $p0 } gives
-part-pins-gives-help = The voltage the pin gives, such as 24 V DC; 0 V at the return. A pin that gives one feeds its wires. Leave it empty at every other pin.
+part-pins-gives-help = The voltage supplied by the pin, such as 24 V DC, or 0 V at the return. A pin with a voltage feeds its wires. Leave it empty for all other pins.
 part-pins-say = What the pins carry and give
 part-save-another = Save and add another size
 part-cable-pe = With protective conductor (green-yellow)
@@ -319,12 +319,12 @@ part-plug-description = { $p0 } plug
 part-plug-with-socket = programming socket
 part-plug-with-resistor = switchable terminating resistor
 part-section-name = { $p0 } section
-part-hint-accessories = What this part brings with it. Per piece: for each terminal or device of this part. Per strip: once for each strip whose terminals use this part, after the last of them. Per rail group: the end brackets of a run of strips on one rail, one before it and one after each strip.
+part-hint-accessories = The accessories that come with this part. Per piece: for each terminal or device of this part. Per strip: once for each strip whose terminals use this part, after the last of them. Per rail group: the end brackets for a row of strips on one rail, one before the row and one after each strip.
 part-hint-holes = X and Y are the centre of a hole, from the bottom-left corner of the front.
-part-hint-variants = The colours or versions of this part that a device chooses in Properties. A list prints the description above with the name of the variant after it. A description of its own is printed instead: empty it to follow the one above. Its own numbers are printed where you give them.
-part-hint-connections = The clamps of the pins: the wires each takes. A clamp without a range takes any wire.
-part-hint-cabinet = The front as the panel page draws it, and the holes a door or a plate gets for the part: X and Y are a hole's centre, from the front's bottom-left corner.
-part-hint-gland = The gland's thread and the cables it seals: a cable whose outer diameter lies between them takes this gland when it is the first such in the workshop stock.
+part-hint-variants = The colours or versions of this part, chosen for a device in Properties. In lists, the name of the variant is printed after the description above. If the variant has its own description, that is printed instead. Leave it empty to use the description above. If the variant has its own numbers, those are printed.
+part-hint-connections = The clamps of the pins and the wires they accept. A clamp without a range accepts any wire.
+part-hint-cabinet = The front as drawn on the panel page, and the holes for the part in a door or a plate. X and Y are the centre of a hole, measured from the bottom-left corner of the front.
+part-hint-gland = The gland's thread and the cable diameters it seals. A cable with an outer diameter in this range gets this gland if it is the first suitable gland in the workshop stock.
 part-front-outline = Outline
 part-front-outline-none = None: the shape is drawn
 part-front-outline-lines = { $p0 ->
@@ -351,8 +351,8 @@ parts-title = Parts
 parts-new = New part
 parts-like-this = Another like it
 parts-own-from = Make my own from it
-parts-like-this-hint = A second part beside this one, with all its values but its number. Every device keeps the part it has.
-parts-own-hint = Your copy of a part that you cannot change here; you give its maker and number. Save can give it to the devices that use this one.
+parts-like-this-hint = Creates a second part with all values of this one except the number. Devices keep their current part.
+parts-own-hint = Creates your own copy of a part that you cannot change here. Enter the maker and number. When you save, you can use it for the devices that have this part.
 parts-keep = Keep in my parts
 parts-replace = Replace
 parts-remove = Remove
@@ -369,35 +369,35 @@ parts-back-without-it = Back without it
 parts-to-the-part = To the part
 parts-done = Done
 parts-save-place = Save and place on { $p0 }
-parts-strip-symbol-page = A new symbol for page { $p0 }. Saved, it is placed there.
-parts-strip-symbol-like = A symbol like { $p0 }'s, for page { $p1 }. Saved, it takes the place of { $p0 }'s.
+parts-strip-symbol-page = A new symbol for page { $p0 }. When you save it, it is placed there.
+parts-strip-symbol-like = A symbol like { $p0 }'s, for page { $p1 }. When you save it, it replaces the symbol of { $p0 }.
 # A piece of a part in words: what it is, then its pins ("Coil, rectangular (pins A1, A2)").
 parts-piece-words = { $p0 } (pins { $p1 })
-parts-strip-symbol-piece = You are changing the symbol of the piece { $p0 } of { $p1 }. The symbol it came from stays as it is; yours is kept with your parts and draws this piece only.
-parts-strip-bus-symbol = You are drawing your own bus symbol for { $p0 }. It draws every device of the part on a bus page; parts without one keep the program's.
-parts-strip-box = Arranging the box of { $p0 }. Drag a pin along its edge or onto another edge; drag an edge to size the box.
-parts-symbol-lock-starter = A starter symbol. It comes with the program and is the same on every PC, so it cannot be changed here.
-parts-symbol-lock-library = A symbol of { $p0 }, which you cannot write, so it cannot be changed here.
-parts-symbol-lock-project = A symbol only in this project, from no library you have, so it cannot be changed here.
-reason-no-drawing-in-hand = No drawing is in hand.
-reason-no-symbol-saved = You have saved no symbol yet.
+parts-strip-symbol-piece = You are changing the symbol of the piece { $p0 } of { $p1 }. The original symbol does not change. Yours is saved with your parts and is used for this piece only.
+parts-strip-bus-symbol = You are drawing your own bus symbol for { $p0 }. It is used for every device with this part on a bus page. Parts without their own symbol keep the program's.
+parts-strip-box = Arranging the box of { $p0 }. Drag a pin along its edge or to another edge. Drag an edge to resize the box.
+parts-symbol-lock-starter = A starter symbol. It cannot be changed here.
+parts-symbol-lock-library = A symbol from { $p0 }. You cannot change that library, so the symbol cannot be changed here.
+parts-symbol-lock-project = A symbol that exists only in this project and not in your libraries. It cannot be changed here.
+reason-no-drawing-in-hand = No drawing is being edited.
+reason-no-symbol-saved = You have not saved a symbol yet.
 reason-no-symbol-selected = Select a symbol on the page first.
-reason-piece-no-symbol = No symbol draws this piece yet: draw a new one.
-reason-symbol-is-yours = The symbol is yours already.
+reason-piece-no-symbol = This piece has no symbol yet. Draw a new one.
+reason-symbol-is-yours = The symbol is already yours.
 parts-strip-choosing = You are choosing a part for { $p0 }.
 parts-strip-form = A part for { $p0 }.
-parts-strip-drive = A part for the Drive card's { $p0 } list: Save brings it back chosen there.
+parts-strip-drive = A part for the { $p0 } list of the Drive card. When you save it, it is selected there.
 parts-back-to-messages = Back to Messages
 parts-strip-finding = Opened from a finding.
 parts-strip-finding-page = Opened from a finding on page { $p0 }.
 parts-new-title = New part
-parts-what-is-it = What is it? The answer decides what the sheet asks for, and nothing else is asked.
+parts-what-is-it = What is it? The answer determines which fields are shown.
 parts-start-from = Or start from
 parts-like-card = A part like it…
-parts-like-card-line = Pick a part in the list: yours opens with everything but its number.
-parts-like-which = Open the part to start from in the list: the new part has everything it has but its number.
+parts-like-card-line = Pick a part in the list. Your part opens with all its values except the number.
+parts-like-which = In the list, open the part to start from. The new part gets all its values except the number.
 parts-none-open = Open a part from the list, or make a new one.
-parts-search-hint = Search number, maker, description, what it is for
+parts-search-hint = Search by number, maker, description or purpose
 parts-search-name = Search parts
 parts-scope-all = All
 parts-scope-project = In this project
@@ -418,22 +418,22 @@ parts-arrange = Arrange…
 parts-drawn-as-head = Drawn as
 parts-piece-mine-not-saved = mine, not saved
 parts-use-for-all = Use it for every part with this piece…
-parts-use-for-all-none = No other part of yours has this piece.
-parts-use-for-all-card = It draws this piece of: { $p0 }.
+parts-use-for-all-none = None of your other parts has this piece.
+parts-use-for-all-card = It is used for this piece of: { $p0 }.
 parts-use-for-all-held = { $p0 ->
-    [one] This project holds { $p0 } of them: its copy follows, in one undo step.
-   *[other] This project holds { $p0 } of them: their copies follow, in one undo step.
+    [one] This project contains { $p0 } of them. Its copy is changed too, in one undo step.
+   *[other] This project contains { $p0 } of them. Their copies are changed too, in one undo step.
     }
 parts-apply = Apply
 parts-cancel = Cancel
 parts-drawn-with = Parts drawn with it
 parts-drawn-with-none = None yet.
-reason-no-piece-drawing = Draw a piece's symbol first: Draw a new symbol… or Change it for this part… in its Symbol cell.
-toast-symbol-used-for = The symbol now draws this piece of { $p0 } other { $p0 ->
+reason-no-piece-drawing = Draw a symbol for a piece first. Use Draw a new symbol… or Change it for this part… in the Symbol cell.
+toast-symbol-used-for = The symbol is now used for this piece of { $p0 } other { $p0 ->
     [one] part
    *[other] parts
     }.
-parts-strip-other-grid = This symbol is on { $p0 }; page { $p1 } is on { $p2 }: it is placed as a copy drawn on the page's grid.
+parts-strip-other-grid = This symbol is on { $p0 } and page { $p1 } is on { $p2 }. It is placed as a copy, drawn on the page's grid.
 parts-piece-symbol-name = { $p0 } of { $p1 }
 parts-bus-symbol-name = { $p0 } · bus symbol
 parts-add-group = + { $p0 }
@@ -444,7 +444,7 @@ parts-filter-lacking = Lacks something
 parts-filter-lacking-field = Lacks its { $p0 }
 parts-lack-line-item = { $p0 }: { $p1 }
 parts-lack-line-more = and { $p0 } more
-parts-lack-line-missing = A part no one holds: { $p0 }
+parts-lack-line-missing = Part not in any library: { $p0 }
 parts-count = { $p0 ->
     [one] { $p0 } part
    *[other] { $p0 } parts
@@ -460,49 +460,49 @@ parts-lives-mine = Mine · in My parts
 parts-lives-starter = Starter part
 parts-lives-here = Only in this project
 parts-lives-mine-too = { $p0 } · also in My parts
-parts-names-missing = It names a part that no library you have holds and this project does not hold ({ $p0 }): keep that part in My parts from the project that holds it, or name another.
+parts-names-missing = It refers to a part that is not in your libraries or in this project: { $p0 }. Open the project that has that part and keep it in My parts, or choose another.
 parts-lives-new = New, not saved
-parts-lock-starter = A starter part. It comes with the program and is the same on every PC, so it cannot be changed here.
-parts-lock-library = A part of a library you cannot write, so it cannot be changed here.
+parts-lock-starter = A starter part. It cannot be changed here.
+parts-lock-library = A part from a library that you cannot change, so it cannot be changed here.
 parts-ready-for = Ready for
-parts-ready-all = Nothing a feature reads is missing.
+parts-ready-all = All required data is filled in.
 parts-schematic-picture = How the part is drawn on a schematic page
-parts-no-schematic = No symbol draws it yet.
-parts-not-drawn = Not drawn on a schematic page: it is chosen where it is used.
+parts-no-schematic = It has no symbol yet.
+parts-not-drawn = Not drawn on a schematic page. It is chosen where it is used.
 parts-on-a-bus-page = On a bus page
 parts-bus-symbol-picture = How the part is drawn on a bus page
 parts-bus-symbol-lacks = Bus symbol: { $p0 } is not drawn
-parts-bus-symbol-extra = Bus symbol: { $p0 } is drawn, which the network ports no longer have
+parts-bus-symbol-extra = Bus symbol: { $p0 } is drawn, but the network ports no longer have it
 parts-make-own-bus-symbol = Make my own from it…
 parts-use-program-bus-symbol = Use the program's symbol again
-parts-no-front = Give it a width and a height to see its front.
+parts-no-front = Enter a width and a height to see the front.
 parts-saved-mine = { $p0 } is saved in My parts.
-parts-saved-kept = Kept in My parts with it: { $p0 }.
-parts-box-too-wide = The box of { $p0 } is { $p1 } mm wide, wider than the drawing area of every schematic page of this project ({ $p2 } mm at the widest): no page holds it whole. Arrange… makes it narrower.
-parts-box-too-wide-card = The box of { $p0 } is { $p1 } mm wide, wider than the drawing area of every schematic page of this project ({ $p2 } mm at the widest): a page draws the card as { $p3 } boxes of { $p4 }, each on a page of its own. Arrange… makes the box narrower.
-parts-saved-project-refused = My parts holds { $p0 } now, but this project stays on its own copies: { $p1 }. Keep in my parts brings the project onto My parts' copies.
+parts-saved-kept = Also saved in My parts: { $p0 }.
+parts-box-too-wide = The box of { $p0 } is { $p1 } mm wide and does not fit on a schematic page. The widest drawing area in this project is { $p2 } mm. Use Arrange… to make the box narrower.
+parts-box-too-wide-card = The box of { $p0 } is { $p1 } mm wide and does not fit on a schematic page. The widest drawing area in this project is { $p2 } mm. The card is drawn as { $p3 } boxes of { $p4 }, each on a separate page. Use Arrange… to make the box narrower.
+parts-saved-project-refused = { $p0 } is now saved in My parts, but this project still uses its own copies: { $p1 }. Use Keep in my parts to update the project to the copies in My parts.
 reason-no-parts-place = Parts is not open.
 reason-no-part-open = No part is open in Parts.
-reason-part-not-yours = The part is not yours: make your own from it.
-reason-part-no-bus-ports = The part has no network ports: add them under Network ports first.
-reason-part-not-changed = Nothing to save: nothing was changed since the part was opened or saved.
-reason-part-own-already = The part is yours already: Another like it makes a second one.
-reason-parts-unsaved = The part has changes that are not saved: Save or Discard them first.
+reason-part-not-yours = The part is not yours. Use Make my own from it first.
+reason-part-no-bus-ports = The part has no network ports. Add them under Network ports first.
+reason-part-not-changed = Nothing was changed since the part was opened or saved.
+reason-part-own-already = The part is already yours. Use Another like it to create a second one.
+reason-parts-unsaved = The part has unsaved changes. Save or Discard them first.
 reason-part-remove-used = { $p0 ->
-    [one] { $p0 } device of this project uses the part.
-   *[other] { $p0 } devices of this project use the part.
+    [one] { $p0 } device in this project uses the part.
+   *[other] { $p0 } devices in this project use the part.
     }
 
 ## The sheet of Parts (doc 16a §6.27): a group's one line beside its heading, and the room kept free round a part
-part-line-schematic = How the pages draw it: its pieces or its box, and its pins
-part-line-cabinet = Its size, how it mounts, its front and its holes
-part-line-connections = What a wire needs at each pin, piece by piece. A value typed on a row is every pin’s of that row
+part-line-schematic = How it is drawn on the pages: the pieces or the box, and the pins
+part-line-cabinet = Size, mounting, front and holes
+part-line-connections = What a wire needs at each pin, piece by piece. A value typed on a row applies to every pin of that row.
 part-line-ports = One row per interface of the data sheet
 part-line-plc = What it is in the PLC: a station with a rack, or a module in a slot
-part-line-technical = The values the program computes with
-part-line-goes-with = What it brings with it, and the forms it is sold in
+part-line-technical = The values used in calculations
+part-line-goes-with = The accessories that come with it, and the versions it is sold in
 # Under Technical data of a part with clamps: where its cross-sections and kind of clamp are given.
-part-note-technical-clamps = The cross-sections a clamp takes and its kind (screw, spring, push-in) are given per pin under Connection points.
+part-note-technical-clamps = The cross-sections and the kind of a clamp (screw, spring, push-in) are entered per pin under Connection points.
 parts-free = Keep free
 parts-free-top = above
 parts-free-bottom = below
@@ -518,22 +518,22 @@ parts-chip-starter = starter
 parts-chip-here = only this project
 parts-filter-maker = Maker
 parts-filter-maker-all = Every maker
-parts-lock-read-only = This project is open read-only: its parts are shown here, and none is changed.
+parts-lock-read-only = This project is open read-only. Its parts are shown here but cannot be changed.
 
 ## A cable part's tick Pre-assembled and its Sold by (doc 08 §7.3): the line under the tick
-parts-cable-sold-by-piece = Sold by is now Piece: a pre-assembled cable is bought whole, not cut from the reel.
-parts-cable-tick-off = Pre-assembled is now off: a cable sold by the metre is cut from the reel.
-parts-cable-tick-and-metre = Ticked, but sold by the metre: it counts as cable from the reel. Set Sold by to Piece, or take the tick off.
+parts-cable-sold-by-piece = Sold by is now Piece. A pre-assembled cable is bought whole, not cut from the reel.
+parts-cable-tick-off = Pre-assembled is now off. A cable sold by the metre is cut from the reel.
+parts-cable-tick-and-metre = Pre-assembled is on, but the cable is sold by the metre and counts as cable from the reel. Set Sold by to Piece, or turn off Pre-assembled.
 
 ## On the schematic as tables (doc 07 §5.4): a part's pieces and a terminal's levels
-parts-pieces-none = No piece yet: add what the part is drawn as, a coil, a contact, a lamp, each with its pins.
+parts-pieces-none = No pieces yet. Add what the part is drawn as, such as a coil, a contact or a lamp, each with its pins.
 parts-piece-what = What it is
 parts-piece-pins = Pins · one cell each, in the symbol’s order
 parts-piece-pin-of = Pin { $p0 } of piece { $p1 }
-parts-pieces-note = The first piece carries the device’s tag. A line joins the two pins of a contact.
-parts-pieces-note-clamps = Each pin’s clamp stands below, under Connection points.
-parts-pieces-note-greyed = A greyed number is only the usual one, not yet this part’s: type the number printed on the part.
-parts-pieces-coil-gone = Coil { $p0 } goes with the valve function, its pins { $p1 } with it.
+parts-pieces-note = The device’s tag is placed at the first piece. A line connects the two pins of a contact.
+parts-pieces-note-clamps = Each pin’s clamp is listed below, under Connection points.
+parts-pieces-note-greyed = A greyed number is the usual number, not yet the number of this part. Type the number printed on the part.
+parts-pieces-coil-gone = Coil { $p0 } and its pins { $p1 } are removed together with the valve function.
 parts-piece-symbol = Symbol
 parts-piece-choose = Choose what it is
 parts-piece-what-of = What piece { $p0 } is
@@ -542,9 +542,9 @@ parts-piece-pins-of = Pins of piece { $p0 }
 parts-piece-symbol-of = Symbol of piece { $p0 }
 parts-piece-starter = { $p0 } · starter
 parts-piece-add = Add a piece
-parts-piece-electrical-choose = Its electrical piece: choose…
-parts-piece-wires-wait = its wires { $p0 } wait for it
-parts-piece-pins-of-none = Of no piece: { $p0 }. Give to one…
+parts-piece-electrical-choose = Electrical piece: choose…
+parts-piece-wires-wait = its wires { $p0 } still need this piece
+parts-piece-pins-of-none = Not in a piece: { $p0 }. Assign to a piece…
 parts-piece-pins-remove = Remove { $p0 }
 parts-levels = Levels
 parts-levels-n = { $p0 } levels
@@ -554,19 +554,19 @@ parts-level-side-2 = Side 2
 parts-level-deck-upper = upper deck
 parts-level-deck-lower = lower deck
 parts-level-deck-bottom = bottom deck
-parts-levels-note = The strip numbers a block's levels on: 1, 2, 3, then 4, 5, 6. A wire end prints the level and the clamp: -X1:2/a.
+parts-levels-note = On the strip, the levels of the blocks are numbered consecutively: 1, 2, 3, then 4, 5, 6. A wire end is printed with the level and the clamp: -X1:2/a.
 parts-filter-maker-name = Filter by maker
-parts-strip-in-passing = A new part for { $p0 }, its { $p1 }.
-parts-piece-none = Nothing here is called “{ $p0 }”. A piece is named as it is drawn: a main pole of a contactor or a switch is a normally open contact, and its pins (1/L1, 2/T1) tell it from an auxiliary contact (13, 14).
+parts-strip-in-passing = A new part for the { $p1 } of { $p0 }.
+parts-piece-none = There is no piece called “{ $p0 }”. Pieces are named after the way they are drawn. A main pole of a contactor or a switch, for example, is a normally open contact. Its pins (1/L1, 2/T1) distinguish it from an auxiliary contact (13, 14).
 parts-piece-found-by = { $p0 } · also called “{ $p1 }”
 parts-menu-where-used = Show where it is used
 parts-menu-replace = Replace in this project…
 parts-menu-show-where-used = Show where it is used
-part-replace-drawing-anew = The pages draw { $p0 } anew with “{ $p2 }” (now “{ $p1 }”): its wires stay on the pins of the same name.
-part-replace-drawing-stays = The pages still draw { $p0 } with “{ $p1 }”, and its function stays as it is: the new part is drawn with “{ $p2 }”. To draw it so, place the part again with Device from part… and delete the old symbol.
-part-replace-drawing-kept = { $p0 } keeps the drawing it came with.
-part-replace-drawing-numbers = { $p0 } keeps the drawing it came with; the lists print { $p1 } for its { $p2 }.
-parts-menu-unused = No device of this project uses it.
+part-replace-drawing-anew = { $p0 } is redrawn on the pages with “{ $p2 }” instead of “{ $p1 }”. Its wires stay on the pins with the same name.
+part-replace-drawing-stays = { $p0 } is still drawn with “{ $p1 }” on the pages and keeps its function. The new part is drawn with “{ $p2 }”. To use that symbol, place the part again with Device from part… and delete the old symbol.
+part-replace-drawing-kept = { $p0 } keeps its original drawing.
+part-replace-drawing-numbers = { $p0 } keeps its original drawing. In the lists, { $p1 } is printed for its { $p2 }.
+parts-menu-unused = No device in this project uses it.
 parts-strip-in-passing-plain = A new part for { $p0 }.
 parts-new-plate = New plate…
 # Beside a field that names another part: the parts it can name, to choose from.
@@ -585,8 +585,8 @@ part-face-drawing = From the drawing
 part-face-drawn = From the drawing: { $p0 }
 parts-import = Import
 parts-scope-import = This import
-parts-set-strip = An import is a door into Parts: what it brings stands in the list, unsaved, until you save it to My parts.
-parts-set-project = This project holds copies of { $p0 } of these parts; { $p1 } of them would change.
+parts-set-strip = Imported parts are shown in the list. They are not saved until you save them to My parts.
+parts-set-project = This project has copies of { $p0 } of these parts. { $p1 } of them would change.
 parts-set-project-stays = The project's copy of { $p0 }: { $p1 }.
 parts-set-update = Update them…
 parts-set-group = From { $p0 }
@@ -595,15 +595,15 @@ parts-set-rows = { $p0 ->
     [one] { $p0 } row
    *[other] { $p0 } rows
     }
-parts-set-count-line = { $p0 } · { $p1 } lack something a feature reads
+parts-set-count-line = { $p0 } · { $p1 } incomplete
 parts-set-columns = Columns
 parts-set-read = What was read
 parts-set-columns-head = Which column is what
-parts-set-columns-line = Mapped once; change a row and the list on the left follows
+parts-set-columns-line = Change a row to update the list on the left
 parts-set-saved-as-label = Saved as
 parts-set-saved-as = The next table of this source is read the same way.
-parts-set-sizes = Width, Height and Depth go to the field of that name the row's kind has: a cabinet's outer size, a plate's size, a device's size in the cabinet. Map a column to each value the lists need where the table has one: a terminal's or a device's Width for the assembly list, a ferrule's Takes from and Takes up to for the wire list, a wire's Cross-section and Colour for the stock. A row without one comes in all the same, and What was read says what it lacks.
-parts-set-all-read = Every row makes a part.
+parts-set-sizes = Width, Height and Depth are read into the matching field of the row's kind: the outer size of a cabinet, the size of a plate, or the size of a device in the cabinet. If the table has the values the lists need, map a column to each: Width of a terminal or a device for the assembly list, Takes from and Takes up to of a ferrule for the wire list, and Cross-section and Colour of a wire for the stock. A row without these values is still imported. What was read shows what is missing.
+parts-set-all-read = Every row creates a part.
 parts-set-new = { $p0 } new
 parts-set-changed = { $p0 } changed
 parts-set-same = { $p0 } the same
@@ -615,46 +615,46 @@ parts-set-chip-refused = refused
 parts-set-save = Save { $p0 } to My parts
 parts-set-as-it-will-be = as it will be · { $p0 }
 parts-set-ready-for = { $p0 } · Ready for
-parts-set-refused-line = Row { $p0 } is refused: { $p1 }
-parts-set-same-line = Row { $p0 }, { $p1 }, is the same as the part you have: nothing of it is written.
+parts-set-refused-line = Row { $p0 } cannot be imported: { $p1 }
+parts-set-same-line = Row { $p0 }, { $p1 }, is the same as the part you have. Nothing is saved for this row.
 parts-set-changed-line = Row { $p0 }, { $p1 }, changes: { $p2 }.
-parts-set-like-unused = Row { $p0 }, { $p1 }: Like is not used, the part exists.
+parts-set-like-unused = Row { $p0 }, { $p1 }: Like is not used, because the part already exists.
 parts-set-notes-line = Row { $p0 }, { $p1 }: { $p2 }.
-parts-set-left-out-line = Row { $p0 }, { $p1 }, leaves out cells of the file: { $p2 }.
-parts-set-starter = a starter part: Make my own from { $p0 }, then read the file again.
-parts-set-library = a part of { $p1 }: Make my own from { $p0 }, then read the file again.
-parts-set-here = only in this project: keep it in My parts first, then read the file again.
+parts-set-left-out-line = Row { $p0 }, { $p1 }: these cells of the file are not imported: { $p2 }.
+parts-set-starter = a starter part. Use Make my own from { $p0 }, then read the file again.
+parts-set-library = a part of { $p1 }. Use Make my own from { $p0 }, then read the file again.
+parts-set-here = only in this project. Keep it in My parts first, then read the file again.
 parts-set-changes = What changes
 parts-set-change = { $p0 } → { $p1 }
 parts-set-repeats-line = Row { $p0 }, { $p1 }, repeats row { $p2 }.
 # A row brought in without what a list or a check needs of it: the sheet's sentences, then the way.
-parts-set-lacks-line = Row { $p0 }, { $p1 }, comes in without what a list or a check needs of it: { $p2 } Give it in the file, or on its sheet once it is saved.
-parts-set-no-number = it has no part number. Give it one in the file and read it again, or leave it out.
-parts-set-no-maker = it has no maker. Give it one in the file and read it again, or leave it out.
-parts-set-error-cell = the cell of column { $p0 } holds the error { $p1 }.
-parts-set-maker-ambiguous = its maker { $p0 } names several makers: { $p1 }.
+parts-set-lacks-line = Row { $p0 }, { $p1 }, is imported without data that a list or a check needs: { $p2 } Enter it in the file, or on the part's sheet after saving.
+parts-set-no-number = it has no part number. Enter one in the file and read it again, or leave the row out.
+parts-set-no-maker = it has no maker. Enter one in the file and read it again, or leave the row out.
+parts-set-error-cell = the cell in column { $p0 } contains the error { $p1 }.
+parts-set-maker-ambiguous = the maker { $p0 } matches several makers: { $p1 }.
 parts-set-maker-letters = its maker { $p0 } has no letters or digits.
 parts-set-number-letters = its part number { $p0 } has no letters or digits.
-parts-set-repeats-other = it has the maker and the number of row { $p0 }, with other values.
-parts-set-no-version = the part in My parts is at version “{ $p0 }”, which cannot be counted on, so the change has no version to take.
+parts-set-repeats-other = it has the same maker and number as row { $p0 }, but other values.
+parts-set-no-version = the part in My parts has version “{ $p0 }”, which cannot be increased. The change cannot be saved as a new version.
 parts-set-field = in column { $p0 }: { $p1 }
-parts-set-like = its Like column names { $p0 }, which is no part of My parts, of this project or of a library.
+parts-set-like = the Like column contains { $p0 }, which is not a part in My parts, in this project or in a library.
 # The number, the makers that have it, then one of them before the number as an example.
-parts-set-like-several = its Like column names { $p0 }, a number that several makers have: { $p1 }. Write the maker before the number: { $p2 }.
+parts-set-like-several = the Like column contains { $p0 }, a number that several makers use: { $p1 }. Enter the maker before the number: { $p2 }.
 parts-export = Export
 parts-exported = { $p0 ->
     [one] { $p0 } part written to { $p1 }.
    *[other] { $p0 } parts written to { $p1 }.
     }
 parts-exported-saved = { $p0 ->
-    [one] { $p0 } part written to { $p1 } as it is saved: what was typed and not saved is not in it.
-   *[other] { $p0 } parts written to { $p1 } as they are saved: what was typed and not saved is not in it.
+    [one] { $p0 } part written to { $p1 }. Unsaved changes are not included.
+   *[other] { $p0 } parts written to { $p1 }. Unsaved changes are not included.
     }
 parts-many-title = { $p0 ->
     [one] { $p0 } part
    *[other] { $p0 } parts
     }
-parts-many-line = { $p0 } parts selected. A value typed goes to all of them; a field they hold different values in reads mixed, and Save leaves it as each has it.
+parts-many-line = { $p0 } parts selected. A value you type applies to all of them. A field shows mixed if their values differ, and Save keeps those values.
 parts-many-mixed = mixed
 parts-many-refused = { $p0 } is not saved: { $p1 }
 parts-many-saved = { $p0 ->
@@ -663,7 +663,7 @@ parts-many-saved = { $p0 ->
     }
 parts-many-parts = The parts selected
 parts-many-own = Make my own from { $p0 }
-parts-many-cells = They have the same pins. A cell they differ in is empty and stays as each has it.
+parts-many-cells = They have the same pins. A cell is empty if their values differ, and those values are kept.
 # A cell of the Connections table the parts selected share: the pin's name, then the column's word.
 parts-many-cell = Pin { $p0 } · { $p1 }
 # Connection points' rows (doc 07 §5.4): the All row, and what a row belongs to.
@@ -674,16 +674,16 @@ parts-connections-all = { $p0 ->
 parts-connections-level = Level { $p0 }
 parts-connections-channels = Channels
 parts-connections-supply = Supply
-parts-connections-none = No pins yet. A pin is named where the part is drawn: in the Pins cells of its pieces, above.
-parts-connections-ports-only = Its pins are ports: a port takes a tube, not a wire, and has its row under Ports.
+parts-connections-none = No pins yet. Name the pins in the Pins cells of the pieces above.
+parts-connections-ports-only = The pins of this part are ports, for tubes and not for wires. They are listed under Ports.
 parts-connections-name-pins = Name the pins
-parts-connections-taken = New pins { $p0 } took the values the pins like them agree on: check them against the data sheet.
+parts-connections-taken = New pins { $p0 } were given the values that similar pins have in common. Check them against the data sheet.
 # Save in one step (doc 07 §5.4): its toast, and its question where it changes what is drawn or connected.
 parts-saved-mine-project = { $p0 ->
-    [one] { $p1 } is saved in My parts. This project has the change: { $p2 } uses it.
-   *[other] { $p1 } is saved in My parts. This project has the change: { $p2 } use it.
+    [one] { $p1 } is saved in My parts. It is also updated in this project, where { $p2 } uses it.
+   *[other] { $p1 } is saved in My parts. It is also updated in this project, where { $p2 } use it.
     }
-parts-saved-mine-unused = { $p0 } is saved in My parts. This project has the change; no device uses it yet.
+parts-saved-mine-unused = { $p0 } is saved in My parts. It is also updated in this project, but no device uses it yet.
 parts-saved-here = { $p0 ->
     [one] { $p1 } is saved in this project. { $p2 } uses it.
    *[other] { $p1 } is saved in this project. { $p2 } use it.
@@ -699,8 +699,8 @@ save-part-devices = { $p0 ->
     [one] 1 device
    *[other] { $p0 } devices
     }
-save-part-lead-here = Nothing is saved yet: Save and change corrects this project's copy of the part; Cancel changes nothing.
-save-part-lead-here-keeps = Nothing is saved yet: Save corrects this project's copy of the part; Cancel changes nothing.
+save-part-lead-here = Nothing is saved yet. Save and change corrects this project's copy of the part. Cancel changes nothing.
+save-part-lead-here-keeps = Nothing is saved yet. Save corrects this project's copy of the part. Cancel changes nothing.
 save-part-pages = On the pages
 save-part-part = The part
 save-part-lists = On the lists
@@ -723,13 +723,13 @@ save-part-pins-wires-unnumbered = { $p0 ->
    *[other] the { $p0 } wires on them stay connected
     }
 save-part-pins-xrefs = { $p0 ->
-    [one] its cross-references on page { $p1 } follow
-   *[other] its cross-references on pages { $p1 } follow
+    [one] its cross-references on page { $p1 } are updated
+   *[other] its cross-references on pages { $p1 } are updated
     }
-save-part-other-projects = another project that holds it keeps its copy until it is opened there and says Update
-save-part-lists-none = no line of the parts list changes
-save-part-replaces = This project has this otherwise than the sheet, and Save replaces it: { $p0 }
+save-part-other-projects = other projects with this part keep their copy until you open them and choose Update
+save-part-lists-none = the parts list does not change
+save-part-replaces = This project has other values than the sheet. Save replaces these: { $p0 }
 reason-parts-save-asks = Save changes what is drawn or connected in this project. { $p0 } Save with confirm to make the change.
 reason-parts-save-replaces = Save replaces values that the sheet does not show. { $p0 } Save with confirm to replace them.
 parts-save-part = Save part
-reason-parts-save-read-only = This project holds the part and is open read-only, and Save changes its copy too: nothing is saved. Open the project to write, then save.
+reason-parts-save-read-only = Nothing is saved. This project contains the part but is open read-only. Open the project for editing, then save.

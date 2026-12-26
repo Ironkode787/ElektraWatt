@@ -91,7 +91,7 @@ pub struct FindState {
     pub(crate) ran: Option<Ran>,
     /// The result cursor (0-based).
     pub(crate) row: Option<usize>,
-    /// The pane's note ("Replaced 20; run again to refresh", "Preview updated: 2 fewer results"), worded when read.
+    /// The pane's note ("Replaced 20. Search again to refresh.", "Preview updated: 2 fewer results"), worded when read.
     pub(crate) note: Option<ew_api::Text>,
 }
 

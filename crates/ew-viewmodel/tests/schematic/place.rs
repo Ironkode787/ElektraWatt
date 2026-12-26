@@ -821,7 +821,7 @@ fn a_terminal_symbol_asks_for_its_strip_and_proposes_the_next_designation() {
     let toast = state(&s)["toast"]["text"].as_str().unwrap_or_default().to_owned();
     assert_eq!(
         toast,
-        "New terminal strip; its first terminal tags it, such as -X1022: Draw ▸ Terminal… places its terminals."
+        "New terminal strip. It gets its tag when you place the first terminal, for example -X1022. Use Draw ▸ Terminal… to place terminals."
     );
     let p = s.picker().expect("the chooser stays open");
     assert_eq!(p.rows.len(), before + 1);
@@ -1110,19 +1110,19 @@ fn the_wire_buttons_disabled_reason_names_the_page_kind() {
     let expected = [
         (
             "section_divider",
-            "No symbols or wires go on a section divider: draw on a schematic page",
+            "Symbols and wires cannot be drawn on a section divider. Draw on a schematic page.",
         ),
         (
             "title_page",
-            "No symbols or wires go on a title page: draw on a schematic page",
+            "Symbols and wires cannot be drawn on a title page. Draw on a schematic page.",
         ),
         (
             "report",
-            "No symbols or wires go on a report page: draw on a schematic page",
+            "Symbols and wires cannot be drawn on a report page. Draw on a schematic page.",
         ),
         (
             "panel_layout",
-            "A panel layout page takes no symbols or wires: drag a device from Unplaced devices on the left rail onto the plate, or choose Auto-fill rail",
+            "Symbols and wires cannot be drawn on a panel layout page. Drag a device from Unplaced devices on the left rail onto the plate, or choose Auto-fill rail.",
         ),
     ];
     let rows: Vec<(String, String)> = s

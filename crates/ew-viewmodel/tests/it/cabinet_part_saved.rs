@@ -36,7 +36,7 @@ fn a_cabinet_part_saved_with_other_sizes_asks_save_without_and_change() {
     let (title, yes, lead) = said(&s);
     assert_eq!((title.as_str(), yes.as_str()), ("Save OWN-ENC?", "Save"));
     assert!(
-        lead.starts_with("Nothing is saved yet: Save writes OWN-ENC to My parts"),
+        lead.starts_with("Nothing is saved yet. Save saves OWN-ENC in My parts"),
         "{lead}"
     );
     let lines = match s.dialog() {
@@ -47,6 +47,6 @@ fn a_cabinet_part_saved_with_other_sizes_asks_save_without_and_change() {
     done(&mut s, "view.language", json!({"value": "nl"}));
     let (title, yes, lead) = said(&s);
     assert_eq!((title.as_str(), yes.as_str()), ("OWN-ENC opslaan?", "Opslaan"));
-    assert!(lead.contains("Opslaan schrijft OWN-ENC"), "{lead}");
+    assert!(lead.contains("Opslaan bewaart OWN-ENC"), "{lead}");
     s.shutdown();
 }

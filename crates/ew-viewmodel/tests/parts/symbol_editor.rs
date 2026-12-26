@@ -396,8 +396,7 @@ fn a_symbol_whose_key_his_parts_hold_says_where_that_one_is() {
     let refusal = failed(&mut shell, "parts.save", json!({}));
     assert_eq!(
         refusal,
-        "The library already holds another symbol under the key contact_no, so this one is not saved there. Open that \
-         symbol from the Symbols shelf to change it."
+        "The library already has another symbol with the key contact_no, so this symbol cannot be saved there. Open that symbol from the Symbols shelf to change it."
     );
     shell.shutdown();
 }
@@ -846,8 +845,7 @@ fn a_symbol_on_another_grid_is_placed_on_the_page_in_front_on_its_grid() {
         .expect("the saved symbol is listed");
     let row = PickerRow::Symbol(i);
     assert!(picker.rows.contains(&row));
-    let words = "This symbol is drawn on the 4 mm connection grid, and this page uses 2.65 mm. Place puts it here \
-                 with its connection points on this page's grid.";
+    let words = "This symbol is drawn on the 4 mm connection grid, and this page uses 2.65 mm. Choose Place to place it with the connection points on the grid of this page.";
     assert_eq!(picker.disabled_words(row), None, "the row can be placed");
     assert_eq!(picker.grid_note(row).as_deref(), Some(words));
     assert!(strings::set_locale("nl"));
@@ -856,8 +854,7 @@ fn a_symbol_on_another_grid_is_placed_on_the_page_in_front_on_its_grid() {
     assert_eq!(
         dutch.as_deref(),
         Some(
-            "Dit symbool is getekend op het verbindingsraster 4 mm, en deze pagina gebruikt 2,65 mm. Plaatsen zet \
-             het hier neer met zijn aansluitpunten op het raster van deze pagina."
+            "Dit symbool is getekend op het verbindingsraster 4 mm, en deze pagina gebruikt 2,65 mm. Kies Plaatsen om het met de aansluitpunten op het raster van deze pagina te plaatsen."
         )
     );
     let key = shell.picker().unwrap().catalogue.symbols[i].key.clone();
@@ -1111,8 +1108,7 @@ fn an_edit_the_reader_refuses_is_refused_in_words() {
     let mut shell = tmp.empty_shell(Mode::Headless);
     drawn(&mut shell, "Words");
     let before = shell.symbol_editor().unwrap().draft.clone();
-    let sentence = "That change would leave the symbol incomplete, so it was not made. Fill in what it needs and try \
-                    again.";
+    let sentence = "This change would make the symbol incomplete, so it was not applied. Enter the missing data and try again.";
     assert_eq!(
         shell.dispatch("symbol.draw", &json!({"tool":"text","x":8,"y":8,"text":""})),
         Outcome::Failed {
@@ -1266,7 +1262,7 @@ fn refusals_of_the_drawings_actions_are_in_words() {
         (
             "parts.import",
             json!({"index": 5, "discard": true}),
-            "Choose one of the drawings this file holds.",
+            "Choose one of the drawings in this file.",
         ),
         (
             "symbol.variant",
@@ -1276,12 +1272,12 @@ fn refusals_of_the_drawings_actions_are_in_words() {
         (
             "symbol.cp",
             json!({"idx": 70000, "x": 0, "y": 0}),
-            "Number a connection point from 1 to 65535.",
+            "The number of a connection point must be from 1 to 65535.",
         ),
         (
             "symbol.draw",
             json!({"tool": "arc", "x": 0, "y": 0, "x2": 4, "y2": 4, "start": 400}),
-            "Give the arc's start and sweep in whole degrees, from −360 to 360.",
+            "Enter the arc start and sweep in whole degrees, from −360 to 360.",
         ),
     ] {
         assert_eq!(failed(&mut shell, action, params), text, "{action}");
@@ -1483,7 +1479,7 @@ fn the_selection_is_moved_copied_and_deleted_as_on_a_page() {
     // Nothing selected: the keys say so in words and change nothing.
     assert_eq!(
         failed(&mut shell, "symbol.delete", json!({})),
-        "Nothing is selected. Click a thing in the drawing or in the list first."
+        "Nothing is selected. Click an object in the drawing or in the list first."
     );
     shell.shutdown();
 }
@@ -1529,7 +1525,7 @@ fn a_connection_point_is_deleted_and_copied_with_its_pin() {
 
 /// The symbol's short sheet holds Name and What it is; Properties follows the selection, and with nothing selected
 /// says so. What it is, chosen in a panel builder's words, sets what the program does with the symbol; a row set with
-/// several things selected changes each; a shape's size and a handle reshape it; Line up puts the selected things on
+/// several objects selected changes each; a shape's size and a handle reshape it; Line up puts the selected things on
 /// one edge.
 #[test]
 fn the_rows_of_properties_follow_the_selection_and_set_every_selected_thing() {
@@ -1542,7 +1538,7 @@ fn the_rows_of_properties_follow_the_selection_and_set_every_selected_thing() {
     assert!(sheet.rows.is_empty(), "nothing selected: {:?}", sheet.rows);
     assert_eq!(
         sheet.line,
-        "Nothing is selected. Click a thing in the drawing or in the list first."
+        "Nothing is selected. Click an object in the drawing or in the list first."
     );
     let short = shell.symbol_editor().unwrap().symbol_rows();
     let keys: Vec<&str> = short.iter().map(|r| r.key).collect();
@@ -1584,7 +1580,7 @@ fn the_rows_of_properties_follow_the_selection_and_set_every_selected_thing() {
     // Two connection points: the rows they share; a value that differs is not shown as either's.
     done(&mut shell, "symbol.select", json!({"items": ["cp:0", "cp:1"]}));
     let sheet = shell.symbol_sheet().unwrap();
-    assert_eq!(sheet.title, "2 things selected");
+    assert_eq!(sheet.title, "2 objects selected");
     let y = sheet.rows.iter().find(|r| r.key == "y").unwrap();
     assert_eq!(y.value, RowValue::Mm(None), "4 and 8 mm");
     done(&mut shell, "symbol.prop", json!({"key": "dir", "value": "up"}));
@@ -1636,7 +1632,7 @@ fn the_rows_of_properties_follow_the_selection_and_set_every_selected_thing() {
     // A value a row does not take is refused in words.
     assert_eq!(
         failed(&mut shell, "symbol.prop", json!({"key": "w", "value": -1})),
-        "That value does not fit this row, so nothing was changed."
+        "This value is not valid for this row, so nothing was changed."
     );
     // Line up: the line's left end comes to the rectangle's left edge.
     done(
@@ -1786,9 +1782,9 @@ fn editing_cp_designation_on_standalone_symbol_autoforks_and_resets() {
     let ed = shell.symbol_editor().unwrap();
     assert_eq!(ed.draft.function.internal, internal, "the internal links stay");
     let (line, back) = ed.own_pins_line().expect("the line under What it is");
-    assert!(line.contains("with pin numbers of its own (1, 14)"), "{line}");
+    assert!(line.contains("with its own pin numbers (1, 14)"), "{line}");
     assert!(
-        line.contains("A part's normally open contact is not drawn"),
+        line.contains("This symbol is not used for the normally open contact of a part"),
         "the kind inside the sentence in sentence case: {line}"
     );
     assert_eq!(back, "Use 13, 14 again");

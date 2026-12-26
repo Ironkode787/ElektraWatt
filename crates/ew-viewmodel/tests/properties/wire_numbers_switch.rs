@@ -67,7 +67,7 @@ fn print_wire_numbers_is_a_row_of_the_project_with_its_state_and_a_toast() {
     // While the numbers are off, numbering by potential says that they are not shown, with Show wire numbers.
     done(&mut s, "project.wire_numbering", json!({"on": true}));
     let said = toast(&s);
-    assert!(said.contains("its potential's"), "{said}");
+    assert!(said.contains("number of that potential"), "{said}");
     assert!(said.contains("Not shown on the pages."), "{said}");
 
     done(&mut s, "props.project", json!({}));

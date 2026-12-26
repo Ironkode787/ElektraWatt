@@ -163,7 +163,7 @@ fn a_bus_device_is_given_to_a_plc_from_its_menu() {
     settle(&mut h);
     assert_eq!(station_of(&h), device, "its view opens");
     let device = &device;
-    h.get_by_label("Its part does not describe its modules: add them as they are built.");
+    h.get_by_label("The part has no data about its modules. Add them as they are built.");
     take(&mut h, "EW-GEN-DI-1");
     let view = h.state().shell().rack_view(*device).expect("its rack");
     assert_eq!(view.rows.iter().filter(|r| r.module.is_some()).count(), 1);
@@ -201,7 +201,7 @@ fn a_bus_device_is_given_to_a_plc_from_its_properties() {
     dispatch(&mut h, "edit.select_all", json!({}));
     dispatch(&mut h, "props.show", json!({"on": true}));
     settle(&mut h);
-    assert_eq!(plc_row(&h).as_deref(), Some("in no PLC: Add to PLC…"));
+    assert_eq!(plc_row(&h).as_deref(), Some("not in a PLC: Add to PLC…"));
     dispatch(&mut h, "rail.show", json!({"pane": "bus"}));
     settle(&mut h);
     let rows = h
@@ -281,7 +281,7 @@ fn the_new_station_view_offers_a_device_on_the_bus() {
     dispatch(&mut h, "plc.rack_set", json!({"kind": "compact"}));
     settle(&mut h);
     if h.state().shell().station_catalogue().is_empty() {
-        h.get_by_label("No part of this kind is in the libraries. New part… makes one.");
+        h.get_by_label("There is no part of this kind in the libraries. Use New part… to create one.");
     }
     let (device, tag) = h.state().shell().station_candidates()[0].clone();
     h.get_by_label(&format!("Use {tag}, which is on the bus")).click();
@@ -1009,7 +1009,7 @@ fn a_bus_page_offers_to_put_a_station_on_it() {
     assert!(!put.enabled);
     assert_eq!(
         put.reason.as_deref(),
-        Some("Every station and bus device of the project is on this page already")
+        Some("Every station and bus device in the project is already on this page")
     );
     assert!(
         !place_port_list(&h)

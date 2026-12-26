@@ -9,9 +9,9 @@
 scale = { $p0 } %
 min-font-off = Off
 min-font-pt = { $p0 } pt
-status-handle-moves-up-down = This handle moves up and down only: press ↑ or ↓.
-status-handle-moves-sideways = This handle moves left and right only: press ← or →.
-status-handle-cannot-move = The handle cannot go that way: the wire's ends stay on their connection points and its corners stay square.
+status-handle-moves-up-down = This handle only moves up and down. Press ↑ or ↓.
+status-handle-moves-sideways = This handle only moves left and right. Press ← or →.
+status-handle-cannot-move = The handle cannot move in that direction. The wire ends stay on their connection points and the corners stay square.
 status-drawing = { $p0 } · { $p1 }
 status-box = { $p0 } · { $p1 } · the box: { $p2 ->
     [one] { $p2 } pin
@@ -64,9 +64,9 @@ commandbar-more = More
 commandbar-variants = Variants
 zoom-control = Zoom
 message-no-snapshot = The snapshot needs the page renderer, which this runner does not have.
-message-expected-refusal = expected a refusal; the step was accepted
+message-expected-refusal = expected a refusal, but the step was accepted
 message-expect-refused-inner = script.expect_refused needs `action`, an action ID, and `params` as an object
-message-expected-failure = expected a failure; the step did not fail
+message-expected-failure = expected a failure, but the step did not fail
 message-expect-failed-inner = script.expect_failed needs `action`, an action ID other than script.expect_refused and script.expect_failed, and `params` as an object
 
 # The window, the start page, the page view.
@@ -124,8 +124,8 @@ filter-clear = Clear the filter
 
 # find and replace.
 pane-find = Find and replace
-status-tip-zoom = The wheel zooms about the pointer; Shift+wheel pans sideways; drag with the middle button, or with Space held, to pan; { $p0 } fits the page. View ▸ Mouse wheel scrolls makes the wheel pan.
-status-tip-zoom-scrolls = The wheel pans; Ctrl+wheel zooms about the pointer; drag with the middle button, or with Space held, to pan; { $p0 } fits the page.
+status-tip-zoom = The wheel zooms at the pointer. Shift+wheel pans sideways. Drag with the middle button, or with Space held, to pan. { $p0 } fits the page. Use View ▸ Mouse wheel scrolls to pan with the wheel.
+status-tip-zoom-scrolls = The wheel pans. Ctrl+wheel zooms at the pointer. Drag with the middle button, or with Space held, to pan. { $p0 } fits the page.
 bar-draw-plug = Draw plug
 bar-plug-ports = Plug ports
 bar-add-sensors = Sensors
@@ -146,16 +146,16 @@ status-cursor-cell = { $p0 } · x { $p1 } y { $p2 } mm
 status-hint-link = Click to go to { $p0 }
 
 # The status bar's link hint, with the key of `nav.follow` from the keymap.
-status-hint-follow = Click or { $p1 }: go to { $p0 }
+status-hint-follow = Click or press { $p1 } to go to { $p0 }
 status-hint-draw = Click or { $p0 }: draw it
-status-hint-follow-none = Click or use Page ▸ Follow cross-reference: go to { $p0 }
+status-hint-follow-none = Click or use Page ▸ Follow cross-reference to go to { $p0 }
 status-hint-link-external = Link to another project
 
 # The Preview tab, the renumber dialogs, the history panel and the purge step.
 pane-preview = Preview
 pane-history = History
-status-put-away-undo = Undo put away what was on the pointer and undid nothing; Undo again takes back the last step.
-status-put-away-redo = Redo put away what was on the pointer and redid nothing; Redo again does the next step again.
+status-put-away-undo = Undo only cleared what was on the pointer. Use Undo again to undo the last step.
+status-put-away-redo = Redo only cleared what was on the pointer. Use Redo again to redo the next step.
 
 # The rails, Properties' Main and Advanced, the status bar (doc 16a §5.4, §5.8, §6.8).
 rail-project = Project
@@ -191,24 +191,24 @@ status-findings-pending = { $p0 ->
         [one] 1 not counted yet on this page
        *[other] { $p0 } not counted yet on this page
     }
-status-renderer-why = The canvas draws on the CPU
+status-renderer-why = The canvas is drawn by the CPU
 status-bar-saved = Saved
 status-bar-unsaved = Unsaved changes
 status-bar-not-taken = { $p0 ->
-        [one] 1 text not taken
-       *[other] { $p0 } texts not taken
+        [one] 1 text not applied
+       *[other] { $p0 } texts not applied
     }
 status-revision-released = { $p0 } released { $p1 }
 status-revision-released-undated = { $p0 } released
 status-revision-open = { $p0 } open
 status-revision-approved = { $p0 } approved
-status-revision-unknown = { $p0 } · a state of a newer version
+status-revision-unknown = { $p0 } · a status from a newer version
 status-revision-unchanged = { $p0 } · no page changed since { $p1 }
 status-revision-changed = { $p0 ->
         [one] { $p1 } · 1 page changed since { $p2 }
        *[other] { $p1 } · { $p0 } pages changed since { $p2 }
     }
-status-revision-tip = The project's revision: click for every revision with its date and what changed
+status-revision-tip = The project revision. Click to show all revisions with their dates and changes.
 splitter-name = Resize { $p0 } and { $p1 }
 bar-rail = Rail
 bar-duct = Duct
@@ -218,7 +218,7 @@ bar-enclosure = Enclosure
 language-name = English
 pane-glossary = Glossary
 status-driver-missing = Merge driver not configured
-status-driver-tip = Set up merge driver: git then merges this project's files record by record
+status-driver-tip = Set up the merge driver, so that git merges the project files record by record
 bar-cable = Cable
 bar-wire-numbers = Wire numbers
 bar-report = Report
@@ -228,11 +228,11 @@ bar-revision-release = Release
 
 # A card that waits for Apply, in the status bar and on the Preview tab.
 status-waiting = { $p0 ->
-        [one] 1 change waits for Apply
-       *[other] { $p0 } changes wait for Apply
+        [one] 1 change not applied yet
+       *[other] { $p0 } changes not applied yet
     }
 status-waiting-open = A preview is open
-status-waiting-tip = Show the Preview, where Apply makes the changes
+status-waiting-tip = Show the Preview to apply the changes
 bar-new-station = New station
 bar-rack = Rack
 bar-attach-cards = Attach modules
@@ -247,7 +247,7 @@ bar-fluid-symbol = Fluid symbol
 bar-fluid-part-new = New part
 bar-guide = Guide
 commandbar-workspaces = Workspace
-status-panel-front = The { $p0 } panel was open already: it is in front now.
+status-panel-front = The { $p0 } panel was already open. It is now in front.
 bar-plc-module-replace = Replace
 bar-plc-module-remove = Remove
 bar-plc-module-draw = Draw on page

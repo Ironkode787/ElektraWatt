@@ -1326,7 +1326,7 @@ fn census_the_symbol_editor() {
         ("with a shape selected", json!(["graphic:0"])),
         ("with a connection point selected", json!(["cp:0"])),
         ("with a text field selected", json!(["slot:0"])),
-        ("with several things selected", json!("all")),
+        ("with several objects selected", json!("all")),
     ] {
         dispatch(&mut h, "symbol.select", json!({ "items": items }));
         h.run_ok();

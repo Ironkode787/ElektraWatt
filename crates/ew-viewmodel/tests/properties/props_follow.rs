@@ -62,7 +62,7 @@ fn props_follow_goes_from_a_placement_to_its_device_on_its_main_page() {
     // A sentence with its next step.
     assert_eq!(
         ew_viewmodel::strings::text(ew_viewmodel::key!("reason-row-no-link")),
-        "The property row links to nothing. Choose a row that names a device to go to it."
+        "The property row has no link. Choose a row with a device to go to that device."
     );
     assert_eq!(s.current_folio(), Some("902"));
     // The focused row, moved to the Device row, followed.

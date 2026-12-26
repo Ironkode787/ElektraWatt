@@ -231,7 +231,7 @@ fn a_toast_with_a_cut_line_shows_its_whole_text_in_the_inverse_tooltip() {
     );
     settle(&mut h);
     let whole = format!(
-        "Not placed: the interruption point {name} is already here; place it on a pin or a free grid point"
+        "Not placed: the interruption point {name} is already here. Place the new one on a pin or a free grid point."
     );
     let toast = h
         .get_all_by_role(egui::Role::Group)
@@ -288,8 +288,7 @@ fn a_toasts_line_is_drawn_with_a_capital() {
     assert!(texts.contains(&"Not placed".to_owned()), "{texts:?}");
     let line = "The interruption point W464 is already here; place it on a pin or a free grid point";
     assert!(texts.contains(&line.to_owned()), "{texts:?}");
-    let whole =
-        "Not placed: the interruption point W464 is already here; place it on a pin or a free grid point";
+    let whole = "Not placed: the interruption point W464 is already here. Place the new one on a pin or a free grid point.";
     assert!(
         h.state()
             .shell()

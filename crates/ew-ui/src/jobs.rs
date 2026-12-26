@@ -4,7 +4,7 @@
 //! The Jobs pane: one entry per PDF export, oldest first, with the kind, the file's base name,
 //! the revision it runs on, the progress (`page 12 of 36`, or the phase while it is indeterminate), the elapsed time
 //! (the window's clock only) and Cancel while it runs; a finished entry keeps its result (the pages and size with Open,
-//! "cancelled; no file written", or the failure's cause).
+//! "cancelled. No file was written.", or the failure's cause).
 //!
 //! **Accessibility.** The pane is a `Group` named "Jobs"; a running entry is a `ProgressIndicator` named `<kind>
 //! <name>` with its value in per cent; the buttons are named by their text.

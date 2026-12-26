@@ -620,8 +620,8 @@ fn tutorial_6_importing_a_qelectrotech_project_runs_as_its_page_says() {
         .skip_while(|l| !l.starts_with("label"))
         .collect::<Vec<_>>(),
         [
-            "label \"Create project makes a new project in the folder lamp-circuit.ew, with 1 page, 4 devices and 3 connections.\"",
-            "label \"The file was imported. 8 points are worth a look, and none stops you from working.\"",
+            "label \"Choose Create project to create a new project in the folder lamp-circuit.ew, with 1 page, 4 devices and 3 connections.\"",
+            "label \"The file was imported. Check 8 points. You can continue working in the meantime.\"",
             "group \"Worth a look\"",
             "kind \"4 × Device without part\"",
             "kind \"2 × Connection point without a wire\"",
@@ -865,9 +865,9 @@ fn tutorial_a_bus_network_runs_as_its_page_says() {
             "row \"-2K2\" \"X1\" \"drive1 192.168.0.3\" \"\" \"logical net\" \"PROFINET\" \"device\" \"PROFINET\" \"PROFINET\" cursor \"Address\"",
             "row \"-2K2\" \"X1\" \"drive1 192.168.0.3\" \"\" \"physical net\" \"PROFINET\" \"device\" \"PROFINET\" \"PROFINET\"",
             // The line to the drive was drawn before its address was typed: a notice said what was still to be given.
-            "toast \"Still to be given: -2K2:X1: the station address is TBD; enter it before release.\"",
+            "toast \"Still required: -2K2:X1: the station address is TBD; enter it before release.\"",
             // The lines to the drive have no cable yet, which a toast offers to choose.
-            "toast \"Bus line drawn: it has no cable yet.\" choose_cable",
+            "toast \"Bus line drawn. It has no cable yet.\" choose_cable",
             "toast \"Check: 0 errors, 0 warnings, 5 infos.\" show_messages",
         ]
     );
@@ -919,8 +919,7 @@ fn tutorial_a_pneumatic_circuit_runs_as_its_page_says() {
     let said = "toast \"Added -2M3, driven by -2K1-Q2, with 2 flow controls and 4 tubes.\" undo";
     assert!(drive.lines().any(|l| l == said), "{drive}");
     // Step 24: the default tube, among the toasts (the supply point's, which names its tube, stays up beside it).
-    let said =
-        "toast \"The default tube is 6/4 mm PU now: every tube without one of its own takes it.\" undo";
+    let said = "toast \"The default tube is now 6/4 mm PU. It is used for every tube without its own tube part.\" undo";
     assert!(settings.lines().any(|l| l == said), "{settings}");
     // Step 25: the tube table, a row per tube numbered on its page in the order drawn, with its ends, medium, size and
     // the default tube's part.

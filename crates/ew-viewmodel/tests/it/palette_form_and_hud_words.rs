@@ -63,7 +63,7 @@ fn the_form_hint_says_enter_and_escape() {
     assert_eq!(hint("view.min_font"), "Enter applies \u{b7} Esc goes back");
     assert_eq!(
         hint("edit.move_to_page"),
-        "Enter shows the preview: nothing changes before Apply \u{b7} Esc goes back"
+        "Enter shows the preview, and nothing changes until you choose Apply · Esc goes back"
     );
 }
 

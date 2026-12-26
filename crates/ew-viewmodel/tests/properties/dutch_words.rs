@@ -244,7 +244,7 @@ fn a_new_strip_without_a_terminal_reads_in_words() {
         shell.strips_empty(),
         Some((
             "No terminals yet".to_owned(),
-            "Place a terminal with Draw ▸ Terminal…; it goes into the strip you choose there.".to_owned()
+            "Use Draw ▸ Terminal… to place a terminal. It is added to the strip you choose there.".to_owned()
         ))
     );
     assert!(strings::set_locale("nl"));
@@ -954,7 +954,7 @@ fn the_w51_dutch_texts_read_word_for_word() {
         ],
         [
             "Title: hier “Bench”, in lamp-circuit.qet “Lamp and switch”",
-            "De eerste pagina moet een nummer zijn; “9x” is dat niet.",
+            "De eerste pagina moet een nummer zijn, niet “9x”.",
             "Kabel -1W1 gemaakt met 5 aders.",
             "Kabel -1W1 gemaakt met 1 ader.",
             "Duwen",
@@ -1036,8 +1036,8 @@ fn the_new_strip_toasts_name_the_strip_picker_in_dutch() {
             strings::text(key!("toast-strip-new-no-example")).to_owned()
         ),
         (
-            "Nieuwe klemmenstrook -X5: Tekenen ▸ Klem… plaatst haar klemmen.".to_owned(),
-            "Nieuwe klemmenstrook; de eerste klem geeft haar kenmerk: Tekenen ▸ Klem… plaatst haar klemmen."
+            "Nieuwe klemmenstrook -X5. Gebruik Tekenen ▸ Klem… om klemmen te plaatsen.".to_owned(),
+            "Nieuwe klemmenstrook. De strook krijgt een kenmerk als u de eerste klem plaatst. Gebruik Tekenen ▸ Klem… om klemmen te plaatsen."
                 .to_owned()
         )
     );

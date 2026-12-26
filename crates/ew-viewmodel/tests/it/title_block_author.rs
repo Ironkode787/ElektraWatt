@@ -39,7 +39,7 @@ fn a_field_the_session_may_not_write_is_said_before_apply() {
     assert!(!names.contains(&"revision.current.author.name"), "{names:?}");
     let foot = s.form_foot(&form).unwrap_or_default();
     assert!(
-        foot.starts_with("Author is not in this form: a person names the revision's author at the window"),
+        foot.starts_with("Author is not in this form. The author of the revision is set in the window"),
         "{foot}"
     );
     // Apply applies all it holds and closes, with no refusal after it.
@@ -118,7 +118,7 @@ fn the_designer_is_a_plain_row_that_the_author_cell_prints() {
     let note = s
         .form_note(&form, "revision.current.author.name")
         .unwrap_or_default();
-    assert!(note.contains("Prints in the cell “Author”"), "{note}");
+    assert!(note.contains("Printed in the cell “Author”"), "{note}");
     let note = s.form_note(&form, "project.reference").unwrap_or_default();
-    assert!(note.contains("Prints in the cell “Project”"), "{note}");
+    assert!(note.contains("Printed in the cell “Project”"), "{note}");
 }

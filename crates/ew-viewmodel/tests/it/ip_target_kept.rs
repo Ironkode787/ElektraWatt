@@ -43,7 +43,7 @@ fn a_chosen_target_stays_and_the_check_says_what_each_target_lacks() {
         if i > 0 {
             let note = s.tool().role_note().unwrap_or_default();
             assert!(
-                note.contains("one more target of 24V, which has no source yet"),
+                note.contains("another target for 24V. There is no source yet"),
                 "{note}"
             );
         }

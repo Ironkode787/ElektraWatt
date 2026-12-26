@@ -568,7 +568,7 @@ impl Frame {
         self.typed.iter().filter(|t| t.refused.is_some())
     }
 
-    /// The texts not taken in words, each with its field and why; `None` while there is none.
+    /// The texts not applied in words, each with its field and why; `None` while there is none.
     pub fn refused_words(&self) -> Option<String> {
         let words: Vec<String> = self.typed.iter().filter_map(Typed::not_taken).collect();
         (!words.is_empty()).then(|| words.join(" "))

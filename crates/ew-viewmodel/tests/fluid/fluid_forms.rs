@@ -146,7 +146,7 @@ fn the_fluid_settings_fields_say_what_they_change() {
     let table = form.table.as_ref().expect("Estimated lengths");
     assert!(
         form.note(table.name)
-            .is_some_and(|n| n.contains("a length typed on the tube wins"))
+            .is_some_and(|n| n.contains("A length entered on the tube has priority"))
     );
 }
 

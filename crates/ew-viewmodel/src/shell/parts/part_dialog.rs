@@ -50,7 +50,7 @@ pub struct ReplaceWords {
     /// where it says only whether the part can stand there.
     pub lead: Option<Lead>,
     /// Whether it can stand there, and the sentence that says so or why not; in the dialog that adds (Add part…), what
-    /// adding it does: "-Q1 keeps EW-GEN-SW-3. AUX-N is added; its NO contact waits to be placed. Pins 1 and 2 are named
+    /// adding it does: "-Q1 keeps EW-GEN-SW-3. AUX-N is added. Its NO contact still has to be placed. Pins 1 and 2 are named
     /// 1.1 and 1.2.".
     pub stands: (bool, String),
     /// The values that differ: (what, now, then), Data, Width and Mounts on.
@@ -679,7 +679,7 @@ impl Area<State> {
     }
 
     /// What adding `pick` to the devices of `target` does, in words, from the command's own preview ("-Q1 keeps
-    /// EW-GEN-SW-3. AUX-N is added; its NO contact waits to be placed. Pins 1 and 2 are named 1.1 and 1.2.").
+    /// EW-GEN-SW-3. AUX-N is added. Its NO contact still has to be placed. Pins 1 and 2 are named 1.1 and 1.2.").
     fn add_words(&self, target: &PartTarget, pick: &ew_api::PartPick, tag: &str) -> Option<String> {
         let PartTarget::Devices { devices, .. } = target else {
             return None;
@@ -752,7 +752,7 @@ impl Area<State> {
 
     /// Each device whose pins a part's change names otherwise on its pages, by its tag, with its line in words
     /// ("-103Q1 on page 103: pin 13 becomes 23, pin 14 becomes 24; the 2 wires on them, 103.6, 103.7, stay connected;
-    /// its cross-references on page 103 follow"), as Save's question says it (doc 07 §5.4).
+    /// its cross-references on page 103 are updated"), as Save's question says it (doc 07 §5.4).
     pub(super) fn pin_lines<'a>(
         &self,
         pins: impl IntoIterator<Item = (Uuid, &'a ew_api::PinChange)>,

@@ -50,7 +50,7 @@ fn a_station_s_box_on_a_schematic_page_says_its_new_tag() {
     assert_ne!(was, now, "{said}");
     assert_eq!(
         why,
-        "a device takes its tag from the page that draws its own box, not from a bus page, which shows its interfaces."
+        "the tag of a device comes from the page with its own box, not from a bus page."
     );
 }
 

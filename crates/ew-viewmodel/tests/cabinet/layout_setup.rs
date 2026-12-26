@@ -129,7 +129,9 @@ fn the_layout_group_is_enabled_on_a_panel_page_and_says_why_not_elsewhere() {
         (
             b.to_owned(),
             false,
-            Some("Open a panel layout page; make one with New page… and the type Panel layout".to_owned()),
+            Some(
+                "Open a panel layout page, or create one with New page… and the type Panel layout".to_owned(),
+            ),
         )
     };
     // Enclosure… makes an enclosure from any page; the page's tools wait for a layout page.
@@ -141,7 +143,9 @@ fn the_layout_group_is_enabled_on_a_panel_page_and_says_why_not_elsewhere() {
         plate_entry(&s),
         (
             false,
-            Some("Open a panel layout page; make one with New page… and the type Panel layout".to_owned())
+            Some(
+                "Open a panel layout page, or create one with New page… and the type Panel layout".to_owned()
+            )
         )
     );
     assert_eq!(
@@ -304,7 +308,7 @@ fn create_enclosure_on_a_new_location_and_its_refusal_on_one_with_an_enclosure()
     // Said before Create is pressed, which is greyed with the same words: the page shows that enclosure.
     let notes = s.enclosure_form_notes().join(" ");
     assert!(
-        notes.contains("+CAB has the enclosure -UC1 already, and this page shows it"),
+        notes.contains("+CAB already has the enclosure -UC1, which is shown on this page"),
         "{notes}"
     );
     let spec = ew_viewmodel::dialogs::spec(s.dialog().expect("the dialog"), &s);
@@ -392,8 +396,8 @@ fn create_enclosure_on_a_new_location_and_its_refusal_on_one_with_an_enclosure()
     // The new page, drawn not to scale, takes the fitting scale with its view, so the plate lies
     // inside the frame's drawing area; its centre is the sheet's, less the title block's share of the drawing area.
     assert_eq!(row_text(&s, "page/scale"), PS1_SCALE);
-    let [a0, b0, a1, b1] = ew_viewmodel::tools::area::drawing_area(s.canvas().unwrap().page())
-        .expect("the frame's drawing area");
+    let [a0, b0, a1, b1] =
+        ew_viewmodel::tools::area::drawing_area(s.canvas().unwrap().page()).expect("the drawing area");
     assert!(
         a0 <= x0 && x1 <= a1 && b0 <= y0 && y1 <= b1,
         "the plate ({x0}, {y0})–({x1}, {y1}) inside the drawing area ({a0}, {b0})–({a1}, {b1})"
@@ -456,7 +460,7 @@ fn a_new_projects_panel_page_takes_the_fitting_scale() {
     let (xs, ys): (Vec<i64>, Vec<i64>) = corners.iter().copied().unzip();
     let (x0, x1) = (*xs.iter().min().unwrap(), *xs.iter().max().unwrap());
     let (y0, y1) = (*ys.iter().min().unwrap(), *ys.iter().max().unwrap());
-    let [a0, b0, a1, b1] = ew_viewmodel::tools::area::drawing_area(page).expect("the frame's drawing area");
+    let [a0, b0, a1, b1] = ew_viewmodel::tools::area::drawing_area(page).expect("the drawing area");
     assert!(
         a0 <= x0 && x1 <= a1 && b0 <= y0 && y1 <= b1,
         "the plate ({x0}, {y0})–({x1}, {y1}) inside the drawing area ({a0}, {b0})–({a1}, {b1})"
@@ -495,13 +499,13 @@ fn an_empty_layout_page_names_its_first_step_and_plate_chooses_a_plate() {
     done(&mut s, "select.set", json!({"ids": []}));
     assert_eq!(
         ew_viewmodel::command_bar::hud(&s).prompt,
-        "Start with an enclosure: Enclosure on the Draw tab puts it on this page with its mounting plate"
+        "Start with an enclosure. Use Enclosure on the Draw tab to place one with its mounting plate on this page"
     );
     assert_eq!(
         plate_entry(&s),
         (
             false,
-            Some("Create an enclosure first: Enclosure… brings its mounting plate".to_owned())
+            Some("Create an enclosure first. Use Enclosure… to add one with its mounting plate.".to_owned())
         )
     );
     // Add hole here… and Place cable glands say what to do next, not to open the page that is open.
@@ -740,7 +744,7 @@ fn location_on_the_none_group_gives_its_devices_a_cabinet_in_one_step() {
     done(&mut s, "devices.set_location", json!({"location": "+J-E-999"}));
     assert_eq!(
         common::toast(&s),
-        format!("Gave {in_group} devices the location +J-E-999.")
+        format!("Set the location of {in_group} devices to +J-E-999.")
     );
     let last = s.recorded_commands().last().unwrap().clone();
     assert_eq!(
@@ -930,7 +934,7 @@ fn enclosure_offers_a_new_location_and_create_waits_for_a_part() {
         (
             "Create enclosure",
             vec![
-                "No enclosure part is in the project or an installed library; New enclosure\u{2026} in the list makes one."
+                "There is no enclosure part in the project or an installed library. Use New enclosure… in the list to create one."
                     .to_owned(),
                 NOT_LAYOUT.to_owned()
             ],
@@ -1003,7 +1007,7 @@ fn enclosure_offers_a_new_location_and_create_waits_for_a_part() {
     let spec = ew_viewmodel::dialogs::spec(s.dialog().unwrap(), &s);
     assert_eq!(
         spec.primary.disabled.as_deref(),
-        Some("Type the code of the new location")
+        Some("Enter the code of the new location")
     );
     s.set_form_field("location", "");
     let spec = ew_viewmodel::dialogs::spec(s.dialog().unwrap(), &s);
@@ -1063,8 +1067,7 @@ fn the_starter_enclosure_is_offered_by_the_create_dialog() {
 
 /// Off a panel layout page of a new project, the Create enclosure dialog's line on what it draws, naming the page it
 /// makes.
-const NOT_LAYOUT: &str = "This page is not a panel layout page. The enclosure is drawn on a new panel layout page, \
-                          page 2; Create only makes the enclosure without drawing it.";
+const NOT_LAYOUT: &str = "This page is not a panel layout page. The enclosure is drawn on a new panel layout page, page 2. Use Create only to create the enclosure without drawing it.";
 
 /// The description's line of the dialog's Primary, off a panel layout page.
 fn create_line(s: &ShellModel) -> String {
@@ -1078,7 +1081,7 @@ fn create_line(s: &ShellModel) -> String {
 /// On 902 at a scale of 1:4 000 000 000 with its datum 10⁹ mm away, every click lies far beyond the `i64`
 /// range on the surface; Draw rail's two clicks and Draw duct's finish are refused by the tool in words, before the
 /// command, and nothing panics ("The draw tools refuse a point outside the drawable range before they send
-/// the command"; the text reads "That point lies too far away to draw; check the page's scale and datum").
+/// the command"; the text reads "This point is too far away to draw. Check the page's scale and datum.").
 #[test]
 fn far_points_of_the_draw_tools_are_refused_in_words() {
     let tmp = Tmp::new("far");
@@ -1117,7 +1120,7 @@ fn far_points_of_the_draw_tools_are_refused_in_words() {
 }
 
 /// The draw tools' refusal of a point beyond the drawable range, whole.
-const FAR_REFUSAL: &str = "That point lies too far away to draw; check the page's scale and datum";
+const FAR_REFUSAL: &str = "This point is too far away to draw. Check the page's scale and datum.";
 
 /// The texts of the draw tools' overlay labels.
 fn overlay_labels(s: &ShellModel) -> Vec<String> {
@@ -1156,11 +1159,14 @@ fn the_draw_tools_texts_read_whole() {
         "Choose Rail or Duct first"
     );
     done(&mut s, "tool.rail_draw", json!({}));
-    assert_eq!(s.tool_hint(), "Click the rail's start, then its end; Esc cancels");
+    assert_eq!(
+        s.tool_hint(),
+        "Click the start of the rail, then the end. Esc cancels."
+    );
     click_mm(&mut s, 40.0, 740.0);
     assert_eq!(
         s.tool_hint(),
-        "Click the rail's end; Backspace drops the start; Esc cancels"
+        "Click the end of the rail. Backspace removes the start point. Esc cancels."
     );
     let p = sheet_mm(&s, 610.0, 740.0);
     done(&mut s, "canvas.pointer", at(p, json!({})));
@@ -1170,12 +1176,12 @@ fn the_draw_tools_texts_read_whole() {
     // How the duct ends, from the first click on (Esc pressed after two points).
     assert_eq!(
         s.tool_hint(),
-        "Click the duct's first point, then each next point; a double click or Enter finishes; Esc cancels"
+        "Click the first point of the duct, then each next point. A double click or Enter finishes. Esc cancels."
     );
     assert_eq!(free_click_mm(&mut s, 100.0, 100.0), Outcome::Done);
     assert_eq!(
         s.tool_hint(),
-        "Click the next point; a double click or Enter finishes; Backspace removes the last point"
+        "Click the next point. A double click or Enter finishes. Backspace removes the last point."
     );
     let p = sheet_mm(&s, 300.0, 100.0);
     done(&mut s, "canvas.pointer", at(p, json!({"shift": true})));
@@ -1203,7 +1209,7 @@ fn the_draw_tools_texts_read_whole() {
     assert_eq!(out, Outcome::refused(key!("reason-duct-vertices")));
     assert_eq!(
         s.tool_notice().as_deref(),
-        Some("A duct takes at most 256 points")
+        Some("A duct can have at most 256 points")
     );
     done(&mut s, "ui.dismiss", json!({}));
     done(&mut s, "tool.duct_draw", json!({}));
@@ -1220,7 +1226,7 @@ fn the_draw_tools_texts_read_whole() {
     );
     assert_eq!(
         ew_viewmodel::strings::text(key!("reason-rail-no-profile")),
-        "The rail part has no profile; choose a rail part with a rail section"
+        "The rail part has no profile. Choose a rail part with a rail section."
     );
     s.shutdown();
 }
@@ -1344,7 +1350,7 @@ fn auto_fill_one_marked_device_says_so_and_toasts_without_notices() {
     else {
         panic!("refused")
     };
-    assert_eq!(message, "The page has no rail; draw one first.");
+    assert_eq!(message, "The page has no rail. Draw one first.");
     done(&mut s, "layout.auto_fill_rail", json!({}));
     let spec = ew_viewmodel::dialogs::spec(s.dialog().unwrap(), &s);
     assert_eq!(spec.body, ["Ticked: the device marked in Unplaced devices."]);

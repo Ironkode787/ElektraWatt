@@ -198,7 +198,7 @@ fn without_a_sample_the_action_is_refused_and_the_tutorials_page_still_opens() {
     match run(&mut shell, "file.open_sample", json!({})) {
         Outcome::Refused { reason } => assert_eq!(
             ew_viewmodel::strings::render(&reason),
-            "The sample project is not installed; install ElektraWatt again to restore it."
+            "The sample project is not installed. Install ElektraWatt again to restore it."
         ),
         other => panic!("{other:?}"),
     }
@@ -547,7 +547,7 @@ fn the_wizard_keeps_a_draft_until_it_finishes() {
         "wizard.set",
         json!({"field": "csa_mains", "value": "many"}),
     ) {
-        Outcome::Failed { message } => assert!(message.contains("number above zero"), "{message}"),
+        Outcome::Failed { message } => assert!(message.contains("number greater than zero"), "{message}"),
         other => panic!("{other:?}"),
     }
     let name = "csa_mains".to_owned();
@@ -604,7 +604,7 @@ fn a_saved_format_now_refused_is_said_at_its_field() {
     let why = ew_viewmodel::strings::text(key!("wizard-error-format-designation"));
     assert_eq!(
         said,
-        format!("What you typed here last time, {dotted}, was not kept. {why}")
+        format!("The value you entered here last time, {dotted}, was not kept. {why}")
     );
     assert_eq!(w.draft().get("company_name"), "Example Panels");
     assert!(w.is_done(Step::Reports), "the steps done stay done");
@@ -1435,12 +1435,12 @@ fn without_the_sample_the_wizard_works_and_the_preview_says_why_it_is_empty() {
     done(&mut shell, "tools.company_standard", json!({}));
     let err = shell.wizard_preview_content().unwrap_err();
     assert!(
-        err.contains("example pages do not come with this installation"),
+        err.contains("example pages are not included in this installation"),
         "{err}"
     );
     let describe = shell.describe();
     assert!(
-        describe.contains("preview \"Schematic page\": unavailable \"The example pages do not come"),
+        describe.contains("preview \"Schematic page\": unavailable \"The example pages are not included"),
         "{describe}"
     );
     // The step's own result does not need the example pages.
@@ -2158,7 +2158,7 @@ fn describe_lists_the_start_page_the_wizard_and_the_project_view() {
         "button \"Tutorials and guides\"",
         "quick \"Language\": \"English\"",
         "item file.new \"New project…\" [Ctrl+N] enabled",
-        "item file.discard_journal \"Discard unsaved changes of the earlier session…\" disabled: The project has no journal of an earlier session",
+        "item file.discard_journal \"Discard unsaved changes of the earlier session…\" disabled: The project has no unsaved changes from an earlier session",
         "item help.documentation \"What is this?\" [F1] enabled",
         "item tools.company_standard \"New company standard…\" enabled",
     ] {

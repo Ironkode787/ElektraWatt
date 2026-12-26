@@ -42,8 +42,8 @@ print-preview = Preview
 print-page-of = { $p0 } of { $p1 }
 print-previous = Previous
 print-next = Next
-print-first-page = This is the first page; Next goes on
-print-last-page = This is the last page; Previous goes back
+print-first-page = This is the first page. Use Next to continue.
+print-last-page = This is the last page. Use Previous to go back.
 print-button = Print…
 print-viewer-button = Open in PDF viewer
 print-empty-title = No pages to print
@@ -54,9 +54,9 @@ print-failed = The print set could not be built: { $p0 }
 # The refusal of the Pages text, under the field.
 print-pages-error = The pages could not be read. Type folio labels or ranges, separated by commas.
 # The Pages text names a report block's place: $p0 its folio.
-print-pages-place = { $p0 } is not printed: its report has no rows yet.
+print-pages-place = { $p0 } is not printed because the report has no rows yet.
 # The Pages text names a divider's place: $p0 its folio, $p1 its section's number.
-print-pages-divider-place = { $p0 } is not printed: section { $p1 } holds no page that prints yet.
+print-pages-divider-place = { $p0 } is not printed because section { $p1 } does not have any pages to print yet.
 print-unavailable = Printing is not available in this window. Export a PDF and print it from your PDF viewer.
 plc-export-title = Export to PLC software
 plc-count-stations = { $p0 ->
@@ -111,8 +111,8 @@ external-changed = changed
 external-present = present
 external-title = Keep your changes or the ones on disk?
 external-text = { $p0 ->
-        [one] Changed here and on disk: { $p1 }. Choose yours or theirs; saving waits until you do
-       *[other] Changed here and on disk: { $p1 }. Choose yours or theirs for each; saving waits until you do
+        [one] Changed here and on disk: { $p1 }. Before you can save, choose your version or the version on disk
+       *[other] Changed here and on disk: { $p1 }. Before you can save, choose your version or the version on disk for each
     }.
 external-fields = { $p0 ->
         [one] 1 field
@@ -130,15 +130,15 @@ external-side = { $p0 }: { $p1 }
 
 # The QElectroTech import card, its checkpoint confirmation and the front door's refusals.
 import-card-title = Import { $p0 }
-import-card-does = Create project makes a new project in the folder { $p0 }, with { $p1 }, { $p2 } and { $p3 }.
+import-card-does = Choose Create project to create a new project in the folder { $p0 }, with { $p1 }, { $p2 } and { $p3 }.
 import-card-verdict-clean = Everything in the file was imported.
 import-card-verdict-warnings = { $p0 ->
-        [one] The file was imported. 1 point is worth a look; it does not stop you from working.
-       *[other] The file was imported. { $p0 } points are worth a look, and none stops you from working.
+        [one] The file was imported. Check 1 point. You can continue working in the meantime.
+       *[other] The file was imported. Check { $p0 } points. You can continue working in the meantime.
     }
 import-card-verdict-errors = { $p0 ->
-        [one] The file was imported, but 1 point needs a fix before the drawings are right.
-       *[other] The file was imported, but { $p0 } points need a fix before the drawings are right.
+        [one] The file was imported, but 1 point must be corrected before the drawings are correct.
+       *[other] The file was imported, but { $p0 } points must be corrected before the drawings are correct.
     }
 import-card-group-errors = Needs a fix
 import-card-group-warnings = Worth a look
@@ -148,7 +148,7 @@ import-card-more-kinds = { $p0 ->
         [one] and 1 more kind
        *[other] and { $p0 } more kinds
     }
-import-card-where = The new project opens on this list, point by point, in Check ▸ Messages under Migration report.
+import-card-where = When the new project opens, this list is shown in Check ▸ Messages under Migration report.
 import-card-pages = { $p0 ->
         [one] 1 page
        *[other] { $p0 } pages
@@ -176,8 +176,8 @@ reimport-match-text = { $p0 } matches the earlier import of { $p1 } ({ $p2 } % o
 reimport-match-accept = Re-import
 reimport-card-title = Re-import { $p0 }
 reimport-card-summary = Re-import of { $p0 }: { $p1 } added, { $p2 } changed in the source, { $p3 } kept with your changes, { $p4 } changed on both sides and kept, { $p5 } removed in the source and kept, { $p6 } unchanged.
-reimport-card-nothing = Nothing to re-import: the file has not changed since its last import.
-reimport-card-nothing-kept = Nothing to re-import: the file has not changed since its last import; { $p0 } kept with your changes.
+reimport-card-nothing = Nothing to re-import. The file has not changed since the last import.
+reimport-card-nothing-kept = Nothing to re-import. The file has not changed since the last import. { $p0 } kept with your changes.
 reimport-card-more = and { $p0 } more changes
 reimport-card-apply = Apply
 reimport-row-added = Added: { $p0 }
@@ -187,21 +187,21 @@ reimport-row-removed = Removed in the source, kept: { $p0 }
 reimport-row-member = { $p0 }: here “{ $p1 }”, in { $p2 } “{ $p3 }”
 report-block-new-title = New report block
 eplan-macro-incomplete = Some macro records could not be converted. Check geometry and assign every connection direction.
-eplan-styles-review = Line and text styles need comparison with the original macro.
+eplan-styles-review = Compare the line and text styles with the original macro.
 eplan-generated-body = This outline was generated from part connections. It is not the original EPLAN drawing.
 eplan-function-review = Check the generated function definition and pin mapping before use.
-eplan-archive-skipped = Some files of the archive hold no supported symbol drawing and were not imported.
+eplan-archive-skipped = Some files in the archive do not contain a supported symbol drawing and were not imported.
 eplan-slk-subset = Imported the A variant from a native SLK library. Other orientations are generated by ElektraWatt. Review the drawing before use.
-eplan-slk-pins-review = Connection-point records could not be decoded. Add and verify every electrical connection before use.
+eplan-slk-pins-review = The connection points could not be read. Add and verify every electrical connection before use.
 eplan-style-review = Drawing styles were mapped to the standard line style. Verify line weights, fills and text.
 
 eplan-slk-graphics-incomplete = Some library graphics could not be converted. Compare the drawing with its source before use.
 eplan-title = Import { $p0 }
 eplan-terms-title = EPLAN Data Portal terms
-eplan-terms-text = The EPLAN Data Portal's terms restrict the data downloaded from it to EPLAN products. Make sure your terms allow this use; the manufacturer's own download is the better source.
-eplan-terms-local = ElektraWatt reads the file from your disk only. It never downloads or shares part data, and it records the file and its SHA-256 on every part.
+eplan-terms-text = The terms of the EPLAN Data Portal restrict the data downloaded from it to EPLAN products. Make sure your terms allow this use. The manufacturer's own download is the better source.
+eplan-terms-local = ElektraWatt only reads the file from your disk. It never downloads or shares part data. The file and its SHA-256 are recorded on every part.
 eplan-continue = Continue
-eplan-report-text = { $p0 } is an EPLAN report. It becomes a new project without drawings.
+eplan-report-text = { $p0 } is an EPLAN report. It is imported as a new project without drawings.
 eplan-report-none = No mapping fits the columns of this file. Map the columns yourself, or import the file as a parts table.
 eplan-report-devices = Import as device list
 eplan-report-terminals = Import as terminal diagram

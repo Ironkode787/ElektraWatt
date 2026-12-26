@@ -987,7 +987,7 @@ fn update_previews_keys_then_marked_then_cursor_then_all() {
     assert_eq!(shell.preview_pane().entities().len(), 2);
     assert_eq!(
         ew_viewmodel::status::waiting_text(&shell).as_deref(),
-        Some("2 changes wait for Apply")
+        Some("2 changes not applied yet")
     );
     let rev = shell.revision().unwrap();
     done(&mut shell, "preview.apply", json!({}));

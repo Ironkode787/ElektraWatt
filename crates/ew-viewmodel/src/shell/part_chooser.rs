@@ -86,7 +86,7 @@ impl PartChooser {
         }
     }
 
-    /// Why offer `i` (0-based) cannot stand there, as a sentence ("It cannot stand there. …"); `None` for one that can,
+    /// Why offer `i` (0-based) cannot stand there, as a sentence ("It does not fit here. …"); `None` for one that can,
     /// and for a row that is none. The one wording of a greyed offer: the right side of the dialog says it, and Choose
     /// (Replace, Add) is greyed with it.
     pub fn cannot_stand(&self, i: usize) -> Option<String> {

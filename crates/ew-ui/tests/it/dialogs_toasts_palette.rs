@@ -306,7 +306,7 @@ fn empty_states_and_the_jobs_outcome_badge() {
     assert!(
         has_text(
             &h,
-            "Renumbering, a quick fix or an import shows its changes here before you apply them."
+            "The changes of a renumbering, a quick fix or an import are shown here before you apply them."
         ),
         "its sentence"
     );

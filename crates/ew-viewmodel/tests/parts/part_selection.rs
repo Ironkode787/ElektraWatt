@@ -452,7 +452,7 @@ fn choosing_commits_one_command() {
     assert!(parts_text(&s).contains(&picked), "{}", parts_text(&s));
     // A toast says what was done, whatever else follows.
     let said = s.describe();
-    assert!(said.contains(&format!("-101F2 has {picked} now.")), "{said}");
+    assert!(said.contains(&format!("-101F2 now has {picked}.")), "{said}");
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(parts_text(&s), before, "one undo step back");
     // Add part… appends.
@@ -789,7 +789,7 @@ fn the_empty_search_says_it_once_and_chooses_nothing() {
     assert!(spec.body.is_empty(), "{:?}", spec.body);
     assert_eq!(
         spec.primary.disabled.as_deref(),
-        Some("No part to choose; change the search.")
+        Some("No parts found. Change the search.")
     );
     s.shutdown();
 }
@@ -895,7 +895,7 @@ fn another_part_lists_what_can_stand_there_with_its_data() {
         .position(|o| o.part_number == "EW-GEN-MCB-3")
         .expect("MCB-3");
     done(&mut s, "part.search", json!({"row": mcb3 + 1}));
-    let w = s.part_replace_words(mcb3).expect("what follows");
+    let w = s.part_replace_words(mcb3).expect("preview the changes");
     assert!(w.stands.0, "{:?}", w.stands);
     assert!(
         w.values
@@ -909,8 +909,8 @@ fn another_part_lists_what_can_stand_there_with_its_data() {
     assert!(
         !w.values.iter().any(|(what, ..)| what == "Drawn as")
             && w.drawing.as_deref().is_some_and(|d| d.starts_with(
-                "The pages draw -102F1 anew with “Miniature circuit breaker, 3 poles” \
-                 (now “Miniature circuit breaker, 1 pole”)"
+                "-102F1 is redrawn on the pages with “Miniature circuit breaker, 3 poles” \
+                 instead of “Miniature circuit breaker, 1 pole”"
             )),
         "{:?} {:?}",
         w.values,
@@ -935,7 +935,7 @@ fn another_part_lists_what_can_stand_there_with_its_data() {
     assert!(s.part_replace_words(mcb3).is_none(), "never the English words");
     // The next action plans it anew, in the language now.
     done(&mut s, "part.search", json!({"row": mcb3 + 1}));
-    let words = s.part_replace_words(mcb3).expect("what follows");
+    let words = s.part_replace_words(mcb3).expect("preview the changes");
     let (dutch, drawing) = (
         under(&words, "Lijsten").join(" "),
         words.drawing.clone().unwrap_or_default(),
@@ -960,7 +960,7 @@ fn another_part_lists_what_can_stand_there_with_its_data() {
         Outcome::Refused { reason } => assert_eq!(reason.english(), grey),
         other => panic!("a greyed row picked: {other:?}"),
     }
-    assert_eq!(steps(&s), n, "nothing changed");
+    assert_eq!(steps(&s), n, "Nothing was changed");
     done(&mut s, "part.pick", json!({"part": "OWN-1"}));
     assert_eq!(steps(&s), n + 1, "chosen by its number");
 }
@@ -1061,12 +1061,12 @@ fn a_part_that_fits_some_of_the_devices_says_only_some() {
     assert!(c.offers[at].stands, "it can stand where it fits");
     let why = c.misfit(at).expect("and does not fit the others");
     done(&mut s, "part.search", json!({"row": at + 1}));
-    let w = s.part_replace_words(at).expect("what follows");
+    let w = s.part_replace_words(at).expect("preview the changes");
     assert!(!w.stands.0, "{:?}", w.stands);
     assert!(
         w.stands
             .1
-            .starts_with("It fits only some of them. Replace gives it to all of them.")
+            .starts_with("It fits only some of them. Replace applies it to all of them.")
             && w.stands.1.contains(&why),
         "{:?}",
         w.stands
@@ -1140,9 +1140,13 @@ fn a_parts_data_has_the_windows_decimal_mark() {
     done(&mut s, "part.replace", json!({}));
     let (at, _, width) = offer(&s, "OWN-W");
     done(&mut s, "part.search", json!({"row": at + 1}));
-    let then = (s.part_replace_words(at).expect("what follows").values.iter())
-        .find(|(_, now, _)| now == "18 mm")
-        .map(|(_, _, then)| then.clone());
+    let then = (s
+        .part_replace_words(at)
+        .expect("preview the changes")
+        .values
+        .iter())
+    .find(|(_, now, _)| now == "18 mm")
+    .map(|(_, _, then)| then.clone());
     done(&mut s, "view.language", json!({ "value": "en" }));
     assert_eq!(cable_data, "4G0,75");
     assert_eq!((width.as_str(), then.as_deref()), ("17,5 mm", Some("17,5 mm")));

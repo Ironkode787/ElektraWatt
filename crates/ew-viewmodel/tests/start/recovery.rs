@@ -172,7 +172,7 @@ fn recover_opens_the_project_editable_and_dirty_with_the_edits() {
     assert_eq!(s.access(), Some(AccessMode::Edit));
     assert!(s.is_dirty(), "recovered changes are unsaved");
     assert!(title(&s).contains("Unsaved"), "the edit is back: {}", title(&s));
-    assert_eq!(s.toast().unwrap().text, "Recovered 1 change; save to keep it.");
+    assert_eq!(s.toast().unwrap().text, "Recovered 1 change. Save to keep it.");
     assert_eq!(s.markers().len(), 1);
     assert_eq!(
         ew_viewmodel::strings::render(&s.markers()[0].text),
@@ -298,8 +298,7 @@ fn a_collision_with_a_save_of_another_session_fails_the_recovery_and_reopens_rea
     done(&mut s, "journal.recover", json!({}));
     assert_eq!(
         dialog_line(&s),
-        "  recovery transactions 1 base moved failed \"the project changed on disk in the same places; recovery \
-         needs the merge panel\""
+        "  recovery transactions 1 base moved failed \"the same data was also changed in the project on disk. Use the merge panel to recover the changes.\""
     );
     let d = s.describe();
     assert!(!d.contains("button \"Recover\""), "{d}");

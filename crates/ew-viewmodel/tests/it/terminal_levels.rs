@@ -199,7 +199,7 @@ fn another_strip_keeps_the_part_and_a_levels_that_misfits_says_why_it_changes() 
     assert!(words.starts_with("EW-GEN-TRM-3"), "a part of two levels: {words}");
     assert_eq!(
         s.form_note(&common::form(&s), "part").as_deref(),
-        Some("MY-TRM is not of this kind and number of levels: Part now proposes EW-GEN-TRM-3.")
+        Some("MY-TRM does not have this kind and number of levels. EW-GEN-TRM-3 is now proposed under Part.")
     );
 }
 

@@ -331,8 +331,9 @@ fn values_typed_into_several_parts_are_not_dropped_unasked() {
     let written = std::fs::read_to_string(&path).unwrap();
     assert!(written.contains("FT-4") && !written.contains("47"), "{written}");
     assert!(
-        s.notifications().entries().any(|n| n.text
-            == "2 parts written to family.csv as they are saved: what was typed and not saved is not in it."),
+        s.notifications()
+            .entries()
+            .any(|n| n.text == "2 parts written to family.csv. Unsaved changes are not included."),
         "the toast says what is not in the file"
     );
     // New part… waits for the typed values: dropped, the new part opens and the parts keep what they had.

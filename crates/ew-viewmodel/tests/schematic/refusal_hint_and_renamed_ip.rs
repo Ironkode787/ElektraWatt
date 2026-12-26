@@ -34,7 +34,7 @@ fn key_of(s: &ShellModel, id: &str) -> String {
 }
 
 /// "when the tool proposes a name other than the potential's, the HUD and the placement toast read
-/// '{base} is taken, so this point is {name}.'" A second source point after 0V is proposed as 0V-1: the HUD says so
+/// '{base} is already in use. This point is named {name}.'" A second source point after 0V is proposed as 0V-1: the HUD says so
 /// in the name's place, and so does the toast of its placement.
 #[test]
 fn a_renamed_point_says_its_base_is_taken_in_the_hud_and_the_toast() {
@@ -48,7 +48,7 @@ fn a_renamed_point_says_its_base_is_taken_in_the_hud_and_the_toast() {
     assert_eq!(
         hud(&s),
         format!(
-            "0V \u{b7} source: the potential leaves here for its targets; one per name \u{b7} {d}: target"
+            "0V \u{b7} source: the potential goes from here to the targets. One source per name \u{b7} {d}: target"
         )
     );
     done(&mut s, "canvas.activate", json!({}));
@@ -66,21 +66,22 @@ fn a_renamed_point_says_its_base_is_taken_in_the_hud_and_the_toast() {
     assert_eq!(
         hud(&s),
         format!(
-            "0V is taken, so this point is 0V-1. \u{b7} source: the potential leaves here for its targets; one per name \u{b7} {d}: target"
+            "0V is already in use. This point is named 0V-1. \u{b7} source: the potential goes from here to the targets. One source per name \u{b7} {d}: target"
         )
     );
     done(&mut s, "canvas.activate", json!({}));
     // Then what the click placed (a free point has no result line of its own).
     let said = toast(&s);
     assert!(
-        said.starts_with("0V is taken, so this point is 0V-1. 0V-1 ") && said.contains(" has no target yet"),
+        said.starts_with("0V is already in use. This point is named 0V-1. 0V-1 ")
+            && said.contains(" has no target yet"),
         "{said}"
     );
 }
 
 /// The IP tool's refusal of a point dropped on the interruption point Q9, as the canvas hint shows it.
 const ON_IP: &str =
-    "Not placed: the interruption point Q9 is already here; place it on a pin or a free grid point";
+    "Not placed: the interruption point Q9 is already here. Place the new one on a pin or a free grid point.";
 
 /// Places the interruption point Q9 at the grid cursor, then drops another on it: the refusal stands in the hint.
 fn refuse_ip_on_ip(s: &mut ShellModel) {
@@ -172,7 +173,7 @@ fn the_armed_ip_tools_hud_leads_with_its_name() {
     assert_eq!(
         hud(&s),
         format!(
-            "IP \u{b7} source: the potential leaves here for its targets; one per name \u{b7} {d}: target"
+            "IP \u{b7} source: the potential goes from here to the targets. One source per name \u{b7} {d}: target"
         )
     );
 }
@@ -193,6 +194,6 @@ fn a_greyed_commands_reason_reads_with_a_capital_under_its_title() {
     let n = *s.notifications().visible().last().expect("the toast");
     assert_eq!(n.text, reason);
     let (title, line) = n.lines();
-    assert_eq!(title, "No symbols or wires go on a title page");
-    assert_eq!(line.as_deref(), Some("Draw on a schematic page"));
+    assert_eq!(title, "Symbols and wires cannot be drawn on a title page");
+    assert_eq!(line.as_deref(), Some("Draw on a schematic page."));
 }

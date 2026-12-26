@@ -135,7 +135,7 @@ fn a_box_that_would_grow_past_the_drawing_area_goes_back_inside() {
     let card = save_corrected(&mut s, "16");
     assert!(
         card.iter()
-            .any(|l| l.contains("Drawn anew: ") && l.contains(", moved back inside the drawing area")),
+            .any(|l| l.contains("Redrawn: ") && l.contains(", moved back inside the drawing area")),
         "{card:?}"
     );
     done(&mut s, "page.goto", json!({"folio": "101"}));
@@ -172,7 +172,7 @@ fn a_corrected_part_s_bus_symbol_gains_its_sockets_and_the_card_says_so() {
     let card = save_corrected(&mut s, "8");
     assert!(
         card.iter()
-            .any(|l| l.contains("on page 102, its bus symbol with X1 P7, X1 P8 added")),
+            .any(|l| l.contains("on page 102, with X1 P7, X1 P8 added to the bus symbol")),
         "{card:?}"
     );
     done(&mut s, "page.goto", json!({"folio": "102"}));

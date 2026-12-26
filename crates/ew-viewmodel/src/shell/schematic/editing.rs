@@ -1007,19 +1007,19 @@ mod tests {
     fn the_black_box_refusals_name_the_key_or_none() {
         assert_eq!(
             text_with_key(BLACK_BOX_TOOL, "B"),
-            "This part is placed as a black box: use the Black box tool (B)"
+            "This part is placed as a black box. Use the Black box tool (B)."
         );
         assert_eq!(
             text_with_key(BLACK_BOX_TOOL, ""),
-            "This part is placed as a black box: use the Black box tool"
+            "This part is placed as a black box. Use the Black box tool."
         );
         assert_eq!(
             text_with_key(NOT_BLACK_BOX, "I"),
-            "This is not a black box: place it with Draw \u{25b8} Symbol\u{2026} (I)"
+            "This is not a black box. Place it with Draw ▸ Symbol… (I)."
         );
         assert_eq!(
             text_with_key(NOT_BLACK_BOX, ""),
-            "This is not a black box: place it with Draw \u{25b8} Symbol\u{2026}"
+            "This is not a black box. Place it with Draw ▸ Symbol…"
         );
     }
 }

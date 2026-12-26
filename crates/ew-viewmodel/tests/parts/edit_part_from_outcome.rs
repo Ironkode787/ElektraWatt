@@ -567,7 +567,7 @@ fn a_use_keeps_its_variant_on_his_own_part_or_the_message_names_it() {
     let (_, toast) = own_and_use(&mut s, "EW-GEN-TRM-1", "OWN-TRM");
     assert!(!toast.contains("variant"), "{toast}");
     // Many devices are counted, so that the toast has room for the part and what follows.
-    assert!(toast.contains(" devices have OWN-TRM now"), "{toast}");
+    assert!(toast.contains(" devices now have OWN-TRM"), "{toast}");
     let blue = ("OWN-TRM".to_owned(), Some("BU".to_owned()));
     let p = saved(&tmp, &mut s);
     assert_eq!(own_part_of(&p, "-X1011:N"), blue);

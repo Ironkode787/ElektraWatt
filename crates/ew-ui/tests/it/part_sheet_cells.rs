@@ -256,7 +256,7 @@ fn a_label_says_its_own_tip_and_the_data_sheet_s_word() {
     let (_, _, label) = (painted_lines(&h).into_iter())
         .find(|(text, ..)| text == "Mass")
         .expect("the label");
-    let whole = "Its weight, for the panel's total.\nOn a data sheet also: Weight";
+    let whole = "The weight, used for the total weight of the panel.\nOn a data sheet also: Weight";
     assert!(tip_at(&mut h, label.center(), whole), "the tooltip: {whole}");
 }
 

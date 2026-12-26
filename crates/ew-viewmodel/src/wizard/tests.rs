@@ -78,7 +78,7 @@ fn every_step_shows_what_its_settings_make() {
     d.set("colour", "en60204-machine").unwrap();
     let machine = lines(&d, Step::Colour);
     assert!(machine.contains("AC control: Control red"), "{machine}");
-    assert!(machine.contains("not yet checked"), "{machine}");
+    assert!(machine.contains("not yet been checked"), "{machine}");
     d.set("colour", "default").unwrap();
     assert!(lines(&d, Step::Colour).contains("the table shows no colours"));
     d.set("csa_mains", "2.5").unwrap();
@@ -105,14 +105,14 @@ fn every_step_shows_what_its_settings_make() {
     assert!(structure.contains("=P01: the function node"), "{structure}");
     assert!(
         structure
-            .contains("Section 9, Nomenclature: pages 900 to 999\n    900 divider page, printed once the section holds a page\n    901 Parts Summary"),
+            .contains("Section 9, Nomenclature: pages 900 to 999\n    900 divider page, printed once the section contains a page\n    901 Parts Summary"),
         "{structure}"
     );
     assert!(
         structure.contains("Outside the sections\n    2 Table of Contents"),
         "{structure}"
     );
-    assert!(lines(&d, Step::Revisions).contains("reads V1.0"));
+    assert!(lines(&d, Step::Revisions).contains("shows V1.0"));
     d.set("date_format", "iso8601").unwrap();
     d.set("decimal", "comma").unwrap();
     let formats = lines(&d, Step::Languages);
@@ -900,7 +900,10 @@ fn custom_colour_profile_seeds_edits_and_round_trips() {
     assert_eq!(unedited["standards"], json!({ "en": "IEC 60445 / IEC 60757" }));
     let unedited_example = d.example(Step::Colour).join("\n");
     assert!(unedited_example.contains("IEC 60445"), "{unedited_example}");
-    assert!(unedited_example.contains("not yet checked"), "{unedited_example}");
+    assert!(
+        unedited_example.contains("not yet been checked"),
+        "{unedited_example}"
+    );
 
     let before = d.custom_colour_rows();
     assert!(!before.is_empty());

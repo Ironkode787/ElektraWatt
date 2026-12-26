@@ -464,7 +464,7 @@ fn a_text_whose_row_is_gone_is_refused_in_words_and_stays() {
         "in words, no key of a row: {why}"
     );
     assert!(
-        toast(&s).contains("Title: “Hall 2” was not taken."),
+        toast(&s).contains("Title: “Hall 2” was not accepted."),
         "{}",
         toast(&s)
     );

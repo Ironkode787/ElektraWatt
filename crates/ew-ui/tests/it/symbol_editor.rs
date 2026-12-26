@@ -104,7 +104,7 @@ fn a_rectangle_dragged_over_empty_paper_selects_what_lies_inside_it() {
     assert_eq!(selection(&mut d), ["graphic:0", "graphic:1"]);
     // The panels show the same selection.
     assert!(
-        d.find("Width (mm) of 2 things selected").is_some(),
+        d.find("Width (mm) of 2 objects selected").is_some(),
         "{:?}",
         d.labels()
     );

@@ -54,8 +54,7 @@ fn a_module_part_nothing_draws_is_listed_greyed_with_what_to_do() {
     assert!(!held, "the next project holds no copy of it");
     done(&mut s, "plc.new_station", json!({}));
     done(&mut s, "plc.rack_add", json!({"part": "EW-GEN-CPU-1"}));
-    let why = "Not offered: nothing draws this part, as it has no pins. In Parts, give it a Pin pattern or \
-               its supply pins under PLC, then save it";
+    let why = "This part cannot be drawn because it has no pins. In Parts, enter a Pin pattern or the supply pins under PLC, then save it.";
     let listed = s
         .station_catalogue()
         .into_iter()
@@ -93,9 +92,21 @@ fn a_new_cable_s_tick_and_sold_by_follow_each_other_and_say_so() {
     let tick = "sections.cable.pre_assembled";
     assert_eq!(shown(&s), is("m", None));
     set(&mut s, tick, "true");
-    assert_eq!(shown(&s), is("piece", Some("Sold by is now Piece")));
+    assert_eq!(
+        shown(&s),
+        is(
+            "piece",
+            Some("Sold by is now Piece. A pre-assembled cable is bought whole, not cut from the reel.")
+        )
+    );
     set(&mut s, "unit", "m");
-    assert_eq!(shown(&s), is("m", Some("Pre-assembled is now off")));
+    assert_eq!(
+        shown(&s),
+        is(
+            "m",
+            Some("Pre-assembled is now off. A cable sold by the metre is cut from the reel.")
+        )
+    );
     for (field, value) in [
         ("manufacturer", "Acme"),
         ("part_number", "BUS-1"),

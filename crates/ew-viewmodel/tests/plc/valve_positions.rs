@@ -129,7 +129,7 @@ fn a_new_station_takes_the_count_typed_in_its_header() {
     );
     assert_eq!(
         words,
-        "EW-GEN-VTM-2 takes 4 to 24 positions: type a whole number in that range."
+        "EW-GEN-VTM-2 can have 4 to 24 positions. Type a whole number in that range."
     );
     // Typed by a person it stays in the field with that sentence.
     let field = Field::RackFact {
@@ -235,7 +235,7 @@ fn a_paste_leaves_out_the_lines_it_cannot_place() {
     done(&mut s, "plc.rack_select", json!({"head": true}));
     assert_eq!(
         failed(&mut s, "edit.paste_clip", json!({"text": VALVE})),
-        "Paste part numbers onto a valve position: put the cursor on the first position to fill."
+        "Paste part numbers onto a valve position. Put the cursor on the first position to fill."
     );
     select(&mut s, terminal, 2, false);
     done(
@@ -254,8 +254,8 @@ fn a_paste_leaves_out_the_lines_it_cannot_place() {
     assert_eq!(
         left,
         [
-            "NO-SUCH-1 is no part of the project or its libraries.",
-            "Line 4 would go to position 5: -?U1 has 4. Raise its positions in the header first."
+            "NO-SUCH-1 is not a part in the project or its libraries.",
+            "Line 4 would go to position 5, but -?U1 has only 4. Increase the number of positions in the header first."
         ]
         .map(str::to_owned)
         .iter()
@@ -296,7 +296,7 @@ fn a_paste_counts_the_positions_that_change() {
         };
         lead.as_ref().map(ew_viewmodel::shell::text_words)
     };
-    assert_eq!(lead.as_deref(), Some("1 position changes; 1 line is left out"));
+    assert_eq!(lead.as_deref(), Some("1 position changes, 1 line is skipped"));
 }
 
 /// The plate of a terminal's position 2 carries part `part`, as a plate of the project does.
@@ -434,7 +434,7 @@ fn the_part_and_state_cells_are_typed_in_place() {
         Some(String::new())
     );
     let words = failed(&mut s, "plc.rack_cell", json!({"text": "NOPE-7"}));
-    assert_eq!(words, "NOPE-7 is no part of the project or its libraries.");
+    assert_eq!(words, "NOPE-7 is not a part in the project or its libraries.");
     let field = Field::RackPart {
         module: terminal,
         position: 1,
@@ -541,7 +541,7 @@ fn placing_a_terminal_asks_its_count() {
     let words = failed(&mut s, "fluid.positions", json!({"text": "30"}));
     assert_eq!(
         words,
-        "EW-GEN-VTM-2 takes 4 to 24 positions: type a whole number in that range."
+        "EW-GEN-VTM-2 can have 4 to 24 positions. Type a whole number in that range."
     );
     let held = s.typed_in(&Field::Positions).expect("it stays in the field");
     assert_eq!((held.text.as_str(), held.refused.as_ref()), ("30", Some(&words)));
@@ -570,7 +570,7 @@ fn placing_a_terminal_asks_its_count() {
     let words = failed(&mut s, "fluid.positions", json!({"text": "12"}));
     assert!(
         words.ends_with(
-            " is placed: change its positions at the head of its station view (Positions… on its menu)."
+            " is already placed. Change the positions at the top of its station view (Positions… on its menu)."
         ),
         "{words}"
     );
@@ -638,7 +638,7 @@ fn a_multipin_terminal_opens_its_positions() {
         "plc.rack_editor",
         json!({"station": terminal.to_string()}),
     );
-    let shown = s.station_shown().expect("its view");
+    let shown = s.station_shown().expect("the valve terminal view");
     assert!(shown.rack.multipin && shown.plug.is_some());
     assert!(
         shown
@@ -650,7 +650,7 @@ fn a_multipin_terminal_opens_its_positions() {
     let todo: Vec<String> = shown.todo.iter().map(|t| t.text.clone()).collect();
     assert!(
         todo.iter()
-            .any(|t| t.starts_with("The plug of ") && t.ends_with("is on no electrical page yet.")),
+            .any(|t| t.starts_with("The plug of ") && t.ends_with("is not on an electrical page yet.")),
         "{todo:?}"
     );
     assert!(

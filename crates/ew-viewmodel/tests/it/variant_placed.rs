@@ -149,7 +149,7 @@ fn a_blue_terminal_is_blue_on_a_new_strip_and_through_the_strip_chooser() {
     choose(&mut s, TERMINAL, "Blue");
     assert_eq!(
         toast(&s),
-        "The terminal goes on a new terminal strip: click where it is to stand."
+        "The terminal goes on a new terminal strip. Click to place it."
     );
     assert_eq!(
         label(&mut s, (20, 20)),
@@ -247,7 +247,7 @@ fn a_box_of_ones_own_part_has_the_variant_chosen() {
     own(&mut s, CPU.0, CPU.1, &CPU_VARIANTS);
     choose(&mut s, CPU.1, "24 V");
     assert!(
-        toast(&s).starts_with("CPU-OWN has no symbol of its own and is drawn as a box"),
+        toast(&s).starts_with("CPU-OWN has no symbol and is drawn as a box"),
         "{}",
         toast(&s)
     );
@@ -275,7 +275,7 @@ fn a_box_of_ones_own_part_has_the_variant_chosen() {
         shown(&s)
     );
     let words = failed(&mut s, "place.variant", json!({"variant": "48 V"}));
-    assert_eq!(words, "The part has no variant 48 V");
+    assert_eq!(words, "The part does not have a variant 48 V");
     click(&mut s, (40, 10));
     let both = lines(&[("CPU-OWN-230", "1"), ("CPU-OWN-24", "1")]);
     assert_eq!(ordered(&mut s, &tmp, CPU.1), both);

@@ -688,7 +688,7 @@ fn a_terminal_dropped_on_a_wire_says_it_is_in_the_circuit() {
     let toast = state(&s)["toast"]["text"].as_str().unwrap_or_default().to_owned();
     assert!(
         toast.starts_with("Placed -X1031 terminal 71")
-            && toast.ends_with(", connected into the wire it was dropped on."),
+            && toast.ends_with(" and inserted into the wire at that point."),
         "{toast}"
     );
 }
@@ -740,7 +740,7 @@ fn a_terminal_dropped_on_an_autoconnected_wire_is_split_into_it() {
     );
     assert_eq!(
         state(&s)["toast"]["text"].as_str(),
-        Some("Placed -X1031 terminal 71 at 103-D9, connected into the wire it was dropped on.")
+        Some("Placed -X1031 terminal 71 at 103-D9 and inserted into the wire at that point.")
     );
 }
 
@@ -818,7 +818,7 @@ fn connect_without_a_way_says_so() {
     let said = s.toast().cloned().expect("a toast");
     assert_eq!(
         said.text,
-        "One wire found no way and is drawn as a thin dashed line: move the items apart and choose Route."
+        "No route was found for one wire. It is drawn as a thin dashed line. Move the items apart and choose Route."
     );
 }
 
@@ -840,7 +840,7 @@ fn a_far_pin_is_offered_not_wired() {
     assert!(
         toast
             .text
-            .ends_with("-103K1:A1 faces -103S1:14, further off or across other wires, so it is not connected: Connect draws the wire."),
+            .ends_with("-103K1:A1 is opposite -103S1:14 but was not connected because of the distance or other wires in between. Use Connect to draw the wire."),
         "{}",
         toast.text
     );

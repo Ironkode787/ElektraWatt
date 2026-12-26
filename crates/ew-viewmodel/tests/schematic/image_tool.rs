@@ -201,7 +201,7 @@ fn image_pick_refusals_and_failures() {
     match s.dispatch("image.pick", &json!({ "asset": held })) {
         Outcome::Failed { message } => {
             assert!(
-                message.contains(&held) && message.contains("no image asset"),
+                message.contains(&held) && message.contains("does not contain the image"),
                 "{message}"
             )
         }
@@ -404,8 +404,7 @@ fn the_pixel_refusal_reads_in_a_dutch_window() {
     // The file by its name, the counts as counts.
     assert_eq!(
         message,
-        "De afbeelding wide.png wordt niet aanvaard: de PNG-afbeelding is 70\u{a0}000 × 2 pixels, meer dan een tekening \
-         kan tonen (ten hoogste 16\u{a0}777\u{a0}216 pixels en 65\u{a0}535 per zijde); verklein haar en voeg haar opnieuw toe."
+        "De afbeelding wide.png wordt niet geaccepteerd: de PNG-afbeelding is 70 000 × 2 pixels, meer dan een tekening kan tonen (ten hoogste 16 777 216 pixels en 65 535 per zijde); verklein haar en voeg haar opnieuw toe."
     );
     let message = failed_message(&mut s, "image.file", json!({ "path": file }));
     assert_eq!(

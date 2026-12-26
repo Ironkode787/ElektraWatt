@@ -97,7 +97,7 @@ fn select_set_takes_an_alias_and_refuses_an_unknown_one_naming_it() {
     assert_eq!(step(&more[1])["outcome"], "failed", "{}", more[1]);
     assert_eq!(
         step(&more[1])["message"],
-        "Nothing in this session has the alias “@2”."
+        "The alias “@2” does not exist in this session."
     );
     // Within one run: the alias printed by an earlier step selects that record.
     let lines = run(
@@ -134,14 +134,14 @@ fn select_set_takes_an_alias_and_refuses_an_unknown_one_naming_it() {
     assert_eq!(unknown["outcome"], "failed");
     let message = unknown["message"].as_str().unwrap();
     assert!(message.contains("“@9”"), "{message}");
-    assert_eq!(message, "Nothing in this session has the alias “@9”.");
+    assert_eq!(message, "The alias “@9” does not exist in this session.");
     // The refused step changed nothing.
     assert_eq!(unknown["state"]["canvas"]["selection"], json!(["@2"]));
     // In Dutch the sentence names no record either.
     assert!(ew_viewmodel::strings::set_locale("nl"));
     let dutch = ew_viewmodel::strings::format(ew_viewmodel::key!("error-unknown-alias"), &["@999"]);
     assert!(ew_viewmodel::strings::set_locale("en"));
-    assert_eq!(dutch, "Niets in deze sessie heeft de alias “@999”.");
+    assert_eq!(dutch, "De alias “@999” bestaat niet in deze sessie.");
     shell.shutdown();
 }
 
@@ -223,7 +223,10 @@ fn a_command_reference_alias_is_recorded_as_its_uuid() {
     assert_eq!(step(&lines[3])["outcome"], "done", "{}", lines[3]);
     let refused = step(&lines[4]);
     assert_eq!(refused["outcome"], "failed");
-    assert_eq!(refused["message"], "Nothing in this session has the alias “@7”.");
+    assert_eq!(
+        refused["message"],
+        "The alias “@7” does not exist in this session."
+    );
     // The record holds the real UUID as an `id:` reference, never the alias.
     let log = script::record_log(&shell);
     assert!(log.contains(&format!("{{\"ref\":\"id:{device}\"}}")), "{log}");
@@ -288,7 +291,7 @@ fn the_table_lives_for_the_run_across_projects() {
     assert_eq!(shell.alias_count(), 0);
     assert_eq!(
         step(&out[1])["message"],
-        "Nothing in this session has the alias “@1”."
+        "The alias “@1” does not exist in this session."
     );
     shell.shutdown();
 }
@@ -392,7 +395,10 @@ fn a_typed_link_value_and_references_take_the_id_form() {
     assert_eq!(step(&lines[5])["state"]["canvas"]["selection"], json!(["@1"]));
     let unknown = step(&lines[8]);
     assert_eq!(unknown["outcome"], "failed");
-    assert_eq!(unknown["message"], "Nothing in this session has the alias “@9”.");
+    assert_eq!(
+        unknown["message"],
+        "The alias “@9” does not exist in this session."
+    );
     // The record: the free text as typed, the command's reference as `id:<uuid>`.
     let device = shell.alias_uuid(2).unwrap();
     let log = script::record_log(&shell);

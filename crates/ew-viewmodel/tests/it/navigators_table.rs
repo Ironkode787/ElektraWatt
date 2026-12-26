@@ -202,7 +202,7 @@ fn pattern_fill_over_the_eight_terminals_of_a_strip_is_one_fields_set_many() {
         ("Spare_{n", "unclosed brace"),
         ("{x}", "unknown expression {x}"),
         ("{col:nope}", "unknown column nope"),
-        ("a}b", "closes nothing"),
+        ("a}b", "has no opening brace"),
     ] {
         let m = failed(&mut shell, "table.pattern_fill", json!({"pattern": p}));
         assert!(m.contains(needle), "{p}: {m}");
@@ -435,7 +435,7 @@ fn paste_maps_parses_and_refuses_as_specified() {
     let m = failed(&mut shell, "navigator.apply", json!({}));
     assert_eq!(
         m,
-        "2 cells are invalid or ambiguous; resolve them or leave them out first."
+        "2 cells are invalid or ambiguous. Correct them or leave them out first."
     );
     done(&mut shell, "table.drop", json!({"cell": 2}));
     assert_eq!(lines_with(&shell, "  cell ").len(), 1);
@@ -510,7 +510,7 @@ fn an_ambiguous_number_is_resolved_on_the_card() {
     let m = failed(&mut shell, "navigator.apply", json!({}));
     assert_eq!(
         m,
-        "1 cell is invalid or ambiguous; resolve it or leave it out first."
+        "1 cell is invalid or ambiguous. Correct it or leave it out first."
     );
     done(&mut shell, "table.resolve", json!({"cell": 2, "choice": 1}));
     assert!(lines_with(&shell, "  cell ").is_empty());
@@ -858,7 +858,10 @@ fn the_messages_pane_has_no_table_mode() {
         "navigator.table",
         json!({"kind": "messages", "on": true}),
     );
-    assert_eq!(m, "The messages pane has no table mode; its rows are findings.");
+    assert_eq!(
+        m,
+        "The messages pane has no table view, because its rows are findings."
+    );
     assert!(shell.nav(NavKind::Messages).unwrap().table_mode().is_none());
     assert!(shell.navigator_open(NavKind::Messages));
     shell.shutdown();
@@ -903,8 +906,8 @@ fn a_refused_potential_type_names_the_types_in_words() {
     assert_eq!(
         said,
         [
-            "“XX” is not a potential type; type L1, L2, L3, L, N, PE, PEN, FE, L+, L-, M or signal.",
-            "“XX” is geen potentiaaltype; typ L1, L2, L3, L, N, PE, PEN, FE, L+, L-, M of signal.",
+            "“XX” is not a potential type. Enter L1, L2, L3, L, N, PE, PEN, FE, L+, L-, M or signal.",
+            "“XX” is geen potentiaaltype. Voer L1, L2, L3, L, N, PE, PEN, FE, L+, L-, M of signal in.",
         ]
     );
     shell.shutdown();

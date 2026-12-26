@@ -62,7 +62,7 @@ fn a_rebound_key_shows_in_the_hints_and_the_hud() {
     cursor(&mut s, (75, 25));
     assert_eq!(
         s.tool_hint(),
-        "Click or Enter to place; R, X, Y and V turn it; Esc ends"
+        "Click or Enter to place. R, X, Y and V turn it. Esc ends."
     );
     let prompt = hud(&s);
     assert!(
@@ -88,7 +88,7 @@ fn a_rebound_key_shows_in_the_hints_and_the_hud() {
     cursor(&mut s, (75, 25));
     assert_eq!(
         s.tool_hint(),
-        "Click or F9 to place; R, X, Y and V turn it; F11 ends"
+        "Click or F9 to place. R, X, Y and V turn it. F11 ends."
     );
     let rebound = hud(&s);
     assert_eq!(
@@ -98,7 +98,7 @@ fn a_rebound_key_shows_in_the_hints_and_the_hud() {
     );
     assert_eq!(
         s.status_fields(false)[0],
-        "Click or F9 to place; R, X, Y and V turn it; F11 ends"
+        "Click or F9 to place. R, X, Y and V turn it. F11 ends."
     );
 }
 
@@ -130,8 +130,7 @@ fn the_autoconnect_toast_takes_ctrl_enter_from_the_keymap() {
     let (hint, toast) = place_three(&mut s);
     assert_eq!(
         hint,
-        "Click or Enter to place and connect the proposed wires; Alt+Click or Ctrl+Enter places without them; Tab \
-         tries the next target; Esc ends"
+        "Click or Enter to place and connect the proposed wires. Alt+Click or Ctrl+Enter places without them. Tab tries the next target. Esc ends."
     );
     assert!(
         toast.ends_with(". Alt+Click or Ctrl+Enter places without connecting."),
@@ -188,7 +187,7 @@ fn the_link_previews_line_without_a_key_names_the_menu_path() {
     // The canvas link's hint without a key names the same path.
     assert_eq!(
         ew_viewmodel::strings::format(ew_viewmodel::key!("status-hint-follow-none"), &["103-A1"]),
-        format!("Click or use {path}: go to 103-A1")
+        format!("Click or use {path} to go to 103-A1")
     );
 }
 
@@ -202,11 +201,11 @@ fn a_links_hint_takes_its_follow_key_from_the_keymap() {
     let mut s = on_101(&tmp);
     assert_eq!(
         follow_hint(&s, "-201U7", "props.follow"),
-        "Click or F: go to -201U7"
+        "Click or press F to go to -201U7"
     );
     assert_eq!(
         follow_hint(&s, "103-A1", "nav.follow"),
-        "Click or F: go to 103-A1"
+        "Click or press F to go to 103-A1"
     );
     done(&mut s, "help.shortcuts", json!({}));
     done(
@@ -218,11 +217,11 @@ fn a_links_hint_takes_its_follow_key_from_the_keymap() {
     let key = ew_viewmodel::keymap::short_display("Ctrl+Shift+F7");
     assert_eq!(
         follow_hint(&s, "103-A1", "nav.follow"),
-        format!("Click or {key}: go to 103-A1")
+        format!("Click or press {key} to go to 103-A1")
     );
     assert_eq!(
         follow_hint(&s, "-201U7", "props.follow"),
-        "Click or F: go to -201U7"
+        "Click or press F to go to -201U7"
     );
     assert_eq!(
         ew_viewmodel::strings::format(ew_viewmodel::key!("status-hint-link"), &["-201U7"]),

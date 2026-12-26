@@ -135,7 +135,7 @@ macro_rules! key {
 ///
 /// ```
 /// use ew_viewmodel::{count_key, strings};
-/// assert_eq!(strings::format_count(count_key!("toast-recovered"), 2), "Recovered 2 changes; save to keep them.");
+/// assert_eq!(strings::format_count(count_key!("toast-recovered"), 2), "Recovered 2 changes. Save to keep them.");
 /// ```
 ///
 /// A key without a text fails the build:
@@ -1638,7 +1638,7 @@ mod tests {
         let kind = ew_api::page_kind_words(&ew_api::PageType::TableOfContents);
         assert_eq!(
             render(&keyed(key!("reason-page-type-no-symbols"), vec![kind.clone()])),
-            "No symbols or wires go on a table of contents: draw on a schematic page"
+            "Symbols and wires cannot be drawn on a table of contents. Draw on a schematic page."
         );
         assert_eq!(
             render(&keyed(key!("reason-paste-page"), vec![kind])),
@@ -1961,15 +1961,15 @@ mod tests {
     fn format_count_is_singular_for_one_and_plural_otherwise() {
         assert_eq!(
             format_count(count_key!("toast-recovered"), 1),
-            "Recovered 1 change; save to keep it."
+            "Recovered 1 change. Save to keep it."
         );
         assert_eq!(
             format_count(count_key!("toast-recovered"), 3),
-            "Recovered 3 changes; save to keep them."
+            "Recovered 3 changes. Save to keep them."
         );
         assert_eq!(
             format_count(count_key!("toast-recovered"), 0),
-            "Recovered 0 changes; save to keep them."
+            "Recovered 0 changes. Save to keep them."
         );
         assert_eq!(
             format_count(count_key!("marker-recovered"), 1),

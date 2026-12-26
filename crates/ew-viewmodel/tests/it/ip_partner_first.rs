@@ -40,7 +40,7 @@ fn the_tool_offers_the_partner_of_a_waiting_point() {
     done(&mut s, "canvas.activate", json!({}));
     assert!(
         toast(&s).starts_with(&format!("{name} at "))
-            && toast(&s).contains("has no source yet: place one where the potential leaves"),
+            && toast(&s).contains("has no source yet. Right-click it and choose Supply comes in here…, or place a source where the potential leaves"),
         "{}",
         toast(&s)
     );
@@ -71,7 +71,7 @@ fn the_tool_offers_the_partner_of_a_waiting_point() {
     let said = toast(&s);
     assert!(
         said.starts_with(&format!("{name} at "))
-            && said.ends_with(&format!("goes on at {}.", placed.continuation)),
+            && said.ends_with(&format!("continues at {}.", placed.continuation)),
         "{said}"
     );
     assert!(

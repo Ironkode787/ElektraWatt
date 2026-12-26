@@ -431,10 +431,7 @@ fn a_scripted_window_shows_the_waive_refusal_in_words() {
     let Outcome::Failed { message } = shell.submit_form() else {
         panic!("refused for the script's origin")
     };
-    assert_eq!(
-        message,
-        "Only a person can run Waive finding, in the window; a script or a plugin cannot"
-    );
+    assert_eq!(message, "Only a person can run Waive finding, in the window");
     let Some(Dialog::Form(form)) = shell.dialog() else {
         panic!("the prompt stays");
     };

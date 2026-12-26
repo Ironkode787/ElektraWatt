@@ -351,7 +351,7 @@ fn the_dialogs_refuse_in_place_and_headless_names_the_missing_parameter() {
         ("pages.renumber", "Missing parameter “start”."),
         (
             "devices.renumber",
-            "Missing parameter “scheme”; use one of page_based.",
+            "Missing parameter “scheme”. Use one of page_based.",
         ),
     ] {
         match s.dispatch(action, &json!({})) {
@@ -639,7 +639,7 @@ fn undo_and_redo_restore_the_page_view_and_selection() {
     // An entry beyond the history.
     match shell.dispatch("history.undo_to", &json!({"entry": 9})) {
         Outcome::Failed { message } => {
-            assert_eq!(message, "There is no history entry 9; the history holds 3.")
+            assert_eq!(message, "There is no history entry 9. The history contains 3.")
         }
         other => panic!("{other:?}"),
     }
@@ -852,7 +852,7 @@ fn the_purge_step() {
     let d = s.describe();
     assert!(
         d.contains(&format!(
-            "dialog \"Purge unused images?\"\n  label \"These files are deleted and do not come back by undo.\"\n  item \"{}\"\n  button \"Cancel\"\n  button \"Purge\"",
+            "dialog \"Purge unused images?\"\n  label \"These files will be deleted. This cannot be undone.\"\n  item \"{}\"\n  button \"Cancel\"\n  button \"Purge\"",
             files[0]
         )),
         "{d}"

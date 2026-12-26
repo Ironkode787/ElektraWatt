@@ -281,7 +281,7 @@ fn a_section_dropped_on_the_front_matter_is_refused_in_words() {
     drag(&mut h, from, to);
     assert_eq!(
         ew_viewmodel::status::bar(h.state().shell(), false)[0].text,
-        "The front matter stays first: drop the section on the row of the section it goes before"
+        "The front matter always comes first. Drop the section on the row of the section that must follow it."
     );
     h.state_mut().shell_mut().shutdown();
 }

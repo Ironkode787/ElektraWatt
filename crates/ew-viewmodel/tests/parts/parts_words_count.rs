@@ -68,5 +68,5 @@ fn a_part_made_in_passing_says_what_for_in_a_whole_sentence() {
         json!({"start": "accessory", "for_field": "accessories[0].part"}),
     );
     let strip = s.parts_place().and_then(|p| p.strip()).expect("the strip");
-    assert_eq!(strip, "A new part for EX-TB-9, its accessory.");
+    assert_eq!(strip, "A new part for the accessory of EX-TB-9.");
 }

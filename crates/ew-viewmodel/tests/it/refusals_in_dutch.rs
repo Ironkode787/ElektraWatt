@@ -93,12 +93,12 @@ fn the_api_s_own_refusals_show_in_the_window_language() {
     assert!(strings::set_locale("nl"));
     assert_eq!(
         purge(&mut shell),
-        "Het opruimen is geweigerd: het project heeft niet-opgeslagen wijzigingen; sla op vóór het opruimen"
+        "De afbeeldingen konden niet worden opgeruimd: het project heeft niet-opgeslagen wijzigingen; sla op vóór het opruimen"
     );
     assert!(strings::set_locale("en"));
     assert_eq!(
         purge(&mut shell),
-        "The purge was refused: the project has unsaved changes; save before a purge"
+        "The images could not be purged: the project has unsaved changes; save before a purge"
     );
     shell.shutdown();
 }

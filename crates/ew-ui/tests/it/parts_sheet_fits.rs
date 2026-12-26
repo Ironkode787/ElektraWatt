@@ -612,7 +612,7 @@ fn the_all_row_of_a_valve_writes_its_coils_pins_alone() {
     assert!(
         painted(
             &h,
-            "Its pins are ports: a port takes a tube, not a wire, and has its row under Ports."
+            "The pins of this part are ports, for tubes and not for wires. They are listed under Ports."
         ),
         "the ports alone"
     );

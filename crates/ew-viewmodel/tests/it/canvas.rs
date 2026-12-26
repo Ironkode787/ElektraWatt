@@ -297,7 +297,7 @@ fn the_transcript_and_the_describe_text_carry_the_canvas() {
     // The tool lines.
     assert_eq!(
         lines[pv + 9],
-        "canvas tool \"Select\" state idle hint \"Click to select; drag for a rubber band\""
+        "canvas tool \"Select\" state idle hint \"Click to select. Drag to select with a rectangle.\""
     );
     assert_eq!(lines[pv + 10], "canvas snap none");
     assert_eq!(lines[pv + 11], "canvas selection none");
@@ -306,7 +306,7 @@ fn the_transcript_and_the_describe_text_carry_the_canvas() {
     // The HUD over the canvas.
     assert_eq!(
         lines[pv + 14],
-        "hud tool tool.select \"Select\" prompt \"Click to select; drag for a rubber band\""
+        "hud tool tool.select \"Select\" prompt \"Click to select. Drag to select with a rectangle.\""
     );
     assert!(
         lines[pv + 15].starts_with("workspace "),
@@ -637,7 +637,7 @@ fn the_canvas_says_how_to_move_about_and_back() {
     let toast = shell.toast().map(|t| t.text.clone()).unwrap_or_default();
     assert_eq!(
         toast,
-        "Zoomed far in: Home, or Fit page at the page's lower right, shows the whole page again."
+        "Zoomed in far. Use Home, or Fit page at the lower right of the page, to show the whole page again."
     );
     done(&mut shell, "view.fit_page", json!({}));
     let _ = shell.dispatch("ui.dismiss", &json!({}));

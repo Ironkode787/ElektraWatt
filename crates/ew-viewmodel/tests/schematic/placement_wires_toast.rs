@@ -52,9 +52,7 @@ fn a_placement_names_its_wires_and_its_toast_stays_up() {
     assert_eq!(
         wired,
         [
-            "Placed -101K2 at 101-E4 and connected -101K2:13 to -101K1:14. Alt+Click or Ctrl+Enter places without \
-             connecting. Wire 101.1 is this project's first. Its number is not shown on the pages: wire numbers are off \
-             in this project."
+            "Placed -101K2 at 101-E4 and connected -101K2:13 to -101K1:14. Alt+Click or Ctrl+Enter places without connecting. Wire 101.1 is the first wire in this project. The number is not shown because wire numbers are off in this project."
         ],
         "the project's first wire ends the placement's toast"
     );

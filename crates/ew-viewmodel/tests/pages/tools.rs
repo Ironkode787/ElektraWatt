@@ -614,7 +614,7 @@ fn the_transcript_and_describe_members_of_the_tools() {
     assert_eq!(
         &lines[r + 1..r + 6],
         &[
-            "canvas tool \"Select\" state idle hint \"Click to select; drag for a rubber band\"",
+            "canvas tool \"Select\" state idle hint \"Click to select. Drag to select with a rectangle.\"",
             "canvas snap none",
             "canvas selection none",
             "canvas preview none",
@@ -666,10 +666,13 @@ fn the_transcript_and_describe_members_of_the_tools() {
     done(&mut shell, "tool.select", json!({}));
     assert_eq!(
         shell.tool_announcement(),
-        Some("Select: Click to select; drag for a rubber band")
+        Some("Select: Click to select. Drag to select with a rectangle.")
     );
     let node = ew_viewmodel::status::canvas_node(&shell, 0).unwrap();
-    assert_eq!(node.live, "Select: Click to select; drag for a rubber band");
+    assert_eq!(
+        node.live,
+        "Select: Click to select. Drag to select with a rectangle."
+    );
     done(&mut shell, "cursor.right", json!({}));
     let node = ew_viewmodel::status::canvas_node(&shell, 0).unwrap();
     assert!(node.live.contains(" x "), "the cursor again: {}", node.live);

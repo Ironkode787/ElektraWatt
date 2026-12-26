@@ -476,7 +476,7 @@ fn free_texts_that_name_a_copied_strip_or_cable_take_the_copys_names() {
     done(&mut s, "pages.copy", json!({"pages": ["11", "12"], "offset": 10}));
     let notices = s.preview_pane().notice_words().join("\n");
     assert!(
-        notices.contains("2 texts that name a copied device or interruption point"),
+        notices.contains("2 texts with the name of a copied device or interruption point"),
         "{notices}"
     );
     done(&mut s, "preview.apply", json!({}));

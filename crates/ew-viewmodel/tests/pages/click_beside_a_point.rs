@@ -110,20 +110,20 @@ fn reach_and_beside(s: &mut ShellModel, tool: &str, (a, b, c): (&TableCp, &Table
         click(s, off(s, b, 13.0));
         let hint = s.tool_hint();
         // A connection point on a wiring page, a port on a fluid page: the tool's own words.
-        assert!(hint.contains("was beside a "), "{hint}");
+        assert!(hint.contains("clicked next to a "), "{hint}");
         // A bend beside the pin says so at once, and the wire ended elsewhere again.
         click(s, sheet(s, a.at));
         click(s, off(s, b, 13.0));
         let hint = s.tool_hint();
-        assert!(hint.contains("placed a bend beside a "), "{hint}");
+        assert!(hint.contains("bend was placed next to a "), "{hint}");
         click(s, sheet(s, c.at));
         assert_eq!(tables(s).connections.len(), n + 1);
         assert!(last_ends_at(s, c));
         let hint = s.tool_hint();
-        assert!(hint.contains(" just drawn bends beside a "), "{hint}");
+        assert!(hint.contains(" bends next to a "), "{hint}");
         // The next wire that starts on a point forgets it.
         click(s, sheet(s, c.at));
-        assert!(!s.tool_hint().contains("beside"), "{}", s.tool_hint());
+        assert!(!s.tool_hint().contains("next to"), "{}", s.tool_hint());
         s.dispatch("ui.dismiss", &json!({}));
         done(s, "tool.select", json!({}));
         done(s, "edit.undo", json!({}));
@@ -191,7 +191,7 @@ fn a_click_one_step_beside_a_pin_says_so_at_every_place_on_the_grid() {
             let _ = s.dispatch(a, &at(beside, json!({})));
         }
         assert!(
-            s.tool_hint().contains("was beside a "),
+            s.tool_hint().contains("clicked next to a "),
             "{k:?}: {}",
             s.tool_hint()
         );

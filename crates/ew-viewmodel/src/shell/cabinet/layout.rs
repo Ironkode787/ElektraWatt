@@ -1564,7 +1564,7 @@ impl Area<State> {
 
     /// Commits a `layout.*` command built by the host. A commit that leaves ways of the cabinet's wires no longer
     /// holding says so, after `said` (what the step did: "Turned -X1031."), with Undo and Route (doc 12-3d §12.5:
-    /// "Turned -X1031. The ways of 5 wires no longer hold.").
+    /// "Turned -X1031. The routes of 5 wires are no longer valid.").
     fn commit_layout_said(&mut self, cmd: &dyn DynCommand, said: Option<String>) -> Outcome {
         let before = self.stale_ways();
         let out = self.commit_from_host(cmd);
@@ -1614,7 +1614,7 @@ impl Area<State> {
 
     /// After a committed step of the layout (the arrows, a turn key, a drag, a measure typed in Properties): when it
     /// left more ways no longer holding than `before`, the toast says what the step did (`said`, "Turned -X1031.") and
-    /// that, with Undo and Route (doc 12-3d §12.5: "Turned -X1031. The ways of 5 wires no longer hold."). A stale way
+    /// that, with Undo and Route (doc 12-3d §12.5: "Turned -X1031. The routes of 5 wires are no longer valid."). A stale way
     /// stays drawn dashed where it was laid until Route lays it again; the toast says why.
     pub(in crate::shell) fn say_stale_ways(&mut self, before: usize, said: Option<String>) {
         let after = self.stale_ways();

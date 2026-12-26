@@ -42,7 +42,7 @@ fn the_picker_puts_a_terminal_on_a_new_strip_when_the_project_has_none() {
     assert_eq!(s.tool().name(), "place");
     // After what made the strip said, in one toast.
     assert!(
-        toast(&s).ends_with("The terminal goes on a new terminal strip: click where it is to stand."),
+        toast(&s).ends_with("The terminal goes on a new terminal strip. Click to place it."),
         "{}",
         toast(&s)
     );

@@ -63,7 +63,7 @@ fn a_connection_point_at_the_fitted_zoom_shows_its_ring_and_starts_a_wire() {
     assert_eq!(rings(&s), 1, "the ring");
     assert_eq!(
         ew_viewmodel::command_bar::hud(&s).prompt,
-        "A wire starts at this connection point: W, then a click on it"
+        "To start a wire at this connection point, press W and click the point"
     );
     // Thirty points away: no ring.
     done(

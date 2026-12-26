@@ -478,7 +478,7 @@ fn pages_are_marked_and_reordered_through_one_previewed_command() {
     );
     assert_eq!(
         m,
-        "A report page takes its number from its report block: change First page in the block's properties."
+        "The number of a report page comes from its report block. Change First page in the properties of the block."
     );
     // The drag of 106 before 103: the card.
     done(

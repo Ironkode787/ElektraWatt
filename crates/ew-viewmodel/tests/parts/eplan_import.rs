@@ -164,7 +164,7 @@ fn the_project_s_copy_of_an_edz_s_part_is_updated_from_its_set() {
     assert_eq!(s.preview_pane().entities().len(), 1);
     assert_eq!(
         ew_viewmodel::status::waiting_text(&s).as_deref(),
-        Some("1 change waits for Apply")
+        Some("1 change not applied yet")
     );
     done(&mut s, "preview.apply", json!({}));
     assert_eq!(
@@ -404,7 +404,7 @@ fn a_part_only_the_project_holds_stays_one_part_and_what_changes_names_its_piece
     let row = read(&mut s);
     assert_eq!(
         ew_viewmodel::shell::parts::row_reason(&row).as_deref(),
-        Some("only in this project: keep it in My parts first, then read the file again.")
+        Some("only in this project. Keep it in My parts first, then read the file again.")
     );
     let found = rows(&mut s);
     assert_eq!(found.len(), 1, "one row: {found:#?}");

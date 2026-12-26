@@ -335,7 +335,7 @@ fn place_here_puts_an_unplaced_plc_part_on_the_pointer() {
     assert!(!greyed.enabled, "a bus page takes no card's box");
     assert_eq!(
         greyed.reason.as_deref(),
-        Some("Open an electrical page: its box is placed there")
+        Some("Open an electrical page to place the box there")
     );
     let _ = d.shell_mut().dispatch("page.goto", &json!({"folio": "101"}));
     d.settle();

@@ -281,11 +281,11 @@ fn print_send_hands_the_set_to_the_window_and_each_end_has_one_toast() {
         (PrintEnd::Opened, "Opened sample in your PDF viewer."),
         (
             PrintEnd::FellBackToPrinter,
-            "Printing through the print dialog failed, so sample went to the default printer.",
+            "Printing through the print dialog failed, so sample was sent to the default printer.",
         ),
         (
             PrintEnd::FellBackToViewer,
-            "Printing could not start, so sample opened in your PDF viewer to print from there.",
+            "Printing could not start, so sample was opened in your PDF viewer. Print it from there.",
         ),
         (
             PrintEnd::Failed("`lp` failed with exit status: 1".to_owned()),
@@ -390,22 +390,22 @@ fn a_cancel_too_late_for_a_handed_over_print_says_where_it_went() {
         (
             "en",
             PrintEnd::Printed,
-            "The printer already had sample when you cancelled; cancel it in the system's print queue.",
+            "sample was already at the printer when you cancelled. Cancel it in the print queue of the system.",
         ),
         (
             "en",
             PrintEnd::FellBackToViewer,
-            "sample was already open in your PDF viewer when you cancelled; close it there.",
+            "sample was already open in your PDF viewer when you cancelled. Close it there.",
         ),
         (
             "nl",
             PrintEnd::FellBackToPrinter,
-            "De printer had sample al toen u annuleerde; annuleer het in de afdrukwachtrij van het systeem.",
+            "sample was al naar de printer gestuurd toen u annuleerde. Annuleer het in de afdrukwachtrij van het systeem.",
         ),
         (
             "nl",
             PrintEnd::Opened,
-            "sample was al geopend in uw PDF-viewer toen u annuleerde; sluit het daar.",
+            "sample was al geopend in uw PDF-viewer toen u annuleerde. Sluit het daar.",
         ),
     ];
     for (language, end, text) in cases {

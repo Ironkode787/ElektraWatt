@@ -77,7 +77,10 @@ fn a_designation_on_a_device_says_where_its_tag_is_set() {
     }
     let text = strings::text(key!("reason-no-strip"));
     assert!(text.contains("terminal designation"), "{text}");
-    assert!(text.contains("a device's tag is set in its properties"), "{text}");
+    assert!(
+        text.contains("The tag of a device is set in its properties"),
+        "{text}"
+    );
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -331,7 +334,7 @@ fn the_ghost_lists_the_wires_and_the_strip_says_how_to_place_without_them() {
     };
     assert!(
         h.prompt.contains(&format!(
-            "connects {count}; Alt+Click or Ctrl+Enter places without"
+            "connects {count} · Alt+Click or Ctrl+Enter places without wires"
         )),
         "{}",
         h.prompt

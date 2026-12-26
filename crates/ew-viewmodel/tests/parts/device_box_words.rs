@@ -36,7 +36,7 @@ fn a_pin_typed_between_two_steps_says_where_it_stands() {
     assert!(
         noted(
             &s,
-            "The pin stands at 4 mm: a pin stands on a step of 4 mm, clear of the corners, and 5 mm is not one."
+            "The pin stays at 4 mm. 5 mm is not possible, because a pin must be on a step of 4 mm and away from the corners."
         ),
         "{:?}",
         s.notifications()
@@ -75,7 +75,7 @@ fn a_box_that_goes_no_smaller_or_is_too_wide_says_why() {
     assert!(
         names
             .iter()
-            .any(|t| t.starts_with("The box goes no narrower than 28 mm: pin C stands")),
+            .any(|t| t.starts_with("The box cannot be narrower than 28 mm, because pin C is")),
         "{names:#?}"
     );
     // A box wider than any page's drawing area.
@@ -85,11 +85,11 @@ fn a_box_that_goes_no_smaller_or_is_too_wide_says_why() {
     done(&mut s, "parts.save", json!({}));
     let names: Vec<String> = s.notifications().entries().map(|n| n.text.clone()).collect();
     let wide = (names.iter())
-        .find(|t| t.starts_with("The box of BOX-FLOOR is 2000 mm wide, wider than the drawing area"))
+        .find(|t| t.starts_with("The box of BOX-FLOOR is 2000 mm wide and does not fit"))
         .unwrap_or_else(|| panic!("{names:#?}"));
     // The widest area as the window writes a length: two decimals at most (it said "269.875 mm").
-    let widest = (wide.split(" (").nth(1))
-        .and_then(|r| r.split(" mm at the widest").next())
+    let widest = (wide.split("in this project is ").nth(1))
+        .and_then(|r| r.split(" mm.").next())
         .expect("the widest area");
     assert!(widest.split('.').nth(1).is_none_or(|d| d.len() <= 2), "{wide}");
 }

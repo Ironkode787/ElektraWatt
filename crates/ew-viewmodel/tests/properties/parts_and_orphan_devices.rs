@@ -129,7 +129,7 @@ fn a_terminal_part_joins_its_strip_with_its_designation_and_carries_the_part() {
         json!({"part": "EW-GEN-TRM-1", "strip": "-X9999", "designation": "9"}),
     );
     assert!(
-        message.starts_with("No terminal strip -X9999 in the project; its strips are "),
+        message.starts_with("There is no terminal strip -X9999 in the project. The strips are "),
         "{message}"
     );
     assert!(s.picker().is_none(), "nothing is armed");
@@ -257,7 +257,7 @@ fn a_device_selected_by_its_tag_and_deleted_leaves_the_selection() {
 fn unplaced_toast(s: &ShellModel) -> Option<String> {
     s.toast()
         .map(|t| t.text.clone())
-        .filter(|t| t.contains("no symbol on a page now"))
+        .filter(|t| t.contains("no longer has a symbol on a page"))
 }
 
 /// The potential definition names (sorted), the bond count and the device IDs of the saved project.
@@ -293,8 +293,8 @@ fn a_device_whose_cps_carry_potentials_and_a_bond_is_kept() {
     assert_eq!(
         unplaced_toast(&s).as_deref(),
         Some(
-            "7 wires that ended at the deleted symbols were deleted with them. -101G1 (now -?G1) has no symbol on a \
-             page now; it stays in the Devices navigator and the parts list."
+            "7 wires connected to the deleted symbols were also deleted. -101G1 (now -?G1) no longer has a symbol on a \
+             page. It is still in the Devices navigator and the parts list."
         )
     );
     let (names_after, bonds_after, devices) = connect_intent(&tmp, &mut s);
@@ -313,15 +313,15 @@ fn a_delete_toast_of_two_sentences_joins_them_with_one_space() {
     for (lang, want) in [
         (
             "en",
-            "Deleted the interruption point {name} and the wire connected to it. 7 wires that ended at the deleted \
-             symbols were deleted with them. -101G1 (now -?G1) has no symbol on a page now; it stays in the Devices \
+            "Deleted the interruption point {name} and the wire connected to it. 7 wires connected to the deleted \
+             symbols were also deleted. -101G1 (now -?G1) no longer has a symbol on a page. It is still in the Devices \
              navigator and the parts list.",
         ),
         (
             "nl",
             "Onderbrekingspunt {name} en de draad die erop aansloot verwijderd. 7 draden die op de verwijderde \
-             symbolen eindigden, zijn mee verwijderd. -101G1 (nu -?G1) heeft nu geen symbool op een pagina; het blijft \
-             in de navigator Apparaten en de stuklijst.",
+             symbolen aansloten, zijn ook verwijderd. -101G1 (nu -?G1) heeft geen symbool meer op een pagina. Het staat \
+             nog wel in de navigator Apparaten en de stuklijst.",
         ),
     ] {
         let tmp = Tmp::new("gpp-parts-c53p2-1");
@@ -430,7 +430,7 @@ fn a_direct_commit_says_its_commands_notices() {
     let toast = common::toast(&s);
     assert!(
         // The station by the tag its page prints, -104A1, not its letter and counter (-A1).
-        toast.starts_with("-102S1 has EW-GEN-DO-1 now.") && toast.contains(" Attached to -104A1 as module "),
+        toast.starts_with("-102S1 now has EW-GEN-DO-1.") && toast.contains(" Attached to -104A1 as module "),
         "{toast}"
     );
     s.shutdown();

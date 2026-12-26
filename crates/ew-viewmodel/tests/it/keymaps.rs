@@ -427,7 +427,7 @@ fn an_unreadable_user_keymap_is_reported_and_kept() {
         shell.banner(),
         Some(
             format!(
-                "The keymap file could not be read ({error}); the {} preset applies and the file is left as it is.",
+                "The keymap file could not be read ({error}). The {} preset is used and the file was not changed.",
                 shell.keymap_preset().name()
             )
             .as_str()
@@ -441,8 +441,8 @@ fn an_unreadable_user_keymap_is_reported_and_kept() {
         shell.banner(),
         Some(
             format!(
-                "Het toetsenindelingsbestand kon niet worden gelezen ({oorzaak}); de voorinstelling {} geldt en het \
-                 bestand is gelaten zoals het is.",
+                "Het toetsenindelingsbestand kon niet worden gelezen ({oorzaak}). De voorinstelling {} wordt gebruikt en het \
+                 bestand is niet gewijzigd.",
                 shell.keymap_preset().name()
             )
             .as_str()
@@ -453,7 +453,9 @@ fn an_unreadable_user_keymap_is_reported_and_kept() {
     record_wire(&mut shell);
     assert_eq!(
         shell.banner(),
-        Some("The keymap applies for this session but was not written: keymap.toml is left as it is.")
+        Some(
+            "The keymap applies until you close the program, but it was not saved. The file keymap.toml was not changed."
+        )
     );
     assert!(file.is_dir(), "left as it is");
     assert_eq!(std::fs::read_to_string(file.join("inside")).unwrap(), "kept");
@@ -478,14 +480,15 @@ fn a_refused_keymap_that_cannot_be_copied_aside_is_not_written_over() {
     assert_eq!(
         shell.banner(),
         Some(
-            "The keymap file was refused: binding 1 needs keys, action and context as texts. Unknown key in \
-             “Ctrl+Nope”. The EW preset applies; the file is left as it is because it could not be copied aside."
+            "The keymap file is not valid: binding 1 needs keys, action and context as texts. Unknown key in “Ctrl+Nope”. The EW preset is used. The file was not changed because no backup copy could be made."
         )
     );
     record_wire(&mut shell);
     assert_eq!(
         shell.banner(),
-        Some("The keymap applies for this session but was not written: keymap.toml is left as it is.")
+        Some(
+            "The keymap applies until you close the program, but it was not saved. The file keymap.toml was not changed."
+        )
     );
     assert_eq!(
         std::fs::read_to_string(dir.join(keymap::USER_FILE)).unwrap(),
@@ -504,7 +507,7 @@ fn a_refused_keymap_is_copied_aside_once() {
     std::fs::write(dir.join(keymap::USER_FILE), "not = [toml").unwrap();
     let expected = |copy: &str| {
         format!(
-            "The keymap file was refused: it is not valid TOML. The EW preset applies; the file was kept as {copy}."
+            "The keymap file is not valid: it is not valid TOML. The EW preset is used and the file was kept as {copy}."
         )
     };
     for _ in 0..2 {

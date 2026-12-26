@@ -77,8 +77,11 @@ fn a_held_export_shows_running_and_the_job_field_and_a_cancel_leaves_no_file() {
     );
     assert!(!target.exists(), "no file");
     assert!(!sibling(&target).exists(), "no sibling");
-    assert_eq!(s.toast().unwrap().text, "Export cancelled; no file written.");
-    assert!(d.contains("toast \"Export cancelled; no file written.\""), "{d}");
+    assert_eq!(s.toast().unwrap().text, "Export cancelled. No file was written.");
+    assert!(
+        d.contains("toast \"Export cancelled. No file was written.\""),
+        "{d}"
+    );
     assert_ne!(last_status(&s), "PDF export", "no job field once it ended");
     assert!(s.markers().is_empty(), "a cancelled export adds no marker");
     s.shutdown();
@@ -253,7 +256,7 @@ fn a_second_export_while_one_runs_is_refused() {
     );
     assert_eq!(
         failed(&mut s, "jobs.cancel", json!({"job": 7})),
-        "There is no job 7; the jobs are 1."
+        "There is no job 7. The jobs are 1."
     );
     done(&mut s, "jobs.cancel", json!({}));
     gate.release();
@@ -304,7 +307,7 @@ fn a_failed_rename_removes_the_sibling() {
     // A write the folder refuses: the cause, and the hint to look at the folder and at other programs.
     assert!(message.starts_with("Export failed: "), "{message}");
     assert!(
-        message.ends_with("; check that the folder is writable and the file is not open in another program."),
+        message.ends_with(". Check that the folder is writable and the file is not open in another program."),
         "{message}"
     );
     assert!(!message.contains(&*path_text(&tmp.0)), "no path: {message}");
@@ -434,11 +437,11 @@ fn the_log_popup_and_its_refusals() {
     assert_eq!(refused(&mut s, "jobs.open_result", json!({})), "reason-no-opener");
     assert_eq!(
         failed(&mut s, "notifications.run", json!({"entry": 9, "action": "open"})),
-        "There is no notification 9; the log holds 1."
+        "There is no notification 9. The log contains 1."
     );
     assert_eq!(
         failed(&mut s, "notifications.run", json!({"entry": 1, "action": "undo"})),
-        "The notification offers no undo action."
+        "The notification has no action undo."
     );
     done(&mut s, "ui.dismiss", json!({}));
     assert!(!s.notifications().popup_open(), "Escape closes the log");
@@ -496,7 +499,7 @@ fn quit_records_a_cancelled_export_in_its_entry_and_the_log() {
         s.jobs().get(1).map(|e| e.status.clone()),
         Some(JobStatus::Cancelled)
     );
-    assert_eq!(log_texts(&s), ["Export cancelled; no file written."]);
+    assert_eq!(log_texts(&s), ["Export cancelled. No file was written."]);
     assert!(!target.exists(), "no file");
     assert!(!sibling(&target).exists(), "no sibling");
 }
@@ -605,7 +608,7 @@ fn wait_jobs_returns_the_unseen_failed_cancelled_and_panicked_ends() {
     done(&mut s, "jobs.cancel", json!({}));
     gate.release();
     s.set_job_gate_for_tests(None);
-    let cancelled_text = "Export cancelled; no file written.";
+    let cancelled_text = "Export cancelled. No file was written.";
     assert_eq!(
         s.wait_jobs(),
         vec![failed_text.to_owned(), cancelled_text.to_owned()],

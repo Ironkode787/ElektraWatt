@@ -231,7 +231,7 @@ fn bends_back_junction_and_segment_ends_and_an_empty_grid_start() {
     assert!(!label.starts_with('@') || label.contains(" -> "), "{label}");
     assert_eq!(
         s.tool_hint(),
-        "This junction already joins three wires: end on a wire to make a new junction."
+        "This junction already has three wires. End on a wire to make a new junction."
     );
     done(&mut s, "ui.dismiss", json!({}));
     assert_eq!(s.tool().state(), "armed");
@@ -812,7 +812,7 @@ fn route_applies_at_once_names_the_wires_and_says_what_stands_in_the_way() {
     let said = s.toast().map(|t| t.text.clone()).unwrap_or_default();
     assert!(said.starts_with("Routed 1 wire: "), "{said}");
     assert!(
-        said.contains(" No way for -103K3:A2 → -103K2:A2: symbols are in its way."),
+        said.contains(" No route found for -103K3:A2 → -103K2:A2. Symbols are in the way."),
         "{said}"
     );
     let t = tables(&s);
@@ -831,14 +831,14 @@ fn route_applies_at_once_names_the_wires_and_says_what_stands_in_the_way() {
     assert_eq!(s.revision(), rev, "nothing committed");
     let said = s.toast().map(|t| t.text.clone()).unwrap_or_default();
     assert!(
-        said.starts_with("Nothing changed: ") && said.contains("2 wires keep the routes they have."),
+        said.starts_with("Nothing changed. ") && said.contains("2 wires keep their current routes."),
         "{said}"
     );
     done(&mut s, "view.language", json!({"value": "nl"}));
     done(&mut s, "layout.route", json!({}));
     let said = s.toast().map(|t| t.text.clone()).unwrap_or_default();
     assert!(
-        said.starts_with("Niets veranderd: ") && said.contains("2 draden houden de route die ze hebben."),
+        said.starts_with("Niets gewijzigd. ") && said.contains("2 draden houden de huidige route."),
         "{said}"
     );
 }
@@ -982,7 +982,7 @@ fn route_routes_a_selected_wire_again_and_leaves_his_route_alone_otherwise() {
     done(&mut s, "layout.route", json!({}));
     assert_eq!(
         s.toast().map(|t| t.text.clone()).unwrap_or_default(),
-        "Nothing to route in the 1 selected item: no wire would run better. Select nothing to route the whole page."
+        "Nothing to route in the selected item. No better route was found. Select nothing to route the whole page."
     );
     done(&mut s, "edit.undo", json!({}));
     assert_eq!(
@@ -1021,9 +1021,9 @@ fn route_names_the_wires_it_left_as_the_person_s_and_offers_to_route_them_too() 
     done(&mut s, "layout.route", json!({}));
     assert_eq!(s.revision(), rev, "nothing changes");
     let toast = s.toast().cloned().expect("a toast");
-    assert!(toast.text.starts_with("Nothing changed: "), "{}", toast.text);
+    assert!(toast.text.starts_with("Nothing changed. "), "{}", toast.text);
     assert!(
-        toast.text.contains(" keep the routes they have."),
+        toast.text.contains(" keep their current routes."),
         "{}",
         toast.text
     );
@@ -1233,7 +1233,7 @@ fn tab_starts_at_the_wires_left_end_and_an_arrow_that_cannot_move_says_so() {
     assert_eq!(hot(&s), [at_seg(&s, p[n - 2], p[n - 1])]);
     let prompt = ew_viewmodel::command_bar::hud(&s).prompt;
     assert!(
-        prompt.starts_with("Handle 1 of 9, a vertical segment: \u{2190} and \u{2192} move it"),
+        prompt.starts_with("Handle 1 of 9, vertical segment: \u{2190} and \u{2192} move it"),
         "{prompt}"
     );
     // Up along it moves nothing and says why where the person looks.
@@ -1242,7 +1242,7 @@ fn tab_starts_at_the_wires_left_end_and_an_arrow_that_cannot_move_says_so() {
     assert_eq!(s.revision(), rev, "nothing moved");
     assert_eq!(
         s.status_note().as_deref(),
-        Some("This handle moves left and right only: press \u{2190} or \u{2192}.")
+        Some("This handle only moves left and right. Press ← or →.")
     );
     // Tab goes on along the wire: the bend after it.
     key(&mut s, "tool.next_proposal");
@@ -2021,7 +2021,7 @@ fn arrange_counts_the_wires_you_drew_and_unticks_them_all_at_once() {
 #[test]
 fn arrange_says_that_nothing_is_left_when_every_row_is_unticked() {
     let said = |s: &ShellModel| s.toast().map(|t| t.text.clone()).unwrap_or_default();
-    for (language, words) in [("en", "Nothing is left to apply"), ("nl", "Er blijft niets over")] {
+    for (language, words) in [("en", "Nothing to apply"), ("nl", "Niets om toe te passen")] {
         let tmp = Tmp::new("ar6");
         let mut s = coils_out_of_line(&tmp);
         done(&mut s, "view.language", json!({"value": language}));
@@ -2053,11 +2053,11 @@ fn arrange_without_a_better_plan_says_what_stands_in_the_way() {
     for (language, words) in [
         (
             "en",
-            "-103K3:A2 → -103K2:A2 has no route: it is drawn as a dashed line.",
+            "-103K3:A2 → -103K2:A2 has no route and is drawn as a dashed line.",
         ),
         (
             "nl",
-            "-103K3:A2 → -103K2:A2 heeft geen route: hij is als gestreepte lijn getekend.",
+            "-103K3:A2 → -103K2:A2 heeft geen route en is als gestreepte lijn getekend.",
         ),
     ] {
         let tmp = Tmp::new("ar7");

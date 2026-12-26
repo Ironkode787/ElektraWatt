@@ -180,8 +180,8 @@ fn an_end_plate_left_off_stays_off() {
         assert_eq!(
             said,
             match number {
-                "WALK-TB" => "WALK-TB is kept in My parts with Walk WALK-EP.",
-                _ => "WALK-EP is kept in My parts.",
+                "WALK-TB" => "Saved WALK-TB in My parts together with Walk WALK-EP.",
+                _ => "Saved WALK-EP in My parts.",
             }
         );
         assert_eq!(rows(&mut p, "WALK-EP"), [MINE]);
@@ -234,7 +234,7 @@ fn an_end_plate_kept_alone_is_corrected_in_the_parts_list() {
     p.correct("WALK-EP", "O-2");
     assert_eq!(
         toast(&p.s),
-        format!("WALK-EP is saved in My parts. This project has the change: {STRIP} uses it.")
+        format!("WALK-EP is saved in My parts. It is also updated in this project, where {STRIP} uses it.")
     );
     done(&mut p.s, "parts.back", json!({}));
     has(&p.listed("WALK-EP"), "O-2");

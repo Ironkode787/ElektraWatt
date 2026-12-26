@@ -880,7 +880,7 @@ mod tests {
     #[test]
     fn a_toast_never_breaks_a_tag() {
         assert!(crate::fonts::carries(NB_HYPHEN));
-        let text = "Placed -X1031 terminal 71 at 103-E9, connected into the wire it was dropped on.";
+        let text = "Placed -X1031 terminal 71 at 103-E9 and inserted into the wire at that point.";
         let ctx = egui::Context::default();
         crate::fonts::install(&ctx);
         let mut output = ctx.run_ui(egui::RawInput::default(), |_| {});

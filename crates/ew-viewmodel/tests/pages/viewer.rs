@@ -550,7 +550,7 @@ fn follow_back_forward_and_links_at_the_model() {
     );
     let s = state(&shell);
     assert_eq!(s["canvas"]["link"]["folio"], "103");
-    assert_eq!(s["status"][0], "Click or F: go to 103-A1");
+    assert_eq!(s["status"][0], "Click or press F to go to 103-A1");
     assert!(shell.describe().contains("canvas link \"103-A1\" folio \"103\""));
     done(&mut shell, "nav.follow", json!({}));
     let c = shell.canvas().unwrap();
@@ -630,7 +630,7 @@ fn go_to_and_its_errors_at_the_model() {
         Outcome::Failed { message } => message,
         other => panic!("{other:?}"),
     };
-    assert_eq!(fail(&mut shell, " "), "Type a folio or a cell.");
+    assert_eq!(fail(&mut shell, " "), "Enter a folio or a cell.");
     assert_eq!(fail(&mut shell, "999-A1"), "No page or cell matches “999-A1”.");
     assert_eq!(fail(&mut shell, "103-Z9"), "Page 103 has no cell Z9.");
     assert!(matches!(

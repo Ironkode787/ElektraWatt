@@ -66,7 +66,7 @@ fn a_parts_menu_offers_the_toolbar_and_where_it_is_used() {
     done(&mut s, "parts.open", json!({"part": "EW-GEN-LKN-M20"}));
     let menu = s.part_menu().expect("the open part's menu");
     assert!(menu.used_by.is_empty());
-    assert_eq!(menu.unused.as_deref(), Some("No device of this project uses it."));
+    assert_eq!(menu.unused.as_deref(), Some("No device in this project uses it."));
 }
 
 /// `parts.open` with a part that is not there says what it was given, never a parameter's inside name nor "select a
@@ -81,7 +81,10 @@ fn opening_a_part_by_an_id_that_is_no_parts_says_so() {
         Outcome::Failed { message } => message,
         other => panic!("{other:?}"),
     };
-    assert_eq!(failed(&mut s, "id:xyz"), "No part has the ID “xyz”");
+    assert_eq!(failed(&mut s, "id:xyz"), "There is no part with the ID “xyz”");
     let page = crate::common::page_id(&s, "101");
-    assert_eq!(failed(&mut s, &page), format!("No part has the ID “{page}”"));
+    assert_eq!(
+        failed(&mut s, &page),
+        format!("There is no part with the ID “{page}”")
+    );
 }

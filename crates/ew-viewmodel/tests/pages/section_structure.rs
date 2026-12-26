@@ -328,10 +328,10 @@ fn the_copy_card_says_where_the_copies_keep_their_nodes() {
     let words = s.preview_pane().notice_words().join("\n");
     assert!(
         words.contains(
-            "The copies keep =PUMP1; section 9 gives none. To put them in another node, choose =PUMP1 as the \
+            "The copies keep =PUMP1, but section 9 has none. To put them in another node, choose =PUMP1 as the \
              function to replace."
         ) && words.contains(
-            "The copies keep +CAB1; section 9 gives +CAB2. To put them in another node, choose +CAB1 as the \
+            "The copies keep +CAB1, but section 9 has +CAB2. To put them in another node, choose +CAB1 as the \
              location to replace."
         ),
         "{words}"
@@ -342,7 +342,7 @@ fn the_copy_card_says_where_the_copies_keep_their_nodes() {
     let words = s.preview_pane().notice_words().join("\n");
     assert!(
         words.contains(
-            "The copy keeps +CAB1; section 9 gives +CAB2. To put it in another node, choose +CAB1 as the location \
+            "The copy keeps +CAB1, but section 9 has +CAB2. To put it in another node, choose +CAB1 as the location \
              to replace."
         ),
         "{words}"
@@ -529,7 +529,7 @@ fn a_node_typed_without_its_sign_is_found_in_every_aspect() {
         };
     let twice = words("LID");
     assert!(twice.contains("+MA+LID") && twice.contains("+FLD+LID"), "{twice}");
-    assert!(words("fld").contains("write its sign in front"));
+    assert!(words("fld").contains("Enter it with its sign"));
     assert!(words("NONE").contains("NONE"));
     s.shutdown();
 }

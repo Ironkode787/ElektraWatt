@@ -191,6 +191,6 @@ fn a_turned_terminal_that_steps_down_says_so() {
     done(&mut s, "canvas.pointer", at(p, json!({})));
     common::click(&mut s, p, json!({"alt": true}));
     let said = s.toast().expect("the toast").text.clone();
-    assert!(said.contains("4 grid steps down: "), "{said}");
+    assert!(said.contains("4 grid steps down because "), "{said}");
     s.shutdown();
 }

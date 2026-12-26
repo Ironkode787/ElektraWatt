@@ -95,8 +95,8 @@ fn frame_of_the_lists_frames_the_table_of_contents_too() {
     assert_eq!(
         toast(&s),
         format!(
-            "Every list of the project, the table of contents among them, now prints on {other}; the frames of the \
-             drawn pages and the section dividers stay as they were."
+            "All lists in the project, including the table of contents, are now printed on {other}. The frames of the \
+             drawn pages and the section dividers were not changed."
         )
     );
     done(&mut s, "select.set", json!({"ids": []}));

@@ -160,7 +160,7 @@ fn the_title_block_form_names_the_revision_s_author_and_where_checked_comes_from
     settle(&mut h);
     assert!(
         h.query_by_label(
-            "Checked prints the checker who approves the current revision: Approve revision… on the Check tab."
+            "Checked shows the person who approves the current revision. Use Approve revision… on the Check tab."
         )
         .is_some(),
         "the note on Checked"

@@ -56,7 +56,7 @@ fn the_device_picker_of_a_fresh_project_lists_the_starter_parts() {
     );
     assert_eq!(
         ew_viewmodel::strings::text(key!("picker-empty-parts-filter")),
-        "No part matches the filter. To give a placed symbol its part, select it and use Edit ▸ Choose part…"
+        "No part matches the filter. To assign a part to a placed symbol, select it and use Edit ▸ Choose part…"
     );
     done(&mut s, "ui.dismiss", json!({}));
     // The symbol picker of the same page has rows, so no empty text.
@@ -95,7 +95,7 @@ fn the_new_strip_toasts_example_is_the_tag_it_takes() {
         .to_owned();
     assert_eq!(
         toast,
-        "New terminal strip; its first terminal tags it, such as -101X1: Draw ▸ Terminal… places its terminals."
+        "New terminal strip. It gets its tag when you place the first terminal, for example -101X1. Use Draw ▸ Terminal… to place terminals."
     );
     place_terminal(&mut s, "101-D2");
     let label = s.canvas().unwrap().page().tables.cps[0].label.clone();

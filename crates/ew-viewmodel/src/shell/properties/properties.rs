@@ -1264,8 +1264,7 @@ pub(in crate::shell) mod tests {
         );
         assert_eq!(
             strings::text(key!("reason-human-only-history")),
-            "Only a person undoes or redoes this step, in the window: it holds a human-only command that decides what \
-             the checks report",
+            "This step can only be undone or redone by a person, in the window",
             "the reason says why, with no plan reference"
         );
         // The window's shell: a person drives it (the origin is `Origin::Gui` only there).

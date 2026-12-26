@@ -272,7 +272,7 @@ impl SymbolEditor {
     }
 
     /// The line under What it is of a symbol of its own whose function has pin numbers of its own (doc 07 §5.6): "NO
-    /// contact, with pin numbers of its own (1, 2). A part's NO contact is not drawn with this symbol.", and the link
+    /// contact, with its own pin numbers (1, 2). This symbol is not used for the NO contact of a part.", and the link
     /// that gives it the starter function's again ("Use 13, 14 again", `symbol.reset_pins`); `None` where its pins
     /// are the starter function's or it has none to go back to.
     pub fn own_pins_line(&self) -> Option<(String, String)> {
@@ -640,17 +640,15 @@ mod tests {
         assert_eq!(
             english,
             [
-                "“My Parts” is no library key: use 1 to 64 of a to z, 0 to 9, the full stop, the underscore and the \
-                 hyphen.",
-                "The folder “mine” is not empty: choose an empty folder for the new library."
+                "“My Parts” is not a valid library key. Use 1 to 64 characters: a to z, 0 to 9, the full stop, the underscore and the hyphen.",
+                "The folder “mine” is not empty. Choose an empty folder for the new library."
             ]
         );
         assert_eq!(
             dutch,
             [
-                "“My Parts” is geen bibliotheeksleutel: gebruik 1 tot 64 van a tot z, 0 tot 9, de punt, het liggende \
-                 streepje en het koppelteken.",
-                "De map “mine” is niet leeg: kies een lege map voor de nieuwe bibliotheek."
+                "“My Parts” is geen geldige bibliotheeksleutel. Gebruik 1 tot 64 tekens: a tot z, 0 tot 9, de punt, het liggende streepje en het koppelteken.",
+                "De map “mine” is niet leeg. Kies een lege map voor de nieuwe bibliotheek."
             ]
         );
     }

@@ -459,7 +459,7 @@ fn forms_open_prefilled_run_with_enter_and_a_path_parameter_is_disabled() {
     }
     assert_eq!(
         strings::text(key!("reason-palette-needs-file")),
-        "Needs a file or a selection: use its menu"
+        "This needs a file or a selection. Use the menu."
     );
     shell.shutdown();
 }

@@ -21,11 +21,11 @@ fn the_parts_list_button_says_it_opened_the_sets_list() {
             .notifications()
             .entries()
             .map(|n| n.text.clone())
-            .find(|t| t.starts_with("Opened the set's parts list"))
+            .find(|t| t.starts_with("Opened the parts list"))
             .unwrap_or_default();
         assert_eq!(
             said,
-            "Opened the set's parts list on page 901; it makes no second one. Report… on the Output tab adds another list."
+            "Opened the parts list of the set on page 901. Use Report… on the Output tab to add another list."
         );
     }
     assert_eq!(s.page_rows().len(), pages, "no page was added");

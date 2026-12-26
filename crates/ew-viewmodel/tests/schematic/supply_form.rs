@@ -488,7 +488,10 @@ fn the_notice_stands_until_a_supply_reaches_the_breaker() {
     let (low, pole) = (low.label.clone(), pole.label.clone());
     wire(&mut s, &[&low, &pole]);
     let told = s.supply_notice().expect("the notice");
-    assert!(told.starts_with("No supply reaches -101F1 yet"), "{told}");
+    assert!(
+        told.starts_with("-101F1 is not connected to a supply yet"),
+        "{told}"
+    );
     done(&mut s, "supply.unfed", json!({}));
     let at: Vec<String> = rows(&s).into_iter().map(|r| r[1].clone()).collect();
     assert_eq!(at, ["L1", "L2", "L3"], "the strip's phases with it");
@@ -649,7 +652,7 @@ fn the_voltage_reaches_its_rows_through_an_empty_field() {
         s.set_form_field("voltage", &typed);
     }
     assert_eq!(volts(&s), ["230 V AC", "230 V AC", "110 V AC", "", ""]);
-    let untaken = "No conductor below takes this voltage. Type it in the conductor's own row.";
+    let untaken = "This voltage does not apply to any conductor below. Enter it in the row of the conductor.";
     assert_ne!(form(&s).note("voltage"), Some(untaken));
     // A phase the person emptied stays empty.
     s.set_form_table_cell(1, Some(1), "");
@@ -763,7 +766,7 @@ fn two_marks_never_join_one_terminal() {
             .collect()
     };
     let three = [["L1"], ["L2"], ["L3"]];
-    let left = "N and PE are not placed: there is no free terminal for them.";
+    let left = "N and PE are not placed. There is no free terminal for them.";
     spaced(&mut s, "2");
     select_ids(&mut s, &[]);
     done(&mut s, "supply.place", json!({"system": "supply_3p"}));
@@ -780,7 +783,7 @@ fn two_marks_never_join_one_terminal() {
     let rev = s.revision();
     let wired = free_side(&s, ":1");
     let _ = s.dispatch("canvas.press", &at(wired, json!({})));
-    assert!(toast(&s).contains("would both stand at"), "{}", toast(&s));
+    assert!(toast(&s).contains("would both be at"), "{}", toast(&s));
     assert_eq!(s.revision(), rev);
     assert_eq!(marks(&s).len(), 3);
     done(&mut s, "ui.dismiss", json!({}));

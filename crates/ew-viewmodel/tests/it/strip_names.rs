@@ -68,10 +68,7 @@ fn table_set_takes_a_terminal_row_by_its_tag() {
             "table.set",
             json!({"kind": "strips", "column": function_text, "rows": [given], "value": "x"}),
         );
-        assert_eq!(
-            message,
-            format!("No row {given} is on show in the strips navigator.")
-        );
+        assert_eq!(message, format!("The strips navigator has no row {given}."));
     }
     // The internal key still works.
     done(
@@ -109,7 +106,7 @@ fn place_pick_with_an_unknown_strip_lists_the_strips() {
         json!({"symbol": "ew.iec.terminal@qet10", "strip": "-X??", "designation": "2"}),
     );
     assert!(
-        message.starts_with("No terminal strip -X?? in the project; its strips are "),
+        message.starts_with("There is no terminal strip -X?? in the project. The strips are "),
         "{message}"
     );
     for strip in ["-X1021", "-X1031", "-X1011"] {

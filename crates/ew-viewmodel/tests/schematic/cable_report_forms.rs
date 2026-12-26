@@ -238,7 +238,7 @@ fn connect_cores_needs_selected_wires_and_new_cable_its_part() {
     };
     assert_eq!(
         message,
-        "No cable part has the part number NO-SUCH-CABLE: choose one from the list."
+        "There is no cable part with the part number NO-SUCH-CABLE. Choose one from the list."
     );
     s.shutdown();
 }
@@ -292,8 +292,7 @@ fn a_report_block_from_its_form_adds_its_pages() {
     // The sample has a terminal diagram on 903 already, and the toast says so.
     assert_eq!(
         state(&s)["toast"]["text"],
-        "Added the report block Terminal diagram from page 950. The set already had one on page 903: go to it, or \
-         undo this one."
+        "Added the report block Terminal diagram from page 950. The set already had one on page 903. Go to that one, or undo this one."
     );
     done(&mut s, "edit.undo", json!({}));
     assert!(!s.page_labels().iter().any(|l| l.starts_with("950")));
@@ -303,7 +302,7 @@ fn a_report_block_from_its_form_adds_its_pages() {
     let Outcome::Failed { message } = s.submit_form() else {
         panic!("not a number")
     };
-    assert_eq!(message, "The first page is a number: “9x” is not.");
+    assert_eq!(message, "The first page must be a number, not “9x”.");
     assert_eq!(
         form(&s)
             .error
@@ -324,13 +323,13 @@ fn report_block_refuses_a_bad_kind_and_a_bad_folio_in_both_languages() {
     for (language, kind, folio) in [
         (
             "en",
-            "“bogus” is not a report; use one of: ",
-            "The first page is a number: “9x” is not.",
+            "“bogus” is not a report. Use one of: ",
+            "The first page must be a number, not “9x”.",
         ),
         (
             "nl",
-            "“bogus” is geen rapport; gebruik een van: ",
-            "De eerste pagina moet een nummer zijn; “9x” is dat niet.",
+            "“bogus” is geen rapport. Gebruik een van: ",
+            "De eerste pagina moet een nummer zijn, niet “9x”.",
         ),
     ] {
         done(&mut s, "view.language", json!({ "value": language }));
@@ -524,10 +523,10 @@ fn connect_cores_tells_two_cables_with_one_tag_apart() {
     );
     done(&mut s, "ui.dismiss", json!({}));
     for (language, refusal) in [
-        ("en", "-9W9 is the tag of 2 cables: choose one from the list."),
+        ("en", "2 cables have the tag -9W9. Choose one from the list."),
         (
             "nl",
-            "-9W9 is het kenmerk van 2 kabels: kies er een uit de lijst.",
+            "2 kabels hebben het kenmerk -9W9. Kies er een uit de lijst.",
         ),
     ] {
         done(&mut s, "view.language", json!({ "value": language }));

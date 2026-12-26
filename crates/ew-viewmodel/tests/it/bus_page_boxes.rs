@@ -158,7 +158,7 @@ fn a_device_placed_on_a_bus_page_is_one_symbol_inside_the_page_and_off_another_d
     assert!(
         toast
             .text
-            .ends_with(" is drawn on this bus page; Rack… fills its slots."),
+            .ends_with(" is drawn on this bus page. Use Rack… to fill the slots."),
         "{}",
         toast.text
     );
@@ -298,12 +298,14 @@ fn a_bus_line_to_a_station_without_its_address_says_what_is_still_to_be_given() 
         .map(|n| (n.text.clone(), n.tone()))
         .collect();
     assert!(
-        said.iter().any(|(t, tone)| t.starts_with("Still to be given: ")
+        said.iter().any(|(t, tone)| t.starts_with("Still required: ")
             && *tone == ew_viewmodel::notifications::NoteTone::Info),
         "{said:?}"
     );
     assert!(
-        !said.iter().any(|(t, _)| t.starts_with("The wire makes an error")),
+        !said
+            .iter()
+            .any(|(t, _)| t.starts_with("The wire causes an error")),
         "no error of the line: {said:?}"
     );
     s.shutdown();

@@ -96,7 +96,7 @@ fn spare_is_two_results_and_one_previewed_replace() {
     assert_eq!(shell.recorded_commands().last().unwrap().cmd, "fields.set_many");
     let st = state(&shell);
     assert_eq!(st["card"], Value::Null);
-    assert_eq!(st["find"]["note"], "Replaced 2; run again to refresh");
+    assert_eq!(st["find"]["note"], "Replaced 2. Search again to refresh.");
     assert_eq!(st["find"]["stale"], true, "the results are not re-run");
     assert_eq!(st["find"]["results"], 2);
     done(&mut shell, "find.run", json!({}));

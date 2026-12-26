@@ -6,7 +6,7 @@
 # names, rule IDs, command names, key caps, identifiers and units are not translated.
 
 layout-not-json = geen JSON: { $p0 }
-layout-not-object = een werkruimtebestand is een JSON-object
+layout-not-object = een werkruimtebestand moet een JSON-object zijn
 layout-schema = `$schema` is niet ew.workspace/1
 layout-name-missing = `name` ontbreekt
 layout-root-missing = `root` ontbreekt
@@ -14,20 +14,20 @@ layout-no-page-view = de paginaweergave ontbreekt
 layout-too-deep = de indeling is te diep genest
 layout-too-many = de indeling heeft te veel knooppunten
 layout-pane-twice = het paneel “{ $p0 }” komt twee keer voor
-layout-node-object = een knooppunt is een JSON-object
+layout-node-object = een knooppunt moet een JSON-object zijn
 layout-unknown-member = onbekend veld “{ $p0 }”
-layout-pane-name = `pane` is een naam
+layout-pane-name = `pane` moet een naam zijn
 layout-unknown-pane = onbekend paneel “{ $p0 }”
-layout-tabs-list = `tabs` is een lijst
+layout-tabs-list = `tabs` moet een lijst zijn
 layout-tabs-empty = `tabs` is leeg
-layout-split-dir = `split` is horizontal of vertical
-layout-children-list = `children` is een lijst
+layout-split-dir = `split` moet horizontal of vertical zijn
+layout-children-list = `children` moet een lijst zijn
 layout-children-empty = `children` is leeg
-layout-child-object = een kind is een JSON-object
-layout-share = `share` is een positief geheel getal
+layout-child-object = een kind moet een JSON-object zijn
+layout-share = `share` moet een positief geheel getal zijn
 layout-node-missing = `node` ontbreekt
-layout-node-kind = een knooppunt heeft `pane`, `tabs` of `split`
-rack-max-modules = Het neemt ten hoogste { $p0 } modules.
+layout-node-kind = een knooppunt moet `pane`, `tabs` of `split` hebben
+rack-max-modules = Het maximum is { $p0 } modules.
 rack-slot = Slot
 rack-module = Module
 rack-part = Artikel
@@ -43,12 +43,12 @@ rack-fact-order-code = Bestelcode { $p0 }
 rack-fact-none = geen
 rack-fact-field = { $p0 } van { $p1 }
 rack-fact-tip = Klik om het te wijzigen
-rack-count-range = { $p0 } heeft { $p1 } tot { $p2 } posities: typ een heel getal daartussen.
-rack-count-one-size = { $p0 } bestaat in één maat: zijn artikel geeft het { $p1 } posities.
-rack-multipin = Multipin, bedraad via zijn stekker
+rack-count-range = { $p0 } kan { $p1 } tot { $p2 } posities hebben. Typ een geheel getal binnen dat bereik.
+rack-count-one-size = { $p0 } bestaat maar in één maat, met { $p1 } posities.
+rack-multipin = Multipin, bedraad via de stekker
 rack-draw-plug = Teken de stekker
 rack-goto-plug = Ga naar de stekker
-rack-todo-plug = De stekker van { $p0 } staat nog op geen elektrische pagina.
+rack-todo-plug = De stekker van { $p0 } staat nog niet op een elektrische pagina.
 rack-drives = Stuurt
 rack-state = Status
 rack-state-used = In gebruik
@@ -67,43 +67,43 @@ rack-choose-position = Zet eerst de cursor op een positie.
 rack-range-no-valve = Het bereik bevat geen ventiel.
 rack-state-no-valve = Een lege positie of een blindplaat heeft geen status.
 rack-fill-down-nothing = Positie { $p0 } bevat geen artikel om omlaag te vullen.
-rack-paste-on-position = Plak artikelnummers op een ventielpositie: zet de cursor op de eerste positie die je vult.
-rack-paste-unknown = { $p0 } is geen artikel van het project of zijn bibliotheken.
-rack-paste-two = Twee artikelen hebben het nummer { $p0 }: kies er een in de lijst Artikel van de positie.
-rack-paste-not-valve = { $p0 } is geen ventiel voor een ventieleiland: zo'n ventiel noemt zijn spoelen en heeft geen PLC-gegevens.
-rack-paste-past-end = Regel { $p0 } zou op positie { $p1 } komen: { $p2 } heeft er { $p3 }. Verhoog eerst de posities in de kop.
+rack-paste-on-position = Plak artikelnummers op een ventielpositie. Zet de cursor op de eerste positie die u wilt vullen.
+rack-paste-unknown = { $p0 } is geen artikel in het project of de bibliotheken ervan.
+rack-paste-two = Twee artikelen hebben het nummer { $p0 }. Kies er een in de lijst Artikel van de positie.
+rack-paste-not-valve = { $p0 } is geen ventiel voor een ventieleiland. Zo'n ventiel moet spoelen hebben en mag geen PLC-gegevens hebben.
+rack-paste-past-end = Regel { $p0 } zou op positie { $p1 } komen, maar { $p2 } heeft er maar { $p3 }. Verhoog eerst het aantal posities in de kop.
 rack-paste-nothing = Het klembord bevat geen artikelnummer.
 rack-paste-lead = { $p0 ->
         [one] 1 positie verandert
        *[other] { $p0 } posities veranderen
-    }; { $p1 ->
-        [one] 1 regel blijft weg
-       *[other] { $p1 } regels blijven weg
+    }, { $p1 ->
+        [one] 1 regel wordt overgeslagen
+       *[other] { $p1 } regels worden overgeslagen
     }
-rack-bad-slot = “{ $p0 }” is geen slot: typ een getal, of rek en slot als 1.3
-rack-slot-taken = Slot { $p0 } is al bezet door { $p1 }: kies een vrij slot
-rack-slot-not-free = Slot { $p0 } is geen vrij slot van het station: kies een vrij slot
+rack-bad-slot = “{ $p0 }” is geen slot. Typ een getal, of een rek en een slot zoals 1.3.
+rack-slot-taken = Slot { $p0 } is al bezet door { $p1 }. Kies een vrij slot.
+rack-slot-not-free = Slot { $p0 } is geen vrij slot van het station. Kies een vrij slot.
 module-safety-title = Veiligheidsgegevens
 channel-settings-title = Modus en veiligheid
-layout-on-rail = { $p0 } zit op { $p1 } en wordt op een rail { $p2 } gemonteerd, dus het schuift alleen langs een rail: sleep het langs { $p1 } of naar een andere rail.
-layout-wrong-rail = { $p0 } wordt op een rail { $p2 } gemonteerd en past niet op { $p1 }: zet het op een rail { $p2 }.
-layout-off-rail = { $p0 } wordt op een rail { $p1 } gemonteerd; zet het op een rail.
-layout-wrong-turn = { $p0 } draait een plaatsing op de plaat; { $p1 } keert er een om op een rail.
+layout-on-rail = { $p0 } zit op { $p1 } en kan alleen langs een rail { $p2 } schuiven. Sleep het langs { $p1 } of naar een andere rail.
+layout-wrong-rail = { $p0 } wordt op een rail { $p2 } gemonteerd en past niet op { $p1 }. Zet het op een rail { $p2 }.
+layout-off-rail = { $p0 } wordt op een rail { $p1 } gemonteerd. Zet het op een rail.
+layout-wrong-turn = Gebruik { $p0 } om een plaatsing op de plaat te draaien, en { $p1 } om er een op een rail om te keren.
 layout-blocked = Geblokkeerd door { $p0 }
-layout-one-at-a-time = De draaitoetsen draaien één apparaat tegelijk, en er zijn { $p0 } dingen geselecteerd: selecteer er één.
+layout-one-at-a-time = Er kan maar één apparaat tegelijk worden gedraaid, en er zijn { $p0 } items geselecteerd. Selecteer er één.
 layout-way-right = naar rechts
 layout-way-left = naar links
 layout-way-down = omlaag
 layout-way-up = omhoog
 layout-moved-things = { $p0 } mm { $p1 } verschoven: { $p2 }.
-layout-moved-over-edge = Nu over de rand of in de randmarge, wat de controle meldt: { $p0 }.
+layout-moved-over-edge = Nu over de rand of in de randmarge: { $p0 }. De controle meldt dit.
 layout-drag-readout = dx { $p0 } · dy { $p1 } mm
 layout-chip-face = { $p0 } · X { $p1 } · Y { $p2 }
 layout-chip-rail = { $p0 } · { $p1 } op { $p2 }
 layout-placed = { $p0 ->
-        [0] { $p1 } geplaatst { $p2 } · hier wacht niets meer
-        [one] { $p1 } geplaatst { $p2 } · er wacht nog 1
-       *[other] { $p1 } geplaatst { $p2 } · er wachten nog { $p0 }
+        [0] { $p1 } geplaatst { $p2 } · hier is niets meer te plaatsen
+        [one] { $p1 } geplaatst { $p2 } · nog 1 te plaatsen
+       *[other] { $p1 } geplaatst { $p2 } · nog { $p0 } te plaatsen
     }
 layout-place-rail = op { $p0 } bij { $p1 }
 layout-place-face = { $p0 ->
@@ -118,10 +118,10 @@ layout-card-from-rail = mm langs { $p0 } vanaf het { $p1 }
 layout-card-from = mm vanaf de hoek { $p0 }
 layout-measure-unread = Typ een lengte in millimeter, zoals 370
 layout-nothing-waits-here = { $p0 ->
-        [one] Er wacht niets op dit vlak: 1 apparaat wacht op een ander vlak; de HUD van zijn pagina zegt welk
-       *[other] Er wacht niets op dit vlak: { $p0 } apparaten wachten op een ander vlak; de HUD van hun pagina zegt welk
-    }
-layout-nothing-waits = Er wacht niets op { $p0 ->
+        [one] Er is niets te plaatsen op dit vlak. 1 apparaat hoort op een ander vlak. De HUD van de pagina ervan toont welk
+       *[other] Er is niets te plaatsen op dit vlak. { $p0 } apparaten horen op een ander vlak. De HUD van hun pagina toont welk
+    }.
+layout-nothing-waits = Er is niets te plaatsen op { $p0 ->
         [door] deze deur
         [plate] deze plaat
         [left] deze zijwand
@@ -129,7 +129,7 @@ layout-nothing-waits = Er wacht niets op { $p0 ->
         [top] deze bovenkant
         [bottom] deze onderkant
        *[other] dit vlak
-    }: elk apparaat van { $p1 } dat hier hoort, is geplaatst
+    }. Elk apparaat van { $p1 } dat hier hoort, is geplaatst.
 layout-rail-end = Aan het einde van de rail
 layout-no-room = Daar is geen ruimte
 layout-typed-moved = { $p0 }: { $p1 } staat op { $p2 } mm.
@@ -140,8 +140,8 @@ layout-take-off-right = Van de rechterzijwand halen
 layout-take-off-top = Van de bovenkant halen
 layout-take-off-bottom = Van de onderkant halen
 layout-taken-off = { $p0 ->
-        [one] { $p1 } is eraf gehaald; het wacht in Ongeplaatste apparaten.
-       *[other] { $p0 } apparaten zijn eraf gehaald; ze wachten in Ongeplaatste apparaten.
+        [one] { $p1 } is eraf gehaald en staat nu in Ongeplaatste apparaten.
+       *[other] { $p0 } apparaten zijn eraf gehaald en staan nu in Ongeplaatste apparaten.
     }
 layout-live-rail = { $p0 }, { $p1 } op { $p2 } mm, { $p3 }
 layout-live-plate = { $p0 }, plaat op { $p1 }, { $p2 } mm
@@ -183,35 +183,35 @@ auto-fill-title = Rail automatisch vullen
 auto-fill-ok = Vullen
 auto-fill-order-schematic = Schema
 auto-fill-order-dt = DT
-auto-fill-devices-all = Aangevinkt: de apparaten van de kast waarvan het artikel op een rail gaat. Een apparaat dat niet op een rail kan, zegt waarom. Een aangevinkt apparaat zonder locatie krijgt die van de kast.
+auto-fill-devices-all = Aangevinkt: de apparaten van de kast waarvan het artikel op een rail gaat. Als een apparaat niet op een rail kan, staat de reden erbij. Een aangevinkt apparaat zonder locatie krijgt de locatie van de kast.
 auto-fill-devices-marked = { $p0 ->
         [one] Aangevinkt: het apparaat dat in Ongeplaatste apparaten is gemarkeerd
        *[other] Aangevinkt: de { $p0 } apparaten die in Ongeplaatste apparaten zijn gemarkeerd
     }.
 auto-fill-cause-all-placed = Elk apparaat van { $p0 } is al geplaatst.
-auto-fill-cause-none = Nog geen apparaat heeft de locatie { $p0 }: geef apparaten deze locatie in Eigenschappen, onder Structuur.
-auto-fill-cause-no-rail-part = Er wacht geen apparaat waarvan bekend is dat het artikel op een rail gaat.
+auto-fill-cause-none = Nog geen apparaat heeft de locatie { $p0 }. Stel deze locatie voor de apparaten in bij Eigenschappen, onder Structuur.
+auto-fill-cause-no-rail-part = Er is geen ongeplaatst apparaat met een artikel waarvan bekend is dat het op een rail gaat.
 fill-row-not = { $p0 }: { $p1 }
 layout-show-item-numbers = Positienummers tonen
-enclosure-new-no-part = Er staat geen kastartikel in het project of in een geïnstalleerde bibliotheek; Nieuwe kast… in de lijst maakt er een.
+enclosure-new-no-part = Er staat geen kastartikel in het project of in een geïnstalleerde bibliotheek. Gebruik Nieuwe kast… in de lijst om er een te maken.
 enclosure-draw-here = { $p0 } van { $p1 } op deze pagina tekenen
 enclosure-draw-new-page = { $p0 } van { $p1 } op een nieuwe paneellayoutpagina tekenen
 enclosure-create-new-page = Maken en op een nieuwe paneellayoutpagina tekenen
 enclosure-create-only = Alleen maken
 enclosure-change-part = Kast wijzigen…
 enclosure-part-card-title = { $p0 } wordt { $p1 }
-enclosure-part-kept-from = Wat op elk vlak staat, houdt zijn plaats gemeten vanaf het nulpunt: { $p0 }.
-enclosure-part-kept-datum = Wat op elk vlak staat, houdt zijn plaats gemeten vanaf de nulpunthoek van dat vlak.
-enclosure-on-this-page = De kast wordt op deze pagina getekend, die haar montageplaat toont.
+enclosure-part-kept-from = Alles op elk vlak behoudt de plaats ten opzichte van het nulpunt: { $p0 }.
+enclosure-part-kept-datum = Alles op elk vlak behoudt de plaats ten opzichte van de nulpunthoek van dat vlak.
+enclosure-on-this-page = De kast wordt op deze pagina getekend, met de montageplaat.
 enclosure-not-layout = Deze pagina is geen paneellayoutpagina.
 # $p0: the surface the page shows with its cabinet.
 enclosure-page-taken = Deze pagina toont al { $p0 }.
-enclosure-new-page = De kast wordt getekend op een nieuwe paneellayoutpagina, pagina { $p0 } in sectie { $p1 }; Alleen maken maakt de kast zonder haar te tekenen.
-enclosure-new-page-front = De kast wordt getekend op een nieuwe paneellayoutpagina, pagina { $p0 }; Alleen maken maakt de kast zonder haar te tekenen.
-enclosure-has-one = { $p1 } heeft de kast { $p0 } al, artikel { $p2 }: de knop tekent haar zoals ze is.
+enclosure-new-page = De kast wordt getekend op een nieuwe paneellayoutpagina, pagina { $p0 } in sectie { $p1 }. Gebruik Alleen maken om de kast te maken zonder die te tekenen.
+enclosure-new-page-front = De kast wordt getekend op een nieuwe paneellayoutpagina, pagina { $p0 }. Gebruik Alleen maken om de kast te maken zonder die te tekenen.
+enclosure-has-one = { $p1 } heeft de kast { $p0 } al, artikel { $p2 }. De knop tekent die ongewijzigd.
 enclosure-drawn-page = De nieuwe paneellayoutpagina is pagina { $p0 } in sectie { $p1 }.
 enclosure-drawn-page-front = De nieuwe paneellayoutpagina is pagina { $p0 }.
-enclosure-shown-here = { $p1 } heeft de kast { $p0 } al, en deze pagina toont haar. Kies een andere locatie voor een nieuwe kast, of wijzig deze kast.
+enclosure-shown-here = { $p1 } heeft de kast { $p0 } al, en die staat op deze pagina. Kies een andere locatie voor een nieuwe kast, of wijzig deze kast.
 enclosure-layout-title = Paneellayout
 auto-fill-devices = { $p0 ->
         [one] 1 apparaat
@@ -231,7 +231,7 @@ rack-new-plc = Nieuwe PLC
 rack-gives = Geeft
 rack-addresses = Adressen
 rack-new-module = nieuw
-rack-no-part-fits = Geen moduleartikel mag in dit slot
+rack-no-part-fits = In dit slot is geen moduleartikel toegestaan
 rack-addresses-moved = De adressen van de modules zijn met hun slots meegeschoven.
 rack-next-overview = De overzichtspagina maken
 rack-next-bus = Op een buspagina zetten…
@@ -243,35 +243,35 @@ rack-put-here = Op pagina { $p0 } zetten
 rack-draw-new-electrical = Op een nieuwe elektrische pagina tekenen
 rack-put-new-bus = Op een nieuwe buspagina zetten
 rack-draw-new-fluid = Op een nieuwe fluïdumpagina tekenen
-rack-todo-electrical-side = De elektrische kant van { $p0 }, de voeding en uitgangen als kader, staat nog op geen elektrische pagina.
+rack-todo-electrical-side = De elektrische kant van { $p0 }, met de voeding en uitgangen als kader, staat nog niet op een elektrische pagina.
 # Het kenmerk van een station, of van een kaart, gewijzigd in het stationsoverzicht.
 rack-rename-station = Kenmerk { $p0 }: klik om het te wijzigen
 rack-rename-module = Het kenmerk van { $p0 } wijzigen
 rack-draft-tag = Kenmerk
 rack-draft-tag-field = Kenmerk van het nieuwe station
 rack-draft-tag-page = volgt uit de pagina waarop het getekend wordt
-rack-draft-tag-tip = Klik om het een eigen kenmerk te geven; Maken geeft het dat kenmerk vastgezet. Leeg gelaten geeft de pagina waarop het getekend wordt het zijn kenmerk.
+rack-draft-tag-tip = Klik om een eigen kenmerk in te vullen. Dat wordt vastgezet als het station wordt gemaakt. Als het leeg is, volgt het kenmerk uit de pagina waarop het station wordt getekend.
 rack-tag-chip = Kenmerk { $p0 }
 rack-rename-tip = Klik om het kenmerk te wijzigen (F2)
 rack-rename-field = Kenmerk van { $p0 }
 rack-rename-plc = PLC { $p0 }: klik om de naam te wijzigen
 rack-rename-plc-tip = Klik om de naam van de PLC te wijzigen
 rack-rename-plc-field = Naam van PLC { $p0 }
-rack-rename-plc-taken = { $p0 } is al de naam van een andere PLC van het project: typ een andere naam, of Esc om deze te houden.
-rack-rename-plc-bad = { $p0 } kan geen PLC-naam zijn: typ letters, cijfers en - of _, zonder spaties.
-rack-rename-taken = { $p0 } is al het kenmerk van een ander apparaat: typ een ander kenmerk, of Esc om dit te houden.
-rack-not-described = Het artikel beschrijft zijn modules niet: voeg ze toe zoals ze gebouwd worden.
+rack-rename-plc-taken = Een andere PLC in het project heet al { $p0 }. Typ een andere naam, of druk op Esc om deze te houden.
+rack-rename-plc-bad = { $p0 } is geen geldige PLC-naam. Typ letters, cijfers en - of _, zonder spaties.
+rack-rename-taken = Een ander apparaat heeft al het kenmerk { $p0 }. Typ een ander kenmerk, of druk op Esc om dit te houden.
+rack-not-described = Het artikel heeft geen gegevens over de modules. Voeg ze toe zoals ze gebouwd worden.
 choose-station-title = Welk station neemt { $p0 }?
-choose-station-text = De module is getekend op een pagina zonder station. Kies het station in wiens rek hij komt; Annuleren laat hem wachten onder Modules zonder station.
+choose-station-text = De module is getekend op een pagina zonder station. Kies het station waaraan u de module wilt toevoegen. Als u annuleert, blijft de module onder Modules zonder station staan.
 choose-station-button = { $p0 }
-rack-kind-cpu-tip = Een PLC met zijn CPU, die de bus leidt
+rack-kind-cpu-tip = Een PLC met een CPU die de bus aanstuurt
 rack-kind-remote-tip = Decentraal I/O-station (interfacemodule op een bus)
 rack-kind-valve-terminal-tip = Ventieleiland met busknooppunt
 rack-kind-compact-tip = Compact apparaat met eigen kanalen
-rack-no-head-part = Er staat geen artikel van deze soort in de bibliotheken. Nieuw artikel… maakt er een.
+rack-no-head-part = Er staat geen artikel van deze soort in de bibliotheken. Gebruik Nieuw artikel… om er een te maken.
 rack-use-device = { $p0 } gebruiken, dat al op de bus staat
 rack-bus-page-title = Bus
-rack-no-bus-interface = Het artikel van { $p0 } heeft geen businterface en hoort dus niet op een buspagina: geef het een artikel met een busknooppunt
+rack-no-bus-interface = Het artikel van { $p0 } heeft geen businterface en kan niet op een buspagina worden getekend. Kies een artikel met een busknooppunt.
 rack-bus-drawn = Elke businterface van { $p0 } staat al op pagina { $p1 }
 rack-next-draw-on = Tekenen op pagina { $p0 } { $p1 }
 rack-draw-new-page = Nieuwe pagina…
@@ -293,23 +293,23 @@ rack-move-to = Naar pagina { $p0 } { $p1 }
 rack-move-to-new-page = Naar een nieuwe pagina
 rack-valve-on-slot = Een ventiel hoort op een ventielpositie, niet in een slot
 rack-module-on-position = Een module hoort in een slot, niet op een ventielpositie
-rack-part-not-in-slot = Niet toegestaan in slot { $p0 }: het hoort in slot { $p1 }
-rack-part-no-module = { $p0 } is de kop van een station, geen module: in een slot hoort een module
-rack-no-free-position = Elke ventielpositie van { $p0 } is gevuld: maak er eerst een leeg
-rack-full = Elk slot van het station is bezet: haal eerst een module weg
-rack-takes-no-modules = Dit station neemt geen modules op: zijn artikel heeft er geen slots voor
-rack-part-no-functions = Niet aangeboden: niets tekent dit artikel, want het heeft geen pennen. Geef het in Artikelen onder PLC een Penpatroon of zijn voedingspennen en sla het op
+rack-part-not-in-slot = Niet toegestaan in slot { $p0 }. Het hoort in slot { $p1 }.
+rack-part-no-module = { $p0 } is de kop van een station, geen module. In een slot kan alleen een module.
+rack-no-free-position = Elke ventielpositie van { $p0 } is gevuld. Maak er eerst een leeg.
+rack-full = Elk slot van het station is bezet. Verwijder eerst een module.
+rack-takes-no-modules = Dit station kan geen modules hebben, omdat het artikel er geen slots voor heeft
+rack-part-no-functions = Dit artikel kan niet worden getekend omdat het geen pennen heeft. Vul in Artikelen onder PLC een Penpatroon of de voedingspennen in en sla het op.
 rack-todo = Te doen
-rack-todo-none = Niets te doen: de slots voldoen aan de regels van het station en elke module is getekend.
-rack-todo-create = Maken maakt het station met deze modules. Daarvoor wordt niets geschreven.
+rack-todo-none = Niets te doen. De slots voldoen aan de regels van het station en elke module is getekend.
+rack-todo-create = Gebruik Maken om het station met deze modules te maken. Tot die tijd wordt er niets opgeslagen.
 rack-todo-show = Tonen
 rack-todo-no-part = { $p0 } heeft geen artikel.
-rack-todo-undrawn = Nog op geen elektrische pagina: { $p0 }. Een kenmerk krijgt zijn nummer als het op een pagina getekend wordt.
-rack-todo-card-rest = Een deel van de kanalen van { $p0 } staat nog op geen pagina.
-rack-card-no-room = Pagina { $p1 } heeft geen plaats voor { $p0 }: Rek… toont de regel onder Te doen, die hem op een andere pagina tekent.
-rack-tag-unnumbered = { $p0 } krijgt zijn nummer als het op een pagina getekend wordt: de regel ervan onder Te doen tekent het.
-rack-todo-bus = De buskant van { $p0 }, de buspoorten, staat nog op geen buspagina.
-rack-todo-fluid = De pneumatische kant van { $p0 }, de ventielen op hun posities, staat nog op geen fluïdumpagina.
+rack-todo-undrawn = Nog niet op een elektrische pagina: { $p0 }. Een kenmerk krijgt een nummer als het op een pagina getekend wordt.
+rack-todo-card-rest = Een deel van de kanalen van { $p0 } staat nog niet op een pagina.
+rack-card-no-room = Op pagina { $p1 } is geen plaats voor { $p0 }. Open Rek… en gebruik de regel onder Te doen om die op een andere pagina te tekenen.
+rack-tag-unnumbered = { $p0 } krijgt een nummer als het op een pagina getekend wordt. Gebruik de regel onder Te doen om het te tekenen.
+rack-todo-bus = De buskant van { $p0 }, met de buspoorten, staat nog niet op een buspagina.
+rack-todo-fluid = De pneumatische kant van { $p0 }, met de ventielen op hun posities, staat nog niet op een fluïdumpagina.
 rack-todo-valves = Ventielen van { $p0 } staan niet getekend op hun posities, of de voedingspoorten ontbreken.
 rack-todo-overview = Een overzichtspagina toont zijn posities en ventielen.
 rack-group-cpu = CPU's
@@ -323,8 +323,8 @@ rack-group-valve = Ventielen
 rack-catalogue = Catalogus
 rack-catalogue-filter = De catalogus filteren
 rack-catalogue-hint = Dubbelklik op een artikel om het in het gekozen slot te zetten, of sleep het naar een slot.
-rack-catalogue-heads = Kies de kop van het station: dubbelklik op een artikel.
-rack-catalogue-empty = Geen artikel uit de bibliotheken past hier. Nieuw artikel… maakt er een.
+rack-catalogue-heads = Dubbelklik op een artikel om het als kop van het station te gebruiken.
+rack-catalogue-empty = Geen artikel uit de bibliotheken past hier. Gebruik Nieuw artikel… om er een te maken.
 rack-catalogue-no-hit = Geen artikel past bij het filter.
 rack-belongs-to = Hoort bij PLC: { $p0 }
 rack-drawn-on = Getekend op
@@ -365,12 +365,12 @@ rack-channel-goto = Naar { $p0 }
 rack-channel-function = Functietekst
 rack-channel-symbol-of = Symboolnaam van { $p0 }
 rack-channel-function-of = Functietekst van { $p0 }
-rack-channel-edit-tip = Klik om hem te typen: Enter neemt hem over, Tab gaat door naar het volgende kanaal, Esc laat hem staan.
-rack-channel-function-tip = De functietekst van het apparaat dat erop bedraad is. Klik om hem te typen: Enter neemt hem over, Tab gaat door naar het volgende kanaal, Esc laat hem staan.
-rack-channel-bad = “{ $p0 }” kan hier niet worden overgenomen.
+rack-channel-edit-tip = Klik om te bewerken. Enter bevestigt, Tab gaat naar het volgende kanaal, Esc annuleert.
+rack-channel-function-tip = De functietekst van het apparaat dat op dit kanaal is aangesloten. Klik om te bewerken. Enter bevestigt, Tab gaat naar het volgende kanaal, Esc annuleert.
+rack-channel-bad = “{ $p0 }” is hier niet geldig.
 rack-put-blank = Blindplaat
 rack-draw-on-new-page = Op een nieuwe pagina tekenen
-arrange-lead = Schikken en routeren: { $p0 }. { $p1 }; { $p2 }. Er is nog niets veranderd.
+arrange-lead = Schikken en routeren: { $p0 }. { $p1 }. { $p2 }. Er is nog niets veranderd.
 arrange-symbols = { $p0 ->
         [one] 1 symbool verschuift
        *[other] { $p0 } symbolen verschuiven
@@ -432,18 +432,18 @@ arrange-place-up = boven zijn aansluiting
 arrange-place-down = onder zijn aansluiting
 arrange-place-left = links van zijn aansluiting
 arrange-place-right = rechts van zijn aansluiting
-arrange-in-way-room = geen plaats { $p0 } heeft er ruimte voor; blijft staan
-arrange-in-way-part = { $p1 } staat op zijn plaats { $p0 }; blijft staan
-arrange-in-way-edge = zijn plaats { $p0 } ligt buiten het tekenvlak; blijft staan
-arrange-in-way-text-of = op zijn plaats { $p0 } zou een draad door een tekst van { $p1 } lopen; blijft staan
-arrange-in-way-text = op zijn plaats { $p0 } zou een draad door een tekst lopen; blijft staan
-arrange-in-way-wire = op zijn plaats { $p0 } zou een draad door een aansluitpunt of langs een andere draad lopen; blijft staan
-arrange-in-way-texts = op zijn plaats { $p0 } zou een tekst op een andere tekst of een symbool liggen; blijft staan
-arrange-in-way-crossings = op zijn plaats { $p0 } zouden de draden meer kruisen dan nu; blijft staan
-arrange-in-way-no-gain = op zijn plaats { $p0 } zou de pagina niet beter worden; blijft staan
-arrange-beyond = het staat te ver buiten het blad om te schikken; blijft staan, met zijn draden
-arrange-hint = Een regel uitvinken plant de pagina opnieuw met dat symbool waar het staat, of die draad zoals hij loopt: wat u ziet, doet Toepassen.
-arrange-hold-b = Houd B ingedrukt: de pagina zoals hij nu is.
+arrange-in-way-room = er is geen ruimte { $p0 }, dus het symbool blijft staan
+arrange-in-way-part = { $p1 } staat op de plaats { $p0 }, dus het symbool blijft staan
+arrange-in-way-edge = de plaats { $p0 } ligt buiten het tekenvlak, dus het symbool blijft staan
+arrange-in-way-text-of = op de plaats { $p0 } zou een draad door een tekst van { $p1 } lopen, dus het symbool blijft staan
+arrange-in-way-text = op de plaats { $p0 } zou een draad door een tekst lopen, dus het symbool blijft staan
+arrange-in-way-wire = op de plaats { $p0 } zou een draad door een aansluitpunt of langs een andere draad lopen, dus het symbool blijft staan
+arrange-in-way-texts = op de plaats { $p0 } zou een tekst over een andere tekst of een symbool vallen, dus het symbool blijft staan
+arrange-in-way-crossings = op de plaats { $p0 } zouden de draden meer kruisen dan nu, dus het symbool blijft staan
+arrange-in-way-no-gain = de plaats { $p0 } zou de pagina niet beter maken, dus het symbool blijft staan
+arrange-beyond = het staat te ver buiten het blad om te schikken, dus het symbool en de draden blijven staan
+arrange-hint = Vink een regel uit om dat symbool of die draad te laten zoals het is. De pagina toont dan het nieuwe resultaat, precies zoals Toepassen het tekent.
+arrange-hold-b = Houd B ingedrukt om de pagina te zien zoals die nu is.
 arrange-moved = { $p0 ->
         [one] 1 symbool verschoven
        *[other] { $p0 } symbolen verschoven
@@ -454,19 +454,19 @@ arrange-routed = { $p0 ->
     }
 arrange-blocked = Niets te schikken: { $p0 }
 arrange-blocked-more = { $p0 ->
-        [one] En nog 1: wijs hier aan, of zie Notificaties
-       *[other] En nog { $p0 }: wijs hier aan, of zie Notificaties
+        [one] En nog 1. Wijs hier aan, of zie Notificaties
+       *[other] En nog { $p0 }. Wijs hier aan, of zie Notificaties
     }.
 arrange-blocked-symbol = { $p0 }: { $p1 }.
-arrange-blocked-unrouted = { $p0 } heeft geen route: hij is als gestreepte lijn getekend.
-arrange-held-order = De strook bij { $p0 } blijft zoals hij staat: zijn klemmen zijn in een andere volgorde op de kaart aangesloten dan ze staan.
-arrange-held-room = De strook bij { $p0 } blijft zoals hij staat: de kanalen van zijn kaart laten te weinig ruimte voor de klemmen ertussen.
-arrange-held-part = De strook bij { $p0 } blijft zoals hij staat: { $p1 } staat waar hij zou komen.
-arrange-held-sheet = De strook bij { $p0 } blijft zoals hij staat: geopend zou hij buiten het tekenvlak komen.
-arrange-held-worse = De strook bij { $p0 } blijft zoals hij staat: geopend in zijn volgorde zouden zijn draden meer kruisen dan nu. Kijk naar de klemmen die buiten die volgorde zijn aangesloten.
+arrange-blocked-unrouted = { $p0 } heeft geen route en is als gestreepte lijn getekend.
+arrange-held-order = De strook bij { $p0 } blijft ongewijzigd. De klemmen zijn in een andere volgorde op de kaart aangesloten dan op de strook.
+arrange-held-room = De strook bij { $p0 } blijft ongewijzigd. Tussen de kanalen van de kaart is te weinig ruimte voor de klemmen.
+arrange-held-part = De strook bij { $p0 } blijft ongewijzigd. { $p1 } staat in de weg.
+arrange-held-sheet = De strook bij { $p0 } blijft ongewijzigd. Als de strook wordt geopend, komt die buiten het tekenvlak.
+arrange-held-worse = De strook bij { $p0 } blijft ongewijzigd. Als de strook in de eigen volgorde wordt geopend, kruisen de draden meer dan nu. Controleer de klemmen die buiten die volgorde zijn aangesloten.
 arrange-blocked-faults = { $p0 ->
-        [one] 1 fout blijft op de pagina; Project controleren noemt hem
-       *[other] { $p0 } fouten blijven op de pagina; Project controleren noemt ze
+        [one] 1 fout blijft op de pagina en wordt gemeld door Project controleren
+       *[other] { $p0 } fouten blijven op de pagina en worden gemeld door Project controleren
     }.
 
 # Surface… (doc 12 §3.8)
@@ -477,9 +477,9 @@ feature-form-add = Toevoegen
 feature-form-kind = Soort
 feature-form-size = Grootte
 feature-form-purpose = Voor
-feature-form-xy = Geef X en Y van het midden van het gat in millimeter vanaf de hoek waarvandaan het vlak gemeten wordt.
-feature-form-size-missing = Geef de grootte van het gat: een diameter voor een gat, M3 tot M8 voor een bevestiging, 16, 22 of 30 voor een ronde uitsparing, M12 tot M63 voor een wartel, breedte × hoogte voor een rechthoekige uitsparing.
-reason-no-glands = Geen kabelwartel van deze kast wacht op plaatsing.
+feature-form-xy = Vul X en Y van het midden van het gat in, in millimeters gemeten vanaf de nulpunthoek van het vlak.
+feature-form-size-missing = Vul de grootte van het gat in: een diameter voor een gat, M3 tot M8 voor een bevestiging, 16, 22 of 30 voor een ronde uitsparing, M12 tot M63 voor een wartel, breedte × hoogte voor een rechthoekige uitsparing.
+reason-no-glands = Deze kast heeft geen kabelwartels om te plaatsen.
 reason-glands-wrong-surface = Kabelwartels kunnen alleen op een wand-, boven- of ondervlak van een kast worden geplaatst.
 reason-glands-no-cables = Het project bevat nog geen kabels.
 reason-glands-no-diameter = { $p0 ->
@@ -490,9 +490,9 @@ reason-glands-none-seals = { $p0 ->
         [one] 1 kabel die deze kast verlaat heeft een buitendiameter ({ $p1 } mm) waarvoor geen wartel in de werkvoorraad past.
        *[other] { $p0 } kabels die deze kast verlaten hebben een buitendiameter waarvoor geen wartel in de werkvoorraad past.
     }
-reason-glands-location-mismatch = Geen kabel verlaat deze kast: van elke kabel liggen de einden in één locatie, of is een einde niet aangesloten of zit het op een apparaat zonder locatie. Geef de apparaten buiten de kast hun locatie.
-reason-glands-all-located = Geen kabel verlaat deze kast: van elke kabel liggen de einden in één locatie, of is een einde niet aangesloten. Geef de apparaten buiten de kast een andere locatie: Locatie in Eigenschappen.
-reason-glands-pre-assembled = De kabels die { $p0 } verlaten zijn voorgemonteerd, dus er wordt geen wartel voor gevraagd: kies er een in de eigenschappen van een kabel (Wartel) als die een eigen wartel neemt.
+reason-glands-location-mismatch = Geen kabel verlaat deze kast. Elke kabel heeft beide einden in één locatie, of heeft een einde dat niet is aangesloten of op een apparaat zonder locatie zit. Stel de locatie in van de apparaten buiten de kast.
+reason-glands-all-located = Geen kabel verlaat deze kast. Elke kabel heeft beide einden in één locatie, of heeft een einde dat niet is aangesloten. Stel voor de apparaten buiten de kast een andere locatie in, bij Locatie in Eigenschappen.
+reason-glands-pre-assembled = De kabels die { $p0 } verlaten zijn voorgemonteerd en hebben geen wartel nodig. Als een kabel er toch een nodig heeft, kies die dan bij Wartel in de eigenschappen van de kabel.
 reason-glands-already-placed = Alle kabelwartels van deze kast zijn al geplaatst.
 gland-note-new-gland = Nieuwe kabelwartel…
 surface-chooser-title-of = Welk vlak van { $p0 }?
@@ -505,23 +505,23 @@ surface-chooser-go = Naar pagina { $p0 }
 surface-chooser-hinged = scharnier { $p0 }
 surface-chooser-page = pagina { $p0 }
 surface-chooser-new = nieuwe pagina
-surface-chooser-line = Het wordt getekend op een nieuwe pagina na de pagina van de montageplaat, op de schaal die past, met zijn legendapagina. Eén stap ongedaan te maken.
-surface-chooser-shown = Pagina { $p0 } toont het.
+surface-chooser-line = Het vlak wordt op een passende schaal getekend op een nieuwe pagina na de pagina van de montageplaat, met een legendapagina.
+surface-chooser-shown = Het staat op pagina { $p0 }.
 toast-surface-drawn = { $p0 } is getekend op pagina { $p1 }, met zijn legendapagina.
 canvas-surface-entry = Vlak: { $p0 }
-reason-surface-no-plate-page = De montageplaat van de kast staat nog op geen pagina: teken die eerst met Kast….
-error-no-surface = Geen vlak van de kast heet “{ $p0 }”.
-layout-cutout = { $p0 } komt in een uitsparing van een deur of een wand: plaats het op de pagina van de deur.
+reason-surface-no-plate-page = De montageplaat van de kast staat nog niet op een pagina. Teken die eerst met Kast….
+error-no-surface = De kast heeft geen vlak “{ $p0 }”.
+layout-cutout = { $p0 } komt in een uitsparing van een deur of een wand. Plaats het op de pagina van de deur.
 layout-open-door = Deur openen
 reason-layout-cutout = Het artikel komt in een uitsparing van een deur of een wand.
 hud-layout-door = Deur
 # De pagina van een deur waar de controle van de gesloten deur niet kan oordelen of de deur sluit (doc 12 §7).
-hud-door-no-room = De gesloten deur van { $p0 } wordt niet beoordeeld: de kast is ingesteld zonder diepte tussen de plaat en de deur
+hud-door-no-room = De gesloten deur van { $p0 } wordt niet gecontroleerd. De kast is ingesteld zonder diepte tussen de plaat en de deur
 # Hetzelfde, waar ook het artikel van de kast zo'n diepte niet geeft: beide stappen, in hun volgorde.
-hud-door-no-room-part = De gesloten deur van { $p0 } wordt niet beoordeeld: de kast en zijn artikel hebben geen diepte tussen de plaat en de deur. Geef het artikel die diepte en kies dan Kast wijzigen…
+hud-door-no-room-part = De gesloten deur van { $p0 } wordt niet gecontroleerd. De kast en het artikel hebben geen diepte tussen de plaat en de deur. Vul die diepte in bij het artikel en kies dan Kast wijzigen…
 hud-door-unjudged = { $p0 ->
-        [one] De gesloten deur wordt niet beoordeeld voor 1 apparaat zonder diepte: { $p1 }
-       *[other] De gesloten deur wordt niet beoordeeld voor { $p0 } apparaten zonder diepte, eerst { $p1 }
+        [one] De gesloten deur wordt niet gecontroleerd voor 1 apparaat zonder diepte: { $p1 }
+       *[other] De gesloten deur wordt niet gecontroleerd voor { $p0 } apparaten zonder diepte, zoals { $p1 }
     }
 hud-layout-cutout = { $p0 ->
         [one] 1 apparaat komt in een uitsparing

@@ -241,7 +241,7 @@ fn a_valve_terminal_is_built_from_nothing_and_its_overview_generated() {
         reason
             .and_then(Result::err)
             .map(|r| ew_viewmodel::strings::render(&r)),
-        Some("Select a valve terminal first: on its page or in the Fluid panel".to_owned())
+        Some("First select a valve terminal, on its page or in the Fluid panel".to_owned())
     );
     place_terminal(&mut d, (760, 300));
     let nodes = fluid_nodes(&mut d);
@@ -598,7 +598,7 @@ fn the_default_tube_and_ew_fl_007_agree() {
     let toast = d.shell_mut().toast().map(|t| t.text.clone()).unwrap_or_default();
     assert_eq!(
         toast,
-        "The default tube is 6/4 mm PU now: every tube without one of its own takes it."
+        "The default tube is now 6/4 mm PU. It is used for every tube without its own tube part."
     );
     assert!(findings(&mut d, "EW-FL-007").is_empty(), "the tube is specified");
     d.shell_mut().shutdown();
@@ -630,7 +630,7 @@ fn item8_a_tube_between_ports_already_on_one_line_says_so() {
     assert_eq!(tubes(&mut d), 1, "no second tube");
     assert_eq!(
         state["status"][0],
-        json!("These two points already sit on one line; click a point of another line, or Esc")
+        json!("These two points are already on the same line. Click a point of another line, or press Esc.")
     );
     assert_eq!(state["canvas"]["tool"]["state"], json!("routing"));
     // From a port to a point of its own tube (a second click lands on the supply tube's line).
@@ -655,7 +655,7 @@ fn item8_a_tube_between_ports_already_on_one_line_says_so() {
     assert_eq!(tubes(&mut d), 1, "no tube to its own line");
     assert_eq!(
         crate::relays_paste_and_ip_wires::state(&mut d)["status"][0],
-        json!("These two points already sit on one line; click a point of another line, or Esc")
+        json!("These two points are already on the same line. Click a point of another line, or press Esc.")
     );
     d.shell_mut().shutdown();
 }
@@ -753,7 +753,7 @@ fn the_empty_air_consumption_says_it_waits_for_an_air_supply() {
     assert_eq!(d.shell_mut().dispatch("fluid.air", &json!({})), Outcome::Done);
     d.input(&Input::Hover { at: (1000, 600) });
     d.settle();
-    let waits = "It waits for an air supply drawn on a fluid page and the cylinders it feeds.";
+    let waits = "Draw an air supply on a fluid page and the cylinders it feeds.";
     assert!(d.texts().iter().any(|t| t == waits), "{:?}", d.texts());
     d.shell_mut().shutdown();
 }
@@ -1411,7 +1411,7 @@ fn a_tube_from_a_port_facing_another_valve_takes_a_route() {
     // Since the lower valve's tag stands by its own valve, not under the upper one, the tube keeps clear of it.
     assert_ne!(
         hint,
-        json!("The route crosses a text: keeping clear of it is a far longer way.")
+        json!("The route crosses a text. A route around the text is much longer.")
     );
     d.shell_mut().shutdown();
 }
@@ -1489,7 +1489,7 @@ fn the_hint_says_what_a_click_will_do_while_a_tube_is_drawn() {
     );
     assert_eq!(
         hint_at(&mut d, (start.0, start.1 - 3)),
-        json!("A click here is the start point: click further from it to place a bend.")
+        json!("This is the start point. Click further away to place a bend.")
     );
     let free = hint_at(&mut d, (start.0 + 200, start.1 + 150));
     assert!(

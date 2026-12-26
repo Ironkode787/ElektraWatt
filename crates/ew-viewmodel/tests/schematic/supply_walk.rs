@@ -202,7 +202,7 @@ fn bring(
             // What the form says before Place the tool says after it.
             let said = toast(s);
             for line in &lines {
-                let borne = line.contains("nothing joins");
+                let borne = line.contains("not connected to th");
                 assert_eq!(said.contains(line.as_str()), borne, "{cell}: {line}\n{said}");
             }
             (1, said)
@@ -362,7 +362,7 @@ fn cell(way: Way, (system, names): &(String, Vec<String>), join: Join, common: u
         "{cell}: {said}"
     );
     assert!(
-        said.contains("nothing joins"),
+        said.contains("not connected to th"),
         "{cell}: the other names are borne: {said}"
     );
     let after = potentials(&tmp, &mut s);

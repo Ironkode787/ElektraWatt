@@ -5,7 +5,7 @@
 //! when an installed library holds the copy's item; the action writes the library's copy over the damaged file and
 //! opens the project again, writable when the integrity check passes. Several damaged copies: every one a library holds
 //! is updated and the others are named. No library holds it: the banner says so and offers nothing. Nothing is written
-//! when the library's copy cannot be read or another session holds the project.
+//! when the library's copy cannot be read or the project is open in another session.
 
 use crate::common;
 
@@ -104,16 +104,12 @@ fn update_from_library_writes_the_copy_and_opens_the_project_for_editing() {
     for (locale, banner, toast) in [
         (
             "en",
-            "This project is open read-only: the device -101F1 uses the library copy of part EW-GEN-MCB-2 from \
-             ElektraWatt starter parts, which is damaged. Update the copy from its library first. 1 integrity \
-             finding was found when the project was opened.",
+            "This project is open read-only. The device -101F1 uses a damaged library copy of part EW-GEN-MCB-2 from ElektraWatt starter parts. Update the copy from its library first. 1 integrity finding was found when the project was opened.",
             "Updated from library: the library copy of part EW-GEN-MCB-2 at version 0.1.4.",
         ),
         (
             "nl",
-            "Dit project is alleen-lezen geopend: het apparaat -101F1 gebruikt de bibliotheekkopie van artikel \
-             EW-GEN-MCB-2 uit ElektraWatt starter parts, die beschadigd is. Werk de kopie eerst bij vanuit de \
-             bibliotheek. Bij het openen van het project is 1 integriteitsbevinding gevonden.",
+            "Dit project is alleen-lezen geopend. Het apparaat -101F1 gebruikt een beschadigde bibliotheekkopie van artikel EW-GEN-MCB-2 uit ElektraWatt starter parts. Werk de kopie eerst bij vanuit de bibliotheek. Bij het openen van het project is 1 integriteitsbevinding gevonden.",
             "Bijgewerkt vanuit bibliotheek: de bibliotheekkopie van artikel EW-GEN-MCB-2 in versie 0.1.4.",
         ),
     ] {
@@ -201,16 +197,11 @@ fn the_banner_offers_the_update_only_for_the_copy_it_names() {
     for (locale, banner) in [
         (
             "en",
-            "This project is open read-only: the device -101Q1 uses the library copy of its part, which is \
-             damaged. No library on this computer holds it, so the copy cannot be updated from one. 2 integrity \
-             findings were found when the project was opened.",
+            "This project is open read-only. The device -101Q1 uses a damaged library copy of its part. The copy cannot be updated because no library on this computer contains the part. 2 integrity findings were found when the project was opened.",
         ),
         (
             "nl",
-            "Dit project is alleen-lezen geopend: het apparaat -101Q1 gebruikt de bibliotheekkopie van zijn \
-             artikel, die beschadigd is. Geen bibliotheek op deze computer bevat het, dus de kopie kan niet vanuit \
-             een bibliotheek worden bijgewerkt. Bij het openen van het project zijn 2 integriteitsbevindingen \
-             gevonden.",
+            "Dit project is alleen-lezen geopend. Het apparaat -101Q1 gebruikt een beschadigde bibliotheekkopie van het artikel. De kopie kan niet worden bijgewerkt omdat geen bibliotheek op deze computer het artikel bevat. Bij het openen van het project zijn 2 integriteitsbevindingen gevonden.",
         ),
     ] {
         let mut s = open(&tmp, locale, None, &dir);
@@ -247,25 +238,20 @@ fn several_copies_update_every_one_a_library_holds_and_name_the_rest() {
     for (locale, before, toast, after) in [
         (
             "en",
-            "This project is open read-only: the device -101F1 uses the library copy of part EW-GEN-MCB-2 from \
-             ElektraWatt starter parts, which is damaged. Update the copy from its library first. 2 integrity \
-             findings were found when the project was opened.",
-            "Updated from library: the library copy of part EW-GEN-MCB-2 at version 0.1.4. Not updated, as no \
-             library on this computer holds a readable version: the library copy of a manufacturer.",
-            "This project is open read-only: the library copy of a manufacturer is damaged. No library on this \
-             computer holds it; use Save as for a copy of the project without it. 1 integrity finding was found when \
-             the project was opened.",
+            "This project is open read-only. The device -101F1 uses a damaged library copy of part EW-GEN-MCB-2 from ElektraWatt starter parts. Update the copy from its library first. 2 integrity findings were found when the project was opened.",
+            "Updated from library: the library copy of part EW-GEN-MCB-2 at version 0.1.4. Not updated, because no library on this computer has a readable version: the library copy of a manufacturer.",
+            "This project is open read-only because the library copy of a manufacturer is damaged. No library on this computer contains the original. Use Save as to make a copy of the project without it. 1 integrity finding was found when the project was opened.",
         ),
         (
             "nl",
-            "Dit project is alleen-lezen geopend: het apparaat -101F1 gebruikt de bibliotheekkopie van artikel \
-             EW-GEN-MCB-2 uit ElektraWatt starter parts, die beschadigd is. Werk de kopie eerst bij vanuit de \
-             bibliotheek. Bij het openen van het project zijn 2 integriteitsbevindingen gevonden.",
+            "Dit project is alleen-lezen geopend. Het apparaat -101F1 gebruikt een beschadigde bibliotheekkopie van \
+             artikel EW-GEN-MCB-2 uit ElektraWatt starter parts. Werk de kopie eerst bij vanuit de bibliotheek. Bij \
+             het openen van het project zijn 2 integriteitsbevindingen gevonden.",
             "Bijgewerkt vanuit bibliotheek: de bibliotheekkopie van artikel EW-GEN-MCB-2 in versie 0.1.4. Niet \
              bijgewerkt, omdat geen bibliotheek op deze computer een leesbare versie heeft: de bibliotheekkopie van \
              een fabrikant.",
-            "Dit project is alleen-lezen geopend: de bibliotheekkopie van een fabrikant is beschadigd. Geen \
-             bibliotheek op deze computer bevat het; maak met Opslaan als een projectkopie zonder deze \
+            "Dit project is alleen-lezen geopend omdat de bibliotheekkopie van een fabrikant beschadigd is. Geen \
+             bibliotheek op deze computer bevat het origineel. Maak met Opslaan als een projectkopie zonder deze \
              bibliotheekkopie. Bij het openen van het project is 1 integriteitsbevinding gevonden.",
         ),
     ] {
@@ -383,13 +369,11 @@ fn other_integrity_findings_refuse_the_update() {
     for (locale, message) in [
         (
             "en",
-            "Update from library is refused: the project has other integrity findings, which keep it read-only; \
-             nothing was written.",
+            "Update from library failed: the project has other integrity findings, which keep it read-only; nothing was written.",
         ),
         (
             "nl",
-            "Bijwerken vanuit de bibliotheek is geweigerd: het project heeft andere integriteitsbevindingen, die het \
-             alleen-lezen houden; er is niets geschreven.",
+            "Bijwerken vanuit de bibliotheek mislukt: het project heeft andere integriteitsbevindingen, die het alleen-lezen houden; er is niets geschreven.",
         ),
     ] {
         let mut s = open(&tmp, locale, None, &dir);
@@ -412,12 +396,11 @@ fn a_save_that_fails_refuses_the_update() {
     for (locale, message) in [
         (
             "en",
-            "Update from library is refused: the update could not be written: the project changed on disk.",
+            "Update from library failed: the update could not be written: the project changed on disk.",
         ),
         (
             "nl",
-            "Bijwerken vanuit de bibliotheek is geweigerd: het bijwerken kon niet worden weggeschreven: het project \
-             is op schijf gewijzigd.",
+            "Bijwerken vanuit de bibliotheek mislukt: het bijwerken kon niet worden weggeschreven: het project is op schijf gewijzigd.",
         ),
     ] {
         damage(&file);
@@ -448,13 +431,13 @@ fn a_project_opened_read_only_on_request_offers_no_update() {
     for (locale, reason, refusal) in [
         (
             "en",
-            "The open project has no damaged library copy that a library holds",
+            "The open project has no damaged library copy that can be updated from a library",
             "the project can only be opened read-only, for a reason other than its damaged library copies; nothing \
              was written",
         ),
         (
             "nl",
-            "Het open project heeft geen beschadigde bibliotheekkopie die een bibliotheek bevat",
+            "Het open project heeft geen beschadigde bibliotheekkopie die vanuit een bibliotheek kan worden bijgewerkt",
             "het project kan alleen als alleen-lezen worden geopend, om een andere reden dan zijn beschadigde \
              bibliotheekkopieën; er is niets geschreven",
         ),
@@ -544,13 +527,11 @@ fn a_library_version_that_breaks_the_project_refuses_the_update() {
     for (locale, message) in [
         (
             "en",
-            "Update from library is refused: the libraries' versions of the damaged copies do not fit the project, \
-             which would then not open; nothing was written.",
+            "Update from library failed: the libraries' versions of the damaged copies do not fit the project, which would then not open; nothing was written.",
         ),
         (
             "nl",
-            "Bijwerken vanuit de bibliotheek is geweigerd: de versies van de beschadigde kopieën in de bibliotheken \
-             passen niet bij het project, dat dan niet zou openen; er is niets geschreven.",
+            "Bijwerken vanuit de bibliotheek mislukt: de versies van de beschadigde kopieën in de bibliotheken passen niet bij het project, dat dan niet zou openen; er is niets geschreven.",
         ),
     ] {
         let mut s = open(&tmp, locale, None, &dir);
@@ -600,13 +581,11 @@ fn nothing_is_written_when_the_library_copy_cannot_be_read() {
     for (locale, message) in [
         (
             "en",
-            "Update from library is refused: no library on this computer holds a readable version of the library \
-             copy of a part; nothing was written.",
+            "Update from library failed: no library on this computer holds a readable version of the library copy of a part; nothing was written.",
         ),
         (
             "nl",
-            "Bijwerken vanuit de bibliotheek is geweigerd: geen bibliotheek op deze computer heeft een leesbare \
-             versie van de bibliotheekkopie van een artikel; er is niets geschreven.",
+            "Bijwerken vanuit de bibliotheek mislukt: geen bibliotheek op deze computer heeft een leesbare versie van de bibliotheekkopie van een artikel; er is niets geschreven.",
         ),
     ] {
         // The library's file is read again: it is whole when the project opens.
@@ -654,12 +633,11 @@ fn update_is_refused_while_another_session_holds_the_project() {
     for (locale, message) in [
         (
             "en",
-            "Update from library is refused: another session holds the project; nothing was written.",
+            "Update from library failed: another session holds the project; nothing was written.",
         ),
         (
             "nl",
-            "Bijwerken vanuit de bibliotheek is geweigerd: een andere sessie heeft het project open; er is niets \
-             geschreven.",
+            "Bijwerken vanuit de bibliotheek mislukt: een andere sessie heeft het project open; er is niets geschreven.",
         ),
     ] {
         let mut s = open(&tmp, locale, None, &dir);

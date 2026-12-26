@@ -430,12 +430,12 @@ fn a_new_symbol_from_a_page_asks_a_name_keeps_the_last_and_warns_of_another_grid
         "Name shows empty"
     );
     let todo = editor.outline().todo;
-    assert_eq!(ew_viewmodel::strings::render(&todo[0].text), "Give it a name");
+    assert_eq!(ew_viewmodel::strings::render(&todo[0].text), "Enter a name");
     assert!(!editor.kept_what, "nothing drawn before");
     assert_eq!(s.drawing_sample_tag(), "-K?", "a contact's device, unnumbered");
     assert_eq!(
         crate::common::failed(&mut s, "parts.save", json!({})),
-        "Give it a name"
+        "Enter a name"
     );
     done(
         &mut s,
@@ -459,7 +459,7 @@ fn a_new_symbol_from_a_page_asks_a_name_keeps_the_last_and_warns_of_another_grid
     done(&mut s, "parts.import", json!({"path": file, "discard": true}));
     let strip = s.symbol_editor().unwrap().strip().unwrap_or_default();
     assert!(
-        strip.contains("This symbol is on 2.65 mm; page 101 is on 4 mm"),
+        strip.contains("This symbol is on 2.65 mm and page 101 is on 4 mm"),
         "{strip}"
     );
 }
@@ -1638,7 +1638,10 @@ fn make_my_own_bus_symbol_and_use_the_program_s_again() {
         "symbol.move",
         json!({"dx": mm(p1.x.0 - tag.x.0) - 1.0, "dy": mm(p1.y.0 - tag.y.0) + 2.0}),
     );
-    assert!(refused.contains("inside its body"), "{refused}");
+    assert!(
+        refused.contains("inside its outline and must not overlap"),
+        "{refused}"
+    );
     let editor = s.symbol_editor().expect("the drawing");
     assert_eq!(editor.draft.symbol.text_slots[0].pos, tag, "taken back");
     done(&mut s, "parts.save", json!({}));

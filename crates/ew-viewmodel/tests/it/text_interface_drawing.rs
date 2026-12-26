@@ -246,7 +246,7 @@ fn the_new_strip_toast_off_a_schematic_page_has_no_example() {
     done(&mut s, "strip.new", json!({"letter": "X"}));
     assert_eq!(
         toast(&s),
-        "New terminal strip; its first terminal tags it: Draw ▸ Terminal… places its terminals."
+        "New terminal strip. It gets its tag when you place the first terminal. Use Draw ▸ Terminal… to place terminals."
     );
 }
 
@@ -259,7 +259,7 @@ fn an_unused_strip_is_listed_with_its_alias_and_deleted_by_delete() {
     // terminal on page 101, a fresh multi-line page, by the project's scheme `{page}{letter}{counter}`.
     assert_eq!(
         toast(&s),
-        "New terminal strip; its first terminal tags it, such as -101X1: Draw ▸ Terminal… places its terminals."
+        "New terminal strip. It gets its tag when you place the first terminal, for example -101X1. Use Draw ▸ Terminal… to place terminals."
     );
     // The terminal symbol opens the strip picker, whose row ends with the strip's alias.
     done(&mut s, "place.pick", json!({"symbol": "ew.iec.terminal@qet10"}));
@@ -307,7 +307,7 @@ fn ip_external_takes_the_printed_location_and_lists_the_labels_when_nothing_matc
         );
     }
     assert!(
-        toast(&s).starts_with("Created the external reference JE-N1000-03:PE;"),
+        toast(&s).starts_with("Created the external reference JE-N1000-03:PE."),
         "{}",
         toast(&s)
     );
@@ -320,7 +320,7 @@ fn ip_external_takes_the_printed_location_and_lists_the_labels_when_nothing_matc
         "ip.external",
         json!({"external": "+J-E-206 / JE-N1000-03"}),
     );
-    assert!(m.contains("The project's: "), "{m}");
+    assert!(m.contains("External references in this project: "), "{m}");
     // The label, and the label after the printed location.
     done(&mut s, "ip.external", json!({"external": "JE-N1000-03:L"}));
     assert_eq!(state(&s)["canvas"]["ghost"]["external"], "JE-N1000-03:L");
@@ -347,8 +347,7 @@ fn no_external_reference_names_the_menu_path_and_a_bound_key() {
     done(&mut s, "tool.ip", json!({}));
     assert_eq!(
         failed(&mut s, "ip.external", json!({"external": "X:L"})),
-        "No external reference is “X:L”; name one as device:connection, optionally after its location and \" / \" \
-         (+J-E-206 / JE-N1000-03:L). The project's: none (create one with Project ▸ Setup ▸ External reference…)."
+        "There is no external reference “X:L”. Enter one as device:connection, optionally after its location and \" / \" (+J-E-206 / JE-N1000-03:L). External references in this project: none (create one with Project ▸ Setup ▸ External reference…)."
     );
     done(&mut s, "help.shortcuts", json!({}));
     done(
@@ -361,8 +360,8 @@ fn no_external_reference_names_the_menu_path_and_a_bound_key() {
     assert_eq!(
         failed(&mut s, "ip.external", json!({"external": "X:L"})),
         format!(
-            "No external reference is “X:L”; name one as device:connection, optionally after its location and \
-             \" / \" (+J-E-206 / JE-N1000-03:L). The project's: none (create one with Project ▸ Setup ▸ External \
+            "There is no external reference “X:L”. Enter one as device:connection, optionally after its location and \
+             \" / \" (+J-E-206 / JE-N1000-03:L). External references in this project: none (create one with Project ▸ Setup ▸ External \
              reference…, {key})."
         )
     );
@@ -422,7 +421,7 @@ fn the_hint_offers_alt_and_the_toast_names_the_wires_a_placement_drew() {
     done(&mut s, "cursor.set", at(k(0, 0), json!({})));
     assert_eq!(
         state(&s)["status"][0],
-        "Click or Enter to place; R, X, Y and V turn it; Esc ends"
+        "Click or Enter to place. R, X, Y and V turn it. Esc ends."
     );
     done(&mut s, "canvas.activate", json!({}));
     let span = 4;

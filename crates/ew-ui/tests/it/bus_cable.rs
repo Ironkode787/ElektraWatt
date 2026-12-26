@@ -748,7 +748,7 @@ fn a_bus_line_drawn_asks_for_its_cable() {
         "Cable… first"
     );
     let toast = d.shell_mut().toast().cloned().expect("a toast");
-    assert_eq!(toast.text, "Bus line drawn: it has no cable yet.");
+    assert_eq!(toast.text, "Bus line drawn. It has no cable yet.");
     assert_eq!(
         d.shell_mut().dispatch("select.set", &json!({"ids": []})),
         Outcome::Done

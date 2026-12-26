@@ -228,8 +228,8 @@ fn a_supply_part_stands_at_an_imported_supply_with_wires_on_it() {
             other => panic!("no part dialog: {other:?}"),
         };
         done(&mut s, "part.search", json!({ "row": at + 1 }));
-        let words = s.part_replace_words(at).expect("what follows");
-        let says = "keeps the drawing it came with; the lists print";
+        let words = s.part_replace_words(at).expect("preview the changes");
+        let says = "keeps its original drawing. In the lists";
         assert!(
             words.drawing.as_ref().is_some_and(|d| d.contains(says)),
             "{words:?}"
@@ -275,7 +275,10 @@ fn a_supply_comes_in_at_imported_terminals() {
 #[test]
 fn the_card_counts_one_point_as_one() {
     use ew_viewmodel::shell::start::dialogs::StartDialog;
-    for (gone, says) in [(1, "1 point needs a fix"), (2, "2 points need a fix")] {
+    for (gone, says) in [
+        (1, "1 point must be corrected"),
+        (2, "2 points must be corrected"),
+    ] {
         let tmp = Tmp::new("qet-one-point");
         let more: String = (0..gone).map(|i| placed("gone", 6 + i, 700, "-U1")).collect();
         let s = card(&tmp, &more, "");
