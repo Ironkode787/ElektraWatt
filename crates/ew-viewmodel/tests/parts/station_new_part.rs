@@ -125,11 +125,7 @@ fn a_tab_in_a_plc_card_pin_pattern_is_refused_and_never_panics() {
     let tmp = Tmp::new("plc-pin-pattern-tab");
     let mut s = new_project(&tmp);
     done(&mut s, "parts.new", json!({"start": "cpu"}));
-    for (field, value) in [
-        ("plc.role", "module"),
-        ("plc.kind", "di"),
-        ("plc.count", "8"),
-    ] {
+    for (field, value) in [("plc.role", "module"), ("plc.kind", "di"), ("plc.count", "8")] {
         done(&mut s, "parts.field", json!({"field": field, "value": value}));
     }
     // Pasting a tab into the pin pattern is refused in words on the field and at Save rather than panicking.
@@ -179,11 +175,7 @@ fn a_tab_in_a_plc_card_pin_pattern_is_refused_and_never_panics() {
 
     // Every field of the PLC form survives a pasted tab without panicking.
     done(&mut s, "parts.new", json!({"start": "cpu"}));
-    for (field, value) in [
-        ("plc.role", "module"),
-        ("plc.kind", "di"),
-        ("plc.count", "4"),
-    ] {
+    for (field, value) in [("plc.role", "module"), ("plc.kind", "di"), ("plc.count", "4")] {
         done(&mut s, "parts.field", json!({"field": field, "value": value}));
     }
     for member in ew_viewmodel::ew_api::PLC_MEMBERS {

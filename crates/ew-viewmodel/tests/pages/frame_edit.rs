@@ -469,10 +469,6 @@ fn undo_to_here_and_page_change_drop_the_frame_cell_choice() {
         common::refused(&mut s, "frame.join", json!({})),
         "reason-frame-join-two"
     );
-    assert_eq!(
-        s.tool().state(),
-        "idle",
-        "cell choice was dropped by page change"
-    );
+    assert_eq!(s.tool().state(), "idle", "cell choice was dropped by page change");
     s.shutdown();
 }
