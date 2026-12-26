@@ -218,8 +218,10 @@ fn added(records: &[Record]) -> Vec<Value> {
     });
     let outline = json!([[0, 0], [50_000_000, 0], [50_000_000, 30_000_000], [0, 30_000_000]]);
     texts
-        .chain([json!({"$k": "structure_box", "id": id(0), "page": PAGE, "outline": outline,
-            "style": "dotted", "caption": "", "assigns": {}})])
+        .chain([
+            json!({"$k": "structure_box", "id": id(0), "page": PAGE, "outline": outline,
+            "style": "dotted", "caption": "", "assigns": {}}),
+        ])
         .collect()
 }
 
@@ -236,7 +238,11 @@ fn marked(language: Option<&str>) -> (Session, Marks) {
     };
     let mut marks = Marks::default();
     for entry in std::fs::read_dir(common::repo().join("schemas/0.1")).expect("the schemas") {
-        let name = entry.expect("a file").file_name().into_string().expect("its name");
+        let name = entry
+            .expect("a file")
+            .file_name()
+            .into_string()
+            .expect("its name");
         if let Some(kind) = name.strip_suffix(".schema.json").filter(|k| *k != "record") {
             let root = schema(kind);
             marks.name(&root, &root, kind, &[]);
@@ -302,7 +308,9 @@ fn documents(s: &Session) -> Vec<(String, String)> {
     );
     file("the PDF's title and outline".to_owned(), outline.as_bytes());
     let now = s.workbook_meta(Some(DATE)).date;
-    let kinds = report_kinds().into_iter().map(|k| (RowExport::Kind(k.to_owned()), None));
+    let kinds = report_kinds()
+        .into_iter()
+        .map(|k| (RowExport::Kind(k.to_owned()), None));
     let blocks = (q.report_blocks().iter()).map(|(id, _)| (RowExport::Report, Some(id.to_string())));
     let assembly = (RowExport::Bom(BomMode::Assembly), None);
     for (what, block) in kinds.chain(blocks).chain([assembly]) {
@@ -312,7 +320,10 @@ fn documents(s: &Session) -> Vec<(String, String)> {
         };
         let name = format!("{what:?} {block:?} of {}", rows.kind);
         file(format!("{name}.csv"), rows.csv.as_bytes());
-        for format in [ListFormat::Csv(CsvOptions::preset(Preset::ExcelNl)), ListFormat::Xlsx(now)] {
+        for format in [
+            ListFormat::Csv(CsvOptions::preset(Preset::ExcelNl)),
+            ListFormat::Xlsx(now),
+        ] {
             match list_output(&q, &what, block, &format).expect("the list").output {
                 RowsOutput::Csv(csv) => file(format!("list {name}.csv"), csv.as_bytes()),
                 RowsOutput::Xlsx(bytes) => file(format!("list {name}.xlsx"), &bytes),
@@ -320,10 +331,18 @@ fn documents(s: &Session) -> Vec<(String, String)> {
         }
     }
     for kind in NavKind::ALL.into_iter().filter(|k| k.has_table()) {
-        let table = s.table_export(&format!("nav:{}", kind.word())).expect("the table");
-        file(format!("the table {}", kind.word()), format!("{table:?}").as_bytes());
+        let table = s
+            .table_export(&format!("nav:{}", kind.word()))
+            .expect("the table");
+        file(
+            format!("the table {}", kind.word()),
+            format!("{table:?}").as_bytes(),
+        );
     }
-    for f in s.label_files(&LabelScope::All, None, Some(DATE)).expect("the label files") {
+    for f in s
+        .label_files(&LabelScope::All, None, Some(DATE))
+        .expect("the label files")
+    {
         file(f.name, &f.bytes);
     }
     let ask = DrillingAsk {
@@ -338,7 +357,9 @@ fn documents(s: &Session) -> Vec<(String, String)> {
     }
     // An AML file holds a comment in every language it has, each under its own.
     for format in [PlcFormat::Plcopen, PlcFormat::TiaXlsx] {
-        let e = s.plc_export(format, &PlcOptions::default()).expect("the PLC export");
+        let e = s
+            .plc_export(format, &PlcOptions::default())
+            .expect("the PLC export");
         file(format!("the PLC file {}", e.file_name), &e.bytes);
     }
     let (_, entries) = super::package::package(s, &super::package::ask());
@@ -363,7 +384,10 @@ fn no_document_prints_a_text_in_another_language_than_the_project_s() {
         let mut wrong: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
         let (mut right, mut packed) = (BTreeSet::new(), BTreeSet::new());
         for (name, text) in documents(&s) {
-            assert!(!name.starts_with("the PLC file") || text.contains(printed), "no comment in {name}");
+            assert!(
+                !name.starts_with("the PLC file") || text.contains(printed),
+                "no comment in {name}"
+            );
             for (i, _) in text.match_indices('X') {
                 let word = &text[i..];
                 let Some((digits, _)) = word.get(3..).and_then(|w| w.split_once('x')) else {

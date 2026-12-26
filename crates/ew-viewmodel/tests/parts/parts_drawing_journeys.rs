@@ -831,7 +831,13 @@ fn terminal_places_a_terminal_symbol_of_his_own_on_a_page_of_another_grid() {
         draw_contact(s);
         done(s, "parts.field", json!({"field": "symbol.what", "value": what}));
         done(s, "parts.save", json!({}));
-        let said = s.notifications().visible().last().expect("what Save says").text.clone();
+        let said = s
+            .notifications()
+            .visible()
+            .last()
+            .expect("what Save says")
+            .text
+            .clone();
         let key = s.symbol_editor().expect("the drawing").draft.key.clone();
         while s.parts_place().is_some() {
             done(s, "parts.back", json!({}));
@@ -859,9 +865,15 @@ fn terminal_places_a_terminal_symbol_of_his_own_on_a_page_of_another_grid() {
         done(s, "tool.place_terminal", json!({}));
         let form = crate::common::form(s);
         let kind = form.fields.iter().find(|f| f.name == "kind").expect("Kind");
-        let his = kind.options.iter().position(|(_, w)| w.starts_with("Clamp of his own"));
+        let his = kind
+            .options
+            .iter()
+            .position(|(_, w)| w.starts_with("Clamp of his own"));
         let his = his.unwrap_or_else(|| panic!("his symbol is a kind: {:?}", kind.options));
-        assert!(his > 0 && kind.value == kind.options[0].0, "the starter's stays the first");
+        assert!(
+            his > 0 && kind.value == kind.options[0].0,
+            "the starter's stays the first"
+        );
         let value = kind.options[his].0.clone();
         s.set_form_field("kind", &value);
         // The strip there is, not a new one.
@@ -869,7 +881,11 @@ fn terminal_places_a_terminal_symbol_of_his_own_on_a_page_of_another_grid() {
         s.set_form_field("strip", &strip.options[0].0);
         let form = crate::common::form(s);
         let given = form.fields.iter().map(|f| (f.name.to_string(), json!(f.value)));
-        done(s, "tool.place_terminal", serde_json::Value::Object(given.collect()));
+        done(
+            s,
+            "tool.place_terminal",
+            serde_json::Value::Object(given.collect()),
+        );
         assert_eq!(s.tool().name(), "place");
     };
     pick(&mut s);
@@ -880,7 +896,11 @@ fn terminal_places_a_terminal_symbol_of_his_own_on_a_page_of_another_grid() {
     done(&mut s, "tool.select", json!({}));
     let laid = tables(&s);
     assert_eq!(laid.reps.len(), 1);
-    assert!(laid.reps[0].terminal && laid.cps[0].label.contains("X1:"), "on the strip: {:?}", laid.cps);
+    assert!(
+        laid.reps[0].terminal && laid.cps[0].label.contains("X1:"),
+        "on the strip: {:?}",
+        laid.cps
+    );
     let grid = ew_viewmodel::ew_api::symbols::units::Grid::QET_10PX;
     for cp in &laid.cps {
         let on = |v: i64| {
@@ -889,11 +909,18 @@ fn terminal_places_a_terminal_symbol_of_his_own_on_a_page_of_another_grid() {
         };
         assert!(on(cp.at.0) && on(cp.at.1), "on the page's grid: {:?}", cp.at);
     }
-    assert_eq!(s.revision(), before.map(|r| r + 1), "one step: his symbol comes with it");
+    assert_eq!(
+        s.revision(),
+        before.map(|r| r + 1),
+        "one step: his symbol comes with it"
+    );
     done(&mut s, "tool.place_terminal", json!({}));
     let form = crate::common::form(&s);
     let kind = form.fields.iter().find(|f| f.name == "kind").expect("Kind");
-    let his = kind.options.iter().filter(|(_, w)| w.starts_with("Clamp of his own"));
+    let his = kind
+        .options
+        .iter()
+        .filter(|(_, w)| w.starts_with("Clamp of his own"));
     assert_eq!(his.count(), 1, "one line for his symbol: {:?}", kind.options);
     done(&mut s, "ui.dismiss", json!({}));
     done(&mut s, "edit.undo", json!({}));

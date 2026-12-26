@@ -815,11 +815,7 @@ fn the_second_levels_bridge_on_a_page_of_their_own() {
             let last = s.recorded_commands().last().expect("the commit").clone();
             assert_eq!(last.cmd, "connection.draw", "{part}");
             let end = |e: &str| last.params[e]["cp"]["idx"].clone();
-            (
-                end("a"),
-                end("b"),
-                last.params["kind"]["bridge"]["shaft"].clone(),
-            )
+            (end("a"), end("b"), last.params["kind"]["bridge"]["shaft"].clone())
         };
         // The terminals themselves selected: their first levels.
         select_ids(&mut s, &functions);
